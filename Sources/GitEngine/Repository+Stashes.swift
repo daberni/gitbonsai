@@ -38,9 +38,9 @@ extension Repository {
         return added.first { $0.text == message }
     }
 
-    /// Every change and untracked file, as `git status --porcelain` lists them.
-    private func workingTreeState() async throws -> String {
-        try await runner.run(["status", "--porcelain", "--untracked-files=all"]).stdoutString
+    /// Every change and untracked file with the object IDs of HEAD and the index, as `git status --porcelain=v2` lists them.
+    private func workingTreeState() async throws -> Data {
+        try await runner.run(["status", "--porcelain=v2", "-z", "--untracked-files=all"]).stdout
     }
 
     /// What the toolbar's one-click stash names in its message, git's own default in the app's words: the branch, nil on a detached HEAD, and the subject of HEAD, empty without a commit.
@@ -145,7 +145,7 @@ extension Repository {
 /// A stash just made, with what it left in the working tree: nothing for a full stash, the unstaged rest for `--staged`.
 public struct NewStash: Sendable, Equatable {
     public let stash: Stash
-    public let remaining: String
+    public let remaining: Data
 }
 
 /// Which changes a new stash takes.

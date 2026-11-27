@@ -17,10 +17,6 @@ public enum DiffSource: Sendable, Hashable {
 }
 
 extension Repository {
-    /// The `a/` and `b/` prefixes the parser and `git apply -p1` expect, whatever `diff.noprefix` or `diff.mnemonicPrefix` configure.
-    static let patchPrefixes = ["--src-prefix=a/", "--dst-prefix=b/"]
-    private static let diffOptions = ["-p", "--no-color", "--no-ext-diff", "-M"] + patchPrefixes
-
     /// The diff of one file, or nil when the file has no changes in that source.
     /// For a renamed or copied file pass `originalPath` too; limited to the new path alone git would show it as entirely new.
     /// With `fullFile` the context reaches over the whole file, so its one hunk holds every line of both sides with the changes in place.
@@ -28,7 +24,12 @@ extension Repository {
     public func diff(of path: String, originalPath: String? = nil, in source: DiffSource, fullFile: Bool = false, whitespace: DiffWhitespace = DiffWhitespace(), words: Bool = false) async throws -> FileDiff? {
         let paths = [originalPath, path].compactMap { $0 }
         // git takes the context length as a C int.
-        let diffOptions = Self.diffOptions + (fullFile ? ["--unified=\(Int32.max)"] : []) + whitespace.arguments + (words ? ["--word-diff=porcelain"] : [])
+        var machineDiff = MachineDiff(.patch)
+        machineDiff.textconv = true
+        if fullFile { machineDiff.context = Int32.max }
+        machineDiff.whitespace = whitespace
+        machineDiff.words = words
+        let diffOptions = machineDiff.arguments
         let result: GitCommandResult
         switch source {
         case .commit(let commit):
@@ -73,12 +74,21 @@ extension Repository {
         }
     }
 
+    /// The line counts of the file lists, through the same textconv drivers as the diffs they summarize.
+    static var countOptions: MachineDiff {
+        var options = MachineDiff(.numstat)
+        options.textconv = true
+        options.nulTerminated = true
+        return options
+    }
+
     private static let encodingSample = 4096
     private static let encodingBlobLimit = 16 << 20
 
     /// Lines added and removed per path for the working tree (`staged: false`) or the index (`staged: true`).
     public func workingStats(staged: Bool) async throws -> [String: DiffStat] {
-        let result = staged ? try await runner.run(["diff", "--cached", "--numstat", "-M", "-z"]) : try await runner.runRefreshingIndex(["diff", "--numstat", "-M", "-z"])
+        let options = Self.countOptions.arguments
+        let result = staged ? try await runner.run(["diff", "--cached"] + options) : try await runner.runRefreshingIndex(["diff"] + options)
         return DiffParser.parseNumstat(result.stdout)
     }
 

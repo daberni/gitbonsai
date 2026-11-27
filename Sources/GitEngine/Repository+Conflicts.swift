@@ -22,7 +22,7 @@ extension Repository {
         var binary: Set<String> = []
         for (path, stages) in try await conflictStages() {
             guard let ours = stages.ours, let theirs = stages.theirs else { continue }
-            let numstat = try await runner.run(["diff", "--numstat", "--no-ext-diff", "--no-textconv", ours.oid, theirs.oid]).stdoutString
+            let numstat = try await runner.run(["diff"] + MachineDiff(.numstat).arguments + [ours.oid, theirs.oid]).stdoutString
             if numstat.hasPrefix("-\t-\t") { binary.insert(path) }
         }
         return binary
@@ -67,7 +67,11 @@ extension Repository {
 
     /// `git diff --no-index -U0` exits with 1 when the files differ. Fixed options keep the user's diff configuration out of the alignment.
     private func zeroContextDiff(from base: String, to side: String) async throws -> [ConflictParser.Hunk] {
-        let result = try await runner.run(["diff", "--no-index", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "--diff-algorithm=histogram", "-U0", "--", base, side], accepting: [0, 1])
+        var options = MachineDiff(.patch)
+        options.forcesText = true
+        options.algorithm = .histogram
+        options.context = 0
+        let result = try await runner.run(["diff", "--no-index"] + options.arguments + ["--", base, side], accepting: [0, 1])
         return ConflictParser.parseHunks(result.stdout)
     }
 

@@ -73,11 +73,24 @@ public actor GitRunner {
         "GIT_TERMINAL_PROMPT": "0",
         "LC_ALL": "C",
     ]
-    /// Prepended to every argument list.
+    /// Prepended to every argument list. They neutralize user settings that change output the parsers read and have no command-line option of their own;
+    /// diff reads spell out the rest through `MachineDiff`. Settings that shape what git does (hooks, credentials, merge and rebase behaviour) stay the user's.
     public static let baseArguments: [String] = [
         "-c", "core.quotepath=off",
+        // `color.<command>=always` overrides `color.ui`.
         "-c", "color.ui=never",
+        "-c", "color.diff=never",
+        "-c", "color.status=never",
+        "-c", "color.branch=never",
+        "-c", "color.showBranch=never",
+        "-c", "color.grep=never",
         "-c", "log.showSignature=false",
+        // With exactly one path `log` would follow renames and list other commits.
+        "-c", "log.follow=false",
+        // Parsers read commit messages as UTF-8, whatever encoding the user reads them in.
+        "-c", "i18n.logOutputEncoding=UTF-8",
+        // Would print empty context lines without their leading space.
+        "-c", "diff.suppressBlankEmpty=false",
     ]
 
     public static let commandLogCapacity = 500

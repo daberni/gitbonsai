@@ -79,6 +79,23 @@ final class RebaseBaseTests: XCTestCase {
         XCTAssertEqual(detection, .detected(RebaseBase(commit: parent, reason: .squashed(into: squash), moving: 2)))
     }
 
+    /// `format.pretty`, `log.abbrevCommit` and `log.decorate` would change the commit lines `git patch-id` reads.
+    func testSquashMergedParentIsFoundWithHostileLogConfiguration() async throws {
+        let (fixture, _, parent) = try stackedFixture()
+        defer { fixture.remove() }
+        try fixture.configureHostile()
+        try fixture.git("switch", "-q", "main")
+        try fixture.git("merge", "-q", "--squash", "parent")
+        try fixture.git("commit", "-q", "-m", "squashed parent")
+        let squash = try fixture.git("rev-parse", "HEAD")
+        try fixture.git("branch", "-q", "-D", "parent")
+        try fixture.git("switch", "-q", "stacked")
+
+        let detection = await fixture.repository.detectRebaseBase(of: "stacked", onto: squash, targetRef: "main")
+
+        XCTAssertEqual(detection, .detected(RebaseBase(commit: parent, reason: .squashed(into: squash), moving: 2)))
+    }
+
     func testRewrittenRemoteTargetUsesItsForkPoint() async throws {
         let upstream = try FixtureRepo(name: "upstream")
         defer { upstream.remove() }

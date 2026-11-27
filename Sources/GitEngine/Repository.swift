@@ -162,8 +162,10 @@ public final class Repository: Sendable {
 
     /// Names from `--name-status` with the line counts of `--numstat`, both from the same diff command; missing counts leave `stat` nil.
     private func changedFiles(command: [String], revisions: [String]) async throws -> [ChangedFile] {
-        async let names = runner.run(command + ["--name-status", "-M", "-z"] + revisions)
-        async let stats = runner.run(command + ["--numstat", "-M", "-z"] + revisions)
+        var nameOptions = Self.countOptions
+        nameOptions.output = .nameStatus
+        async let names = runner.run(command + nameOptions.arguments + revisions)
+        async let stats = runner.run(command + Self.countOptions.arguments + revisions)
         let counted = DiffParser.parseNumstat(try await stats.stdout)
         return Self.parseNameStatus(try await names.stdout).map { file in
             var file = file

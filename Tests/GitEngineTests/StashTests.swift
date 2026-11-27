@@ -97,7 +97,7 @@ final class StashTests: XCTestCase {
         XCTAssertEqual(parts.subject, "Add the parser")
         let created = try await repo.stash(message: "WIP on main: Add the parser", scope: .includingUntracked)
         XCTAssertEqual(created?.stash.text, "WIP on main: Add the parser")
-        XCTAssertEqual(created?.remaining, "")
+        XCTAssertEqual(created?.remaining, Data())
 
         try fixture.git("checkout", "--detach")
         let detached = await repo.defaultStashMessageParts()
@@ -124,7 +124,8 @@ final class StashTests: XCTestCase {
 
         let created = try await repo.stash(message: "only staged", scope: .staged)
         XCTAssertEqual(try fixture.git("status", "--porcelain"), " M file.txt")
-        XCTAssertEqual(created?.remaining, " M file.txt\n")
+        let remaining = String(decoding: try XCTUnwrap(created?.remaining), as: UTF8.self)
+        XCTAssertTrue(remaining.hasPrefix("1 .M ") && remaining.hasSuffix(" file.txt\0"), remaining)
         XCTAssertEqual(try fixture.git("stash", "show", "--name-only", "stash@{0}"), "staged.txt")
 
         try await repo.undoStash(try XCTUnwrap(created))
