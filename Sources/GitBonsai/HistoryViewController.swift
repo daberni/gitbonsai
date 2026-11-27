@@ -177,6 +177,11 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
         if scroll { scrollWithContext(to: row) }
     }
 
+    func select(rows: IndexSet, scrollTo row: Int) {
+        tableView.selectRowIndexes(rows, byExtendingSelection: false)
+        scrollWithContext(to: row)
+    }
+
     /// Read from the click's own flags, so posted clicks select the same way as real ones.
     private func extendSelection(to row: Int, flags: NSEvent.ModifierFlags) -> Bool {
         guard let rows = multiSelection.rows(afterClickOn: row, flags: flags, selected: tableView.selectedRowIndexes, lastSelected: selectedRow, wipRow: viewModel.kinds.firstIndex(of: .wip)) else { return true }

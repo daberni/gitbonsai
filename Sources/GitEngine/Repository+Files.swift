@@ -73,6 +73,8 @@ extension Repository {
             arguments = ["difftool", "--no-prompt", "-M", base, target, "--"] + paths
         case .unstaged:
             arguments = ["difftool", "--no-prompt", "--"] + paths
+        case .workingTree(let base):
+            arguments = ["difftool", "--no-prompt", "-M", base, "--"] + paths
         case .staged:
             arguments = ["difftool", "--no-prompt", "--cached", "-M", "--"] + paths
         case .untracked:

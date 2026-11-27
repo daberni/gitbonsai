@@ -2532,6 +2532,40 @@
         }
       }
     },
+    "command.compareWithWorkingDirectory.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vergleichen, diff, Änderungen, Working Directory, nicht committet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "compare, diff, changes, working tree, uncommitted"
+          }
+        }
+      }
+    },
+    "command.compareWithWorkingDirectory.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit mit Working Directory vergleichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare Commit with Working Directory"
+          }
+        }
+      }
+    },
     "command.copyBranch.keywords" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -4185,6 +4219,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Cherry-Pick onto %@"
+          }
+        }
+      }
+    },
+    "commit.menu.compareWithWorkingDirectory" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Working Directory vergleichen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare with Working Directory"
           }
         }
       }
@@ -6567,6 +6618,59 @@
         }
       }
     },
+    "detail.comparison.toWorkingDirectory" : {
+      "comment" : "Headline of a commit compared with the working directory; the argument is the commit's short SHA.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → Working Directory"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → Working Directory"
+          }
+        }
+      }
+    },
+    "detail.comparison.untracked" : {
+      "comment" : "Section header of the untracked files in a comparison with the working directory",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untracked"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untracked"
+          }
+        }
+      }
+    },
+    "detail.comparison.workingDirectoryNote" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staged und unstaged Änderungen zusammen; untracked Dateien erscheinen als hinzugefügt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staged and unstaged changes together; untracked files are listed as added."
+          }
+        }
+      }
+    },
     "detail.files.binary" : {
       "comment" : "Note on a file row: a binary file without line counts",
       "extractionState" : "extracted_with_value",
@@ -6888,6 +6992,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Discard all Changes…"
+          }
+        }
+      }
+    },
+    "diff.badge.toWorkingDirectory" : {
+      "comment" : "Badge on a diff of a commit against the working directory; the argument is the commit's short SHA.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → Working Directory"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ → Working Directory"
           }
         }
       }

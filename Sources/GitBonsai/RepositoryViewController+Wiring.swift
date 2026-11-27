@@ -96,6 +96,7 @@ extension RepositoryViewController {
         operationBanner.onEnded = { [weak self] in self?.operationEnded() }
         commitActions.onRebaseEnded = { [weak self] in self?.operationEnded() }
         commitActions.onNewBranch = { [weak self] start in self?.createBranch.show(start: start) }
+        commitActions.onCompareWithWorkingDirectory = { [weak self] commit in self?.compareWithWorkingDirectory(commit) }
         pullUseCase.onSwitchWorktree = { [weak self] path in self?.onSwitchWorktree?(path) }
         context.onShowConflicts = { [weak self] in self?.showWorkingDirectory() }
         operationBanner.onStateChange = { [weak self] in

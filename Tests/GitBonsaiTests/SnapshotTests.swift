@@ -397,6 +397,23 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// A commit compared with the working directory, through the commit menu's entry: the headline, the git command, tracked and untracked files.
+    func testComparisonWithWorkingDirectory() async throws {
+        let repo = try repository()
+        try repo.write("README.md", "# Bonsai\n\nA small tree, edited.\n")
+        try repo.write("Notes.txt", "untracked\n")
+        let first = try repo.git(["rev-list", "--max-parents=0", "main"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        for (name, look) in Self.looks {
+            let (fixture, controller, window) = try await tab(in: repo, appearance: look)
+            let commit = try XCTUnwrap(fixture.model.commits.first { $0.id == first })
+            controller.compareWithWorkingDirectory(commit)
+            try await settle()
+            XCTAssertEqual(controller.comparison?.headline.stringValue, "\(commit.shortID) → Working Directory")
+            try Snapshot.assert(controller.view, named: "compare-workdir-\(name)")
+            window.close()
+        }
+    }
+
     /// The New Branch sheet starting at HEAD.
     func testNewBranchSheet() async throws {
         let repo = try repository()

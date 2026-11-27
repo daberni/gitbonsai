@@ -58,6 +58,9 @@ extension Repository {
         case .unstaged:
             old = .object(":\(oldPath)")
             new = .workingTree(newPath)
+        case .workingTree(let base):
+            old = .object("\(base):\(oldPath)")
+            new = .workingTree(newPath)
         case .untracked:
             old = nil
             new = .workingTree(newPath)

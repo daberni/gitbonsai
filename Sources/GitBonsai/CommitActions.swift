@@ -16,6 +16,8 @@ final class CommitActions {
     private let viewModel: GraphViewModel
     /// Opens the New Branch sheet starting at a commit.
     var onNewBranch: ((CreateBranchUseCase.Start) -> Void)?
+    /// Shows the comparison of a commit with the working directory.
+    var onCompareWithWorkingDirectory: ((Commit) -> Void)?
     /// A rebase started here finished without stopping; the tab selects HEAD and leaves any open diff.
     var onRebaseEnded: (() -> Void)? {
         didSet { interactiveRebase.onEnded = onRebaseEnded }
@@ -42,6 +44,10 @@ final class CommitActions {
         sections.change = Array(rewrite.dropLast())
         sections.remove = Array(rewrite.suffix(1))
         sections.copy = [.copySHA(commit.id, to: pasteboard)]
+        // The working directory row, which the comparison selects, exists only while there are changes.
+        if viewModel.kinds.contains(.wip) {
+            sections.copy.insert(MenuEntry(LocalizedStringResource("commit.menu.compareWithWorkingDirectory", defaultValue: "Compare with Working Directory", bundle: .module)) { [weak self] in self?.onCompareWithWorkingDirectory?(commit) }, at: 0)
+        }
         // A merge has no patch of its own; format-patch writes nothing for it.
         if commit.parents.count <= 1 {
             sections.copy.append(MenuEntry(LocalizedStringResource("commit.menu.savePatch", defaultValue: "Save Patch…", bundle: .module)) { [weak self] in self?.savePatch(commit) })

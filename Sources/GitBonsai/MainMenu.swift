@@ -68,6 +68,7 @@ final class MainMenu: NSObject, NSMenuDelegate {
             .command(.goToRef),
             .command(.goToParent),
             .command(.goToChild),
+            .command(.compareWithWorkingDirectory),
             .separator,
             .command(.toggleSidebar),
             .command(.toggleDetail),

@@ -219,6 +219,10 @@ final class RepositoryViewController: NSObject {
             conflictActions.update()
             operationBanner.statusChanged()
         }
+        if viewModel.status != shownStatus, let comparison, comparison.workingTreeBase != nil {
+            shownStatus = viewModel.status
+            comparison.workingTreeChanged()
+        }
         // The working directory lists follow every change of the status, for instance after staging.
         if let row = singleSelectedRow, viewModel.kinds.indices.contains(row), viewModel.kinds[row] == .wip, viewModel.status != shownStatus {
             showDetail(for: row, keepingFile: true)

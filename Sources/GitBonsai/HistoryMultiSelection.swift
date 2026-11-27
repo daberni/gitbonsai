@@ -1,7 +1,7 @@
 import AppKit
 
 /// What a ⌘- or ⇧-click makes of the history selection. ⌘ adds a row or takes it out, ⇧ selects every row from the anchor to it.
-/// The working directory is no commit to compare and stays out of a selection of several; the last selected row cannot be taken out.
+/// The working directory pairs with exactly one commit, which then compares with the working tree; it stays out of a larger selection. The last selected row cannot be taken out.
 struct HistoryMultiSelection {
     /// Where a ⇧-click range starts: the row clicked last without ⇧.
     var anchor: Int?
@@ -18,7 +18,7 @@ struct HistoryMultiSelection {
         } else {
             rows.insert(row)
         }
-        if rows.count > 1, let wipRow { rows.remove(wipRow) }
+        if rows.count > 2, let wipRow { rows.remove(wipRow) }
         guard !rows.isEmpty else { return nil }
         if flags.contains(.shift) { anchor = start } else if rows.contains(row) { anchor = row }
         return rows

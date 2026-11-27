@@ -3,9 +3,12 @@ import GitEngine
 
 /// The detail panel while several commits are selected: what is compared, the git command behind it and the files that differ.
 /// Two commits compare directly, or from their merge base when they sit on different branches; a run on one line is combined like a squash; anything else lists each commit on its own.
+/// A commit selected together with the working directory compares with the working tree, the commit always the base: staged and unstaged changes together, untracked files as added, nothing to stage or discard.
 @MainActor
 final class ComparisonDetail: NSObject {
     let commits: [Commit]
+    /// Set when the commit is compared with the working tree.
+    let workingTreeBase: Commit?
     let headline: NSTextField
     let command: NSTextField
     let note: NSTextField
@@ -19,8 +22,9 @@ final class ComparisonDetail: NSObject {
     private let repository: Repository
     private var loadTask: Task<Void, Never>?
 
-    init(commits: [Commit], repository: Repository, label: (_ font: NSFont, _ color: NSColor) -> NSTextField) {
+    init(commits: [Commit], workingTreeBase: Commit? = nil, repository: Repository, label: (_ font: NSFont, _ color: NSColor) -> NSTextField) {
         self.commits = commits
+        self.workingTreeBase = workingTreeBase
         self.repository = repository
         headline = label(Theme.title, Theme.ink)
         command = label(Theme.monoSmall, Theme.inkMuted)
@@ -37,6 +41,11 @@ final class ComparisonDetail: NSObject {
 
     func load() {
         loadTask?.cancel()
+        if let base = workingTreeBase {
+            describeWorkingTree(against: base)
+            loadTask = Task { [weak self] in await self?.loadWorkingTreeFiles(against: base, replacing: false) }
+            return
+        }
         let repository = repository
         let commits = commits
         loadTask = Task { [weak self] in
@@ -50,6 +59,13 @@ final class ComparisonDetail: NSObject {
 
     func cancel() {
         loadTask?.cancel()
+    }
+
+    /// The working tree changed, for instance after an edit or staging: the files are read again.
+    func workingTreeChanged() {
+        guard let base = workingTreeBase else { return }
+        loadTask?.cancel()
+        loadTask = Task { [weak self] in await self?.loadWorkingTreeFiles(against: base, replacing: true) }
     }
 
     @objc private func toggleBase(_ sender: LabeledCheckbox) {
@@ -87,7 +103,24 @@ final class ComparisonDetail: NSObject {
         }
     }
 
+    private func describeWorkingTree(against base: Commit) {
+        headline.stringValue = String(localized: "detail.comparison.toWorkingDirectory", defaultValue: "\(base.shortID) → Working Directory", bundle: .module, comment: "Headline of a commit compared with the working directory; the argument is the commit's short SHA.")
+        command.stringValue = "git diff \(base.shortID)"
+        note.stringValue = String(localized: "detail.comparison.workingDirectoryNote", defaultValue: "Staged and unstaged changes together; untracked files are listed as added.", bundle: .module)
+        note.isHidden = false
+    }
+
     // MARK: Files
+
+    private func loadWorkingTreeFiles(against base: Commit, replacing: Bool) async {
+        guard let comparison = try? await repository.workingTreeComparison(with: base.id), !Task.isCancelled else { return }
+        let source = DiffSource.workingTree(base: base.id)
+        var sections = [FileListView.Section(title: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list"), rows: comparison.tracked.map { Self.row($0, source: source) })]
+        if !comparison.untracked.isEmpty {
+            sections.append(FileListView.Section(title: String(localized: "detail.comparison.untracked", defaultValue: "Untracked", bundle: .module, comment: "Section header of the untracked files in a comparison with the working directory"), rows: comparison.untracked.map { Self.row($0, source: source) }))
+        }
+        show(sections, files: comparison.tracked + comparison.untracked, replacing: replacing)
+    }
 
     private func loadFiles(replacing: Bool) async {
         guard let comparison else { return }
@@ -119,7 +152,12 @@ final class ComparisonDetail: NSObject {
                 FileListView.Section(title: "\(commit.shortID)  \(commit.subject)", rows: files.map { Self.row($0, source: .commit(commit)) })
             }
         }
-        guard !Task.isCancelled, let list else { return }
+        guard !Task.isCancelled else { return }
+        show(sections, files: all, replacing: replacing)
+    }
+
+    private func show(_ sections: [FileListView.Section], files all: [ChangedFile], replacing: Bool) {
+        guard let list else { return }
         let total = all.compactMap(\.stat).reduce(DiffStat(added: 0, removed: 0)) { DiffStat(added: $0.added + $1.added, removed: $0.removed + $1.removed) }
         let summary = NSMutableAttributedString(string: String(localized: "detail.files.count", defaultValue: "\(all.count) files", bundle: .module) + " · ", attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted])
         summary.append(FileRowView.statText(total))
@@ -135,10 +173,10 @@ final class ComparisonDetail: NSObject {
 }
 
 extension DetailView {
-    /// Several selected commits: what they compare and the files that differ.
-    func showComparison(of commits: [Commit], repository: Repository) -> ComparisonDetail {
+    /// Several selected commits, or one with the working directory: what they compare and the files that differ.
+    func showComparison(of commits: [Commit], workingTreeBase: Commit? = nil, repository: Repository) -> ComparisonDetail {
         reset(title: String(localized: "detail.comparison.title", defaultValue: "Comparison", bundle: .module, comment: "Detail panel title while several commits are selected"))
-        let panel = ComparisonDetail(commits: commits, repository: repository) { [unowned self] font, color in label("", font: font, color: color, wraps: true) }
+        let panel = ComparisonDetail(commits: commits, workingTreeBase: workingTreeBase, repository: repository) { [unowned self] font, color in label("", font: font, color: color, wraps: true) }
         add(panel.headline)
         add(panel.command)
         add(panel.note)

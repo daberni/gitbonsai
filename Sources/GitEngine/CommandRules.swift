@@ -249,6 +249,12 @@ public enum CommandRules {
         return childCount == 0 ? .noChildren : nil
     }
 
+    /// Comparing the selected commit with the working directory, whose history row exists only while there are changes. `selectedCommit` is nil when no single commit is selected.
+    public static func compareWithWorkingDirectory(_ state: RepositoryCommandState, selectedCommit: String?) -> CommandBlocker? {
+        guard selectedCommit != nil else { return .noCommitSelected }
+        return state.hasChanges ? nil : .noChanges
+    }
+
     public static func copyHead(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.headSHA == nil ? .noCommits : nil
     }

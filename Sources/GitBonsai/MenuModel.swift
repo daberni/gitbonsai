@@ -130,7 +130,7 @@ struct MenuSections {
     var create: [MenuEntry] = []
     /// Rename, Upstream, Edit Message, Move up/down.
     var change: [MenuEntry] = []
-    /// Copy name, Copy SHA, Save Patch.
+    /// Compare with Working Directory, Copy name, Copy SHA, Save Patch.
     var copy: [MenuEntry] = []
 
     var groups: [[MenuEntry]] { [refs, goThere, sync, integrate, remove, create, change, copy] }

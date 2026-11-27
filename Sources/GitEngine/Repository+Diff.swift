@@ -14,6 +14,8 @@ public enum DiffSource: Sendable, Hashable {
     case untracked
     /// A commit without parents read as entirely added, such as the commit that holds a stash's untracked files: `git diff-tree --root <commit>`.
     case added(commit: String)
+    /// A commit against the working tree, staged and unstaged changes together: `git diff <base>`. An untracked file reads as entirely added.
+    case workingTree(base: String)
 }
 
 extension Repository {
@@ -46,6 +48,10 @@ extension Repository {
             result = try await runner.runRefreshingIndex(["diff"] + diffOptions + ["--"] + paths)
         case .staged:
             result = try await runner.run(["diff", "--cached"] + diffOptions + ["--"] + paths)
+        case .workingTree(let base):
+            result = try await runner.runRefreshingIndex(["diff"] + diffOptions + [base, "--"] + paths)
+            // `git diff <base>` leaves untracked files out.
+            if result.stdout.isEmpty { return try await diff(of: path, in: .untracked, fullFile: fullFile, whitespace: whitespace, words: words) }
         case .untracked:
             // Once the file is in the index it is no longer untracked, even though it still differs from nothing.
             let tracked = try await runner.run(["ls-files", "--cached", "-z", "--", path])

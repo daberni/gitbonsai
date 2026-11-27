@@ -7,7 +7,12 @@ extension RepositoryViewController {
 
     func relativeCommands() -> [Command] {
         let commit = selectedHistoryCommit
-        return [relativeCommand(.parent, of: commit), relativeCommand(.child, of: commit)]
+        return [relativeCommand(.parent, of: commit), relativeCommand(.child, of: commit), compareCommand(commit)]
+    }
+
+    /// Compares the selected commit with the working directory by selecting both rows.
+    private func compareCommand(_ commit: Commit?) -> Command {
+        Command(.compareWithWorkingDirectory, context: commit?.shortID, blocker: CommandRules.compareWithWorkingDirectory(commandState, selectedCommit: commit?.id)) { [weak self] in if let commit { self?.compareWithWorkingDirectory(commit) } }
     }
 
     /// The shortcut in the history (⌘↓ parent, ⌘↑ child).

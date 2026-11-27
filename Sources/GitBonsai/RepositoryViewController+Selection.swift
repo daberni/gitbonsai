@@ -129,10 +129,14 @@ extension RepositoryViewController {
     }
 
     /// The base switch replaces the files; an open diff moves to the same file in the new comparison, or closes when it is not part of it.
+    /// The working directory with one commit compares that commit with the working tree.
     func showComparison(of rows: IndexSet) {
         detail.selectedFiles = []
         rightColumn.showsBar = false
-        let panel = detail.showComparison(of: rows.map { viewModel.commits[$0] }, repository: viewModel.repository)
+        let wipRow = viewModel.kinds.firstIndex(of: .wip)
+        let commits = rows.filter { $0 != wipRow }.map { viewModel.commits[$0] }
+        let workingTreeBase = wipRow.flatMap { rows.contains($0) } == true && commits.count == 1 ? commits.first : nil
+        let panel = detail.showComparison(of: commits, workingTreeBase: workingTreeBase, repository: viewModel.repository)
         panel.onFilesReplaced = { [weak self] models in
             guard let self, !detail.selectedFiles.isEmpty else { return }
             let matches = detail.selectedFiles.compactMap { open in models.first { $0.selection.path == open.path }?.selection }
@@ -153,5 +157,11 @@ extension RepositoryViewController {
         } else {
             detail.show(commit: viewModel.commits[row], strand: Theme.strand(viewModel.rows[row].color), repository: viewModel.repository, isStash: viewModel.kinds[row] == .stash)
         }
+    }
+
+    /// Selects the working directory together with `commit`, which shows their comparison.
+    func compareWithWorkingDirectory(_ commit: Commit) {
+        guard let wipRow = viewModel.kinds.firstIndex(of: .wip), let row = viewModel.rowIndex(of: commit.id) else { return NSSound.beep() }
+        history.select(rows: [wipRow, row], scrollTo: row)
     }
 }

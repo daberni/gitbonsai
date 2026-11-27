@@ -25,7 +25,7 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 - **Go to Ref…** (⇧⌘O) jumps to any branch, remote branch, tag, worktree or stash; ⌥⏎ checks it out.
 - **Go to parent or child** with ⌘↓ and ⌘↑; a picker opens when there are several.
 - **Search commits** (⌘F) by subject, body, author, co-author, ref name or SHA prefix, and step from match to match.
-- Select several commits with ⌘- or ⇧-click to compare them: two commits directly or from their merge base, a run of commits as one combined change. The detail panel shows the git command behind the comparison.
+- Select several commits with ⌘- or ⇧-click to compare them: two commits directly or from their merge base, a run of commits as one combined change. Select the working directory with one commit to compare it with all uncommitted changes, untracked files included. The detail panel shows the git command behind the comparison.
 
 ### Index and working tree
 

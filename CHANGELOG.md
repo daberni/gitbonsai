@@ -7,6 +7,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Added
 
 - ⌘1 to ⌘8 select a tab by its place and ⌘9 the last tab, listed by name in the Window menu.
+- Compare a commit with the working directory: ⌘-click the working directory row with one commit, or choose "Compare with Working Directory" in the commit menu or the command bar. The detail panel lists committed, staged and unstaged changes together and untracked files as added, with `git diff <commit>` shown.
 - Reopen closed tab (⇧⌘T) brings back the most recently closed repository tab at its old place; repeated presses go further back.
 - When the graph is wider than its column, author pictures of lanes out of view stay pinned, dimmed, at the left and right edge of the graph instead of scrolling away.
 - Diffs colour their hunks with syntax highlighting, taken from the whole file so strings and comments that start outside a hunk keep their colour.

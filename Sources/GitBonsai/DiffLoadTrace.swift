@@ -27,6 +27,7 @@ struct DiffLoadTrace {
         case .staged: source = "staged"
         case .untracked: source = "untracked"
         case .added(let commit): source = "root..\(commit.prefix(7))"
+        case .workingTree(let base): source = "\(base.prefix(7))..worktree"
         }
     }
 
