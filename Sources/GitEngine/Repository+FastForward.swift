@@ -16,11 +16,14 @@ public struct FastForwardResult: Sendable, Equatable {
     public let commits: Int
     /// The command as the user would type it, for the status line.
     public let commandLine: String
+    /// Local changes came along with `--autostash` and conflicted on their way back; the conflicts are in the working tree and the stash `autostash` stays.
+    public var localChangesConflicted = false
 }
 
 extension Repository {
     /// Moves the checked-out branch forward to `revision` (a branch, tag, remote branch or full SHA) with `git merge --ff-only`.
     /// A target the branch already contains, or one it has diverged from, is refused before anything runs.
+    /// Local changes always come along (`--autostash`), as with pull; when they conflict on their way back, the result says so.
     public func fastForwardCurrentBranch(to revision: String) async throws -> FastForwardResult {
         guard let fullName = await currentBranchRef() else { throw FastForwardError.detachedHead }
         let branch = String(fullName.dropFirst("refs/heads/".count))
@@ -28,11 +31,11 @@ extension Repository {
         let target = try await runner.run(["rev-parse", "--verify", "\(revision)^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard before != target, (try? await runner.run(["merge-base", "--is-ancestor", target, before])) == nil else { throw FastForwardError.upToDate(branch: branch) }
         guard (try? await runner.run(["merge-base", "--is-ancestor", before, target])) != nil else { throw FastForwardError.notFastForward(branch: branch) }
-        let arguments = ["merge", "--ff-only", revision]
-        _ = try await runner.runWrite(arguments)
+        let arguments = ["merge", "--ff-only", "--autostash", revision]
+        let result = try await runner.runWrite(arguments)
         let after = try await branchHead(branch)
         let count = try await runner.run(["rev-list", "--count", "\(before)..\(after)"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return FastForwardResult(branch: branch, commits: Int(count) ?? 0, commandLine: "git " + arguments.joined(separator: " "))
+        return FastForwardResult(branch: branch, commits: Int(count) ?? 0, commandLine: "git " + arguments.joined(separator: " "), localChangesConflicted: Self.autostashConflicted(result.stdoutString + "\n" + result.stderr))
     }
 
     /// Moves another local branch forward to the commit HEAD points at, without a checkout.

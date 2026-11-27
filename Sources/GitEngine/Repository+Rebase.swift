@@ -77,9 +77,10 @@ extension Repository {
     /// Replays the commits of `branch` after `oldBase` onto `newBase`: `git rebase --onto <newBase> <oldBase> <branch>`.
     /// A conflict stops git mid-rebase and is thrown; the rebase stays in progress.
     /// Commits that become empty on the new base, because their changes are already there, are dropped and counted.
+    /// Local changes always come along (`--autostash`); git applies them once the rebase ends, also after it stopped and was continued.
     @discardableResult
     public func rebase(onto newBase: String, from oldBase: String, branch: String) async throws -> OperationReport {
-        let result = try await runner.runWrite(["rebase", "--empty=drop", "--onto", newBase, oldBase, branch])
+        let result = try await runner.runWrite(["rebase", "--empty=drop", "--autostash", "--onto", newBase, oldBase, branch])
         return OperationReport(output: result.stderr + result.stdoutString)
     }
 

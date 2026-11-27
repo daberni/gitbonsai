@@ -126,7 +126,8 @@ final class RebaseOntoUseCase {
         let toast = Self.leftOutToast(branch: branch, base: base, target: targetRef)
         do {
             let range = try await repository.rebaseRange(onto: target, detection: detection)
-            let plan = RebasePlan(range: range, branches: await repository.stackedBranches(in: range.commits))
+            var plan = RebasePlan(range: range, branches: await repository.stackedBranches(in: range.commits))
+            plan.autostash = true
             let hint = CommitActions.publishedHint(await repository.publishedCommitCount(rewrittenBy: range.base), upstream: upstream)
             interactive.start(plan, note: CommitActions.note(InteractiveRebaseUseCase.command(plan), hint), finished: toast)
         } catch {

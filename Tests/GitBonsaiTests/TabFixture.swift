@@ -47,7 +47,6 @@ final class FakePrompter: Prompting {
     /// How often the working directory was selected to show conflicts.
     private(set) var conflictsShown = 0
     func showConflicts() { conflictsShown += 1 }
-    func reportConflictingReturn(of stash: String) { reports.append("conflicting return of \(stash)") }
     func showSheet(title: LocalizedStringResource, summary: LocalizedStringResource, details: String?, actions: [FailureAction]) { reports.append(title.text) }
     func toast(_ text: RefString, action: ToastAction?) { toasts.append(text.plain) }
 }

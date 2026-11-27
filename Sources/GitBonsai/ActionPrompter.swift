@@ -18,7 +18,6 @@ protocol Prompting: AnyObject, Sendable {
     func reportFailure(_ error: Error, title: LocalizedStringResource, summary: LocalizedStringResource?, actions: [FailureAction])
     /// Selects the working directory, where the conflicted files are listed.
     func showConflicts()
-    func reportConflictingReturn(of stash: String)
     func showSheet(title: LocalizedStringResource, summary: LocalizedStringResource, details: String?, actions: [FailureAction])
     func toast(_ text: RefString, action: ToastAction?)
     /// The toast action that shows the working directory with its conflicts.
@@ -45,6 +44,13 @@ extension Prompting {
         let operation = await repository.operationInProgress()
         let text = (stop ?? operation.map { .operation($0.kind) }).map { RefString($0.title(count: count)) } ?? RefString(title)
         toast(text, action: showConflictsAction)
+        showConflicts()
+    }
+
+    /// Changes set aside for a command conflicted when they came back: a toast with the number of conflicted files, and the working directory shows them; the stash named `stash` stays.
+    func reportConflictingReturn(of stash: String, in repository: Repository) async {
+        let count = (try? await repository.status())?.conflicted.count ?? 0
+        toast(RefString(ConflictStop.carriedChanges(stash: stash).title(count: count)), action: showConflictsAction)
         showConflicts()
     }
 }
@@ -117,11 +123,6 @@ final class ActionPrompter: Prompting {
 
     func showConflicts() {
         onShowConflicts?()
-    }
-
-    /// Changes set aside for a command conflicted when they came back: the working directory shows the conflicts, and the stash named `stash` stays.
-    func reportConflictingReturn(of stash: String) {
-        toast(RefString(LocalizedStringResource("failure.toast.stashConflict", defaultValue: "Local changes conflict on their way back; the stash “\(stash)” stays", bundle: .module)), action: showConflictsAction)
     }
 
     /// The sheet of a failure, also for a decision that a failure leads to, such as a rejected push. The chosen action runs once the sheet is gone.

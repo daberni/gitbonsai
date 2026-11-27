@@ -22,7 +22,7 @@ final class FastForwardTests: XCTestCase {
 
         XCTAssertEqual(result.branch, "main")
         XCTAssertEqual(result.commits, 2)
-        XCTAssertEqual(result.commandLine, "git merge --ff-only dev")
+        XCTAssertEqual(result.commandLine, "git merge --ff-only --autostash dev")
         XCTAssertEqual(try repo.git("rev-parse", "HEAD"), dev)
         XCTAssertTrue(FileManager.default.fileExists(atPath: repo.path + "/two.txt"))
     }
@@ -67,7 +67,7 @@ final class FastForwardTests: XCTestCase {
 
         let result = try await local.repository.fastForwardCurrentBranch(to: "refs/remotes/origin/dev")
 
-        XCTAssertEqual(result.commandLine, "git merge --ff-only refs/remotes/origin/dev")
+        XCTAssertEqual(result.commandLine, "git merge --ff-only --autostash refs/remotes/origin/dev")
         XCTAssertEqual(try local.git("rev-parse", "HEAD"), dev)
     }
 

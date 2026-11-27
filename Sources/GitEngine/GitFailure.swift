@@ -90,6 +90,8 @@ public struct OperationReport: Sendable, Equatable {
     public var alreadyApplied: Int
     /// Continuing found the step empty after the conflict resolution and skipped it.
     public var skippedEmptyStep: Bool
+    /// Local changes carried with `--autostash` conflicted when git applied them at the end; the stash `autostash` stays.
+    public var localChangesConflicted = false
 
     public init(alreadyApplied: Int = 0, skippedEmptyStep: Bool = false) {
         self.alreadyApplied = alreadyApplied
@@ -105,5 +107,6 @@ public struct OperationReport: Sendable, Equatable {
             return nil
         })
         self.init(alreadyApplied: skipped.count)
+        localChangesConflicted = Repository.autostashConflicted(output)
     }
 }

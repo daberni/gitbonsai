@@ -19,9 +19,10 @@ extension Repository {
     }
 
     /// Replays the current branch's own commits onto `commit`; commits that become empty are dropped. A conflict stops git mid-rebase and is thrown; the rebase stays in progress.
+    /// Local changes always come along (`--autostash`), as with `rebase(onto:from:branch:)`.
     @discardableResult
     public func rebaseCurrentBranch(onto commit: String) async throws -> OperationReport {
-        let result = try await runner.runWrite(["rebase", "--empty=drop", commit])
+        let result = try await runner.runWrite(["rebase", "--empty=drop", "--autostash", commit])
         return OperationReport(output: result.stderr + result.stdoutString)
     }
 

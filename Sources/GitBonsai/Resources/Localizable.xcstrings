@@ -8131,6 +8131,47 @@
         }
       }
     },
+    "failure.carried.conflicts" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Lokale Änderungen mit Konflikten in %1$lld Datei zurückgeholt, der Stash „%2$@“ bleibt erhalten"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Lokale Änderungen mit Konflikten in %1$lld Dateien zurückgeholt, der Stash „%2$@“ bleibt erhalten"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Local changes came back with conflicts in %1$lld file; the stash “%2$@” stays"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Local changes came back with conflicts in %1$lld files; the stash “%2$@” stays"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "failure.checkout.notCheckedOut" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -9527,23 +9568,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Show conflicts"
-          }
-        }
-      }
-    },
-    "failure.toast.stashConflict" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lokale Änderungen kollidieren beim Zurückholen; der Stash „%@“ bleibt erhalten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Local changes conflict on their way back; the stash “%@” stays"
           }
         }
       }

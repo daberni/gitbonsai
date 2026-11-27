@@ -175,7 +175,11 @@ final class CommitActions {
             do {
                 let report = try await viewModel.withUndoPoint(scope: undo, operation: note) { try await operation(repository) }
                 await viewModel.refresh(note: note, focus: .followHead)
-                if let toast = GitFailureText.toast(for: report) { prompter.toast(toast) }
+                if report?.localChangesConflicted == true {
+                    await prompter.reportConflictingReturn(of: FastForwardUseCase.autostash, in: repository)
+                } else if let toast = GitFailureText.toast(for: report) {
+                    prompter.toast(toast)
+                }
                 if endsRebase { onRebaseEnded?() }
             } catch {
                 let report = (error as? GitError).map { OperationReport(output: $0.stderr) }
@@ -196,7 +200,7 @@ final class CommitActions {
             self?.runOperation(failure: failure, conflict: conflict, note: carried, endsRebase: endsRebase, undo: undo) { repository in
                 var report: OperationReport?
                 let conflicted = try await repository.withLocalChangesStashed(message: message) { report = try await operation(repository) }
-                if conflicted { await prompter.reportConflictingReturn(of: message) }
+                if conflicted { await prompter.reportConflictingReturn(of: message, in: repository) }
                 return report
             }
         }

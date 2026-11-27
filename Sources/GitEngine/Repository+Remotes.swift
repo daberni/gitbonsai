@@ -64,8 +64,7 @@ public struct PullResult: Sendable, Equatable {
 
     /// git reports a conflicting autostash with exit code 0, so only its message tells: "Applying autostash resulted in conflicts" or "…however applying them resulted in conflicts", wrapped over lines.
     static func parse(_ result: GitCommandResult) -> PullResult {
-        let output = (result.stdoutString + "\n" + result.stderr).replacingOccurrences(of: "\n", with: " ")
-        return PullResult(localChangesConflicted: output.contains("resulted in conflicts"))
+        PullResult(localChangesConflicted: Repository.autostashConflicted(result.stdoutString + "\n" + result.stderr))
     }
 }
 

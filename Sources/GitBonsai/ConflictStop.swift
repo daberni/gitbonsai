@@ -7,6 +7,8 @@ enum ConflictStop: Equatable {
     case pull
     case stashApply
     case stashPop
+    /// Local changes carried past a command in the stash `stash` came back with conflicts; the stash stays.
+    case carriedChanges(stash: String)
 
     func title(count: Int) -> LocalizedStringResource {
         switch self {
@@ -17,6 +19,7 @@ enum ConflictStop: Equatable {
         case .pull: LocalizedStringResource("failure.pull.conflicts", defaultValue: "Pull stopped on conflicts in \(count) files", bundle: .module)
         case .stashApply: LocalizedStringResource("failure.stash.appliedWithConflicts", defaultValue: "Stash applied with conflicts in \(count) files", bundle: .module)
         case .stashPop: LocalizedStringResource("failure.stash.poppedWithConflicts", defaultValue: "Stash applied with conflicts in \(count) files; it stays", bundle: .module)
+        case .carriedChanges(let stash): LocalizedStringResource("failure.carried.conflicts", defaultValue: "Local changes came back with conflicts in \(count) files; the stash “\(stash)” stays", bundle: .module)
         }
     }
 }

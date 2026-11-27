@@ -60,6 +60,7 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 - Pull ⇧⌘L as configured, fast-forward only, merge or rebase; pull a branch that is not checked out.
 - Push ⇧⌘U, push and set the upstream — also for a branch that is not checked out, from its menu — push tags. A rejected push offers to pull and push again or to overwrite with `--force-with-lease`.
 - Fast-forward any local branch to its upstream or to HEAD without checking it out.
+- Fast-forward and rebase carry uncommitted changes along, as pull does.
 - **Delete Branches…** removes a branch everywhere at once, locally and on its remotes, and shows whether its commits exist anywhere else.
 - Add, edit and remove remotes.
 - Create lightweight or annotated tags, push, fetch and delete them locally or on a remote; the menus offer per remote only what applies, and replace a differing tag after asking.

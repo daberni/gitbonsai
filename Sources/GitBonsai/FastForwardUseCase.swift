@@ -64,6 +64,8 @@ final class FastForwardUseCase {
 
     // MARK: Running
 
+    /// Local changes always come along (`--autostash`). An untracked file in the way, which the autostash leaves alone, gets git's refusal with the offer to stash it and try again.
+    /// The status line can undo the move; the carried changes stay in the working tree then.
     func fastForward(to target: Target) {
         guard let branch = viewModel.currentBranch else { return }
         let repository = viewModel.repository
@@ -71,10 +73,14 @@ final class FastForwardUseCase {
         let targetName = Self.name(of: target)
         Task {
             do {
-                let result = try await repository.fastForwardCurrentBranch(to: revision)
+                let result = try await viewModel.withUndoPoint(scope: .head, operation: "git merge --ff-only \(revision)") { try await repository.fastForwardCurrentBranch(to: revision) }
                 let summary = RefString(LocalizedStringResource("branch.fastForward.done", defaultValue: "Fast-forwarded \(RefName.branch(branch)) by \(result.commits) commits to \(targetName.marked)", bundle: .module))
                 await viewModel.refresh(note: summary.plain + " · " + result.commandLine, focus: .followHead)
-                prompter.toast(summary)
+                if result.localChangesConflicted {
+                    await prompter.reportConflictingReturn(of: Self.autostash, in: repository)
+                } else {
+                    prompter.toast(summary)
+                }
             } catch let error as FastForwardError {
                 await viewModel.refresh(note: nil, focus: .followHead)
                 let reason: LocalizedStringResource? = switch error {
@@ -85,10 +91,15 @@ final class FastForwardUseCase {
                 prompter.report(error, title: Self.failure(branch), summary: reason)
             } catch {
                 await viewModel.refresh(note: nil, focus: .followHead)
-                prompter.report(error, title: Self.failure(branch))
+                let runner = ActionRunner(context: viewModel, prompter: prompter)
+                let retry = GitFailureText.isBlockedByLocalChanges(error) ? [runner.stashAndRetry(failure: Self.failure(branch), conflict: nil, note: "git merge --ff-only \(revision)", undo: .head, then: nil) { _ = try await $0.fastForwardCurrentBranch(to: revision) }] : []
+                prompter.report(error, title: Self.failure(branch), actions: retry)
             }
         }
     }
+
+    /// The name git gives the stash of `--autostash`, which stays when the changes conflict on their way back.
+    static let autostash = "autostash"
 
     /// A branch checked out nowhere can be put back from the status line; one checked out in another worktree is not, because Undo would move its ref without its files.
     func fastForwardToHead(_ branch: String, current: String) {

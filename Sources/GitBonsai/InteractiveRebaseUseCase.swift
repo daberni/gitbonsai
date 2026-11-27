@@ -229,7 +229,12 @@ final class InteractiveRebaseUseCase {
                 await viewModel.refresh(note: note, focus: .followHead)
                 switch outcome {
                 case .finished:
-                    if let finished { prompter.toast(finished) }
+                    // Carried changes that conflicted on their way back leave conflicts without an operation in progress.
+                    if plan.autostash, viewModel.status?.conflicted.isEmpty == false {
+                        await prompter.reportConflictingReturn(of: FastForwardUseCase.autostash, in: repository)
+                    } else if let finished {
+                        prompter.toast(finished)
+                    }
                     onEnded?()
                 case let .stopped(progress, output):
                     // A conflict or an edit stop is a state the banner shows; only a failed command is worth a message.

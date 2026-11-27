@@ -46,14 +46,14 @@ struct ActionRunner {
     }
 
     /// Runs the operation again with the local changes set aside. If they conflict on the way back, the working directory shows the conflicts and the stash stays; if the operation stops on conflicts itself, they wait in the stash.
-    private func stashAndRetry(failure: LocalizedStringResource, conflict: ConflictStop?, note: String, undo: UndoScope?, then: (() -> Void)?, _ operation: @escaping @Sendable (Repository) async throws -> Void) -> FailureAction {
+    func stashAndRetry(failure: LocalizedStringResource, conflict: ConflictStop?, note: String, undo: UndoScope?, then: (() -> Void)?, _ operation: @escaping @Sendable (Repository) async throws -> Void) -> FailureAction {
         let message = String(localized: "stash.message.before", defaultValue: "GitBonsai: before \(note)", bundle: .module, comment: "Message of the stash that carries local changes past a command; the argument is the git command.")
         let prompter = prompter
         let carried = String(localized: "stash.message.carriedAlong", defaultValue: "\(note) · local changes carried along in a stash", bundle: .module, comment: "Status line after a command ran with the local changes stashed around it; the argument is the git command.")
         return FailureAction(title: LocalizedStringResource("failure.action.stashAndRetry", defaultValue: "Stash changes and try again", bundle: .module)) {
             run(failure: failure, conflict: conflict, note: carried, undo: undo, then: then) { repository in
                 let conflicted = try await repository.withLocalChangesStashed(message: message) { try await operation(repository) }
-                if conflicted { await prompter.reportConflictingReturn(of: message) }
+                if conflicted { await prompter.reportConflictingReturn(of: message, in: repository) }
             }
         }
     }
