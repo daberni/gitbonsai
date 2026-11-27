@@ -8,7 +8,11 @@ extension DiffViewController {
     func showWholeFile(_ diff: FileDiff, notice: String?) {
         fileNotice.text = notice ?? ""
         fileNoticeHeight?.constant = notice == nil ? 0 : Theme.Diff.noticeHeight
-        fileViewer.show(wholeFileContent())
+        let content = wholeFileContent()
+        // The same text read again, as whenever the app becomes active, keeps what is selected in it.
+        let kept = fileViewer.content?.document.text == content.document.text ? fileViewer.textView.selectionManager.textSelections.map(\.range) : []
+        fileViewer.show(content)
+        if !kept.isEmpty { fileViewer.textView.selectionManager.setSelectedRanges(kept) }
         if style.options.wordDiff {
             // Word diff numbers follow the lines as shown, not the line diff's; navigation stops at each run of changed lines instead.
             let changed = fileLines.map { $0.kind != .context || !$0.segments.isEmpty }
@@ -24,7 +28,11 @@ extension DiffViewController {
     static var contextAboveChange: Int { 3 }
 
     private func wholeFileContent() -> TextViewer.Content {
-        let lines = fileLines
+        diffContent(of: fileLines, language: selection.flatMap { SyntaxLanguage(path: $0.path) }) { self.style.change(ofFileLine: $0) }
+    }
+
+    /// Lines of a diff for the viewer: washes in the colour of their side, the changed part of a paired line marked, old and new numbers in the gutter.
+    func diffContent(of lines: [DiffLine], language: SyntaxLanguage?, change: (Int) -> IntralineChange?) -> TextViewer.Content {
         let document = TextDocument(lines: lines.map(\.text), carriageReturns: lines.filter(\.carriageReturn).count)
         var decorations: [Int: TextViewerDecoration] = [:]
         let showsInvisibles = style.options.showsInvisibles
@@ -36,15 +44,15 @@ extension DiffViewController {
             decoration.showsInvisibles = showsInvisibles && line.kind != .context
             decoration.carriageReturn = showsInvisibles && line.carriageReturn && style.notice == nil
             decoration.missingNewline = line.missingNewline
-            decoration.marks = marks(of: line, at: index)
+            decoration.marks = marks(of: line, change: change(index))
             let isPlain = tint == nil && decoration.marks.isEmpty && !decoration.missingNewline && !decoration.carriageReturn
             if !isPlain { decorations[index] = decoration }
         }
-        return TextViewer.Content(document: document, language: selection.flatMap { SyntaxLanguage(path: $0.path) }, decorations: decorations, sideColumn: DiffSideColumn(lines: lines))
+        return TextViewer.Content(document: document, language: language, decorations: decorations, sideColumn: DiffSideColumn(lines: lines))
     }
 
     /// The changed part of a paired line, or each changed word of a word diff line in the colour of its side.
-    private func marks(of line: DiffLine, at index: Int) -> [TextViewerDecoration.Mark] {
+    private func marks(of line: DiffLine, change: IntralineChange?) -> [TextViewerDecoration.Mark] {
         guard line.segments.isEmpty else {
             var column = 0
             return line.segments.compactMap { segment in
@@ -54,13 +62,13 @@ extension DiffViewController {
                 return TextViewerDecoration.Mark(columns: column..<(column + length), tint: tint.withAlphaComponent(Theme.Diff.emphasisTint), struck: segment.kind == .removed)
             }
         }
-        guard let tint = Self.tint(of: line.kind), let scalars = style.change(ofFileLine: index)?.range else { return [] }
+        guard let tint = Self.tint(of: line.kind), let scalars = change?.range else { return [] }
         let columns = Self.utf16Columns(of: scalars, in: line.text)
         return [TextViewerDecoration.Mark(columns: columns, tint: tint.withAlphaComponent(Theme.Diff.emphasisTint))]
     }
 
     /// The intraline diff counts Unicode scalars; the viewer counts UTF-16 units.
-    private static func utf16Columns(of scalars: Range<Int>, in text: String) -> Range<Int> {
+    static func utf16Columns(of scalars: Range<Int>, in text: String) -> Range<Int> {
         let view = text.unicodeScalars
         let lower = view.index(view.startIndex, offsetBy: min(scalars.lowerBound, view.count))
         let upper = view.index(view.startIndex, offsetBy: min(scalars.upperBound, view.count))

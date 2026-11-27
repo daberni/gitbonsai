@@ -95,6 +95,8 @@ final class SnapshotTests: XCTestCase {
             let head = try XCTUnwrap(fixture.model.commits.first)
             controller.openFile(FileSelection(path: "Leaves.swift", originalPath: nil, source: .commit(head)))
             try await settle()
+            // Syntax colours come in off the main thread; under load they can take longer than the settle.
+            try await waitUntil { controller.diff.style.syntax != nil }
             try Snapshot.assert(controller.view, named: "diff-\(name)")
             window.close()
         }
@@ -264,7 +266,26 @@ final class SnapshotTests: XCTestCase {
             let head = try XCTUnwrap(fixture.model.commits.first)
             controller.openFile(FileSelection(path: "Leaves.swift", originalPath: nil, source: .commit(head)))
             try await settle()
+            // Syntax colours come in off the main thread; under load they can take longer than the settle.
+            try await waitUntil { controller.diff.style.syntax != nil }
             try Snapshot.assert(controller.view, named: "diff-invisibles-\(name)")
+            window.close()
+        }
+    }
+
+    /// Lines selected in one hunk of an unstaged diff: the selection over the washes, and the hunk's buttons acting on the lines.
+    func testDiffWithSelectedLines() async throws {
+        let repo = try repository()
+        try repo.write("README.md", "# Bonsai tree\n\nA small tree,\ngrown slowly.\n")
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            controller.openFile(FileSelection(path: "README.md", originalPath: nil, source: .unstaged))
+            try await settle()
+            let viewer = try XCTUnwrap(controller.diff.hunks.viewer(ofHunk: 0))
+            let text = viewer.textView.string as NSString
+            viewer.textView.selectionManager.setSelectedRanges([NSRange(location: 0, length: text.range(of: "tree,").upperBound)])
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-selected-lines-\(name)")
             window.close()
         }
     }

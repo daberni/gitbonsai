@@ -208,7 +208,7 @@ final class BadgeView: NSView {
     }
 }
 
-/// The header of one hunk: its range and section, and the actions for this hunk alone.
+/// The header of one hunk: its range and section, and the actions for this hunk alone, or for its selected lines while it has some.
 final class DiffHunkView: NSView {
     var onAction: (() -> Void)?
     var onDiscard: (() -> Void)?
@@ -216,6 +216,15 @@ final class DiffHunkView: NSView {
     let action = NSButton()
     let discard = NSButton()
     private var blockedReason: String?
+    /// Every title each button can take, so it keeps its width when the selection switches it between hunk and lines.
+    private var actionTitles: [String] = []
+    private var discardTitles: [String] = []
+
+    /// A button's title and all titles it switches between.
+    struct ButtonTitle {
+        let shown: String
+        let reserving: [String]
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -228,7 +237,6 @@ final class DiffHunkView: NSView {
         action.action = #selector(run(_:))
         discard.bezelStyle = .rounded
         discard.controlSize = .small
-        discard.title = String(localized: "diff.hunk.discard", defaultValue: "Discard Hunk", bundle: .module)
         discard.target = self
         discard.action = #selector(runDiscard(_:))
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -236,21 +244,20 @@ final class DiffHunkView: NSView {
         addSubview(discard)
         addSubview(action)
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: DiffLineView.textX - Theme.Diff.signColumn),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: DiffNoticeView.textX),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
             label.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.Diff.hunkLabelWidth),
         ])
     }
 
-    /// The buttons keep to the right edge of what is visible, also while long lines scroll the diff sideways; discarding sits left of staging.
+    /// The buttons keep to the right edge of the header, which spans the visible width; discarding sits left of staging.
     override func layout() {
         super.layout()
-        action.sizeToFit()
-        discard.sizeToFit()
-        // The clip view's sideways offset, not `visibleRect`, which is empty for rows prepared above or below the visible ones.
-        let visibleMaxX = enclosingScrollView.map { min(convert($0.contentView.bounds, from: $0.contentView).maxX, bounds.maxX) } ?? bounds.maxX
-        action.setFrameOrigin(NSPoint(x: visibleMaxX - Theme.Space.m - action.frame.width, y: (bounds.height - action.frame.height) / 2))
-        discard.setFrameOrigin(NSPoint(x: action.frame.minX - Theme.Space.s - discard.frame.width, y: (bounds.height - discard.frame.height) / 2))
+        fit(action, to: actionTitles)
+        fit(discard, to: discardTitles)
+        action.setFrameOrigin(NSPoint(x: bounds.maxX - Theme.Space.m - action.frame.width, y: (bounds.height - action.frame.height) / 2))
+        let discardEnd = action.isHidden ? bounds.maxX - Theme.Space.m : action.frame.minX - Theme.Space.s
+        discard.setFrameOrigin(NSPoint(x: discardEnd - discard.frame.width, y: (bounds.height - discard.frame.height) / 2))
         removeAllToolTips()
         if let blockedReason {
             let shown = [action, discard].filter { !$0.isHidden }.map(\.frame)
@@ -258,20 +265,29 @@ final class DiffHunkView: NSView {
         }
     }
 
-    /// Laid out before the table inserted it, the header had no clip view and placed its buttons at its own right edge, which long lines push out of sight.
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        needsLayout = true
+    /// As wide as the widest of `titles`.
+    private func fit(_ button: NSButton, to titles: [String]) {
+        let shown = button.title
+        let width = titles.map { title in
+            button.title = title
+            return button.fittingSize.width
+        }.max() ?? 0
+        button.title = shown
+        button.sizeToFit()
+        button.setFrameSize(NSSize(width: max(width, button.frame.width), height: button.frame.height))
     }
 
     required init?(coder: NSCoder) { nil }
 
-    /// With `blockedReason` the buttons stay in place but disabled, and hovering them shows the reason.
-    func show(_ hunk: DiffHunk, actionTitle: String?, canDiscard: Bool, blockedReason: String? = nil) {
+    /// With `blockedReason` the buttons stay in place but disabled, and hovering them shows the reason. A nil title hides its button.
+    func show(_ hunk: DiffHunk, action actionTitle: ButtonTitle?, discard discardTitle: ButtonTitle?, blockedReason: String? = nil) {
         label.stringValue = hunk.header
-        action.title = actionTitle ?? ""
+        action.title = actionTitle?.shown ?? ""
         action.isHidden = actionTitle == nil
-        discard.isHidden = !canDiscard
+        actionTitles = actionTitle?.reserving ?? []
+        discard.title = discardTitle?.shown ?? ""
+        discard.isHidden = discardTitle == nil
+        discardTitles = discardTitle?.reserving ?? []
         self.blockedReason = blockedReason
         for button in [action, discard] {
             button.isEnabled = blockedReason == nil

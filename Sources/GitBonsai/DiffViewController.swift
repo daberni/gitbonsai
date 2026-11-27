@@ -6,22 +6,16 @@ import os
 /// The "Whole file" mode shows the whole file with the changes in place instead, in the shared `TextViewer`; hunks are staged in the "Diff" mode only.
 /// Embedded in `StackedDiffController` it shows one of several files: as tall as its content, scrolled by the stack around it.
 @MainActor
-final class DiffViewController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
-    enum Row {
-        case hunk(Int)
-        case line(hunk: Int, line: Int)
-        /// A sentence about the whole file above its lines.
-        case notice(String)
-    }
-
+final class DiffViewController: NSObject {
     let view = NSView()
     var onClose: (() -> Void)?
     var selection: FileSelection?
 
-    private let staging: StagingUseCase
+    let staging: StagingUseCase
     let repository: () -> Repository
     let header = DiffHeaderView()
-    let table = NSTableView()
+    /// The "Diff" mode: each hunk with its header and its selectable lines.
+    let hunks = DiffHunkStack()
     let scroll: NSScrollView
     let isEmbedded: Bool
     /// The embedded view's height, which follows its content.
@@ -35,7 +29,6 @@ final class DiffViewController: NSObject, NSTableViewDataSource, NSTableViewDele
     var imageMode: ImageDiffMode
     /// Images over the automatic limit load once asked for, for the file shown.
     var loadsLargeImages = false
-    let column = NSTableColumn(identifier: .init("diff"))
     /// The diff git applies hunks from, under the whitespace options.
     var diff: FileDiff?
     /// The same changes as a word diff, read in the "Diff" mode while that option is on.
@@ -55,9 +48,8 @@ final class DiffViewController: NSObject, NSTableViewDataSource, NSTableViewDele
     let fileViewer: TextViewer
     let fileNotice = DiffNoticeView()
     var fileNoticeHeight: NSLayoutConstraint?
-    /// The rows hunk navigation stops at: hunk headers, or in the "Whole file" mode the viewer's line each hunk starts with.
+    /// The viewer's line each hunk starts with in the "Whole file" mode, where hunk navigation stops.
     var hunkStarts: [Int] = []
-    var rows: [Row] = []
     var loadTask: Task<Void, Never>?
     /// Parses both versions of the shown file for the hunks' syntax colours.
     var syntaxTask: Task<Void, Never>?
@@ -75,7 +67,7 @@ final class DiffViewController: NSObject, NSTableViewDataSource, NSTableViewDele
         style = DiffLineStyle(options: preferences.options)
         isEmbedded = embedded
         scroll = embedded ? NestedScrollView() : NSScrollView()
-        fileViewer = TextViewer(nested: embedded)
+        fileViewer = TextViewer(placement: embedded ? .nested : .standalone)
         super.init()
         header.isEmbedded = embedded
         header.onClose = { [weak self] in self?.onClose?() }
@@ -86,33 +78,21 @@ final class DiffViewController: NSObject, NSTableViewDataSource, NSTableViewDele
         header.onFileAction = { [weak self] in self?.runFileAction() }
         header.onImageModeChange = { [weak self] in self?.switchImageMode(to: $0) }
         imageView.onLoadLarge = { [weak self] in self?.loadLargeImages() }
-        configureTable()
+        hunks.delegate = self
+        hunks.keepsAllHunks = embedded
         layout()
     }
 
-    private func configureTable() {
-        table.dataSource = self
-        table.delegate = self
-        table.headerView = nil
-        table.style = .plain
-        table.intercellSpacing = .zero
-        table.backgroundColor = Theme.surface0
-        table.selectionHighlightStyle = .none
-        table.gridStyleMask = []
-        table.usesAutomaticRowHeights = false
-        column.resizingMask = .autoresizingMask
-        table.addTableColumn(column)
-        table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-    }
-
     private func layout() {
-        scroll.documentView = table
+        scroll.documentView = hunks
         scroll.hasVerticalScroller = !isEmbedded
         scroll.hasHorizontalScroller = true
         scroll.drawsBackground = true
         scroll.backgroundColor = Theme.surface0
         scroll.contentView.postsBoundsChangedNotifications = true
+        scroll.contentView.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled(_:)), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        NotificationCenter.default.addObserver(self, selector: #selector(scrolled(_:)), name: NSView.frameDidChangeNotification, object: scroll.contentView)
         emptyState.isHidden = true
         emptyState.onAction = { [weak self] in self?.retry() }
         imageView.isHidden = true
@@ -159,14 +139,14 @@ final class DiffViewController: NSObject, NSTableViewDataSource, NSTableViewDele
     /// Room for every row, for the images, or for the empty state, plus a horizontal scroller that takes space.
     func fitEmbeddedHeight() {
         guard let embeddedHeight else { return }
-        let lines = !imageView.isHidden ? Theme.Diff.stackedImageHeight : !fileViewer.isHidden ? (fileNoticeHeight?.constant ?? 0) + fileViewer.contentHeight : scroll.isHidden || rows.isEmpty ? Theme.Diff.stackedEmptyHeight : table.rect(ofRow: rows.count - 1).maxY
+        let lines = !imageView.isHidden ? Theme.Diff.stackedImageHeight : !fileViewer.isHidden ? (fileNoticeHeight?.constant ?? 0) + fileViewer.contentHeight : scroll.isHidden || hunks.contentHeight == 0 ? Theme.Diff.stackedEmptyHeight : hunks.contentHeight
         let scroller = scroll.hasHorizontalScroller && NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
         embeddedHeight.constant = Theme.Diff.headerHeight + lines + scroller
     }
 
-    /// Hunk headers place their button by what is visible; a sideways scroll moves it along in every row the table keeps.
+    /// The hunks follow the scroll view: which have views, and the sideways offset they all share.
     @objc private func scrolled(_ notification: Notification) {
-        table.enumerateAvailableRowViews { rowView, _ in (rowView.view(atColumn: 0) as? NSView)?.needsLayout = true }
+        hunks.update()
     }
 
     // MARK: Actions
@@ -176,25 +156,32 @@ final class DiffViewController: NSObject, NSTableViewDataSource, NSTableViewDele
         if selection.isUnstageable { staging.unstage([selection.path]) } else { staging.stage([selection.path]) }
     }
 
+    /// Stages or unstages the hunk, or only its selected lines when it has some.
     func runHunkAction(_ index: Int) {
         guard !style.options.changesHunks, let selection, let diff, diff.hunks.indices.contains(index) else { return }
+        let lines = changedLines(hunks.selectedLines(ofHunk: index), inHunk: index)
+        if !lines.isEmpty { return runLineAction(lines, inHunk: index, discarding: false) }
         if selection.isUnstageable { staging.unstage(diff.hunks[index], of: diff) } else { staging.stage(diff.hunks[index], of: diff) }
     }
 
+    /// Discards the hunk, or only its selected lines when it has some.
     func discardHunk(_ index: Int) {
         guard !style.options.changesHunks, let selection, selection.isStageable, let diff, diff.hunks.indices.contains(index) else { return }
+        let lines = changedLines(hunks.selectedLines(ofHunk: index), inHunk: index)
+        if !lines.isEmpty { return runLineAction(lines, inHunk: index, discarding: true) }
         staging.discard(diff.hunks[index], of: diff, untracked: selection.source == .untracked)
     }
 
     /// Near the end of the file several hunks can share one scroll position; a jump goes to the next hunk that actually moves the view, and beeps when none does.
     private func jumpToHunk(forward: Bool) {
         if !fileViewer.isHidden { return jumpToChange(forward: forward) }
-        let top = topRow
         let current = clipView?.bounds.minY ?? 0
-        let candidates = forward ? hunkStarts.filter { $0 > top } : hunkStarts.filter { $0 < top }.reversed()
-        let target = candidates.first { forward ? offset(ofRow: $0) > current : offset(ofRow: $0) < current }
+        let top = hunks.hunk(at: current)
+        let all = Array(0..<hunks.hunkCount)
+        let candidates = forward ? all.filter { $0 > top } : all.filter { $0 <= top }.reversed()
+        let target = candidates.first { forward ? offset(ofHunk: $0) > current : offset(ofHunk: $0) < current }
         guard let target else { NSSound.beep(); return }
-        scrollToTop(row: target)
+        scrollToTop(hunk: target)
     }
 
     /// The same in the whole file: by the viewer's lines and offsets.
@@ -208,66 +195,27 @@ final class DiffViewController: NSObject, NSTableViewDataSource, NSTableViewDele
         fileViewer.scrollToTop(line: target, resettingSideways: false)
     }
 
-    /// The first row in view.
-    var topRow: Int { table.rows(in: table.visibleRect).location }
+    private var clipView: NSClipView? { scroll.contentView }
 
-    private var clipView: NSClipView? { table.enclosingScrollView?.contentView }
-
-    /// Where a hunk starts goes to the top of the view, unless that would show empty space below the last line: then the last line sits at the bottom.
-    func scrollToTop(row: Int, resettingSideways: Bool = false) {
-        guard let scroll = table.enclosingScrollView else { return }
+    /// Where a hunk starts goes to the top of the view, unless that would show empty space below the last line: then the last line sits at the bottom. Without a hunk, the top.
+    func scrollToTop(hunk: Int?, resettingSideways: Bool = false) {
         let x = resettingSideways ? 0 : scroll.contentView.bounds.minX
-        scroll.contentView.scroll(to: NSPoint(x: x, y: offset(ofRow: row)))
+        scroll.contentView.scroll(to: NSPoint(x: x, y: hunk.map(offset(ofHunk:)) ?? 0))
         scroll.reflectScrolledClipView(scroll.contentView)
     }
 
-    /// The vertical scroll offset that brings a row to the top, clamped to the document. `NSClipView.scroll(to:)` takes any point as given.
-    private func offset(ofRow row: Int) -> CGFloat {
-        guard let clipView, rows.indices.contains(row) else { return 0 }
-        let lastOffset = max(0, table.frame.height - clipView.bounds.height)
-        return min(max(0, table.rect(ofRow: row).minY), lastOffset)
+    /// The vertical scroll offset that brings a hunk to the top, clamped to the document. `NSClipView.scroll(to:)` takes any point as given.
+    private func offset(ofHunk hunk: Int) -> CGFloat {
+        guard let clipView else { return 0 }
+        let lastOffset = max(0, hunks.frame.height - clipView.bounds.height)
+        return min(max(0, hunks.offset(ofHunk: hunk)), lastOffset)
     }
 
 
     /// Hunks of a word diff or a diff without some whitespace do not match the file; staging or discarding them needs the plain diff.
-    private var hunkBlockedReason: String? {
+    var hunkBlockedReason: String? {
         guard style.options.changesHunks else { return nil }
         return String(localized: "diff.hunk.blockedByOptions", defaultValue: "Turn off Word Diff and the Ignore options to stage or discard single hunks. Whole files can still be staged.", bundle: .module, comment: "Tooltip of the disabled hunk buttons while the diff options change the hunks")
-    }
-
-    // MARK: Table
-
-    func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
-
-    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        switch rows[row] {
-        case .line: Theme.Diff.lineHeight
-        case .hunk: Theme.Diff.hunkHeight
-        case .notice: Theme.Diff.noticeHeight
-        }
-    }
-
-    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        switch rows[row] {
-        case .hunk(let index):
-            let view = (tableView.makeView(withIdentifier: .init("hunk"), owner: nil) as? DiffHunkView) ?? DiffHunkView()
-            view.identifier = .init("hunk")
-            let title: String? = selection?.isUnstageable == true ? String(localized: "diff.hunk.unstage", defaultValue: "Unstage Hunk", bundle: .module) : selection?.isStageable == true ? String(localized: "diff.hunk.stage", defaultValue: "Stage Hunk", bundle: .module) : nil
-            if let shown { view.show(shown.hunks[index], actionTitle: title, canDiscard: selection?.isStageable == true, blockedReason: hunkBlockedReason) }
-            view.onAction = { [weak self] in self?.runHunkAction(index) }
-            view.onDiscard = { [weak self] in self?.discardHunk(index) }
-            return view
-        case .line(let hunk, let line):
-            let view = (tableView.makeView(withIdentifier: .init("line"), owner: nil) as? DiffLineView) ?? DiffLineView()
-            view.identifier = .init("line")
-            if let shown { view.content = style.content(ofHunk: hunk, line: line, in: shown) }
-            return view
-        case .notice(let text):
-            let view = (tableView.makeView(withIdentifier: .init("notice"), owner: nil) as? DiffNoticeView) ?? DiffNoticeView()
-            view.identifier = .init("notice")
-            view.text = text
-            return view
-        }
     }
 }
 
@@ -313,8 +261,5 @@ struct NumberPair: Hashable {
         old = line.oldNumber
         new = line.newNumber
     }
-}
-
-extension DiffViewController {
 }
 

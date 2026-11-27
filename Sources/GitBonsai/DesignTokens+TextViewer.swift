@@ -16,6 +16,8 @@ extension Theme {
         /// Matches of the find bar, and the current one more strongly.
         static let matchWash: CGFloat = 0.22
         static let currentMatchWash: CGFloat = 0.5
+        /// The selected text, over the washes of added and removed lines.
+        static let selectionWash: CGFloat = 0.5
         /// Lines above and below the visible ones that are highlighted ahead, so a short scroll shows colour at once.
         static let highlightMargin = 200
     }

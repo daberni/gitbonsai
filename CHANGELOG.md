@@ -10,6 +10,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Compare a commit with the working directory: ⌘-click the working directory row with one commit, or choose "Compare with Working Directory" in the commit menu or the command bar. The detail panel lists committed, staged and unstaged changes together and untracked files as added, with `git diff <commit>` shown.
 - Reopen closed tab (⇧⌘T) brings back the most recently closed repository tab at its old place; repeated presses go further back.
 - When the graph is wider than its column, author pictures of lanes out of view stay pinned, dimmed, at the left and right edge of the graph instead of scrolling away.
+- The text of a diff's hunks and of the whole file can be selected and copied (⌘C, ⌘A, double and triple click) without line numbers or `+`/`-` signs; all hunks scroll sideways together.
+- Selected lines can be staged, unstaged or discarded on their own: the hunk's buttons turn into "Stage Lines", "Unstage Lines" and "Discard Lines" while lines are selected, and the context menu of a selection offers them too.
 - Diffs colour their hunks with syntax highlighting, taken from the whole file so strings and comments that start outside a hunk keep their colour.
 
 ### Changed

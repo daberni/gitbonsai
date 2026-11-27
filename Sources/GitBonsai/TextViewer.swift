@@ -16,8 +16,21 @@ final class TextViewer: NSView {
         var sideColumn: TextViewerSideColumn?
     }
 
+    /// Where a viewer sits: on its own, as tall as its text in a stack of files, or as one hunk of a diff whose surroundings scroll it both ways.
+    enum Placement {
+        case standalone
+        case nested
+        /// Selectable, without its own scrollers or find bar; the caller sets the sideways offset so all hunks move together.
+        case hunk
+    }
+
     /// The selection as line and column ranges, after every change.
     var onSelectionChange: (([TextSelection]) -> Void)?
+    /// The items of the context menu over the text; Copy comes first by itself.
+    var contextMenuItems: (() -> [NSMenuItem])?
+    /// The text is at least this wide, so viewers that scroll sideways together reach equally far.
+    var minimumTextWidth: CGFloat = 0
+    let placement: Placement
 
     let textView: ViewerTextView
     let scroll: NSScrollView
@@ -31,18 +44,29 @@ final class TextViewer: NSView {
     var find: TextFind?
     var currentMatch: Int?
 
-    /// `nested` passes vertical scrolling on to an enclosing scroll view, for a viewer that is as tall as its text inside a stack of files.
-    init(nested: Bool = false) {
-        textView = ViewerTextView(string: "", font: Theme.mono, textColor: Theme.ink, lineHeightMultiplier: Self.lineHeightMultiplier, wrapLines: false, isEditable: false, isSelectable: false, letterSpacing: 1)
-        scroll = nested ? NestedScrollView() : NSScrollView()
+    /// `.nested` passes vertical scrolling on to an enclosing scroll view, for a viewer that is as tall as its text inside a stack of files; `.hunk` passes on all scrolling.
+    init(placement: Placement = .standalone) {
+        self.placement = placement
+        textView = ViewerTextView(string: "", font: Theme.mono, textColor: Theme.ink, lineHeightMultiplier: Self.lineHeightMultiplier, wrapLines: false, isEditable: false, isSelectable: true, letterSpacing: 1)
+        scroll = switch placement {
+        case .standalone: NSScrollView()
+        case .nested: NestedScrollView()
+        case .hunk: PassingScrollView()
+        }
         super.init(frame: .zero)
+        if placement == .hunk { scroll.contentView = HunkClipView() }
         textView.viewer = self
         textView.edgeInsets = HorizontalEdgeInsets(left: Theme.TextViewer.textInset, right: Theme.TextViewer.textInset)
         textView.selectionManager.highlightSelectedLine = false
+        // The backdrop draws the selection: CodeEditTextView ends a selected line's fill at a text width it never measures (see `fitWidth`).
+        textView.selectionManager.selectionBackgroundColor = .clear
         textView.setAccessibilityIdentifier("textViewer.text")
+        let click = NSClickGestureRecognizer(target: self, action: #selector(clicked))
+        click.delaysPrimaryMouseButtonEvents = false
+        textView.addGestureRecognizer(click)
         scroll.documentView = textView
-        scroll.hasVerticalScroller = !nested
-        scroll.hasHorizontalScroller = true
+        scroll.hasVerticalScroller = placement == .standalone
+        scroll.hasHorizontalScroller = placement != .hunk
         scroll.drawsBackground = false
         scroll.contentView.drawsBackground = false
         scroll.contentView.postsBoundsChangedNotifications = true
@@ -52,7 +76,6 @@ final class TextViewer: NSView {
         findBar.isHidden = true
         arrangeViews()
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
-        // Selection stays off until clicks behave as in a native text view; CodeEditTextView ignores a single click in read-only text.
         NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: TextSelectionManager.selectionChangedNotification, object: textView.selectionManager)
     }
 
@@ -97,7 +120,7 @@ final class TextViewer: NSView {
 
     /// ⌘F, ⌘G, ⇧⌘G and ⌘L belong to the viewer while its text or find bar has the focus; elsewhere ⌘F stays the commit search.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard window?.firstResponder === textView || findBar.hasFocus else { return super.performKeyEquivalent(with: event) }
+        guard placement != .hunk, window?.firstResponder === textView || findBar.hasFocus else { return super.performKeyEquivalent(with: event) }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         switch (event.charactersIgnoringModifiers?.lowercased(), flags) {
         case ("f", .command):
@@ -202,11 +225,67 @@ final class TextViewer: NSView {
     private func fitWidth(to document: TextDocument) {
         let text = document.text as NSString
         let longest = (0..<document.lineCount).map { document.range(ofLine: $0) }.max { $0.length < $1.length }
-        let width = longest.map { NSAttributedString(string: text.substring(with: $0), attributes: textView.typingAttributes).size().width.rounded(.up) } ?? 0
+        let longestWidth = longest.map { NSAttributedString(string: text.substring(with: $0), attributes: textView.typingAttributes).size().width.rounded(.up) } ?? 0
+        let width = max(longestWidth, minimumTextWidth)
         textView.edgeInsets = HorizontalEdgeInsets(left: Theme.TextViewer.textInset, right: Theme.TextViewer.textInset + width)
     }
 
+    /// The width of the longest of `lines` as the viewer lays it out, for callers that line up several viewers.
+    static func textWidth(ofLongest lines: [String]) -> CGFloat {
+        let attributes: [NSAttributedString.Key: Any] = [.font: Theme.mono]
+        let longest = lines.max { $0.utf16.count < $1.utf16.count } ?? ""
+        return NSAttributedString(string: longest, attributes: attributes).size().width.rounded(.up)
+    }
+
+    /// Colours stretches of lines given in UTF-16 columns, for text whose colours come from elsewhere, such as a diff hunk coloured from both whole versions of its file.
+    func colour(_ stretches: [(line: Int, columns: Range<Int>, color: NSColor)]) {
+        guard let storage = textView.textStorage, let document = content?.document, !stretches.isEmpty else { return }
+        storage.beginEditing()
+        for stretch in stretches where stretch.line < document.lineCount {
+            let range = Self.range(of: stretch.columns, inLine: stretch.line, of: document)
+            guard NSMaxRange(range) <= storage.length else { continue }
+            storage.addAttribute(.foregroundColor, value: stretch.color, range: range)
+        }
+        storage.endEditing()
+        textView.needsDisplay = true
+    }
+
+    /// The sideways offset of the text, set by the caller of hunk viewers.
+    var sidewaysOffset: CGFloat {
+        get { scroll.contentView.bounds.minX }
+        set {
+            guard scroll.contentView.bounds.minX != newValue else { return }
+            scroll.contentView.scroll(to: NSPoint(x: newValue, y: 0))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+    }
+
     // MARK: Selection
+
+    /// The selected text, lines joined with a newline; the gutter and the side column are never part of it.
+    var selectedText: String {
+        guard let document = content?.document else { return "" }
+        let text = document.text as NSString
+        return textView.selectionManager.textSelections.filter { $0.range.length > 0 }.map { text.substring(with: $0.range) }.joined(separator: "\n")
+    }
+
+    /// Lines a selection with at least one character touches; a bare caret selects nothing.
+    var linesWithSelectedText: IndexSet {
+        guard let document = content?.document else { return [] }
+        return IndexSet(textView.selectionManager.textSelections.filter { $0.range.length > 0 }.flatMap { Array(document.selection(of: $0.range).lines) })
+    }
+
+    /// CodeEditTextView keeps the selection on a single click into read-only text; a native text view ends it there.
+    @objc private func clicked(_ recognizer: NSClickGestureRecognizer) {
+        guard !(NSApp.currentEvent?.modifierFlags.contains(.shift) ?? false) else { return }
+        clearSelection()
+    }
+
+    func clearSelection() {
+        guard !textView.selectionManager.textSelections.isEmpty else { return }
+        textView.selectionManager.setSelectedRanges([])
+        textView.needsDisplay = true
+    }
 
     var selections: [TextSelection] {
         guard let document = content?.document else { return [] }

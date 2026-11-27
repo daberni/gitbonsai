@@ -138,8 +138,7 @@ extension DiffViewController {
             load(selection, scroll: .keep, closesWhenGone: false)
             return
         }
-        column.minWidth = contentWidth()
-        table.reloadData()
+        hunks.reload(notices: hunks.notices, lineCounts: shownLineCounts, lines: shownTexts, force: true)
         if mode == .file, !fileViewer.isHidden, let diff { showWholeFile(diff, notice: fileNotice.text.isEmpty ? nil : fileNotice.text) }
     }
 
@@ -149,8 +148,8 @@ extension DiffViewController {
         fileLines = full?.hunks.flatMap(\.lines) ?? []
         header.show(selection, diff: diff, mode: mode, options: style.options)
         style.prepare(diff: shown, fileLines: fileLines)
-        rows = imageNotice.map { [.notice($0)] } ?? []
-        rows += style.notice.map { [.notice($0)] } ?? []
+        var notices = imageNotice.map { [$0] } ?? []
+        notices += style.notice.map { [$0] } ?? []
         hunkStarts = []
         let showsImages = applyImages()
         let empty = failure.map(Self.failureContent) ?? (showsImages ? nil : onlyLeftOut ? Self.leftOutContent(style.options.whitespace) : Self.emptyContent(for: diff, encoding: encoding))
@@ -161,24 +160,16 @@ extension DiffViewController {
         fileViewer.isHidden = !showsFile
         fileNotice.isHidden = !showsFile
         if showsFile { scroll.isHidden = true }
+        let showsHunks = !showsFile && empty == nil && shown != nil
         if showsFile, let diff {
-            let notices = rows.compactMap { row -> String? in if case .notice(let text) = row { text } else { nil } }
             showWholeFile(diff, notice: notices.isEmpty ? nil : notices.joined(separator: " · "))
-            rows = []
-        } else if let shown, empty == nil {
-            for (hunkIndex, hunk) in shown.hunks.enumerated() {
-                hunkStarts.append(rows.count)
-                rows.append(.hunk(hunkIndex))
-                rows += hunk.lines.indices.map { .line(hunk: hunkIndex, line: $0) }
-            }
         }
-        column.minWidth = contentWidth()
-        table.reloadData()
+        hunks.reload(notices: showsHunks ? notices : [], lineCounts: showsHunks ? shownLineCounts : [], lines: showsHunks ? shownTexts : [], force: false)
         fitEmbeddedHeight()
         highlightHunks(selection: selection, show: !showsFile && empty == nil)
         // The whole file opens where its first change is.
         if case .start(let sideways) = scrolling {
-            if showsFile { fileViewer.scrollToTop(line: hunkStarts.first ?? 0, resettingSideways: sideways) } else { scrollToTop(row: 0, resettingSideways: sideways) }
+            if showsFile { fileViewer.scrollToTop(line: hunkStarts.first ?? 0, resettingSideways: sideways) } else { scrollToTop(hunk: nil, resettingSideways: sideways) }
         }
     }
 
@@ -191,7 +182,7 @@ extension DiffViewController {
             let syntax = await Task.detached(priority: .userInitiated) { await DiffSyntax.load(shown, path: selection.path, source: selection.source, from: repository) }.value
             guard let self, !Task.isCancelled, let syntax, self.selection == selection else { return }
             style.syntax = syntax
-            table.reloadData()
+            hunks.recolour()
         }
     }
 
@@ -227,9 +218,7 @@ extension DiffViewController {
         return EmptyStateView.Content(title: String(localized: "diff.empty.noChanges", defaultValue: "No changes", bundle: .module))
     }
 
-    /// Wide enough for the longest line, so long lines scroll sideways instead of being cut.
-    private func contentWidth() -> CGFloat {
-        let lines = shown?.hunks.flatMap(\.lines) ?? []
-        return style.width(of: lines) + Theme.Space.xl
-    }
+    /// The number of lines of each shown hunk.
+    var shownLineCounts: [Int] { shown?.hunks.map(\.lines.count) ?? [] }
+    var shownTexts: [String] { shown?.hunks.flatMap { $0.lines.map(\.text) } ?? [] }
 }

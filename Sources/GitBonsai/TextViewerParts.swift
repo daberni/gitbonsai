@@ -6,8 +6,48 @@ import TextViewerModel
 final class ViewerTextView: TextView {
     weak var viewer: TextViewer?
 
-    /// The text takes the focus on a click although it cannot be selected, so ⌘F, ⌘G and ⌘L reach the viewer.
+    /// The text takes the focus on a click, so ⌘F, ⌘G and ⌘L reach the viewer.
     override var acceptsFirstResponder: Bool { true }
+
+    /// A hunk's text never scrolls itself: a selection dragged past its edges scrolls the diff around it, which keeps all hunks in step.
+    override func autoscroll(with event: NSEvent) -> Bool {
+        guard let viewer, viewer.placement == .hunk, let stack = viewer.superview?.superview else { return super.autoscroll(with: event) }
+        return stack.autoscroll(with: event)
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        viewer?.backdrop.needsDisplay = true
+        return super.becomeFirstResponder()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        viewer?.backdrop.needsDisplay = true
+        return super.resignFirstResponder()
+    }
+
+    /// Plain text without colours, so a paste into an editor takes the code alone.
+    override func copy(_ sender: AnyObject) {
+        guard let viewer, !viewer.selectedText.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(viewer.selectedText, forType: .string)
+    }
+
+    /// Read-only text offers Copy and what the caller adds, in place of the library's menu, whose Cut and Paste would do nothing; its `menu(for:)` cannot be overridden.
+    override func rightMouseDown(with event: NSEvent) {
+        guard let viewer else { return }
+        NSMenu.popUpContextMenu(contextMenu(of: viewer), with: event, for: self)
+    }
+
+    private func contextMenu(of viewer: TextViewer) -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(withTitle: String(localized: "menu.edit.copy", defaultValue: "Copy", bundle: .module), action: #selector(copy(_:)), keyEquivalent: "c").target = self
+        let extra = viewer.contextMenuItems?() ?? []
+        if !extra.isEmpty {
+            menu.addItem(.separator())
+            extra.forEach(menu.addItem)
+        }
+        return menu
+    }
 
     override func cancelOperation(_ sender: Any?) {
         guard let viewer, !viewer.findBar.isHidden else { return super.cancelOperation(sender) }
@@ -80,6 +120,7 @@ final class TextViewerBackdrop: NSView {
             }
             if decoration.showsInvisibles { drawInvisibles(line: row.line, decoration: decoration, in: rowRect, document: document) }
         }
+        drawSelection(in: lines, document: document)
         drawMatches(in: lines)
         drawMissingNewlines(in: lines, content: content)
     }
@@ -87,6 +128,30 @@ final class TextViewerBackdrop: NSView {
     private func rect(of range: NSRange) -> CGRect? {
         guard let viewer, let rect = viewer.rect(of: range) else { return nil }
         return convert(rect, from: viewer)
+    }
+
+    /// A line selected through its end is filled to the right edge, as in native text views; grey while the text has no focus.
+    private func drawSelection(in lines: [(line: Int, y: CGFloat, height: CGFloat)], document: TextDocument) {
+        guard let viewer else { return }
+        let selections = viewer.textView.selectionManager.textSelections.map(\.range).filter { $0.length > 0 }
+        guard !selections.isEmpty else { return }
+        let focused = viewer.window?.firstResponder === viewer.textView && viewer.window?.isKeyWindow == true
+        (focused ? Theme.sky : Theme.inkFaint).withAlphaComponent(Theme.TextViewer.selectionWash).setFill()
+        let textLeft = convert(viewer.scroll.frame, from: viewer).minX
+        for row in lines {
+            let lineRange = document.range(ofLine: row.line)
+            let y = convert(NSPoint(x: 0, y: row.y), from: viewer).y
+            for selection in selections {
+                let start = max(selection.location, lineRange.location)
+                guard start <= NSMaxRange(lineRange), NSMaxRange(selection) > start || NSMaxRange(selection) > NSMaxRange(lineRange) else { continue }
+                guard let from = rect(of: NSRange(location: start, length: 0)) else { continue }
+                let throughEnd = NSMaxRange(selection) > NSMaxRange(lineRange)
+                let to = throughEnd ? bounds.maxX : (rect(of: NSRange(location: NSMaxRange(selection), length: 0))?.minX ?? from.minX)
+                let minX = max(from.minX, textLeft)
+                guard to > minX else { continue }
+                CGRect(x: minX, y: y, width: to - minX, height: row.height).fill()
+            }
+        }
     }
 
     private func drawMatches(in lines: [(line: Int, y: CGFloat, height: CGFloat)]) {
@@ -133,5 +198,25 @@ final class TextViewerBackdrop: NSView {
             let y = convert(NSPoint(x: 0, y: row.y), from: viewer).y
             note.draw(at: CGPoint(x: end.minX, y: y + (row.height - note.size().height) / 2))
         }
+    }
+}
+
+/// A hunk's text is exactly as tall as the hunk, so it stays at its top; only the sideways offset moves.
+final class HunkClipView: NSClipView {
+    override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
+        var bounds = super.constrainBoundsRect(proposedBounds)
+        bounds.origin.y = 0
+        return bounds
+    }
+
+    override func scroll(to newOrigin: NSPoint) {
+        super.scroll(to: NSPoint(x: newOrigin.x, y: 0))
+    }
+}
+
+/// The text of one hunk scrolls neither way itself: every scroll goes to the diff around it, which moves all hunks sideways together.
+final class PassingScrollView: NSScrollView {
+    override func scrollWheel(with event: NSEvent) {
+        nextResponder?.scrollWheel(with: event)
     }
 }

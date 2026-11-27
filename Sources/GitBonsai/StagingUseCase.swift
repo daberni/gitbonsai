@@ -32,7 +32,19 @@ final class StagingUseCase {
         run { try await $0.unstage(hunk, of: file) }
     }
 
+    /// Stages or unstages only the selected lines, by hunk index and line index within the hunk.
+    func apply(lines: [Int: IndexSet], of file: FileDiff, in source: DiffSource, _ direction: LinePatchDirection) {
+        run { try await $0.apply(lines: lines, of: file, in: source, direction) }
+    }
+
     // MARK: Discarding
+
+    /// Reverts the selected lines of an unstaged or untracked file once the user confirmed it; the index stays as it is.
+    func discard(lines: [Int: IndexSet], of file: FileDiff, in source: DiffSource) {
+        confirm(title: LocalizedStringResource("files.discardLines.title", defaultValue: "Discard selected Lines?", bundle: .module), names: RefString(marked: RefName.path(file.path))) { [weak self] in
+            self?.run(failure: Self.discardFailure) { try await $0.apply(lines: lines, of: file, in: source, .discard) }
+        }
+    }
 
     /// Reverts one hunk of an unstaged file once the user confirmed it; the only hunk of an untracked file deletes the file.
     func discard(_ hunk: DiffHunk, of file: FileDiff, untracked: Bool) {
