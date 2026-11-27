@@ -126,6 +126,8 @@ final class MainMenu: NSObject, NSMenuDelegate {
             .command(.previousTab),
             .command(.switchTab),
             .separator,
+        ] + CommandSpec.numberedTabs.map { .command($0) } + [
+            .separator,
             .standard(LocalizedStringResource("menu.window.bringAllToFront", defaultValue: "Bring All to Front", bundle: .module), #selector(NSApplication.arrangeInFront(_:)), nil),
         ]),
         Section(title: LocalizedStringResource("menu.help.title", defaultValue: "Help", bundle: .module), role: .help, entries: []),

@@ -6,12 +6,14 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Added
 
+- ⌘1 to ⌘8 select a tab by its place and ⌘9 the last tab, listed by name in the Window menu.
 - Reopen closed tab (⇧⌘T) brings back the most recently closed repository tab at its old place; repeated presses go further back.
 - When the graph is wider than its column, author pictures of lanes out of view stay pinned, dimmed, at the left and right edge of the graph instead of scrolling away.
 - Diffs colour their hunks with syntax highlighting, taken from the whole file so strings and comments that start outside a hunk keep their colour.
 
 ### Changed
 
+- Next and previous tab are ⌃⇥ and ⌃⇧⇥, as in Finder and Safari, and work wherever the focus is; ⇧⌘] and ⇧⌘[ keep working.
 - A merge, rebase, cherry-pick, revert, pull or stash that stops on conflicts says so in a toast with the number of conflicted files and selects the working directory, which lists them.
 - While files have open conflicts, the working directory row in the history is tinted and leads with a warning and their number, and "Resolve all" moved from the operation banner to the Conflicts section of the file list, where it also serves a stash that applied with conflicts. The banner's buttons sit at its right end.
 - The operation banner's conflict count follows staging and unstaging right away, for every kind of operation.

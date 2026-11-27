@@ -110,7 +110,7 @@ struct CommandShortcut: Equatable {
         if modifiers.contains(.option) { text += "⌥" }
         if shifted { text += "⇧" }
         if modifiers.contains(.command) { text += "⌘" }
-        let names = ["\r": "↩", "\u{1b}": "⎋"]
+        let names = ["\r": "↩", "\u{1b}": "⎋", "\t": "⇥"]
         return text + (names[key] ?? Self.shiftedKeys[key] ?? key.uppercased())
     }
 
@@ -126,8 +126,11 @@ struct CommandShortcut: Equatable {
     static let closeTab = CommandShortcut("w")
     /// ⇧⌘T as in browsers.
     static let reopenClosedTab = CommandShortcut("t", [.command, .shift])
-    static let nextTab = CommandShortcut("}")
-    static let previousTab = CommandShortcut("{")
+    /// ⌃⇥ and ⌃⇧⇥ as in Finder and Safari; `TabSwitchingWindow` also takes ⇧⌘] and ⇧⌘[ without listing them, as Safari does.
+    static let nextTab = CommandShortcut("\t", .control)
+    static let previousTab = CommandShortcut("\t", [.control, .shift])
+    /// ⌘1…⌘9 as in browsers: a tab by place, ⌘9 the last one.
+    static func numberedTab(_ number: Int) -> CommandShortcut { CommandShortcut(String(number)) }
     static let fetch = CommandShortcut("f", [.command, .shift])
     static let pull = CommandShortcut("l", [.command, .shift])
     static let push = CommandShortcut("u", [.command, .shift])
@@ -167,6 +170,8 @@ extension CommandBlocker {
         case .noChanges: LocalizedStringResource("command.blocker.noChanges", defaultValue: "No changes", bundle: .module)
         case .noStash: LocalizedStringResource("command.blocker.noStash", defaultValue: "No stash", bundle: .module)
         case .noClosedTab: LocalizedStringResource("command.blocker.noClosedTab", defaultValue: "No closed tab", bundle: .module)
+        case .noSuchTab: LocalizedStringResource("command.blocker.noSuchTab", defaultValue: "No tab at this place", bundle: .module)
+        case .onlyOneTab: LocalizedStringResource("window.tabs.onlyOne", defaultValue: "Only one tab is open", bundle: .module)
         case .conflicts: LocalizedStringResource("command.blocker.conflicts", defaultValue: "Unresolved conflicts", bundle: .module)
         case .operationInProgress(let kind): LocalizedStringResource("command.blocker.operationInProgress", defaultValue: "\(kind.label) in progress", bundle: .module)
         case .noOperation: LocalizedStringResource("command.blocker.noOperation", defaultValue: "Nothing in progress", bundle: .module)

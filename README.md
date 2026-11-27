@@ -85,7 +85,7 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 ### Command bar and keyboard
 
 - The **command bar** (⇧⌘P) runs every command of the menus and the context menus by name.
-- Tabs for several repositories (⌘T, ⌘W, ⇧⌘] and ⇧⌘[), Reopen closed tab ⇧⌘T, Open Repository ⌘O, Clone ⌥⌘N, New Branch ⌘B, Open in Terminal ⌥⌘T, Open in Editor ⇧⌘E, Show in Finder ⇧⌘R.
+- Tabs for several repositories (⌘T, ⌘W, ⌃⇥ and ⌃⇧⇥ or ⇧⌘] and ⇧⌘[, ⌘1…⌘9), Reopen closed tab ⇧⌘T, Open Repository ⌘O, Clone ⌥⌘N, New Branch ⌘B, Open in Terminal ⌥⌘T, Open in Editor ⇧⌘E, Show in Finder ⇧⌘R.
 - Shortcuts follow your keyboard layout.
 
 ### Settings

@@ -5,22 +5,33 @@ import GitEngine
 extension MainWindowController: CommandProvider {
     func commands(_ state: RepositoryCommandState) -> [Command] {
         let (titles, active) = commandTabs
-        let several: LocalizedStringResource? = titles.count > 1 ? nil : LocalizedStringResource("window.tabs.onlyOne", defaultValue: "Only one tab is open", bundle: .module)
+        let several = CommandRules.switchTab(tabCount: titles.count)
         return [
             Command(.newTab) { [weak self] in self?.newTab() },
             Command(.openRepository) { [weak self] in self?.openRepository() },
             Command(.clone) { [weak self] in self?.cloneRepository() },
             Command(.closeTab, context: titles.indices.contains(active) ? titles[active] : nil) { [weak self] in self?.closeTab() },
             Command(.reopenClosedTab, blocker: CommandRules.reopenTab(reopenableCount: closedTabs.reopenableCount())) { [weak self] in self?.reopenClosedTab() },
-            Command(.nextTab, disabledReason: several) { [weak self] in self?.selectNextTab() },
-            Command(.previousTab, disabledReason: several) { [weak self] in self?.selectPreviousTab() },
-            Command(.switchTab, disabledReason: several, action: .choose(placeholder: LocalizedStringResource("window.tabs.searchPlaceholder", defaultValue: "Search tabs", bundle: .module)) { [weak self] in
+            Command(.nextTab, blocker: several) { [weak self] in self?.selectNextTab() },
+            Command(.previousTab, blocker: several) { [weak self] in self?.selectPreviousTab() },
+        ] + numberedTabCommands(titles: titles) + [
+            Command(.switchTab, blocker: several, action: .choose(placeholder: LocalizedStringResource("window.tabs.searchPlaceholder", defaultValue: "Search tabs", bundle: .module)) { [weak self] in
                 titles.enumerated().map { index, title in
                     Command(id: "tab.\(index)", title: .verbatim(title), glyph: .symbol("square"), scope: .app, context: index == active ? String(localized: "window.tabs.active", defaultValue: "Active", bundle: .module, comment: "Marks the current tab in the command bar's tab list.") : nil) { self?.showTab(at: index) }
                 }
             }),
             Command(.settings) { [weak self] in self?.openSettings(nil) },
         ]
+    }
+
+    /// ⌘1…⌘9: the first eight carry their tab's name, ⌘9 always says "Last tab".
+    private func numberedTabCommands(titles: [String]) -> [Command] {
+        CommandSpec.numberedTabs.enumerated().map { offset, spec in
+            let number = offset + 1
+            let index = CommandRules.numberedTab(number, count: titles.count)
+            let title: LocalizedStringResource? = number < 9 ? index.map { .verbatim(titles[$0]) } : nil
+            return Command(spec, title: title, blocker: index == nil ? .noSuchTab : nil) { [weak self] in index.map { self?.showTab(at: $0) } }
+        }
     }
 
     /// Repository commands of the active tab first, then the window's own. The empty tab only gets the window's.

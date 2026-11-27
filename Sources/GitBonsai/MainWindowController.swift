@@ -30,7 +30,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let store = context.sessions
         let saved = store.panelWidths
         panelWidths = saved.map { PanelWidths(sidebar: $0.sidebar, detail: $0.detail) } ?? PanelWidths()
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: Theme.Window.defaultSize), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+        let window = TabSwitchingWindow(contentRect: NSRect(origin: .zero, size: Theme.Window.defaultSize), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.backgroundColor = Theme.surface0
@@ -45,6 +45,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         titlebar = TitlebarTabRow(window: window, root: root)
         super.init(window: window)
         window.delegate = self
+        window.onSwitchTab = { [weak self] forward in self?.switchTab(forward: forward) ?? false }
         frameKeeper = WindowFrameKeeper(window: window, store: store)
         frameKeeper.restore()
         panelWidths.onChange = { [weak self] in
@@ -156,11 +157,18 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func selectNextTab() {
-        activate((tabs.activeIndex + 1) % tabs.count)
+        CommandRules.adjacentTab(from: tabs.activeIndex, count: tabs.count, forward: true).map(activate)
     }
 
     func selectPreviousTab() {
-        activate((tabs.activeIndex + tabs.count - 1) % tabs.count)
+        CommandRules.adjacentTab(from: tabs.activeIndex, count: tabs.count, forward: false).map(activate)
+    }
+
+    /// ⌃⇥ and ⌃⇧⇥ from `TabSwitchingWindow`: handled only while another tab exists and the command bar is closed, so otherwise they keep their key view meaning.
+    func switchTab(forward: Bool) -> Bool {
+        guard !commandBar.isOpen, CommandRules.switchTab(tabCount: tabs.count) == nil else { return false }
+        forward ? selectNextTab() : selectPreviousTab()
+        return true
     }
 
     var recentRepositories: [String] { store.recentRepositories }

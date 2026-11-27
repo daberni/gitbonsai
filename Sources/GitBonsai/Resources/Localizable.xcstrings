@@ -2041,6 +2041,23 @@
         }
       }
     },
+    "command.blocker.noSuchTab" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Tab an dieser Stelle"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No tab at this place"
+          }
+        }
+      }
+    },
     "command.blocker.noTrackedChanges" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -2924,6 +2941,23 @@
         }
       }
     },
+    "command.lastTab.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzter Tab"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Last tab"
+          }
+        }
+      }
+    },
     "command.newBranch.keywords" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -3022,6 +3056,41 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Next tab"
+          }
+        }
+      }
+    },
+    "command.numberedTab.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab, wechseln, gehe zu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "tab, switch, go to"
+          }
+        }
+      }
+    },
+    "command.numberedTab.title" : {
+      "comment" : "A tab by its place in the tab row, for ⌘1 to ⌘8 when the tab is not open.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Tab %@"
           }
         }
       }

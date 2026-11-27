@@ -89,6 +89,10 @@ public enum CommandBlocker: Sendable, Equatable {
     case mergeAbove
     /// No closed repository tab is left to reopen.
     case noClosedTab
+    /// Only one tab is open, so there is no other tab to switch to.
+    case onlyOneTab
+    /// No tab is open at the number's place.
+    case noSuchTab
 }
 
 /// The enabled rules of the repository commands, one function per command family. Nil means the command can run.
@@ -158,6 +162,24 @@ public enum CommandRules {
 
     public static func reopenTab(reopenableCount: Int) -> CommandBlocker? {
         reopenableCount == 0 ? .noClosedTab : nil
+    }
+
+    public static func switchTab(tabCount: Int) -> CommandBlocker? {
+        tabCount > 1 ? nil : .onlyOneTab
+    }
+
+    /// The tab after (or before) the active one, wrapping around at either end; nil when there is no other tab.
+    public static func adjacentTab(from active: Int, count: Int, forward: Bool) -> Int? {
+        guard switchTab(tabCount: count) == nil else { return nil }
+        let step = forward ? 1 : count - 1
+        return (active + step) % count
+    }
+
+    /// The tab index ⌘1…⌘9 select: 1 to 8 by place, 9 the last tab as in browsers; nil when no tab is at that place.
+    public static func numberedTab(_ number: Int, count: Int) -> Int? {
+        guard count > 0 else { return nil }
+        if number == 9 { return count - 1 }
+        return number <= count ? number - 1 : nil
     }
 
     public static func newBranch(_ state: RepositoryCommandState) -> CommandBlocker? {
