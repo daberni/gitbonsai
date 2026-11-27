@@ -1,8 +1,8 @@
 import AppKit
 
-/// Monochrome glyphs: SF Symbols for the generic ones, hand-drawn paths on a 24 pt grid for the bonsai family and the laptop, whose SF Symbol has a filled screen.
+/// Monochrome glyphs: SF Symbols for the generic ones, hand-drawn paths on a 24 pt grid for the bonsai family, the laptop, whose SF Symbol has a filled screen, and the pencil.
 enum Glyph: Hashable {
-    case check, laptop, cloud, tag, document, chevronRight, chevronDown, plus, minus, pencil, staged, branch, xmark, trash, warning
+    case check, laptop, cloud, tag, document, chevronRight, chevronDown, plus, minus, pencil, staged, branch, xmark, trash, warning, question
     case bonsaiMain, bonsaiLinked, bonsaiLocked, bonsaiDetached, bonsaiPrunable, stashBowl
 
     /// The hand-drawn paths are designed on this grid (icons/*.svg) with this stroke, then scaled to the box.
@@ -23,12 +23,25 @@ enum Glyph: Hashable {
         case .minus: "minus"
         case .xmark: "xmark"
         case .trash: "trash"
-        case .pencil: "pencil"
         case .staged: "checkmark.circle"
         case .branch: "arrow.triangle.branch"
         case .warning: "exclamationmark.triangle.fill"
+        case .question: "questionmark"
         default: nil
         }
+    }
+
+    /// The glyph as a template image, for buttons that tint it themselves.
+    @MainActor
+    func templateImage(size: CGFloat, accessibilityDescription: String?) -> NSImage {
+        let image = NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            draw(in: rect, color: .black, context: context)
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = accessibilityDescription
+        return image
     }
 
     /// Draws the glyph centred in `rect` (flipped coordinates) in a single color.
@@ -93,6 +106,10 @@ enum Glyph: Hashable {
             line([(12, 18), (12, 9)])
             line([(12, 12), (10.2, 8.9)])
             line([(12, 10.5), (14.1, 7.8)])
+        case .pencil:
+            // Drawn rather than SF Symbols' pencil, whose single-stroke shaft reads too thin next to the other glyphs.
+            line([(4, 20), (8.9, 18.6), (20.3, 7.3), (16.7, 3.7), (5.4, 15.1)], close: true)
+            line([(14.6, 5.9), (18.1, 9.4)])
         case .stashBowl:
             line([(4, 9), (20, 9)])
             line([(5, 9), (6.2, 16), (8, 17), (16, 17), (17.8, 16), (19, 9)])

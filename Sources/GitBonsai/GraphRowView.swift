@@ -35,6 +35,7 @@ final class GraphRowView: NSView {
     struct WipCounts {
         var conflicts: Int
         var changed: Int
+        var deleted: Int
         var staged: Int
         var untracked: Int
     }
@@ -270,10 +271,16 @@ final class GraphRowView: NSView {
                 text.draw(at: CGPoint(x: textX, y: midY - text.size().height / 2))
                 x = textX + text.size().width + G.counterSpacing
             }
-            let items: [(Glyph, Int)] = [(.pencil, counts.changed), (.staged, counts.staged), (.plus, counts.untracked)]
-            for (glyph, count) in items where count > 0 {
-                glyph.draw(in: CGRect(x: x, y: midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: Theme.inkMuted, context: context)
-                let text = NSAttributedString(string: "\(count)", attributes: [.font: Theme.bodyDigits, .foregroundColor: Theme.ink])
+            // Each count takes the colour of its letter in the file list: changed files are modified, deleted ones red, untracked ones a muted "?"; staged mixes kinds and stays neutral.
+            let items: [(Glyph, Int, NSColor, NSColor)] = [
+                (.pencil, counts.changed, FileState.modified.tint, FileState.modified.tint),
+                (.minus, counts.deleted, FileState.deleted.tint, FileState.deleted.tint),
+                (.staged, counts.staged, Theme.inkMuted, Theme.ink),
+                (.question, counts.untracked, Theme.inkMuted, Theme.inkMuted),
+            ]
+            for (glyph, count, glyphColor, countColor) in items where count > 0 {
+                glyph.draw(in: CGRect(x: x, y: midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: glyphColor, context: context)
+                let text = NSAttributedString(string: "\(count)", attributes: [.font: Theme.bodyDigits, .foregroundColor: countColor])
                 let numberX = x + Theme.Icon.small + G.counterGap
                 text.draw(at: CGPoint(x: numberX, y: midY - text.size().height / 2))
                 x = numberX + text.size().width + G.counterSpacing

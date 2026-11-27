@@ -153,8 +153,7 @@ final class DetailView: NSView {
     /// The pencil after the subject, where editing the message belongs; disabled with the reason as tooltip where the message cannot be edited.
     func editButton(access: InteractiveRebaseUseCase.RewordAccess) -> NSButton {
         let button = LinkButton(target: self, action: #selector(editMessagePressed(_:)))
-        let configuration = NSImage.SymbolConfiguration(pointSize: Theme.MessageEditor.pencilSymbol, weight: .regular)
-        button.image = NSImage(systemSymbolName: "pencil", accessibilityDescription: String(localized: "commit.action.editMessage", defaultValue: "Edit Message", bundle: .module))?.withSymbolConfiguration(configuration)
+        button.image = Glyph.pencil.templateImage(size: Theme.MessageEditor.pencil, accessibilityDescription: String(localized: "commit.action.editMessage", defaultValue: "Edit Message", bundle: .module))
         button.imagePosition = .imageOnly
         button.contentTintColor = Theme.inkMuted
         switch access {

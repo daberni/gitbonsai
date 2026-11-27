@@ -16,6 +16,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Changed
 
+- The edit pencil has a fuller, heavier shape, and the working directory row in the history colours its counts of changed and deleted files like their letters in the file list and marks untracked files with "?", as the file list does.
 - Next and previous tab are ⌃⇥ and ⌃⇧⇥, as in Finder and Safari, and work wherever the focus is; ⇧⌘] and ⇧⌘[ keep working.
 - Fast-forward and rebase carry uncommitted changes along (`--autostash`), as pull already does. Fast-forwarding the current branch can be undone from the status line.
 - Local changes that conflict on their way back after a command say so in a toast with the number of conflicted files and select the working directory.

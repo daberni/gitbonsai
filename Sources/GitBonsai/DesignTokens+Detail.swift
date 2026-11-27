@@ -66,7 +66,7 @@ extension Theme {
         static let bodyMinimumHeight = CommitForm.bodyHeight
         static let bodyMaximumHeight: CGFloat = 160
         static let counterWidth = CommitForm.counterWidth
-        /// The pencil at the right of the panel's title, and the point size of its symbol.
+        /// The pencil at the right of the panel's title, and the SF Symbol point size that matches its weight beside it.
         static let pencil = Icon.small
         static let pencilSymbol: CGFloat = 11
     }
