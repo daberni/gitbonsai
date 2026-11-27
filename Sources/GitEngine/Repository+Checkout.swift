@@ -6,15 +6,13 @@ public enum CheckoutTarget: Sendable, Hashable {
     case remoteBranch(remote: String, branch: String)
     /// Switch to local `branch` and fast-forward it to `to`; fails rather than merging when it cannot fast-forward.
     case fastForward(branch: String, to: String)
-    /// Switch to local `branch` and reset it to `to`, dropping the commits only `branch` has.
-    case reset(branch: String, to: String)
     /// Detached HEAD at a commit.
     case commit(String)
 
     /// How the target reads in a stash message and the command log: the branch name or the short SHA.
     public var label: String {
         switch self {
-        case .localBranch(let name), .fastForward(let name, _), .reset(let name, _): name
+        case .localBranch(let name), .fastForward(let name, _): name
         case .remoteBranch(let remote, let branch): "\(remote)/\(branch)"
         case .commit(let sha): String(sha.prefix(7))
         }
@@ -71,8 +69,6 @@ extension Repository {
                 _ = try await runner.runWrite(["fetch", "--no-write-fetch-head", ".", "\(target):refs/heads/\(branch)"])
                 _ = try await runner.runWrite(["switch", branch])
             }
-        case .reset(let branch, let upstream):
-            _ = try await runner.runWrite(["switch", "-C", branch, upstream])
         case .commit(let sha):
             _ = try await runner.runWrite(["switch", "--detach", sha])
         }

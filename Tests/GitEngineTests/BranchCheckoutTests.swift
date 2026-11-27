@@ -99,6 +99,14 @@ final class BranchCheckoutTests: XCTestCase {
         XCTAssertEqual(atTip, [BranchCheckout(branch: "main", kind: .fastForward(from: "origin/main"))])
     }
 
+    /// The remote branch is an older state of the local one: its row offers the local branch with its own commits, to keep or drop them.
+    func testLocalBranchAheadOfItsRemoteIsOfferedFromTheRemoteRow() async throws {
+        try fixture.git("switch", "-q", "main")
+        try fixture.commit("own", file: "own.txt")
+        let atBase = try await choices(at: base)
+        XCTAssertEqual(atBase, [BranchCheckout(branch: "work", kind: .local), BranchCheckout(branch: "feature", kind: .createTracking(remote: "origin")), BranchCheckout(branch: "main", kind: .ahead(from: "origin/main", localCommits: 1))])
+    }
+
     func testFastForwardSwitchesAndMovesTheBranch() async throws {
         let tip = try advanceRemote("main")
         try await Repository(path: fixture.path).checkout(.fastForward(branch: "main", to: "origin/main"), stashMessage: "carried by the test")

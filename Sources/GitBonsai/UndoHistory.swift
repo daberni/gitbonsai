@@ -69,7 +69,7 @@ extension CheckoutTarget {
     var undoScope: UndoScope {
         switch self {
         case .localBranch, .commit: .head
-        case .remoteBranch(_, let branch), .fastForward(let branch, _), .reset(let branch, _): .branch(branch)
+        case .remoteBranch(_, let branch), .fastForward(let branch, _): .branch(branch)
         }
     }
 }

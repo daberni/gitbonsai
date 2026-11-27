@@ -71,7 +71,7 @@ Keep this file in step with `Sources/GitEngine`: a change that adds or changes a
 | Check out a local branch | `git switch <branch>` | |
 | Check out a remote branch without local branch | `git switch -c <branch> --track <remote>/<branch>` | `git rev-parse --verify --quiet refs/heads/<branch>` decides; an existing local branch is switched to |
 | Check out a remote branch whose local branch is behind | `git rev-parse --verify <remote>/<branch>^{commit}`, `git fetch --no-write-fetch-head . <sha>:refs/heads/<branch>`, then `git switch <branch>`; for the current branch (`git symbolic-ref -q HEAD`) `git merge --ff-only <sha>` in place | The local branch tracks the remote one; a local branch that only has its name is checked out as it is. The branch moves as a ref first and git refuses anything but a fast-forward, so a refused fast-forward switches nothing and the carried changes come straight back |
-| Reset a diverged local branch to its remote branch | `git switch -C <branch> <remote>/<branch>` | Asks first, naming the local commits that are lost; Undo brings them back |
+| Check out a remote branch whose local branch has diverged, or is checked out in another worktree | The local branch is checked out (`git switch <branch>`) or the tab switches to its worktree; then in that worktree `git rev-parse --verify <remote>/<branch>^{commit}`, `git merge-base --is-ancestor` both ways, and `git merge --ff-only --autostash <remote>/<branch>`, or when both have commits as Pull's mode says (`pull.rebase`, `pull.ff`): `git rebase --fork-point --autostash <remote>/<branch>` or `git merge --ff --no-edit --autostash <remote>/<branch>` | No fetch: the remote branch is the state picked in the history. First `git merge-base --fork-point <remote>/<branch> HEAD` and `git rev-list --count --cherry-pick --right-only --no-merges <remote>/<branch>...HEAD ^<fork point>` count the branch's own commits; when the remote branch is an older state (an ancestor of HEAD) it always asks, without a count. With any, the user chooses between joining (Rebase or Merge, as Pull's mode says; not offered when the remote branch is an older state or pulls are fast-forward only), keeping them, and `git reset --keep <remote>/<branch>`, which names the commits it drops, refuses rather than lose uncommitted changes and can be undone. Without own commits, such as old copies of a rewritten remote branch, it updates without asking. A merge or rebase that stops on conflicts stays for the conflict view, as a pull's does. `--fork-point`, as in `git pull --rebase`, keeps the old copies of a rewritten remote branch's commits from being replayed; with fast-forward-only pulls a diverged branch stays and an info says so. The status line names the worktree shown after every worktree switch |
 | Check out a commit | `git switch --detach <commit>` | |
 | Carry local changes through any checkout | `git status --porcelain -z --untracked-files=normal --ignore-submodules=all`; with changes `git stash list`, `git stash push --include-untracked -m "GitBonsai: changes when switching to <target>"`, `git stash list`, `git status --porcelain=v2 -z --untracked-files=all`, the switch, `git stash pop --index <selector>` (retried as `git stash pop <selector>` when git cannot restore the index) | The stash list before and after the push tells whether a stash was made, and the selector is looked up by its commit before the pop. A failed switch pops at once; if that pop fails, the error names the stash that keeps the changes. A conflicting pop on the target keeps the stash and lists `git diff --name-only -z --diff-filter=U` (index queue) |
 | New branch | `git switch -c <name> <start>` or `git branch <name> <start>`; in a new worktree `git worktree add -b <name> <path> <start>` | From a remote branch git sets it as upstream (`branch.autoSetupMerge`) |
@@ -92,6 +92,27 @@ Keep this file in step with `Sources/GitEngine`: a change that adds or changes a
 | Fast-forward another branch to HEAD: check | `git worktree list --porcelain`, `git rev-parse --verify HEAD^{commit}`, `git rev-parse --verify refs/heads/<b>^{commit}`, `git merge-base --is-ancestor <head> <b>`, `git merge-base --is-ancestor <b> <head>` | Only a local branch other than HEAD's, and only to HEAD. The menus offer it when the branch is a strict ancestor of HEAD in the loaded history; refused before anything runs when it already contains HEAD or has commits of its own |
 | Fast-forward a branch checked out nowhere to HEAD | `git fetch --no-write-fetch-head . HEAD:refs/heads/<b>` | git refuses anything but a fast-forward. Commits taken with `git rev-list --count <old>..<new>`; the status line offers Undo |
 | Fast-forward a branch checked out in another worktree to HEAD | `git -C <worktree> merge --ff-only <head sha>` | The worktree's files move with the branch; local changes in the way make git refuse, and the failure says why. No Undo, which would move the ref without the files |
+
+### Double-clicked remote branch: states and commands
+
+Double-clicking `<remote>/<branch>`, as a history pill or in the sidebar (written `R` below; `L` is the local branch, run in the worktree that has it checked out) decides in this order. Nothing is fetched; `R` is the state picked in the history.
+
+1. Which local branch, from the refs already loaded (`git for-each-ref`, no extra call): none → `git switch -c <branch> --track R`; `L` checked out in another worktree → the tab switches there (status line "Showing worktree …"); otherwise `git switch <branch>` unless it is current.
+2. `git config pull.rebase` / `pull.ff` → mode rebase, merge or fast-forward only.
+3. `git merge-base --is-ancestor R HEAD` → is `R` an older state of `L` (nothing new on the remote)?
+4. When `R` has new commits, the own commits that would stay on top: `git merge-base --fork-point R HEAD`, then `git rev-list --count --cherry-pick --right-only --no-merges R...HEAD ^<fork point>` (as `git pull --rebase` sees it: commits `R` once had and copies of its commits do not count). An older `R` needs no count: the question offers to drop the newer commits without a number.
+5. `git rev-parse --verify R^{commit}`, `git rev-parse HEAD`, `git merge-base --is-ancestor HEAD R` → equal, fast-forward or diverged.
+
+| State | Question | Git command |
+|---|---|---|
+| `L` == `R` | none | none (the tab only shows it) |
+| `L` behind `R` | none | `git merge --ff-only --autostash R` |
+| Diverged, no own commits (only old copies of a rewritten `R`) | none | rebase mode: `git rebase --fork-point --autostash R`; merge mode: `git merge --ff --no-edit --autostash R`; ff-only: info "not updated" with a Reset button |
+| Diverged, own commits | Rebase onto R / Merge R · Reset (drop N) · Cancel | join as in the row above; Reset: `git reset --keep R` |
+| Diverged, own commits, ff-only | Reset (drop N) · Keep | Reset: `git reset --keep R` |
+| `R` older state of `L` (ahead, or `R` force-pushed back) | Reset · Keep Commits | Reset: `git reset --keep R` |
+
+Joins and resets run with an undo point. A rebase or merge that stops on conflicts stays for the conflict view, as a pull's does. `--keep` refuses rather than lose uncommitted changes that touch the files that change.
 
 ## History rewriting
 

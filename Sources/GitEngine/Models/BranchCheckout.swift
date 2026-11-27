@@ -8,8 +8,10 @@ public struct BranchCheckout: Sendable, Hashable {
         /// The local branch follows `from` and is behind it only; check it out and fast-forward it there.
         case fastForward(from: String)
         /// The local branch and `from`, the remote branch it follows, both have commits of their own; `localCommits` are those only the local branch has.
-        /// It is checked out as it is, or reset to `from`, which drops those commits.
+        /// It is checked out and then brought up to `from` the way a pull joins them; it is never reset there.
         case diverged(from: String, localCommits: Int)
+        /// The local branch follows `from` and has `localCommits` on top of it; `from` has nothing new. It is checked out, and the commits can be kept or dropped by resetting to `from`.
+        case ahead(from: String, localCommits: Int)
         /// No local branch follows the remote one yet; create one that tracks it.
         case createTracking(remote: String)
     }
@@ -25,7 +27,7 @@ public struct BranchCheckout: Sendable, Hashable {
 
     public var target: CheckoutTarget {
         switch kind {
-        case .local, .diverged: .localBranch(branch)
+        case .local, .diverged, .ahead: .localBranch(branch)
         case .fastForward(let upstream): .fastForward(branch: branch, to: upstream)
         case .createTracking(let remote): .remoteBranch(remote: remote, branch: branch)
         }
@@ -61,11 +63,12 @@ public struct BranchCheckout: Sendable, Hashable {
         return choices
     }
 
-    /// How `local` is checked out from the row of `remote`. The current branch gets only a fast-forward or a reset; there is nothing to switch to.
+    /// How `local` is checked out from the row of `remote`. The current branch gets only a fast-forward, an update or the choice to drop its own commits; there is nothing to switch to.
     /// The relation is known only when `local` tracks `remote`; a branch that merely shares the name is checked out as it is.
     private static func counterpartChoice(_ local: Ref, of remote: Ref) -> BranchCheckout? {
         let plain = local.isHead ? nil : BranchCheckout(branch: local.name, kind: .local)
-        guard local.target != remote.target, local.upstream == remote.name, let ahead = local.ahead, let behind = local.behind, behind > 0 else { return plain }
+        guard local.target != remote.target, local.upstream == remote.name, let ahead = local.ahead, let behind = local.behind else { return plain }
+        if behind == 0 { return ahead > 0 ? BranchCheckout(branch: local.name, kind: .ahead(from: remote.name, localCommits: ahead)) : plain }
         if ahead == 0 { return BranchCheckout(branch: local.name, kind: .fastForward(from: remote.name)) }
         return BranchCheckout(branch: local.name, kind: .diverged(from: remote.name, localCommits: ahead))
     }

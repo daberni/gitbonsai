@@ -196,7 +196,13 @@ final class GraphViewModel {
     func switchWorktree(to path: String) {
         repository = Repository(path: path, gitPath: repository.runner.gitPath)
         updateBranchesInOtherWorktrees()
-        Task { await refresh(note: nil, focus: .current) }
+        Task { await refresh(note: worktreeShownNote(path: path), focus: .current) }
+    }
+
+    /// The status line after the tab moved to another worktree, so a switch is never silent.
+    func worktreeShownNote(path: String) -> String {
+        let folder = (path as NSString).lastPathComponent
+        return String(localized: "history.status.worktreeShown", defaultValue: "Showing worktree \(folder)", bundle: .module, comment: "Status line after the tab switched to another worktree; the argument is its folder name.")
     }
 
     /// A worktree removed outside the app, such as by `git worktree remove` in a terminal, fails every git call run in it. The tab then moves to the main worktree before reading, so it never keeps showing, or running git in, a folder that is gone.

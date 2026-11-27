@@ -100,7 +100,7 @@ final class CheckoutTests: XCTestCase {
         XCTAssertEqual(try fixture.git("stash", "list"), "")
     }
 
-    func testDivergedBranchIsResetToItsRemoteAndKeepsChanges() async throws {
+    func testDivergedBranchRefusesTheFastForwardAndKeepsChanges() async throws {
         let upstream = try FixtureRepo(name: "upstream")
         defer { upstream.remove() }
         try upstream.commit("base")
@@ -111,7 +111,7 @@ final class CheckoutTests: XCTestCase {
         try fixture.git("switch", "-q", "-c", "main", "--track", "origin/main")
         try fixture.commit("local only", file: "local.txt")
         try fixture.git("switch", "-q", "-c", "work")
-        let remoteTip = try upstream.commit("remote work", file: "remote.txt")
+        try upstream.commit("remote work", file: "remote.txt")
         try fixture.git("fetch", "-q", "origin")
         try fixture.write("untracked.txt", "new\n")
         let repo = Repository(path: fixture.path)
@@ -120,12 +120,7 @@ final class CheckoutTests: XCTestCase {
             try await repo.checkout(.fastForward(branch: "main", to: "origin/main"), stashMessage: "carried by the test")
             XCTFail("a diverged branch cannot fast-forward")
         } catch is GitError {}
-
-        try await repo.checkout(.localBranch("work"), stashMessage: "carried by the test")
-        try await repo.checkout(.reset(branch: "main", to: "origin/main"), stashMessage: "carried by the test")
-        XCTAssertEqual(try currentBranch(fixture), "main")
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD"), remoteTip)
-        XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "main@{upstream}"), "origin/main")
+        XCTAssertEqual(try currentBranch(fixture), "work")
         XCTAssertEqual(try contents(fixture, "untracked.txt"), "new\n")
         XCTAssertEqual(try fixture.git("stash", "list"), "")
     }

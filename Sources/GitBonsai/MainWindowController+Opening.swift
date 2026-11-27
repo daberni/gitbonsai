@@ -85,6 +85,7 @@ extension MainWindowController {
     private func showWorktree(at path: String, inTab index: Int) {
         if let existing = tabs.index(showing: path) {
             activate(existing)
+            if let model = tabs[existing].repository?.viewModel { model.setNote(model.worktreeShownNote(path: path)) }
             return
         }
         tabs[index].repository?.switchWorktree(to: path)

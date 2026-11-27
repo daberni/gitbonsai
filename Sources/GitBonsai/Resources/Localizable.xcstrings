@@ -1182,6 +1182,23 @@
         }
       }
     },
+    "checkout.choice.checkoutAhead" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ auschecken (vor %2$@) …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Checkout %1$@ (ahead of %2$@)…"
+          }
+        }
+      }
+    },
     "checkout.choice.checkoutAndFastForward" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1195,6 +1212,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Checkout %1$@ and Fast-Forward to %2$@"
+          }
+        }
+      }
+    },
+    "checkout.choice.checkoutAndUpdate" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ auschecken und auf %2$@ bringen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Checkout %1$@ and update to %2$@"
           }
         }
       }
@@ -1216,23 +1250,6 @@
         }
       }
     },
-    "checkout.choice.diverged" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ auschecken (weicht von %@ ab) …"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Checkout %1$@ (diverged from %2$@)…"
-          }
-        }
-      }
-    },
     "checkout.choice.fastForward" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1250,19 +1267,19 @@
         }
       }
     },
-    "checkout.choice.reset" : {
+    "checkout.choice.keepOrReset" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ auf %@ zurücksetzen …"
+            "value" : "Eigene Commits von %1$@ über %2$@ behalten oder verwerfen …"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Reset %1$@ to %2$@…"
+            "value" : "Keep or drop the own Commits of %1$@ over %2$@…"
           }
         }
       }
@@ -1280,6 +1297,40 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Switch to Worktree %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "checkout.choice.switchWorktreeAndUpdate" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Worktree %1$@ wechseln und %2$@ auf %3$@ bringen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Switch to Worktree %1$@ and update %2$@ to %3$@"
+          }
+        }
+      }
+    },
+    "checkout.choice.update" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ auf %2$@ bringen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Update %1$@ to %2$@"
           }
         }
       }
@@ -1387,64 +1438,130 @@
         }
       }
     },
-    "checkout.diverged.info" : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Zurücksetzen verwirft %lld lokalen Commit."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Zurücksetzen verwirft %lld lokale Commits."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Resetting drops %lld local commit."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Resetting drops %lld local commits."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "checkout.diverged.justCheckout" : {
+    "checkout.older.title" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur auschecken"
+            "value" : "%1$@ ist älter als %2$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Just Checkout"
+            "value" : "%1$@ is older than %2$@"
           }
         }
       }
     },
-    "checkout.diverged.resetTo" : {
+    "checkout.own.infoFastForwardOnly" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ hat auch neue Commits, und Pull ist auf nur Vorspulen eingestellt (git config pull.ff, pull.rebase). Den Branch lassen, wie er ist, oder auf %2$@ zurücksetzen und sie verwerfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ has new commits too, and Pull is set to fast-forward only (git config pull.ff, pull.rebase). Keep the branch as it is, or reset to %2$@ and drop them."
+          }
+        }
+      }
+    },
+    "checkout.own.infoJoin" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ hat auch neue Commits. Wie bei Pull zusammenführen, oder auf %2$@ zurücksetzen und die eigenen Commits verwerfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ has new commits too. Join them as Pull does, or reset to %2$@ and drop the own commits."
+          }
+        }
+      }
+    },
+    "checkout.own.infoOlder" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die neueren Commits behalten, oder auf %@ zurücksetzen und sie verwerfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keep the newer commits, or reset to %@ and drop them."
+          }
+        }
+      }
+    },
+    "checkout.own.keep" : {
+      "comment" : "Button that leaves the branch with its own commits.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commits behalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keep Commits"
+          }
+        }
+      }
+    },
+    "checkout.own.merge" : {
+      "comment" : "Button; the argument is a remote branch.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ mergen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Merge %@"
+          }
+        }
+      }
+    },
+    "checkout.own.rebase" : {
+      "comment" : "Button; the argument is a remote branch.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %@ rebasen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Rebase onto %@"
+          }
+        }
+      }
+    },
+    "checkout.own.reset" : {
+      "comment" : "Destructive button; the argument is a remote branch.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -1457,6 +1574,121 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Reset to %@"
+          }
+        }
+      }
+    },
+    "checkout.own.resetDropping" : {
+      "comment" : "Destructive button; a remote branch and the number of local commits it drops.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Auf %1$@ zurücksetzen, %2$lld Commit verwerfen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Auf %1$@ zurücksetzen, %2$lld Commits verwerfen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Reset to %1$@, drop %2$lld Commit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Reset to %1$@, drop %2$lld Commits"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "checkout.own.title" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ hat %2$lld eigenen Commit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ hat %2$lld eigene Commits"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ has %2$lld Commit of its own"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$@ has %2$lld Commits of its own"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "checkout.update.fastForwardOnly" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide haben eigene Commits, und Pull ist auf nur Vorspulen eingestellt (git config pull.ff, pull.rebase). Mit Merge oder Rebase pullen, um sie zusammenzuführen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Both have commits of their own, and Pull is set to fast-forward only (git config pull.ff, pull.rebase). Pull with Merge or Rebase to join them."
+          }
+        }
+      }
+    },
+    "checkout.update.notUpdated" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ nicht auf %2$@ gebracht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ not updated to %2$@"
           }
         }
       }
@@ -2533,7 +2765,6 @@
       }
     },
     "command.compareWithWorkingDirectory.keywords" : {
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2550,7 +2781,6 @@
       }
     },
     "command.compareWithWorkingDirectory.title" : {
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4224,7 +4454,6 @@
       }
     },
     "commit.menu.compareWithWorkingDirectory" : {
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6620,7 +6849,6 @@
     },
     "detail.comparison.toWorkingDirectory" : {
       "comment" : "Headline of a commit compared with the working directory; the argument is the commit's short SHA.",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6638,7 +6866,6 @@
     },
     "detail.comparison.untracked" : {
       "comment" : "Section header of the untracked files in a comparison with the working directory",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6655,7 +6882,6 @@
       }
     },
     "detail.comparison.workingDirectoryNote" : {
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6998,7 +7224,6 @@
     },
     "diff.badge.toWorkingDirectory" : {
       "comment" : "Badge on a diff of a commit against the working directory; the argument is the commit's short SHA.",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8340,7 +8565,6 @@
       }
     },
     "failure.carried.conflicts" : {
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "variations" : {
@@ -11568,6 +11792,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Worktree %1$@ was removed; showing %2$@"
+          }
+        }
+      }
+    },
+    "history.status.worktreeShown" : {
+      "comment" : "Status line after the tab switched to another worktree; the argument is its folder name.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Worktree %@ wird angezeigt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Showing worktree %@"
           }
         }
       }
