@@ -7,7 +7,7 @@ enum GitFailureText {
     static func summary(of error: Error) -> RefString {
         guard let gitError = error as? GitError else { return RefString(verbatim: error.localizedDescription) }
         let resource: LocalizedStringResource
-        switch GitFailure(output: gitError.stderr) {
+        switch gitError.kind {
         case let .couldNotApply(commit, subject) where subject.isEmpty: resource = LocalizedStringResource("failure.reason.couldNotApply", defaultValue: "Commit \(RefName.commit(commit)) could not be applied.", bundle: .module)
         case let .couldNotApply(commit, subject): resource = LocalizedStringResource("failure.reason.couldNotApplySubject", defaultValue: "Commit \(RefName.commit(commit)) “\(subject)” could not be applied.", bundle: .module)
         case let .couldNotRevert(commit, subject) where subject.isEmpty: resource = LocalizedStringResource("failure.reason.couldNotRevert", defaultValue: "Commit \(RefName.commit(commit)) could not be reverted.", bundle: .module)
@@ -22,15 +22,24 @@ enum GitFailureText {
         case .unreachable: resource = LocalizedStringResource("failure.reason.unreachable", defaultValue: "The server cannot be reached; check the network and the remote URL.", bundle: .module)
         case .authenticationFailed: resource = LocalizedStringResource("failure.reason.authenticationFailed", defaultValue: "Sign-in failed. Store the credentials in the credential helper or add the SSH key to the SSH agent.", bundle: .module)
         case let .message(text) where text.isEmpty: resource = LocalizedStringResource("failure.reason.exitCode", defaultValue: "git reports an error (exit code \(Int(gitError.exitCode))).", bundle: .module)
-        case let .message(text): return RefString(verbatim: text.prefix(1).uppercased() + text.dropFirst())
+        case let .message(text): return sentence(text)
+        // Refusals the app answers by asking or retrying; when one still reaches the user, git's words say it.
+        case .unmergedBranch, .dirtyWorktree, .rejectedNonFastForward, .staleLease, .divergedPull, .missingStash, .indexNotRestorable, .unbornBranch, .timedOut:
+            let text = GitError.Kind.firstMessage(of: gitError.stderr)
+            guard !text.isEmpty else { resource = LocalizedStringResource("failure.reason.exitCode", defaultValue: "git reports an error (exit code \(Int(gitError.exitCode))).", bundle: .module); break }
+            return sentence(text)
         }
         return RefString(resource)
+    }
+
+    private static func sentence(_ text: String) -> RefString {
+        RefString(verbatim: text.prefix(1).uppercased() + text.dropFirst())
     }
 
     /// Local changes stopped the command before it changed anything, so stashing them and running it again gets it through.
     static func isBlockedByLocalChanges(_ error: Error) -> Bool {
         guard let gitError = error as? GitError else { return false }
-        switch GitFailure(output: gitError.stderr) {
+        switch gitError.kind {
         case .localChangesInTheWay, .uncommittedChanges: return true
         default: return false
         }
@@ -39,13 +48,13 @@ enum GitFailureText {
     /// A failure that changed nothing and asks for nothing: the server could not be reached, or a stash was already gone. A toast says so instead of a sheet.
     static func isPassing(_ error: Error) -> Bool {
         guard let gitError = error as? GitError else { return false }
-        return GitFailure(output: gitError.stderr) == .unreachable || gitError.stderr.contains("is no longer in the stash list")
+        return gitError.kind == .unreachable || gitError.kind == .missingStash
     }
 
     /// git's output as a terminal would show it, or nil when it says nothing beyond the summary.
     static func details(of error: Error) -> String? {
         guard let gitError = error as? GitError else { return nil }
-        let text = GitFailure.visibleText(gitError.stderr)
+        let text = GitOutput.visibleText(gitError.stderr)
         return text.isEmpty ? nil : text
     }
 

@@ -83,13 +83,13 @@ final class RemoteTagCache {
         }
         guard let (remote, error) = failed.first else { return nil }
         guard failed.count == 1 else { return String(localized: "tag.remoteStatus.unreachableCount", defaultValue: "\(failed.count) remotes not reachable", bundle: .module) }
-        if error?.isTimeout == true { return String(localized: "tag.remoteStatus.timeout", defaultValue: "\(remote) does not answer", bundle: .module) }
+        if error?.kind == .timedOut { return String(localized: "tag.remoteStatus.timeout", defaultValue: "\(remote) does not answer", bundle: .module) }
         return String(localized: "tag.remoteStatus.unreachable", defaultValue: "\(remote) not reachable", bundle: .module)
     }
 
     private func isStale(repository: Repository, remotes: [String]) async -> Bool {
         guard let cached = self.repository, cached === repository, let startedAt else { return false }
-        let log = await repository.runner.commandLog
+        let log = await repository.commandLog
         return log.contains { entry in
             entry.startedAt.addingTimeInterval(entry.result.duration) >= startedAt && Self.mayChangeRemoteTags(entry.result.arguments)
         }

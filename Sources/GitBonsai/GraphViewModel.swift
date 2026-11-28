@@ -196,7 +196,7 @@ final class GraphViewModel {
 
     /// Shows another worktree of the same repository in place.
     func switchWorktree(to path: String) {
-        repository = Repository(path: path, gitPath: repository.runner.gitPath)
+        repository = Repository(path: path, gitPath: repository.gitPath)
         updateBranchesInOtherWorktrees()
         Task { await refresh(note: worktreeShownNote(path: path), focus: .current) }
     }
@@ -210,8 +210,8 @@ final class GraphViewModel {
     /// A worktree removed outside the app, such as by `git worktree remove` in a terminal, fails every git call run in it. The tab then moves to the main worktree before reading, so it never keeps showing, or running git in, a folder that is gone.
     func replaceRemovedWorktree() async {
         let shown = repository.path
-        guard let replacement = await Repository.replacementWorktree(for: shown, commonDirectory: commonDirectory, gitPath: repository.runner.gitPath), repository.path == shown else { return }
-        repository = Repository(path: replacement, gitPath: repository.runner.gitPath)
+        guard let replacement = await Repository.replacementWorktree(for: shown, commonDirectory: commonDirectory, gitPath: repository.gitPath), repository.path == shown else { return }
+        repository = Repository(path: replacement, gitPath: repository.gitPath)
         updateBranchesInOtherWorktrees()
         let removed = (shown as NSString).lastPathComponent
         let shownNow = (replacement as NSString).lastPathComponent

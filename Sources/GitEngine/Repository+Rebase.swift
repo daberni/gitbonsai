@@ -90,13 +90,6 @@ extension Repository {
         return Int(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
     }
 
-    /// The full SHA of the commit `revision` names, or nil when it names none.
-    public func resolveCommit(_ revision: String) async -> String? {
-        guard !revision.isEmpty, !revision.hasPrefix("-"), let result = try? await runner.run(["rev-parse", "--verify", "--quiet", "--end-of-options", "\(revision)^{commit}"]) else { return nil }
-        let sha = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return sha.isEmpty ? nil : sha
-    }
-
     /// Commits the resolved state and goes on with the next step. The commit message is taken as git prepared it, or, in an interactive rebase the app started, as the app prepared it.
     /// A step whose resolved state matches HEAD has nothing left to commit; it is skipped instead, so continuing never stops at git's "nothing to commit".
     @discardableResult

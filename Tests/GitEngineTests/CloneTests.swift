@@ -179,8 +179,8 @@ final class CloneTests: XCTestCase {
     func testAuthenticationFailuresAreNamed() {
         let https = "Cloning into 'x'...\nfatal: could not read Username for 'https://github.com': terminal prompts disabled\n"
         let ssh = "Cloning into 'x'...\ngit@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n"
-        XCTAssertEqual(GitFailure(output: https), .authenticationFailed)
-        XCTAssertEqual(GitFailure(output: ssh), .authenticationFailed)
+        XCTAssertEqual(GitError.Kind(stderr: https), .authenticationFailed)
+        XCTAssertEqual(GitError.Kind(stderr: ssh), .authenticationFailed)
     }
 
     /// An offline fetch is told apart from a remote that is wrong, so it can be a quiet note instead of a sheet.
@@ -189,10 +189,10 @@ final class CloneTests: XCTestCase {
         let ssh = "ssh: connect to host example.com port 22: Operation timed out\nfatal: Could not read from remote repository.\n"
         let refused = "fatal: unable to access 'https://localhost:9/x.git/': Failed to connect to localhost port 9 after 0 ms: Couldn't connect to server\n"
         let missing = "fatal: '/no/such/repo' does not appear to be a git repository\nfatal: Could not read from remote repository.\n"
-        XCTAssertEqual(GitFailure(output: https), .unreachable)
-        XCTAssertEqual(GitFailure(output: ssh), .unreachable)
-        XCTAssertEqual(GitFailure(output: refused), .unreachable)
-        XCTAssertEqual(GitFailure(output: missing), .message("'/no/such/repo' does not appear to be a git repository"))
+        XCTAssertEqual(GitError.Kind(stderr: https), .unreachable)
+        XCTAssertEqual(GitError.Kind(stderr: ssh), .unreachable)
+        XCTAssertEqual(GitError.Kind(stderr: refused), .unreachable)
+        XCTAssertEqual(GitError.Kind(stderr: missing), .message("'/no/such/repo' does not appear to be a git repository"))
     }
 }
 

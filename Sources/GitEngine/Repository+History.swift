@@ -39,10 +39,3 @@ extension Repository {
         commit.parents.count > 1 ? ["-m", "1"] : []
     }
 }
-
-extension GitError {
-    /// Cherry-pick, revert or rebase stopped on a conflict and left the operation in progress for the user to resolve.
-    public var stoppedOnConflict: Bool {
-        stderr.contains("could not apply") || stderr.contains("could not revert") || stderr.contains("CONFLICT")
-    }
-}

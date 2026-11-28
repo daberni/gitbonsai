@@ -79,7 +79,7 @@ final class PullUseCase {
             return true
         } catch is CancellationError {
             await viewModel.refreshAfterCancel(variant.commandLine, focus: focus)
-        } catch let error as GitError where error.isDivergedPull {
+        } catch let error as GitError where error.kind == .divergedPull {
             await viewModel.refresh(note: nil, focus: focus)
             await offerRebase(after: error, upstream: upstreamName)
         } catch {

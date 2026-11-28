@@ -34,7 +34,7 @@ extension Repository {
     /// A fast-forward when possible; otherwise the commits are joined the way a pull in `mode` joins them, local changes carried with `--autostash`.
     /// Never resets. A merge or rebase that stops on conflicts stays for resolving, as a pull's does, and is thrown so that `stoppedOnConflict` holds.
     public func updateCurrentBranch(to remoteBranch: String, mode: PullMode) async throws -> BranchUpdateResult {
-        let target = try await runner.run(["rev-parse", "--verify", "\(remoteBranch)^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let target = try await commitID(of: remoteBranch)
         // A remote branch moved back to an older state: the commits above it were the remote's, not the branch's own, so a rebase in `git pull --rebase` style follows it there. Merge and fast-forward-only leave the branch, as their pulls do.
         let head = try await branchHeadSHA()
         if head == target { return BranchUpdateResult(outcome: .upToDate, commandLine: nil) }
@@ -71,7 +71,7 @@ extension Repository {
     /// How the checked-out branch stands against `remoteBranch` before an update.
     /// Own commits are those a rebase in `git pull --rebase` style would keep: commits the remote branch already had (by its reflog, `--fork-point`) and copies of its commits (same patch) do not count, so a branch whose commits all came from a rewritten remote branch has none.
     public func updatePreview(to remoteBranch: String) async throws -> BranchUpdatePreview {
-        let target = try await runner.run(["rev-parse", "--verify", "\(remoteBranch)^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let target = try await commitID(of: remoteBranch)
         if try await branchHeadSHA() == target { return .same }
         if await isAncestor(target, of: "HEAD") { return .older }
         return .newer(ownCommits: try await commitsKeptByRebase(onto: remoteBranch))
@@ -90,7 +90,7 @@ extension Repository {
     }
 
     private func branchHeadSHA() async throws -> String {
-        try await runner.run(["rev-parse", "--verify", "HEAD^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        try await commitID(of: "HEAD")
     }
 
     private func isAncestor(_ ancestor: String, of descendant: String) async -> Bool {

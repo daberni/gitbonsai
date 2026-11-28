@@ -29,7 +29,7 @@ final class StashTests: XCTestCase {
         try await repo.stash(message: "mixed", scope: .includingUntracked)
         let stash = try await newest(repo)
         var options = LogOptions()
-        options.extraArguments = [stash.commitID]
+        options.stashCommits = [stash.commitID]
         var commits: [Commit] = []
         for try await commit in repo.log(options) { commits.append(commit) }
         let commit = try XCTUnwrap(commits.first { $0.id == stash.commitID })
@@ -193,7 +193,7 @@ final class StashTests: XCTestCase {
             _ = try await repo.runner.runWrite(["cherry-pick", pick])
             XCTFail("git refuses to cherry-pick over the dirty file")
         } catch let error as GitError {
-            XCTAssertEqual(GitFailure(output: error.stderr), .localChangesInTheWay(["file.txt"]))
+            XCTAssertEqual(error.kind, .localChangesInTheWay(["file.txt"]))
         }
         let conflicted = try await repo.withLocalChangesStashed(message: "vor Cherry-pick") { _ = try await repo.runner.runWrite(["cherry-pick", pick]) }
 

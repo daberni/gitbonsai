@@ -95,7 +95,7 @@ struct LogLoader: Sendable {
         do {
             var options = LogOptions()
             options.order = order
-            options.extraArguments = stashesByCommit.keys.sorted()
+            options.stashCommits = stashesByCommit.keys.sorted()
             var firstCommit = ContinuousClock.now
             for try await commit in repository.log(options) {
                 if Task.isCancelled { return .cancelled }

@@ -28,7 +28,7 @@ extension Repository {
         guard let fullName = await currentBranchRef() else { throw FastForwardError.detachedHead }
         let branch = String(fullName.dropFirst("refs/heads/".count))
         let before = try await branchHead(branch)
-        let target = try await runner.run(["rev-parse", "--verify", "\(revision)^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let target = try await commitID(of: revision)
         guard before != target, (try? await runner.run(["merge-base", "--is-ancestor", target, before])) == nil else { throw FastForwardError.upToDate(branch: branch) }
         guard (try? await runner.run(["merge-base", "--is-ancestor", before, target])) != nil else { throw FastForwardError.notFastForward(branch: branch) }
         let arguments = ["merge", "--ff-only", "--autostash", revision]
@@ -43,7 +43,7 @@ extension Repository {
     public func fastForwardBranchToHead(_ branch: String) async throws -> (result: FastForwardResult, place: BranchPullPlace) {
         let place = try await pullPlace(of: branch)
         if case .current = place { throw FastForwardError.isCurrentBranch(branch: branch) }
-        let head = try await runner.run(["rev-parse", "--verify", "HEAD^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let head = try await commitID(of: "HEAD")
         let before = try await branchHead(branch)
         guard before != head, (try? await runner.run(["merge-base", "--is-ancestor", head, before])) == nil else { throw FastForwardError.upToDate(branch: branch) }
         guard (try? await runner.run(["merge-base", "--is-ancestor", before, head])) != nil else { throw FastForwardError.notFastForward(branch: branch) }

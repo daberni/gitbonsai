@@ -174,7 +174,7 @@ final class RebaseTests: XCTestCase {
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict)
             XCTAssertEqual(OperationReport(output: error.stderr).alreadyApplied, 1, error.stderr)
-            XCTAssertEqual(GitFailure(output: error.stderr), .couldNotApply(commit: String(try fixture.git("rev-parse", "feature~1").prefix(7)), subject: "Change f on feature"))
+            XCTAssertEqual(error.kind, .couldNotApply(commit: String(try fixture.git("rev-parse", "feature~1").prefix(7)), subject: "Change f on feature"))
         }
         // Resolved in favour of the new base: nothing is left of this step.
         try fixture.git("checkout", "HEAD", "--", "f")
@@ -240,13 +240,13 @@ final class RebaseTests: XCTestCase {
         hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
         Could not apply 11f8174... # Add an ETP tab to Produktfinder
         """
-        XCTAssertEqual(GitFailure(output: rebase), .couldNotApply(commit: "11f8174", subject: "Add an ETP tab to Produktfinder"))
+        XCTAssertEqual(GitError.Kind(stderr: rebase), .couldNotApply(commit: "11f8174", subject: "Add an ETP tab to Produktfinder"))
         XCTAssertEqual(OperationReport(output: rebase).alreadyApplied, 1)
         XCTAssertEqual(OperationReport(output: "warning: skipped previously applied commit 1a2b3c4\nwarning: skipped previously applied commit 5d6e7f8\nhint: use --reapply-cherry-picks").alreadyApplied, 2)
-        XCTAssertEqual(GitFailure(output: "error: Your local changes to the following files would be overwritten by checkout:\n\tsrc/a.swift\n\tdocs/b.md\nPlease commit your changes or stash them before you switch branches.\nAborting"), .localChangesInTheWay(["src/a.swift", "docs/b.md"]))
-        XCTAssertEqual(GitFailure(output: "error: cannot rebase: You have unstaged changes.\nerror: Please commit or stash them."), .uncommittedChanges)
-        XCTAssertEqual(GitFailure(output: "Auto-merging f\nCONFLICT (content): Merge conflict in f\nAutomatic merge failed; fix conflicts and then commit the result."), .conflicts(["f"]))
-        XCTAssertEqual(GitFailure(output: "The previous cherry-pick is now empty, possibly due to conflict resolution."), .emptyStep)
-        XCTAssertEqual(GitFailure(output: "hint: something\nfatal: invalid upstream 'nope'"), .message("invalid upstream 'nope'"))
+        XCTAssertEqual(GitError.Kind(stderr: "error: Your local changes to the following files would be overwritten by checkout:\n\tsrc/a.swift\n\tdocs/b.md\nPlease commit your changes or stash them before you switch branches.\nAborting"), .localChangesInTheWay(["src/a.swift", "docs/b.md"]))
+        XCTAssertEqual(GitError.Kind(stderr: "error: cannot rebase: You have unstaged changes.\nerror: Please commit or stash them."), .uncommittedChanges)
+        XCTAssertEqual(GitError.Kind(stderr: "Auto-merging f\nCONFLICT (content): Merge conflict in f\nAutomatic merge failed; fix conflicts and then commit the result."), .conflicts(["f"]))
+        XCTAssertEqual(GitError.Kind(stderr: "The previous cherry-pick is now empty, possibly due to conflict resolution."), .emptyStep)
+        XCTAssertEqual(GitError.Kind(stderr: "hint: something\nfatal: invalid upstream 'nope'"), .message("invalid upstream 'nope'"))
     }
 }

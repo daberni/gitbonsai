@@ -62,7 +62,7 @@ extension Repository {
         case .fastForward(let branch, let upstream):
             // The branch moves first, as a ref only, and the working tree switches once: a refused fast-forward leaves everything where it was, with no switch back that could fail.
             // A SHA as the fetch source: a short name like `origin/topic` matches no ref on `.`, and git then reads the refspec as a deletion of the branch.
-            let target = try await runner.run(["rev-parse", "--verify", "\(upstream)^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+            let target = try await commitID(of: upstream)
             if await isCurrentBranch(branch) {
                 _ = try await runner.runWrite(["merge", "--ff-only", target])
             } else {

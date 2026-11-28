@@ -54,7 +54,7 @@ extension Repository {
     /// Whether the user set up a tool for `git difftool`; without one git would guess from a built-in list.
     public func hasDiffTool() async -> Bool {
         for key in ["diff.tool", "diff.guitool", "merge.tool"] {
-            if let result = try? await runner.run(["config", "--get", key], accepting: [0, 1]), !result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return true }
+            if await configValue(key) != nil { return true }
         }
         return false
     }

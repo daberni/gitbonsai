@@ -43,7 +43,7 @@ final class PullPushTests: XCTestCase {
             try await setup.local.repository.pull(PullVariant(mode: .fastForwardOnly))
             XCTFail("a diverged pull must not succeed with --ff-only")
         } catch let error as GitError {
-            XCTAssertTrue(error.isDivergedPull, error.stderr)
+            XCTAssertEqual(error.kind, .divergedPull, error.stderr)
         }
         XCTAssertEqual(try setup.local.git("rev-parse", "HEAD"), mine)
         let progress = await setup.local.repository.operationInProgress()
@@ -160,7 +160,7 @@ final class PullPushTests: XCTestCase {
             try await setup.local.repository.pull(PullVariant(mode: .fastForwardOnly))
             XCTFail("a diverged pull must not succeed with --ff-only")
         } catch let error as GitError {
-            XCTAssertTrue(error.isDivergedPull, error.stderr)
+            XCTAssertEqual(error.kind, .divergedPull, error.stderr)
         }
         XCTAssertEqual(try setup.local.git("status", "--porcelain"), " M file.txt")
         XCTAssertEqual(try setup.local.git("stash", "list"), "")
@@ -244,7 +244,7 @@ final class PullPushTests: XCTestCase {
             try await repo.push(push)
             XCTFail("a non-fast-forward push must be rejected")
         } catch let error as GitError {
-            XCTAssertTrue(error.isRejectedNonFastForward, error.stderr)
+            XCTAssertEqual(error.kind, .rejectedNonFastForward, error.stderr)
         }
         // The remote moved past what the local remote-tracking branch knows, so the lease does not hold.
         let theirs = try remoteHead(setup)
@@ -252,7 +252,7 @@ final class PullPushTests: XCTestCase {
             try await repo.push(force)
             XCTFail("the lease must refuse a remote branch that moved since the last fetch")
         } catch let error as GitError {
-            XCTAssertTrue(error.isStaleLease, error.stderr)
+            XCTAssertEqual(error.kind, .staleLease, error.stderr)
         }
         XCTAssertEqual(try remoteHead(setup), theirs)
 

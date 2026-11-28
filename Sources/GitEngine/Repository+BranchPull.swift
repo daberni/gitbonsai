@@ -74,13 +74,13 @@ extension Repository {
     /// Moves a local branch that is checked out nowhere onto its upstream, dropping the commits only it has.
     /// The update is guarded by the branch's current position, so a branch that moved meanwhile is left alone.
     public func resetBranchToUpstream(_ branch: String, expecting oldSHA: String) async throws {
-        let target = try await runner.run(["rev-parse", "--verify", "\(branch)@{upstream}^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let target = try await commitID(of: "\(branch)@{upstream}")
         _ = try await runner.runWrite(["update-ref", "-m", "reset: moving to \(branch)@{upstream}", "refs/heads/\(branch)", target, oldSHA])
     }
 
     /// The commit a local branch points at.
     public func branchHead(_ branch: String) async throws -> String {
-        try await runner.run(["rev-parse", "--verify", "refs/heads/\(branch)^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        try await commitID(of: "refs/heads/\(branch)")
     }
 
     /// Runs one fast-forward attempt and tells moved, up to date and diverged apart from the branch's positions before and after.
@@ -88,7 +88,7 @@ extension Repository {
         let before = try await branchHead(branch)
         do {
             try await operation()
-        } catch let error as GitError where error.isRejectedNonFastForward || error.isDivergedPull {
+        } catch let error as GitError where error.kind == .rejectedNonFastForward || error.kind == .divergedPull {
             // The attempt fetched, so the counts come from the updated remote-tracking branch.
             let counts = await upstream(of: branch)
             let ahead = counts?.ahead ?? 0

@@ -19,7 +19,7 @@ final class HistoryRefreshTests: XCTestCase {
         var options = LogOptions()
         options.order = order
         let stashes = try await repo.repository.stashes().map(\.commitID)
-        options.extraArguments = stashes
+        options.stashCommits = stashes
         let commits = try await repo.repository.collectLog(options)
         let helpers = Set(commits.filter { stashes.contains($0.id) }.flatMap { $0.parents.dropFirst() })
         return commits.filter { !helpers.contains($0.id) }

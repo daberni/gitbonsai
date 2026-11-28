@@ -44,7 +44,7 @@ final class BranchActionsTests: XCTestCase {
             try await fixture.repository.deleteBranch("work", force: false)
             XCTFail("an unmerged branch was deleted without force")
         } catch let error as GitError {
-            XCTAssertTrue(error.isUnmergedBranch, error.stderr)
+            XCTAssertEqual(error.kind, .unmergedBranch, error.stderr)
         }
         XCTAssertTrue(branchExists("work"))
 
@@ -59,7 +59,7 @@ final class BranchActionsTests: XCTestCase {
             try await fixture.repository.deleteBranch("elsewhere", force: true)
             XCTFail("a branch checked out in a worktree was deleted")
         } catch let error as GitError {
-            XCTAssertFalse(error.isUnmergedBranch)
+            XCTAssertNotEqual(error.kind, .unmergedBranch)
         }
         XCTAssertTrue(branchExists("elsewhere"))
     }

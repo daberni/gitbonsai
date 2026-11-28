@@ -69,7 +69,7 @@ Dependencies are passed by initializer, never looked up: there is no shared inst
 | `GIT_OPTIONAL_LOCKS=0` | ✅ | – | `status` and `log` take no optional index locks, so reads do not disturb writes |
 | `LC_ALL=C` | ✅ | ✅ | Stable English messages that error matching can rely on |
 | `-c core.quotepath=off` | ✅ | ✅ | Unicode paths unescaped |
-| `-c color.ui=never` | ✅ | ✅ | No ANSI sequences in parsed output |
+| `-c color.ui=never`, `-c color.<command>=never` | ✅ | ✅ | No ANSI sequences in parsed output or in the messages error matching reads |
 | `-c log.showSignature=false` | ✅ | ✅ | No signature output in `log` |
 
 The git binary is `GIT_BONSAI_GIT` if set, else the one chosen in Settings › Git, else the first of `/opt/homebrew/bin/git`, `/usr/local/bin/git`, `/usr/bin/git`. Aliases are never used; every command is a built-in git command with its full name.

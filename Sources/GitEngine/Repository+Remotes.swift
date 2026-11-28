@@ -150,24 +150,4 @@ extension Repository {
     public func push(_ variant: PushVariant) async throws {
         _ = try await runner.runWithoutIndex(variant.arguments)
     }
-
-    func configValue(_ key: String, type: String? = nil) async -> String? {
-        let arguments = ["config"] + (type.map { ["--type=\($0)"] } ?? []) + ["--get", key]
-        guard let result = try? await runner.run(arguments) else { return nil }
-        let value = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty ? nil : value
-    }
-}
-
-extension GitError {
-    /// The remote refused a push because the remote branch has commits the pushed one does not contain.
-    public var isRejectedNonFastForward: Bool {
-        stderr.contains("[rejected]") && (stderr.contains("non-fast-forward") || stderr.contains("fetch first"))
-    }
-
-    /// A `--force-with-lease` push refused because the remote branch moved since it was last fetched.
-    public var isStaleLease: Bool { stderr.contains("stale info") }
-
-    /// A fast-forward-only pull refused because both sides have new commits.
-    public var isDivergedPull: Bool { stderr.contains("Not possible to fast-forward") || stderr.contains("Diverging branches can't be fast-forwarded") }
 }

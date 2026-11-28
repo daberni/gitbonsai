@@ -57,9 +57,8 @@ public struct GraphRow: Sendable, Hashable, Identifiable {
 
 /// Incremental lane layout for a commit list in topological order (children before parents).
 ///
-/// Append commits one at a time as they arrive from `git log`; each append returns the finished
-/// row for that commit. The layout keeps only the set of active lanes between rows, so memory
-/// per row is constant; the performance tests hold the budgets for large histories.
+/// Append commits one at a time as they arrive from `git log`; each append returns the finished row for that commit.
+/// Between rows only the active lanes are carried, so an append costs as much as the lanes it touches, independent of the history's length. Memory grows with the history: every row is kept, with its edges and an index by commit ID; the benchmarks hold the budgets for large histories.
 public struct GraphLayout: Sendable {
     public private(set) var rows: [GraphRow] = []
     public private(set) var maxLaneCount: Int = 0

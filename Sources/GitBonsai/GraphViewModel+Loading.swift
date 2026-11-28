@@ -333,7 +333,7 @@ extension GraphViewModel {
     }
 
     private func loadWorktreeStatuses() async {
-        let infos = await WorktreeLoader.statuses(of: worktrees.map(\.worktree), gitPath: repository.runner.gitPath)
+        let infos = await WorktreeLoader.statuses(of: worktrees.map(\.worktree), gitPath: repository.gitPath)
         // A switch that happened meanwhile brought its own list; these counters belong to the old one.
         guard infos.map(\.worktree) == worktrees.map(\.worktree) else { return }
         worktrees = infos

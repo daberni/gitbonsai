@@ -107,7 +107,7 @@ final class CheckoutUseCase: NSObject {
         guard let upstream = choice.update, let branch = choice.target.branchName else { return go(to: choice.target, worktreePath: choice.worktreePath) }
         if let path = choice.worktreePath {
             onSwitchWorktree?(path)
-            Task { await update(branch, to: upstream, in: Repository(path: path, gitPath: viewModel.repository.runner.gitPath), worktree: path) }
+            Task { await update(branch, to: upstream, in: Repository(path: path, gitPath: viewModel.repository.gitPath), worktree: path) }
             return
         }
         Task { [weak self] in

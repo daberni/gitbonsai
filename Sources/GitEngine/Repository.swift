@@ -23,8 +23,8 @@ public struct LogOptions: Sendable, Hashable {
     /// Other namespaces stay out: tools keep snapshots and backups under their own refs (`refs/codex/…`), and other worktrees' HEADs are theirs.
     public var limit: Int? = nil
     public var order: HistoryOrder = .date
-    /// Passed through verbatim after the options and before `--`. For `-S`, `-G`, `--since`, revision ranges and stash commits.
-    public var extraArguments: [String] = []
+    /// Stash commits shown as rows of their own; the stash ref alone would only reach the newest.
+    public var stashCommits: [String] = []
 
     public init() {}
 
@@ -44,7 +44,7 @@ public struct LogOptions: Sendable, Hashable {
     private func selection(includingHead: Bool) -> [String] {
         var args = [order.argument, "--ignore-missing"] + Self.historyRefs + (includingHead ? ["HEAD"] : [])
         if let limit { args.append("-n\(limit)") }
-        args.append(contentsOf: extraArguments)
+        args.append(contentsOf: stashCommits)
         args.append("--")
         return args
     }
@@ -71,11 +71,27 @@ public struct RepositoryLocation: Sendable, Equatable {
 /// Facade over one repository (or one worktree of it). Every git call and parse of the engine goes through it.
 public final class Repository: Sendable {
     public let path: String
-    public let runner: GitRunner
+    /// Only the engine runs git; the app reaches it through the repository's operations.
+    let runner: GitRunner
 
     public init(path: String, gitPath: String = GitRunner.defaultGitPath()) {
         self.path = path
         self.runner = GitRunner(repositoryPath: path, gitPath: gitPath)
+    }
+
+    /// The git binary this repository runs, for another repository that should run the same one.
+    public var gitPath: String { runner.gitPath }
+
+    /// The git calls this repository ran, newest last.
+    public var commandLog: [GitCommandLogEntry] {
+        get async { await runner.commandLog }
+    }
+
+    /// The directory every worktree of the repository shares, as an absolute path.
+    public func commonDirectory() async throws -> String {
+        let result = try await runner.run(["rev-parse", "--git-common-dir"])
+        let directory = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        return directory.hasPrefix("/") ? directory : path + "/" + directory
     }
 
     /// The working tree that contains `path`, which may be any folder inside it, and the repository it belongs to. Throws `GitError` when the folder is not inside a repository.
@@ -108,7 +124,7 @@ public final class Repository: Sendable {
                     }
                     for commit in parser.finish() { continuation.yield(commit) }
                     continuation.finish()
-                } catch let error as GitError where error.stderr.contains("does not have any commits") {
+                } catch let error as GitError where error.kind == .unbornBranch {
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -194,7 +210,7 @@ public final class Repository: Sendable {
     public func historyOrder(_ order: HistoryOrder, stashCommits: [String]) async throws -> [String] {
         var options = LogOptions()
         options.order = order
-        options.extraArguments = stashCommits
+        options.stashCommits = stashCommits
         let result = try await runner.run(options.revListArguments(includingHead: await revisionExists("HEAD")))
         return result.stdoutString.split(separator: "\n").map(String.init)
     }

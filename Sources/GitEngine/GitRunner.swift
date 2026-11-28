@@ -84,6 +84,11 @@ public actor GitRunner {
         "-c", "color.branch=never",
         "-c", "color.showBranch=never",
         "-c", "color.grep=never",
+        // Push, fetch and remote messages are read for rejections and failures.
+        "-c", "color.push=never",
+        "-c", "color.transport=never",
+        "-c", "color.remote=never",
+        "-c", "color.advice=never",
         "-c", "log.showSignature=false",
         // With exactly one path `log` would follow renames and list other commits.
         "-c", "log.follow=false",

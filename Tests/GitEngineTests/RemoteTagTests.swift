@@ -132,7 +132,7 @@ final class RemoteTagTests: XCTestCase {
             _ = try await fixture.repository.remoteTags(on: "gone")
             XCTFail("an unreachable remote must not produce states")
         } catch let error as GitError {
-            XCTAssertFalse(error.isTimeout)
+            XCTAssertNotEqual(error.kind, .timedOut)
         }
     }
 
@@ -147,7 +147,7 @@ final class RemoteTagTests: XCTestCase {
             _ = try await setup.local.repository.remoteTags(on: "origin", timeout: .milliseconds(300))
             XCTFail("a silent remote must time out")
         } catch let error as GitError {
-            XCTAssertTrue(error.isTimeout, error.description)
+            XCTAssertEqual(error.kind, .timedOut, error.description)
         }
         XCTAssertLessThan(Date().timeIntervalSince(start), 2)
     }

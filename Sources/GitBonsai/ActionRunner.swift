@@ -61,9 +61,9 @@ struct ActionRunner {
     /// Runs a write that git may refuse for a reason the user can override, such as an unmerged branch or a worktree with changes: on that refusal it asks with `question`, then runs the forced variant.
     /// Any other failure is reported. True when the write went through.
     @discardableResult
-    func performOrForce(failure: LocalizedStringResource, note: String, forcedNote: String, undo: UndoScope? = nil, refusedBecause isRefusal: (GitError) -> Bool, question: ForceQuestion, _ operation: @escaping @Sendable (Repository, _ force: Bool) async throws -> Void) async -> Bool {
+    func performOrForce(failure: LocalizedStringResource, note: String, forcedNote: String, undo: UndoScope? = nil, refusedBecause refusal: GitError.Kind, question: ForceQuestion, _ operation: @escaping @Sendable (Repository, _ force: Bool) async throws -> Void) async -> Bool {
         guard let error = await perform(failure: failure, note: note, report: false, undo: undo, { try await operation($0, false) }) else { return true }
-        guard isRefusal(error) else {
+        guard error.kind == refusal else {
             prompter.report(error, title: failure)
             return false
         }

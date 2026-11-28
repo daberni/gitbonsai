@@ -2,7 +2,7 @@ import Foundation
 
 extension Repository {
     /// The tags `remote` has, from `git ls-remote --tags`, keyed by name.
-    /// git cannot prompt (`GIT_TERMINAL_PROMPT=0`); a remote that does not answer within `timeout` fails with `GitError.isTimeout`, so a caller never waits on the network.
+    /// git cannot prompt (`GIT_TERMINAL_PROMPT=0`); a remote that does not answer within `timeout` fails with `GitError.kind == .timedOut`, so a caller never waits on the network.
     public func remoteTags(on remote: String, timeout: Duration = .seconds(10)) async throws -> [String: TagTarget] {
         let arguments = ["ls-remote", "--tags", remote]
         let output = try await Self.withTimeout(timeout, arguments: arguments) { [runner] in try await runner.run(arguments).stdout }
@@ -83,14 +83,6 @@ extension Repository {
         }
     }
 }
-
-extension GitError {
-    static let timeoutExitCode: Int32 = -2
-
-    /// The command was stopped because it did not finish in time.
-    public var isTimeout: Bool { exitCode == Self.timeoutExitCode }
-}
-
 /// Resumes a continuation once, whichever of several racing tasks gets there first.
 private final class ResumeOnce<T: Sendable>: @unchecked Sendable {
     private let lock = NSLock()

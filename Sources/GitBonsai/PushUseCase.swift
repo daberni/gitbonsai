@@ -64,7 +64,7 @@ final class PushUseCase {
     /// A rejection because the remote has other commits offers to pull first and push again, or to overwrite with `--force-with-lease`, which still refuses when the remote moved since the last fetch.
     func push(_ variant: PushVariant, upstream: String) {
         run(variant, failure: LocalizedStringResource("failure.push.failed", defaultValue: "Push failed", bundle: .module)) { [weak self] error in
-            guard let self, error.isRejectedNonFastForward, case .branch(let branch, let remote, let remoteBranch, let setUpstream, false) = variant else { return false }
+            guard let self, error.kind == .rejectedNonFastForward, case .branch(let branch, let remote, let remoteBranch, let setUpstream, false) = variant else { return false }
             let force = PushVariant.branch(branch, remote: remote, remoteBranch: remoteBranch, setUpstream: setUpstream, forceWithLease: true)
             let canPullFirst = branch == self.branch && self.upstream?.name == upstream
             var actions: [FailureAction] = []
@@ -85,7 +85,7 @@ final class PushUseCase {
 
     private func forcePush(_ variant: PushVariant, upstream: String) {
         run(variant, failure: LocalizedStringResource("failure.push.forceFailed", defaultValue: "Force push failed", bundle: .module)) { [weak self] error in
-            guard let self, error.isStaleLease else { return false }
+            guard let self, error.kind == .staleLease else { return false }
             // The history shows what is new on the remote, so nothing is overwritten unseen; the status line names the fetch.
             if case .branch(_, let remote, _, _, _) = variant { _ = await viewModel.fetch(.remote(remote, prune: false)) }
             prompter.report(error, title: LocalizedStringResource("failure.push.forceRejected", defaultValue: "Force push rejected", bundle: .module), summary: LocalizedStringResource("push.forceRejected.summary", defaultValue: "\(RefName.remoteBranch(upstream)) has new commits. They are fetched and shown in the history.", bundle: .module))

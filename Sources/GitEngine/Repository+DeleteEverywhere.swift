@@ -77,7 +77,7 @@ extension Repository {
                 case .local(let name):
                     do {
                         try await deleteBranch(name, force: target.isUnmerged)
-                    } catch let error as GitError where error.isUnmergedBranch {
+                    } catch let error as GitError where error.kind == .unmergedBranch {
                         // `-d` only looks at HEAD and the upstream; the commits are in another ref, so nothing is lost.
                         try await deleteBranch(name, force: true)
                     }

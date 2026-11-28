@@ -75,7 +75,7 @@ final class CarryLocalChangesTests: XCTestCase {
             _ = try await repo.repository.fastForwardCurrentBranch(to: "dev")
             XCTFail("expected git's refusal")
         } catch let error as GitError {
-            XCTAssertEqual(GitFailure(output: error.stderr), .localChangesInTheWay(["one.txt"]))
+            XCTAssertEqual(error.kind, .localChangesInTheWay(["one.txt"]))
         }
         XCTAssertEqual(try repo.git("rev-parse", "HEAD"), base)
         XCTAssertEqual(try contents(repo, "one.txt"), "mine\n")

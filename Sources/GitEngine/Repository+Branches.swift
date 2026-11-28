@@ -69,8 +69,3 @@ extension Repository {
         _ = try await runner.runWithoutIndex(["push", remote, "--delete", "refs/heads/\(branch)"])
     }
 }
-
-extension GitError {
-    /// `git branch -d` refused a branch whose commits would be lost; `-D` deletes it anyway.
-    public var isUnmergedBranch: Bool { stderr.contains("is not fully merged") }
-}

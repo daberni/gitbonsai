@@ -55,7 +55,7 @@ final class WorktreeActionsTests: XCTestCase {
             try await fixture.repository.removeWorktree(at: worktree, force: false)
             XCTFail("removed a dirty worktree without force")
         } catch let error as GitError {
-            XCTAssertTrue(error.isDirtyWorktree, error.stderr)
+            XCTAssertEqual(error.kind, .dirtyWorktree, error.stderr)
         }
         XCTAssertTrue(FileManager.default.fileExists(atPath: worktree))
 
@@ -75,7 +75,7 @@ final class WorktreeActionsTests: XCTestCase {
             try await fixture.repository.removeWorktree(at: worktree, force: true)
             XCTFail("removed a locked worktree")
         } catch let error as GitError {
-            XCTAssertFalse(error.isDirtyWorktree, error.stderr)
+            XCTAssertNotEqual(error.kind, .dirtyWorktree, error.stderr)
         }
 
         try await fixture.repository.unlockWorktree(at: worktree)

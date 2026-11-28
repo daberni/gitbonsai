@@ -100,7 +100,7 @@ public struct AutoFetchPolicy: Sendable {
             return
         }
         failures += 1
-        isOffline = GitFailure.isUnreachable(failure)
+        isOffline = GitError.Kind.isUnreachable(failure)
     }
 
     private var backoffFactor: Double {

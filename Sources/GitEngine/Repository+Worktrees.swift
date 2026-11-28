@@ -30,12 +30,6 @@ extension Repository {
         _ = try await runner.runWrite(["worktree", "unlock", path])
     }
 }
-
-extension GitError {
-    /// `git worktree remove` refused a worktree with modified or untracked files; `--force` removes it anyway.
-    public var isDirtyWorktree: Bool { stderr.contains("contains modified or untracked files") }
-}
-
 extension Repository {
     /// The worktree to show instead of `path` once its folder is gone, for instance after `git worktree remove` in a terminal: the main worktree, or else the first linked one whose folder still exists. Nil while `path` exists or when no worktree is left.
     /// git still runs in `commonDirectory`, which every worktree of the repository shares.

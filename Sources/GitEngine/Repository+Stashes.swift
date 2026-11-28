@@ -56,8 +56,8 @@ extension Repository {
     public func undoStash(_ created: NewStash) async throws {
         let stash = created.stash
         guard try await stashes().first?.commitID == stash.commitID else { throw StashUndoError.notNewest }
-        let base = try await runner.run(["rev-parse", "--verify", "\(stash.commitID)^1"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        let head = try await runner.run(["rev-parse", "--verify", "HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = try await commitID(of: "\(stash.commitID)^1")
+        let head = try await commitID(of: "HEAD")
         guard base == head else { throw StashUndoError.headMoved }
         guard try await workingTreeState() == created.remaining else { throw StashUndoError.workingTreeChanged }
         _ = try await runner.runWrite(["stash", "pop", "--index", "stash@{0}"])
@@ -104,7 +104,7 @@ extension Repository {
             return false
         } catch let error as GitError {
             // `--index` gives up when the staged part no longer applies; the plain pop still brings the changes back, unstaged.
-            if index, error.stderr.contains("Conflicts in index") || error.stderr.contains("Try without --index") { return try await popBack(stash, index: false) }
+            if index, error.kind == .indexNotRestorable { return try await popBack(stash, index: false) }
             // A conflicting pop names the conflicts on stdout only ("Index was not unstashed." on stderr), so the working tree tells.
             let unmerged = await conflictedPaths()
             guard error.stoppedOnConflict || !unmerged.isEmpty else { throw error }
