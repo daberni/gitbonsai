@@ -1,7 +1,7 @@
 import AppKit
 import GitEngine
 
-/// The merge window of one conflicted text file: ours, the result and theirs side by side over the full window width, on the same decisions as the unified view in the history pane.
+/// The merge window of one conflicted text file: ours, the editable result and theirs side by side over the full window width, on the same decisions as the unified view in the history pane.
 /// It closes once the file is resolved, here or anywhere else.
 @MainActor
 final class MergeWindowController: NSWindowController, NSWindowDelegate {
@@ -12,7 +12,6 @@ final class MergeWindowController: NSWindowController, NSWindowDelegate {
     var onMarkResolved: (() -> Void)?
     var onClosed: (() -> Void)?
     private var observation: UUID?
-    private var showsBase = false
 
     init(session: ConflictSession, parent: NSWindow?) {
         self.session = session
@@ -38,17 +37,19 @@ final class MergeWindowController: NSWindowController, NSWindowDelegate {
         header.onPrevious = { [weak self] in self?.go(by: -1) }
         header.onNext = { [weak self] in self?.go(by: 1) }
         header.onMergeWords = { [weak self] in if self?.session.mergeAllWords() == false { NSSound.beep() } }
-        header.onShowBase = { [weak self] shows in
-            self?.showsBase = shows
-            self?.update()
-        }
+        header.showSides(session.sides)
+        header.onApplyNonConflicting = { [weak self] sides in self?.session.update { $0.takeNonConflicting(sides) } }
         header.onWholeFile = { [weak self] order in self?.session.update { $0.takeInOpenConflicts(order) } }
         header.onMarkResolved = { [weak self] in self?.onMarkResolved?() }
-        columns.onAction = { [weak self] change, side, take in
+        columns.onAction = { [weak self] change, side, action in
             guard let session = self?.session else { return }
-            if take { session.take(side, at: change) } else { session.ignore(side, at: change) }
+            switch action {
+            case .take, .addBelow: session.take(side, at: change)
+            case .untake: session.update { $0.untake(side, at: change) }
+            }
             session.current = change
         }
+        columns.onEdit = { [weak self] lines in self?.session.update { $0.edit(lines) } }
         for part in [header, columns] as [NSView] {
             part.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(part)
@@ -67,14 +68,14 @@ final class MergeWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func update() {
-        columns.show(session.resolution, sides: session.sides, showsBase: showsBase)
+        let resolution = session.resolution
+        columns.show(resolution, sides: session.sides, path: session.path, showsInvisibles: DiffPreferences(defaults: .standard).options.showsInvisibles)
         columns.select(session.current, scroll: false)
-        header.showProgress(open: session.resolution.openConflicts)
+        header.showProgress(open: resolution.openConflicts, changes: resolution.changes.count, untaken: [.ours: resolution.untakenNonConflicting(.ours), .theirs: resolution.untakenNonConflicting(.theirs)])
     }
 
     private func go(by step: Int) {
-        let target = session.current + step
-        guard session.resolution.changes.indices.contains(target) else { NSSound.beep(); return }
+        guard let target = session.conflict(from: session.current, by: step) else { NSSound.beep(); return }
         session.current = target
         columns.select(target, scroll: true)
     }

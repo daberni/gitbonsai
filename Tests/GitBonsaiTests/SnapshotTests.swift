@@ -210,6 +210,42 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// The merge window of a file with a non-conflicting change and two conflicts: ours taken in the first and theirs added below it, the second still open; bands lead from each side to the result.
+    func testMergeWindow() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-merge", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        let repo = try FixtureRepo(at: folder)
+        let date = "2024-01-01T08:00:00+0000"
+        try repo.write("Leaves.swift", "struct Leaves {\n    let color = \"green\"\n    let count = 3\n\n    func fall() {}\n\n    let shape = \"oval\"\n}\n")
+        _ = try repo.git(["add", "-A"], date: date)
+        _ = try repo.git(["commit", "-q", "-m", "Plant the seed"], date: date)
+        _ = try repo.git(["checkout", "-q", "-b", "feature/leaves"])
+        try repo.write("Leaves.swift", "struct Leaves {\n    let color = \"red\"\n    let count = 3\n\n    func fall() { print(\"down\") }\n\n    let shape = \"round\"\n    let veins = true\n}\n")
+        _ = try repo.git(["commit", "-q", "-am", "Colour the leaves red"], date: date)
+        _ = try repo.git(["checkout", "-q", "main"])
+        try repo.write("Leaves.swift", "struct Leaves {\n    let color = \"gold\"\n    let count = 3\n\n    func fall() {}\n\n    let shape = \"pointed\"\n}\n")
+        _ = try repo.git(["commit", "-q", "-am", "Colour the leaves gold"], date: date)
+        _ = try? repo.git(["merge", "feature/leaves"], date: date)
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            controller.showConflict("Leaves.swift")
+            try await waitUntil { controller.conflicts.session != nil }
+            let session = try XCTUnwrap(controller.conflicts.session)
+            session.update { resolution in
+                resolution.take(.ours, at: 0)
+                resolution.take(.theirs, at: 0)
+            }
+            controller.conflicts.openWindow()
+            let merge = try XCTUnwrap(controller.conflicts.windows["Leaves.swift"]?.window)
+            merge.appearance = NSAppearance(named: look)
+            merge.setContentSize(NSSize(width: 1200, height: 420))
+            try await settle()
+            try Snapshot.assert(sheet: merge, named: "mergeWindow-\(name)")
+            merge.close()
+            window.close()
+        }
+    }
+
     func testCreateTagForm() async throws {
         let repo = try repository()
         for (name, look) in Self.looks {

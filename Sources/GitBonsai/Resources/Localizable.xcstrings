@@ -5350,6 +5350,24 @@
         }
       }
     },
+    "conflict.action.addBelow" : {
+      "comment" : "Tooltip of ↘ or ↙ beside a conflict whose other side is taken already; the argument is the branch",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Änderung von %@ unter der anderen Seite anfügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add this change of %@ below the other side"
+          }
+        }
+      }
+    },
     "conflict.action.delete" : {
       "comment" : "Resolve a conflict by deleting the file",
       "localizations" : {
@@ -5363,40 +5381,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete File"
-          }
-        }
-      }
-    },
-    "conflict.action.ignoreOurs" : {
-      "comment" : "Tooltip of the gutter button that leaves our change out of the merge result",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unsere ignorieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ignore ours"
-          }
-        }
-      }
-    },
-    "conflict.action.ignoreTheirs" : {
-      "comment" : "Tooltip of the gutter button that leaves their change out of the merge result",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ihre ignorieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ignore theirs"
           }
         }
       }
@@ -5418,36 +5402,38 @@
         }
       }
     },
-    "conflict.action.takeOurs" : {
-      "comment" : "Tooltip of the gutter button that puts our change into the merge result",
+    "conflict.action.take" : {
+      "comment" : "Tooltip of >> or << beside a change of one side; the argument is the branch",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unsere ins Ergebnis übernehmen"
+            "value" : "Diese Änderung von %@ ins Ergebnis übernehmen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Take ours into the result"
+            "value" : "Take this change of %@ into the result"
           }
         }
       }
     },
-    "conflict.action.takeTheirs" : {
-      "comment" : "Tooltip of the gutter button that puts their change into the merge result",
+    "conflict.action.untake" : {
+      "comment" : "Tooltip of the undo button beside a change that is in the result; the argument is the branch",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ihre ins Ergebnis übernehmen"
+            "value" : "Diese Änderung von %@ wieder aus dem Ergebnis nehmen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Take theirs into the result"
+            "value" : "Take this change of %@ out of the result"
           }
         }
       }
@@ -5482,6 +5468,48 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Use Theirs"
+          }
+        }
+      }
+    },
+    "conflict.changeCount" : {
+      "comment" : "Header of the merge window: how many places differ from the base",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Änderung"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Änderungen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes"
+                }
+              }
+            }
           }
         }
       }
@@ -6281,19 +6309,92 @@
         }
       }
     },
-    "conflict.next" : {
-      "comment" : "Tooltip of the button that moves to the next change of the merge",
+    "conflict.nextConflict" : {
+      "comment" : "Tooltip of the button that moves to the next conflict of the merge",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nächste Änderung (⌥⌘↓)"
+            "value" : "Nächster Konflikt (⌥⌘↓)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Next change (⌥⌘↓)"
+            "value" : "Next conflict (⌥⌘↓)"
+          }
+        }
+      }
+    },
+    "conflict.nonConflicting" : {
+      "comment" : "Pull-down that takes the changes only one side made into the result",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfliktfreie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non-conflicting"
+          }
+        }
+      }
+    },
+    "conflict.nonConflicting.all" : {
+      "comment" : "Takes the changes only one side made, of both sides",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle konfliktfreien Änderungen übernehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply all non-conflicting changes"
+          }
+        }
+      }
+    },
+    "conflict.nonConflicting.side" : {
+      "comment" : "Takes the changes only this side made; the argument is the branch",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfliktfreie Änderungen von %@ übernehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply non-conflicting changes of %@"
+          }
+        }
+      }
+    },
+    "conflict.nonConflicting.toolTip" : {
+      "comment" : "Tooltip of the pull-down that takes the non-conflicting changes of one or both sides",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen, die nur eine Seite gemacht hat, wieder ins Ergebnis übernehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put the changes only one side made back into the result"
           }
         }
       }
@@ -6314,19 +6415,20 @@
         }
       }
     },
-    "conflict.previous" : {
-      "comment" : "Tooltip of the button that moves to the previous change of the merge",
+    "conflict.previousConflict" : {
+      "comment" : "Tooltip of the button that moves to the previous conflict of the merge",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorherige Änderung (⌥⌘↑)"
+            "value" : "Vorheriger Konflikt (⌥⌘↑)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Previous change (⌥⌘↑)"
+            "value" : "Previous conflict (⌥⌘↑)"
           }
         }
       }
@@ -6395,57 +6497,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Result"
-          }
-        }
-      }
-    },
-    "conflict.showBase" : {
-      "comment" : "Toggle that shows the common base in the middle column instead of the result",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basis zeigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show base"
-          }
-        }
-      }
-    },
-    "conflict.showBaseToolTip" : {
-      "comment" : "Tooltip of the Base toggle",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die gemeinsame Basis statt des Ergebnisses zeigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show the common base in place of the result"
-          }
-        }
-      }
-    },
-    "conflict.side.base" : {
-      "comment" : "Caption of the middle column while it shows the common base",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Basis"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Base"
           }
         }
       }

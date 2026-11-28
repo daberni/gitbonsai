@@ -27,14 +27,15 @@ final class ViewerTextView: TextView {
 
     /// Plain text without colours, so a paste into an editor takes the code alone.
     override func copy(_ sender: AnyObject) {
-        guard let viewer, !viewer.selectedText.isEmpty else { return }
+        guard let viewer, !viewer.isEditable else { return super.copy(sender) }
+        guard !viewer.selectedText.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(viewer.selectedText, forType: .string)
     }
 
     /// Read-only text offers Copy and what the caller adds, in place of the library's menu, whose Cut and Paste would do nothing; its `menu(for:)` cannot be overridden.
     override func rightMouseDown(with event: NSEvent) {
-        guard let viewer else { return }
+        guard let viewer, !viewer.isEditable else { return super.rightMouseDown(with: event) }
         NSMenu.popUpContextMenu(contextMenu(of: viewer), with: event, for: self)
     }
 

@@ -2,7 +2,7 @@ import AppKit
 import CodeEditTextView
 import TextViewerModel
 
-/// The read-only text viewer every file view shares: monospaced text, a gutter of line numbers and an optional side column, line decorations from the caller and syntax colours.
+/// The text viewer every file view shares, read-only unless a caller lets it be edited, as the result of a merge: monospaced text, a gutter of line numbers and an optional side column, line decorations from the caller and syntax colours.
 /// CodeEditTextView lays out and draws only the visible lines; the gutter and the washes behind the text are views of their own that follow its line positions, so they never take part in selection or copy.
 @MainActor
 final class TextViewer: NSView {
@@ -30,6 +30,8 @@ final class TextViewer: NSView {
     var contextMenuItems: (() -> [NSMenuItem])?
     /// The text is at least this wide, so viewers that scroll sideways together reach equally far.
     var minimumTextWidth: CGFloat = 0
+    /// The text after every edit, for an editable viewer; the caller answers with `follow(_:)`.
+    var onTextChange: ((String) -> Void)?
     let placement: Placement
 
     let textView: ViewerTextView
@@ -56,6 +58,7 @@ final class TextViewer: NSView {
         super.init(frame: .zero)
         if placement == .hunk { scroll.contentView = HunkClipView() }
         textView.viewer = self
+        textView.delegate = self
         textView.edgeInsets = HorizontalEdgeInsets(left: Theme.TextViewer.textInset, right: Theme.TextViewer.textInset)
         textView.selectionManager.highlightSelectedLine = false
         // The backdrop draws the selection: CodeEditTextView ends a selected line's fill at a text width it never measures (see `fitWidth`).
@@ -177,6 +180,22 @@ final class TextViewer: NSView {
         return NSRange(location: lineRange.location + start, length: max(0, end - start))
     }
 
+    /// Lets the text be typed into; the context menu then offers the library's Cut, Copy and Paste.
+    var isEditable: Bool {
+        get { textView.isEditable }
+        set { textView.isEditable = newValue }
+    }
+
+    /// Takes new decorations for a text the user just edited, keeping the caret, the selection and the scroll position; `content` must hold the text as it is now.
+    func follow(_ content: Content) {
+        guard content.document.text == textView.string else { return show(content) }
+        self.content = content
+        highlighting?.cancel()
+        highlighting = TextViewerHighlighting(viewer: self, document: content.document, language: content.language)
+        fitWidth(to: content.document)
+        refresh()
+    }
+
     /// Height of the whole text, for a viewer that grows with its content.
     var contentHeight: CGFloat { CGFloat(content?.document.lineCount ?? 0) * Theme.TextViewer.lineHeight }
 
@@ -277,7 +296,7 @@ final class TextViewer: NSView {
 
     /// CodeEditTextView keeps the selection on a single click into read-only text; a native text view ends it there.
     @objc private func clicked(_ recognizer: NSClickGestureRecognizer) {
-        guard !(NSApp.currentEvent?.modifierFlags.contains(.shift) ?? false) else { return }
+        guard !isEditable, !(NSApp.currentEvent?.modifierFlags.contains(.shift) ?? false) else { return }
         clearSelection()
     }
 
@@ -401,4 +420,10 @@ protocol TextViewerSideColumn: AnyObject {
     var width: CGFloat { get }
     /// Draws one line's part of the column; `rect` is that line's row in the gutter.
     func draw(line: Int, in rect: CGRect)
+}
+
+extension TextViewer: @preconcurrency TextViewDelegate {
+    func textView(_ textView: TextView, didReplaceContentsIn range: NSRange, with string: String) {
+        onTextChange?(textView.string)
+    }
 }

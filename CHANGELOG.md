@@ -16,6 +16,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Changed
 
+- The merge window shows your branch, the result and their branch as files with syntax colours, line numbers and invisible characters, joined by coloured bands from each change to its place in the result, scrolling together. Big buttons beside each change take it (`>>` / `<<`), add the other side below once one is taken (↘ / ↙) and take it out again (← / →); the result rebuilds from the base and the remaining choices, and lines typed into it stay unless their own change is taken or untaken. The header counts changes and open conflicts, steps between conflicts and applies non-conflicting changes of either side or both. "Show base" is gone.
 - The edit pencil has a fuller, heavier shape, and the working directory row in the history colours its counts of changed and deleted files like their letters in the file list and marks untracked files with "?", as the file list does.
 - Next and previous tab are ⌃⇥ and ⌃⇧⇥, as in Finder and Safari, and work wherever the focus is; ⇧⌘] and ⇧⌘[ keep working.
 - Fast-forward and rebase carry uncommitted changes along (`--autostash`), as pull already does. Fast-forwarding the current branch can be undone from the status line.

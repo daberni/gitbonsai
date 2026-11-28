@@ -19,10 +19,27 @@ extension Theme {
         /// The captions above the three columns.
         static let captionHeight = Window.columnHeader
         static let captionInset = Space.m
-        /// The strip between two columns and its take and ignore buttons.
-        static let gutterWidth: CGFloat = 44
-        static let gutterButton: CGFloat = 20
-        static let gutterSymbol: CGFloat = 10
+        /// The strip between two columns of the merge window, with the bands from a side to the result and the buttons beside each side.
+        static let connectorWidth: CGFloat = 76
+        /// A take, add or untake button: the whole square reacts, the symbol sits in its middle.
+        static let actionSize: CGFloat = 28
+        static let actionSymbol = Icon.regular
+        static let actionRadius = Radius.sm
+        /// The button's fill at rest and under the pointer, over the band.
+        static let actionRest: CGFloat = 0.14
+        static let actionHover: CGFloat = 0.28
+        /// Where the button sits from the column's edge.
+        static let actionInset = Space.xs
+        /// A side already in the result is washed quieter.
+        static let takenTint: CGFloat = 0.06
+        /// The line washes of a change in a column, and the stronger gutter wash beside them.
+        static let lineTint: CGFloat = 0.14
+        static let gutterTint: CGFloat = 0.24
+        /// The band on the connector and its edges.
+        static let connectorTint: CGFloat = 0.18
+        static let connectorEdge: CGFloat = 0.55
+        /// The change the navigation stands on gets a stronger edge.
+        static let currentEdge = Stroke.strand
         /// A change's band behind its lines, the lighter part where a side has no line, and the hairlines at its edges.
         static let bandTint: CGFloat = 0.16
         static let paddingTint: CGFloat = 0.07

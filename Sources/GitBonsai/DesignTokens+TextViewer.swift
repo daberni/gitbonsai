@@ -12,6 +12,8 @@ extension Theme {
         static let lineNumberColumn = Diff.numberColumn
         static let findBarHeight: CGFloat = 32
         static let findFieldWidth: CGFloat = 220
+        /// The find field shrinks down to this in a narrow viewer, as in the merge window's columns.
+        static let findFieldMinimumWidth: CGFloat = 100
         static let lineFieldWidth: CGFloat = 80
         /// Matches of the find bar, and the current one more strongly.
         static let matchWash: CGFloat = 0.22

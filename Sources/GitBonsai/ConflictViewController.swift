@@ -200,8 +200,7 @@ final class ConflictViewController: NSObject {
 
     private func go(by step: Int) {
         guard let session else { return }
-        let target = session.current + step
-        guard session.resolution.changes.indices.contains(target) else { NSSound.beep(); return }
+        guard let target = session.conflict(from: session.current, by: step) else { NSSound.beep(); return }
         session.current = target
         unified.reveal(target)
     }

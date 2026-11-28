@@ -1,11 +1,8 @@
 import Foundation
 import GitEngine
 
-/// The rows a conflict is drawn with. In the merge window ours, the result (or the base) and theirs get the same number of rows per region, padded with empty rows, so one row is one line across all three columns.
-/// In the history pane one column shows the file unified: the lines all agree on and the result of each decided change, and for each open conflict a row of actions above ours and theirs.
+/// The rows a conflict is drawn with in the history pane: one column shows the file unified: the lines all agree on and the result of each decided change, and for each open conflict a row of actions above ours and theirs.
 struct MergeLayout {
-    enum Column: CaseIterable { case ours, middle, theirs }
-
     /// How a run of rows is tinted.
     enum Tint: Equatable {
         case ours
@@ -51,64 +48,8 @@ struct MergeLayout {
         let rows: Int
     }
 
-    private(set) var ours = Text()
     private(set) var middle = Text()
-    private(set) var theirs = Text()
     private(set) var places: [Place] = []
-
-    func text(of column: Column) -> Text {
-        switch column {
-        case .ours: ours
-        case .middle: middle
-        case .theirs: theirs
-        }
-    }
-
-    // MARK: Three columns
-
-    init(_ resolution: MergeResolution, showsBase: Bool) {
-        var row = 0
-        var index = 0
-        var counters = (ours: 1, middle: 1, theirs: 1)
-        for region in resolution.document.regions {
-            switch region {
-            case .same(let lines):
-                append(lines, to: &ours, from: &counters.ours)
-                append(lines, to: &middle, from: &counters.middle)
-                append(lines, to: &theirs, from: &counters.theirs)
-                row += lines.count
-            case .change(let change):
-                let isOpen = !resolution.isResolved(index)
-                let result = showsBase ? change.base : resolution.result(at: index) ?? change.base
-                let rows = max(change.ours.count, result.count, change.theirs.count, 1)
-                let middleTint: Tint
-                if isOpen && !showsBase {
-                    middleTint = .conflict
-                } else if showsBase || resolution.states[index].merged != nil {
-                    middleTint = .resolved
-                } else {
-                    let taken = resolution.states[index].taken
-                    middleTint = taken == [.ours] ? .ours : taken == [.theirs] ? .theirs : .resolved
-                }
-                let sideTint: (Tint) -> Tint = { isOpen ? .conflict : $0 }
-                if change.ours != change.base || change.kind == .conflict { ours.bands.append(Band(row: row, rows: rows, tint: sideTint(.ours), lines: change.ours.count, isFaint: false)) }
-                if change.theirs != change.base || change.kind == .conflict { theirs.bands.append(Band(row: row, rows: rows, tint: sideTint(.theirs), lines: change.theirs.count, isFaint: false)) }
-                middle.bands.append(Band(row: row, rows: rows, tint: middleTint, lines: result.count, isFaint: isOpen && !showsBase))
-                append(change.ours, to: &ours, from: &counters.ours, padTo: rows)
-                // An open conflict's base in the result is a stand-in, not part of the file; it gets no numbers.
-                if isOpen && !showsBase {
-                    var none = 0
-                    append(result, to: &middle, from: &none, padTo: rows, numbered: false)
-                } else {
-                    append(result, to: &middle, from: &counters.middle, padTo: rows)
-                }
-                append(change.theirs, to: &theirs, from: &counters.theirs, padTo: rows)
-                places.append(Place(row: row, rows: rows))
-                row += rows
-                index += 1
-            }
-        }
-    }
 
     // MARK: Unified
 
@@ -118,9 +59,10 @@ struct MergeLayout {
         var index = 0
         var counter = 1
         var text = Text()
-        for region in resolution.document.regions {
+        for (regionIndex, region) in resolution.document.regions.enumerated() {
             switch region {
-            case .same(let lines):
+            case .same(let original):
+                let lines = resolution.sameEdits[regionIndex] ?? original
                 append(lines, to: &text, from: &counter)
                 row += lines.count
             case .change(let change):
@@ -186,4 +128,8 @@ struct MergeLayout {
         text.lines += Array(repeating: "", count: padding)
         text.numbers += Array(repeating: nil, count: padding)
     }
+}
+
+extension Array {
+    subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }

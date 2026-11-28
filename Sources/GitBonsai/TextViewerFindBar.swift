@@ -44,9 +44,19 @@ final class TextViewerFindBar: BarView, NSSearchFieldDelegate, NSTextFieldDelega
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            searchField.widthAnchor.constraint(equalToConstant: Theme.TextViewer.findFieldWidth),
+            searchField.widthAnchor.constraint(greaterThanOrEqualToConstant: Theme.TextViewer.findFieldMinimumWidth),
             lineField.widthAnchor.constraint(equalToConstant: Theme.TextViewer.lineFieldWidth),
         ])
+        // The bar never sets the viewer's minimum width, hidden or not: in a narrow viewer the find field shrinks and the other controls drop out, the match count first.
+        let preferredWidth = searchField.widthAnchor.constraint(equalToConstant: Theme.TextViewer.findFieldWidth)
+        preferredWidth.priority = .defaultLow
+        preferredWidth.isActive = true
+        stack.setClippingResistancePriority(.defaultLow - 1, for: .horizontal)
+        stack.setVisibilityPriority(.detachOnlyIfNecessary - 3, for: count)
+        stack.setVisibilityPriority(.detachOnlyIfNecessary - 2, for: lineField)
+        stack.setVisibilityPriority(.detachOnlyIfNecessary - 1, for: previous)
+        stack.setVisibilityPriority(.detachOnlyIfNecessary - 1, for: next)
+        stack.setVisibilityPriority(.detachOnlyIfNecessary, for: done)
         searchField.controlSize = .small
         lineField.controlSize = .small
     }

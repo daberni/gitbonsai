@@ -52,7 +52,7 @@ final class ConflictSession {
         var states = resolution.states
         guard states.indices.contains(index) else { return }
         states[index] = MergeResolution.State(taken: [], decided: [])
-        update { $0 = MergeResolution(document: $0.document, states: states) }
+        update { $0 = MergeResolution(document: $0.document, states: states, sameEdits: $0.sameEdits) }
     }
 
     /// Asks git for the word merge of every conflict, once after loading.
@@ -63,6 +63,12 @@ final class ConflictSession {
         }
         wordMerges = found
         notify()
+    }
+
+    /// The next conflict after (or before, for a negative step) `index`, open or decided.
+    func conflict(from index: Int, by step: Int) -> Int? {
+        let conflicts = resolution.changes.indices.filter { resolution.changes[$0].kind == .conflict }
+        return step > 0 ? conflicts.first { $0 > index } : conflicts.last { $0 < index }
     }
 
     func observe(_ block: @escaping () -> Void) -> UUID {
