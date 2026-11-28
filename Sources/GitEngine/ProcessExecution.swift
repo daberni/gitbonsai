@@ -21,6 +21,10 @@ final class ProcessExecution: @unchecked Sendable {
     /// stdout and stderr not yet at end of file; a helper of git that outlives it keeps them open.
     private var openPipes = 2
     private var terminated = false
+    private var startedAt = Date()
+    private let finished = DispatchGroup()
+    private let exitStatus = ExitStatus()
+    private let stderrCollector = DataCollector()
 
     /// How long a stopped git gets to clean up its lock files before the group is killed.
     static let killDelay: TimeInterval = 2
@@ -75,24 +79,23 @@ final class ProcessExecution: @unchecked Sendable {
     /// `onStderr` sees stderr as it arrives, for progress; stderr is collected for the outcome either way.
     /// Throws `CancellationError` when the task was cancelled or `terminate` ran, whether or not git had started.
     func run(onStdout: @escaping @Sendable (Data) -> Void, onStderr: (@Sendable (Data) -> Void)? = nil) async throws -> ProcessOutcome {
-        // posix_spawn reports a missing working directory only as ENOENT, which reads like a missing git.
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: directory, isDirectory: &isDirectory), isDirectory.boolValue else { throw MissingWorkingDirectory(path: directory) }
-        let start = Date()
-        let stderrCollector = DataCollector()
-        let status = try await withTaskCancellationHandler {
-            try await spawnAndWait(onStdout: onStdout, onStderr: { chunk in
-                stderrCollector.append(chunk)
-                onStderr?(chunk)
-            })
+        try await withTaskCancellationHandler {
+            _ = try start(onStdout: onStdout, onStderr: onStderr)
+            return try await outcome()
         } onCancel: {
             terminate()
         }
-        if lock.withLock({ terminated }) { throw CancellationError() }
-        return ProcessOutcome(exitCode: status, stderr: String(decoding: stderrCollector.data, as: UTF8.self), duration: Date().timeIntervalSince(start))
     }
 
-    private func spawnAndWait(onStdout: @escaping @Sendable (Data) -> Void, onStderr: @escaping @Sendable (Data) -> Void) async throws -> Int32 {
+    /// Spawns git and returns its process ID, which is also the process group of everything git starts; `outcome()` waits for it.
+    /// Throws `CancellationError` when the task is already cancelled or `terminate` ran.
+    func start(onStdout: @escaping @Sendable (Data) -> Void, onStderr: (@Sendable (Data) -> Void)? = nil) throws -> pid_t {
+        // posix_spawn reports a missing working directory only as ENOENT, which reads like a missing git.
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: directory, isDirectory: &isDirectory), isDirectory.boolValue else { throw MissingWorkingDirectory(path: directory) }
+        if Task.isCancelled { throw CancellationError() }
+        startedAt = Date()
+        let stderrCollector = self.stderrCollector
         let output = try PipePair.make()
         let errors = try PipePair.make()
         let input = try PipePair.make()
@@ -107,8 +110,7 @@ final class ProcessExecution: @unchecked Sendable {
         close(errors.write)
         close(input.read)
 
-        let group = DispatchGroup()
-        let exitStatus = ExitStatus()
+        let group = finished
         group.enter()
         DispatchQueue.global(qos: .userInitiated).async {
             Self.drain(output.read, onStdout)
@@ -117,7 +119,10 @@ final class ProcessExecution: @unchecked Sendable {
         }
         group.enter()
         DispatchQueue.global(qos: .userInitiated).async {
-            Self.drain(errors.read, onStderr)
+            Self.drain(errors.read) { chunk in
+                stderrCollector.append(chunk)
+                onStderr?(chunk)
+            }
             self.pipeClosed()
             group.leave()
         }
@@ -134,10 +139,21 @@ final class ProcessExecution: @unchecked Sendable {
             exitStatus.value = Self.exitCode(status)
             group.leave()
         }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            group.notify(queue: .global()) { continuation.resume() }
+        return spawned
+    }
+
+    /// Waits until git has exited and its output is drained. Cancelling the waiting task terminates git.
+    func outcome() async throws -> ProcessOutcome {
+        let group = finished
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                group.notify(queue: .global()) { continuation.resume() }
+            }
+        } onCancel: {
+            terminate()
         }
-        return exitStatus.value
+        if lock.withLock({ terminated }) { throw CancellationError() }
+        return ProcessOutcome(exitCode: exitStatus.value, stderr: String(decoding: stderrCollector.data, as: UTF8.self), duration: Date().timeIntervalSince(startedAt))
     }
 
     /// Starts git unless `terminate` already ran, which happens when the consumer cancels before the process starts.

@@ -185,8 +185,17 @@ extension Repository {
     /// Opens the merge tool for one file and returns once it has closed: true when git took the result as resolved and staged it.
     /// `--gui` prefers `merge.guitool`, the tool for windowed use, as the app has no terminal for a tool like vimdiff.
     /// It runs outside the write queue, since the tool stays open for as long as the user needs; git stages the result itself.
+    /// While the tool is open, `status()` hides the copies git writes next to the file for it.
+    /// git keeps a `<file>.orig` backup by default, which only clutters the working tree; an explicit `mergetool.keepBackup` of the user still applies.
     public func openMergeTool(for path: String) async throws -> Bool {
-        let result = try await runner.run(["mergetool", "--gui", "--no-prompt", "--", path], accepting: [0, 1])
+        let configured = try? await runner.run(["config", "--get", "mergetool.keepBackup"], accepting: [0, 1])
+        let keepsBackupAsConfigured = configured?.exitCode == 0
+        let backupOption = keepsBackupAsConfigured ? [] : ["-c", "mergetool.keepBackup=false"]
+        let process = try await runner.start(backupOption + ["mergetool", "--gui", "--no-prompt", "--", path], accepting: [0, 1])
+        let run = MergeToolRuns.Run(repositoryPath: self.path, file: path)
+        MergeToolRuns.begin(run, group: process.processGroup)
+        defer { MergeToolRuns.end(run) }
+        let result = try await process.result()
         return result.exitCode == 0
     }
 }

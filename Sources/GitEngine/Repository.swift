@@ -126,7 +126,7 @@ public final class Repository: Sendable {
 
     public func status() async throws -> RepositoryStatus {
         let result = try await runner.run(["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all"])
-        return try StatusParser.parse(result.stdout)
+        return MergeToolRuns.hidingTemporaryFiles(in: try StatusParser.parse(result.stdout), repositoryPath: path)
     }
 
     public func worktrees() async throws -> [Worktree] {

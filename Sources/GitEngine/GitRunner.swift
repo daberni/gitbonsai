@@ -241,13 +241,28 @@ public actor GitRunner {
         }
     }
 
+    /// Starts a read-only command, like `run`, for a caller that needs the running process before it waits for it, such as the process group of a merge tool. `result()` waits; the returned process must be awaited.
+    public func start(_ arguments: [String], environment: [String: String] = [:], accepting exitCodes: Set<Int32> = [0]) throws -> GitProcess {
+        let execution = ProcessExecution(
+            gitPath: gitPath,
+            arguments: Self.baseArguments + arguments,
+            environment: Self.readEnvironment.merging(environment) { $1 },
+            directory: repositoryPath,
+            stdin: nil
+        )
+        let collector = DataCollector()
+        let startedAt = Date()
+        let group = try execution.start(onStdout: { chunk in collector.append(chunk) })
+        return GitProcess(processGroup: group, execution: execution, runner: self, arguments: arguments, accepting: exitCodes, collector: collector, startedAt: startedAt)
+    }
+
     /// Most recent invocations, newest last. Capped to a few hundred entries, each keeping at most `commandLogOutputLimit` bytes of stdout and of stderr.
     public var commandLog: [GitCommandLogEntry] { log }
 
     /// A `cat-file blob` or a full-file diff can be many megabytes; the log keeps only their start.
     public static let commandLogOutputLimit = 16 * 1024
 
-    private func record(_ result: GitCommandResult, startedAt: Date) {
+    fileprivate func record(_ result: GitCommandResult, startedAt: Date) {
         GitCommandTrace.write(result, in: repositoryPath)
         log.append(GitCommandLogEntry(startedAt: startedAt, result: result.truncated(to: Self.commandLogOutputLimit)))
         if log.count > Self.commandLogCapacity {
@@ -371,5 +386,43 @@ enum GitCommandTrace {
             guard !authority.contains("/") else { return argument }
             return argument.replacingCharacters(in: scheme.upperBound..<at, with: "***")
         }
+    }
+}
+
+/// A git command that `GitRunner.start` started and that runs until `result()` sees it exit.
+public final class GitProcess: Sendable {
+    /// The process group of git and everything it starts.
+    public let processGroup: pid_t
+    private let execution: ProcessExecution
+    private let runner: GitRunner
+    private let arguments: [String]
+    private let acceptedExitCodes: Set<Int32>
+    private let collector: DataCollector
+    private let startedAt: Date
+    private let awaited = Mutex(false)
+
+    fileprivate init(processGroup: pid_t, execution: ProcessExecution, runner: GitRunner, arguments: [String], accepting exitCodes: Set<Int32>, collector: DataCollector, startedAt: Date) {
+        self.processGroup = processGroup
+        self.execution = execution
+        self.runner = runner
+        self.arguments = arguments
+        self.acceptedExitCodes = exitCodes
+        self.collector = collector
+        self.startedAt = startedAt
+    }
+
+    /// Waits for git to exit; throws `GitError` on an exit code outside the accepted ones. Cancelling the waiting task terminates git.
+    public func result() async throws -> GitCommandResult {
+        awaited.withLock { $0 = true }
+        let outcome = try await execution.outcome()
+        let result = GitCommandResult(arguments: arguments, stdout: collector.data, stderr: outcome.stderr, exitCode: outcome.exitCode, duration: outcome.duration)
+        await runner.record(result, startedAt: startedAt)
+        guard acceptedExitCodes.contains(result.exitCode) else { throw GitError(arguments: arguments, exitCode: result.exitCode, stderr: result.stderr) }
+        return result
+    }
+
+    /// A process nobody waits for would run on unseen; it is stopped instead.
+    deinit {
+        if !awaited.withLock({ $0 }) { execution.terminate() }
     }
 }

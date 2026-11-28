@@ -362,6 +362,77 @@ final class ConflictTests: XCTestCase {
         XCTAssertEqual(gui, "opendiff")
     }
 
+    /// A conflicted `f.txt` with a scripted merge tool that writes a resolution and reports success.
+    private func conflictWithScriptedMergeTool() throws -> FixtureRepo {
+        let fixture = try merge(
+            base: { try $0.write("f.txt", "a\nb\nc\n") },
+            feature: { try $0.write("f.txt", "a\nB feature\nc\n") },
+            main: { try $0.write("f.txt", "a\nB main\nc\n") })
+        try fixture.git("config", "merge.guitool", "scripted")
+        try fixture.git("config", "mergetool.scripted.cmd", "printf 'a\\nB both\\nc\\n' > \"$MERGED\"")
+        try fixture.git("config", "mergetool.scripted.trustExitCode", "true")
+        return fixture
+    }
+
+    func testMergeToolLeavesNoBackupBehind() async throws {
+        let fixture = try conflictWithScriptedMergeTool()
+        defer { fixture.remove() }
+
+        let resolved = try await fixture.repository.openMergeTool(for: "f.txt")
+        XCTAssertTrue(resolved)
+        XCTAssertEqual(try fixture.git("show", ":f.txt"), "a\nB both\nc")
+        XCTAssertFalse(exists(fixture, "f.txt.orig"))
+    }
+
+    func testMergeToolKeepsABackupTheUserAskedFor() async throws {
+        let fixture = try conflictWithScriptedMergeTool()
+        defer { fixture.remove() }
+        try fixture.git("config", "mergetool.keepBackup", "true")
+
+        let resolved = try await fixture.repository.openMergeTool(for: "f.txt")
+        XCTAssertTrue(resolved)
+        XCTAssertTrue(exists(fixture, "f.txt.orig"))
+    }
+
+    func testTemporaryFilesOfTheRunningMergeToolAreHidden() async throws {
+        let fixture = try conflictWithScriptedMergeTool()
+        defer { fixture.remove() }
+        let signals = try TemporaryFolder()
+        defer { signals.remove() }
+        let started = signals.url.appendingPathComponent("started").path
+        let proceed = signals.url.appendingPathComponent("proceed").path
+        try fixture.git("config", "mergetool.scripted.cmd", "touch '\(started)'; while [ ! -e '\(proceed)' ]; do sleep 0.05; done; printf 'a\\nB both\\nc\\n' > \"$MERGED\"")
+        // A leftover of another run, with a pid outside the app's run, stays visible.
+        try fixture.write("f_BASE_1.txt", "leftover\n")
+
+        let repository = fixture.repository
+        let run = Task { try await repository.openMergeTool(for: "f.txt") }
+        while !FileManager.default.fileExists(atPath: started) { try await Task.sleep(for: .milliseconds(20)) }
+        let written = try FileManager.default.contentsOfDirectory(atPath: fixture.url.path).filter { $0.contains("_LOCAL_") || $0.contains("_REMOTE_") || $0.contains("_BACKUP_") }
+        XCTAssertEqual(written.count, 3, "git wrote its copies next to the file: \(written)")
+        let during = try await fixture.repository.status().entries.filter(\.isUntracked).map(\.path)
+        XCTAssertEqual(during, ["f_BASE_1.txt"])
+
+        FileManager.default.createFile(atPath: proceed, contents: nil)
+        let resolved = try await run.value
+        XCTAssertTrue(resolved)
+        let after = try await fixture.repository.status().entries.filter(\.isUntracked).map(\.path)
+        XCTAssertEqual(after, ["f_BASE_1.txt"])
+    }
+
+    func testOnlyTheMergedFilesCopiesWithItsGroupCountAsTemporary() {
+        let group = getpgrp()
+        let pid = getpid()
+        XCTAssertTrue(MergeToolRuns.isTemporaryFile("dir/f_LOCAL_\(pid).txt", of: "dir/f.txt", group: group))
+        XCTAssertFalse(MergeToolRuns.isTemporaryFile(".env_BASE_\(pid)", of: ".env", group: group), "git takes all of .env as the extension")
+        XCTAssertTrue(MergeToolRuns.isTemporaryFile("_BASE_\(pid).env", of: ".env", group: group))
+        XCTAssertTrue(MergeToolRuns.isTemporaryFile("a.tar_REMOTE_\(pid).gz", of: "a.tar.gz", group: group))
+        XCTAssertFalse(MergeToolRuns.isTemporaryFile("dir/g_LOCAL_\(pid).txt", of: "dir/f.txt", group: group))
+        XCTAssertFalse(MergeToolRuns.isTemporaryFile("dir/f_LOCAL_\(pid).md", of: "dir/f.txt", group: group))
+        XCTAssertFalse(MergeToolRuns.isTemporaryFile("dir/f_LOCAL_1.txt", of: "dir/f.txt", group: group))
+        XCTAssertFalse(MergeToolRuns.isTemporaryFile("dir/f_NOTES_\(pid).txt", of: "dir/f.txt", group: group))
+    }
+
     func testChoosingTheGlobalGuiToolWritesOnlyTheGivenGlobalConfig() async throws {
         let folder = try TemporaryFolder()
         defer { folder.remove() }
