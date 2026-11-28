@@ -33,9 +33,9 @@ final class OperationBannerController {
     func update() {
         generation += 1
         let current = generation
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
-            let progress = await repository.operationInProgress()
+            let progress = await worktree.operationInProgress()
             guard current == generation else { return }
             show(progress)
         }
@@ -154,14 +154,14 @@ final class OperationBannerController {
             }
             isRunning = true
             show(progress)
-            let repository = viewModel.repository
+            let worktree = viewModel.worktree
             let command = "git \(kind.command) --\(action == .continue ? "continue" : action == .skip ? "skip" : "abort")"
             do {
                 var report: OperationReport?
                 switch action {
-                case .continue: report = try await repository.continueOperation(kind)
-                case .skip: report = try await repository.skipOperation(kind)
-                case .abort: try await repository.abortOperation(kind)
+                case .continue: report = try await worktree.continueOperation(kind)
+                case .skip: report = try await worktree.skipOperation(kind)
+                case .abort: try await worktree.abortOperation(kind)
                 }
                 isRunning = false
                 // Continuing a step that the resolution left empty skips it; the toast says so.
@@ -172,7 +172,7 @@ final class OperationBannerController {
                 let report = (error as? GitError).map { OperationReport(output: $0.stderr) }
                 await viewModel.refresh(note: nil, focus: .followHead)
                 if let toast = GitFailureText.toast(for: report) { prompter.toast(toast) }
-                await prompter.reportUnlessStopped(error, title: LocalizedStringResource("failure.operation.failed", defaultValue: "\(command) failed", bundle: .module), stop: .operation(kind), actions: [], in: repository)
+                await prompter.reportUnlessStopped(error, title: LocalizedStringResource("failure.operation.failed", defaultValue: "\(command) failed", bundle: .module), stop: .operation(kind), actions: [], in: worktree)
             }
             update()
         }

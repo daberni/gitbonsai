@@ -16,7 +16,7 @@ final class FastForwardToHeadTests: XCTestCase {
         let (repo, _, head) = try makeRepo()
         defer { repo.remove() }
 
-        let (result, place) = try await repo.repository.fastForwardBranchToHead(.localBranch("behind"))
+        let (result, place) = try await repo.worktree.fastForwardBranchToHead(.localBranch("behind"))
 
         XCTAssertEqual(place, .ref)
         XCTAssertEqual(result.commits, 1)
@@ -32,7 +32,7 @@ final class FastForwardToHeadTests: XCTestCase {
         try repo.git("worktree", "add", "-q", worktree, "behind")
         defer { try? FileManager.default.removeItem(atPath: worktree) }
 
-        let (result, place) = try await repo.repository.fastForwardBranchToHead(.localBranch("behind"))
+        let (result, place) = try await repo.worktree.fastForwardBranchToHead(.localBranch("behind"))
 
         guard case .worktree = place else { return XCTFail("expected the worktree, got \(place)") }
         XCTAssertEqual(result.commits, 1)
@@ -49,7 +49,7 @@ final class FastForwardToHeadTests: XCTestCase {
         try repo.git("switch", "-q", "main")
 
         do {
-            _ = try await repo.repository.fastForwardBranchToHead(.localBranch("behind"))
+            _ = try await repo.worktree.fastForwardBranchToHead(.localBranch("behind"))
             XCTFail("a diverged branch must not move")
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .notFastForward(branch: .localBranch("behind")))
@@ -58,7 +58,7 @@ final class FastForwardToHeadTests: XCTestCase {
         XCTAssertNotEqual(own, base)
 
         do {
-            _ = try await repo.repository.fastForwardBranchToHead(.localBranch("main"))
+            _ = try await repo.worktree.fastForwardBranchToHead(.localBranch("main"))
             XCTFail("the checked-out branch is not moved here")
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .isCurrentBranch(branch: .localBranch("main")))

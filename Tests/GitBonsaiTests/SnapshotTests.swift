@@ -493,11 +493,12 @@ final class SnapshotTests: XCTestCase {
     func testNewBranchSheet() async throws {
         let repo = try repository()
         for (name, look) in Self.looks {
-            let repository = Repository(path: repo.path)
+            let repository = Repository(commonDirectory: repo.path + "/.git")
+            let worktree = repository.worktree(at: repo.path)
             let tips = try await repository.refTips()
-            let head = await repository.commitSummary("HEAD")
+            let head = await worktree.commitSummary(.head)
             let current: [RefCatalog.Item] = head.map { [.head(branch: .localBranch("main"), commit: $0)] } ?? []
-            let picker = RefPicker(repository: repository)
+            let picker = RefPicker(worktree: worktree)
             picker.setCatalog(RefCatalog(tips: tips, current: current), selection: current.first)
             let form = NewBranchViewController(repository: repository, existingBranches: ["main", "feature/leaves"], picker: picker) { "/tmp/\($0)" }
             let sheet = NewBranchSheet(form: form)

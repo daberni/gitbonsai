@@ -3,7 +3,7 @@ import XCTest
 
 final class CommitActionsTests: XCTestCase {
     private func commit(_ id: ObjectID, in fixture: FixtureRepo) async throws -> Commit {
-        let commits = try await fixture.repository.collectLog()
+        let commits = try await fixture.worktree.collectLog()
         return try XCTUnwrap(commits.first { $0.id == id })
     }
 
@@ -22,7 +22,7 @@ final class CommitActionsTests: XCTestCase {
         defer { fixture.remove() }
         let first = try fixture.commit("first")
         try fixture.commit("second")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.createBranch(.localBranch("kept"), at: first.revision, checkout: false)
         XCTAssertEqual(try fixture.objectID("kept"), first)
@@ -45,7 +45,7 @@ final class CommitActionsTests: XCTestCase {
         defer { fixture.remove() }
         let base = try fixture.commit("base", contents: "base\n")
         try fixture.commit("top", contents: "top\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try fixture.write("file.txt", "dirty\n")
         try await repo.resetCurrentBranch(to: base, mode: .soft)
@@ -71,7 +71,7 @@ final class CommitActionsTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         let clean = try fixture.commit("main clean", file: "other.txt")
         try fixture.git("switch", "-q", "feature")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.rebaseCurrentBranch(onto: clean)
         XCTAssertEqual(try fixture.objectID("HEAD~1"), clean)
@@ -101,7 +101,7 @@ final class CommitActionsTests: XCTestCase {
         try fixture.git("fetch", "-q", "origin")
         try fixture.git("switch", "-q", "-c", "main", "--track", "origin/main")
         let local = try fixture.commit("local only", file: "local.txt")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let rewritesLocalOnly = await repo.publishedCommitCount(rewrittenBy: pushed)
         let rewritesPushed = await repo.publishedCommitCount(rewrittenBy: base)
@@ -126,7 +126,7 @@ final class CommitActionsTests: XCTestCase {
         let clash = try fixture.commit("feature clash", file: "shared.txt", contents: "feature\n")
         try fixture.git("switch", "-q", "main")
         try fixture.commit("main clash", file: "shared.txt", contents: "main\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.cherryPick(try await commit(clean, in: fixture))
         XCTAssertEqual(try read(fixture, "feature.txt"), "feature\n")
@@ -154,7 +154,7 @@ final class CommitActionsTests: XCTestCase {
         let merge = try fixture.objectID("HEAD")
         try fixture.git("switch", "-q", "target")
 
-        try await fixture.repository.cherryPick(try await commit(merge, in: fixture))
+        try await fixture.worktree.cherryPick(try await commit(merge, in: fixture))
         XCTAssertEqual(try fixture.git("diff", "--name-only", "HEAD~1", "HEAD"), "side.txt")
     }
 
@@ -170,7 +170,7 @@ final class CommitActionsTests: XCTestCase {
         try fixture.git("merge", "-q", "--no-ff", "--no-edit", "side")
         let merge = try await commit(try fixture.objectID("HEAD"), in: fixture)
 
-        try await fixture.repository.revert(merge)
+        try await fixture.worktree.revert(merge)
 
         let manager = FileManager.default
         XCTAssertTrue(manager.fileExists(atPath: fixture.url.appendingPathComponent("main.txt").path), "the branch merged into stays")
@@ -184,7 +184,7 @@ final class CommitActionsTests: XCTestCase {
         let added = try fixture.commit("add file", file: "added.txt")
         let edit = try fixture.commit("edit", file: "shared.txt", contents: "two\n")
         try fixture.commit("edit again", file: "shared.txt", contents: "three\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.revert(try await commit(added, in: fixture))
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.url.appendingPathComponent("added.txt").path))
@@ -204,7 +204,7 @@ final class CommitActionsTests: XCTestCase {
         defer { fixture.remove() }
         let base = try fixture.commit("base")
         let change = try fixture.commit("change", file: "new.txt", contents: "ü\n")
-        let patch = try await fixture.repository.patch(of: change)
+        let patch = try await fixture.worktree.repository.patch(of: change)
         XCTAssertTrue(String(decoding: patch, as: UTF8.self).contains("Subject: [PATCH] change"))
 
         try fixture.git("switch", "-q", "-c", "replay", base)
@@ -221,17 +221,17 @@ final class CommitActionsTests: XCTestCase {
         defer { fixture.remove() }
         let first = try fixture.commit("first")
         try fixture.commit("second")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
-        try await repo.createTag(.tag("v1"), at: first.revision)
+        try await repo.repository.createTag(.tag("v1"), at: first.revision)
         XCTAssertEqual(try fixture.git("cat-file", "-t", "v1"), "commit")
-        try await repo.createTag(.tag("v1.1"), at: first.revision, message: "Release 1.1\n\n# keeps hash lines")
+        try await repo.repository.createTag(.tag("v1.1"), at: first.revision, message: "Release 1.1\n\n# keeps hash lines")
         XCTAssertEqual(try fixture.git("cat-file", "-t", "v1.1"), "tag")
         XCTAssertEqual(try fixture.objectID("v1.1^{commit}"), first)
         XCTAssertTrue(try fixture.git("tag", "-l", "--format=%(contents)", "v1.1").contains("Release 1.1"))
 
         do {
-            try await repo.createTag(.tag("v1"), at: first.revision)
+            try await repo.repository.createTag(.tag("v1"), at: first.revision)
             XCTFail("an existing tag must not be overwritten")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("already exists"), error.stderr)
@@ -245,7 +245,7 @@ final class CommitActionsTests: XCTestCase {
         defer { fixture.remove() }
         let first = try fixture.commit("first")
         try fixture.commit("second")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let detached = fixture.url.appendingPathExtension("detached").path
         let branched = fixture.url.appendingPathExtension("branched").path
         defer {
@@ -253,18 +253,18 @@ final class CommitActionsTests: XCTestCase {
             try? FileManager.default.removeItem(atPath: branched)
         }
 
-        try await repo.addWorktree(at: detached, revision: first.revision, newBranch: nil)
-        let detachedRepo = Repository(path: detached)
+        try await repo.repository.addWorktree(at: detached, revision: first.revision, newBranch: nil)
+        let detachedRepo = Worktree(opening: detached)
         let detachedStatus = try await detachedRepo.status()
         XCTAssertNil(detachedStatus.branch.branch)
         XCTAssertEqual(detachedStatus.branch.headSHA, first)
 
-        try await repo.addWorktree(at: branched, revision: first.revision, newBranch: .localBranch("spike"))
-        let branchedStatus = try await Repository(path: branched).status()
+        try await repo.repository.addWorktree(at: branched, revision: first.revision, newBranch: .localBranch("spike"))
+        let branchedStatus = try await Worktree(opening: branched).status()
         XCTAssertEqual(branchedStatus.branch.branch, .localBranch("spike"))
 
         do {
-            try await repo.addWorktree(at: fixture.url.appendingPathExtension("again").path, revision: first.revision, newBranch: .localBranch("spike"))
+            try await repo.repository.addWorktree(at: fixture.url.appendingPathExtension("again").path, revision: first.revision, newBranch: .localBranch("spike"))
             XCTFail("an existing branch name must be refused")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("already exists"), error.stderr)

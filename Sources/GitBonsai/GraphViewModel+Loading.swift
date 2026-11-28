@@ -19,19 +19,21 @@ extension GraphViewModel {
     }
 
     func load() {
+        // Loading again over a loaded history starts from empty rows, as a reload does; streaming into the shown rows would list every commit twice.
+        guard history.commitCount == 0 else { return reload() }
         loadTask?.cancel()
         isLoading = true
-        let path = repository.path
+        let path = worktree.path
         let load = Signposts.begin("history.load", path)
         let opening = Signposts.begin("repository.open", path)
         // The log waits for HEAD and the stashes. Reading them and starting the log off the main actor lets git and the layout run while the window is still being built.
-        let read = repository
+        let read = worktree
         let order = historyOrder
         let prelude = Task.detached { () -> Prelude in
             async let status = try? read.status()
-            async let stashes = RefLoader.stashes(of: read)
+            async let stashes = RefLoader.stashes(of: read.repository)
             let (readStatus, readStashes) = await (status, stashes)
-            let log = LogLoader(repository: read, stashesByCommit: readStashes?.byCommit ?? [:], head: readStatus?.branch.headSHA, order: order).start()
+            let log = LogLoader(worktree: read, stashesByCommit: readStashes?.byCommit ?? [:], head: readStatus?.branch.headSHA, order: order).start()
             return Prelude(status: readStatus, stashes: readStashes, log: log)
         }
         loadTask = Task { [weak self] in
@@ -43,13 +45,13 @@ extension GraphViewModel {
             if Task.isCancelled {
                 started.log.producer.cancel()
                 return
-            } else if repository.path == read.path {
+            } else if worktree.path == read.path {
                 status = started.status
                 if let readStashes = started.stashes { (stashes, stashesByCommit) = readStashes }
                 log = started.log
             } else {
                 started.log.producer.cancel()
-                status = try? await repository.status()
+                status = try? await worktree.status()
                 await loadStashes()
             }
             layoutHead = headSHA
@@ -68,7 +70,7 @@ extension GraphViewModel {
             if !hasCheckedCommitGraph {
                 hasCheckedCommitGraph = true
                 let repository = repository
-                Task.detached(priority: .background) { await Signposts.measure("commitGraph.write", repository.path) { await repository.writeCommitGraphIfMissing() } }
+                Task.detached(priority: .background) { await Signposts.measure("commitGraph.write", repository.commonDirectory) { await repository.writeCommitGraphIfMissing() } }
             }
         }
     }
@@ -108,7 +110,7 @@ extension GraphViewModel {
         }
         let headBefore = headSHA
         let start = ContinuousClock.now
-        let interval = Signposts.begin("history.refresh", repository.path)
+        let interval = Signposts.begin("history.refresh", worktree.path)
         defer { interval.end() }
         inPlaceRefreshes += 1
         defer { inPlaceRefreshes -= 1 }
@@ -117,9 +119,10 @@ extension GraphViewModel {
         let ticket = startedRefreshes
         let generation = loadGeneration
         let repository = repository
+        let worktree = worktree
         let knownWorktrees = worktrees
         // Everything is read into locals and applied together after the ticket check, so a refresh that read the repository earlier never overwrites a later one's state.
-        async let statusRead = try? repository.status()
+        async let statusRead = try? worktree.status()
         async let stashesRead = RefLoader.stashes(of: repository)
         async let refsRead = Result { try await RefLoader.refs(of: repository) }
         async let worktreesRead = WorktreeLoader.list(of: repository, keeping: knownWorktrees)
@@ -146,7 +149,7 @@ extension GraphViewModel {
                 if !dropping.isEmpty {
                     next.remove(dropping)
                     // The rest can move in git's order once commits left it, so git names the order again; without it the whole log is read.
-                    if let order = try? await repository.historyOrder(historyOrder, stashCommits: newStashesByCommit.keys.sorted()) {
+                    if let order = try? await worktree.historyOrder(historyOrder, stashCommits: newStashesByCommit.keys.sorted()) {
                         next.reorder(as: order)
                     } else if let streamed = await readHistory(head: head, stashesByCommit: newStashesByCommit) {
                         (next, laneCount) = streamed
@@ -212,7 +215,7 @@ extension GraphViewModel {
     /// Reads the whole log into rows of their own while the table keeps showing the current ones. Nil when the log could not be read to its end.
     private func readHistory(head: ObjectID?, stashesByCommit: [ObjectID: Stash]) async -> (HistoryRows, Int)? {
         let start = ContinuousClock.now
-        let loader = LogLoader(repository: repository, stashesByCommit: stashesByCommit, head: head, order: historyOrder)
+        let loader = LogLoader(worktree: worktree, stashesByCommit: stashesByCommit, head: head, order: historyOrder)
         var read = HistoryRows()
         var laneCount = 1
         let outcome = await loader.stream(onBatch: { batch in
@@ -254,8 +257,11 @@ extension GraphViewModel {
         let start = ContinuousClock.now
         var opened = false
         defer { if !opened { opening.end("whole history") } }
-        let running = started ?? LogLoader(repository: repository, stashesByCommit: stashesByCommit, head: layoutHead, order: historyOrder).start()
+        let running = started ?? LogLoader(worktree: worktree, stashesByCommit: stashesByCommit, head: layoutHead, order: historyOrder).start()
+        let generation = loadGeneration
         let outcome = await LogLoader.stream(running, onBatch: { batch in
+            // A reload started meanwhile owns the emptied history; batches of this log would append to it.
+            guard generation == loadGeneration else { return }
             let range = history.append(batch.commits, rows: batch.rows, kinds: batch.kinds)
             maxLaneCount = batch.maxLaneCount
             onChange?(.rowsAppended(range))
@@ -308,7 +314,7 @@ extension GraphViewModel {
     }
 
     func loadLastFetch() async {
-        do { lastFetch = try await RefLoader.lastFetch(of: repository) } catch {}
+        lastFetch = RefLoader.lastFetch(of: repository)
     }
 
     /// Refs, the worktree list and the worktrees' counters side by side, without waiting for the log.
@@ -333,7 +339,7 @@ extension GraphViewModel {
     }
 
     private func loadWorktreeStatuses() async {
-        let infos = await WorktreeLoader.statuses(of: worktrees.map(\.worktree), gitPath: repository.gitPath)
+        let infos = await WorktreeLoader.statuses(of: worktrees.map(\.worktree))
         // A switch that happened meanwhile brought its own list; these counters belong to the old one.
         guard infos.map(\.worktree) == worktrees.map(\.worktree) else { return }
         worktrees = infos

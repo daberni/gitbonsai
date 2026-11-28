@@ -17,10 +17,10 @@ final class TagTests: XCTestCase {
         // A tag of a blob has no commit to show.
         let blob = try fixture.objectID("HEAD:file.txt")
         try fixture.git("tag", "blob-tag", blob)
-        let repo = fixture.repository
-        try await repo.createTag(.tag("later"), at: first.revision, message: "Later")
+        let repo = fixture.worktree
+        try await repo.repository.createTag(.tag("later"), at: first.revision, message: "Later")
 
-        let tags = try await repo.tags()
+        let tags = try await repo.repository.tags()
         let byName = Dictionary(uniqueKeysWithValues: tags.map { ($0.name, $0) })
         XCTAssertEqual(Set(byName.keys), ["light", "v1.0", "nested", "later"])
         XCTAssertEqual(byName["light"]?.isAnnotated, false)
@@ -40,15 +40,15 @@ final class TagTests: XCTestCase {
         let commit = try fixture.commit("first")
         try fixture.git("tag", "gone", commit)
         try fixture.git("tag", "-a", "kept", "-m", "kept", commit)
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
-        try await repo.deleteTag(.tag("gone"))
+        try await repo.repository.deleteTag(.tag("gone"))
         XCTAssertFalse(tagExists(fixture, "gone"))
         XCTAssertTrue(tagExists(fixture, "kept"))
         XCTAssertEqual(try fixture.objectID("HEAD"), commit)
 
         do {
-            try await repo.deleteTag(.tag("gone"))
+            try await repo.repository.deleteTag(.tag("gone"))
             XCTFail("deleting a missing tag must fail")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("not found"), error.stderr)
@@ -64,16 +64,16 @@ final class TagTests: XCTestCase {
         let commit = try fixture.commit("first")
         try fixture.git("tag", "-a", "v1", "-m", "one", commit)
         try fixture.git("remote", "add", "origin", remote.path)
-        let repo = fixture.repository
-        let remotes = try await repo.remotes()
+        let repo = fixture.worktree
+        let remotes = try await repo.repository.remotes()
         XCTAssertEqual(remotes, ["origin"])
 
-        try await repo.pushTag(.tag("v1"), to: "origin")
+        try await repo.repository.pushTag(.tag("v1"), to: "origin")
         XCTAssertEqual(try remote.objectID("v1^{commit}"), commit)
         XCTAssertEqual(try remote.git("cat-file", "-t", "v1"), "tag", "the annotated tag object travels, not only the commit")
         XCTAssertFalse((try? remote.git("rev-parse", "-q", "--verify", "refs/heads/main")) != nil, "only the tag is pushed")
 
-        try await repo.deleteRemoteTag(.tag("v1"), on: "origin")
+        try await repo.repository.deleteRemoteTag(.tag("v1"), on: "origin")
         XCTAssertFalse(tagExists(remote, "v1"))
         XCTAssertTrue(tagExists(fixture, "v1"))
     }

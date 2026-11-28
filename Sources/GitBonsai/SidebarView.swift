@@ -105,7 +105,7 @@ final class SidebarView: NSView {
 
     func reload(from model: GraphViewModel) {
         self.model = model
-        let path = model.repository.path
+        let path = model.worktree.path
         if path != outlinePath {
             outlinePath = path
             outline = SidebarOutline(state: sessions.sidebarState(for: path) ?? OutlineState())

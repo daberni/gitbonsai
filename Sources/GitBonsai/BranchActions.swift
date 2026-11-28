@@ -144,7 +144,7 @@ final class BranchActions {
         form.addField(key: "name", label: LocalizedStringResource("branch.rename.newName", defaultValue: "New name", bundle: .module), value: name.shortName)
         Task {
             guard let values = await prompter.ask(form), let newName = values.value("name").map(RefName.localBranch), newName != name else { return }
-            await runner.perform(failure: LocalizedStringResource("failure.branch.notRenamed", defaultValue: "Branch not renamed", bundle: .module), note: "git branch -m") { try await $0.renameBranch(name, to: newName) }
+            await runner.perform(failure: LocalizedStringResource("failure.branch.notRenamed", defaultValue: "Branch not renamed", bundle: .module), note: "git branch -m") { try await $0.repository.renameBranch(name, to: newName) }
         }
     }
 
@@ -157,12 +157,12 @@ final class BranchActions {
             let tips = (try? await repository.refTips()) ?? []
             let catalog = RefCatalog.remoteBranches(tips)
             let suggested = ref.upstream?.shortName ?? catalog.groups(matching: "").flatMap(\.matches).map(\.item.title).first { $0.hasSuffix("/" + ref.name) } ?? ""
-            form.addRefPicker(key: "upstream", label: LocalizedStringResource("branch.upstream.remoteBranch", defaultValue: "Remote branch", bundle: .module), repository: repository, catalog: catalog, selection: catalog.item(titled: suggested))
+            form.addRefPicker(key: "upstream", label: LocalizedStringResource("branch.upstream.remoteBranch", defaultValue: "Remote branch", bundle: .module), worktree: viewModel.worktree, catalog: catalog, selection: catalog.item(titled: suggested))
             if ref.upstream != nil { form.addCheckbox(LocalizedStringResource("branch.upstream.remove", defaultValue: "Remove upstream", bundle: .module), checked: false) }
             guard let values = await prompter.ask(form) else { return }
             let upstream = values.isChecked ? nil : values.value("upstream").map(RefName.remoteBranch)
             guard upstream != ref.upstream else { return }
-            await runner.perform(failure: LocalizedStringResource("failure.upstream.notSet", defaultValue: "Upstream not set", bundle: .module), note: upstream == nil ? "git branch --unset-upstream" : "git branch --set-upstream-to") { try await $0.setUpstream(of: name, to: upstream) }
+            await runner.perform(failure: LocalizedStringResource("failure.upstream.notSet", defaultValue: "Upstream not set", bundle: .module), note: upstream == nil ? "git branch --unset-upstream" : "git branch --set-upstream-to") { try await $0.repository.setUpstream(of: name, to: upstream) }
         }
     }
 
@@ -172,7 +172,7 @@ final class BranchActions {
         Task {
             guard let values = await prompter.ask(form), let folder = values.value("path") else { return }
             let path = (folder as NSString).expandingTildeInPath
-            await runner.perform(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.addWorktree(at: path, branch: name) }
+            await runner.perform(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.repository.addWorktree(at: path, branch: name) }
         }
     }
 
@@ -191,7 +191,7 @@ final class BranchActions {
     private func deleteRemote(_ branch: RefName, on remote: RemoteName) {
         Task {
             guard await runner.confirm(LocalizedStringResource("branch.deleteRemote.title", defaultValue: "Delete Remote Branch?", bundle: .module), names: RefString(marked: RefName.remoteBranch(branch.shortName, on: remote).pill.marked), button: LocalizedStringResource("branch.deleteRemote.confirm", defaultValue: "Delete on Remote", bundle: .module), destructive: true, style: .informational) else { return }
-            await runner.perform(failure: LocalizedStringResource("failure.branch.remoteNotDeleted", defaultValue: "Remote branch not deleted", bundle: .module), note: "git push --delete") { try await $0.deleteRemoteBranch(branch, on: remote) }
+            await runner.perform(failure: LocalizedStringResource("failure.branch.remoteNotDeleted", defaultValue: "Remote branch not deleted", bundle: .module), note: "git push --delete") { try await $0.repository.deleteRemoteBranch(branch, on: remote) }
         }
     }
 
@@ -206,7 +206,7 @@ final class BranchActions {
             }
             guard let targets = await DeleteEverywhereSheet.ask(deletion, prompter: prompter), !targets.isEmpty else { return }
             let note = targets.map(\.commandLine).joined(separator: " && ")
-            await runner.perform(failure: LocalizedStringResource("failure.branch.notAllDeleted", defaultValue: "Not all Branches deleted", bundle: .module), note: note) { try await $0.delete(targets) }
+            await runner.perform(failure: LocalizedStringResource("failure.branch.notAllDeleted", defaultValue: "Not all Branches deleted", bundle: .module), note: note) { try await $0.repository.delete(targets) }
         }
     }
 }

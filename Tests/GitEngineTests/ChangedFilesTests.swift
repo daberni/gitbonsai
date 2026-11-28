@@ -2,7 +2,7 @@ import XCTest
 @testable import GitEngine
 
 final class ChangedFilesTests: XCTestCase {
-    private func commits(_ repo: Repository) async throws -> [Commit] {
+    private func commits(_ repo: Worktree) async throws -> [Commit] {
         var result: [Commit] = []
         for try await commit in repo.log() { result.append(commit) }
         return result
@@ -21,9 +21,9 @@ final class ChangedFilesTests: XCTestCase {
         try fixture.git("add", "-A")
         try fixture.git("commit", "-q", "-m", "change")
 
-        let repo = Repository(path: fixture.path)
+        let repo = Worktree(opening: fixture.path)
         let history = try await commits(repo)
-        let changed = try await repo.changedFiles(of: history[0])
+        let changed = try await repo.repository.changedFiles(of: history[0])
         let byPath = Dictionary(uniqueKeysWithValues: changed.map { ($0.path, $0) })
         XCTAssertEqual(byPath["keep.txt"]?.state, .modified)
         XCTAssertEqual(byPath["new.txt"]?.state, .added)
@@ -31,7 +31,7 @@ final class ChangedFilesTests: XCTestCase {
         XCTAssertEqual(byPath["neuer name ü.txt"]?.originalPath, "old name.txt")
         XCTAssertEqual(changed.count, 3)
 
-        let root = try await repo.changedFiles(of: history[1])
+        let root = try await repo.repository.changedFiles(of: history[1])
         XCTAssertEqual(Set(root.map(\.path)), ["keep.txt", "old name.txt"])
         XCTAssertTrue(root.allSatisfy { $0.state == .added })
     }

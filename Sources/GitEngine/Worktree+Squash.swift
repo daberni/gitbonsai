@@ -1,6 +1,6 @@
 import Foundation
 
-extension Repository {
+extension Worktree {
     /// The plan that squashes `commits`, consecutive commits on HEAD's first-parent line, into the oldest of them: it is picked, the others squash into it in their order, everything above is picked again.
     /// git keeps the author of the oldest commit; the message starts as `squashMessage(_:)` and the caller may replace it in `messages`. Stacked branches move along.
     public func squashPlan(_ commits: [ObjectID]) async throws -> RebasePlan {

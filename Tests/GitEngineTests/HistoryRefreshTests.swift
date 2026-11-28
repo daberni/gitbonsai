@@ -18,18 +18,18 @@ final class HistoryRefreshTests: XCTestCase {
     private func loadHistory(_ order: HistoryOrder = .date) async throws -> [Commit] {
         var options = LogOptions()
         options.order = order
-        let stashes = try await repo.repository.stashes().map(\.commitID)
+        let stashes = try await repo.worktree.repository.stashes().map(\.commitID)
         options.stashCommits = stashes
-        let commits = try await repo.repository.collectLog(options)
+        let commits = try await repo.worktree.collectLog(options)
         let helpers = Set(commits.filter { stashes.contains($0.id) }.flatMap { $0.parents.dropFirst() })
         return commits.filter { !helpers.contains($0.id) }
     }
 
     private func plan(after loaded: [Commit]) async throws -> HistoryRefresh {
-        let repository = repo.repository
-        let refs = try await repository.refs()
-        let head = try await repository.status().branch.headSHA
-        let stashes = try await repository.stashes().map(\.commitID)
+        let worktree = repo.worktree
+        let refs = try await worktree.repository.refs()
+        let head = try await worktree.status().branch.headSHA
+        let stashes = try await worktree.repository.stashes().map(\.commitID)
         return HistoryRefresh.plan(loaded: loaded, tips: HistoryRefresh.tips(refs: refs, head: head, stashCommits: stashes))
     }
 
@@ -55,7 +55,7 @@ final class HistoryRefreshTests: XCTestCase {
         XCTAssertEqual(fresh.map(\.subject), ["M", "B", "X", "A"])
         XCTAssertNotEqual(kept.map(\.id), fresh.map(\.id), "the kept order is no longer git's")
 
-        let order = try await repo.repository.historyOrder(.branchesTogether, stashCommits: [])
+        let order = try await repo.worktree.historyOrder(.branchesTogether, stashCommits: [])
         let reordered = HistoryRefresh.positions(of: kept.map(\.id), as: order).map { kept[$0] }
         XCTAssertEqual(reordered.map(\.id), fresh.map(\.id))
         XCTAssertEqual(reordered.firstIndex { $0.id == b }, 1)

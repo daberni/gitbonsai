@@ -227,7 +227,7 @@ final class DetailView: NSView {
     // MARK: Working directory
 
     /// The file list appears with its line counts; shown again for a changed status, the panel stays and the list is replaced once the new counts are known, in one step.
-    func showWorkingDirectory(status: RepositoryStatus, repository: Repository) {
+    func showWorkingDirectory(status: RepositoryStatus, worktree: Worktree) {
         let head = status.branch.headSHA
         let isUpdate = isShowingWorkingDirectory && files.list != nil && parentTargets == (head.map { [$0] } ?? [])
         let list: FileListView
@@ -240,7 +240,7 @@ final class DetailView: NSView {
             addMeta(commit: nil, parents: head.map { [$0] } ?? [])
             list = makeFileList()
         }
-        files.loadWorkingDirectory(status: status, repository: repository, into: list, isUpdate: isUpdate)
+        files.loadWorkingDirectory(status: status, worktree: worktree, into: list, isUpdate: isUpdate)
     }
 
     func makeFileList() -> FileListView {

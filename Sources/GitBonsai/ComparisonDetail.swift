@@ -19,13 +19,14 @@ final class ComparisonDetail: NSObject {
     var onFilesReplaced: (([FileRowView.Model]) -> Void)?
     private(set) var comparison: CommitComparison?
     private(set) var sinceMergeBase = false
-    private let repository: Repository
+    private let worktree: Worktree
+    private var repository: Repository { worktree.repository }
     private var loadTask: Task<Void, Never>?
 
-    init(commits: [Commit], workingTreeBase: Commit? = nil, repository: Repository, label: (_ font: NSFont, _ color: NSColor) -> NSTextField) {
+    init(commits: [Commit], workingTreeBase: Commit? = nil, worktree: Worktree, label: (_ font: NSFont, _ color: NSColor) -> NSTextField) {
         self.commits = commits
         self.workingTreeBase = workingTreeBase
-        self.repository = repository
+        self.worktree = worktree
         headline = label(Theme.title, Theme.ink)
         command = label(Theme.monoSmall, Theme.inkMuted)
         note = label(Theme.caption, Theme.inkMuted)
@@ -113,7 +114,7 @@ final class ComparisonDetail: NSObject {
     // MARK: Files
 
     private func loadWorkingTreeFiles(against base: Commit, replacing: Bool) async {
-        guard let comparison = try? await repository.workingTreeComparison(with: base.id), !Task.isCancelled else { return }
+        guard let comparison = try? await worktree.workingTreeComparison(with: base.id), !Task.isCancelled else { return }
         let source = DiffSource.workingTree(base: base.id)
         var sections = [FileListView.Section(title: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list"), rows: comparison.tracked.map { Self.row($0, source: source) })]
         if !comparison.untracked.isEmpty {
@@ -174,9 +175,9 @@ final class ComparisonDetail: NSObject {
 
 extension DetailView {
     /// Several selected commits, or one with the working directory: what they compare and the files that differ.
-    func showComparison(of commits: [Commit], workingTreeBase: Commit? = nil, repository: Repository) -> ComparisonDetail {
+    func showComparison(of commits: [Commit], workingTreeBase: Commit? = nil, worktree: Worktree) -> ComparisonDetail {
         reset(title: String(localized: "detail.comparison.title", defaultValue: "Comparison", bundle: .module, comment: "Detail panel title while several commits are selected"))
-        let panel = ComparisonDetail(commits: commits, workingTreeBase: workingTreeBase, repository: repository) { [unowned self] font, color in label("", font: font, color: color, wraps: true) }
+        let panel = ComparisonDetail(commits: commits, workingTreeBase: workingTreeBase, worktree: worktree) { [unowned self] font, color in label("", font: font, color: color, wraps: true) }
         add(panel.headline)
         add(panel.command)
         add(panel.note)

@@ -75,7 +75,7 @@ final class FileActions {
             items.append(Self.item(LocalizedStringResource("files.menu.openDiffTool", defaultValue: "Open in diff tool", bundle: .module), disabledBy: LocalizedStringResource("files.menu.oneAtATime", defaultValue: "The diff tool opens one file at a time", bundle: .module)) {})
         }
         let missing: LocalizedStringResource? = onDisk ? nil : LocalizedStringResource("files.menu.notAllOnDisk", defaultValue: "Not every selected file is in the working directory", bundle: .module)
-        let editor = ExternalApps.editor(forRepository: viewModel.repository.path, settings: settings)
+        let editor = ExternalApps.editor(forRepository: viewModel.worktree.path, settings: settings)
         let editorTitle: LocalizedStringResource = editor.map { editor -> LocalizedStringResource in LocalizedStringResource("files.menu.openIn", defaultValue: "Open in \(editor.app.name)", bundle: .module) } ?? LocalizedStringResource("command.openEditor.title", defaultValue: "Open in editor", bundle: .module)
         items.append(Self.item(editorTitle, disabledBy: missing) { [weak self] in urls.forEach { self?.openInEditor($0) } })
         items.append(Self.item(LocalizedStringResource("files.menu.openDefaultApp", defaultValue: "Open with default app", bundle: .module), disabledBy: missing) { urls.forEach { ExternalApps.openWithDefaultApp($0) } })
@@ -121,9 +121,9 @@ final class FileActions {
     // MARK: Actions
 
     private func openDiffTool(_ selection: FileSelection) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
-            guard await repository.hasDiffTool() else {
+            guard await worktree.hasDiffTool() else {
                 let alert = NSAlert()
                 alert.setText(LocalizedStringResource("files.diffTool.missingTitle", defaultValue: "No Diff Tool Set Up", bundle: .module), info: LocalizedStringResource("files.diffTool.missingInfo", defaultValue: "Git doesn’t know which program to show diffs with. Set one, for example with “git config --global diff.tool opendiff”.", bundle: .module))
                 alert.addButton(withTitle: String(localized: "common.ok", defaultValue: "OK", bundle: .module))
@@ -131,7 +131,7 @@ final class FileActions {
                 return
             }
             do {
-                try await repository.openDiffTool(for: selection.path, originalPath: selection.originalPath, in: selection.source)
+                try await worktree.openDiffTool(for: selection.path, originalPath: selection.originalPath, in: selection.source)
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.file.diffToolNotStarted", defaultValue: "Couldn’t Start Diff Tool", bundle: .module))
             }
@@ -140,7 +140,7 @@ final class FileActions {
 
     /// The same default editor as the command bar's "Open in editor"; without any editor the system's default app.
     private func openInEditor(_ file: URL) {
-        guard let editor = ExternalApps.editor(forRepository: viewModel.repository.path, settings: settings) else { return ExternalApps.openWithDefaultApp(file) }
+        guard let editor = ExternalApps.editor(forRepository: viewModel.worktree.path, settings: settings) else { return ExternalApps.openWithDefaultApp(file) }
         ExternalApps.open(file, in: editor.app, at: editor.url) { [weak self] error in
             guard let error else { return }
             self?.prompter.report(error, title: LocalizedStringResource("failure.file.notOpened", defaultValue: "Couldn’t Open File", bundle: .module))
@@ -149,11 +149,11 @@ final class FileActions {
 
     /// Asks only when something local would be lost: an edit, a staged change, or an untracked file at the same path.
     private func restore(_ paths: [String], of commit: Commit) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
             do {
-                let revision = try await repository.restoreRevision(for: paths[0], of: commit)
-                if try await repository.hasLocalChanges(at: paths) {
+                let revision = try await worktree.restoreRevision(for: paths[0], of: commit)
+                if try await worktree.hasLocalChanges(at: paths) {
                     let alert = NSAlert()
                     alert.alertStyle = .warning
                     let names = RefString(marked: paths.map { Pill.path($0).marked }.joined(separator: "\n") + "\n← " + revision.pill.marked)
@@ -165,7 +165,7 @@ final class FileActions {
                     Self.addButtons(to: alert, confirm: LocalizedStringResource("files.restore.confirm", defaultValue: "Restore", bundle: .module))
                     guard await prompter.confirm(alert) else { return }
                 }
-                try await repository.restore(paths, of: commit)
+                try await worktree.restore(paths, of: commit)
                 await viewModel.refresh(note: "git restore --source=\(revision.short)")
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.file.notRestored", defaultValue: "Couldn’t Restore File", bundle: .module))
@@ -177,10 +177,10 @@ final class FileActions {
 
     /// Writes into the working tree only and never over local edits it cannot merge: git applies the whole patch or nothing.
     private func revertChanges(of commit: Commit, paths: [String]) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
             do {
-                try await repository.revertChanges(of: commit, paths: paths)
+                try await worktree.revertChanges(of: commit, paths: paths)
                 await viewModel.refresh(note: "git apply --reverse")
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.file.notReverted", defaultValue: "Couldn’t Revert Changes", bundle: .module))
@@ -193,7 +193,7 @@ final class FileActions {
     // MARK: Parts
 
     private func url(of selection: FileSelection) -> URL {
-        URL(fileURLWithPath: viewModel.repository.path).appendingPathComponent(selection.path)
+        URL(fileURLWithPath: viewModel.worktree.path).appendingPathComponent(selection.path)
     }
 
     /// The destructive button is never the default, so Return cancels.

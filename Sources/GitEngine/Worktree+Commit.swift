@@ -1,6 +1,6 @@
 import Foundation
 
-extension Repository {
+extension Worktree {
     /// Commits the index with `message`, or rewrites the last commit with `amend`.
     /// The message is passed as it is: lines starting with `#` stay, only surrounding blank lines and trailing spaces go.
     /// `trailers` and, with `signOff`, the committer's `Signed-off-by` are added with `--trailer`, except those the message already has, so amending never repeats them.

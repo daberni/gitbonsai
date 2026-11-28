@@ -85,7 +85,7 @@ final class StashActions {
     /// Stashes without asking, under git's default style of message in the app's words; a toast offers to take it back.
     func stashNow(_ scope: StashScope) {
         Task {
-            let parts = await viewModel.repository.defaultStashMessageParts()
+            let parts = await viewModel.worktree.defaultStashMessageParts()
             await stash(message: Self.defaultMessage(branch: parts.branch?.shortName, subject: parts.subject), scope: scope)
         }
     }
@@ -110,9 +110,9 @@ final class StashActions {
     }
 
     private func stash(message: String?, scope: StashScope) async {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         do {
-            let created = try await repository.stash(message: message, scope: scope)
+            let created = try await worktree.stash(message: message, scope: scope)
             await viewModel.refresh(note: created == nil ? nil : scope.commandLine)
             guard let created else {
                 prompter.toast(RefString(LocalizedStringResource("stash.toast.nothingToStash", defaultValue: "Nothing to stash", bundle: .module)))
@@ -127,10 +127,10 @@ final class StashActions {
 
     /// Pops the stash just made back, as long as nothing changed since; otherwise a toast says why it stays.
     private func undo(_ created: NewStash) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
             do {
-                try await repository.undoStash(created)
+                try await worktree.undoStash(created)
                 await viewModel.refresh(note: "git stash pop --index stash@{0}")
                 prompter.toast(RefString(LocalizedStringResource("stash.toast.undone", defaultValue: "Stash taken back: \(Pill.stash(created.stash.text))", bundle: .module)))
             } catch let error as StashUndoError {
@@ -178,7 +178,7 @@ final class StashActions {
         guard let stash = stash(id) else { return }
         Task {
             guard await runner.confirm(LocalizedStringResource("stash.drop.title", defaultValue: "Drop Stash?", bundle: .module), names: RefString(marked: stash.pill.marked + " " + stash.text), button: LocalizedStringResource("stash.drop.confirm", defaultValue: "Drop", bundle: .module, comment: "Button that deletes a stash.")) else { return }
-            runner.run(failure: LocalizedStringResource("failure.stash.notDeleted", defaultValue: "Stash not deleted", bundle: .module), note: "git stash drop \(stash.selector)") { try await $0.dropStash(stash) }
+            runner.run(failure: LocalizedStringResource("failure.stash.notDeleted", defaultValue: "Stash not deleted", bundle: .module), note: "git stash drop \(stash.selector)") { try await $0.repository.dropStash(stash) }
         }
     }
 

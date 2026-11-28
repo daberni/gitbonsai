@@ -1,10 +1,6 @@
 import Foundation
 
-extension Repository {
-    /// Whether `revision` names an object. `HEAD` names none in a repository without commits.
-    func revisionExists(_ revision: String) async -> Bool {
-        (try? await runner.run(["rev-parse", "--verify", "--quiet", revision])) != nil
-    }
+extension Worktree {
 
     /// The full name of the checked-out branch (`refs/heads/…`), nil on a detached HEAD.
     func currentBranchRef() async -> RefName? {

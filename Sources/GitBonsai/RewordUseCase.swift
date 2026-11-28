@@ -54,13 +54,13 @@ final class RewordUseCase {
 
     /// Plans the reword and says what it rewrites, once git has answered.
     private func prepare(_ commit: Commit, for editor: CommitMessageEditor) async {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         do {
-            var plan = try await repository.singleStepPlan(.reword(""), commit: commit.id)
+            var plan = try await worktree.singleStepPlan(.reword(""), commit: commit.id)
             let hasLocalChanges = viewModel.status?.entries.contains { !$0.isUntracked && !$0.isIgnored } ?? false
             let hasStaged = !(viewModel.status?.staged.isEmpty ?? true)
             plan.autostash = !plan.rewordsHeadAlone && hasLocalChanges
-            let published = await repository.publishedCommitCount(rewrittenBy: plan.base)
+            let published = await worktree.publishedCommitCount(rewrittenBy: plan.base)
             guard editor === self.editor else { return }
             self.plan = plan
             hint = CommitActions.publishedHint(published, upstream: viewModel.status?.branch.upstream)
@@ -92,11 +92,11 @@ final class RewordUseCase {
         let command = plan.rewordsHeadAlone ? "git commit --amend --only" : "git rebase -i (reword \(commit.shortID))"
         let note = CommitActions.note(command, hint)
         editor.isSaving = true
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task { [weak self] in
             guard let self else { return }
             do {
-                switch try await repository.reword(plan, message: message) {
+                switch try await worktree.reword(plan, message: message) {
                 case let .rewritten(sha):
                     onRewritten?(commit.id, sha)
                     await viewModel.refresh(note: note)

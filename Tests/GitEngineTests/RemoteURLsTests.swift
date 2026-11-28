@@ -12,7 +12,7 @@ final class RemoteURLsTests: XCTestCase {
         try repo.git("config", "branch.main.remote", "my.fork")
         try repo.git("config", "branch.main.merge", "refs/heads/main")
 
-        let urls = try await repo.repository.remoteURLs()
+        let urls = try await repo.worktree.repository.remoteURLs(upstreamOf: .localBranch("main"))
         XCTAssertEqual(urls.remotes, [.init(name: "upstream", url: "https://github.com/owner/project.git"), .init(name: "my.fork", url: "git@github.com:me/project.git")])
         XCTAssertEqual(urls.upstreamRemote, "my.fork")
     }
@@ -23,7 +23,7 @@ final class RemoteURLsTests: XCTestCase {
         try repo.commit("first")
         try repo.git("switch", "--detach", "-q")
 
-        let urls = try await repo.repository.remoteURLs()
+        let urls = try await repo.worktree.repository.remoteURLs(upstreamOf: .localBranch("main"))
         XCTAssertEqual(urls, RemoteURLs(remotes: [], upstreamRemote: nil))
     }
 }

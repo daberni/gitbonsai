@@ -86,8 +86,10 @@ final class GraphViewModel {
     /// The one observer of the changes, the tab's view controller.
     var onChange: ((Change) -> Void)?
 
-    /// Rebound when the tab moves to another worktree of the same repository.
-    private(set) var repository: Repository
+    /// Everything the repository's worktrees share: refs, remotes, stashes, config.
+    let repository: Repository
+    /// The working tree the tab shows; rebound when the tab moves to another worktree of the same repository.
+    private(set) var worktree: Worktree
     /// The commit the current layout keeps the leftmost lane for.
     var layoutHead: ObjectID?
     var loadTask: Task<Void, Never>?
@@ -122,13 +124,13 @@ final class GraphViewModel {
     var currentRow: Int? { history.wipRow ?? headSHA.flatMap { rowIndex(of: $0) } }
 
     /// Shared by every worktree, so git still runs there after the shown worktree was removed.
-    let commonDirectory: String
+    var commonDirectory: String { repository.commonDirectory }
 
     private let settings: AppSettings
 
     init(location: RepositoryLocation, settings: AppSettings) {
-        repository = Repository(path: location.root)
-        commonDirectory = location.commonDirectory
+        repository = Repository(commonDirectory: location.commonDirectory)
+        worktree = repository.worktree(at: location.root)
         self.settings = settings
         historyOrder = settings.historyOrder
         repositoryName = location.name
@@ -166,7 +168,7 @@ final class GraphViewModel {
 
     /// The working tree this tab shows, as opposed to the repository's other worktrees.
     func isCurrent(_ worktree: Worktree) -> Bool {
-        URL(fileURLWithPath: worktree.path).resolvingSymlinksInPath().path == URL(fileURLWithPath: repository.path).resolvingSymlinksInPath().path
+        URL(fileURLWithPath: worktree.path).resolvingSymlinksInPath().path == URL(fileURLWithPath: self.worktree.path).resolvingSymlinksInPath().path
     }
 
     func rowIndex(of commitID: ObjectID) -> Int? {
@@ -190,8 +192,8 @@ final class GraphViewModel {
         setNote(String(localized: "history.status.switching", defaultValue: "Switching…", bundle: .module, comment: "Status line while checking out"))
         let start = ContinuousClock.now
         do {
-            let repository = repository
-            try await withUndoPoint(scope: target.undoScope, operation: "git switch") { try await repository.checkout(target, stashMessage: target.stashMessage) }
+            let worktree = worktree
+            try await withUndoPoint(scope: target.undoScope, operation: "git switch") { try await worktree.checkout(target, stashMessage: target.stashMessage) }
             await refresh(note: "git switch \(elapsed(since: start))", focus: .current)
             return .done
         } catch let conflict as CarriedChangesConflict {
@@ -209,7 +211,7 @@ final class GraphViewModel {
 
     /// Shows another worktree of the same repository in place.
     func switchWorktree(to path: String) {
-        repository = Repository(path: path, gitPath: repository.gitPath)
+        worktree = repository.worktree(at: path)
         updateBranchesInOtherWorktrees()
         Task { await refresh(note: worktreeShownNote(path: path), focus: .current) }
     }
@@ -222,9 +224,9 @@ final class GraphViewModel {
 
     /// A worktree removed outside the app, such as by `git worktree remove` in a terminal, fails every git call run in it. The tab then moves to the main worktree before reading, so it never keeps showing, or running git in, a folder that is gone.
     func replaceRemovedWorktree() async {
-        let shown = repository.path
-        guard let replacement = await Repository.replacementWorktree(for: shown, commonDirectory: commonDirectory, gitPath: repository.gitPath), repository.path == shown else { return }
-        repository = Repository(path: replacement, gitPath: repository.gitPath)
+        let shown = worktree.path
+        guard let replacement = await Repository.replacementWorktree(for: shown, commonDirectory: commonDirectory, gitPath: repository.gitPath), worktree.path == shown else { return }
+        worktree = repository.worktree(at: replacement)
         updateBranchesInOtherWorktrees()
         let removed = (shown as NSString).lastPathComponent
         let shownNow = (replacement as NSString).lastPathComponent

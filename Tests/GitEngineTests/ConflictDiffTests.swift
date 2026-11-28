@@ -26,7 +26,7 @@ final class ConflictDiffTests: XCTestCase {
         let fixture = try Self.mergeConflict()
         defer { fixture.remove() }
 
-        let diff = try await fixture.repository.diff(of: "f.txt", in: .unstaged)
+        let diff = try await fixture.worktree.diff(of: "f.txt", in: .unstaged)
         let file = try XCTUnwrap(diff, "a conflicted file has a diff: the conflict markers in the working tree")
         XCTAssertEqual(file.path, "f.txt")
         let lines = file.hunks.flatMap(\.lines)
@@ -40,7 +40,7 @@ final class ConflictDiffTests: XCTestCase {
         let fixture = try Self.mergeConflict()
         defer { fixture.remove() }
 
-        let stats = try await fixture.repository.workingStats(staged: false)
+        let stats = try await fixture.worktree.workingStats(staged: false)
         XCTAssertEqual(stats["f.txt"], DiffStat(added: 4, removed: 0), "git lists the unmerged path with 0/0 first, then its diff against ours")
         XCTAssertEqual(stats["d.txt"], DiffStat(added: 0, removed: 0), "a path deleted on one side is only listed as unmerged")
     }

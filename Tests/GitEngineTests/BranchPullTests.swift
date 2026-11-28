@@ -46,7 +46,7 @@ final class BranchPullTests: XCTestCase {
         let head = try setup.local.objectID("HEAD")
         let theirs = try setup.advanceRemoteFeature()
 
-        let result = try await setup.local.repository.fastForwardBranch(.localBranch("feature"))
+        let result = try await setup.local.worktree.fastForwardBranch(.localBranch("feature"))
 
         XCTAssertEqual(result.place, .ref)
         XCTAssertEqual(result.outcome, .fastForwarded(commits: 1))
@@ -64,10 +64,10 @@ final class BranchPullTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: worktree) }
         let theirs = try setup.advanceRemoteFeature()
 
-        let result = try await setup.local.repository.fastForwardBranch(.localBranch("feature"))
+        let result = try await setup.local.worktree.fastForwardBranch(.localBranch("feature"))
 
-        guard case .worktree(let path) = result.place else { return XCTFail("expected the worktree, got \(result.place)") }
-        XCTAssertEqual(URL(fileURLWithPath: path).resolvingSymlinksInPath().path, URL(fileURLWithPath: worktree).resolvingSymlinksInPath().path)
+        guard case .worktree(let pulled) = result.place else { return XCTFail("expected the worktree, got \(result.place)") }
+        XCTAssertEqual(URL(fileURLWithPath: pulled.path).resolvingSymlinksInPath().path, URL(fileURLWithPath: worktree).resolvingSymlinksInPath().path)
         XCTAssertEqual(result.outcome, .fastForwarded(commits: 1))
         XCTAssertTrue(result.commandLine.contains("pull --no-rebase --ff-only"), result.commandLine)
         // The worktree's files moved with the branch, which a bare ref update would not do.
@@ -88,7 +88,7 @@ final class BranchPullTests: XCTestCase {
         // Writes file.txt on the remote, which collides with the edit.
         try setup.advanceRemoteFeature("file")
 
-        let result = try await setup.local.repository.fastForwardBranch(.localBranch("feature"))
+        let result = try await setup.local.worktree.fastForwardBranch(.localBranch("feature"))
 
         XCTAssertEqual(result.outcome, .fastForwarded(commits: 1))
         XCTAssertTrue(result.localChangesConflicted)
@@ -106,7 +106,7 @@ final class BranchPullTests: XCTestCase {
         let mine = try setup.local.commit("mine", file: "mine.txt")
         try setup.local.git("switch", "-q", "main")
 
-        let result = try await setup.local.repository.fastForwardBranch(.localBranch("feature"))
+        let result = try await setup.local.worktree.fastForwardBranch(.localBranch("feature"))
 
         XCTAssertEqual(result.outcome, .diverged(ahead: 1, behind: 2))
         XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), mine)
@@ -122,7 +122,7 @@ final class BranchPullTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: worktree) }
         let mine = try FixtureRepo(existing: URL(fileURLWithPath: worktree)).commit("mine", file: "mine.txt")
 
-        let result = try await setup.local.repository.fastForwardBranch(.localBranch("feature"))
+        let result = try await setup.local.worktree.fastForwardBranch(.localBranch("feature"))
 
         XCTAssertEqual(result.outcome, .diverged(ahead: 1, behind: 1))
         XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), mine)
@@ -132,14 +132,14 @@ final class BranchPullTests: XCTestCase {
         let setup = try makeSetup()
         defer { setup.remove() }
         let before = try setup.local.objectID("refs/heads/feature")
-        let unchanged = try await setup.local.repository.fastForwardBranch(.localBranch("feature"))
+        let unchanged = try await setup.local.worktree.fastForwardBranch(.localBranch("feature"))
         XCTAssertEqual(unchanged.outcome, .upToDate(ahead: 0))
         XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), before)
 
         try setup.local.git("switch", "-q", "feature")
         let mine = try setup.local.commit("mine", file: "mine.txt")
         try setup.local.git("switch", "-q", "main")
-        let ahead = try await setup.local.repository.fastForwardBranch(.localBranch("feature"))
+        let ahead = try await setup.local.worktree.fastForwardBranch(.localBranch("feature"))
         XCTAssertEqual(ahead.outcome, .upToDate(ahead: 1))
         XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), mine, "a branch ahead of its upstream must not be rewound")
     }
@@ -149,7 +149,7 @@ final class BranchPullTests: XCTestCase {
         defer { setup.remove() }
         try setup.local.git("branch", "-q", "loose")
         do {
-            _ = try await setup.local.repository.fastForwardBranch(.localBranch("loose"))
+            _ = try await setup.local.worktree.fastForwardBranch(.localBranch("loose"))
             XCTFail("a branch without upstream has nothing to pull")
         } catch let error as BranchPullError {
             XCTAssertEqual(error, .noUpstream(branch: .localBranch("loose")))
@@ -159,10 +159,10 @@ final class BranchPullTests: XCTestCase {
     func testTheCheckedOutBranchIsLeftToTheNormalPull() async throws {
         let setup = try makeSetup()
         defer { setup.remove() }
-        let place = try await setup.local.repository.pullPlace(of: .localBranch("main"))
+        let place = try await setup.local.worktree.pullPlace(of: .localBranch("main"))
         XCTAssertEqual(place, .current)
         do {
-            _ = try await setup.local.repository.fastForwardBranch(.localBranch("main"))
+            _ = try await setup.local.worktree.fastForwardBranch(.localBranch("main"))
             XCTFail("the current branch must go through the normal pull")
         } catch let error as BranchPullError {
             XCTAssertEqual(error, .isCurrentBranch(branch: .localBranch("main")))
@@ -171,7 +171,7 @@ final class BranchPullTests: XCTestCase {
         let worktree = setup.local.path + "-feature"
         try setup.local.git("worktree", "add", "-q", worktree, "feature")
         defer { try? FileManager.default.removeItem(atPath: worktree) }
-        let linked = Repository(path: worktree)
+        let linked = Worktree(opening: worktree)
         let current = try await linked.pullPlace(of: .localBranch("feature"))
         let elsewhere = try await linked.pullPlace(of: .localBranch("main"))
         XCTAssertEqual(current, .current)
@@ -185,15 +185,15 @@ final class BranchPullTests: XCTestCase {
         try setup.local.git("switch", "-q", "feature")
         let mine = try setup.local.commit("mine", file: "mine.txt")
         try setup.local.git("switch", "-q", "main")
-        _ = try await setup.local.repository.fastForwardBranch(.localBranch("feature"))
+        _ = try await setup.local.worktree.fastForwardBranch(.localBranch("feature"))
 
         do {
-            try await setup.local.repository.resetBranchToUpstream(.localBranch("feature"), expecting: theirs)
+            try await setup.local.worktree.repository.resetBranchToUpstream(.localBranch("feature"), expecting: theirs)
             XCTFail("a stale expected position must refuse the reset")
         } catch is GitError {}
         XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), mine)
 
-        try await setup.local.repository.resetBranchToUpstream(.localBranch("feature"), expecting: mine)
+        try await setup.local.worktree.repository.resetBranchToUpstream(.localBranch("feature"), expecting: mine)
         XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), theirs)
     }
 }

@@ -107,7 +107,7 @@ final class CheckoutUseCase: NSObject {
         guard let upstream = choice.update, let branch = choice.target.branch else { return go(to: choice.target, worktreePath: choice.worktreePath) }
         if let path = choice.worktreePath {
             onSwitchWorktree?(path)
-            Task { await update(branch, to: upstream, in: Repository(path: path, gitPath: viewModel.repository.gitPath), worktree: path) }
+            Task { await update(branch, to: upstream, in: viewModel.repository.worktree(at: path), shownPath: path) }
             return
         }
         Task { [weak self] in
@@ -115,14 +115,14 @@ final class CheckoutUseCase: NSObject {
             if branch != viewModel.currentBranch {
                 guard await checkoutReportingFailure(choice.target) else { return }
             }
-            await update(branch, to: upstream, in: viewModel.repository, worktree: nil)
+            await update(branch, to: upstream, in: viewModel.worktree, shownPath: nil)
         }
     }
 
     /// Brings the checked-out `branch` up to `upstream` like Pull does, in the user's pull mode. With commits of its own the user first chooses between joining and resetting; a join that stops on conflicts goes on in the conflict view, as a pull's does.
-    private func update(_ branch: RefName, to upstream: RefName, in repository: Repository, worktree: String?) async {
-        let mode = await repository.defaultPullMode()
-        let preview = try? await repository.updatePreview(to: upstream)
+    private func update(_ branch: RefName, to upstream: RefName, in worktree: Worktree, shownPath: String?) async {
+        let mode = await worktree.repository.defaultPullMode()
+        let preview = try? await worktree.updatePreview(to: upstream)
         let ownCommits: Int?? = switch preview {
         case .older: .some(nil)
         case .newer(let count) where count > 0: .some(count)
@@ -131,16 +131,16 @@ final class CheckoutUseCase: NSObject {
         if let ownCommits {
             switch await askJoinOrReset(branch, upstream, ownCommits: ownCommits, mode: mode) {
             case .join: break
-            case .reset: return await reset(branch, to: upstream, in: repository)
+            case .reset: return await reset(branch, to: upstream, in: worktree)
             case .keep: return
             }
         }
         let start = ContinuousClock.now
         // When another tab already showed that worktree, this tab stayed where it was: no note about it, and no Undo, which works on the shown worktree.
-        let inThisTab = viewModel.repository.path == repository.path
-        let shown = worktree.flatMap { inThisTab ? viewModel.worktreeShownNote(path: $0) : nil }
+        let inThisTab = viewModel.worktree.path == worktree.path
+        let shown = shownPath.flatMap { inThisTab ? viewModel.worktreeShownNote(path: $0) : nil }
         do {
-            let operation = { try await repository.updateCurrentBranch(to: upstream, mode: mode) }
+            let operation = { try await worktree.updateCurrentBranch(to: upstream, mode: mode) }
             let result = inThisTab ? try await viewModel.withUndoPoint(scope: .branch(branch), operation: "git \(mode == .rebase ? "rebase" : "merge")", operation) : try await operation()
             let command = result.commandLine.map { "\($0) \(viewModel.elapsed(since: start))" }
             let conflicted = result.localChangesConflicted ? PullUseCase.conflictedChanges : nil
@@ -149,12 +149,12 @@ final class CheckoutUseCase: NSObject {
             switch result.outcome {
             case .upToDate, .fastForwarded, .joined: break
             case .notUpdatedDiverged:
-                await informNotUpdated(branch, upstream, in: repository, reason: LocalizedStringResource("checkout.update.fastForwardOnly", defaultValue: "Both have commits of their own, and Pull is set to fast-forward only (git config pull.ff, pull.rebase). Pull with Merge or Rebase to join them.", bundle: .module))
+                await informNotUpdated(branch, upstream, in: worktree, reason: LocalizedStringResource("checkout.update.fastForwardOnly", defaultValue: "Both have commits of their own, and Pull is set to fast-forward only (git config pull.ff, pull.rebase). Pull with Merge or Rebase to join them.", bundle: .module))
             }
         } catch {
             await viewModel.refresh(note: shown, focus: .followHead)
             let title = LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(branch.pill) not updated to \(upstream.pill)", bundle: .module)
-            await prompter.reportUnlessStopped(error, title: title, stop: .operation(mode == .rebase ? .rebase : .merge), actions: [], in: repository)
+            await prompter.reportUnlessStopped(error, title: title, stop: .operation(mode == .rebase ? .rebase : .merge), actions: [], in: worktree)
         }
     }
 
@@ -205,13 +205,13 @@ final class CheckoutUseCase: NSObject {
     }
 
     /// Drops the own commits with `git reset --keep`, which refuses rather than lose uncommitted changes; Undo in the status line brings the commits back.
-    private func reset(_ branch: RefName, to upstream: RefName, in repository: Repository) async {
+    private func reset(_ branch: RefName, to upstream: RefName, in worktree: Worktree) async {
         let command = "git reset --keep \(upstream.shortName)"
         do {
-            if viewModel.repository.path == repository.path {
-                try await viewModel.withUndoPoint(scope: .head, operation: command) { try await repository.resetCurrentBranch(toRemote: upstream) }
+            if viewModel.worktree.path == worktree.path {
+                try await viewModel.withUndoPoint(scope: .head, operation: command) { try await worktree.resetCurrentBranch(toRemote: upstream) }
             } else {
-                try await repository.resetCurrentBranch(toRemote: upstream)
+                try await worktree.resetCurrentBranch(toRemote: upstream)
             }
             await viewModel.refresh(note: command, focus: .followHead)
             prompter.toast(RefString(LocalizedStringResource("branch.reset.done", defaultValue: "\(branch.pill) reset to \(upstream.pill)", bundle: .module)))
@@ -221,15 +221,15 @@ final class CheckoutUseCase: NSObject {
         }
     }
 
-    private func informNotUpdated(_ branch: RefName, _ upstream: RefName, in repository: Repository, reason: LocalizedStringResource) async {
+    private func informNotUpdated(_ branch: RefName, _ upstream: RefName, in worktree: Worktree, reason: LocalizedStringResource) async {
         let alert = NSAlert()
         alert.alertStyle = .informational
         alert.setText(LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(branch.pill) not updated to \(upstream.pill)", bundle: .module), info: reason)
         alert.addButton(withTitle: String(localized: "common.ok", defaultValue: "OK", bundle: .module))
-        let lost = if case .newer(let count) = try? await repository.updatePreview(to: upstream) { count } else { 0 }
+        let lost = if case .newer(let count) = try? await worktree.updatePreview(to: upstream) { count } else { 0 }
         addResetButton(to: alert, upstream: upstream, lostCommits: lost)
         alert.applyRefText()
-        if await prompter.choose(alert) == .alertSecondButtonReturn { await reset(branch, to: upstream, in: repository) }
+        if await prompter.choose(alert) == .alertSecondButtonReturn { await reset(branch, to: upstream, in: worktree) }
     }
 
     func checkout(_ target: CheckoutTarget) {

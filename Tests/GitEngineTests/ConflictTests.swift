@@ -51,7 +51,7 @@ final class ConflictTests: XCTestCase {
             main: { try $0.write("f.txt", "ONE main\nTWO main\nthree\nfour\nFIVE main\nsix\nSEVEN feature\n") })
         defer { fixture.remove() }
 
-        let conflict = try await fixture.repository.conflict(at: "f.txt")
+        let conflict = try await fixture.worktree.conflict(at: "f.txt")
         let document = try document(conflict)
         XCTAssertEqual(document.regions, [
             .change(MergeChange(base: ["one", "two"], ours: ["ONE main", "TWO main"], theirs: ["one", "TWO feature"], kind: .conflict)),
@@ -72,7 +72,7 @@ final class ConflictTests: XCTestCase {
             main: { try $0.write("f.txt", "one\nTWO main\nthree\n") })
         defer { fixture.remove() }
 
-        let document = try document(try await fixture.repository.conflict(at: "f.txt"))
+        let document = try document(try await fixture.worktree.conflict(at: "f.txt"))
         var oursFirst = MergeResolution(document: document)
         oursFirst.take(.ours, at: 0)
         oursFirst.take(.theirs, at: 0)
@@ -95,7 +95,7 @@ final class ConflictTests: XCTestCase {
             main: { try $0.write("f.txt", "a\nmain\nb\nc\n") })
         defer { fixture.remove() }
 
-        let conflict = try await fixture.repository.conflict(at: "f.txt")
+        let conflict = try await fixture.worktree.conflict(at: "f.txt")
         let document = try document(conflict)
         XCTAssertEqual(document.regions, [
             .same(["a"]),
@@ -111,7 +111,7 @@ final class ConflictTests: XCTestCase {
             feature: { try $0.write("f.txt", "let greeting = hello(fullName)\n") },
             main: { try $0.write("f.txt", "var greeting = hello(name)\n") })
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let conflict = try await repo.conflict(at: "f.txt")
         let change = try XCTUnwrap(try document(conflict).changes.first)
@@ -126,7 +126,7 @@ final class ConflictTests: XCTestCase {
             feature: { try $0.write("f.txt", "let greeting = hi(name)\n") },
             main: { try $0.write("f.txt", "let greeting = hey(name)\n") })
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let conflict = try await repo.conflict(at: "f.txt")
         let change = try XCTUnwrap(try document(conflict).changes.first)
@@ -140,7 +140,7 @@ final class ConflictTests: XCTestCase {
             feature: { try $0.write("f.txt", "a\nB feature\nc\n") },
             main: { try $0.write("f.txt", "a\nB main\nc\n") })
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.resolveConflict("f.txt", with: "a\nB both\nc\n", encoding: .utf8)
         XCTAssertEqual(try unmerged(fixture), "")
@@ -156,7 +156,7 @@ final class ConflictTests: XCTestCase {
             main: { try $0.write("new.txt", "main\n") })
         defer { fixture.remove() }
 
-        let conflict = try await fixture.repository.conflict(at: "new.txt")
+        let conflict = try await fixture.worktree.conflict(at: "new.txt")
         XCTAssertEqual(conflict.kind, .bothAdded)
         XCTAssertEqual(try document(conflict).regions, [.change(MergeChange(base: [], ours: ["main"], theirs: ["feature"], kind: .conflict))])
     }
@@ -167,7 +167,7 @@ final class ConflictTests: XCTestCase {
             feature: { try self.writeData($0, "l.txt", Data("caf\u{E9} feature\nx\n".utf8).latin1) },
             main: { try self.writeData($0, "l.txt", Data("caf\u{E9} main\nx\n".utf8).latin1) })
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let conflict = try await repo.conflict(at: "l.txt")
         let text = try document(conflict)
@@ -185,7 +185,7 @@ final class ConflictTests: XCTestCase {
             main: { try $0.write("w.txt", "a\r\nb main\r\n") })
         defer { fixture.remove() }
 
-        let conflict = try await fixture.repository.conflict(at: "w.txt")
+        let conflict = try await fixture.worktree.conflict(at: "w.txt")
         let text = try document(conflict)
         XCTAssertEqual(text.regions, [.same(["a\r"]), .change(MergeChange(base: ["b\r"], ours: ["b main\r"], theirs: ["b feature\r"], kind: .conflict))])
         XCTAssertEqual(text.text(with: [text.changes[0].ours]), "a\r\nb main\r\n")
@@ -202,16 +202,16 @@ final class ConflictTests: XCTestCase {
         }
         let kept = try makeFixture()
         defer { kept.remove() }
-        let conflict = try await kept.repository.conflict(at: "d.txt")
+        let conflict = try await kept.worktree.conflict(at: "d.txt")
         XCTAssertEqual(conflict.kind, .deletedByThem)
         XCTAssertEqual(conflict.content, .oneSided(remaining: "changed\n"))
-        try await kept.repository.resolveConflicts(["d.txt"], taking: .ours)
+        try await kept.worktree.resolveConflicts(["d.txt"], taking: .ours)
         XCTAssertEqual(try unmerged(kept), "")
         XCTAssertEqual(try kept.git("show", ":d.txt"), "changed")
 
         let deleted = try makeFixture()
         defer { deleted.remove() }
-        try await deleted.repository.resolveConflictsByDeleting(["d.txt"])
+        try await deleted.worktree.resolveConflictsByDeleting(["d.txt"])
         XCTAssertEqual(try unmerged(deleted), "")
         XCTAssertFalse(exists(deleted, "d.txt"))
         XCTAssertEqual(try deleted.git("ls-files", "--", "d.txt"), "")
@@ -224,9 +224,9 @@ final class ConflictTests: XCTestCase {
             main: { try FileManager.default.removeItem(at: $0.url.appendingPathComponent("d.txt")) })
         defer { fixture.remove() }
 
-        let conflict = try await fixture.repository.conflict(at: "d.txt")
+        let conflict = try await fixture.worktree.conflict(at: "d.txt")
         XCTAssertEqual(conflict.kind, .deletedByUs)
-        try await fixture.repository.resolveConflicts(["d.txt"], taking: .theirs)
+        try await fixture.worktree.resolveConflicts(["d.txt"], taking: .theirs)
         XCTAssertEqual(try unmerged(fixture), "")
         XCTAssertEqual(try String(decoding: readData(fixture, "d.txt"), as: UTF8.self), "changed in feature\n")
     }
@@ -241,7 +241,7 @@ final class ConflictTests: XCTestCase {
             feature: { try $0.write("both.txt", "feature\n"); try $0.write("gone.txt", "changed in feature\n"); try FileManager.default.removeItem(at: $0.url.appendingPathComponent("kept.txt")) },
             main: { try $0.write("both.txt", "main\n"); try FileManager.default.removeItem(at: $0.url.appendingPathComponent("gone.txt")); try $0.write("kept.txt", "changed in main\n") })
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.resolveConflicts(["both.txt", "gone.txt"], taking: .ours)
         try await repo.keepConflictedFiles(["kept.txt"])
@@ -259,7 +259,7 @@ final class ConflictTests: XCTestCase {
             feature: { try $0.write("f.txt", "feature\n") },
             main: { try $0.write("f.txt", "main\n") })
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         try fixture.write("f.txt", "edited by hand\n")
 
         try await repo.markConflictsResolved(["f.txt"])
@@ -280,7 +280,7 @@ final class ConflictTests: XCTestCase {
             main: { try $0.write("f.txt", "main\n") })
         defer { fixture.remove() }
 
-        let commits = try await fixture.repository.conflictCommits(touching: ["f.txt"])
+        let commits = try await fixture.worktree.conflictCommits(touching: ["f.txt"])
 
         XCTAssertEqual(Set(commits.map(\.id)), Set([try fixture.objectID("HEAD"), try fixture.objectID("MERGE_HEAD")]))
     }
@@ -294,7 +294,7 @@ final class ConflictTests: XCTestCase {
             feature: { try $0.git("mv", "a.txt", "a-feature.txt"); try $0.git("mv", "r.txt", "r-feature.txt") },
             main: { try $0.git("mv", "a.txt", "a-main.txt"); try $0.git("rm", "-q", "r.txt") })
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let stages = try await repo.conflictStages()
         XCTAssertEqual(stages["a.txt"]?.kind, .bothDeleted, "rename/rename leaves the old path deleted on both sides")
@@ -323,7 +323,7 @@ final class ConflictTests: XCTestCase {
             feature: { try self.writeData($0, "b.bin", Data([0, 1, 3])); try $0.write("t.txt", "feature\n") },
             main: { try self.writeData($0, "b.bin", Data([0, 1, 4])); try $0.write("t.txt", "main\n") })
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let binary = try await repo.binaryConflictPaths()
         XCTAssertEqual(binary, ["b.bin"])
 
@@ -340,7 +340,7 @@ final class ConflictTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.commit("base")
         do {
-            _ = try await fixture.repository.conflict(at: "file.txt")
+            _ = try await fixture.worktree.conflict(at: "file.txt")
             XCTFail("a resolved path has no conflict")
         } catch let error as NoConflict {
             XCTAssertEqual(error.path, "file.txt")
@@ -355,10 +355,10 @@ final class ConflictTests: XCTestCase {
         try fixture.commit("base")
         // The user's own config could name a tool; the repository's settings win over it.
         try fixture.git("config", "merge.tool", "vimdiff")
-        let terminalOnly = await fixture.repository.mergeToolName()
+        let terminalOnly = await fixture.worktree.mergeToolName()
         XCTAssertEqual(terminalOnly, "vimdiff", "without merge.guitool, git mergetool --gui falls back to merge.tool")
         try fixture.git("config", "merge.guitool", "opendiff")
-        let gui = await fixture.repository.mergeToolName()
+        let gui = await fixture.worktree.mergeToolName()
         XCTAssertEqual(gui, "opendiff")
     }
 
@@ -378,7 +378,7 @@ final class ConflictTests: XCTestCase {
         let fixture = try conflictWithScriptedMergeTool()
         defer { fixture.remove() }
 
-        let resolved = try await fixture.repository.openMergeTool(for: "f.txt")
+        let resolved = try await fixture.worktree.openMergeTool(for: "f.txt")
         XCTAssertTrue(resolved)
         XCTAssertEqual(try fixture.git("show", ":f.txt"), "a\nB both\nc")
         XCTAssertFalse(exists(fixture, "f.txt.orig"))
@@ -389,7 +389,7 @@ final class ConflictTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.git("config", "mergetool.keepBackup", "true")
 
-        let resolved = try await fixture.repository.openMergeTool(for: "f.txt")
+        let resolved = try await fixture.worktree.openMergeTool(for: "f.txt")
         XCTAssertTrue(resolved)
         XCTAssertTrue(exists(fixture, "f.txt.orig"))
     }
@@ -405,18 +405,18 @@ final class ConflictTests: XCTestCase {
         // A leftover of another run, with a pid outside the app's run, stays visible.
         try fixture.write("f_BASE_1.txt", "leftover\n")
 
-        let repository = fixture.repository
-        let run = Task { try await repository.openMergeTool(for: "f.txt") }
+        let worktree = fixture.worktree
+        let run = Task { try await worktree.openMergeTool(for: "f.txt") }
         while !FileManager.default.fileExists(atPath: started) { try await Task.sleep(for: .milliseconds(20)) }
         let written = try FileManager.default.contentsOfDirectory(atPath: fixture.url.path).filter { $0.contains("_LOCAL_") || $0.contains("_REMOTE_") || $0.contains("_BACKUP_") }
         XCTAssertEqual(written.count, 3, "git wrote its copies next to the file: \(written)")
-        let during = try await fixture.repository.status().entries.filter(\.isUntracked).map(\.path)
+        let during = try await fixture.worktree.status().entries.filter(\.isUntracked).map(\.path)
         XCTAssertEqual(during, ["f_BASE_1.txt"])
 
         FileManager.default.createFile(atPath: proceed, contents: nil)
         let resolved = try await run.value
         XCTAssertTrue(resolved)
-        let after = try await fixture.repository.status().entries.filter(\.isUntracked).map(\.path)
+        let after = try await fixture.worktree.status().entries.filter(\.isUntracked).map(\.path)
         XCTAssertEqual(after, ["f_BASE_1.txt"])
     }
 

@@ -16,9 +16,9 @@ final class RebaseBasePicker {
     var changeBase: ((Revision) async -> String?)?
 
     /// `base` is chosen first; `catalog` lists it with the other candidates under its current section.
-    init(base: RefCatalog.Item, target: RefString, catalog: RefCatalog, repository: Repository, note: String?) {
+    init(base: RefCatalog.Item, target: RefString, catalog: RefCatalog, worktree: Worktree, note: String?) {
         current = base.revision
-        picker = RefPicker(repository: repository)
+        picker = RefPicker(worktree: worktree)
         picker.sectionTitles[.current] = String(localized: "rebase.basePicker.suggestions", defaultValue: "Suggestions", bundle: .module, comment: "Section of the base picker with the detected old bases.")
         picker.setCatalog(catalog, selection: base)
         picker.button.toolTip = String(localized: "rebase.basePicker.toolTip", defaultValue: "The old base: its commits and everything before them stay behind", bundle: .module)

@@ -16,13 +16,13 @@ final class WorktreeActionsTests: XCTestCase {
     }
 
     private func linked() async throws -> Worktree? {
-        try await fixture.repository.worktrees().first { !$0.isMain }
+        try await fixture.worktree.repository.worktrees().first { !$0.isMain }
     }
 
     func testAddWorktreeForExistingBranch() async throws {
         try fixture.git("branch", "topic")
 
-        try await fixture.repository.addWorktree(at: worktree, branch: .localBranch("topic"))
+        try await fixture.worktree.repository.addWorktree(at: worktree, branch: .localBranch("topic"))
 
         let added = try await linked()
         XCTAssertEqual(added?.branchName, "topic")
@@ -30,7 +30,7 @@ final class WorktreeActionsTests: XCTestCase {
 
     func testAddWorktreeForBranchCheckedOutElsewhereFails() async throws {
         do {
-            try await fixture.repository.addWorktree(at: worktree, branch: .localBranch("main"))
+            try await fixture.worktree.repository.addWorktree(at: worktree, branch: .localBranch("main"))
             XCTFail("checked out main twice")
         } catch is GitError {}
         let added = try await linked()
@@ -40,7 +40,7 @@ final class WorktreeActionsTests: XCTestCase {
     func testRemoveCleanWorktree() async throws {
         try fixture.git("worktree", "add", "-q", "--detach", worktree)
 
-        try await fixture.repository.removeWorktree(at: worktree, force: false)
+        try await fixture.worktree.repository.removeWorktree(at: worktree, force: false)
 
         let remaining = try await linked()
         XCTAssertNil(remaining)
@@ -52,43 +52,43 @@ final class WorktreeActionsTests: XCTestCase {
         try "new\n".write(toFile: worktree + "/untracked.txt", atomically: true, encoding: .utf8)
 
         do {
-            try await fixture.repository.removeWorktree(at: worktree, force: false)
+            try await fixture.worktree.repository.removeWorktree(at: worktree, force: false)
             XCTFail("removed a dirty worktree without force")
         } catch let error as GitError {
             XCTAssertEqual(error.kind, .dirtyWorktree, error.stderr)
         }
         XCTAssertTrue(FileManager.default.fileExists(atPath: worktree))
 
-        try await fixture.repository.removeWorktree(at: worktree, force: true)
+        try await fixture.worktree.repository.removeWorktree(at: worktree, force: true)
         XCTAssertFalse(FileManager.default.fileExists(atPath: worktree))
     }
 
     func testLockedWorktreeIsKeptUntilUnlocked() async throws {
         try fixture.git("worktree", "add", "-q", "--detach", worktree)
 
-        try await fixture.repository.lockWorktree(at: worktree, reason: "external disk")
+        try await fixture.worktree.repository.lockWorktree(at: worktree, reason: "external disk")
         let locked = try await linked()
         XCTAssertEqual(locked?.isLocked, true)
         XCTAssertEqual(locked?.lockReason, "external disk")
 
         do {
-            try await fixture.repository.removeWorktree(at: worktree, force: true)
+            try await fixture.worktree.repository.removeWorktree(at: worktree, force: true)
             XCTFail("removed a locked worktree")
         } catch let error as GitError {
             XCTAssertNotEqual(error.kind, .dirtyWorktree, error.stderr)
         }
 
-        try await fixture.repository.unlockWorktree(at: worktree)
+        try await fixture.worktree.repository.unlockWorktree(at: worktree)
         let unlocked = try await linked()
         XCTAssertEqual(unlocked?.isLocked, false)
-        try await fixture.repository.removeWorktree(at: worktree, force: false)
+        try await fixture.worktree.repository.removeWorktree(at: worktree, force: false)
     }
 
     func testUnlockOfUnlockedWorktreeFails() async throws {
         try fixture.git("worktree", "add", "-q", "--detach", worktree)
 
         do {
-            try await fixture.repository.unlockWorktree(at: worktree)
+            try await fixture.worktree.repository.unlockWorktree(at: worktree)
             XCTFail("unlocked a worktree that was not locked")
         } catch is GitError {}
     }
@@ -100,9 +100,9 @@ final class WorktreeActionsTests: XCTestCase {
         try FileManager.default.removeItem(atPath: worktree)
         try FileManager.default.removeItem(atPath: other)
 
-        try await fixture.repository.removeWorktree(at: worktree, force: true)
+        try await fixture.worktree.repository.removeWorktree(at: worktree, force: true)
 
-        let paths = try await fixture.repository.worktrees().filter { !$0.isMain }.map { ($0.path as NSString).lastPathComponent }
+        let paths = try await fixture.worktree.repository.worktrees().filter { !$0.isMain }.map { ($0.path as NSString).lastPathComponent }
         XCTAssertEqual(paths, ["wt-other"])
     }
 
@@ -112,12 +112,12 @@ final class WorktreeActionsTests: XCTestCase {
         try FileManager.default.removeItem(atPath: worktree)
 
         do {
-            try await fixture.repository.removeWorktree(at: worktree, force: true)
+            try await fixture.worktree.repository.removeWorktree(at: worktree, force: true)
             XCTFail("a single --force must not remove a locked worktree")
         } catch is GitError {}
-        try await fixture.repository.removeWorktree(at: worktree, force: true, overridingLock: true)
+        try await fixture.worktree.repository.removeWorktree(at: worktree, force: true, overridingLock: true)
 
-        let linked = try await fixture.repository.worktrees().filter { !$0.isMain }
+        let linked = try await fixture.worktree.repository.worktrees().filter { !$0.isMain }
         XCTAssertEqual(linked, [])
     }
 }

@@ -19,27 +19,27 @@ final class RemoteConfigTests: XCTestCase {
     func testAddFetchRenameSetURLAndRemove() async throws {
         let (local, bare, holder) = try repositoryAndBare()
         defer { local.remove(); holder.remove() }
-        let repo = local.repository
+        let repo = local.worktree
 
-        try await repo.addRemote("upstream", url: bare)
-        let added = try await repo.remotes()
+        try await repo.repository.addRemote("upstream", url: bare)
+        let added = try await repo.repository.remotes()
         XCTAssertEqual(added, ["upstream"])
         XCTAssertEqual(try remoteRefs(local), [], "adding fetches nothing")
-        try await repo.fetch(.remote("upstream", prune: false))
+        try await repo.repository.fetch(.remote("upstream", prune: false))
         try local.git("branch", "--set-upstream-to=upstream/main", "main")
 
-        try await repo.renameRemote("upstream", to: "team/ü")
-        let renamed = try await repo.remotes()
+        try await repo.repository.renameRemote("upstream", to: "team/ü")
+        let renamed = try await repo.repository.remotes()
         XCTAssertEqual(renamed, ["team/ü"])
         XCTAssertEqual(try remoteRefs(local), ["team/ü/HEAD", "team/ü/main"])
         XCTAssertEqual(try local.git("config", "branch.main.remote"), "team/ü", "the upstream follows the rename")
 
-        try await repo.setRemoteURL("team/ü", url: "https://example.invalid/other.git")
-        let urls = try await repo.remoteURLs()
+        try await repo.repository.setRemoteURL("team/ü", url: "https://example.invalid/other.git")
+        let urls = try await repo.repository.remoteURLs()
         XCTAssertEqual(urls.remotes, [RemoteURLs.Remote(name: "team/ü", url: "https://example.invalid/other.git")])
 
-        try await repo.removeRemote("team/ü")
-        let removed = try await repo.remotes()
+        try await repo.repository.removeRemote("team/ü")
+        let removed = try await repo.repository.remotes()
         XCTAssertEqual(removed, [])
         XCTAssertEqual(try remoteRefs(local), [], "its remote-tracking branches go with it")
     }
@@ -47,11 +47,11 @@ final class RemoteConfigTests: XCTestCase {
     func testAddingAnExistingRemoteFailsAndLeavesItsURL() async throws {
         let (local, bare, holder) = try repositoryAndBare()
         defer { local.remove(); holder.remove() }
-        let repo = local.repository
-        try await repo.addRemote("origin", url: bare)
+        let repo = local.worktree
+        try await repo.repository.addRemote("origin", url: bare)
 
         do {
-            try await repo.addRemote("origin", url: "https://example.invalid/x.git")
+            try await repo.repository.addRemote("origin", url: "https://example.invalid/x.git")
             XCTFail("git refuses a second remote of the same name")
         } catch is GitError {}
         XCTAssertEqual(try local.git("config", "remote.origin.url"), bare)
@@ -60,13 +60,13 @@ final class RemoteConfigTests: XCTestCase {
     func testRemoteNameValidation() async throws {
         let fixture = try FixtureRepo(name: "remote-names")
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         for name in ["origin", "team/fork", "ü-remote"] {
-            let valid = await repo.isValidRemoteName(RemoteName(name))
+            let valid = await repo.repository.isValidRemoteName(RemoteName(name))
             XCTAssertTrue(valid, name)
         }
         for name in ["", "with space", "a..b", "-option", "trailing/", "x:y"] {
-            let valid = await repo.isValidRemoteName(RemoteName(name))
+            let valid = await repo.repository.isValidRemoteName(RemoteName(name))
             XCTAssertFalse(valid, name)
         }
     }
@@ -75,25 +75,25 @@ final class RemoteConfigTests: XCTestCase {
     func testRestoringARemovedRemoteBringsBackConfigUpstreamsAndBranches() async throws {
         let (local, bare, holder) = try repositoryAndBare()
         defer { local.remove(); holder.remove() }
-        let repo = local.repository
-        try await repo.addRemote("team/ü", url: bare)
+        let repo = local.worktree
+        try await repo.repository.addRemote("team/ü", url: bare)
         try local.git("config", "--add", "remote.team/ü.fetch", "+refs/tags/*:refs/tags/*")
         try local.git("config", "remote.team/ü.pushurl", "https://example.invalid/push.git")
-        try await repo.fetch(.remote("team/ü", prune: false))
+        try await repo.repository.fetch(.remote("team/ü", prune: false))
         try local.git("branch", "--set-upstream-to=team/ü/main", "main")
         try local.git("branch", "other")
         let config = try local.git("config", "--local", "--get-regexp", "^(remote|branch)\\.")
 
-        let removed = try await repo.removeRemoteKeepingConfig("team/ü")
+        let removed = try await repo.repository.removeRemoteKeepingConfig("team/ü")
         XCTAssertEqual(try remoteRefs(local), [])
         XCTAssertThrowsError(try local.git("config", "branch.main.remote"))
 
-        try await repo.restoreRemote(removed)
+        try await repo.repository.restoreRemote(removed)
 
         XCTAssertEqual(try local.git("config", "--local", "--get-regexp", "^(remote|branch)\\."), config)
         XCTAssertEqual(try remoteRefs(local), ["team/ü/HEAD", "team/ü/main"])
         XCTAssertEqual(try local.git("symbolic-ref", "refs/remotes/team/ü/HEAD"), "refs/remotes/team/ü/main")
-        let again = await repo.canRestoreRemote(removed)
+        let again = await repo.repository.canRestoreRemote(removed)
         XCTAssertFalse(again, "the remote exists again, so there is nothing left to undo")
     }
 }

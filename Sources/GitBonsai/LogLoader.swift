@@ -29,7 +29,7 @@ struct LogLoader: Sendable {
     /// The rows the first look at a repository needs; `repository.open` ends when they are laid out.
     static let firstScreenful = 300
 
-    let repository: Repository
+    let worktree: Worktree
     let stashesByCommit: [ObjectID: Stash]
     /// The commit whose strand keeps the leftmost lane.
     let head: ObjectID?
@@ -97,7 +97,7 @@ struct LogLoader: Sendable {
             options.order = order
             options.stashCommits = stashesByCommit.keys.sorted()
             var firstCommit = ContinuousClock.now
-            for try await commit in repository.log(options) {
+            for try await commit in worktree.log(options) {
                 if Task.isCancelled { return .cancelled }
                 if pending.isEmpty, !flushedFirst { firstCommit = .now }
                 // Index and untracked helper commits of stashes come after their stash in every order, since they are its parents, and are skipped.

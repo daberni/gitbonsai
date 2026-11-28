@@ -18,7 +18,7 @@ final class InteractiveRebaseTests: XCTestCase {
         try fixture.git("log", "--reverse", "--format=%s", range).split(separator: "\n").map(String.init)
     }
 
-    private func plan(_ repo: Repository, base: ObjectID, _ actions: [String: RebaseAction] = [:], order: [String]? = nil) async throws -> RebasePlan {
+    private func plan(_ repo: Worktree, base: ObjectID, _ actions: [String: RebaseAction] = [:], order: [String]? = nil) async throws -> RebasePlan {
         let commits = try await repo.rebaseCommits(after: base)
         var plan = RebasePlan(base: base, commits: commits)
         if let order { plan.steps = order.map { subject in plan.steps.first { $0.commit?.subject == subject }! } }
@@ -82,7 +82,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testListedOrderIsNewestOnTopAndMovingUpMeansNewer() async throws {
         let (fixture, base) = try linearFixture(name: "irebase-listed")
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         var plan = try await plan(repo, base: base)
         XCTAssertEqual((0..<4).map { plan.steps[plan.step(atRow: $0)].commit!.subject }, ["d", "c", "b", "a"])
 
@@ -100,7 +100,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testReorderRewordSquashAndDropInOneRun() async throws {
         let (fixture, base) = try linearFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         var plan = try await plan(repo, base: base, ["b": .reword, "a": .squash, "d": .drop], order: ["c", "a", "b", "d"])
         plan.messages[id(plan, "c")] = "c und a zusammen"
         plan.messages[id(plan, "b")] = "b neu formuliert\n\n#42 bleibt als Text"
@@ -119,7 +119,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testSquashWithoutChosenMessageJoinsTheMessagesAndFixupKeepsTheTarget() async throws {
         let (fixture, base) = try linearFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let plan = try await plan(repo, base: base, ["b": .squash, "d": .fixup])
 
         _ = try await repo.startInteractiveRebase(plan)
@@ -131,7 +131,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testUnicodeMessagesSurviveRewordAndSquashInAFolderWithSpacesAndQuotes() async throws {
         let (fixture, base) = try linearFixture(name: "it's a täst")
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         var plan = try await plan(repo, base: base, ["a": .reword, "d": .squash])
         plan.messages[id(plan, "a")] = "Grüße 🌱 – „Zitat“"
         plan.messages[id(plan, "c")] = "Zusammengeführt: 日本語\n\nZweite Zeile ✓"
@@ -144,7 +144,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testEditStopsThenAmendAndContinueFinish() async throws {
         let (fixture, base) = try linearFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let plan = try await plan(repo, base: base, ["b": .edit])
         let b = id(plan, "b")
 
@@ -173,7 +173,7 @@ final class InteractiveRebaseTests: XCTestCase {
         let base = try fixture.commit("base", file: "shared.txt", contents: "one\n")
         try fixture.commit("first", file: "shared.txt", contents: "two\n")
         let second = try fixture.commit("second", file: "shared.txt", contents: "three\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let plan = try await plan(repo, base: base, order: ["second", "first"])
 
         let outcome = try await repo.startInteractiveRebase(plan)
@@ -197,7 +197,7 @@ final class InteractiveRebaseTests: XCTestCase {
         let base = try fixture.commit("base", file: "shared.txt", contents: "one\n")
         try fixture.commit("first", file: "shared.txt", contents: "two\n")
         try fixture.commit("second", file: "shared.txt", contents: "three\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         var plan = try await plan(repo, base: base, ["second": .reword], order: ["second", "first"])
         plan.messages[id(plan, "second")] = "zweiter, neu"
 
@@ -218,7 +218,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testFailedExecStopsTheRebase() async throws {
         let (fixture, base) = try linearFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         var plan = try await plan(repo, base: base)
         plan.steps.insert(RebaseStep(exec: "test -f nothing-here"), at: 2)
 
@@ -239,7 +239,7 @@ final class InteractiveRebaseTests: XCTestCase {
         let linked = fixture.url.deletingLastPathComponent().appendingPathComponent("gitbonsai-linked-\(UUID().uuidString)").path
         defer { try? FileManager.default.removeItem(atPath: linked) }
         try fixture.git("worktree", "add", "-q", linked, "elsewhere")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let commits = try await repo.rebaseCommits(after: base)
         let branches = await repo.stackedBranches(in: commits)
         XCTAssertEqual(branches, [commits[1].id: ["refs/heads/stacked"]], "main is current and elsewhere is checked out in a worktree")
@@ -270,7 +270,7 @@ final class InteractiveRebaseTests: XCTestCase {
         let (fixture, base) = try linearFixture()
         defer { fixture.remove() }
         try fixture.git("branch", "stacked", "HEAD~2")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let commits = try await repo.rebaseCommits(after: base)
         var plan = RebasePlan(base: base, commits: commits, branches: await repo.stackedBranches(in: commits))
         plan.steps[0].action = .reword
@@ -289,7 +289,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testUndoIsRefusedOnceHeadHasMoved() async throws {
         let (fixture, base) = try linearFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let before = try fixture.objectID("HEAD")
         _ = try await repo.startInteractiveRebase(try await plan(repo, base: base, ["c": .drop]))
         let finished = await repo.finishedInteractiveRebase()
@@ -316,7 +316,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testDroppingEverythingResetsToTheBase() async throws {
         let (fixture, base) = try linearFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let plan = try await plan(repo, base: base, ["a": .drop, "b": .drop, "c": .drop, "d": .drop])
         XCTAssertTrue(plan.dropsEverything)
 
@@ -335,7 +335,7 @@ final class InteractiveRebaseTests: XCTestCase {
         try fixture.commit("main", file: "main.txt")
         try fixture.git("merge", "-q", "--no-edit", "side")
         let side = try fixture.objectID("side")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         do {
             _ = try await repo.rebaseCommits(after: base)
@@ -365,7 +365,7 @@ final class InteractiveRebaseTests: XCTestCase {
         try fixture.git("switch", "-q", "feature")
         try fixture.git("merge", "-q", "--no-edit", "main")
         try fixture.commit("f2", file: "f2.txt")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let range = try await repo.rebaseRange(from: main, onto: main)
         XCTAssertEqual(range.commits.map(\.subject), ["f1", "f2"])
@@ -380,7 +380,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testDirtyWorkingTreeNeedsAutostash() async throws {
         let (fixture, base) = try linearFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         try fixture.write("a.txt", "local change\n")
         var plan = try await plan(repo, base: base, ["d": .drop])
 
@@ -402,7 +402,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testSingleStepRewordAndDrop() async throws {
         let (fixture, base) = try linearFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let b = try fixture.objectID("HEAD~2")
 
         let reword = try await repo.singleStepPlan(.reword("b – neu"), commit: b)
@@ -418,7 +418,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testSingleStepMovesSwapWithTheNeighbour() async throws {
         let (fixture, base) = try linearFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let b = try fixture.objectID("HEAD~2")
 
         _ = try await repo.startInteractiveRebase(try await repo.singleStepPlan(.moveUp, commit: b))
@@ -432,7 +432,7 @@ final class InteractiveRebaseTests: XCTestCase {
     func testSingleStepsRefuseRootHeadAndForeignCommits() async throws {
         let (fixture, base) = try linearFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let a = try fixture.objectID("HEAD~3")
         let head = try fixture.objectID("HEAD")
         try fixture.git("switch", "-q", "-c", "side", a)

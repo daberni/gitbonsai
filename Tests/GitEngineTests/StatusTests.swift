@@ -23,7 +23,7 @@ final class StatusTests: XCTestCase {
         try fixture.git("mv", "rename-me.txt", "renamed.txt")
         try fixture.write("Ünïcode Ordner/datei mit leerzeichen.txt", "u\n")
 
-        let status = try await fixture.repository.status()
+        let status = try await fixture.worktree.status()
         let byPath = Dictionary(uniqueKeysWithValues: status.entries.map { ($0.path, $0) })
 
         XCTAssertEqual(status.branch.headSHA, head2)
@@ -68,7 +68,7 @@ final class StatusTests: XCTestCase {
         try fixture.git("checkout", "-q", "--detach")
         XCTAssertThrowsError(try fixture.git("merge", "other"))
 
-        let status = try await fixture.repository.status()
+        let status = try await fixture.worktree.status()
 
         XCTAssertNil(status.branch.branch)
         XCTAssertEqual(status.branch.headSHA, ours)
@@ -85,7 +85,7 @@ final class StatusTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.write("new.txt", "x\n")
 
-        let status = try await fixture.repository.status()
+        let status = try await fixture.worktree.status()
 
         XCTAssertNil(status.branch.headSHA)
         XCTAssertEqual(status.branch.branch, .localBranch("main"))
@@ -106,7 +106,7 @@ final class StatusTests: XCTestCase {
         try fixture.commit("local", file: "l.txt")
         try fixture.commit("local 2", file: "l2.txt")
 
-        let status = try await fixture.repository.status()
+        let status = try await fixture.worktree.status()
 
         XCTAssertEqual(status.branch.upstream, "origin/main")
         XCTAssertEqual(status.branch.ahead, 2)
@@ -129,7 +129,7 @@ final class StatusTests: XCTestCase {
         try submodule.commit("moved on", file: "file.txt", contents: "new\n")
         try submodule.write("file.txt", "dirty\n")
 
-        let status = try await fixture.repository.status()
+        let status = try await fixture.worktree.status()
         XCTAssertEqual(status.entries.map(\.path), ["modules/library"])
         let entry = try XCTUnwrap(status.entries.first)
         XCTAssertTrue(entry.isSubmodule)

@@ -31,10 +31,10 @@ final class ConflictActions {
             binary = []
             return
         }
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
-            let binary = (try? await repository.binaryConflictPaths()) ?? []
-            let tool = await repository.mergeToolName()
+            let binary = (try? await worktree.binaryConflictPaths()) ?? []
+            let tool = await worktree.mergeToolName()
             guard current == generation else { return }
             self.binary = binary
             mergeTool = tool
@@ -110,7 +110,7 @@ final class ConflictActions {
     }
 
     /// A resolving entry: runs on the repository, refreshes the tab and reports git's message on failure.
-    private func entry(_ title: LocalizedStringResource, note: String, _ operation: @escaping @Sendable (Repository) async throws -> Void) -> MenuEntry {
+    private func entry(_ title: LocalizedStringResource, note: String, _ operation: @escaping @Sendable (Worktree) async throws -> Void) -> MenuEntry {
         var item = MenuEntry(title) { [weak self] in self?.run(note: note, operation) }
         item.toolTip = note
         return item
@@ -118,11 +118,11 @@ final class ConflictActions {
 
     // MARK: Running
 
-    private func run(note: String, _ operation: @escaping @Sendable (Repository) async throws -> Void) {
-        let repository = viewModel.repository
+    private func run(note: String, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
+        let worktree = viewModel.worktree
         Task {
             do {
-                try await operation(repository)
+                try await operation(worktree)
                 await viewModel.refresh(note: note)
             } catch {
                 await viewModel.refresh(note: nil)
@@ -133,10 +133,10 @@ final class ConflictActions {
     }
 
     private func openMergeTool(_ path: String) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
             do {
-                _ = try await repository.openMergeTool(for: path)
+                _ = try await worktree.openMergeTool(for: path)
                 await viewModel.refresh(note: "git mergetool --gui")
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.conflict.mergeToolNotStarted", defaultValue: "Couldn’t Start Merge Tool", bundle: .module))
@@ -146,10 +146,10 @@ final class ConflictActions {
     }
 
     private func compare(_ path: String, against stage: ConflictStage) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
             do {
-                try await repository.openDiffTool(forConflict: path, against: stage)
+                try await worktree.openDiffTool(forConflict: path, against: stage)
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.file.diffToolNotStarted", defaultValue: "Couldn’t Start Diff Tool", bundle: .module))
             }
@@ -158,10 +158,10 @@ final class ConflictActions {
 
     /// `git log --merge` in a sheet: the commits of both sides that touch the files, which explain how the conflict came about.
     private func showCommits(_ paths: [String]) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
             do {
-                let commits = try await repository.conflictCommits(touching: paths)
+                let commits = try await worktree.conflictCommits(touching: paths)
                 let details = commits.map { "\($0.id.short)  \($0.subject)  (\($0.author))" }.joined(separator: "\n")
                 prompter.showSheet(title: LocalizedStringResource("conflict.log.title", defaultValue: "Commits behind the Conflict", bundle: .module), summary: LocalizedStringResource("conflict.log.summary", defaultValue: "\(commits.count) commits of both sides touch the conflicted files (git log --merge).", bundle: .module), details: details.isEmpty ? nil : details, actions: [])
             } catch {

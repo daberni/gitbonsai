@@ -38,7 +38,7 @@ public struct LFSPointer: Sendable, Hashable {
     }
 }
 
-extension Repository {
+extension Worktree {
     /// Where the old and new content of a changed file is for a diff source. A renamed file's old side is read under its old path.
     public func blobSides(of diff: FileDiff, in source: DiffSource) -> BlobSides {
         let oldPath = diff.oldPath ?? diff.path

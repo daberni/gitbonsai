@@ -53,7 +53,7 @@ extension RebasePlan {
     public var rewordsHeadAlone: Bool { onto == nil && steps.count == 1 && branches.isEmpty }
 }
 
-extension Repository {
+extension Worktree {
     /// The commits `base..HEAD`, oldest first, which an interactive rebase from `base` replays. Refuses a base outside HEAD's history and a range with merges that bring in commits the base lacks.
     public func rebaseCommits(after base: ObjectID) async throws -> [RebaseCommit] {
         try await inPlaceRange(after: base).commits
@@ -101,12 +101,6 @@ extension Repository {
         return Self.parseRebaseCommits(result.stdout).first
     }
 
-    /// The best common ancestor of two commits, or nil when they share none.
-    public func mergeBase(_ first: Revision, _ second: Revision) async -> ObjectID? {
-        guard let result = try? await runner.run(["merge-base", first.rawValue, second.rawValue]) else { return nil }
-        let sha = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return sha.isEmpty ? nil : ObjectID(sha)
-    }
 
     /// Whether `commit` is HEAD or one of its ancestors, which makes a rebase onto it an in-place rebase.
     public func isAncestorOfHead(_ commit: ObjectID) async -> Bool {

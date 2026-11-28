@@ -18,7 +18,7 @@ final class FastForwardTests: XCTestCase {
         let (repo, _, dev) = try makeRepo()
         defer { repo.remove() }
 
-        let result = try await repo.repository.fastForwardCurrentBranch(to: "dev")
+        let result = try await repo.worktree.fastForwardCurrentBranch(to: "dev")
 
         XCTAssertEqual(result.branch, .localBranch("main"))
         XCTAssertEqual(result.commits, 2)
@@ -33,7 +33,7 @@ final class FastForwardTests: XCTestCase {
         let own = try repo.commit("own", file: "own.txt")
 
         do {
-            _ = try await repo.repository.fastForwardCurrentBranch(to: "dev")
+            _ = try await repo.worktree.fastForwardCurrentBranch(to: "dev")
             XCTFail("expected a refusal")
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .notFastForward(branch: .localBranch("main")))
@@ -48,7 +48,7 @@ final class FastForwardTests: XCTestCase {
         try repo.git("switch", "-q", "dev")
 
         do {
-            _ = try await repo.repository.fastForwardCurrentBranch(to: base.revision)
+            _ = try await repo.worktree.fastForwardCurrentBranch(to: base.revision)
             XCTFail("expected a refusal")
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .upToDate(branch: .localBranch("dev")))
@@ -65,7 +65,7 @@ final class FastForwardTests: XCTestCase {
         try local.git("fetch", "-q", "origin")
         try local.git("reset", "-q", "--hard", "origin/main")
 
-        let result = try await local.repository.fastForwardCurrentBranch(to: "refs/remotes/origin/dev")
+        let result = try await local.worktree.fastForwardCurrentBranch(to: "refs/remotes/origin/dev")
 
         XCTAssertEqual(result.commandLine, "git merge --ff-only --autostash refs/remotes/origin/dev")
         XCTAssertEqual(try local.objectID("HEAD"), dev)
@@ -77,7 +77,7 @@ final class FastForwardTests: XCTestCase {
         try repo.git("switch", "-q", "--detach", base)
 
         do {
-            _ = try await repo.repository.fastForwardCurrentBranch(to: "dev")
+            _ = try await repo.worktree.fastForwardCurrentBranch(to: "dev")
             XCTFail("expected a refusal")
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .detachedHead)

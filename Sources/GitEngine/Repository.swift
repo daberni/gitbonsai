@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// How the history sorts commits that do not depend on each other; every order lists a commit before its parents.
 public enum HistoryOrder: String, Sendable, Hashable, CaseIterable {
@@ -68,30 +69,52 @@ public struct RepositoryLocation: Sendable, Equatable {
     }
 }
 
-/// Facade over one repository (or one worktree of it). Every git call and parse of the engine goes through it.
+/// A repository with what all its worktrees share: refs, tags, remotes, the stash list, configuration and the worktree list. Every git call and parse of the engine goes through it or through one of its `Worktree`s.
+/// Its commands never read `HEAD`, which names no particular worktree's checkout here; commands about HEAD, the index or the files belong to a `Worktree`.
 public final class Repository: Sendable {
-    public let path: String
+    /// The directory git keeps the repository in, shared by all its worktrees.
+    public let commonDirectory: String
     /// Only the engine runs git; the app reaches it through the repository's operations.
     let runner: GitRunner
+    private let runners: Mutex<[String: GitRunner]>
 
-    public init(path: String, gitPath: String = GitRunner.defaultGitPath()) {
-        self.path = path
-        self.runner = GitRunner(repositoryPath: path, gitPath: gitPath)
+    public init(commonDirectory: String, gitPath: String = GitRunner.defaultGitPath()) {
+        self.commonDirectory = commonDirectory
+        let place = Self.place(of: commonDirectory)
+        let runner = GitRunner(repositoryPath: place, gitPath: gitPath)
+        self.runner = runner
+        runners = Mutex(place == commonDirectory ? [:] : [place: runner])
     }
 
-    /// The git binary this repository runs, for another repository that should run the same one.
+    /// Where repository-wide commands run: the main worktree's folder, as from a terminal, so relative remote URLs and hooks behave as they do there; the common directory of a bare repository.
+    /// The commands never read `HEAD`, which in either place is the main worktree's and no other's.
+    private static func place(of commonDirectory: String) -> String {
+        let url = URL(fileURLWithPath: commonDirectory)
+        guard url.lastPathComponent == ".git" else { return commonDirectory }
+        return url.deletingLastPathComponent().path
+    }
+
+    /// The git binary this repository runs.
     public var gitPath: String { runner.gitPath }
 
-    /// The git calls this repository ran, newest last.
+    /// The git calls run on the repository itself, newest last.
     public var commandLog: [GitCommandLogEntry] {
         get async { await runner.commandLog }
     }
 
-    /// The directory every worktree of the repository shares, as an absolute path.
-    public func commonDirectory() async throws -> String {
-        let result = try await runner.run(["rev-parse", "--git-common-dir"])
-        let directory = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return directory.hasPrefix("/") ? directory : path + "/" + directory
+    /// The one runner of the working tree at `path`, so its command log and write queue are shared by every `Worktree` value of it.
+    func runner(for path: String) -> GitRunner {
+        runners.withLock { runners in
+            if let runner = runners[path] { return runner }
+            let runner = GitRunner(repositoryPath: path, gitPath: gitPath)
+            runners[path] = runner
+            return runner
+        }
+    }
+
+    /// The worktree at `path`, without reading the worktree list; see `Worktree` for what it does not know then.
+    public func worktree(at path: String) -> Worktree {
+        Worktree(path: path, head: nil, isMain: false, repository: self)
     }
 
     /// The working tree that contains `path`, which may be any folder inside it, and the repository it belongs to. Throws `GitError` when the folder is not inside a repository.
@@ -108,46 +131,15 @@ public final class Repository: Sendable {
         return RepositoryLocation(root: String(lines[0]), commonDirectory: String(lines[1]))
     }
 
-    /// Streams commits in the order git emits them for `options.order`, always children before parents.
-    /// A repository without any commits yields an empty stream instead of git's "does not have any commits" error.
-    public func log(_ options: LogOptions = LogOptions()) -> AsyncThrowingStream<Commit, Error> {
-        let runner = runner
-        let repository = self
-        return AsyncThrowingStream { continuation in
-            let task = Task {
-                var parser = LogParser()
-                do {
-                    let headExists = await repository.revisionExists("HEAD")
-                    let chunks = runner.stream(options.arguments(includingHead: headExists))
-                    for try await chunk in chunks {
-                        for commit in parser.feed(chunk) { continuation.yield(commit) }
-                    }
-                    for commit in parser.finish() { continuation.yield(commit) }
-                    continuation.finish()
-                } catch let error as GitError where error.kind == .unbornBranch {
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-
     /// Branches, remote branches, tags of commits and the stash. Tools keep snapshots under their own namespaces (`refs/codex/…`, `refs/jj/…`); those are no labels.
     public func refs() async throws -> [Ref] {
         let result = try await runner.run(["for-each-ref", RefsParser.formatArgument, "refs/heads", "refs/remotes", "refs/tags", "refs/stash"])
         return try RefsParser.parse(result.stdout)
     }
 
-    public func status() async throws -> RepositoryStatus {
-        let result = try await runner.run(["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all"])
-        return MergeToolRuns.hidingTemporaryFiles(in: try StatusParser.parse(result.stdout), repositoryPath: path)
-    }
-
     public func worktrees() async throws -> [Worktree] {
         let result = try await runner.run(["worktree", "list", "--porcelain", "-z"])
-        return try WorktreeParser.parse(result.stdout)
+        return try WorktreeParser.parse(result.stdout, repository: self)
     }
 
     /// Files a commit changed relative to its first parent (a root commit is compared with the empty tree).
@@ -206,12 +198,4 @@ public final class Repository: Sendable {
         return files
     }
 
-    /// The IDs of the history in the order the history's `git log` lists them, for the stash commits it adds. Cheaper than the log: no message is read.
-    public func historyOrder(_ order: HistoryOrder, stashCommits: [ObjectID]) async throws -> [ObjectID] {
-        var options = LogOptions()
-        options.order = order
-        options.stashCommits = stashCommits
-        let result = try await runner.run(options.revListArguments(includingHead: await revisionExists("HEAD")))
-        return result.stdoutString.split(separator: "\n").map { ObjectID(String($0)) }
-    }
 }

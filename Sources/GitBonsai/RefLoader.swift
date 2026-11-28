@@ -16,9 +16,9 @@ enum RefLoader {
     }
 
     /// The modification date of FETCH_HEAD is the time of the last fetch; git offers no command for it.
-    /// Nil when the repository was never fetched; throws when git could not name the repository's directory.
-    static func lastFetch(of repository: Repository) async throws -> Date? {
-        let directory = try await repository.commonDirectory()
+    /// Nil when the repository was never fetched.
+    static func lastFetch(of repository: Repository) -> Date? {
+        let directory = repository.commonDirectory
         let attributes = try? FileManager.default.attributesOfItem(atPath: directory + "/FETCH_HEAD")
         return attributes?[.modificationDate] as? Date
     }

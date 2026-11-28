@@ -35,21 +35,21 @@ extension Prompting {
 
     /// Reports a failure, or, when the command stopped on conflicts, says so in a toast with their number and selects the working directory with the conflicted files.
     /// `stop` names what stopped; without it, the operation git is in the middle of names it. An operation still in progress also shows in the banner.
-    func reportUnlessStopped(_ error: Error, title: LocalizedStringResource, stop: ConflictStop? = nil, actions: [FailureAction], in repository: Repository) async {
+    func reportUnlessStopped(_ error: Error, title: LocalizedStringResource, stop: ConflictStop? = nil, actions: [FailureAction], in worktree: Worktree) async {
         guard (error as? GitError)?.stoppedOnConflict == true else {
             report(error, title: title, actions: actions)
             return
         }
-        let count = (try? await repository.status())?.conflicted.count ?? 0
-        let operation = await repository.operationInProgress()
+        let count = (try? await worktree.status())?.conflicted.count ?? 0
+        let operation = await worktree.operationInProgress()
         let text = (stop ?? operation.map { .operation($0.kind) }).map { RefString($0.title(count: count)) } ?? RefString(title)
         toast(text, action: showConflictsAction)
         showConflicts()
     }
 
     /// Changes set aside for a command conflicted when they came back: a toast with the number of conflicted files, and the working directory shows them; the stash named `stash` stays.
-    func reportConflictingReturn(of stash: String, in repository: Repository) async {
-        let count = (try? await repository.status())?.conflicted.count ?? 0
+    func reportConflictingReturn(of stash: String, in worktree: Worktree) async {
+        let count = (try? await worktree.status())?.conflicted.count ?? 0
         toast(RefString(ConflictStop.carriedChanges(stash: stash).title(count: count)), action: showConflictsAction)
         showConflicts()
     }

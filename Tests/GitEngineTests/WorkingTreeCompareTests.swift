@@ -22,7 +22,7 @@ final class WorkingTreeCompareTests: XCTestCase {
         try repo.git("mv", "move.txt", "moved.txt")
         try repo.write("new file ü.txt", "a\nb\n")
 
-        let comparison = try await repo.repository.workingTreeComparison(with: first)
+        let comparison = try await repo.worktree.workingTreeComparison(with: first)
 
         let byPath = Dictionary(uniqueKeysWithValues: comparison.tracked.map { ($0.path, $0) })
         XCTAssertEqual(byPath["keep.txt"]?.state, .modified)
@@ -39,7 +39,7 @@ final class WorkingTreeCompareTests: XCTestCase {
         try repo.write(".gitignore", "*.log\n")
         try repo.write("debug.log", "noise\n")
 
-        let comparison = try await repo.repository.workingTreeComparison(with: first)
+        let comparison = try await repo.worktree.workingTreeComparison(with: first)
 
         XCTAssertEqual(comparison.untracked.map(\.path), [".gitignore"])
     }
@@ -49,7 +49,7 @@ final class WorkingTreeCompareTests: XCTestCase {
         defer { repo.remove() }
         try repo.write("keep.txt", "second\nunstaged\n")
 
-        let diff = try await repo.repository.diff(of: "keep.txt", in: .workingTree(base: first))
+        let diff = try await repo.worktree.diff(of: "keep.txt", in: .workingTree(base: first))
 
         let lines = try XCTUnwrap(diff).hunks.flatMap(\.lines).map(\.text)
         XCTAssertEqual(lines, ["first", "second", "unstaged"])
@@ -60,7 +60,7 @@ final class WorkingTreeCompareTests: XCTestCase {
         defer { repo.remove() }
         try repo.git("mv", "move.txt", "moved.txt")
 
-        let diff = try await repo.repository.diff(of: "moved.txt", originalPath: "move.txt", in: .workingTree(base: first))
+        let diff = try await repo.worktree.diff(of: "moved.txt", originalPath: "move.txt", in: .workingTree(base: first))
 
         XCTAssertEqual(diff?.oldPath, "move.txt")
         XCTAssertEqual(diff?.path, "moved.txt")
@@ -71,7 +71,7 @@ final class WorkingTreeCompareTests: XCTestCase {
         defer { repo.remove() }
         try repo.write("fresh.txt", "hello\n")
 
-        let diff = try await repo.repository.diff(of: "fresh.txt", in: .workingTree(base: first))
+        let diff = try await repo.worktree.diff(of: "fresh.txt", in: .workingTree(base: first))
 
         XCTAssertEqual(diff?.isNew, true)
         XCTAssertEqual(diff?.hunks.flatMap(\.lines).map(\.text), ["hello"])

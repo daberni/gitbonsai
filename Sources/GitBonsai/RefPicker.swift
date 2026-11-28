@@ -17,7 +17,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
     let table = NSTableView()
     private let scroll = NSScrollView()
     private let popover = NSPopover()
-    private let repository: Repository
+    private let worktree: Worktree
     private var catalog = RefCatalog(tips: [], current: [])
     private var rows: [Row] = []
     /// Each query starts a new SHA lookup; only the latest one may update the list.
@@ -33,8 +33,8 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
 
     var isOpen: Bool { popover.isShown }
 
-    init(repository: Repository) {
-        self.repository = repository
+    init(worktree: Worktree) {
+        self.worktree = worktree
         super.init()
         button.onOpen = { [weak self] in self?.open() }
         buildPanel()
@@ -133,7 +133,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
         // Any revision git understands can be typed, such as a SHA or HEAD~2; a name the list already shows needs no lookup.
         guard !text.isEmpty, catalog.item(titled: text) == nil else { return }
         Task {
-            let commit = await repository.commitSummary(Revision(text))
+            let commit = await worktree.commitSummary(Revision(text))
             guard current == lookup, let commit else { return }
             resolved = commit
             reload(keepingSelection: false)

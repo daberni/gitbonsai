@@ -15,8 +15,9 @@ final class RepositoryContext {
     /// The window's command bar, for commands of the tab that continue in a second list.
     let commandBar: CommandBarController
 
-    /// The worktree the tab shows now; it changes when the tab moves to another worktree.
     var repository: Repository { model.repository }
+    /// The worktree the tab shows now; it changes when the tab moves to another worktree.
+    var worktree: Worktree { model.worktree }
 
     /// Shows the working directory with its conflicts, where a toast about conflicts leads; the tab sets it once its parts exist.
     var onShowConflicts: (() -> Void)? {

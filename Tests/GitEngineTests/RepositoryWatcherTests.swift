@@ -195,7 +195,7 @@ final class RepositoryWatcherTests: XCTestCase {
         let settle: TimeInterval = 0.3
         let (watcher, counter) = try await watch(fixture, ownWriteSettle: settle)
         defer { watcher.stop() }
-        _ = try await fixture.repository.runner.runWrite(["add", "tracked.txt"])
+        _ = try await fixture.worktree.runner.runWrite(["add", "tracked.txt"])
         // The settle time is the contract under test: the sentinel goes in once it passed, so its burst is not taken for part of the write.
         try await Task.sleep(for: .seconds(settle))
         try await assertNothingElse(counter)
@@ -205,7 +205,7 @@ final class RepositoryWatcherTests: XCTestCase {
     func testAnOutsideEditDuringAnIndexRefreshingReadIsAChange() async throws {
         let (watcher, counter) = try await watch(fixture)
         defer { watcher.stop() }
-        let runner = fixture.repository.runner
+        let runner = fixture.worktree.runner
         // The fsmonitor hook only stalls git, so the read lasts long enough to edit a file meanwhile.
         let read = Task { try await runner.runRefreshingIndex(["-c", "core.fsmonitor=sleep 1; false", "diff"]) }
         try await Task.sleep(for: .milliseconds(300))

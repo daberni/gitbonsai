@@ -1,6 +1,6 @@
 import Foundation
 
-extension Repository {
+extension Worktree {
     // MARK: Restoring
 
     /// Writes the files as they are in `commit` into the working tree; the index stays as it is.
@@ -20,7 +20,7 @@ extension Repository {
     /// Renamed files name their old path too, so the rename itself is undone. Nothing is written when any part of the patch does not apply.
     public func revertChanges(of commit: Commit, paths: [String]) async throws {
         guard !paths.isEmpty else { return }
-        let base = try await self.base(before: commit)
+        let base = try await repository.base(before: commit)
         var options = MachineDiff(.patch)
         options.binary = true
         let patch = try await runner.run(["diff"] + options.arguments + [base.rawValue, commit.id.rawValue, "--"] + paths).stdout
@@ -65,7 +65,7 @@ extension Repository {
         let arguments: [String]
         switch source {
         case .commit(let commit):
-            let base = try await self.base(before: commit)
+            let base = try await repository.base(before: commit)
             arguments = ["difftool", "--no-prompt", "-M", base.rawValue, commit.id.rawValue, "--"] + paths
         case .revisions(let base, let target):
             arguments = ["difftool", "--no-prompt", "-M", base.rawValue, target.rawValue, "--"] + paths
@@ -84,9 +84,4 @@ extension Repository {
         _ = try await runner.run(arguments, accepting: source == .untracked ? [0, 1] : [0])
     }
 
-    /// The tree of a root commit's missing parent, in the repository's hash format.
-    func emptyTree() async throws -> ObjectID {
-        ObjectID(try await runner.run(["hash-object", "-t", "tree", "/dev/null"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
 }
-

@@ -24,11 +24,11 @@ final class FetchTests: XCTestCase {
         let (remote, clone) = try cloneWithRemote()
         defer { remote.remove(); clone.remove() }
         try remote.git("--git-dir", remote.path + "/bare.git", "branch", "-D", "gone")
-        let repo = clone.repository
+        let repo = clone.worktree
 
-        try await repo.fetch(.remote("origin", prune: false))
+        try await repo.repository.fetch(.remote("origin", prune: false))
         XCTAssertEqual(try remoteBranches(clone), ["origin/gone", "origin/main"])
-        try await repo.fetch(.remote("origin", prune: true))
+        try await repo.repository.fetch(.remote("origin", prune: true))
         XCTAssertEqual(try remoteBranches(clone), ["origin/main"])
     }
 
@@ -37,13 +37,13 @@ final class FetchTests: XCTestCase {
         defer { remote.remove(); clone.remove() }
         try clone.git("remote", "add", "second", remote.path + "/bare.git")
         try remote.git("--git-dir", remote.path + "/bare.git", "tag", "v1", "main")
-        let repo = clone.repository
+        let repo = clone.worktree
 
-        let remotes = try await repo.remotes()
+        let remotes = try await repo.repository.remotes()
         XCTAssertEqual(remotes, ["origin", "second"])
-        try await repo.fetch(.remote("origin", prune: false))
+        try await repo.repository.fetch(.remote("origin", prune: false))
         XCTAssertFalse(try remoteBranches(clone).contains { $0.hasPrefix("second/") })
-        try await repo.fetch(.allRemotes)
+        try await repo.repository.fetch(.allRemotes)
         XCTAssertTrue(try remoteBranches(clone).contains("second/main"))
         XCTAssertEqual(try clone.git("tag"), "v1", "a tag on a fetched commit comes along by default")
 
@@ -52,9 +52,9 @@ final class FetchTests: XCTestCase {
         let tree = try remote.git(bare + ["rev-parse", "main^{tree}"])
         let orphan = try remote.git(bare + ["commit-tree", tree, "-p", "main", "-m", "tagged only"])
         try remote.git(bare + ["tag", "v2", orphan])
-        try await repo.fetch(.allRemotes)
+        try await repo.repository.fetch(.allRemotes)
         XCTAssertEqual(try clone.git("tag"), "v1")
-        try await repo.fetch(.tags)
+        try await repo.repository.fetch(.tags)
         XCTAssertEqual(try clone.git("tag"), "v1\nv2")
     }
 }
@@ -70,13 +70,14 @@ final class FetchQueueTests: XCTestCase {
         try local.commit("local")
         try local.git("remote", "add", "origin", origin.path)
         try local.git("config", "remote.origin.uploadpack", "sleep 3; git-upload-pack")
-        let repository = local.repository
+        let worktree = local.worktree
+        let repository = worktree.repository
 
         let fetch = Task { try await repository.fetch(.remote("origin", prune: false)) }
         try await Task.sleep(for: .milliseconds(200))
         try local.write("new.txt", "new\n")
         let started = Date()
-        try await repository.stage(["new.txt"])
+        try await worktree.stage(["new.txt"])
         XCTAssertLessThan(Date().timeIntervalSince(started), 2)
         try await fetch.value
     }

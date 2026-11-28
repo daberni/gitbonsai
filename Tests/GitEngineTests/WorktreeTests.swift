@@ -14,7 +14,7 @@ final class WorktreeTests: XCTestCase {
         try fixture.git("worktree", "add", "-q", "--detach", detachedPath, first)
         try fixture.git("worktree", "lock", "--reason", "keep me", detachedPath)
 
-        let worktrees = try await fixture.repository.worktrees()
+        let worktrees = try await fixture.worktree.repository.worktrees()
 
         XCTAssertEqual(worktrees.count, 3)
         let main = worktrees[0]
@@ -45,7 +45,7 @@ final class WorktreeTests: XCTestCase {
         try fixture.git("worktree", "add", "-q", "--detach", gone)
         try FileManager.default.removeItem(atPath: gone)
 
-        let worktrees = try await fixture.repository.worktrees()
+        let worktrees = try await fixture.worktree.repository.worktrees()
 
         XCTAssertTrue(try XCTUnwrap(worktrees.last).isPrunable)
     }

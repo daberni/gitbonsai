@@ -24,7 +24,7 @@ final class RebaseTests: XCTestCase {
     func testOntoMovesExactlyTheCommitsAfterTheOldBase() async throws {
         let (fixture, _, main, parent) = try stackedFixture(clash: false)
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let moving = try await repo.commitCount(from: parent.revision, to: "stacked")
         XCTAssertEqual(moving, 2)
@@ -40,7 +40,7 @@ final class RebaseTests: XCTestCase {
     func testConflictStaysInProgressWithItsStepAndContinueFinishesAfterResolving() async throws {
         let (fixture, _, main, parent) = try stackedFixture(clash: true)
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         do {
             try await repo.rebase(onto: main, from: parent, branch: .localBranch("stacked"))
@@ -67,7 +67,7 @@ final class RebaseTests: XCTestCase {
     func testAbortRestoresTheBranchAndSkipDropsTheStoppedCommit() async throws {
         let (fixture, _, main, parent) = try stackedFixture(clash: true)
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let before = try fixture.objectID("stacked")
 
         try? await repo.rebase(onto: main, from: parent, branch: .localBranch("stacked"))
@@ -91,7 +91,7 @@ final class RebaseTests: XCTestCase {
         let picked = try fixture.commit("other", contents: "other\n")
         try fixture.git("switch", "-q", "main")
         try fixture.commit("main", contents: "main\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let commits = try await repo.collectLog()
 
         try? await repo.cherryPick(try XCTUnwrap(commits.first { $0.id == picked }))
@@ -116,7 +116,7 @@ final class RebaseTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: linked) }
         try fixture.git("switch", "-q", "main")
         try fixture.git("worktree", "add", "-q", linked, "stacked")
-        let repo = Repository(path: linked)
+        let repo = Worktree(opening: linked)
 
         _ = try? await repo.runner.runWrite(["-c", "rebase.updateRefs=false", "rebase", "--apply", "--onto", main.rawValue, parent.rawValue, "stacked"])
         let progress = await repo.operationInProgress()
@@ -124,7 +124,7 @@ final class RebaseTests: XCTestCase {
         XCTAssertEqual(progress?.step, 2)
         XCTAssertEqual(progress?.total, 2)
         XCTAssertEqual(progress?.branch, .localBranch("stacked"))
-        let mainWorktree = await fixture.repository.operationInProgress()
+        let mainWorktree = await fixture.worktree.operationInProgress()
         XCTAssertNil(mainWorktree, "the rebase belongs to the linked worktree only")
     }
 
@@ -133,7 +133,7 @@ final class RebaseTests: XCTestCase {
         defer { fixture.remove() }
         let head = try fixture.commit("one")
         try fixture.git("tag", "-a", "v1", "-m", "v1")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let byTag = await repo.resolveCommit("v1")
         let byPrefix = await repo.resolveCommit(Revision(head.short))
@@ -166,7 +166,7 @@ final class RebaseTests: XCTestCase {
     func testOntoCountsAlreadyAppliedCommitsAndContinueSkipsAStepResolvedToHead() async throws {
         let (fixture, base) = try partlyAppliedFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         do {
             try await repo.rebase(onto: "main", from: base, branch: .localBranch("feature"))
@@ -191,7 +191,7 @@ final class RebaseTests: XCTestCase {
         let (fixture, _) = try partlyAppliedFixture()
         defer { fixture.remove() }
         try fixture.git("switch", "-q", "main")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let commits = try await repo.collectLog()
         let head = try fixture.objectID("HEAD")
 
@@ -206,7 +206,7 @@ final class RebaseTests: XCTestCase {
         XCTAssertEqual(try fixture.objectID("HEAD"), head)
 
         let version = await repo.gitVersion()
-        guard let version, version >= Repository.cherryPickEmptyDrop else { return }
+        guard let version, version >= Worktree.cherryPickEmptyDrop else { return }
         try await repo.cherryPick(try XCTUnwrap(commits.first { $0.subject == "Add x" && $0.parents.first != head }))
         XCTAssertEqual(try fixture.objectID("HEAD"), head, "x is already on main and is dropped instead of stopping")
         let none = await repo.operationInProgress()
@@ -219,7 +219,7 @@ final class RebaseTests: XCTestCase {
         let base = try fixture.commit("base")
         try fixture.commit("one", file: "one.txt")
         try fixture.commit("two", file: "two.txt")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         var plan = RebasePlan(base: base, commits: try await repo.rebaseCommits(after: base))
         plan.steps[0].action = .edit
         _ = try await repo.startInteractiveRebase(plan)

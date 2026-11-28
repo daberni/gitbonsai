@@ -38,7 +38,7 @@ public struct UndoPoint: Sendable, Equatable {
 
 }
 
-extension Repository {
+extension Worktree {
     /// Records HEAD and `refs` (full names) before a local operation; `finishUndoPoint` records them after it.
     public func undoPoint(watching refs: [RefName], headRestore: UndoPoint.HeadRestore = .keep) async -> UndoPoint {
         UndoPoint(watched: refs, before: await undoState(refs), after: nil, headRestore: headRestore)

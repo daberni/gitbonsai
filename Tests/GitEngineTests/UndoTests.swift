@@ -20,26 +20,26 @@ final class UndoTests: XCTestCase {
     private func sha(_ revision: String) -> ObjectID? { (try? fixture.git("rev-parse", "--verify", "-q", revision)).map { ObjectID($0) } }
 
     func testUndoMixedResetRestoresBranchAndIndex() async throws {
-        let repository = fixture.repository
-        let point = await repository.undoPoint(watching: [], headRestore: .mixed)
-        try await repository.resetCurrentBranch(to: first, mode: .mixed)
-        let finished = await repository.finishUndoPoint(point)
+        let worktree = fixture.worktree
+        let point = await worktree.undoPoint(watching: [], headRestore: .mixed)
+        try await worktree.resetCurrentBranch(to: first, mode: .mixed)
+        let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await repository.undo(done)
+        try await worktree.undo(done)
 
         XCTAssertEqual(sha("HEAD"), second)
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "")
     }
 
     func testUndoSoftResetKeepsNothingStaged() async throws {
-        let repository = fixture.repository
-        let point = await repository.undoPoint(watching: [], headRestore: .soft)
-        try await repository.resetCurrentBranch(to: first, mode: .soft)
-        let finished = await repository.finishUndoPoint(point)
+        let worktree = fixture.worktree
+        let point = await worktree.undoPoint(watching: [], headRestore: .soft)
+        try await worktree.resetCurrentBranch(to: first, mode: .soft)
+        let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await repository.undo(done)
+        try await worktree.undo(done)
 
         XCTAssertEqual(sha("HEAD"), second)
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "")
@@ -47,13 +47,13 @@ final class UndoTests: XCTestCase {
 
     func testUndoBranchDeletionRecreatesIt() async throws {
         try fixture.git("branch", "done", first)
-        let repository = fixture.repository
-        let point = await repository.undoPoint(watching: ["refs/heads/done"])
-        try await repository.deleteBranch(.localBranch("done"), force: true)
-        let finished = await repository.finishUndoPoint(point)
+        let worktree = fixture.worktree
+        let point = await worktree.undoPoint(watching: ["refs/heads/done"])
+        try await worktree.repository.deleteBranch(.localBranch("done"), force: true)
+        let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await repository.undo(done)
+        try await worktree.undo(done)
 
         XCTAssertEqual(sha("refs/heads/done"), first)
     }
@@ -61,34 +61,34 @@ final class UndoTests: XCTestCase {
     func testUndoCheckoutSwitchesBackAndKeepsChanges() async throws {
         try fixture.git("branch", "other", first)
         try fixture.write("notes.txt", "local\n")
-        let repository = fixture.repository
-        let point = await repository.undoPoint(watching: [])
+        let worktree = fixture.worktree
+        let point = await worktree.undoPoint(watching: [])
         try fixture.git("switch", "-q", "other")
-        let finished = await repository.finishUndoPoint(point)
+        let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await repository.undo(done)
+        try await worktree.undo(done)
 
         XCTAssertEqual(try fixture.git("symbolic-ref", "--short", "HEAD"), "main")
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "?? notes.txt")
     }
 
     func testNoUndoOnceTheBranchMovedOn() async throws {
-        let repository = fixture.repository
-        let point = await repository.undoPoint(watching: [])
-        try await repository.resetCurrentBranch(to: first, mode: .mixed)
-        let finished = await repository.finishUndoPoint(point)
+        let worktree = fixture.worktree
+        let point = await worktree.undoPoint(watching: [])
+        try await worktree.resetCurrentBranch(to: first, mode: .mixed)
+        let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
         try fixture.commit("three")
 
-        let possible = await repository.canUndo(done)
+        let possible = await worktree.canUndo(done)
         XCTAssertFalse(possible)
     }
 
     func testNothingToUndoWhenNothingMoved() async throws {
-        let repository = fixture.repository
-        let point = await repository.undoPoint(watching: ["refs/heads/main"])
-        let done = await repository.finishUndoPoint(point)
+        let worktree = fixture.worktree
+        let point = await worktree.undoPoint(watching: ["refs/heads/main"])
+        let done = await worktree.finishUndoPoint(point)
         XCTAssertNil(done)
     }
 }
@@ -97,13 +97,13 @@ extension UndoTests {
     func testUndoCheckoutOfRemoteBranchRemovesTheNewBranch() async throws {
         try fixture.git("remote", "add", "origin", fixture.path)
         try fixture.git("update-ref", "refs/remotes/origin/topic", first)
-        let repository = fixture.repository
-        let point = await repository.undoPoint(watching: ["refs/heads/topic"])
-        try await repository.checkout(.remoteBranch(remote: "origin", branch: .localBranch("topic")), stashMessage: "test")
-        let finished = await repository.finishUndoPoint(point)
+        let worktree = fixture.worktree
+        let point = await worktree.undoPoint(watching: ["refs/heads/topic"])
+        try await worktree.checkout(.remoteBranch(remote: "origin", branch: .localBranch("topic")), stashMessage: "test")
+        let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await repository.undo(done)
+        try await worktree.undo(done)
 
         XCTAssertEqual(try fixture.git("symbolic-ref", "--short", "HEAD"), "main")
         XCTAssertNil(sha("refs/heads/topic"))
@@ -114,11 +114,11 @@ extension UndoTests {
         try fixture.git("remote", "add", "origin", fixture.path)
         try fixture.git("update-ref", "refs/remotes/origin/topic", first)
         try fixture.git("branch", "other", second)
-        let repository = fixture.repository
-        let point = await repository.undoPoint(watching: ["refs/heads/topic", "refs/heads/other"])
-        try await repository.checkout(.remoteBranch(remote: "origin", branch: .localBranch("topic")), stashMessage: "test")
+        let worktree = fixture.worktree
+        let point = await worktree.undoPoint(watching: ["refs/heads/topic", "refs/heads/other"])
+        try await worktree.checkout(.remoteBranch(remote: "origin", branch: .localBranch("topic")), stashMessage: "test")
         try fixture.git("branch", "-f", "other", first)
-        let finished = await repository.finishUndoPoint(point)
+        let finished = await worktree.finishUndoPoint(point)
         return try XCTUnwrap(finished)
     }
 
@@ -128,7 +128,7 @@ extension UndoTests {
         try "".write(to: fixture.url.appendingPathComponent(".git/refs/heads/other.lock"), atomically: true, encoding: .utf8)
 
         do {
-            try await fixture.repository.undo(done)
+            try await fixture.worktree.undo(done)
             XCTFail("the locked ref cannot move")
         } catch is GitError {}
 
@@ -142,7 +142,7 @@ extension UndoTests {
         try "".write(to: fixture.url.appendingPathComponent(".git/refs/heads/topic.lock"), atomically: true, encoding: .utf8)
 
         do {
-            try await fixture.repository.undo(done)
+            try await fixture.worktree.undo(done)
             XCTFail("the locked branch cannot be deleted")
         } catch is GitError {}
 
@@ -155,13 +155,13 @@ extension UndoTests {
     func testUndoTagDeletionRestoresTheAnnotatedTagObject() async throws {
         try fixture.git("tag", "-a", "v1", "-m", "Release one", first)
         let tagObject = sha("refs/tags/v1")
-        let repository = fixture.repository
-        let point = await repository.undoPoint(watching: ["refs/tags/v1"])
-        try await repository.deleteTag(.tag("v1"))
-        let finished = await repository.finishUndoPoint(point)
+        let worktree = fixture.worktree
+        let point = await worktree.undoPoint(watching: ["refs/tags/v1"])
+        try await worktree.repository.deleteTag(.tag("v1"))
+        let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await repository.undo(done)
+        try await worktree.undo(done)
 
         XCTAssertEqual(sha("refs/tags/v1"), tagObject)
         XCTAssertEqual(try fixture.git("cat-file", "-t", "v1"), "tag")

@@ -1,10 +1,10 @@
 import AppKit
 import GitEngine
 
-/// What one action runs in: the repository its write goes to, an undo point around it, and the refresh afterwards. `GraphViewModel` provides it for its tab.
+/// What one action runs in: the worktree its write goes to, an undo point around it, and the refresh afterwards. `GraphViewModel` provides it for its tab.
 @MainActor
 protocol ActionContext: AnyObject, Sendable {
-    var repository: Repository { get }
+    var worktree: Worktree { get }
     func withUndoPoint<T>(scope: UndoScope?, operation: String, _ body: () async throws -> T) async throws -> T
     func refresh(note: String?, focus: GraphViewModel.Focus) async
 }
@@ -18,7 +18,7 @@ struct ActionRunner {
     /// The tab is refreshed after a failure too: a conflicting apply or pop has changed the working tree.
     /// When local changes stopped the command before it changed anything, the failure offers to stash them, run it again and bring them back.
     /// `focus` is the history's selection after a successful run. `undo` names what a local operation may move, so the status line can offer to undo it.
-    func run(failure: LocalizedStringResource, conflict: ConflictStop? = nil, note: String, focus: GraphViewModel.Focus = .keepSelection, undo: UndoScope? = nil, then: (() -> Void)? = nil, _ operation: @escaping @Sendable (Repository) async throws -> Void) {
+    func run(failure: LocalizedStringResource, conflict: ConflictStop? = nil, note: String, focus: GraphViewModel.Focus = .keepSelection, undo: UndoScope? = nil, then: (() -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
         Task {
             await perform(failure: failure, conflict: conflict, note: note, focus: focus, undo: undo, then: then, operation)
             then?()
@@ -28,10 +28,10 @@ struct ActionRunner {
     /// `run` for a caller that waits for the outcome: returns the error so it can offer a way out, such as force; `report` false leaves telling the user to that caller.
     /// `then` runs after a retry with the changes stashed, which ends after this call.
     @discardableResult
-    func perform(failure: LocalizedStringResource, conflict: ConflictStop? = nil, note: String, focus: GraphViewModel.Focus = .keepSelection, report: Bool = true, undo: UndoScope? = nil, then: (() -> Void)? = nil, _ operation: @escaping @Sendable (Repository) async throws -> Void) async -> GitError? {
-        let repository = context.repository
+    func perform(failure: LocalizedStringResource, conflict: ConflictStop? = nil, note: String, focus: GraphViewModel.Focus = .keepSelection, report: Bool = true, undo: UndoScope? = nil, then: (() -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> Void) async -> GitError? {
+        let worktree = context.worktree
         do {
-            try await context.withUndoPoint(scope: undo, operation: note) { try await operation(repository) }
+            try await context.withUndoPoint(scope: undo, operation: note) { try await operation(worktree) }
             await context.refresh(note: note, focus: focus)
             return nil
         } catch {
@@ -39,21 +39,21 @@ struct ActionRunner {
             let gitError = error as? GitError
             if report {
                 let retry = GitFailureText.isBlockedByLocalChanges(error) ? [stashAndRetry(failure: failure, conflict: conflict, note: note, undo: undo, then: then, operation)] : []
-                await prompter.reportUnlessStopped(error, title: failure, stop: conflict, actions: retry, in: repository)
+                await prompter.reportUnlessStopped(error, title: failure, stop: conflict, actions: retry, in: worktree)
             }
             return gitError ?? GitError(arguments: [], exitCode: -1, stderr: error.localizedDescription)
         }
     }
 
     /// Runs the operation again with the local changes set aside. If they conflict on the way back, the working directory shows the conflicts and the stash stays; if the operation stops on conflicts itself, they wait in the stash.
-    func stashAndRetry(failure: LocalizedStringResource, conflict: ConflictStop?, note: String, undo: UndoScope?, then: (() -> Void)?, _ operation: @escaping @Sendable (Repository) async throws -> Void) -> FailureAction {
+    func stashAndRetry(failure: LocalizedStringResource, conflict: ConflictStop?, note: String, undo: UndoScope?, then: (() -> Void)?, _ operation: @escaping @Sendable (Worktree) async throws -> Void) -> FailureAction {
         let message = String(localized: "stash.message.before", defaultValue: "GitBonsai: before \(note)", bundle: .module, comment: "Message of the stash that carries local changes past a command; the argument is the git command.")
         let prompter = prompter
         let carried = String(localized: "stash.message.carriedAlong", defaultValue: "\(note) · local changes carried along in a stash", bundle: .module, comment: "Status line after a command ran with the local changes stashed around it; the argument is the git command.")
         return FailureAction(title: LocalizedStringResource("failure.action.stashAndRetry", defaultValue: "Stash changes and try again", bundle: .module)) {
-            run(failure: failure, conflict: conflict, note: carried, undo: undo, then: then) { repository in
-                let conflicted = try await repository.withLocalChangesStashed(message: message) { try await operation(repository) }
-                if conflicted { await prompter.reportConflictingReturn(of: message, in: repository) }
+            run(failure: failure, conflict: conflict, note: carried, undo: undo, then: then) { worktree in
+                let conflicted = try await worktree.withLocalChangesStashed(message: message) { try await operation(worktree) }
+                if conflicted { await prompter.reportConflictingReturn(of: message, in: worktree) }
             }
         }
     }
@@ -61,7 +61,7 @@ struct ActionRunner {
     /// Runs a write that git may refuse for a reason the user can override, such as an unmerged branch or a worktree with changes: on that refusal it asks with `question`, then runs the forced variant.
     /// Any other failure is reported. True when the write went through.
     @discardableResult
-    func performOrForce(failure: LocalizedStringResource, note: String, forcedNote: String, undo: UndoScope? = nil, refusedBecause refusal: GitError.Kind, question: ForceQuestion, _ operation: @escaping @Sendable (Repository, _ force: Bool) async throws -> Void) async -> Bool {
+    func performOrForce(failure: LocalizedStringResource, note: String, forcedNote: String, undo: UndoScope? = nil, refusedBecause refusal: GitError.Kind, question: ForceQuestion, _ operation: @escaping @Sendable (Worktree, _ force: Bool) async throws -> Void) async -> Bool {
         guard let error = await perform(failure: failure, note: note, report: false, undo: undo, { try await operation($0, false) }) else { return true }
         guard error.kind == refusal else {
             prompter.report(error, title: failure)

@@ -2,8 +2,8 @@ import XCTest
 @testable import GitEngine
 
 final class StashTests: XCTestCase {
-    private func newest(_ repo: Repository) async throws -> Stash {
-        let stashes = try await repo.stashes()
+    private func newest(_ repo: Worktree) async throws -> Stash {
+        let stashes = try await repo.repository.stashes()
         return try XCTUnwrap(stashes.first)
     }
 
@@ -25,7 +25,7 @@ final class StashTests: XCTestCase {
         try fixture.write("file.txt", "staged then edited\n")
         try fixture.write("other.txt", "edited\n")
         try fixture.write("new.txt", "untracked\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         try await repo.stash(message: "mixed", scope: .includingUntracked)
         let stash = try await newest(repo)
         var options = LogOptions()
@@ -34,7 +34,7 @@ final class StashTests: XCTestCase {
         for try await commit in repo.log(options) { commits.append(commit) }
         let commit = try XCTUnwrap(commits.first { $0.id == stash.commitID })
 
-        let changes = try await repo.stashChanges(of: commit)
+        let changes = try await repo.repository.stashChanges(of: commit)
         XCTAssertEqual(changes.staged.map(\.path), ["file.txt"])
         XCTAssertEqual(Set(changes.unstaged.map(\.path)), ["file.txt", "other.txt"])
         XCTAssertEqual(changes.untracked.map(\.path), ["new.txt"])
@@ -51,11 +51,11 @@ final class StashTests: XCTestCase {
         try fixture.commit("base", contents: "base\n")
         try fixture.write("file.txt", "changed\n")
         try fixture.write("new.txt", "untracked\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.stash(message: "half done", scope: .includingUntracked)
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "", "tracked and untracked changes are both stashed")
-        let stashes = try await repo.stashes()
+        let stashes = try await repo.repository.stashes()
         XCTAssertEqual(stashes.count, 1)
         XCTAssertEqual(stashes[0].selector, "stash@{0}")
         XCTAssertEqual(stashes[0].message, "On main: half done")
@@ -65,7 +65,7 @@ final class StashTests: XCTestCase {
         try await repo.popStash(stashes[0])
         XCTAssertEqual(try read(fixture, "file.txt"), "changed\n")
         XCTAssertEqual(try read(fixture, "new.txt"), "untracked\n")
-        let afterPop = try await repo.stashes()
+        let afterPop = try await repo.repository.stashes()
         XCTAssertTrue(afterPop.isEmpty)
     }
 
@@ -75,7 +75,7 @@ final class StashTests: XCTestCase {
         try fixture.commit("base", contents: "base\n")
         try fixture.write("file.txt", "changed\n")
         try fixture.write("new.txt", "untracked\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.stash(message: nil, scope: .tracked)
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "?? new.txt")
@@ -90,7 +90,7 @@ final class StashTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.commit("Add the parser", contents: "base\n")
         try fixture.write("file.txt", "changed\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let parts = await repo.defaultStashMessageParts()
         XCTAssertEqual(parts.branch, .localBranch("main"))
@@ -109,7 +109,7 @@ final class StashTests: XCTestCase {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
         try fixture.commit("base", contents: "base\n")
-        let created = try await fixture.repository.stash(message: "nothing", scope: .includingUntracked)
+        let created = try await fixture.worktree.stash(message: "nothing", scope: .includingUntracked)
         XCTAssertNil(created)
     }
 
@@ -120,7 +120,7 @@ final class StashTests: XCTestCase {
         try fixture.write("staged.txt", "staged\n")
         try fixture.git("add", "staged.txt")
         try fixture.write("file.txt", "unstaged\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let created = try await repo.stash(message: "only staged", scope: .staged)
         XCTAssertEqual(try fixture.git("status", "--porcelain"), " M file.txt")
@@ -141,7 +141,7 @@ final class StashTests: XCTestCase {
         try fixture.write("staged.txt", "staged\n")
         try fixture.git("add", "staged.txt")
         try fixture.write("new.txt", "untracked\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let stashed = try await repo.stash(message: "undo me", scope: .includingUntracked)
         let created = try XCTUnwrap(stashed)
@@ -155,7 +155,7 @@ final class StashTests: XCTestCase {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
         try fixture.commit("base", contents: "base\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try fixture.write("file.txt", "changed\n")
         let first = try await repo.stash(message: "first", scope: .includingUntracked)
@@ -187,7 +187,7 @@ final class StashTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         try fixture.write("file.txt", "a\nb\nC\n")
         try fixture.write("new.txt", "untracked\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         do {
             _ = try await repo.runner.runWrite(["cherry-pick", pick.rawValue])
@@ -212,7 +212,7 @@ final class StashTests: XCTestCase {
         let pick = try fixture.commit("theirs", contents: "theirs\n")
         try fixture.git("switch", "-q", "main")
         try fixture.write("file.txt", "mine\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let conflicted = try await repo.withLocalChangesStashed(message: "vor Cherry-pick") { _ = try await repo.runner.runWrite(["cherry-pick", pick.rawValue]) }
 
@@ -226,7 +226,7 @@ final class StashTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.commit("base", contents: "a\n")
         try fixture.write("file.txt", "mine\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         do {
             _ = try await repo.withLocalChangesStashed(message: "vor nichts") { _ = try await repo.runner.runWrite(["cherry-pick", "no-such-commit"]) }
@@ -242,7 +242,7 @@ final class StashTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.commit("base", contents: "a\n")
         try fixture.write("untracked.txt", "mine\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         do {
             _ = try await repo.withLocalChangesStashed(message: "vor nichts") {
@@ -257,7 +257,7 @@ final class StashTests: XCTestCase {
         XCTAssertTrue(try fixture.git("stash", "list").hasSuffix("vor nichts"))
     }
 
-    private func assertUndo(_ created: NewStash, in repo: Repository, fails expected: StashUndoError, line: UInt = #line) async {
+    private func assertUndo(_ created: NewStash, in repo: Worktree, fails expected: StashUndoError, line: UInt = #line) async {
         do {
             try await repo.undoStash(created)
             XCTFail("undo should be refused", line: line)
@@ -272,8 +272,8 @@ final class StashTests: XCTestCase {
         let base = try fixture.commit("base")
         try fixture.git("switch", "-q", "--detach", base)
         try fixture.write("file.txt", "changed\n")
-        try await fixture.repository.stash(message: "detached", scope: .includingUntracked)
-        let stash = try await newest(fixture.repository)
+        try await fixture.worktree.stash(message: "detached", scope: .includingUntracked)
+        let stash = try await newest(fixture.worktree)
         XCTAssertNil(stash.branch)
         XCTAssertEqual(stash.text, "detached")
     }
@@ -283,7 +283,7 @@ final class StashTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.commit("base", contents: "base\n")
         try fixture.write("file.txt", "stashed\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         try await repo.stash(message: "mine", scope: .includingUntracked)
         try fixture.commit("theirs", contents: "committed\n")
         let stash = try await newest(repo)
@@ -295,7 +295,7 @@ final class StashTests: XCTestCase {
             XCTAssertTrue(error.stoppedOnConflict, error.stderr)
             XCTAssertTrue(error.stderr.contains("file.txt"), error.stderr)
         }
-        let kept = try await repo.stashes()
+        let kept = try await repo.repository.stashes()
         XCTAssertEqual(kept.map(\.commitID), [stash.commitID], "git keeps a stash whose pop conflicted")
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "UU file.txt", "the conflict stays in the working tree")
     }
@@ -304,7 +304,7 @@ final class StashTests: XCTestCase {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
         try fixture.commit("base", contents: "base\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         try fixture.write("file.txt", "first\n")
         try await repo.stash(message: "first", scope: .includingUntracked)
         let first = try await newest(repo)
@@ -316,15 +316,15 @@ final class StashTests: XCTestCase {
         XCTAssertEqual(try read(fixture, "file.txt"), "first\n")
         try fixture.git("checkout", "--", "file.txt")
 
-        try await repo.dropStash(first)
-        let remaining = try await repo.stashes()
+        try await repo.repository.dropStash(first)
+        let remaining = try await repo.repository.stashes()
         XCTAssertEqual(remaining.map(\.text), ["second"])
 
         do {
-            try await repo.dropStash(first)
+            try await repo.repository.dropStash(first)
             XCTFail("a stash that is gone must not drop whatever took its number")
         } catch is GitError {}
-        let unchanged = try await repo.stashes()
+        let unchanged = try await repo.repository.stashes()
         XCTAssertEqual(unchanged.map(\.text), ["second"])
     }
 
@@ -334,7 +334,7 @@ final class StashTests: XCTestCase {
         let base = try fixture.commit("base", contents: "base\n")
         try fixture.write("file.txt", "stashed\n")
         try fixture.write("new.txt", "untracked\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         try await repo.stash(message: "idea", scope: .includingUntracked)
         try fixture.commit("moved on", contents: "later\n")
         let stash = try await newest(repo)
@@ -344,7 +344,7 @@ final class StashTests: XCTestCase {
         XCTAssertEqual(try fixture.objectID("HEAD"), base)
         XCTAssertEqual(try read(fixture, "file.txt"), "stashed\n")
         XCTAssertTrue(exists(fixture, "new.txt"))
-        let remaining = try await repo.stashes()
+        let remaining = try await repo.repository.stashes()
         XCTAssertTrue(remaining.isEmpty)
     }
 

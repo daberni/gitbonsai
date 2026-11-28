@@ -64,11 +64,11 @@ final class StagingUseCase {
         let tracked = files.filter { $0.source == .unstaged }.map(\.path)
         let untracked = files.filter { $0.source == .untracked }.map(\.path)
         guard !tracked.isEmpty || !untracked.isEmpty else { return }
-        let root = URL(fileURLWithPath: viewModel.repository.path)
+        let root = URL(fileURLWithPath: viewModel.worktree.path)
         let trash = untracked.map { root.appendingPathComponent($0) }
         let perform: () -> Void = { [weak self] in
-            self?.run(failure: Self.discardFailure) { repository in
-                try await repository.discardUnstagedChanges(tracked)
+            self?.run(failure: Self.discardFailure) { worktree in
+                try await worktree.discardUnstagedChanges(tracked)
                 try trash.forEach { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
             }
         }
@@ -107,11 +107,11 @@ final class StagingUseCase {
 
     // MARK: Running
 
-    private func run(failure: LocalizedStringResource = LocalizedStringResource("failure.files.indexNotChanged", defaultValue: "Index not changed", bundle: .module), _ operation: @escaping @Sendable (Repository) async throws -> Void) {
-        let repository = viewModel.repository
+    private func run(failure: LocalizedStringResource = LocalizedStringResource("failure.files.indexNotChanged", defaultValue: "Index not changed", bundle: .module), _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
+        let worktree = viewModel.worktree
         Task { [weak self] in
             do {
-                try await operation(repository)
+                try await operation(worktree)
             } catch {
                 self?.prompter.report(error, title: failure)
             }

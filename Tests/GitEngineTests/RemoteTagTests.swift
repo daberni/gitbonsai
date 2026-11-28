@@ -116,7 +116,7 @@ final class RemoteTagTests: XCTestCase {
         try setup.local.git("tag", "v1", setup.base)
 
         do {
-            try await setup.local.repository.fetchTag(.tag("v1"), from: "origin")
+            try await setup.local.worktree.repository.fetchTag(.tag("v1"), from: "origin")
             XCTFail("fetching over a differing tag must fail")
         } catch is GitError {}
         XCTAssertEqual(try setup.local.objectID("v1"), setup.base)
@@ -130,7 +130,7 @@ final class RemoteTagTests: XCTestCase {
         try fixture.git("remote", "add", "gone", fixture.path + "/does-not-exist.git")
 
         do {
-            _ = try await fixture.repository.remoteTags(on: "gone")
+            _ = try await fixture.worktree.repository.remoteTags(on: "gone")
             XCTFail("an unreachable remote must not produce states")
         } catch let error as GitError {
             XCTAssertNotEqual(error.kind, .timedOut)
@@ -145,7 +145,7 @@ final class RemoteTagTests: XCTestCase {
 
         let start = Date()
         do {
-            _ = try await setup.local.repository.remoteTags(on: "origin", timeout: .milliseconds(300))
+            _ = try await setup.local.worktree.repository.remoteTags(on: "origin", timeout: .milliseconds(300))
             XCTFail("a silent remote must time out")
         } catch let error as GitError {
             XCTAssertEqual(error.kind, .timedOut, error.description)

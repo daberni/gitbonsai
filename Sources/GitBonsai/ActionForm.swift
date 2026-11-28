@@ -52,8 +52,8 @@ final class ActionForm: NSObject, NSTextViewDelegate {
     }
 
     /// A `RefPicker` over `catalog`; `values.text[key]` holds the chosen item's revision, empty when nothing is chosen.
-    func addRefPicker(key: String, label: LocalizedStringResource, repository: Repository, catalog: RefCatalog, selection: RefCatalog.Item?) {
-        let picker = RefPicker(repository: repository)
+    func addRefPicker(key: String, label: LocalizedStringResource, worktree: Worktree, catalog: RefCatalog, selection: RefCatalog.Item?) {
+        let picker = RefPicker(worktree: worktree)
         picker.setCatalog(catalog, selection: selection)
         picker.onChange = { [weak self] _ in self?.updateConfirm() }
         picker.button.setAccessibilityIdentifier("actionForm.\(key)")

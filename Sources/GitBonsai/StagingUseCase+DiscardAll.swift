@@ -30,16 +30,16 @@ extension StagingUseCase {
         discard.keyEquivalent = ""
         let cancel = alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
         cancel.keyEquivalent = "\r"
-        let root = URL(fileURLWithPath: viewModel.repository.path)
+        let root = URL(fileURLWithPath: viewModel.worktree.path)
         prompter.confirmDiscard(alert) { [weak self] in
             guard let self else { return }
             let trash = alert.suppressionButton?.state == .on ? untracked.map { root.appendingPathComponent($0) } : []
             let note = scope == .everything ? "git restore --source=HEAD --staged --worktree -- :/" : "git restore --worktree -- …"
-            runner.run(failure: LocalizedStringResource("failure.files.notDiscarded", defaultValue: "Changes not discarded", bundle: .module), note: note, then: { [weak self] in self?.onChange?() }) { repository in
+            runner.run(failure: LocalizedStringResource("failure.files.notDiscarded", defaultValue: "Changes not discarded", bundle: .module), note: note, then: { [weak self] in self?.onChange?() }) { worktree in
                 if scope == .everything, count > 0 {
-                    try await repository.discardAllChanges()
+                    try await worktree.discardAllChanges()
                 } else {
-                    try await repository.discardUnstagedChanges(unstaged)
+                    try await worktree.discardUnstagedChanges(unstaged)
                 }
                 for file in trash { try FileManager.default.trashItem(at: file, resultingItemURL: nil) }
             }

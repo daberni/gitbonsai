@@ -48,7 +48,7 @@ final class LinePatchTests: XCTestCase {
 
     private func diff(_ path: String, _ source: DiffSource, originalPath: String? = nil) async throws -> FileDiff {
         self.source = source
-        return try await XCTUnwrapAsync(await fixture.repository.diff(of: path, originalPath: originalPath, in: source))
+        return try await XCTUnwrapAsync(await fixture.worktree.diff(of: path, originalPath: originalPath, in: source))
     }
 
     func testStagesPartOfOneHunkWithAddedAndRemovedLinesMixed() async throws {
@@ -58,7 +58,7 @@ final class LinePatchTests: XCTestCase {
         let hunk = file.hunks[0]
         let selected = indices(in: hunk, .removed, "line 3").union(indices(in: hunk, .added, "three"))
 
-        try await fixture.repository.apply(lines: [0: selected], of: file, in: source, .stage)
+        try await fixture.worktree.apply(lines: [0: selected], of: file, in: source, .stage)
 
         XCTAssertEqual(try indexContent("f.txt") + "\n", lines(10, changing: [3: "three"]))
         let unstaged = try await diff("f.txt", .unstaged)
@@ -74,7 +74,7 @@ final class LinePatchTests: XCTestCase {
         let first = indices(in: file.hunks[0], .removed, "line 2").union(indices(in: file.hunks[0], .added, "two"))
         let second = indices(in: file.hunks[1], .removed, "line 26").union(indices(in: file.hunks[1], .added, "twenty-six"))
 
-        try await fixture.repository.apply(lines: [0: first, 1: second], of: file, in: source, .stage)
+        try await fixture.worktree.apply(lines: [0: first, 1: second], of: file, in: source, .stage)
 
         XCTAssertEqual(try indexContent("f.txt") + "\n", lines(30, changing: [2: "two", 26: "twenty-six"]))
     }
@@ -84,7 +84,7 @@ final class LinePatchTests: XCTestCase {
         try fixture.write("f.txt", "line 1\nline 2\nnew a\nnew b\nnew c\nline 3\nline 4\nline 5\n")
         let file = try await diff("f.txt", .unstaged)
 
-        try await fixture.repository.apply(lines: [0: indices(in: file.hunks[0], .added, "new b")], of: file, in: source, .stage)
+        try await fixture.worktree.apply(lines: [0: indices(in: file.hunks[0], .added, "new b")], of: file, in: source, .stage)
 
         XCTAssertEqual(try indexContent("f.txt"), "line 1\nline 2\nnew b\nline 3\nline 4\nline 5")
     }
@@ -94,7 +94,7 @@ final class LinePatchTests: XCTestCase {
         try fixture.write("f.txt", "line 1\nline 5\nline 6\n")
         let file = try await diff("f.txt", .unstaged)
 
-        try await fixture.repository.apply(lines: [0: indices(in: file.hunks[0], .removed, "line 3")], of: file, in: source, .stage)
+        try await fixture.worktree.apply(lines: [0: indices(in: file.hunks[0], .removed, "line 3")], of: file, in: source, .stage)
 
         XCTAssertEqual(try indexContent("f.txt"), "line 1\nline 2\nline 4\nline 5\nline 6")
     }
@@ -104,7 +104,7 @@ final class LinePatchTests: XCTestCase {
         try fixture.write("f.txt", lines(6, changing: [3: "three"]))
         let file = try await diff("f.txt", .unstaged)
 
-        try await fixture.repository.apply(lines: [0: indices(in: file.hunks[0], .context, "line 1", "line 2")], of: file, in: source, .stage)
+        try await fixture.worktree.apply(lines: [0: indices(in: file.hunks[0], .context, "line 1", "line 2")], of: file, in: source, .stage)
 
         XCTAssertEqual(try fixture.git("diff", "--cached"), "")
     }
@@ -116,7 +116,7 @@ final class LinePatchTests: XCTestCase {
         let file = try await diff("f.txt", .staged)
         let hunk = file.hunks[0]
 
-        try await fixture.repository.apply(lines: [0: indices(in: hunk, .removed, "line 4").union(indices(in: hunk, .added, "four"))], of: file, in: source, .unstage)
+        try await fixture.worktree.apply(lines: [0: indices(in: hunk, .removed, "line 4").union(indices(in: hunk, .added, "four"))], of: file, in: source, .unstage)
 
         XCTAssertEqual(try indexContent("f.txt") + "\n", lines(10, changing: [3: "three"]))
         XCTAssertEqual(try workingContent("f.txt"), lines(10, changing: [3: "three", 4: "four"]))
@@ -129,7 +129,7 @@ final class LinePatchTests: XCTestCase {
         let file = try await diff("f.txt", .staged)
         let hunk = file.hunks[0]
 
-        try await fixture.repository.apply(lines: [0: indices(in: hunk, .added, "new a").union(indices(in: hunk, .removed, "line 3"))], of: file, in: source, .unstage)
+        try await fixture.worktree.apply(lines: [0: indices(in: hunk, .added, "new a").union(indices(in: hunk, .removed, "line 3"))], of: file, in: source, .unstage)
 
         XCTAssertEqual(try indexContent("f.txt"), "line 1\nline 3\nnew b\nline 4\nline 5\nline 6")
     }
@@ -140,7 +140,7 @@ final class LinePatchTests: XCTestCase {
         let file = try await diff("f.txt", .unstaged)
         let hunk = file.hunks[0]
 
-        try await fixture.repository.apply(lines: [0: indices(in: hunk, .removed, "line 3").union(indices(in: hunk, .added, "three"))], of: file, in: source, .discard)
+        try await fixture.worktree.apply(lines: [0: indices(in: hunk, .removed, "line 3").union(indices(in: hunk, .added, "three"))], of: file, in: source, .discard)
 
         XCTAssertEqual(try workingContent("f.txt"), lines(10, changing: [4: "four"]))
         XCTAssertEqual(try fixture.git("diff", "--cached"), "")
@@ -151,7 +151,7 @@ final class LinePatchTests: XCTestCase {
         try fixture.write("f.txt", "a\nb\nc")
         let file = try await diff("f.txt", .unstaged)
 
-        try await fixture.repository.apply(lines: [0: indices(in: file.hunks[0], .added, "c")], of: file, in: source, .stage)
+        try await fixture.worktree.apply(lines: [0: indices(in: file.hunks[0], .added, "c")], of: file, in: source, .stage)
 
         XCTAssertEqual(try indexBytes("f.txt"), Data("a\nb\nc".utf8))
     }
@@ -162,7 +162,7 @@ final class LinePatchTests: XCTestCase {
         let file = try await diff("f.txt", .unstaged)
         let hunk = file.hunks[0]
 
-        try await fixture.repository.apply(lines: [0: indices(in: hunk, .removed, "d").union(indices(in: hunk, .added, "D"))], of: file, in: source, .stage)
+        try await fixture.worktree.apply(lines: [0: indices(in: hunk, .removed, "d").union(indices(in: hunk, .added, "D"))], of: file, in: source, .stage)
 
         XCTAssertEqual(try indexBytes("f.txt"), Data("a\nb\nc\nD".utf8))
     }
@@ -182,7 +182,7 @@ final class LinePatchTests: XCTestCase {
         let lastAdded = changedLines.filter { hunk.lines[$0].kind == .added }.last!
         let selected = indices(in: hunk, .removed, "one").union(indices(in: hunk, .added, "ONE")).union([lastRemoved, lastAdded])
 
-        try await fixture.repository.apply(lines: [0: selected], of: file, in: source, .stage)
+        try await fixture.worktree.apply(lines: [0: selected], of: file, in: source, .stage)
 
         XCTAssertEqual(try indexBytes("f.txt"), Data("ONE\r\ntwo\r\nthree\r\n".utf8) + Data([0x43, 0x41, 0x46, 0xC9, 0x0A]))
     }
@@ -192,7 +192,7 @@ final class LinePatchTests: XCTestCase {
         try fixture.write("new.txt", "a\nb\nc\n")
         let file = try await diff("new.txt", .untracked)
 
-        try await fixture.repository.apply(lines: [0: indices(in: file.hunks[0], .added, "a", "c")], of: file, in: source, .stage)
+        try await fixture.worktree.apply(lines: [0: indices(in: file.hunks[0], .added, "a", "c")], of: file, in: source, .stage)
 
         XCTAssertEqual(try indexContent("new.txt"), "a\nc")
         XCTAssertEqual(try workingContent("new.txt"), "a\nb\nc\n")
@@ -203,7 +203,7 @@ final class LinePatchTests: XCTestCase {
         try fixture.write("new.txt", "a\nb\nc\n")
         let file = try await diff("new.txt", .untracked)
 
-        try await fixture.repository.apply(lines: [0: indices(in: file.hunks[0], .added, "b")], of: file, in: source, .discard)
+        try await fixture.worktree.apply(lines: [0: indices(in: file.hunks[0], .added, "b")], of: file, in: source, .discard)
 
         XCTAssertEqual(try workingContent("new.txt"), "a\nc\n")
     }
@@ -214,7 +214,7 @@ final class LinePatchTests: XCTestCase {
         try fixture.git("add", "new.txt")
         let file = try await diff("new.txt", .staged)
 
-        try await fixture.repository.apply(lines: [0: indices(in: file.hunks[0], .added, "b")], of: file, in: source, .unstage)
+        try await fixture.worktree.apply(lines: [0: indices(in: file.hunks[0], .added, "b")], of: file, in: source, .unstage)
 
         XCTAssertEqual(try indexContent("new.txt"), "a\nc")
     }
@@ -225,7 +225,7 @@ final class LinePatchTests: XCTestCase {
         let file = try await diff("gone.txt", .unstaged)
         XCTAssertTrue(file.isDeleted)
 
-        try await fixture.repository.apply(lines: [0: indices(in: file.hunks[0], .removed, "b")], of: file, in: source, .stage)
+        try await fixture.worktree.apply(lines: [0: indices(in: file.hunks[0], .removed, "b")], of: file, in: source, .stage)
 
         XCTAssertEqual(try indexContent("gone.txt"), "a\nc")
     }
@@ -239,7 +239,7 @@ final class LinePatchTests: XCTestCase {
         XCTAssertEqual(file.change, .renamed)
         let hunk = file.hunks[0]
 
-        try await fixture.repository.apply(lines: [0: indices(in: hunk, .removed, "line 9").union(indices(in: hunk, .added, "nine"))], of: file, in: source, .unstage)
+        try await fixture.worktree.apply(lines: [0: indices(in: hunk, .removed, "line 9").union(indices(in: hunk, .added, "nine"))], of: file, in: source, .unstage)
 
         XCTAssertEqual(try indexContent("new.txt") + "\n", lines(10, changing: [2: "two"]))
     }
@@ -251,7 +251,7 @@ final class LinePatchTests: XCTestCase {
         try fixture.write("f.txt", lines(6, changing: [3: "drei"]))
 
         do {
-            try await fixture.repository.apply(lines: [0: indices(in: file.hunks[0], .added, "three")], of: file, in: source, .stage)
+            try await fixture.worktree.apply(lines: [0: indices(in: file.hunks[0], .added, "three")], of: file, in: source, .stage)
             XCTFail("applied a stale selection")
         } catch is LinePatchMismatch {}
         XCTAssertEqual(try fixture.git("diff", "--cached"), "")

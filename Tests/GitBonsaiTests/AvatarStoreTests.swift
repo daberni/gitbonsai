@@ -32,7 +32,7 @@ final class AvatarStoreTests: XCTestCase {
             git.waitUntilExit()
             XCTAssertEqual(git.terminationStatus, 0)
         }
-        return Repository(path: folder.path)
+        return Repository(commonDirectory: folder.appendingPathComponent(".git").path)
     }
 
     /// Asks for the avatar until the store had time to resolve the remote and start a lookup.

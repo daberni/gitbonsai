@@ -69,11 +69,11 @@ final class PullUseCase {
     }
 
     private func pullAndRefresh(_ variant: PullVariant) async -> Bool {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let focus = GraphViewModel.Focus.followSelectedHead(from: viewModel.headSHA)
         let upstreamName = upstream?.trackingBranch ?? RefName(String(localized: "pull.diverged.upstreamName", defaultValue: "Upstream", bundle: .module, comment: "Stands for the upstream branch when its name is unknown."))
         do {
-            let result = try await Signposts.measure("pull", variant.commandLine) { try await repository.pull(variant) }
+            let result = try await Signposts.measure("pull", variant.commandLine) { try await worktree.pull(variant) }
             await viewModel.refresh(note: variant.commandLine + (result.localChangesConflicted ? " · " + Self.conflictedChanges : ""), focus: focus)
             if result.localChangesConflicted { prompter.toast(RefString(LocalizedStringResource("pull.toast.doneWithConflicts", defaultValue: "Pull done, local changes brought back with conflicts, stash “autostash” stays", bundle: .module)), action: prompter.showConflictsAction) }
             return true
@@ -84,7 +84,7 @@ final class PullUseCase {
             await offerRebase(after: error, upstream: upstreamName)
         } catch {
             await viewModel.refresh(note: nil, focus: focus)
-            await prompter.reportUnlessStopped(error, title: LocalizedStringResource("failure.pull.failed", defaultValue: "Pull failed", bundle: .module), stop: .pull, actions: [], in: repository)
+            await prompter.reportUnlessStopped(error, title: LocalizedStringResource("failure.pull.failed", defaultValue: "Pull failed", bundle: .module), stop: .pull, actions: [], in: worktree)
         }
         return false
     }
@@ -111,10 +111,11 @@ final class PullUseCase {
 
     func pull(_ branch: RefName) {
         let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
             let result: BranchPullResult
             do {
-                result = try await repository.fastForwardBranch(branch)
+                result = try await worktree.fastForwardBranch(branch)
             } catch BranchPullError.isCurrentBranch {
                 pull(PullVariant(mode: defaultMode))
                 return
@@ -150,8 +151,8 @@ final class PullUseCase {
     private static func fastForwarded(_ branch: RefName, by commits: Int, to upstream: RefName, place: BranchPullPlace, conflicted: Bool) -> RefString {
         let name = branch.pill.marked
         let target = upstream.pill.marked
-        guard case .worktree(let path) = place else { return RefString(LocalizedStringResource("branch.pull.fastForwarded", defaultValue: "Fast-forwarded \(name) by \(commits) commits to \(target)", bundle: .module)) }
-        let folder = Pill.worktree((path as NSString).lastPathComponent).marked
+        guard case .worktree(let worktree) = place else { return RefString(LocalizedStringResource("branch.pull.fastForwarded", defaultValue: "Fast-forwarded \(name) by \(commits) commits to \(target)", bundle: .module)) }
+        let folder = worktree.pill.marked
         if conflicted {
             return RefString(LocalizedStringResource("branch.pull.fastForwardedInWorktreeConflicts", defaultValue: "Fast-forwarded \(name) by \(commits) commits to \(target) (in worktree \(folder)); local changes came back with conflicts, the stash “autostash” stays", bundle: .module))
         }
@@ -168,12 +169,12 @@ final class PullUseCase {
         let names = RefString(marked: branch.pill.marked + " ↔ " + upstream.pill.marked)
         let counts = RefString(LocalizedStringResource("branch.pull.divergedInfo", defaultValue: "Local has \(Self.newCommits(ahead)), the upstream \(Self.newCommits(behind)).", bundle: .module))
         let cancel = String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module)
-        if case .worktree(let path) = place {
-            let folder = (path as NSString).lastPathComponent
+        if case .worktree(let worktree) = place {
+            let folder = (worktree.path as NSString).lastPathComponent
             alert.setConfirmation(title, names: names, info: RefString(LocalizedStringResource("branch.pull.divergedInWorktree", defaultValue: "Pull in its worktree \(Pill.worktree(folder)).", bundle: .module)))
             alert.addButton(withTitle: String(localized: "worktree.action.switchTo", defaultValue: "Switch to Worktree \(folder)", bundle: .module))
             alert.addButton(withTitle: cancel)
-            if await prompter.confirm(alert) { onSwitchWorktree?(path) }
+            if await prompter.confirm(alert) { onSwitchWorktree?(worktree.path) }
             return
         }
         alert.setConfirmation(title, names: names, info: counts)

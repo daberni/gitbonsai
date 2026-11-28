@@ -28,7 +28,7 @@ public struct CarriedChangesConflict: Error, Sendable {
     public let conflictedPaths: [String]
 }
 
-extension Repository {
+extension Worktree {
     /// Switches the working tree to `target`, the one way every branch switch of the app takes.
     /// Uncommitted changes, untracked files included, come along: they are stashed, the switch runs, and the stash is popped on the target.
     /// If the switch fails the stash is popped again right away and git's error is thrown; when that pop fails too, the error names the stash that keeps the changes.
@@ -85,4 +85,3 @@ extension Repository {
         return try await stash(message: message, scope: .includingUntracked)?.stash
     }
 }
-

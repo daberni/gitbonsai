@@ -56,10 +56,10 @@ final class ConflictSession {
     }
 
     /// Asks git for the word merge of every conflict, once after loading.
-    func findWordMerges(in repository: Repository) async {
+    func findWordMerges(in worktree: Worktree) async {
         var found: [Int: [String]] = [:]
         for (index, change) in resolution.changes.enumerated() where change.kind == .conflict {
-            if let lines = try? await repository.mergeWords(of: change) { found[index] = lines }
+            if let lines = try? await worktree.mergeWords(of: change) { found[index] = lines }
         }
         wordMerges = found
         notify()

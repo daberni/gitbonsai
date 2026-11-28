@@ -20,20 +20,20 @@ struct DiffSyntax: Sendable {
     }
 
     /// Nil for a language without a grammar or when neither side can be read.
-    static func load(_ diff: FileDiff, path: String, source: DiffSource, from repository: Repository) async -> DiffSyntax? {
+    static func load(_ diff: FileDiff, path: String, source: DiffSource, from worktree: Worktree) async -> DiffSyntax? {
         guard let language = SyntaxLanguage(path: path), !diff.isBinary else { return nil }
         let interval = Signposts.begin("diff.highlight", language.rawValue)
         defer { interval.end() }
-        let sides = repository.blobSides(of: diff, in: source)
+        let sides = worktree.blobSides(of: diff, in: source)
         let lines = diff.hunks.flatMap(\.lines)
-        async let old = side(sides.old, numbers: lines.filter { $0.kind == .removed }.compactMap(\.oldNumber), texts: lines, language: language, from: repository, number: \.oldNumber)
-        async let new = side(sides.new, numbers: lines.filter { $0.kind != .removed }.compactMap(\.newNumber), texts: lines, language: language, from: repository, number: \.newNumber)
+        async let old = side(sides.old, numbers: lines.filter { $0.kind == .removed }.compactMap(\.oldNumber), texts: lines, language: language, from: worktree, number: \.oldNumber)
+        async let new = side(sides.new, numbers: lines.filter { $0.kind != .removed }.compactMap(\.newNumber), texts: lines, language: language, from: worktree, number: \.newNumber)
         let syntax = DiffSyntax(old: await old, new: await new)
         return syntax.old.isEmpty && syntax.new.isEmpty ? nil : syntax
     }
 
-    private static func side(_ location: BlobLocation?, numbers: [Int], texts: [DiffLine], language: SyntaxLanguage, from repository: Repository, number: KeyPath<DiffLine, Int?>) async -> [Int: [DiffLineText.StyledRange]] {
-        guard let location, !numbers.isEmpty, let data = try? await repository.blobData(at: location) else { return [:] }
+    private static func side(_ location: BlobLocation?, numbers: [Int], texts: [DiffLine], language: SyntaxLanguage, from worktree: Worktree, number: KeyPath<DiffLine, Int?>) async -> [Int: [DiffLineText.StyledRange]] {
+        guard let location, !numbers.isEmpty, let data = try? await worktree.blobData(at: location) else { return [:] }
         let document = TextDocument(data: data)
         guard let highlighter = await SyntaxHighlighter.make(for: document, language: language) else { return [:] }
         let textOf = Dictionary(texts.compactMap { line in line[keyPath: number].map { ($0, line.text) } }, uniquingKeysWith: { first, _ in first })

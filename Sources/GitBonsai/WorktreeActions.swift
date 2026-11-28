@@ -56,12 +56,12 @@ final class WorktreeActions {
         Task {
             guard let values = await prompter.ask(form) else { return }
             let reason = values.value("reason")
-            await runner.perform(failure: LocalizedStringResource("failure.worktree.notLocked", defaultValue: "Worktree not locked", bundle: .module), note: "git worktree lock") { try await $0.lockWorktree(at: path, reason: reason) }
+            await runner.perform(failure: LocalizedStringResource("failure.worktree.notLocked", defaultValue: "Worktree not locked", bundle: .module), note: "git worktree lock") { try await $0.repository.lockWorktree(at: path, reason: reason) }
         }
     }
 
     private func unlock(_ path: String) {
-        Task { await runner.perform(failure: LocalizedStringResource("failure.worktree.notUnlocked", defaultValue: "Worktree not unlocked", bundle: .module), note: "git worktree unlock") { try await $0.unlockWorktree(at: path) } }
+        Task { await runner.perform(failure: LocalizedStringResource("failure.worktree.notUnlocked", defaultValue: "Worktree not unlocked", bundle: .module), note: "git worktree unlock") { try await $0.repository.unlockWorktree(at: path) } }
     }
 
     /// Asks first, with the choice to delete the worktree's branch as well; the branch goes only once the worktree is gone.
@@ -86,7 +86,7 @@ final class WorktreeActions {
                 guard await runner.confirm(LocalizedStringResource("worktree.removeLocked.title", defaultValue: "Remove locked Worktree?", bundle: .module), names: RefString(marked: Pill.worktree((path as NSString).lastPathComponent).marked), info: info, button: LocalizedStringResource("worktree.remove.confirm", defaultValue: "Remove", bundle: .module)) else { return }
             }
             let locked = worktree.isLocked
-            await runner.perform(failure: LocalizedStringResource("failure.worktree.notRemoved", defaultValue: "Worktree not removed", bundle: .module), note: locked ? "git worktree remove -f -f" : "git worktree remove --force") { try await $0.removeWorktree(at: path, force: true, overridingLock: locked) }
+            await runner.perform(failure: LocalizedStringResource("failure.worktree.notRemoved", defaultValue: "Worktree not removed", bundle: .module), note: locked ? "git worktree remove -f -f" : "git worktree remove --force") { try await $0.repository.removeWorktree(at: path, force: true, overridingLock: locked) }
         }
     }
 }

@@ -51,12 +51,12 @@ final class SquashUseCase {
 
     /// Plans the squash, asks for the message and runs it. Uncommitted changes are stashed for it and brought back.
     func squash(_ selected: [ObjectID]) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let hasLocalChanges = viewModel.status?.entries.contains { !$0.isUntracked && !$0.isIgnored } ?? false
         Task {
             var plan: RebasePlan
             do {
-                plan = try await repository.squashPlan(selected)
+                plan = try await worktree.squashPlan(selected)
             } catch {
                 let reason = (error as? RebasePlanError).map(InteractiveRebaseUseCase.describe)
                 prompter.report(reason.map { GitError(arguments: [], exitCode: 0, stderr: $0) } ?? error, title: LocalizedStringResource("failure.squash.notPossible", defaultValue: "Squash not possible", bundle: .module))

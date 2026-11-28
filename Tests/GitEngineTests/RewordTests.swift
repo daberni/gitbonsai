@@ -16,7 +16,7 @@ final class RewordTests: XCTestCase {
     func testHeadWithStagedChangesKeepsThemStagedAndOutOfTheCommit() async throws {
         let fixture = try fixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let before = try fixture.objectID("HEAD")
         let tree = try fixture.objectID("HEAD^{tree}")
         try fixture.write("staged.txt", "staged\n")
@@ -48,7 +48,7 @@ final class RewordTests: XCTestCase {
     func testHeadWithAnotherBranchOnItRewordsThroughTheRebaseAndMovesTheBranch() async throws {
         let fixture = try fixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let head = try fixture.objectID("HEAD")
         try fixture.git("branch", "stacked")
 
@@ -64,7 +64,7 @@ final class RewordTests: XCTestCase {
     func testOlderCommitIsRewordedAndFoundBelowTheReplayedOnes() async throws {
         let fixture = try fixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let a = try fixture.objectID("HEAD~2")
         try fixture.write("staged.txt", "staged\n")
         try fixture.git("add", "staged.txt")

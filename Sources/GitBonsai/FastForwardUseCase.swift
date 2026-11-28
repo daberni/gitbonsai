@@ -68,16 +68,16 @@ final class FastForwardUseCase {
     /// The status line can undo the move; the carried changes stay in the working tree then.
     func fastForward(to target: Target) {
         guard let branch = viewModel.currentBranch else { return }
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let revision = Self.revision(of: target)
         let targetName = Self.name(of: target)
         Task {
             do {
-                let result = try await viewModel.withUndoPoint(scope: .head, operation: "git merge --ff-only \(revision)") { try await repository.fastForwardCurrentBranch(to: revision) }
+                let result = try await viewModel.withUndoPoint(scope: .head, operation: "git merge --ff-only \(revision)") { try await worktree.fastForwardCurrentBranch(to: revision) }
                 let summary = RefString(LocalizedStringResource("branch.fastForward.done", defaultValue: "Fast-forwarded \(branch.pill) by \(result.commits) commits to \(targetName.marked)", bundle: .module))
                 await viewModel.refresh(note: summary.plain + " · " + result.commandLine, focus: .followHead)
                 if result.localChangesConflicted {
-                    await prompter.reportConflictingReturn(of: Self.autostash, in: repository)
+                    await prompter.reportConflictingReturn(of: Self.autostash, in: worktree)
                 } else {
                     prompter.toast(summary)
                 }
@@ -103,12 +103,12 @@ final class FastForwardUseCase {
 
     /// A branch checked out nowhere can be put back from the status line; one checked out in another worktree is not, because Undo would move its ref without its files.
     func fastForwardToHead(_ branch: RefName, current: RefName) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let inWorktree = viewModel.branchesInOtherWorktrees[branch] != nil
         let current = RefString(marked: current.pill.marked)
         Task {
             do {
-                let (result, _) = try await viewModel.withUndoPoint(scope: inWorktree ? nil : .branch(branch), operation: "git fetch . HEAD:\(branch)") { try await repository.fastForwardBranchToHead(branch) }
+                let (result, _) = try await viewModel.withUndoPoint(scope: inWorktree ? nil : .branch(branch), operation: "git fetch . HEAD:\(branch)") { try await worktree.fastForwardBranchToHead(branch) }
                 let summary = RefString(LocalizedStringResource("branch.fastForward.done", defaultValue: "Fast-forwarded \(branch.pill) by \(result.commits) commits to \(current.marked)", bundle: .module))
                 await viewModel.refresh(note: summary.plain + " · " + result.commandLine, focus: .keepSelection)
                 prompter.toast(summary)

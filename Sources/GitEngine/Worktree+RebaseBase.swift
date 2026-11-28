@@ -31,7 +31,7 @@ public enum RebaseBaseDetection: Sendable, Equatable {
     case plain(moving: Int)
 }
 
-extension Repository {
+extension Worktree {
     /// Own commits beyond this many are not searched for a squash merge; each one costs a `git diff`.
     static let squashSearchLimit = 50
     /// Target commits beyond this many are not searched for a squash merge.

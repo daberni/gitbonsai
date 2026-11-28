@@ -29,7 +29,7 @@ final class RefPickerTests: XCTestCase {
         // A tag of a tree is no start point.
         try fixture.git("tag", "tree-tag", "HEAD^{tree}")
 
-        let tips = try await fixture.repository.refTips()
+        let tips = try await fixture.worktree.repository.refTips()
         let byName = Dictionary(uniqueKeysWithValues: tips.map { ($0.fullName, $0) })
 
         XCTAssertNil(byName["refs/remotes/origin/HEAD"])
@@ -47,18 +47,18 @@ final class RefPickerTests: XCTestCase {
     }
 
     func testRefTipsOfEmptyRepository() async throws {
-        let tips = try await fixture.repository.refTips()
+        let tips = try await fixture.worktree.repository.refTips()
         XCTAssertTrue(tips.isEmpty)
     }
 
     func testCommitSummaryResolvesShortSHAAndRejectsOthers() async throws {
         let sha = try fixture.commit("subject line")
-        let summary = await fixture.repository.commitSummary(Revision(sha.short))
+        let summary = await fixture.worktree.commitSummary(Revision(sha.short))
         XCTAssertEqual(summary?.sha, sha)
         XCTAssertEqual(summary?.subject, "subject line")
-        let none = await fixture.repository.commitSummary("deadbeef")
+        let none = await fixture.worktree.commitSummary("deadbeef")
         XCTAssertNil(none)
-        let option = await fixture.repository.commitSummary("--all")
+        let option = await fixture.worktree.commitSummary("--all")
         XCTAssertNil(option)
     }
 
@@ -66,7 +66,8 @@ final class RefPickerTests: XCTestCase {
         try fixture.commit("one")
         try fixture.git("switch", "-q", "-c", "other")
         try fixture.git("switch", "-q", "main")
-        let repository = fixture.repository
+        let worktree = fixture.worktree
+        let repository = worktree.repository
         for name in ["feature/x", "fix-1", "ünï"] {
             let valid = await repository.isValidBranchName(.localBranch(name))
             XCTAssertTrue(valid, name)

@@ -8,7 +8,7 @@ final class CommitTests: XCTestCase {
         let base = try fixture.commit("Base")
         try fixture.write("a.txt", "a\n")
         try fixture.git("add", "a.txt")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let message = "Füge Datei hinzu 🌳\n\n#123 references an issue\nSecond line"
         try await repo.commit(message: message, amend: false)
@@ -34,7 +34,7 @@ final class CommitTests: XCTestCase {
         try fixture.write("modified.txt", "b\n")
         try fixture.write("neu ü.txt", "u\n")
         try FileManager.default.removeItem(atPath: fixture.path + "/deleted.txt")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.commitAll(message: "Everything")
         XCTAssertEqual(try fixture.objectID("HEAD~1"), base)
@@ -54,7 +54,7 @@ final class CommitTests: XCTestCase {
         try fixture.write("c.txt", "main\n")
         let head = try fixture.commit("Main")
         _ = try? fixture.git("merge", "other")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         do {
             try await repo.commitAll(message: "Merge")

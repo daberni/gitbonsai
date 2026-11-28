@@ -96,10 +96,10 @@ final class GitEnvironmentTests: XCTestCase {
         for (name, value) in inherited { setenv(name, value, 1) }
         defer { for name in inherited.keys { unsetenv(name) } }
 
-        let branches = try await fixture.repository.refs().filter { $0.kind == .localBranch }.map(\.name)
+        let branches = try await fixture.worktree.repository.refs().filter { $0.kind == .localBranch }.map(\.name)
         XCTAssertEqual(branches, ["main"])
         try fixture.write("new.txt", "new\n")
-        try await fixture.repository.stage(["new.txt"])
+        try await fixture.worktree.stage(["new.txt"])
         unsetenv("GIT_INDEX_FILE")
         XCTAssertEqual(try fixture.git("diff", "--cached", "--name-only"), "new.txt")
     }

@@ -87,11 +87,11 @@ final class AvatarStore {
     }
 
     private func service(of repository: Repository) -> AvatarService? {
-        if let service = services[repository.path] { return service }
-        guard servicesLoading.insert(repository.path).inserted else { return nil }
+        if let service = services[repository.commonDirectory] { return service }
+        guard servicesLoading.insert(repository.commonDirectory).inserted else { return nil }
         Task {
-            services[repository.path] = await Self.resolveService(of: repository)
-            servicesLoading.remove(repository.path)
+            services[repository.commonDirectory] = await Self.resolveService(of: repository)
+            servicesLoading.remove(repository.commonDirectory)
             postChange()
         }
         return nil
@@ -99,13 +99,13 @@ final class AvatarStore {
 
     /// The repository's remotes may have changed outside the app (`git remote add`, `set-url`, another upstream); a service already resolved is read again and replaced only when it differs, so the avatars on screen stay until then.
     func remotesMayHaveChanged(in repository: Repository) {
-        guard showsPictures, let current = services[repository.path], !servicesLoading.contains(repository.path) else { return }
-        servicesLoading.insert(repository.path)
+        guard showsPictures, let current = services[repository.commonDirectory], !servicesLoading.contains(repository.commonDirectory) else { return }
+        servicesLoading.insert(repository.commonDirectory)
         Task {
             let resolved = await Self.resolveService(of: repository)
-            servicesLoading.remove(repository.path)
-            guard resolved != current, services[repository.path] == current else { return }
-            services[repository.path] = resolved
+            servicesLoading.remove(repository.commonDirectory)
+            guard resolved != current, services[repository.commonDirectory] == current else { return }
+            services[repository.commonDirectory] = resolved
             postChange()
         }
     }

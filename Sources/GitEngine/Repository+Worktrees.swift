@@ -36,7 +36,7 @@ extension Repository {
     public static func replacementWorktree(for path: String, commonDirectory: String, gitPath: String = GitRunner.defaultGitPath()) async -> String? {
         let fileManager = FileManager.default
         guard !fileManager.fileExists(atPath: path) else { return nil }
-        guard let worktrees = try? await Repository(path: commonDirectory, gitPath: gitPath).worktrees() else { return nil }
+        guard let worktrees = try? await Repository(commonDirectory: commonDirectory, gitPath: gitPath).worktrees() else { return nil }
         return worktrees.first { !$0.isBare && !$0.isPrunable && fileManager.fileExists(atPath: $0.path) }?.path
     }
 }

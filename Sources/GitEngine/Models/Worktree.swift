@@ -1,30 +1,82 @@
 import Foundation
 
-/// One entry of `git worktree list --porcelain`.
-public struct Worktree: Sendable, Hashable, Identifiable {
+/// One working tree of a repository with its own HEAD and index, as `git worktree list` names it. Commands that read or change HEAD, the index or the files run on a worktree; everything all worktrees share runs on its `repository`.
+/// The listed state (`head`, the flags) is what the last listing read; operations always ask git afresh. A worktree opened by path before any listing has none of it.
+public struct Worktree: Sendable, Identifiable {
+    /// What the worktree has checked out.
+    public enum Head: Sendable, Hashable {
+        /// A branch, at `commit`; nil while the branch has no commit yet.
+        case branch(RefName, at: ObjectID?)
+        case detached(ObjectID)
+
+        public var branch: RefName? {
+            if case .branch(let branch, _) = self { branch } else { nil }
+        }
+
+        public var commit: ObjectID? {
+            switch self {
+            case .branch(_, let commit): commit
+            case .detached(let commit): commit
+            }
+        }
+
+        /// The branch while one is checked out, else the commit.
+        public var revision: Revision {
+            switch self {
+            case .branch(let branch, _): branch.revision
+            case .detached(let commit): commit.revision
+            }
+        }
+    }
+
     public var id: String { path }
     public let path: String
-    public let headSHA: ObjectID?
-    /// The checked-out branch, nil when detached or bare.
-    public let branch: RefName?
+    /// Nil for a bare repository's entry and for a worktree opened by path that was never listed.
+    public let head: Head?
     public let isMain: Bool
     public let isBare: Bool
-    public let isDetached: Bool
     public let isLocked: Bool
     public let lockReason: String?
     public let isPrunable: Bool
+    /// The repository every worktree of it shares.
+    public let repository: Repository
+    /// Runs git inside this working tree; shared with every other value of the same path.
+    let runner: GitRunner
 
-    public init(path: String, headSHA: ObjectID?, branch: RefName?, isMain: Bool, isBare: Bool, isDetached: Bool, isLocked: Bool, lockReason: String?, isPrunable: Bool) {
+    public init(path: String, head: Head?, isMain: Bool, isBare: Bool = false, isLocked: Bool = false, lockReason: String? = nil, isPrunable: Bool = false, repository: Repository) {
         self.path = path
-        self.headSHA = headSHA
-        self.branch = branch
+        self.head = head
         self.isMain = isMain
         self.isBare = isBare
-        self.isDetached = isDetached
         self.isLocked = isLocked
         self.lockReason = lockReason
         self.isPrunable = isPrunable
+        self.repository = repository
+        runner = repository.runner(for: path)
     }
 
+    public var headSHA: ObjectID? { head?.commit }
+    public var branch: RefName? { head?.branch }
+    public var isDetached: Bool { if case .detached = head { true } else { false } }
     public var branchName: String? { branch?.branchName }
+
+    /// The git binary it runs.
+    public var gitPath: String { runner.gitPath }
+
+    /// The git calls run in this worktree, newest last.
+    public var commandLog: [GitCommandLogEntry] {
+        get async { await runner.commandLog }
+    }
+}
+
+/// Worktrees compare by what was listed; the repository they belong to is no part of it.
+extension Worktree: Hashable {
+    public static func == (lhs: Worktree, rhs: Worktree) -> Bool {
+        lhs.path == rhs.path && lhs.head == rhs.head && lhs.isMain == rhs.isMain && lhs.isBare == rhs.isBare && lhs.isLocked == rhs.isLocked && lhs.lockReason == rhs.lockReason && lhs.isPrunable == rhs.isPrunable
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(path)
+        hasher.combine(head)
+    }
 }

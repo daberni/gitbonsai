@@ -43,7 +43,7 @@ final class BranchCheckoutTests: XCTestCase {
     }
 
     private func choices(at commit: ObjectID) async throws -> [BranchCheckout] {
-        BranchCheckout.choices(at: commit, refs: try await Repository(path: fixture.path).refs())
+        BranchCheckout.choices(at: commit, refs: try await Worktree(opening: fixture.path).repository.refs())
     }
 
     func testLocalBranchEqualToItsRemoteIsOfferedOnce() async throws {
@@ -109,7 +109,7 @@ final class BranchCheckoutTests: XCTestCase {
 
     func testFastForwardSwitchesAndMovesTheBranch() async throws {
         let tip = try advanceRemote("main")
-        try await Repository(path: fixture.path).checkout(.fastForward(branch: .localBranch("main"), to: .remoteBranch("origin/main")), stashMessage: "carried by the test")
+        try await Worktree(opening: fixture.path).checkout(.fastForward(branch: .localBranch("main"), to: .remoteBranch("origin/main")), stashMessage: "carried by the test")
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
         XCTAssertEqual(try fixture.objectID("HEAD"), tip)
     }

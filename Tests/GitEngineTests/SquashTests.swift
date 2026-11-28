@@ -14,7 +14,7 @@ final class SquashTests: XCTestCase {
         try fixture.git("log", "--reverse", "--format=%s", range).split(separator: "\n").map(String.init)
     }
 
-    private func squash(_ repo: Repository, _ commits: [ObjectID], message: String? = nil) async throws {
+    private func squash(_ repo: Worktree, _ commits: [ObjectID], message: String? = nil) async throws {
         var plan = try await repo.squashPlan(commits)
         if let message, let head = plan.steps.first?.commit?.id { plan.messages[head] = message }
         let outcome = try await repo.startInteractiveRebase(plan)
@@ -25,7 +25,7 @@ final class SquashTests: XCTestCase {
         let (fixture, ids) = try linearFixture()
         defer { fixture.remove() }
         try fixture.git("commit", "-q", "--amend", "--no-edit", "--author=Other <other@example.com>")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         // Selection order does not matter.
         try await squash(repo, [ids["c"]!, ids["b"]!])
 
@@ -48,7 +48,7 @@ final class SquashTests: XCTestCase {
         try fixture.git("commit", "-q", "-m", "x", "--author=Oldest <oldest@example.com>")
         try fixture.commit("y", file: "y.txt")
         let tip = try fixture.commit("z", file: "z.txt")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await squash(repo, [tip, try fixture.objectID("HEAD~1"), try fixture.objectID("HEAD~2")], message: "xyz\n\n# kept")
 
@@ -63,8 +63,8 @@ final class SquashTests: XCTestCase {
             RebaseCommit(id: "2", parents: [], subject: "two", message: "two\n\nCo-Authored-By: A <a@x>\nCo-Authored-By: B <b@x>"),
             RebaseCommit(id: "3", parents: [], subject: "three", message: "three\n\nNot: a trailer block\nbecause of this line"),
         ]
-        XCTAssertEqual(Repository.squashMessage(commits), "one\n\nBody one.\n\ntwo\n\nthree\n\nNot: a trailer block\nbecause of this line\n\nCo-Authored-By: A <a@x>\nCo-Authored-By: B <b@x>")
-        XCTAssertEqual(Repository.squashMessage([RebaseCommit(id: "1", parents: [], subject: "Fix: thing", message: "Fix: thing")]), "Fix: thing", "a subject is never a trailer")
+        XCTAssertEqual(Worktree.squashMessage(commits), "one\n\nBody one.\n\ntwo\n\nthree\n\nNot: a trailer block\nbecause of this line\n\nCo-Authored-By: A <a@x>\nCo-Authored-By: B <b@x>")
+        XCTAssertEqual(Worktree.squashMessage([RebaseCommit(id: "1", parents: [], subject: "Fix: thing", message: "Fix: thing")]), "Fix: thing", "a subject is never a trailer")
     }
 
     func testTrailersSurviveTheRun() async throws {
@@ -73,7 +73,7 @@ final class SquashTests: XCTestCase {
         let base = try fixture.commit("base", file: "base.txt")
         let a = try fixture.commit("a\n\nCo-Authored-By: A <a@x>", file: "a.txt")
         let b = try fixture.commit("b\n\nCo-Authored-By: A <a@x>", file: "b.txt")
-        try await squash(fixture.repository, [a, b])
+        try await squash(fixture.worktree, [a, b])
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%B", "main").trimmingCharacters(in: .whitespacesAndNewlines), "a\n\nb\n\nCo-Authored-By: A <a@x>")
         XCTAssertEqual(try subjects(fixture, "\(base)..main"), ["a"])
     }
@@ -81,7 +81,7 @@ final class SquashTests: XCTestCase {
     func testRefusedSelections() async throws {
         let (fixture, ids) = try linearFixture()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         await assertRefused(repo, [ids["a"]!, ids["c"]!], .notConsecutive)
         await assertRefused(repo, [ids["a"]!], .tooFewCommits)
         await assertRefused(repo, [ids["base"]!, ids["a"]!], .rootCommit)
@@ -96,7 +96,7 @@ final class SquashTests: XCTestCase {
         await assertRefused(repo, [ids["c"]!, ids["d"]!], .containsMerge, "a merge above would be flattened")
     }
 
-    private func assertRefused(_ repo: Repository, _ commits: [ObjectID], _ expected: RebasePlanError, _ message: String = "", line: UInt = #line) async {
+    private func assertRefused(_ repo: Worktree, _ commits: [ObjectID], _ expected: RebasePlanError, _ message: String = "", line: UInt = #line) async {
         do {
             _ = try await repo.squashPlan(commits)
             XCTFail("expected \(expected) \(message)", line: line)

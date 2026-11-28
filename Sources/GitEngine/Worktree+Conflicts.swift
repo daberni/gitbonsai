@@ -5,7 +5,41 @@ public struct NoConflict: Error, Sendable, Equatable {
     public let path: String
 }
 
-extension Repository {
+/// One commit of `git log --merge`.
+public struct ConflictCommit: Sendable, Equatable {
+    public let id: ObjectID
+    public let author: String
+    public let subject: String
+}
+
+/// The stage of an unmerged path that the working tree file is compared with: `git diff --base`, `--ours` or `--theirs`.
+public enum ConflictStage: String, Sendable {
+    case base, ours, theirs
+}
+
+/// A folder for the files a git command compares or merges, removed afterwards.
+struct TemporaryFolder {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-merge-\(UUID().uuidString)", isDirectory: true)
+
+    init() throws {
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    }
+
+    /// Writes each file and returns their paths in the order of the given names.
+    func write(_ files: KeyValuePairs<String, Data>) throws -> [String] {
+        try files.map { name, data in
+            let file = url.appendingPathComponent(name)
+            try data.write(to: file)
+            return file.path
+        }
+    }
+
+    func remove() {
+        try? FileManager.default.removeItem(at: url)
+    }
+}
+
+extension Worktree {
     /// Files larger than this are offered as whole sides only, like binaries; the merge of their text is not read.
     static let conflictTextLimit = 8 << 20
 
@@ -197,39 +231,5 @@ extension Repository {
         defer { MergeToolRuns.end(run) }
         let result = try await process.result()
         return result.exitCode == 0
-    }
-}
-
-/// One commit of `git log --merge`.
-public struct ConflictCommit: Sendable, Equatable {
-    public let id: ObjectID
-    public let author: String
-    public let subject: String
-}
-
-/// The stage of an unmerged path that the working tree file is compared with: `git diff --base`, `--ours` or `--theirs`.
-public enum ConflictStage: String, Sendable {
-    case base, ours, theirs
-}
-
-/// A folder for the files a git command compares or merges, removed afterwards.
-struct TemporaryFolder {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-merge-\(UUID().uuidString)", isDirectory: true)
-
-    init() throws {
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-    }
-
-    /// Writes each file and returns their paths in the order of the given names.
-    func write(_ files: KeyValuePairs<String, Data>) throws -> [String] {
-        try files.map { name, data in
-            let file = url.appendingPathComponent(name)
-            try data.write(to: file)
-            return file.path
-        }
-    }
-
-    func remove() {
-        try? FileManager.default.removeItem(at: url)
     }
 }

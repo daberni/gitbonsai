@@ -18,11 +18,11 @@ enum WorktreeLoader {
     }
 
     /// Reads every worktree's status in parallel, in the order of `worktrees`.
-    static func statuses(of worktrees: [Worktree], gitPath: String) async -> [WorktreeInfo] {
+    static func statuses(of worktrees: [Worktree]) async -> [WorktreeInfo] {
         await withTaskGroup(of: (Int, WorktreeInfo).self) { group in
             for (index, worktree) in worktrees.enumerated() {
                 group.addTask {
-                    let status = worktree.isBare || worktree.isPrunable ? nil : try? await Repository(path: worktree.path, gitPath: gitPath).status()
+                    let status = worktree.isBare || worktree.isPrunable ? nil : try? await worktree.status()
                     return (index, WorktreeInfo(worktree: worktree, status: status))
                 }
             }

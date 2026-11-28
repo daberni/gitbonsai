@@ -38,10 +38,10 @@ extension InteractiveRebaseUseCase: CommandProvider {
         }
         let place = RefString(marked: name)
         guard !inPlace else { return openSheet(branch: branch, onto: commit, targetName: place, detection: .plain(moving: 0)) }
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let targetRef = ref.kind == .tag ? nil : ref.fullName
         Task {
-            let detection = await repository.detectRebaseBase(of: branch, onto: commit.id, targetRef: targetRef)
+            let detection = await worktree.detectRebaseBase(of: branch, onto: commit.id, targetRef: targetRef)
             openSheet(branch: branch, onto: commit, targetName: place, detection: detection)
         }
     }

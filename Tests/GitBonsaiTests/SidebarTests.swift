@@ -101,7 +101,7 @@ final class SidebarTests: XCTestCase {
 
         sidebar.toggle(try XCTUnwrap(sidebar.node(atRow: folder)))
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/one"))
-        XCTAssertEqual(fixture.context.app.sessions.sidebarState(for: fixture.model.repository.path)?.collapsed.contains("local/feature/"), true)
+        XCTAssertEqual(fixture.context.app.sessions.sidebarState(for: fixture.model.worktree.path)?.collapsed.contains("local/feature/"), true)
 
         sidebar.reload(from: fixture.model)
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/one"), "a reload keeps it collapsed")

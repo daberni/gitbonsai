@@ -13,17 +13,17 @@ public struct WorkingTreeComparison: Sendable, Equatable {
     }
 }
 
-extension Repository {
+extension Worktree {
     /// Everything that differs between `commit` and the working tree, uncommitted changes included: `git diff <commit>` compares the working tree with the commit, and untracked files are read with `git ls-files --others`.
     /// The diff of one of these files is `DiffSource.workingTree(base:)`.
     public func workingTreeComparison(with commit: ObjectID) async throws -> WorkingTreeComparison {
-        var nameOptions = Self.countOptions
+        var nameOptions = Repository.countOptions
         nameOptions.output = .nameStatus
         async let names = runner.runRefreshingIndex(["diff"] + nameOptions.arguments + [commit.rawValue])
-        async let stats = runner.runRefreshingIndex(["diff"] + Self.countOptions.arguments + [commit.rawValue])
+        async let stats = runner.runRefreshingIndex(["diff"] + Repository.countOptions.arguments + [commit.rawValue])
         async let others = runner.run(["ls-files", "--others", "--exclude-standard", "-z"])
         let counted = DiffParser.parseNumstat(try await stats.stdout)
-        let tracked = Self.parseNameStatus(try await names.stdout).map { file in
+        let tracked = Repository.parseNameStatus(try await names.stdout).map { file in
             var file = file
             file.stat = counted[file.path]
             return file

@@ -14,7 +14,8 @@ final class RefJumpTests: XCTestCase {
     }
 
     private func worktree(_ path: String, branch: String?, prunable: Bool = false) -> Worktree {
-        Worktree(path: path, headSHA: "sha-wt", branch: branch.map { RefName($0) }, isMain: false, isBare: false, isDetached: branch == nil, isLocked: false, lockReason: nil, isPrunable: prunable)
+        let head: Worktree.Head = if let branch { .branch(RefName(branch), at: "sha-wt") } else { .detached("sha-wt") }
+        return Worktree(path: path, head: head, isMain: false, isPrunable: prunable, repository: Repository(commonDirectory: "/nonexistent"))
     }
 
     private func names(_ matches: [RefJump.Match]) -> [String] { matches.map(\.target.name) }

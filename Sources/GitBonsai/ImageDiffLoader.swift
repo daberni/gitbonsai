@@ -34,11 +34,11 @@ enum ImageDiffLoader {
     /// Sides up to this size load with the diff; larger ones wait for a click.
     static let automaticLimit = 32 << 20
 
-    static func load(_ diff: FileDiff, path: String, source: DiffSource, from repository: Repository, loadingLarge: Bool) async -> ImageDiffContent? {
+    static func load(_ diff: FileDiff, path: String, source: DiffSource, from worktree: Worktree, loadingLarge: Bool) async -> ImageDiffContent? {
         guard ImageFile.isImage(path) else { return nil }
-        let sides = repository.blobSides(of: diff, in: source)
-        async let old = read(sides.old, from: repository, loadingLarge: loadingLarge)
-        async let new = read(sides.new, from: repository, loadingLarge: loadingLarge)
+        let sides = worktree.blobSides(of: diff, in: source)
+        async let old = read(sides.old, from: worktree, loadingLarge: loadingLarge)
+        async let new = read(sides.new, from: worktree, loadingLarge: loadingLarge)
         let (oldRead, newRead) = await (old, new)
         if oldRead.isLFSPointer || newRead.isLFSPointer { return .lfsPointer }
         // A text diff exists only for text images such as SVG; a binary diff has none to offer.
@@ -51,11 +51,11 @@ enum ImageDiffLoader {
         var isLFSPointer = false
     }
 
-    private static func read(_ location: BlobLocation?, from repository: Repository, loadingLarge: Bool) async -> SideRead {
+    private static func read(_ location: BlobLocation?, from worktree: Worktree, loadingLarge: Bool) async -> SideRead {
         guard let location else { return SideRead(state: .absent) }
-        let byteCount = await repository.blobSize(at: location)
+        let byteCount = await worktree.blobSize(at: location)
         if let byteCount, byteCount > automaticLimit, !loadingLarge { return SideRead(state: .tooLarge(byteCount: byteCount)) }
-        guard let data = try? await repository.blobData(at: location) else { return SideRead(state: .unreadable(byteCount: byteCount)) }
+        guard let data = try? await worktree.blobData(at: location) else { return SideRead(state: .unreadable(byteCount: byteCount)) }
         if LFSPointer(data) != nil { return SideRead(state: .unreadable(byteCount: data.count), isLFSPointer: true) }
         return SideRead(state: decode(data))
     }

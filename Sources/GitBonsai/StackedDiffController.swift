@@ -14,7 +14,7 @@ final class StackedDiffController {
     private(set) var parts: [DiffViewController] = []
 
     private let staging: StagingUseCase
-    private let repository: () -> Repository
+    private let worktree: () -> Worktree
     let bar = StackedDiffBar()
     private let scroll = NSScrollView()
     private let stack = NSStackView()
@@ -23,9 +23,9 @@ final class StackedDiffController {
     private let preferences: DiffPreferences
     private let trace: TraceSink
 
-    init(staging: StagingUseCase, repository: @escaping () -> Repository, preferences: DiffPreferences, trace: TraceSink) {
+    init(staging: StagingUseCase, worktree: @escaping () -> Worktree, preferences: DiffPreferences, trace: TraceSink) {
         self.staging = staging
-        self.repository = repository
+        self.worktree = worktree
         self.preferences = preferences
         self.trace = trace
         bar.onClose = { [weak self] in self?.onClose?() }
@@ -91,7 +91,7 @@ final class StackedDiffController {
         }
         var waiting = selections.count
         for file in selections {
-            let part = DiffViewController(staging: staging, repository: repository, preferences: preferences, trace: trace, embedded: true)
+            let part = DiffViewController(staging: staging, worktree: worktree, preferences: preferences, trace: trace, embedded: true)
             part.onClose = { [weak self, weak part] in
                 guard let self, let part else { return }
                 remove(part)

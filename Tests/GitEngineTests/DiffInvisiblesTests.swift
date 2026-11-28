@@ -20,8 +20,8 @@ final class DiffInvisiblesTests: XCTestCase {
     }
 
     private func headDiff(_ fixture: FixtureRepo, _ path: String) async throws -> FileDiff {
-        let history = try await fixture.repository.collectLog()
-        return try await XCTUnwrapAsync(await fixture.repository.diff(of: path, in: .commit(history[0])))
+        let history = try await fixture.worktree.collectLog()
+        return try await XCTUnwrapAsync(await fixture.worktree.diff(of: path, in: .commit(history[0])))
     }
 
     private func visibleRuns(_ line: DiffLine, change: IntralineChange? = nil, invisibles: Bool = true) -> [DiffLineText.Run] {
@@ -56,9 +56,9 @@ final class DiffInvisiblesTests: XCTestCase {
         defer { fixture.remove() }
         try commitBytes(fixture, "win.txt", Data("one\r\ntwo\r\nthree\r\n".utf8), message: "base")
         try writeBytes(fixture, "win.txt", Data("one\r\nzwei\r\nthree\r\n".utf8))
-        let diff = try await XCTUnwrapAsync(await fixture.repository.diff(of: "win.txt", in: .unstaged))
+        let diff = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "win.txt", in: .unstaged))
         XCTAssertEqual(diff.hunks.flatMap(\.lines).filter { $0.kind == .added }.map(\.text), ["zwei"])
-        try await fixture.repository.stage(diff.hunks[0], of: diff)
+        try await fixture.worktree.stage(diff.hunks[0], of: diff)
         XCTAssertEqual(try fixture.objectID(":win.txt"), ObjectID(try fixture.git("hash-object", "win.txt")), "the index holds the working tree's bytes, CRs included")
     }
 
@@ -136,20 +136,20 @@ final class DiffInvisiblesTests: XCTestCase {
 
         let diff = try await headDiff(fixture, "wide.txt")
         XCTAssertTrue(diff.isBinary)
-        let history = try await fixture.repository.collectLog()
-        let encoding = await fixture.repository.wideTextEncoding(of: diff, in: .commit(history[0]))
+        let history = try await fixture.worktree.collectLog()
+        let encoding = await fixture.worktree.wideTextEncoding(of: diff, in: .commit(history[0]))
         XCTAssertEqual(encoding, .utf16LE(bom: true))
         XCTAssertEqual(encoding?.workingTreeEncoding, "UTF-16LE-BOM")
 
         try writeBytes(fixture, "wide.txt", utf16("Hallo schöne Welt\r\n"))
-        let unstaged = try await XCTUnwrapAsync(await fixture.repository.diff(of: "wide.txt", in: .unstaged))
-        let unstagedEncoding = await fixture.repository.wideTextEncoding(of: unstaged, in: .unstaged)
+        let unstaged = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "wide.txt", in: .unstaged))
+        let unstagedEncoding = await fixture.worktree.wideTextEncoding(of: unstaged, in: .unstaged)
         XCTAssertEqual(unstagedEncoding, .utf16LE(bom: true), "the working tree file is read directly")
 
         try commitBytes(fixture, "image.bin", Data([0x89, 0x50, 0x4E, 0x47, 0x00, 0x01, 0x02, 0xFF, 0x00, 0x00, 0x10]), message: "binary")
         let image = try await headDiff(fixture, "image.bin")
-        let latest = try await fixture.repository.collectLog()
-        let imageEncoding = await fixture.repository.wideTextEncoding(of: image, in: .commit(latest[0]))
+        let latest = try await fixture.worktree.collectLog()
+        let imageEncoding = await fixture.worktree.wideTextEncoding(of: image, in: .commit(latest[0]))
         XCTAssertNil(imageEncoding)
     }
 

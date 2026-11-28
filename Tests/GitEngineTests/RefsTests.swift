@@ -21,7 +21,7 @@ final class RefsTests: XCTestCase {
         try fixture.git("tag", "light", local)
         try fixture.git("branch", "feature")
 
-        let refs = try await fixture.repository.refs()
+        let refs = try await fixture.worktree.repository.refs()
         let byName = Dictionary(uniqueKeysWithValues: refs.map { ($0.fullName, $0) })
 
         let main = try XCTUnwrap(byName["refs/heads/main"])
@@ -57,7 +57,7 @@ final class RefsTests: XCTestCase {
         try fixture.commit("two")
         try fixture.git("checkout", "-q", first)
 
-        let refs = try await fixture.repository.refs()
+        let refs = try await fixture.worktree.repository.refs()
 
         XCTAssertFalse(refs.contains { $0.isHead })
     }
@@ -92,7 +92,7 @@ final class RefsTests: XCTestCase {
         try fixture.commit("two", file: "b.txt")
         try fixture.git("branch", "--track", "even", "origin/main")
 
-        let refs = Dictionary(uniqueKeysWithValues: try await fixture.repository.refs().map { ($0.name, $0) })
+        let refs = Dictionary(uniqueKeysWithValues: try await fixture.worktree.repository.refs().map { ($0.name, $0) })
 
         XCTAssertEqual(refs["main"].map { [$0.ahead, $0.behind] }, [0, 1])
         XCTAssertEqual(refs["feature"].map { [$0.ahead, $0.behind] }, [2, 0])
@@ -120,7 +120,7 @@ final class RefSelectionTests: XCTestCase {
         try fixture.write("file.txt", "changed\n")
         try fixture.git("stash", "push", "-q")
 
-        let names = try await fixture.repository.refs().map(\.fullName).sorted()
+        let names = try await fixture.worktree.repository.refs().map(\.fullName).sorted()
         XCTAssertEqual(names, ["refs/heads/main", "refs/stash"])
     }
 
@@ -131,13 +131,14 @@ final class RefSelectionTests: XCTestCase {
         try fixture.git("tag", "light-tree", tree)
         try fixture.git("tag", "-a", "annotated-blob", "-m", "blob", blob)
         try fixture.git("tag", "release")
-        let repository = fixture.repository
+        let worktree = fixture.worktree
+        let repository = worktree.repository
 
         let refs = try await repository.refs()
         XCTAssertEqual(refs.filter { $0.kind == .tag }.map(\.name), ["release"])
         let tags = try await repository.tags()
         XCTAssertEqual(tags.map(\.name), ["release"])
-        let commits = try await repository.collectLog()
+        let commits = try await worktree.collectLog()
         let tips = HistoryRefresh.tips(refs: refs, head: commits.first?.id, stashCommits: [])
         XCTAssertEqual(HistoryRefresh.plan(loaded: commits, tips: tips), .keep(dropping: []))
     }
@@ -150,9 +151,10 @@ final class SHA256Tests: XCTestCase {
         let first = try fixture.commit("one")
         let second = try fixture.commit("two")
         XCTAssertEqual(second.rawValue.count, 64)
-        let repository = fixture.repository
+        let worktree = fixture.worktree
+        let repository = worktree.repository
 
-        let commits = try await repository.collectLog()
+        let commits = try await worktree.collectLog()
         XCTAssertEqual(commits.map(\.id), [second, first])
         XCTAssertEqual(commits.first?.parents, [first])
         let refs = try await repository.refs()

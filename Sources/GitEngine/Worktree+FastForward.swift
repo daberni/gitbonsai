@@ -20,21 +20,21 @@ public struct FastForwardResult: Sendable, Equatable {
     public var localChangesConflicted = false
 }
 
-extension Repository {
+extension Worktree {
     /// Moves the checked-out branch forward to `revision` (a branch, tag, remote branch or full SHA) with `git merge --ff-only`.
     /// A target the branch already contains, or one it has diverged from, is refused before anything runs.
     /// Local changes always come along (`--autostash`), as with pull; when they conflict on their way back, the result says so.
     public func fastForwardCurrentBranch(to revision: Revision) async throws -> FastForwardResult {
         guard let branch = await currentBranchRef() else { throw FastForwardError.detachedHead }
-        let before = try await branchHead(branch)
+        let before = try await repository.branchHead(branch)
         let target = try await commitID(of: revision)
         guard before != target, await !isAncestor(target.revision, of: before.revision) else { throw FastForwardError.upToDate(branch: branch) }
         guard await isAncestor(before.revision, of: target.revision) else { throw FastForwardError.notFastForward(branch: branch) }
         let arguments = ["merge", "--ff-only", "--autostash", revision.rawValue]
         let result = try await runner.runWrite(arguments)
-        let after = try await branchHead(branch)
+        let after = try await repository.branchHead(branch)
         let count = try await runner.run(["rev-list", "--count", "\(before)..\(after)"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return FastForwardResult(branch: branch, commits: Int(count) ?? 0, commandLine: "git " + arguments.joined(separator: " "), localChangesConflicted: Self.autostashConflicted(result.stdoutString + "\n" + result.stderr))
+        return FastForwardResult(branch: branch, commits: Int(count) ?? 0, commandLine: "git " + arguments.joined(separator: " "), localChangesConflicted: Repository.autostashConflicted(result.stdoutString + "\n" + result.stderr))
     }
 
     /// Moves another local branch forward to the commit HEAD points at, without a checkout.
@@ -43,7 +43,7 @@ extension Repository {
         let place = try await pullPlace(of: branch)
         if case .current = place { throw FastForwardError.isCurrentBranch(branch: branch) }
         let head = try await commitID(of: "HEAD")
-        let before = try await branchHead(branch)
+        let before = try await repository.branchHead(branch)
         guard before != head, await !isAncestor(head.revision, of: before.revision) else { throw FastForwardError.upToDate(branch: branch) }
         guard await isAncestor(before.revision, of: head.revision) else { throw FastForwardError.notFastForward(branch: branch) }
         let commandLine: String
@@ -52,12 +52,12 @@ extension Repository {
             let arguments = ["fetch", "--no-write-fetch-head", ".", "HEAD:\(branch)"]
             _ = try await runner.runWrite(arguments)
             commandLine = "git " + arguments.joined(separator: " ")
-        case .worktree(let path):
+        case .worktree(let worktree):
             let arguments = ["merge", "--ff-only", head.rawValue]
-            _ = try await Repository(path: path, gitPath: runner.gitPath).runner.runWrite(arguments)
-            commandLine = "git -C \(path) " + arguments.joined(separator: " ")
+            _ = try await worktree.runner.runWrite(arguments)
+            commandLine = "git -C \(worktree.path) " + arguments.joined(separator: " ")
         }
-        let after = try await branchHead(branch)
+        let after = try await repository.branchHead(branch)
         let count = try await runner.run(["rev-list", "--count", "\(before)..\(after)"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         return (FastForwardResult(branch: branch, commits: Int(count) ?? 0, commandLine: commandLine), place)
     }

@@ -67,12 +67,12 @@ final class DetailFilesController {
     // MARK: Working directory
 
     /// The file list appears with its line counts; an update keeps the shown list and replaces its sections once the new counts are known, in one step.
-    func loadWorkingDirectory(status: RepositoryStatus, repository: Repository, into list: FileListView, isUpdate: Bool) {
+    func loadWorkingDirectory(status: RepositoryStatus, worktree: Worktree, into list: FileListView, isUpdate: Bool) {
         loadTask?.cancel()
         loadTask = Task {
             let counting = Task {
-                async let unstagedStats = repository.workingStats(staged: false)
-                async let stagedStats = repository.workingStats(staged: true)
+                async let unstagedStats = worktree.workingStats(staged: false)
+                async let stagedStats = worktree.workingStats(staged: true)
                 return ((try? await unstagedStats) ?? [:], (try? await stagedStats) ?? [:])
             }
             // Names and counts appear together; only when counting takes longer do the names show first, so a huge change set is not left blank.

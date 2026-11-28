@@ -37,8 +37,8 @@ final class CommitUseCase {
         form.onShiftChanged = { [weak self] in self?.updateButton() }
         Task { [weak self] in
             guard let self else { return }
-            signing = await viewModel.repository.signingFormat()
-            template = await viewModel.repository.commitTemplate()
+            signing = await viewModel.worktree.signingFormat()
+            template = await viewModel.worktree.commitTemplate()
             applyTemplate()
             updateButton()
         }
@@ -99,7 +99,7 @@ final class CommitUseCase {
             draft = (form.subjectText, form.bodyText)
             Task { [weak self] in
                 guard let self else { return }
-                let last = await viewModel.repository.lastCommitMessage() ?? ""
+                let last = await viewModel.worktree.lastCommitMessage() ?? ""
                 guard toggle == amendToggles else { return }
                 amendedMessage = last
                 let parts = last.components(separatedBy: "\n")
@@ -128,18 +128,18 @@ final class CommitUseCase {
     private func run(amend: Bool, all: Bool = false) {
         let message = message
         let signOff = form.isSignOff
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let model = viewModel
         isCommitting = true
         updateButton()
         Task { [weak self] in
             do {
                 if all {
-                    try await repository.commitAll(message: message, trailers: [], signOff: signOff)
+                    try await worktree.commitAll(message: message, trailers: [], signOff: signOff)
                 } else {
                     // An amend runs without asking, also when the commit is pushed: the status line's Undo resets softly to the commit before.
                     let scope: UndoScope? = amend ? .reset(.soft) : nil
-                    try await model.withUndoPoint(scope: scope, operation: "git commit --amend") { try await repository.commit(message: message, amend: amend, trailers: [], signOff: signOff) }
+                    try await model.withUndoPoint(scope: scope, operation: "git commit --amend") { try await worktree.commit(message: message, amend: amend, trailers: [], signOff: signOff) }
                 }
                 self?.clear()
             } catch {

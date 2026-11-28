@@ -13,7 +13,7 @@ final class DiffTests: XCTestCase {
         try fixture.commit("base", file: "numbers.txt", contents: numbered())
         try fixture.write("numbers.txt", numbered(changing: [2: "line two", 18: "line eighteen"]))
 
-        let diff = try await XCTUnwrapAsync(await fixture.repository.diff(of: "numbers.txt", in: .unstaged))
+        let diff = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "numbers.txt", in: .unstaged))
         XCTAssertEqual(diff.hunks.count, 2)
         XCTAssertEqual(diff.stat, DiffStat(added: 2, removed: 2))
         let second = diff.hunks[1]
@@ -36,21 +36,21 @@ final class DiffTests: XCTestCase {
         try fixture.write("fresh.txt", "hello\n")
         try fixture.git("add", "-A")
         let commit = try fixture.commit("change", file: "other.txt", contents: "x\n")
-        let history = try await fixture.repository.collectLog()
+        let history = try await fixture.worktree.collectLog()
         XCTAssertEqual(history[0].id, commit)
 
-        let renamed = try await XCTUnwrapAsync(await fixture.repository.diff(of: "new name.txt", originalPath: "old name.txt", in: .commit(history[0])))
+        let renamed = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "new name.txt", originalPath: "old name.txt", in: .commit(history[0])))
         XCTAssertEqual(renamed.path, "new name.txt")
         XCTAssertEqual(renamed.oldPath, "old name.txt")
         let last = try XCTUnwrap(renamed.hunks.last?.lines.last)
         XCTAssertEqual(last.text, "last line")
         XCTAssertTrue(last.missingNewline)
 
-        let fresh = try await XCTUnwrapAsync(await fixture.repository.diff(of: "fresh.txt", in: .commit(history[0])))
+        let fresh = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "fresh.txt", in: .commit(history[0])))
         XCTAssertTrue(fresh.isNew)
         XCTAssertEqual(fresh.stat, DiffStat(added: 1, removed: 0))
 
-        let files = try await fixture.repository.changedFiles(of: history[0])
+        let files = try await fixture.worktree.repository.changedFiles(of: history[0])
         XCTAssertEqual(files.first { $0.path == "new name.txt" }?.stat, DiffStat(added: 1, removed: 1), "numstat of a rename is keyed by the new path")
     }
 
@@ -67,14 +67,14 @@ final class DiffTests: XCTestCase {
         try fixture.write("kept.txt", numbered(changing: [10: "line ten"]))
         try fixture.git("add", "-A")
 
-        let pure = try await XCTUnwrapAsync(await fixture.repository.diff(of: "src/birnen/neu.txt", originalPath: "src/äpfel/alt.txt", in: .staged))
+        let pure = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "src/birnen/neu.txt", originalPath: "src/äpfel/alt.txt", in: .staged))
         XCTAssertEqual(pure.change, .renamed)
         XCTAssertEqual(pure.oldPath, "src/äpfel/alt.txt")
         XCTAssertEqual(pure.similarity, 100)
         XCTAssertTrue(pure.hunks.isEmpty)
         XCTAssertTrue(pure.hasNoContentChange)
 
-        let edited = try await XCTUnwrapAsync(await fixture.repository.diff(of: "kept.txt", originalPath: "keep.txt", in: .staged))
+        let edited = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "kept.txt", originalPath: "keep.txt", in: .staged))
         XCTAssertEqual(edited.change, .renamed)
         XCTAssertTrue((80..<100).contains(edited.similarity ?? 0), "similarity \(String(describing: edited.similarity))")
         XCTAssertFalse(edited.hasNoContentChange)
@@ -86,7 +86,7 @@ final class DiffTests: XCTestCase {
         try fixture.commit("base", file: "run.sh", contents: "echo hi\n")
         try fixture.git("update-index", "--chmod=+x", "run.sh")
 
-        let diff = try await XCTUnwrapAsync(await fixture.repository.diff(of: "run.sh", in: .staged))
+        let diff = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "run.sh", in: .staged))
         XCTAssertEqual(diff.change, .modified)
         XCTAssertEqual(diff.oldMode, "100644")
         XCTAssertEqual(diff.newMode, "100755")
@@ -122,7 +122,7 @@ final class DiffTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.commit("base", file: "numbers.txt", contents: numbered())
         try fixture.write("numbers.txt", numbered(changing: [2: "line two", 18: "line eighteen"]))
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let unstaged = try await XCTUnwrapAsync(await repo.diff(of: "numbers.txt", in: .unstaged))
         try await repo.stage(unstaged.hunks[1], of: unstaged)
@@ -146,7 +146,7 @@ final class DiffTests: XCTestCase {
             try fixture.git(["config"] + setting)
             try fixture.commit("base", file: "numbers.txt", contents: numbered())
             try fixture.write("numbers.txt", numbered(changing: [2: "line two", 18: "line eighteen"]))
-            let repo = fixture.repository
+            let repo = fixture.worktree
 
             let unstaged = try await XCTUnwrapAsync(await repo.diff(of: "numbers.txt", in: .unstaged))
             XCTAssertEqual(unstaged.path, "numbers.txt", setting[0])
@@ -166,7 +166,7 @@ final class DiffTests: XCTestCase {
         try fixture.git("commit", "-q", "-m", "base")
         let changed = base.replacingOccurrences(of: "Zeile 2 ", with: "Zeile zwei ").replacingOccurrences(of: "Zeile 18 ", with: "Zeile achtzehn \u{df} ")
         try latin1(changed).write(to: fixture.url.appendingPathComponent("latin1.txt"))
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let unstaged = try await XCTUnwrapAsync(await repo.diff(of: "latin1.txt", in: .unstaged))
         XCTAssertEqual(unstaged.hunks.count, 2)
@@ -181,7 +181,7 @@ final class DiffTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.commit("base")
         try fixture.write("notes/new file.txt", "a\nb\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let diff = try await XCTUnwrapAsync(await repo.diff(of: "notes/new file.txt", in: .untracked))
         XCTAssertTrue(diff.isNew)
@@ -202,7 +202,7 @@ final class DiffTests: XCTestCase {
         try fixture.write("numbers.txt", numbered(changing: [10: "line ten"]))
         try fixture.git("add", "numbers.txt")
         try fixture.write("numbers.txt", numbered(changing: [2: "line two", 10: "line ten", 18: "line eighteen"]))
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let stagedBefore = try await repo.diff(of: "numbers.txt", in: .staged)
 
         let unstaged = try await XCTUnwrapAsync(await repo.diff(of: "numbers.txt", in: .unstaged))
@@ -220,7 +220,7 @@ final class DiffTests: XCTestCase {
         try fixture.commit("base", file: "numbers.txt", contents: numbered())
         try fixture.write("numbers.txt", numbered(changing: [2: "line two", 18: "line eighteen"]))
 
-        let diff = try await XCTUnwrapAsync(await fixture.repository.diff(of: "numbers.txt", in: .unstaged, fullFile: true))
+        let diff = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "numbers.txt", in: .unstaged, fullFile: true))
         XCTAssertEqual(diff.hunks.count, 1)
         var expected: [DiffLine] = [DiffLine(kind: .context, text: "line 1", oldNumber: 1, newNumber: 1)]
         expected.append(DiffLine(kind: .removed, text: "line 2", oldNumber: 2, newNumber: nil))
@@ -238,7 +238,7 @@ final class DiffTests: XCTestCase {
         try fixture.commit("base", file: "numbers.txt", contents: numbered())
         try fixture.git("rm", "-q", "numbers.txt")
 
-        let diff = try await XCTUnwrapAsync(await fixture.repository.diff(of: "numbers.txt", in: .staged, fullFile: true))
+        let diff = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "numbers.txt", in: .staged, fullFile: true))
         XCTAssertTrue(diff.isDeleted)
         XCTAssertEqual(diff.hunks.flatMap(\.lines), (1...20).map { (number: Int) in DiffLine(kind: .removed, text: "line \(number)", oldNumber: number, newNumber: nil) })
     }
@@ -250,7 +250,7 @@ final class DiffTests: XCTestCase {
         try fixture.write("numbers.txt", numbered(changing: [2: "line two"]))
         try fixture.git("add", "numbers.txt")
         try fixture.write("numbers.txt", numbered(changing: [2: "line two", 18: "line eighteen"]))
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.discardUnstagedChanges(["numbers.txt"])
 
@@ -282,7 +282,7 @@ final class DiffTests: XCTestCase {
         try fixture.git("add", "added.txt")
         try fixture.write("untracked.txt", "keep\n")
 
-        try await fixture.repository.discardAllChanges()
+        try await fixture.worktree.discardAllChanges()
 
         XCTAssertEqual(try fixture.git("status", "--porcelain", "--untracked-files=all"), "?? untracked.txt")
         XCTAssertEqual(try String(contentsOf: fixture.url.appendingPathComponent("a.txt"), encoding: .utf8), "a\n")
@@ -296,7 +296,7 @@ final class DiffTests: XCTestCase {
         try fixture.commit("base")
         try fixture.write("notes/new file.txt", "a\nb\n")
         try fixture.write("notes/keep.txt", "c\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let diff = try await XCTUnwrapAsync(await repo.diff(of: "notes/new file.txt", in: .untracked))
         XCTAssertEqual(diff.hunks.count, 1)

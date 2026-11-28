@@ -172,30 +172,30 @@ final class TagActions {
     }
 
     func fetch(_ name: RefName, from remote: RemoteName) {
-        runner.run(failure: LocalizedStringResource("failure.tag.notFetched", defaultValue: "Tag not fetched", bundle: .module), note: "git fetch --no-tags \(remote) \(name):\(name)") { try await $0.fetchTag(name, from: remote) }
+        runner.run(failure: LocalizedStringResource("failure.tag.notFetched", defaultValue: "Tag not fetched", bundle: .module), note: "git fetch --no-tags \(remote) \(name):\(name)") { try await $0.repository.fetchTag(name, from: remote) }
     }
 
     func push(_ name: RefName, to remote: RemoteName) {
-        runner.run(failure: LocalizedStringResource("failure.tag.notPushed", defaultValue: "Tag not pushed", bundle: .module), note: "git push \(remote) \(name)") { try await $0.pushTag(name, to: remote) }
+        runner.run(failure: LocalizedStringResource("failure.tag.notPushed", defaultValue: "Tag not pushed", bundle: .module), note: "git push \(remote) \(name)") { try await $0.repository.pushTag(name, to: remote) }
     }
 
     /// The remote's tag points elsewhere; only a force push replaces it, so it asks first.
     private func replace(_ name: RefName, on remote: RemoteName) {
         Task {
             guard await confirm(LocalizedStringResource("tag.replaceRemote.title", defaultValue: "Replace Tag on Remote?", bundle: .module), names: RefString(names: [name, remote]), button: LocalizedStringResource("tag.replaceRemote.confirm", defaultValue: "Replace", bundle: .module)) else { return }
-            runner.run(failure: LocalizedStringResource("failure.tag.notPushed", defaultValue: "Tag not pushed", bundle: .module), note: "git push --force \(remote) \(name)") { try await $0.pushTag(name, to: remote, force: true) }
+            runner.run(failure: LocalizedStringResource("failure.tag.notPushed", defaultValue: "Tag not pushed", bundle: .module), note: "git push --force \(remote) \(name)") { try await $0.repository.pushTag(name, to: remote, force: true) }
         }
     }
 
     func deleteLocally(_ name: RefName) {
         // Runs without asking: the status line's Undo puts the tag object back.
-        runner.run(failure: LocalizedStringResource("failure.tag.notDeleted", defaultValue: "Tag not deleted", bundle: .module), note: "git tag --delete \(name.shortName)", undo: UndoScope(refs: [name])) { try await $0.deleteTag(name) }
+        runner.run(failure: LocalizedStringResource("failure.tag.notDeleted", defaultValue: "Tag not deleted", bundle: .module), note: "git tag --delete \(name.shortName)", undo: UndoScope(refs: [name])) { try await $0.repository.deleteTag(name) }
     }
 
     func deleteRemotely(_ name: RefName, on remote: RemoteName) {
         Task {
             guard await confirm(LocalizedStringResource("tag.deleteRemote.title", defaultValue: "Delete Tag on Remote?", bundle: .module), names: RefString(names: [name, remote]), button: LocalizedStringResource("tag.deleteRemote.confirm", defaultValue: "Delete on \(remote.rawValue)", bundle: .module)) else { return }
-            runner.run(failure: LocalizedStringResource("failure.tag.notDeletedOnRemote", defaultValue: "Tag not deleted on \(remote.pill)", bundle: .module), note: "git push \(remote) --delete \(name)") { try await $0.deleteRemoteTag(name, on: remote) }
+            runner.run(failure: LocalizedStringResource("failure.tag.notDeletedOnRemote", defaultValue: "Tag not deleted on \(remote.pill)", bundle: .module), note: "git push \(remote) --delete \(name)") { try await $0.repository.deleteRemoteTag(name, on: remote) }
         }
     }
 

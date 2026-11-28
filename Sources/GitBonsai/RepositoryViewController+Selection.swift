@@ -136,7 +136,7 @@ extension RepositoryViewController {
         let wipRow = viewModel.kinds.firstIndex(of: .wip)
         let commits = rows.filter { $0 != wipRow }.map { viewModel.commits[$0] }
         let workingTreeBase = wipRow.flatMap { rows.contains($0) } == true && commits.count == 1 ? commits.first : nil
-        let panel = detail.showComparison(of: commits, workingTreeBase: workingTreeBase, repository: viewModel.repository)
+        let panel = detail.showComparison(of: commits, workingTreeBase: workingTreeBase, worktree: viewModel.worktree)
         panel.onFilesReplaced = { [weak self] models in
             guard let self, !detail.files.selectedFiles.isEmpty else { return }
             let matches = detail.files.selectedFiles.compactMap { open in models.first { $0.selection.path == open.path }?.selection }
@@ -153,7 +153,7 @@ extension RepositoryViewController {
         guard let row else { detail.showNothing(); return }
         if viewModel.kinds[row] == .wip, let status = viewModel.status {
             shownStatus = status
-            detail.showWorkingDirectory(status: status, repository: viewModel.repository)
+            detail.showWorkingDirectory(status: status, worktree: viewModel.worktree)
         } else {
             detail.show(commit: viewModel.commits[row], strand: Theme.strand(viewModel.rows[row].color), repository: viewModel.repository, isStash: viewModel.kinds[row] == .stash)
         }

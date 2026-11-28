@@ -6,7 +6,7 @@ See also: [Feature overview](feature-overview.md) · [Screens](screens.md) · [F
 
 | Layer | Target | Depends on | Responsibility |
 |---|---|---|---|
-| Engine | `GitEngine` | Foundation | Process runner, models, parsers, the `Repository` facade, file watching, command rules, commit search |
+| Engine | `GitEngine` | Foundation | Process runner, models, parsers, the `Repository` and `Worktree` facades, file watching, command rules, commit search |
 | Layout | `GraphLayout` | `GitEngine` | Incremental lane layout of the commit graph, row diffs for in-place refreshes; pure functions over `Commit` values |
 | Avatars | `Avatars` | Foundation | Author avatars from the remote host (GitHub, GitLab) or Gravatar, with memory and disk caches |
 | Text | `TextViewerModel` | Foundation, swift-tree-sitter, tree-sitter grammars, `TreeSitterScanners`, the vendored `TreeSitterSCSS`, `TreeSitterXML` and `TreeSitterProperties` | The text viewer's model: decoding and line index (`TextDocument`), line/column selection, find, syntax highlighting by file extension (`SyntaxLanguage`, `SyntaxHighlighter`, an actor that parses once and answers highlights per range) |
@@ -48,7 +48,7 @@ Dependencies are passed by initializer, never looked up: there is no shared inst
 | `main.swift` (composition root) | `AppContext`: `Persistence` (the defaults domain), `AppSettings`, `Pasteboard`, `AvatarStore` (cache folder and network transport), `TraceSink` (`os.Logger`), `SessionStore`, `RepositoryDiscoveryStore` | `AppDelegate` |
 | `AppDelegate` | `SettingsWindowController` (on first use) | `MainWindowController` gets a closure that opens it |
 | `MainWindowController` | `CommandBarController`, `CloneController`, `WelcomeView`; per repository tab its `GraphViewModel` and one `RepositoryContext` around it | `RepositoryViewController(context:)` |
-| `RepositoryContext` | the tab's `GraphViewModel` (`model`), `TabLifecycle`, `Toast`, one `Prompting` implementation (`ActionPrompter`), one `ActionRunner`; the current `Repository` | every controller, use case and action group of the tab, by `init(context:)` |
+| `RepositoryContext` | the tab's `GraphViewModel` (`model`), `TabLifecycle`, `Toast`, one `Prompting` implementation (`ActionPrompter`), one `ActionRunner`; the `Repository` and the `Worktree` the tab shows | every controller, use case and action group of the tab, by `init(context:)` |
 
 - `Prompting` is the tab's one way to ask and tell: forms, confirmations, save locations, failure reports, toasts and the way to the conflicts. A question of a tab in the background waits until the tab is shown again.
 - The context carries the tab's state, the view model, beside its services. `ActionRunner` still sees only `ActionContext`, what one action runs in: the repository, an undo point (`withUndoPoint(scope:operation:_:)`) and the refresh. `GraphViewModel` provides it.
@@ -118,7 +118,7 @@ git log (stream) ─▶ LogParser.feed ─▶ GraphLayout ─▶ LogLoader batch
                                                                GraphRowView draws lanes, nodes and labels with CoreGraphics
 ```
 
-1. `Repository` streams `git log`; `LogParser` yields `Commit` values as soon as a record is complete.
+1. `Worktree` streams `git log`; `LogParser` yields `Commit` values as soon as a record is complete.
 2. `GraphLayout` keeps only the active lanes and returns a row per commit with its lane, colour and edges to the next row. Memory per row is constant. A lane keeps its colour from fork to merge.
 3. `LogLoader` hands rows over in batches: the first after a screenful (300 commits) or 50 ms, later ones after 500 commits or 100 ms. On opening, status, stashes and the log start off the main actor while the window is still being built. The table inserts them and asks only for visible rows.
 4. `GraphRowView` draws lanes, edges, nodes, ref pills and text directly. There is never one view per commit.
@@ -133,7 +133,8 @@ There is no on-disk cache: every open streams the history from git.
 |---|---|---|
 | `GitRunner` | actor per worktree path | Processes, command log |
 | `IndexLockQueue` | one per resolved working tree, process-wide | Order of writes and index-refreshing reads |
-| `Repository` | `Sendable` facade | Starts commands on its runner, returns values and streams |
+| `Repository` | `Sendable` facade | Runs what all worktrees share (refs, remotes, stashes, config, fetch, push) in the common directory, where `HEAD` names no worktree's checkout |
+| `Worktree` | `Sendable` value | Runs what needs a working tree (HEAD, index, files: status, log, commit, checkout, rebase, stage) on that worktree's runner; its `repository` is shared |
 | `RepositoryWatcher` | own dispatch queue | FSEvents and bursts |
 | `GraphViewModel` and controllers | `@MainActor` | Loaded history, status, refs and worktrees of a tab; the controllers own one interaction each |
 | Views | main actor | AppKit |

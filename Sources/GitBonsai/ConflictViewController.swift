@@ -13,7 +13,7 @@ final class ConflictViewController: NSObject {
     /// The path no longer has a conflict, resolved here, in a merge window or in the merge tool; the status is read again already.
     var onResolved: ((String) -> Void)?
 
-    private let repository: () -> Repository
+    private let worktree: () -> Worktree
     private let sides: () -> ConflictSides
     private let refresh: () async -> Void
     let prompter: any Prompting
@@ -38,7 +38,7 @@ final class ConflictViewController: NSObject {
 
     init(context: RepositoryContext, sides: @escaping () -> ConflictSides) {
         let viewModel = context.model
-        repository = { viewModel.repository }
+        worktree = { viewModel.worktree }
         self.sides = sides
         refresh = { await viewModel.refresh(note: nil) }
         prompter = context.prompter
@@ -101,11 +101,11 @@ final class ConflictViewController: NSObject {
     /// Reads the conflict and only then replaces what is shown; `ready` runs once it is in place. A path that is no longer unmerged counts as resolved; any other failure is reported with Retry and keeps what is shown.
     func show(path: String, ready: (() -> Void)? = nil) {
         loadTask?.cancel()
-        let repository = self.repository()
+        let worktree = self.worktree()
         loadTask = Task { [weak self] in
             let loaded: Result<Conflict, Error>
-            do { loaded = .success(try await repository.conflict(at: path)) } catch { loaded = .failure(error) }
-            let mergeTool = await repository.mergeToolName()
+            do { loaded = .success(try await worktree.conflict(at: path)) } catch { loaded = .failure(error) }
+            let mergeTool = await worktree.mergeToolName()
             guard let self, !Task.isCancelled else { return }
             switch loaded {
             case .success(let conflict):
@@ -131,9 +131,9 @@ final class ConflictViewController: NSObject {
     /// After the working tree or index changed elsewhere: once the path has no conflict left, the view gives way; otherwise it stays as it is, decisions included.
     func reload() {
         guard let path, !isWriting else { return }
-        let repository = self.repository()
+        let worktree = self.worktree()
         Task { [weak self] in
-            let stages = try? await repository.conflictStages()
+            let stages = try? await worktree.conflictStages()
             guard let self, self.path == path, let stages else { return }
             if stages[path] == nil { resolved(path) }
         }
@@ -150,8 +150,8 @@ final class ConflictViewController: NSObject {
             let session = sessions[key] ?? ConflictSession(conflict: conflict, document: document, sides: sides(), states: [])
             if sessions[key] == nil {
                 sessions[key] = session
-                let repository = self.repository()
-                Task { await session.findWordMerges(in: repository) }
+                let worktree = self.worktree()
+                Task { await session.findWordMerges(in: worktree) }
             }
             self.session = session
             observation = session.observe { [weak self] in self?.showSession() }
@@ -263,20 +263,20 @@ final class ConflictViewController: NSObject {
         }
     }
 
-    private func run(_ path: String, _ operation: @escaping @Sendable (Repository) async throws -> Void) {
+    private func run(_ path: String, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
         guard !isWriting else { return }
         isWriting = true
-        let repository = self.repository()
+        let worktree = self.worktree()
         Task { [weak self] in
             do {
-                try await operation(repository)
+                try await operation(worktree)
             } catch {
                 self?.prompter.report(error, title: LocalizedStringResource("failure.conflict.notResolved", defaultValue: "Conflict not resolved", bundle: .module))
             }
             await self?.refresh()
             self?.isWriting = false
             // Stages that could not be read say nothing about the file; its session and the decisions in it stay.
-            guard let stages = try? await repository.conflictStages() else { return }
+            guard let stages = try? await worktree.conflictStages() else { return }
             if stages[path] == nil { self?.resolved(path) }
         }
     }
@@ -292,11 +292,11 @@ final class ConflictViewController: NSObject {
     /// Waits for the merge tool. Resolved there, the view gives way; otherwise the conflict is read again, as the tool may have changed the file.
     func openMergeTool() {
         guard let path else { return }
-        let repository = self.repository()
+        let worktree = self.worktree()
         header.resolve.isEnabled = false
         Task { [weak self] in
             do {
-                _ = try await repository.openMergeTool(for: path)
+                _ = try await worktree.openMergeTool(for: path)
             } catch {
                 self?.prompter.report(error, title: LocalizedStringResource("failure.conflict.mergeToolFailed", defaultValue: "Merge tool failed", bundle: .module))
             }

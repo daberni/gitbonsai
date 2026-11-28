@@ -37,9 +37,9 @@ final class RemoteActions {
             self.sheet = nil
             guard let request else { return }
             let failure = LocalizedStringResource("failure.remote.notAdded", defaultValue: "Remote not added", bundle: .module)
-            guard await runner.perform(failure: failure, note: "git remote add", { try await $0.addRemote(request.name, url: request.url) }) == nil, request.fetch else { return }
+            guard await runner.perform(failure: failure, note: "git remote add", { try await $0.repository.addRemote(request.name, url: request.url) }) == nil, request.fetch else { return }
             let fetch = FetchVariant.remote(request.name, prune: false)
-            await runner.perform(failure: LocalizedStringResource("failure.fetch.failed", defaultValue: "Fetch failed", bundle: .module), note: fetch.commandLine) { try await $0.fetch(fetch) }
+            await runner.perform(failure: LocalizedStringResource("failure.fetch.failed", defaultValue: "Fetch failed", bundle: .module), note: fetch.commandLine) { try await $0.repository.fetch(fetch) }
         }
     }
 
@@ -56,10 +56,10 @@ final class RemoteActions {
             guard let request else { return }
             let failure = LocalizedStringResource("failure.remote.notChanged", defaultValue: "Remote not changed", bundle: .module)
             if request.name != remote {
-                guard await runner.perform(failure: failure, note: "git remote rename", { try await $0.renameRemote(remote, to: request.name) }) == nil else { return }
+                guard await runner.perform(failure: failure, note: "git remote rename", { try await $0.repository.renameRemote(remote, to: request.name) }) == nil else { return }
             }
             if request.url != url {
-                await runner.perform(failure: failure, note: "git remote set-url") { try await $0.setRemoteURL(request.name, url: request.url) }
+                await runner.perform(failure: failure, note: "git remote set-url") { try await $0.repository.setRemoteURL(request.name, url: request.url) }
             }
         }
     }
@@ -68,8 +68,8 @@ final class RemoteActions {
     func remove(_ remote: RemoteName) {
         let viewModel = viewModel
         let note = "git remote remove \(remote)"
-        runner.run(failure: LocalizedStringResource("failure.remote.notRemoved", defaultValue: "Remote not removed", bundle: .module), note: note) { repository in
-            let removed = try await repository.removeRemoteKeepingConfig(remote)
+        runner.run(failure: LocalizedStringResource("failure.remote.notRemoved", defaultValue: "Remote not removed", bundle: .module), note: note) { worktree in
+            let removed = try await worktree.repository.removeRemoteKeepingConfig(remote)
             await MainActor.run { viewModel.undoOffer = UndoOffer(remote: removed, operation: note) }
         }
     }

@@ -40,13 +40,13 @@ final class PullPushTests: XCTestCase {
         let mine = try setup.local.commit("mine", file: "mine.txt")
 
         do {
-            try await setup.local.repository.pull(PullVariant(mode: .fastForwardOnly))
+            try await setup.local.worktree.pull(PullVariant(mode: .fastForwardOnly))
             XCTFail("a diverged pull must not succeed with --ff-only")
         } catch let error as GitError {
             XCTAssertEqual(error.kind, .divergedPull, error.stderr)
         }
         XCTAssertEqual(try setup.local.objectID("HEAD"), mine)
-        let progress = await setup.local.repository.operationInProgress()
+        let progress = await setup.local.worktree.operationInProgress()
         XCTAssertNil(progress)
     }
 
@@ -56,7 +56,7 @@ final class PullPushTests: XCTestCase {
         try setup.other.commit("theirs", file: "theirs.txt")
         try setup.other.git("push", "-q", "origin", "main")
 
-        try await setup.local.repository.pull(PullVariant(mode: .fastForwardOnly))
+        try await setup.local.worktree.pull(PullVariant(mode: .fastForwardOnly))
         XCTAssertEqual(try setup.local.objectID("HEAD"), try remoteHead(setup))
     }
 
@@ -67,7 +67,7 @@ final class PullPushTests: XCTestCase {
         try setup.other.git("push", "-q", "origin", "main")
         try setup.local.commit("mine", file: "mine.txt")
 
-        try await setup.local.repository.pull(PullVariant(mode: .rebase))
+        try await setup.local.worktree.pull(PullVariant(mode: .rebase))
         XCTAssertEqual(try setup.local.git("log", "--format=%s", "-3"), "mine\ntheirs\nbase")
         XCTAssertEqual(try setup.local.objectID("HEAD^"), try remoteHead(setup))
         XCTAssertEqual(try setup.local.git("rev-list", "--merges", "--count", "HEAD"), "0")
@@ -82,23 +82,23 @@ final class PullPushTests: XCTestCase {
         // A configured ff-only must not stop the explicit merge variant.
         try setup.local.git("config", "pull.ff", "only")
 
-        try await setup.local.repository.pull(PullVariant(mode: .merge))
+        try await setup.local.worktree.pull(PullVariant(mode: .merge))
         XCTAssertEqual(try setup.local.git("rev-list", "--parents", "-1", "HEAD").split(separator: " ").count, 3)
 
         try setup.other.commit("theirs again", file: "shared.txt", contents: "theirs\n")
         try setup.other.git("push", "-q", "origin", "main")
         try setup.local.commit("mine again", file: "shared.txt", contents: "mine\n")
         do {
-            try await setup.local.repository.pull(PullVariant(mode: .merge))
+            try await setup.local.worktree.pull(PullVariant(mode: .merge))
             XCTFail("conflicting merge must throw")
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict, error.stderr)
         }
-        let progress = await setup.local.repository.operationInProgress()
+        let progress = await setup.local.worktree.operationInProgress()
         XCTAssertEqual(progress?.kind, .merge)
         XCTAssertEqual(progress?.commit, try remoteHead(setup))
-        try await setup.local.repository.abortOperation(.merge)
-        let after = await setup.local.repository.operationInProgress()
+        try await setup.local.worktree.abortOperation(.merge)
+        let after = await setup.local.worktree.operationInProgress()
         XCTAssertNil(after)
     }
 
@@ -116,7 +116,7 @@ final class PullPushTests: XCTestCase {
             try setup.local.git("add", "staged.txt")
             try setup.local.write("untracked.txt", "new\n")
 
-            let result = try await setup.local.repository.pull(PullVariant(mode: mode))
+            let result = try await setup.local.worktree.pull(PullVariant(mode: mode))
 
             XCTAssertFalse(result.localChangesConflicted, "\(mode)")
             XCTAssertEqual(try setup.local.git("merge-base", "--is-ancestor", try remoteHead(setup), "HEAD"), "", "\(mode) took the upstream")
@@ -135,14 +135,14 @@ final class PullPushTests: XCTestCase {
             if mode == .rebase { try setup.local.commit("mine", file: "mine.txt") }
             try setup.local.write("file.txt", "mine\n")
 
-            let result = try await setup.local.repository.pull(PullVariant(mode: mode))
+            let result = try await setup.local.worktree.pull(PullVariant(mode: mode))
 
             XCTAssertTrue(result.localChangesConflicted, "\(mode)")
             XCTAssertEqual(try setup.local.git("merge-base", "--is-ancestor", try remoteHead(setup), "HEAD"), "", "\(mode) took the upstream")
             XCTAssertEqual(try setup.local.git("status", "--porcelain"), "UU file.txt", "\(mode)")
             XCTAssertTrue(try String(contentsOf: setup.local.url.appendingPathComponent("file.txt"), encoding: .utf8).contains("<<<<<<<"), "\(mode)")
             XCTAssertTrue(try setup.local.git("stash", "list").hasSuffix("autostash"), "\(mode)")
-            let progress = await setup.local.repository.operationInProgress()
+            let progress = await setup.local.worktree.operationInProgress()
             XCTAssertNil(progress, "\(mode): the pull is finished, only the changes conflict")
         }
     }
@@ -157,7 +157,7 @@ final class PullPushTests: XCTestCase {
         try setup.local.write("file.txt", "edited\n")
 
         do {
-            try await setup.local.repository.pull(PullVariant(mode: .fastForwardOnly))
+            try await setup.local.worktree.pull(PullVariant(mode: .fastForwardOnly))
             XCTFail("a diverged pull must not succeed with --ff-only")
         } catch let error as GitError {
             XCTAssertEqual(error.kind, .divergedPull, error.stderr)
@@ -169,20 +169,20 @@ final class PullPushTests: XCTestCase {
     func testDefaultPullModeFollowsPullRebaseThenPullFF() async throws {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
-        let repo = fixture.repository
+        let repo = fixture.worktree
         // Only values set here count: the developer's global configuration may set either key, and the local one wins.
         try fixture.git("config", "pull.rebase", "merges")
-        var mode = await repo.defaultPullMode()
+        var mode = await repo.repository.defaultPullMode()
         XCTAssertEqual(mode, .rebase)
         try fixture.git("config", "pull.rebase", "false")
         try fixture.git("config", "pull.ff", "only")
-        mode = await repo.defaultPullMode()
+        mode = await repo.repository.defaultPullMode()
         XCTAssertEqual(mode, .fastForwardOnly)
         try fixture.git("config", "pull.ff", "true")
-        mode = await repo.defaultPullMode()
+        mode = await repo.repository.defaultPullMode()
         XCTAssertEqual(mode, .merge)
         try fixture.git("config", "--unset", "pull.ff")
-        mode = await repo.defaultPullMode()
+        mode = await repo.repository.defaultPullMode()
         XCTAssertEqual(mode, .merge)
     }
 
@@ -266,7 +266,7 @@ final class PullPushTests: XCTestCase {
         let setup = try setUpRemote()
         defer { setup.remove() }
         try setup.local.git("tag", "v1")
-        try await setup.local.repository.push(.tags(remote: "origin"))
+        try await setup.local.worktree.repository.push(.tags(remote: "origin"))
         XCTAssertEqual(try setup.remote.git("--git-dir", setup.bare, "tag"), "v1")
     }
 }

@@ -13,7 +13,7 @@ public struct RemoteURLs: Sendable, Equatable {
     }
 
     public let remotes: [Remote]
-    /// Nil on a detached HEAD or a branch without upstream.
+    /// The remote of the branch asked about; nil without a branch or when it has no upstream.
     public let upstreamRemote: RemoteName?
 
     public init(remotes: [Remote], upstreamRemote: RemoteName?) {
@@ -23,11 +23,12 @@ public struct RemoteURLs: Sendable, Equatable {
 }
 
 extension Repository {
-    public func remoteURLs() async throws -> RemoteURLs {
+    /// The remotes with their URLs, and the remote `branch` pulls from; a worktree's checked-out branch names which one matters.
+    public func remoteURLs(upstreamOf branch: RefName? = nil) async throws -> RemoteURLs {
         // Exit code 1 means no remote is configured.
         let config = try await runner.run(["config", "-z", "--get-regexp", #"^remote\..*\.url$"#], accepting: [0, 1])
-        let branches = try await runner.run(["for-each-ref", "--format=%(HEAD)%00%(upstream:remotename)", "refs/heads"])
-        return RemoteURLs(remotes: Self.parseRemoteURLs(config.stdout), upstreamRemote: Self.parseUpstreamRemote(branches.stdout))
+        let upstream: RemoteName? = if let branch { await configValue("branch.\(branch.shortName).remote").map { RemoteName($0) } } else { nil }
+        return RemoteURLs(remotes: Self.parseRemoteURLs(config.stdout), upstreamRemote: upstream)
     }
 
     /// `remote.<name>.url\n<url>\0` per entry; a name may contain dots. A remote with several URLs keeps its first.
@@ -43,16 +44,5 @@ extension Repository {
             remotes.append(RemoteURLs.Remote(name: RemoteName(name), url: String(text[text.index(after: newline)...])))
         }
         return remotes
-    }
-
-    /// `*\0<remote>` marks the checked-out branch.
-    static func parseUpstreamRemote(_ data: Data) -> RemoteName? {
-        for line in data.split(separator: UInt8(ascii: "\n")) {
-            let fields = line.split(separator: 0, omittingEmptySubsequences: false)
-            guard fields.count == 2, fields[0] == Data("*".utf8)[...] else { continue }
-            let remote = String(decoding: fields[1], as: UTF8.self)
-            return remote.isEmpty ? nil : RemoteName(remote)
-        }
-        return nil
     }
 }

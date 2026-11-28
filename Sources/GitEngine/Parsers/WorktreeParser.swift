@@ -2,7 +2,7 @@ import Foundation
 
 /// Parses `git worktree list --porcelain -z`.
 public enum WorktreeParser {
-    public static func parse(_ data: Data) throws -> [Worktree] {
+    public static func parse(_ data: Data, repository: Repository) throws -> [Worktree] {
         // With -z each attribute line ends in NUL and entries are separated by an extra NUL, so an empty item closes an entry.
         let items = data.split(separator: 0, omittingEmptySubsequences: false).map { String(decoding: $0, as: UTF8.self) }
         var worktrees: [Worktree] = []
@@ -17,17 +17,10 @@ public enum WorktreeParser {
 
         func flush() {
             guard let currentPath = path else { return }
-            worktrees.append(Worktree(
-                path: currentPath,
-                headSHA: head.map { ObjectID($0) },
-                branch: branch.map { RefName($0) },
-                isMain: worktrees.isEmpty,
-                isBare: bare,
-                isDetached: detached,
-                isLocked: locked,
-                lockReason: lockReason,
-                isPrunable: prunable
-            ))
+            // An unborn branch lists the null object as its HEAD.
+            let commit = head.flatMap { $0.allSatisfy { $0 == "0" } ? nil : ObjectID($0) }
+            let state: Worktree.Head? = if let branch { .branch(RefName(branch), at: commit) } else if detached, let commit { .detached(commit) } else { nil }
+            worktrees.append(Worktree(path: currentPath, head: state, isMain: worktrees.isEmpty, isBare: bare, isLocked: locked, lockReason: lockReason, isPrunable: prunable, repository: repository))
             path = nil
             head = nil
             branch = nil

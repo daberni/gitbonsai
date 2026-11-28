@@ -3,7 +3,7 @@ import XCTest
 
 final class FileActionsTests: XCTestCase {
     private func commit(_ id: ObjectID, in fixture: FixtureRepo) async throws -> Commit {
-        let commits = try await fixture.repository.collectLog()
+        let commits = try await fixture.worktree.collectLog()
         return try XCTUnwrap(commits.first { $0.id == id })
     }
 
@@ -18,7 +18,7 @@ final class FileActionsTests: XCTestCase {
         defer { fixture.remove() }
         let old = try fixture.commit("old", contents: "one\n")
         try fixture.commit("new", contents: "two\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let clean = try await repo.hasLocalChanges(at: ["file.txt"])
         XCTAssertFalse(clean)
@@ -38,7 +38,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.write("other.txt", "untouched\n")
         try fixture.git("add", "other.txt")
         try fixture.git("commit", "-q", "-m", "other")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try fixture.write("file.txt", "local edit\n")
         let edited = try await repo.hasLocalChanges(at: ["file.txt"])
@@ -67,7 +67,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.git("rm", "-q", "gone.txt")
         try fixture.git("commit", "-q", "-m", "delete")
         let deletion = try await commit(try fixture.objectID("HEAD"), in: fixture)
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let revision = try await repo.restoreRevision(for: "gone.txt", of: deletion)
         XCTAssertEqual(revision, deletion.parents.first)
@@ -83,7 +83,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.git("commit", "-q", "-m", "rename")
         let rename = try await commit(try fixture.objectID("HEAD"), in: fixture)
         try fixture.write("after.txt", "edited\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let revision = try await repo.restoreRevision(for: "after.txt", of: rename)
         XCTAssertEqual(revision, rename.id)
@@ -107,7 +107,7 @@ final class FileActionsTests: XCTestCase {
         let change = try await commit(try fixture.objectID("HEAD"), in: fixture)
         try fixture.commit("later", file: "über/naïve.txt", contents: "three\n")
         try fixture.write("other.txt", "local\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         let touched = try await repo.hasLocalChanges(at: ["gone.txt", "über/naïve.txt"])
         XCTAssertFalse(touched)
@@ -134,7 +134,7 @@ final class FileActionsTests: XCTestCase {
         let change = try await commit(try fixture.objectID("HEAD"), in: fixture)
         // A later edit elsewhere in the file does not stop the revert.
         try fixture.write("ünï.txt", "uno\n2\n3\n4\n5\n6\n7\nzwei\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.revertChanges(of: change, paths: ["before.txt", "after.txt", "ünï.txt"])
 
@@ -159,7 +159,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.git("config", "color.diff", "always")
         try fixture.write(".git/info/attributes", "*.txt diff=upper\n")
 
-        try await fixture.repository.revertChanges(of: change, paths: ["a.txt"])
+        try await fixture.worktree.revertChanges(of: change, paths: ["a.txt"])
 
         XCTAssertEqual(try read(fixture, "a.txt"), "one\n")
     }
@@ -174,7 +174,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.git("commit", "-q", "-am", "change")
         let change = try await commit(try fixture.objectID("HEAD"), in: fixture)
         try fixture.write("b.txt", "three\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         do {
             try await repo.revertChanges(of: change, paths: ["a.txt", "b.txt"])
@@ -193,7 +193,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.write("c.txt", "two\n")
         try fixture.git("mv", "old.txt", "new.txt")
         try fixture.write("neu ü.txt", "fresh\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
 
         try await repo.stage(["ä b.txt", "neu ü.txt"])
         XCTAssertEqual(try fixture.git("diff", "--cached", "--no-renames", "--name-only", "-z").split(separator: "\0").sorted(), ["neu ü.txt", "new.txt", "old.txt", "ä b.txt"])
@@ -216,7 +216,7 @@ final class FileActionsTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: log) }
         let root = try fixture.commit("root", contents: "one\n")
         let second = try fixture.commit("second", contents: "two\n")
-        let repo = fixture.repository
+        let repo = fixture.worktree
         // Empty local values hide a tool the machine's global configuration may name.
         for key in ["diff.tool", "diff.guitool", "merge.tool"] { try fixture.git("config", key, "") }
 

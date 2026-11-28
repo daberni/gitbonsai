@@ -30,17 +30,17 @@ struct UndoOffer: Equatable {
         }
     }
 
-    func canUndo(in repository: Repository) async -> Bool {
+    func canUndo(in worktree: Worktree) async -> Bool {
         switch kind {
-        case .refs(let point): await repository.canUndo(point)
-        case .remote(let removed): await repository.canRestoreRemote(removed)
+        case .refs(let point): await worktree.canUndo(point)
+        case .remote(let removed): await worktree.repository.canRestoreRemote(removed)
         }
     }
 
-    func undo(in repository: Repository) async throws {
+    func undo(in worktree: Worktree) async throws {
         switch kind {
-        case .refs(let point): try await repository.undo(point)
-        case .remote(let removed): try await repository.restoreRemote(removed)
+        case .refs(let point): try await worktree.undo(point)
+        case .remote(let removed): try await worktree.repository.restoreRemote(removed)
         }
     }
 }
@@ -78,10 +78,9 @@ extension GraphViewModel {
     /// Runs `body` and, when it moved HEAD or a ref of `scope`, offers to undo it; nil runs it without.
     func withUndoPoint<T>(scope: UndoScope?, operation: String, _ body: () async throws -> T) async throws -> T {
         guard let scope else { return try await body() }
-        let repository = repository
-        let point = await repository.undoPoint(watching: scope.refs, headRestore: scope.headRestore)
+        let point = await worktree.undoPoint(watching: scope.refs, headRestore: scope.headRestore)
         let result = try await body()
-        if let finished = await repository.finishUndoPoint(point) { undoOffer = UndoOffer(point: finished, operation: operation) }
+        if let finished = await worktree.finishUndoPoint(point) { undoOffer = UndoOffer(point: finished, operation: operation) }
         return result
     }
 }
@@ -119,15 +118,15 @@ final class UndoHistory {
     func update() {
         generation += 1
         let current = generation
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let offer = viewModel.undoOffer
         Task {
-            let rebase = await repository.finishedInteractiveRebase()
+            let rebase = await worktree.finishedInteractiveRebase()
             var found: Pending?
             // An interactive rebase that finished after the offer was made is the newer operation.
-            if rebase == nil, let offer, await offer.canUndo(in: repository) {
+            if rebase == nil, let offer, await offer.canUndo(in: worktree) {
                 found = .point(offer)
-            } else if let last = await repository.lastRebaseUndo() {
+            } else if let last = await worktree.lastRebaseUndo() {
                 found = .rebase(last)
             }
             guard current == generation else { return }

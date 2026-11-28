@@ -73,7 +73,7 @@ public enum RebaseStop: Sendable, Equatable {
     }
 }
 
-extension Repository {
+extension Worktree {
     /// Replays the commits of `branch` after `oldBase` onto `newBase`: `git rebase --onto <newBase> <oldBase> <branch>`.
     /// A conflict stops git mid-rebase and is thrown; the rebase stays in progress.
     /// Commits that become empty on the new base, because their changes are already there, are dropped and counted.
@@ -84,11 +84,6 @@ extension Repository {
         return OperationReport(output: result.stderr + result.stdoutString)
     }
 
-    /// The number of commits in `base..tip`, which a rebase from `base` moves.
-    public func commitCount(from base: Revision, to tip: Revision) async throws -> Int {
-        let result = try await runner.run(["rev-list", "--count", "\(base)..\(tip)"])
-        return Int(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
-    }
 
     /// Commits the resolved state and goes on with the next step. The commit message is taken as git prepared it, or, in an interactive rebase the app started, as the app prepared it.
     /// A step whose resolved state matches HEAD has nothing left to commit; it is skipped instead, so continuing never stops at git's "nothing to commit".

@@ -12,7 +12,7 @@ final class DiffViewController: NSObject {
     var selection: FileSelection?
 
     let staging: StagingUseCase
-    let repository: () -> Repository
+    let worktree: () -> Worktree
     let header = DiffHeaderView()
     /// The "Diff" mode: each hunk with its header and its selectable lines.
     let hunks = DiffHunkStack()
@@ -56,9 +56,9 @@ final class DiffViewController: NSObject {
     /// The read under way and what it does once it is in.
     var pending: PendingLoad?
 
-    init(staging: StagingUseCase, repository: @escaping () -> Repository, preferences: DiffPreferences, trace: TraceSink, embedded: Bool = false) {
+    init(staging: StagingUseCase, worktree: @escaping () -> Worktree, preferences: DiffPreferences, trace: TraceSink, embedded: Bool = false) {
         self.staging = staging
-        self.repository = repository
+        self.worktree = worktree
         self.preferences = preferences
         self.trace = trace
         log = trace.logger("diff")

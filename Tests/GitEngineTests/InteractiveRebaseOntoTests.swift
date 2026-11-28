@@ -26,7 +26,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
     /// Detects, plans with s1 reworded and runs; returns the range for its checks.
     @discardableResult
     private func rebaseInteractively(_ fixture: FixtureRepo, branch: String = "stacked", onto target: ObjectID, targetRef: RefName?) async throws -> RebaseRange {
-        let repo = fixture.repository
+        let repo = fixture.worktree
         let detection = await repo.detectRebaseBase(of: .localBranch(branch), onto: target, targetRef: targetRef)
         let range = try await repo.rebaseRange(onto: target, detection: detection)
         var plan = RebasePlan(range: range)
@@ -58,7 +58,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
 
         XCTAssertEqual(range.commits.map(\.subject), ["s1", "s2"], "the sheet lists only the branch's own commits")
         XCTAssertEqual(try subjects(fixture, "main..stacked"), ["s2", "reworded"])
-        let undo = await fixture.repository.finishedInteractiveRebase()
+        let undo = await fixture.worktree.finishedInteractiveRebase()
         XCTAssertNotNil(undo, "the rebase is undoable from the status line")
     }
 
@@ -137,10 +137,10 @@ final class InteractiveRebaseOntoTests: XCTestCase {
         let main = try fixture.commit("m1", file: "m1.txt")
         try fixture.git("switch", "-q", "work")
 
-        let range = try await fixture.repository.rebaseRange(from: x, onto: main)
+        let range = try await fixture.worktree.rebaseRange(from: x, onto: main)
         XCTAssertEqual(range.commits.map(\.subject), ["y1", "w1"])
         XCTAssertEqual(range.flattenedMerges, 1)
-        let outcome = try await fixture.repository.startInteractiveRebase(RebasePlan(range: range))
+        let outcome = try await fixture.worktree.startInteractiveRebase(RebasePlan(range: range))
 
         XCTAssertEqual(outcome, .finished)
         XCTAssertEqual(try subjects(fixture, "main..work"), ["w1", "y1"])

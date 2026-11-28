@@ -99,6 +99,7 @@ final class InteractiveRebaseUseCase {
     /// Opens the sheet for a rebase of `branch` onto `target`: in place on an ancestor of HEAD, otherwise from the detected base, which the sheet can change.
     func openSheet(branch: RefName, onto target: Commit, targetName: RefString, detection: RebaseBaseDetection) {
         let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let hasLocalChanges = viewModel.status?.entries.contains { !$0.isUntracked && !$0.isIgnored } ?? false
         let upstream = viewModel.status?.branch.upstream
         guard !isOpening else { return }
@@ -106,14 +107,14 @@ final class InteractiveRebaseUseCase {
         Task {
             defer { isOpening = false }
             do {
-                let range = try await repository.rebaseRange(onto: target.id, detection: detection)
-                guard let base = await repository.rebaseCommit(range.base.revision), let targetCommit = await repository.rebaseCommit(target.id.revision) else { throw RebasePlanError.baseNotInHistory }
-                let branches = await repository.stackedBranches(in: range.commits)
-                let published = await repository.publishedCommitCount(rewrittenBy: range.base)
+                let range = try await worktree.rebaseRange(onto: target.id, detection: detection)
+                guard let base = await worktree.rebaseCommit(range.base.revision), let targetCommit = await worktree.rebaseCommit(target.id.revision) else { throw RebasePlanError.baseNotInHistory }
+                let branches = await worktree.stackedBranches(in: range.commits)
+                let published = await worktree.publishedCommitCount(rewrittenBy: range.base)
                 let model = InteractiveRebaseModel(branch: branch, range: range, base: base, target: targetCommit, targetName: targetName, branches: branches, published: published, hasLocalChanges: hasLocalChanges)
-                let suggestions = await Self.suggestions(of: detection, range: range, target: target.id, targetName: targetName, in: repository)
+                let suggestions = await Self.suggestions(of: detection, range: range, target: target.id, targetName: targetName, in: worktree)
                 let tips = ((try? await repository.refTips()) ?? []).filter { $0.fullName != branch }
-                let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(targetCommit.id.pill) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(tips: tips, current: suggestions.items), repository: repository, note: Self.note(for: detection, range: range))
+                let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(targetCommit.id.pill) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(tips: tips, current: suggestions.items), worktree: worktree, note: Self.note(for: detection, range: range))
                 // The sheet owns the picker and goes away when it closes, which ends this reference to the controller.
                 picker.changeBase = { [weak model] revision in
                     guard let model else { return nil }
@@ -141,12 +142,12 @@ final class InteractiveRebaseUseCase {
 
     /// Loads the range from another old base into the open sheet; returns why it cannot.
     private func changeBase(of model: InteractiveRebaseModel, to revision: Revision, onto target: ObjectID) async -> String? {
-        let repository = viewModel.repository
-        guard let base = await repository.rebaseCommit(revision) else { return String(localized: "rebase.base.notACommit", defaultValue: "“\(revision.rawValue)” is not a commit", bundle: .module) }
+        let worktree = viewModel.worktree
+        guard let base = await worktree.rebaseCommit(revision) else { return String(localized: "rebase.base.notACommit", defaultValue: "“\(revision.rawValue)” is not a commit", bundle: .module) }
         do {
-            let range = try await repository.rebaseRange(from: base.id, onto: target)
-            let branches = await repository.stackedBranches(in: range.commits)
-            let published = await repository.publishedCommitCount(rewrittenBy: range.base)
+            let range = try await worktree.rebaseRange(from: base.id, onto: target)
+            let branches = await worktree.stackedBranches(in: range.commits)
+            let published = await worktree.publishedCommitCount(rewrittenBy: range.base)
             model.replace(range: range, base: base, branches: branches, published: published)
             return range.isInPlace ? Self.inPlaceNote : nil
         } catch let error as RebasePlanError {
@@ -157,7 +158,7 @@ final class InteractiveRebaseUseCase {
     }
 
     /// The bases the picker suggests: the detected ones described by why they were found, then the merge base; `initial` is the base the range starts from, listed among them.
-    private static func suggestions(of detection: RebaseBaseDetection, range: RebaseRange, target: ObjectID, targetName: RefString, in repository: Repository) async -> (items: [RefCatalog.Item], initial: RefCatalog.Item) {
+    private static func suggestions(of detection: RebaseBaseDetection, range: RebaseRange, target: ObjectID, targetName: RefString, in worktree: Worktree) async -> (items: [RefCatalog.Item], initial: RefCatalog.Item) {
         var items: [RefCatalog.Item] = []
         if !range.isInPlace {
             let bases: [RebaseBase] = switch detection {
@@ -166,14 +167,14 @@ final class InteractiveRebaseUseCase {
             case .plain: []
             }
             for base in bases {
-                if let commit = await repository.commitSummary(base.commit.revision) { items.append(.commit(commit, note: RebaseOntoUseCase.without(base.reason).plain)) }
+                if let commit = await worktree.commitSummary(base.commit.revision) { items.append(.commit(commit, note: RebaseOntoUseCase.without(base.reason).plain)) }
             }
-            if let mergeBase = await repository.mergeBase(target.revision, .head), !items.contains(where: { $0.revision == mergeBase.revision }), let commit = await repository.commitSummary(mergeBase.revision) {
+            if let mergeBase = await worktree.mergeBase(target.revision, .head), !items.contains(where: { $0.revision == mergeBase.revision }), let commit = await worktree.commitSummary(mergeBase.revision) {
                 items.append(.commit(commit, note: String(localized: "rebase.base.mergeBase", defaultValue: "merge base", bundle: .module, comment: "Why the base picker offers a commit: it is the merge base.")))
             }
         }
         if let initial = items.first(where: { $0.revision == range.base.revision }) { return (items, initial) }
-        let commit = await repository.commitSummary(range.base.revision) ?? CommitSummary(sha: range.base, date: Date(), subject: "")
+        let commit = await worktree.commitSummary(range.base.revision) ?? CommitSummary(sha: range.base, date: Date(), subject: "")
         let initial = RefCatalog.Item.commit(commit, note: range.isInPlace ? targetName.plain : nil)
         return ([initial] + items, initial)
     }
@@ -194,10 +195,10 @@ final class InteractiveRebaseUseCase {
     // MARK: Single steps
 
     private func singleStep(_ step: RebaseSingleStep, _ commit: Commit, branch: RefName) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
             do {
-                let plan = try await repository.singleStepPlan(step, commit: commit.id)
+                let plan = try await worktree.singleStepPlan(step, commit: commit.id)
                 let hint = await publishedHint(plan)
                 // Dropping and moving run without asking: the status line's Undo resets the branch to ORIG_HEAD.
                 // The status line names the step inside the command; drop is git's own todo verb.
@@ -214,7 +215,7 @@ final class InteractiveRebaseUseCase {
     }
 
     func publishedHint(_ plan: RebasePlan) async -> RefString? {
-        CommitActions.publishedHint(await viewModel.repository.publishedCommitCount(rewrittenBy: plan.base), upstream: viewModel.status?.branch.upstream)
+        CommitActions.publishedHint(await viewModel.worktree.publishedCommitCount(rewrittenBy: plan.base), upstream: viewModel.status?.branch.upstream)
     }
 
     // MARK: Running
@@ -222,16 +223,16 @@ final class InteractiveRebaseUseCase {
     /// Runs the plan. An `edit` stop or a conflict leaves the banner to say what comes next; a failed command is also reported.
     /// `finished` is a toast shown when the rebase went through without stopping.
     func start(_ plan: RebasePlan, note: String, finished: RefString? = nil) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         Task {
             do {
-                let outcome = try await Signposts.measure("rebase.interactive", note) { try await repository.startInteractiveRebase(plan) }
+                let outcome = try await Signposts.measure("rebase.interactive", note) { try await worktree.startInteractiveRebase(plan) }
                 await viewModel.refresh(note: note, focus: .followHead)
                 switch outcome {
                 case .finished:
                     // Carried changes that conflicted on their way back leave conflicts without an operation in progress.
                     if plan.autostash, viewModel.status?.conflicted.isEmpty == false {
-                        await prompter.reportConflictingReturn(of: FastForwardUseCase.autostash, in: repository)
+                        await prompter.reportConflictingReturn(of: FastForwardUseCase.autostash, in: worktree)
                     } else if let finished {
                         prompter.toast(finished)
                     }

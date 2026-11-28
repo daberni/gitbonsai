@@ -12,7 +12,7 @@ GitBonsai is a native macOS Git client with a graph-centric UX. The app is AppKi
 
 ## Layout
 
-- `Sources/GitEngine` — process runner, models, parsers, `Repository` facade. Pure Swift, no AppKit. Fully testable against real repos created in tests.
+- `Sources/GitEngine` — process runner, models, parsers, the `Repository` facade for what all worktrees share (refs, remotes, stashes, config; run in the common directory, never with `HEAD`) and `Worktree` for what needs a working tree (HEAD, index, files). Pure Swift, no AppKit. Fully testable against real repos created in tests.
 - `Sources/GraphLayout` — incremental lane layout for the commit graph. Pure functions over `Commit` values.
 - `Sources/GitBonsai` — the app (`swift run GitBonsai <repo>`): every window, view, controller and the string catalog; `main.swift` is the composition root that builds the `AppContext`. Tests reach it through `@testable import GitBonsai`. One type per responsibility:
   - Window: `MainWindowController` (tabs, opening, title bar), `TabBarView`, `WelcomeView`, `SessionStore`.

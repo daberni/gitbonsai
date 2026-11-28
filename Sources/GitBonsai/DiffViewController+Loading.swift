@@ -40,17 +40,17 @@ extension DiffViewController {
         let previous = pending?.selection == selection ? pending : nil
         let load = PendingLoad(selection: selection, scroll: max(scroll, previous?.scroll ?? .keep), closesWhenGone: previous.map { $0.closesWhenGone && closesWhenGone } ?? closesWhenGone, ready: (previous?.ready ?? []) + (ready.map { [$0] } ?? []))
         pending = load
-        let repository = self.repository()
+        let worktree = self.worktree()
         let mode = mode
         let options = style.options
         let loadsLargeImages = loadsLargeImages
-        let trace = DiffLoadTrace(selection: selection, repository: repository.path)
+        let trace = DiffLoadTrace(selection: selection, repository: worktree.path)
         let sink = self.trace
         trace.record(.started, to: sink)
         loadTask = Task { [weak self] in
             let start = ContinuousClock.now
             let outcome: Result<Read, Error>
-            do { outcome = .success(try await Self.read(selection, mode: mode, options: options, loadingLargeImages: loadsLargeImages, from: repository)) } catch { outcome = .failure(error) }
+            do { outcome = .success(try await Self.read(selection, mode: mode, options: options, loadingLargeImages: loadsLargeImages, from: worktree)) } catch { outcome = .failure(error) }
             guard let self, !Task.isCancelled else {
                 trace.record(.cancelled, to: sink)
                 return
@@ -109,22 +109,22 @@ extension DiffViewController {
 
     /// The diff, and in the "Whole file" mode also the whole file; all are read before any is shown. A binary file is checked for UTF-16 text.
     /// A changed image also reads both of its sides. Under the options the word diff is read beside the diff, whose hunks the actions apply; in the "Whole file" mode the whole file is the word diff.
-    private static func read(_ selection: FileSelection, mode: DiffMode, options: DiffOptions, loadingLargeImages: Bool, from repository: Repository) async throws -> Read {
+    private static func read(_ selection: FileSelection, mode: DiffMode, options: DiffOptions, loadingLargeImages: Bool, from worktree: Worktree) async throws -> Read {
         let whitespace = options.whitespace
-        async let diff = repository.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, whitespace: whitespace)
-        async let full = mode == .file ? repository.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, whitespace: whitespace, words: options.wordDiff) : nil
-        async let words = mode == .diff && options.wordDiff ? repository.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, whitespace: whitespace, words: true) : nil
+        async let diff = worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, whitespace: whitespace)
+        async let full = mode == .file ? worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, whitespace: whitespace, words: options.wordDiff) : nil
+        async let words = mode == .diff && options.wordDiff ? worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, whitespace: whitespace, words: true) : nil
         let (readDiff, readFull, readWords) = try await (diff, full, words)
         guard let readDiff else {
             // git prints nothing for a file whose every change is left out; the plain diff tells it from a file without changes.
-            guard whitespace.isFiltering, let plain = try await repository.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source) else { return Read() }
+            guard whitespace.isFiltering, let plain = try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source) else { return Read() }
             let withoutHunks = FileDiff(path: plain.path, oldPath: plain.oldPath, isCopy: plain.isCopy, similarity: plain.similarity, isNew: plain.isNew, isDeleted: plain.isDeleted, isBinary: plain.isBinary, oldMode: plain.oldMode, newMode: plain.newMode, hunks: [], rawHeader: Data())
             return Read(diff: withoutHunks, onlyLeftOut: true)
         }
         var read = Read(diff: readDiff, full: readFull, words: readWords)
-        read.images = await ImageDiffLoader.load(readDiff, path: selection.path, source: selection.source, from: repository, loadingLarge: loadingLargeImages)
+        read.images = await ImageDiffLoader.load(readDiff, path: selection.path, source: selection.source, from: worktree, loadingLarge: loadingLargeImages)
         if case .images = read.images { return read }
-        if readDiff.isBinary { read.encoding = await repository.wideTextEncoding(of: readDiff, in: selection.source) }
+        if readDiff.isBinary { read.encoding = await worktree.wideTextEncoding(of: readDiff, in: selection.source) }
         return read
     }
 
@@ -177,9 +177,9 @@ extension DiffViewController {
     private func highlightHunks(selection: FileSelection, show: Bool) {
         syntaxTask?.cancel()
         guard show, let shown else { return }
-        let repository = self.repository()
+        let worktree = self.worktree()
         syntaxTask = Task { [weak self] in
-            let syntax = await Task.detached(priority: .userInitiated) { await DiffSyntax.load(shown, path: selection.path, source: selection.source, from: repository) }.value
+            let syntax = await Task.detached(priority: .userInitiated) { await DiffSyntax.load(shown, path: selection.path, source: selection.source, from: worktree) }.value
             guard let self, !Task.isCancelled, let syntax, self.selection == selection else { return }
             style.syntax = syntax
             hunks.recolour()

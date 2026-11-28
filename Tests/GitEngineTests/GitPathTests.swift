@@ -21,7 +21,8 @@ final class GitPathTests: XCTestCase {
 
         GitRunner.preferredGitPath = wrapper
         defer { GitRunner.preferredGitPath = nil }
-        let repository = Repository(path: fixture.path)
+        let worktree = Worktree(opening: fixture.path)
+        let repository = worktree.repository
         XCTAssertEqual(repository.runner.gitPath, wrapper)
         _ = try await repository.runner.run(["rev-parse", "HEAD"])
 

@@ -40,7 +40,7 @@ final class ConflictFeedbackTests: XCTestCase {
         XCTAssertEqual(tab.prompter.toasts, [toast])
         XCTAssertEqual(tab.prompter.reports, [])
         XCTAssertEqual(tab.prompter.conflictsShown, 1)
-        let operation = await tab.model.repository.operationInProgress()
+        let operation = await tab.model.worktree.operationInProgress()
         XCTAssertEqual(operation?.kind, kind)
     }
 
@@ -98,7 +98,7 @@ final class ConflictFeedbackTests: XCTestCase {
     func testBannerCountsEveryKind() async throws {
         let side = try await commit("side")
         let first = try await commit(base.rawValue)
-        let runs: [(String, @Sendable (Repository) async throws -> Void)] = [
+        let runs: [(String, @Sendable (Worktree) async throws -> Void)] = [
             ("Merge of", { try await $0.merge("side") }),
             ("Rebase of main onto", { [base] in _ = try await $0.rebase(onto: "side", from: base, branch: .localBranch("main")) }),
             ("Cherry-pick of", { try await $0.cherryPick(side) }),
@@ -111,7 +111,7 @@ final class ConflictFeedbackTests: XCTestCase {
             try await waitUntil { banner.progress != nil }
             XCTAssertTrue(banner.view.text.hasPrefix(head), banner.view.text)
             XCTAssertTrue(banner.view.text.hasSuffix("2 conflicts"), banner.view.text)
-            try await tab.model.repository.abortOperation(XCTUnwrap(banner.progress?.kind))
+            try await tab.model.worktree.abortOperation(XCTUnwrap(banner.progress?.kind))
             await tab.model.refresh(note: nil)
         }
     }

@@ -11,7 +11,7 @@ final class RemovedWorktreeTests: XCTestCase {
         let commitID = try fixture.commit("two", file: "a.txt", contents: "one\ntwo\n")
         let worktreePath = fixture.url.appendingPathComponent("wt-feature").path
         try fixture.git("worktree", "add", "-q", "-b", "feature", worktreePath)
-        let worktree = Repository(path: worktreePath)
+        let worktree = Worktree(opening: worktreePath)
         var commits: [Commit] = []
         for try await commit in worktree.log() { commits.append(commit) }
         let commit = try XCTUnwrap(commits.first)

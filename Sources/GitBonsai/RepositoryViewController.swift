@@ -5,7 +5,7 @@ import GitEngine
 @MainActor
 final class RepositoryViewController: NSObject {
     /// The worktree this tab shows; changes when the tab moves to another worktree.
-    var repositoryPath: String { viewModel.repository.path }
+    var repositoryPath: String { viewModel.worktree.path }
     let view: NSView = FillView(color: Theme.surface1)
     /// Called once, when the first full load has finished and the initial selection is set.
     var onLoaded: (() -> Void)?
@@ -102,8 +102,8 @@ final class RepositoryViewController: NSObject {
         worktreeActions = WorktreeActions(context: context)
         let model = viewModel
         let preferences = DiffPreferences(defaults: context.app.persistence.defaults)
-        diff = DiffViewController(staging: staging, repository: { model.repository }, preferences: preferences, trace: context.app.trace)
-        stackedDiff = StackedDiffController(staging: staging, repository: { model.repository }, preferences: preferences, trace: context.app.trace)
+        diff = DiffViewController(staging: staging, worktree: { model.worktree }, preferences: preferences, trace: context.app.trace)
+        stackedDiff = StackedDiffController(staging: staging, worktree: { model.worktree }, preferences: preferences, trace: context.app.trace)
         super.init()
         context.lifecycle.view = view
         conflicts = ConflictViewController(context: context) { [weak self] in self?.conflictSides() ?? ConflictSides(ours: "HEAD", theirs: "MERGE_HEAD") }
@@ -129,7 +129,7 @@ final class RepositoryViewController: NSObject {
         }, isVisible: { [weak lifecycle] in lifecycle?.isVisible ?? false }, trace: context.app.trace)
         reconciler.onReconciled = { [weak self] in self?.reconciled() }
         lifecycle.start(autoFetch: autoFetch, reconciler: reconciler)
-        lifecycle.watch(root: viewModel.repository.path)
+        lifecycle.watch(root: viewModel.worktree.path)
     }
 
     /// The tab became the one its window shows.
@@ -170,8 +170,9 @@ final class RepositoryViewController: NSObject {
 
     private func autoFetchSituation() async -> AutoFetchPolicy.Situation {
         let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let hasRemote = await (try? repository.remotes())?.isEmpty == false
-        let operation = await repository.operationInProgress()
+        let operation = await worktree.operationInProgress()
         return AutoFetchPolicy.Situation(hasRemote: hasRemote, operationInProgress: operation != nil, fetchRunning: viewModel.remoteActivity.running != nil)
     }
 

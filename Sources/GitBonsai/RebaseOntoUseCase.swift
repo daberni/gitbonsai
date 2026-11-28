@@ -7,7 +7,7 @@ import GitEngine
 @MainActor
 final class RebaseOntoUseCase {
     /// Runs a rebase git cannot take as a todo list (a merge in the range, a fast-forward), with the status line's note.
-    typealias Runner = (_ note: String, _ operation: @escaping @Sendable (Repository) async throws -> OperationReport?) -> Void
+    typealias Runner = (_ note: String, _ operation: @escaping @Sendable (Worktree) async throws -> OperationReport?) -> Void
 
     private let viewModel: GraphViewModel
     private let interactive: InteractiveRebaseUseCase
@@ -36,9 +36,9 @@ final class RebaseOntoUseCase {
             if let reason = interactive.inPlaceReason(for: commit) { return [Self.disabled(RefString(interactiveTitle), reason)] }
             return [MenuEntry(interactiveTitle) { [weak self] in self?.interactive.openSheet(branch: branch, onto: commit, targetName: targetName, detection: .plain(moving: 0)) }.movingHead]
         }
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let targetRef = branchRef(at: commit)
-        let detection = Task.detached { await repository.detectRebaseBase(of: branch, onto: commit.id, targetRef: targetRef) }
+        let detection = Task.detached { await worktree.detectRebaseBase(of: branch, onto: commit.id, targetRef: targetRef) }
         let title: LocalizedStringResource = if let place { LocalizedStringResource("rebase.onto.title", defaultValue: "Rebase \(name) onto \(place.marked)", bundle: .module) } else { LocalizedStringResource("rebase.onto.titleHere", defaultValue: "Rebase \(name) onto this Commit", bundle: .module) }
         let oneClick = MenuEntry(title) { [weak self] in
             Task { await self?.rebase(branch, onto: commit.id, targetRef: targetRef, detection: detection.value) }
@@ -105,11 +105,11 @@ final class RebaseOntoUseCase {
 
     /// The one-click rebase of `branch` onto a ref's tip, as the sidebar's branch menus offer it: the same detection and the same choice as the history's entry.
     func rebase(_ branch: RefName, onto ref: Ref) {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let target = ref.target
         let targetRef = ref.fullName
         Task {
-            let detection = await repository.detectRebaseBase(of: branch, onto: target, targetRef: targetRef)
+            let detection = await worktree.detectRebaseBase(of: branch, onto: target, targetRef: targetRef)
             await rebase(branch, onto: target, targetRef: targetRef, detection: detection)
         }
     }
@@ -117,22 +117,22 @@ final class RebaseOntoUseCase {
     /// The one-click form. A base found without doubt moves only the branch's own commits (`--onto`), and a toast names what stayed behind; an ambiguous base, or none better than the merge base, runs a plain `git rebase <target>`.
     /// A merge in the range or a fast-forward also goes to plain `git rebase`.
     private func rebase(_ branch: RefName, onto target: ObjectID, targetRef: RefName?, detection: RebaseBaseDetection) async {
-        let repository = viewModel.repository
+        let worktree = viewModel.worktree
         let upstream = viewModel.status?.branch.upstream
         guard case .detected(let base) = detection else {
-            let hint = CommitActions.publishedHint(await repository.publishedCommitCount(rewrittenBy: target), upstream: upstream)
-            return runPlainRebase(CommitActions.note("git rebase", hint)) { repository in try await Signposts.measure("rebase", branch.shortName) { try await repository.rebaseCurrentBranch(onto: target) } }
+            let hint = CommitActions.publishedHint(await worktree.publishedCommitCount(rewrittenBy: target), upstream: upstream)
+            return runPlainRebase(CommitActions.note("git rebase", hint)) { worktree in try await Signposts.measure("rebase", branch.shortName) { try await worktree.rebaseCurrentBranch(onto: target) } }
         }
         let toast = Self.leftOutToast(branch: branch, base: base, target: targetRef)
         do {
-            let range = try await repository.rebaseRange(onto: target, detection: detection)
-            var plan = RebasePlan(range: range, branches: await repository.stackedBranches(in: range.commits))
+            let range = try await worktree.rebaseRange(onto: target, detection: detection)
+            var plan = RebasePlan(range: range, branches: await worktree.stackedBranches(in: range.commits))
             plan.autostash = true
-            let hint = CommitActions.publishedHint(await repository.publishedCommitCount(rewrittenBy: range.base), upstream: upstream)
+            let hint = CommitActions.publishedHint(await worktree.publishedCommitCount(rewrittenBy: range.base), upstream: upstream)
             interactive.start(plan, note: CommitActions.note(InteractiveRebaseUseCase.command(plan), hint), finished: toast)
         } catch {
-            let hint = CommitActions.publishedHint(await repository.publishedCommitCount(rewrittenBy: base.commit), upstream: upstream)
-            runPlainRebase(CommitActions.note("git rebase --onto \(target.short) \(base.commit.short)", hint)) { repository in try await Signposts.measure("rebase", branch.shortName) { try await repository.rebase(onto: target, from: base.commit, branch: branch) } }
+            let hint = CommitActions.publishedHint(await worktree.publishedCommitCount(rewrittenBy: base.commit), upstream: upstream)
+            runPlainRebase(CommitActions.note("git rebase --onto \(target.short) \(base.commit.short)", hint)) { worktree in try await Signposts.measure("rebase", branch.shortName) { try await worktree.rebase(onto: target, from: base.commit, branch: branch) } }
         }
     }
 }

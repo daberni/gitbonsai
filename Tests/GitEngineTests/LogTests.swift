@@ -12,7 +12,7 @@ final class LogTests: XCTestCase {
         try fixture.git("commit", "-q", "-m", "Füge Ünïcode hinzu 🌳", "-m", "First paragraph.\n\nSecond paragraph after a blank line.\nThird line.")
         let second = try fixture.objectID("HEAD")
 
-        let commits = try await fixture.repository.collectLog()
+        let commits = try await fixture.worktree.collectLog()
 
         XCTAssertEqual(commits.map(\.id), [second, first])
         XCTAssertEqual(commits[0].subject, "Füge Ünïcode hinzu 🌳")
@@ -43,7 +43,7 @@ final class LogTests: XCTestCase {
         try fixture.git("merge", "-q", "--no-ff", "-m", "octopus", "b", "c")
         let octopus = try fixture.objectID("HEAD")
 
-        let commits = try await fixture.repository.collectLog()
+        let commits = try await fixture.worktree.collectLog()
         let byID = Dictionary(uniqueKeysWithValues: commits.map { ($0.id, $0) })
 
         XCTAssertEqual(commits.first?.id, octopus)
@@ -73,11 +73,11 @@ final class LogTests: XCTestCase {
         try fixture.git("update-ref", "refs/codex/snapshots/one", "HEAD")
         try fixture.git("reset", "-q", "--hard", base)
 
-        let commits = try await fixture.repository.collectLog()
+        let commits = try await fixture.worktree.collectLog()
         XCTAssertEqual(commits.map(\.id), [base])
 
         // From inside that worktree its own HEAD belongs to the history.
-        let fromWorktree = try await Repository(path: worktree).collectLog()
+        let fromWorktree = try await Worktree(opening: worktree).collectLog()
         XCTAssertEqual(fromWorktree.map(\.id), [detached, base])
     }
 
@@ -85,7 +85,7 @@ final class LogTests: XCTestCase {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
 
-        let commits = try await fixture.repository.collectLog()
+        let commits = try await fixture.worktree.collectLog()
 
         XCTAssertEqual(commits, [])
     }
@@ -99,7 +99,7 @@ final class LogTests: XCTestCase {
 
         var limited = LogOptions()
         limited.limit = 2
-        let twoNewest = try await fixture.repository.collectLog(limited)
+        let twoNewest = try await fixture.worktree.collectLog(limited)
         XCTAssertEqual(twoNewest.map(\.subject), ["three", "two"])
     }
 

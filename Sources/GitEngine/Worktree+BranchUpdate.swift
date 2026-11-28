@@ -29,7 +29,7 @@ public enum BranchUpdatePreview: Sendable, Equatable {
     case newer(ownCommits: Int)
 }
 
-extension Repository {
+extension Worktree {
     /// Brings the branch checked out in this working tree up to `remoteBranch` (such as `origin/topic`) without fetching: the remote branch is the state the user picked in the history.
     /// A fast-forward when possible; otherwise the commits are joined the way a pull in `mode` joins them, local changes carried with `--autostash`.
     /// Never resets. A merge or rebase that stops on conflicts stays for resolving, as a pull's does, and is thrown so that `stoppedOnConflict` holds.
@@ -62,7 +62,7 @@ extension Repository {
         let commandLine = "git " + arguments.joined(separator: " ")
         do {
             let result = try await runner.runWrite(arguments, environment: ["GIT_EDITOR": "true"])
-            return BranchUpdateResult(outcome: outcome, commandLine: commandLine, localChangesConflicted: Self.autostashConflicted(result.stdoutString + "\n" + result.stderr))
+            return BranchUpdateResult(outcome: outcome, commandLine: commandLine, localChangesConflicted: Repository.autostashConflicted(result.stdoutString + "\n" + result.stderr))
         } catch let error as GitError {
             throw await mergeConflictError(from: error) ?? error
         }

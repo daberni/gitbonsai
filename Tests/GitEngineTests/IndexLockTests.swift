@@ -13,8 +13,8 @@ final class IndexLockTests: XCTestCase {
         try fixture.commit("other", file: "shared.txt", contents: "other\n")
         try fixture.git("switch", "-q", "main")
 
-        let reader = Repository(path: fixture.path)
-        let writer = Repository(path: fixture.path)
+        let reader = Worktree(opening: fixture.path)
+        let writer = Worktree(opening: fixture.path)
         var failures: [String] = []
         for round in 0..<30 {
             try touchTrackedFiles(in: fixture)
@@ -74,7 +74,7 @@ final class CancellationTests: XCTestCase {
 
     func testCancellingARunningWriteStopsGitAndItsHookAndThrowsCancellation() async throws {
         let pidFile = try installHangingHook()
-        let runner = fixture.repository.runner
+        let runner = fixture.worktree.runner
         let commit = Task { try await runner.runWrite(["commit", "--allow-empty", "-q", "-m", "hangs"]) }
         try await waitForFile(pidFile)
         let hookPID = pid_t(try String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines))!
@@ -90,7 +90,7 @@ final class CancellationTests: XCTestCase {
     /// A helper that ignores SIGTERM keeps git's stderr open after git itself exited; it must be killed rather than waited for.
     func testCancellingStopsAHelperThatIgnoresTermination() async throws {
         let pidFile = try installHangingHook(waits: "trap '' TERM\nsleep 30")
-        let runner = fixture.repository.runner
+        let runner = fixture.worktree.runner
         let commit = Task { try await runner.runWrite(["commit", "--allow-empty", "-q", "-m", "hangs"]) }
         try await waitForFile(pidFile)
         let hookPID = pid_t(try String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines))!
@@ -111,7 +111,7 @@ final class CancellationTests: XCTestCase {
 
     func testACallerCancelledWhileQueuedLeavesAtOnceAndItsCommandNeverRuns() async throws {
         let pidFile = try installHangingHook()
-        let runner = fixture.repository.runner
+        let runner = fixture.worktree.runner
         let blocking = Task { try await runner.runWrite(["commit", "--allow-empty", "-q", "-m", "hangs"]) }
         defer { blocking.cancel() }
         try await waitForFile(pidFile)

@@ -11,9 +11,9 @@ final class BlobSidesTests: XCTestCase {
         try data.write(to: fixture.url.appendingPathComponent(name))
     }
 
-    private func read(_ location: BlobLocation?, in repository: Repository) async throws -> Data? {
+    private func read(_ location: BlobLocation?, in worktree: Worktree) async throws -> Data? {
         guard let location else { return nil }
-        return try await repository.blobData(at: location)
+        return try await worktree.blobData(at: location)
     }
 
     func testCommitStagedAndUnstagedSides() async throws {
@@ -28,32 +28,32 @@ final class BlobSidesTests: XCTestCase {
         try write(third, to: "logo.png", in: fixture)
         try fixture.git("add", "-A")
         try write(first, to: "logo.png", in: fixture)
-        let repository = fixture.repository
+        let worktree = fixture.worktree
 
-        let history = try await repository.collectLog()
-        let committed = try await XCTUnwrapAsync(await repository.diff(of: "logo.png", in: .commit(history[0])))
+        let history = try await worktree.collectLog()
+        let committed = try await XCTUnwrapAsync(await worktree.diff(of: "logo.png", in: .commit(history[0])))
         XCTAssertTrue(committed.isBinary)
-        let commitSides = repository.blobSides(of: committed, in: .commit(history[0]))
-        let commitOld = try await read(commitSides.old, in: repository)
-        let commitNew = try await read(commitSides.new, in: repository)
+        let commitSides = worktree.blobSides(of: committed, in: .commit(history[0]))
+        let commitOld = try await read(commitSides.old, in: worktree)
+        let commitNew = try await read(commitSides.new, in: worktree)
         XCTAssertEqual(commitOld, first)
         XCTAssertEqual(commitNew, second)
 
-        let staged = try await XCTUnwrapAsync(await repository.diff(of: "logo.png", in: .staged))
-        let stagedSides = repository.blobSides(of: staged, in: .staged)
-        let stagedOld = try await read(stagedSides.old, in: repository)
-        let stagedNew = try await read(stagedSides.new, in: repository)
+        let staged = try await XCTUnwrapAsync(await worktree.diff(of: "logo.png", in: .staged))
+        let stagedSides = worktree.blobSides(of: staged, in: .staged)
+        let stagedOld = try await read(stagedSides.old, in: worktree)
+        let stagedNew = try await read(stagedSides.new, in: worktree)
         XCTAssertEqual(stagedOld, second)
         XCTAssertEqual(stagedNew, third)
 
-        let unstaged = try await XCTUnwrapAsync(await repository.diff(of: "logo.png", in: .unstaged))
-        let unstagedSides = repository.blobSides(of: unstaged, in: .unstaged)
+        let unstaged = try await XCTUnwrapAsync(await worktree.diff(of: "logo.png", in: .unstaged))
+        let unstagedSides = worktree.blobSides(of: unstaged, in: .unstaged)
         XCTAssertEqual(unstagedSides.new, .workingTree("logo.png"))
-        let unstagedOld = try await read(unstagedSides.old, in: repository)
-        let unstagedNew = try await read(unstagedSides.new, in: repository)
+        let unstagedOld = try await read(unstagedSides.old, in: worktree)
+        let unstagedNew = try await read(unstagedSides.new, in: worktree)
         XCTAssertEqual(unstagedOld, third)
         XCTAssertEqual(unstagedNew, first)
-        let size = await repository.blobSize(at: try XCTUnwrap(unstagedSides.old))
+        let size = await worktree.blobSize(at: try XCTUnwrap(unstagedSides.old))
         XCTAssertEqual(size, third.count)
     }
 
@@ -68,32 +68,32 @@ final class BlobSidesTests: XCTestCase {
         try fixture.git("rm", "-q", "gone.png")
         try fixture.git("commit", "-q", "-m", "rename and delete")
         try write(third, to: "fresh.png", in: fixture)
-        let repository = fixture.repository
-        let history = try await repository.collectLog()
+        let worktree = fixture.worktree
+        let history = try await worktree.collectLog()
 
-        let added = try await XCTUnwrapAsync(await repository.diff(of: "old.png", in: .commit(history[1])))
-        let addedSides = repository.blobSides(of: added, in: .commit(history[1]))
+        let added = try await XCTUnwrapAsync(await worktree.diff(of: "old.png", in: .commit(history[1])))
+        let addedSides = worktree.blobSides(of: added, in: .commit(history[1]))
         XCTAssertNil(addedSides.old)
-        let addedNew = try await read(addedSides.new, in: repository)
+        let addedNew = try await read(addedSides.new, in: worktree)
         XCTAssertEqual(addedNew, first)
 
-        let deleted = try await XCTUnwrapAsync(await repository.diff(of: "gone.png", in: .commit(history[0])))
-        let deletedSides = repository.blobSides(of: deleted, in: .commit(history[0]))
+        let deleted = try await XCTUnwrapAsync(await worktree.diff(of: "gone.png", in: .commit(history[0])))
+        let deletedSides = worktree.blobSides(of: deleted, in: .commit(history[0]))
         XCTAssertNil(deletedSides.new)
-        let deletedOld = try await read(deletedSides.old, in: repository)
+        let deletedOld = try await read(deletedSides.old, in: worktree)
         XCTAssertEqual(deletedOld, second)
 
-        let renamed = try await XCTUnwrapAsync(await repository.diff(of: "new.png", originalPath: "old.png", in: .commit(history[0])))
-        let renamedSides = repository.blobSides(of: renamed, in: .commit(history[0]))
-        let renamedOld = try await read(renamedSides.old, in: repository)
-        let renamedNew = try await read(renamedSides.new, in: repository)
+        let renamed = try await XCTUnwrapAsync(await worktree.diff(of: "new.png", originalPath: "old.png", in: .commit(history[0])))
+        let renamedSides = worktree.blobSides(of: renamed, in: .commit(history[0]))
+        let renamedOld = try await read(renamedSides.old, in: worktree)
+        let renamedNew = try await read(renamedSides.new, in: worktree)
         XCTAssertEqual(renamedOld, first)
         XCTAssertEqual(renamedNew, first)
 
-        let untracked = try await XCTUnwrapAsync(await repository.diff(of: "fresh.png", in: .untracked))
-        let untrackedSides = repository.blobSides(of: untracked, in: .untracked)
+        let untracked = try await XCTUnwrapAsync(await worktree.diff(of: "fresh.png", in: .untracked))
+        let untrackedSides = worktree.blobSides(of: untracked, in: .untracked)
         XCTAssertNil(untrackedSides.old)
-        let untrackedNew = try await read(untrackedSides.new, in: repository)
+        let untrackedNew = try await read(untrackedSides.new, in: worktree)
         XCTAssertEqual(untrackedNew, third)
     }
 
@@ -103,12 +103,12 @@ final class BlobSidesTests: XCTestCase {
         defer { fixture.remove() }
         let pointer = "version https://git-lfs.github.com/spec/v1\noid sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393\nsize 12345\n"
         try fixture.commit("lfs", file: "photo.png", contents: pointer)
-        let repository = fixture.repository
-        let history = try await repository.collectLog()
+        let worktree = fixture.worktree
+        let history = try await worktree.collectLog()
 
-        let diff = try await XCTUnwrapAsync(await repository.diff(of: "photo.png", in: .commit(history[0])))
+        let diff = try await XCTUnwrapAsync(await worktree.diff(of: "photo.png", in: .commit(history[0])))
         XCTAssertFalse(diff.isBinary)
-        let data = try await read(repository.blobSides(of: diff, in: .commit(history[0])).new, in: repository)
+        let data = try await read(worktree.blobSides(of: diff, in: .commit(history[0])).new, in: worktree)
         let parsed = try XCTUnwrap(LFSPointer(try XCTUnwrap(data)))
         XCTAssertEqual(parsed.size, 12345)
         XCTAssertEqual(parsed.oid, "sha256:4d7a214614ab2935c943f9e0ff69d22eadbb8f32b1258daaa5e2ca24d17e2393")

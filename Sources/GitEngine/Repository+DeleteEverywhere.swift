@@ -56,12 +56,10 @@ extension Repository {
         for remote in remoteNames where !places.contains(where: { $0.0 == .remote(remote, branch: branch) }) {
             if let sha = await resolveCommit(RefName.remoteBranch(name, on: remote).revision) { places.append((.remote(remote, branch: branch), sha)) }
         }
-        // Commits count as merged when a ref outside this deletion reaches them.
+        // Commits count as merged when another head reaches them.
         var exclusion: [String] = []
         for case (.local(let branch), _) in places { exclusion.append("--exclude=\(branch.shortName)") }
         exclusion.append("--branches")
-        for case (.remote(let remote, let branch), _) in places { exclusion.append("--exclude=\(remote)/\(branch.shortName)") }
-        exclusion += ["--remotes", "--tags", "HEAD"]
         var targets: [BranchDeletion.Target] = []
         for (place, sha) in places {
             let count = try await runner.run(["rev-list", "--count", sha.rawValue, "--not"] + exclusion).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)

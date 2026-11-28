@@ -106,7 +106,7 @@ final class CommitActions {
             guard let values = await prompter.ask(form), let folder = values.value("path") else { return }
             let path = (folder as NSString).expandingTildeInPath
             let branch = values.value("branch").map(RefName.localBranch)
-            run(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.addWorktree(at: path, revision: commit.id.revision, newBranch: branch) }
+            run(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.repository.addWorktree(at: path, revision: commit.id.revision, newBranch: branch) }
         }
     }
 
@@ -158,16 +158,16 @@ final class CommitActions {
         Task {
             guard let values = await prompter.ask(form), let name = values.value("name") else { return }
             let message = annotated ? values.text[ActionForm.messageKey] : nil
-            run(failure: LocalizedStringResource("failure.tag.notCreated", defaultValue: "Tag not created", bundle: .module), note: annotated ? "git tag -a" : "git tag") { try await $0.createTag(.tag(name), at: revision, message: message) }
+            run(failure: LocalizedStringResource("failure.tag.notCreated", defaultValue: "Tag not created", bundle: .module), note: annotated ? "git tag -a" : "git tag") { try await $0.repository.createTag(.tag(name), at: revision, message: message) }
         }
     }
 
     // MARK: Running
 
     /// Runs one git write and refreshes the tab, also after a failure: a stopped cherry-pick, revert or rebase has changed the repository.
-    private func run(failure: LocalizedStringResource, conflict: ConflictStop? = nil, note: String, undo: UndoScope? = nil, _ operation: @escaping @Sendable (Repository) async throws -> Void) {
-        runOperation(failure: failure, conflict: conflict, note: note, endsRebase: false, undo: undo) { repository in
-            try await operation(repository)
+    private func run(failure: LocalizedStringResource, conflict: ConflictStop? = nil, note: String, undo: UndoScope? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
+        runOperation(failure: failure, conflict: conflict, note: note, endsRebase: false, undo: undo) { worktree in
+            try await operation(worktree)
             return nil
         }
     }
@@ -175,14 +175,14 @@ final class CommitActions {
     /// Runs a rebase, cherry-pick or revert. Commits it left out as already applied show in a toast; a stop on conflicts is left to the banner, other failures are reported.
     /// A rebase that finished at once ends like one finished through the banner.
     /// `undo` names what the operation may move, so the status line can offer to undo it.
-    private func runOperation(failure: LocalizedStringResource, conflict: ConflictStop?, note: String, endsRebase: Bool, undo: UndoScope?, _ operation: @escaping @Sendable (Repository) async throws -> OperationReport?) {
-        let repository = viewModel.repository
+    private func runOperation(failure: LocalizedStringResource, conflict: ConflictStop?, note: String, endsRebase: Bool, undo: UndoScope?, _ operation: @escaping @Sendable (Worktree) async throws -> OperationReport?) {
+        let worktree = viewModel.worktree
         Task {
             do {
-                let report = try await viewModel.withUndoPoint(scope: undo, operation: note) { try await operation(repository) }
+                let report = try await viewModel.withUndoPoint(scope: undo, operation: note) { try await operation(worktree) }
                 await viewModel.refresh(note: note, focus: .followHead)
                 if report?.localChangesConflicted == true {
-                    await prompter.reportConflictingReturn(of: FastForwardUseCase.autostash, in: repository)
+                    await prompter.reportConflictingReturn(of: FastForwardUseCase.autostash, in: worktree)
                 } else if let toast = GitFailureText.toast(for: report) {
                     prompter.toast(toast)
                 }
@@ -192,21 +192,21 @@ final class CommitActions {
                 await viewModel.refresh(note: nil, focus: .followHead)
                 if let toast = GitFailureText.toast(for: report) { prompter.toast(toast) }
                 let retry = GitFailureText.isBlockedByLocalChanges(error) ? [stashAndRetry(failure: failure, conflict: conflict, note: note, endsRebase: endsRebase, undo: undo, operation)] : []
-                await prompter.reportUnlessStopped(error, title: failure, stop: conflict, actions: retry, in: repository)
+                await prompter.reportUnlessStopped(error, title: failure, stop: conflict, actions: retry, in: worktree)
             }
         }
     }
 
-    /// Runs the operation again with the local changes set aside and brought back afterwards; see `Repository.withLocalChangesStashed`.
-    private func stashAndRetry(failure: LocalizedStringResource, conflict: ConflictStop?, note: String, endsRebase: Bool, undo: UndoScope?, _ operation: @escaping @Sendable (Repository) async throws -> OperationReport?) -> FailureAction {
+    /// Runs the operation again with the local changes set aside and brought back afterwards; see `Worktree.withLocalChangesStashed`.
+    private func stashAndRetry(failure: LocalizedStringResource, conflict: ConflictStop?, note: String, endsRebase: Bool, undo: UndoScope?, _ operation: @escaping @Sendable (Worktree) async throws -> OperationReport?) -> FailureAction {
         let message = String(localized: "stash.message.before", defaultValue: "GitBonsai: before \(note)", bundle: .module, comment: "Message of the stash that carries local changes past a command; the argument is the git command.")
         let prompter = prompter
         let carried = String(localized: "stash.message.carriedAlong", defaultValue: "\(note) · local changes carried along in a stash", bundle: .module, comment: "Status line after a command ran with the local changes stashed around it; the argument is the git command.")
         return FailureAction(title: LocalizedStringResource("failure.action.stashAndRetry", defaultValue: "Stash changes and try again", bundle: .module)) { [weak self] in
-            self?.runOperation(failure: failure, conflict: conflict, note: carried, endsRebase: endsRebase, undo: undo) { repository in
+            self?.runOperation(failure: failure, conflict: conflict, note: carried, endsRebase: endsRebase, undo: undo) { worktree in
                 var report: OperationReport?
-                let conflicted = try await repository.withLocalChangesStashed(message: message) { report = try await operation(repository) }
-                if conflicted { await prompter.reportConflictingReturn(of: message, in: repository) }
+                let conflicted = try await worktree.withLocalChangesStashed(message: message) { report = try await operation(worktree) }
+                if conflicted { await prompter.reportConflictingReturn(of: message, in: worktree) }
                 return report
             }
         }
@@ -214,7 +214,7 @@ final class CommitActions {
 
     /// "3 commits are already on origin/feature; push afterwards only with --force-with-lease", or nil when nothing rewritten from `commit` on is published.
     func publishedHint(rewrittenBy commit: ObjectID) async -> RefString? {
-        Self.publishedHint(await viewModel.repository.publishedCommitCount(rewrittenBy: commit), upstream: viewModel.status?.branch.upstream)
+        Self.publishedHint(await viewModel.worktree.publishedCommitCount(rewrittenBy: commit), upstream: viewModel.status?.branch.upstream)
     }
 
     static func publishedHint(_ count: Int, upstream: String?) -> RefString? {
@@ -230,7 +230,7 @@ final class CommitActions {
 
     /// Next to the main worktree, named after the repository and the commit.
     private func defaultWorktreePath(for commit: Commit) -> String {
-        let main = viewModel.worktrees.first { $0.worktree.isMain }?.worktree.path ?? viewModel.repository.path
+        let main = viewModel.worktrees.first { $0.worktree.isMain }?.worktree.path ?? viewModel.worktree.path
         let parent = (main as NSString).deletingLastPathComponent
         return (parent as NSString).appendingPathComponent("\(viewModel.repositoryName)-\(commit.id.short)")
     }

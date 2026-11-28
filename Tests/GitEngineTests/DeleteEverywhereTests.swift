@@ -35,7 +35,7 @@ final class DeleteEverywhereTests: XCTestCase {
         try fixture.git("push", "-q", "backup", "feature")
         try fixture.git("switch", "-q", "main")
 
-        let deletion = try await fixture.repository.branchDeletion(of: .localBranch("feature"))
+        let deletion = try await fixture.worktree.repository.branchDeletion(of: .localBranch("feature"))
 
         XCTAssertEqual(deletion.targets.map(\.ref.shortName), ["feature", "origin/topic", "backup/feature"])
         // The work commit is only in the refs being deleted.
@@ -50,7 +50,7 @@ final class DeleteEverywhereTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         try fixture.git("merge", "-q", "--ff-only", "feature")
 
-        let deletion = try await fixture.repository.branchDeletion(of: .localBranch("feature"))
+        let deletion = try await fixture.worktree.repository.branchDeletion(of: .localBranch("feature"))
 
         XCTAssertEqual(deletion.targets.map(\.ref.shortName), ["feature", "origin/feature"])
         XCTAssertEqual(deletion.targets.map(\.isUnmerged), [false, false])
@@ -62,10 +62,10 @@ final class DeleteEverywhereTests: XCTestCase {
         try fixture.git("push", "-q", "-u", "origin", "feature")
         try fixture.git("push", "-q", "backup", "feature")
         try fixture.git("switch", "-q", "main")
-        let deletion = try await fixture.repository.branchDeletion(of: .localBranch("feature"))
+        let deletion = try await fixture.worktree.repository.branchDeletion(of: .localBranch("feature"))
 
         // backup unchecked: it stays.
-        try await fixture.repository.delete(deletion.targets.filter { $0.ref.shortName != "backup/feature" })
+        try await fixture.worktree.repository.delete(deletion.targets.filter { $0.ref.shortName != "backup/feature" })
 
         XCTAssertNil(try? fixture.git("rev-parse", "--verify", "-q", "refs/heads/feature"))
         XCTAssertNil(try? fixture.git("rev-parse", "--verify", "-q", "refs/remotes/origin/feature"))
