@@ -26,7 +26,7 @@ final class RefsTests: XCTestCase {
         let main = try XCTUnwrap(refs.branch("refs/heads/main"))
         XCTAssertEqual(main.name, "main")
         XCTAssertEqual(main.commit, local)
-        XCTAssertEqual(main.upstream, .remoteBranch("origin/main"))
+        XCTAssertEqual(main.upstream, .remoteBranch("main", on: "origin"))
         XCTAssertEqual(main.ahead, 1)
         XCTAssertEqual(main.behind, 1)
 
@@ -81,7 +81,7 @@ final class RefsTests: XCTestCase {
 
         XCTAssertEqual(refs["main"].map { [$0.ahead, $0.behind] }, [0, 1])
         XCTAssertEqual(refs["feature"].map { [$0.ahead, $0.behind] }, [2, 0])
-        XCTAssertEqual(refs["stale"]?.upstream, .remoteBranch("origin/main"))
+        XCTAssertEqual(refs["stale"]?.upstream, .remoteBranch("main", on: "origin"))
         XCTAssertNil(refs["even"]?.ahead, "git reports nothing for a branch even with its upstream")
     }
 }
@@ -121,7 +121,7 @@ final class RefSelectionTests: XCTestCase {
 
         let refs = try await repository.refListing()
         XCTAssertEqual(refs.tags.map(\.name), ["release"])
-        let tags = try await repository.tags()
+        let tags = try await repository.refListing().tags
         XCTAssertEqual(tags.map(\.name), ["release"])
         let commits = try await worktree.collectLog()
         let tips = HistoryRefresh.tips(refs: refs, head: commits.first?.id, stashCommits: [])

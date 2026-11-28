@@ -47,7 +47,7 @@ enum RefJump {
         var ref: Ref? {
             switch kind {
             case .localBranch: .localBranch(name)
-            case .remoteBranch: .remoteBranch(name)
+            case .remoteBranch(let remote): .remoteBranch(String(name.dropFirst(remote.rawValue.count + 1)), on: remote)
             case .tag: .tag(name)
             case .worktree, .stash: nil
             }

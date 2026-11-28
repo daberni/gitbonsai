@@ -174,7 +174,7 @@ struct SidebarOutline {
                 let isHead = ref == content.checkedOut
                 let branch = content.refs.branch(ref)
                 let slot: Glyph? = isHead ? .check : linked != nil ? .bonsaiLinked : nil
-                let checkout: CheckoutTarget? = if ref.isLocalBranch { .localBranch(ref) } else if let remote = ref.remote, let onRemote = ref.branchOnRemote { .remoteBranch(remote: remote, branch: onRemote) } else { nil }
+                let checkout: CheckoutTarget? = if ref.kind == .branch { .localBranch(ref) } else if let remote = content.refs.remoteTrackingBranch(ref) { .remoteBranch(remote: remote.remote, branch: remote.branchOnRemote) } else { nil }
                 let row = SidebarRow(text: name, ahead: branch?.ahead ?? 0, behind: branch?.behind ?? 0, slot: slot, slotColor: isHead ? Theme.moss : nil, indent: indent, strong: isHead, isCheckedOut: isHead, target: content.refs.commit(of: ref)?.rawValue, linkedWorktree: linked?.path, checkout: isHead ? nil : checkout, ref: ref)
                 return SidebarNode(.row(row), id: "ref:" + ref.rawValue)
             }

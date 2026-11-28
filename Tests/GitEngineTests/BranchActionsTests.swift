@@ -119,7 +119,7 @@ final class BranchActionsTests: XCTestCase {
         defer { remote.remove() }
         try fixture.git("branch", "topic")
 
-        try await fixture.worktree.repository.setUpstream(of: .localBranch("topic"), to: .remoteBranch("origin/main"))
+        try await fixture.worktree.repository.setUpstream(of: .localBranch("topic"), to: .remoteBranch("main", on: "origin"))
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "topic@{upstream}"), "origin/main")
 
         try await fixture.worktree.repository.setUpstream(of: .localBranch("topic"), to: nil)
@@ -131,7 +131,7 @@ final class BranchActionsTests: XCTestCase {
         defer { remote.remove() }
 
         do {
-            try await fixture.worktree.repository.setUpstream(of: .localBranch("main"), to: .remoteBranch("origin/missing"))
+            try await fixture.worktree.repository.setUpstream(of: .localBranch("main"), to: .remoteBranch("missing", on: "origin"))
             XCTFail("set a missing upstream")
         } catch is GitError {}
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "main@{upstream}"), "origin/main")

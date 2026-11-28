@@ -113,7 +113,7 @@ final class InteractiveRebaseUseCase {
                 let published = await worktree.publishedCommitCount(rewrittenBy: range.base)
                 let model = InteractiveRebaseModel(branch: branch, range: range, base: base, target: targetCommit, targetName: targetName, branches: branches, published: published, hasLocalChanges: hasLocalChanges)
                 let suggestions = await Self.suggestions(of: detection, range: range, target: target.id, targetName: targetName, in: worktree)
-                let tips = ((try? await repository.refTips()) ?? []).filter { $0.ref != branch }
+                let tips = ((try? await repository.refListing().tips) ?? []).filter { $0.ref != branch }
                 let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(targetCommit.id.pill) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(tips: tips, current: suggestions.items), worktree: worktree, note: Self.note(for: detection, range: range))
                 // The sheet owns the picker and goes away when it closes, which ends this reference to the controller.
                 picker.changeBase = { [weak model] revision in

@@ -43,8 +43,11 @@ protocol PillConvertible {
 extension Ref: PillConvertible {
     /// A local branch, remote branch or tag with the pill its kind takes.
     var pill: Pill {
-        if isRemoteBranch { return .remoteBranch(self) }
-        return isTag ? .tag(self) : .branch(self)
+        switch kind {
+        case .remoteTrackingBranch: .remoteBranch(self)
+        case .tag: .tag(self)
+        case .branch, .other: .branch(self)
+        }
     }
 }
 

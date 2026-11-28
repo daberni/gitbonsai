@@ -148,7 +148,7 @@ final class GraphViewModel {
     var currentBranch: Ref? { status?.branch.branch }
 
     /// Whether `ref` is the branch this tab's worktree has checked out.
-    func isCheckedOut(_ ref: Ref) -> Bool { ref.isLocalBranch && ref == currentBranch }
+    func isCheckedOut(_ ref: Ref) -> Bool { ref.kind == .branch && ref == currentBranch }
 
     /// The commit `ref` points to, peeled for a tag; nil for a ref the last read did not list.
     func commit(of ref: Ref) -> ObjectName? { refs.commit(of: ref) }

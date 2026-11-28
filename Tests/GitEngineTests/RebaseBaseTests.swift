@@ -114,9 +114,9 @@ final class RebaseBaseTests: XCTestCase {
         try fixture.git("fetch", "-q", "origin")
         let rewritten = try fixture.objectName("origin/main")
 
-        let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("work"), onto: rewritten, targetRef: .remoteBranch("origin/main"))
+        let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("work"), onto: rewritten, targetRef: .remoteBranch("main", on: "origin"))
 
-        XCTAssertEqual(detection, .detected(RebaseBase(commit: old, reason: .forkPoint(.remoteBranch("origin/main")), moving: 2)))
+        XCTAssertEqual(detection, .detected(RebaseBase(commit: old, reason: .forkPoint(.remoteBranch("main", on: "origin")), moving: 2)))
         try await fixture.worktree.rebase(onto: rewritten, from: old, branch: .localBranch("work"))
         XCTAssertEqual(try subjects(fixture, "origin/main..work"), ["w2", "w1"], "the old t1 is not replayed")
     }

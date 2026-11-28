@@ -20,7 +20,7 @@ final class TagTests: XCTestCase {
         let repo = fixture.worktree
         try await repo.repository.createTag(.tag("later"), at: first.revision, message: "Later")
 
-        let tags = try await repo.repository.tags()
+        let tags = try await repo.repository.refListing().tags.sorted { $0.date > $1.date }
         let byName = Dictionary(uniqueKeysWithValues: tags.map { ($0.name, $0) })
         XCTAssertEqual(Set(byName.keys), ["light", "v1.0", "nested", "later"])
         XCTAssertEqual(byName["light"]?.isAnnotated, false)

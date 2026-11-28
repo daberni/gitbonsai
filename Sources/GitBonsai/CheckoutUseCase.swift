@@ -140,7 +140,7 @@ final class CheckoutUseCase: NSObject {
         let inThisTab = viewModel.worktree.path == worktree.path
         let shown = shownPath.flatMap { inThisTab ? viewModel.worktreeShownNote(path: $0) : nil }
         do {
-            let operation = { try await worktree.updateCurrentBranch(to: upstream, mode: mode) }
+            let operation = { try await worktree.pull(from: upstream, mode: mode) }
             let result = inThisTab ? try await viewModel.withUndoPoint(scope: .branch(branch), operation: "git \(mode == .rebase ? "rebase" : "merge")", operation) : try await operation()
             let command = result.commandLine.map { "\($0) \(viewModel.elapsed(since: start))" }
             let conflicted = result.localChangesConflicted ? PullUseCase.conflictedChanges : nil

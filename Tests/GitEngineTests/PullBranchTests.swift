@@ -2,7 +2,7 @@ import XCTest
 @testable import GitEngine
 
 /// Bringing a checked-out branch up to the remote branch picked in the history: fast-forward, a join in the pull mode, or an aborted attempt that leaves everything as it was.
-final class BranchUpdateTests: XCTestCase {
+final class PullBranchTests: XCTestCase {
     private var fixture: FixtureRepo!
     private var worktree: String?
 
@@ -45,7 +45,7 @@ final class BranchUpdateTests: XCTestCase {
         try linked.git("reset", "-q", "--hard", "HEAD~1")
         try linked.write("dirty.txt", "carried\n")
 
-        let result = try await Worktree(opening: linked.path).updateCurrentBranch(to: .remoteBranch("origin/topic"), mode: .fastForwardOnly)
+        let result = try await Worktree(opening: linked.path).pull(from: .remoteBranch("topic", on: "origin"), mode: .fastForwardOnly)
 
         XCTAssertEqual(result.outcome, .fastForwarded)
         XCTAssertEqual(try linked.objectName("HEAD"), remoteTip)
@@ -56,7 +56,7 @@ final class BranchUpdateTests: XCTestCase {
         let remoteTip = try advanceRemote(file: "remote.txt", contents: "remote\n")
         let (linked, _) = try topicInWorktree(file: "local.txt", contents: "local\n")
 
-        let result = try await Worktree(opening: linked.path).updateCurrentBranch(to: .remoteBranch("origin/topic"), mode: .rebase)
+        let result = try await Worktree(opening: linked.path).pull(from: .remoteBranch("topic", on: "origin"), mode: .rebase)
 
         XCTAssertEqual(result.outcome, .joined(mode: .rebase))
         XCTAssertEqual(try linked.objectName("HEAD~1"), remoteTip)
@@ -67,7 +67,7 @@ final class BranchUpdateTests: XCTestCase {
         let remoteTip = try advanceRemote(file: "remote.txt", contents: "remote\n")
         let (linked, localTip) = try topicInWorktree(file: "local.txt", contents: "local\n")
 
-        let result = try await Worktree(opening: linked.path).updateCurrentBranch(to: .remoteBranch("origin/topic"), mode: .merge)
+        let result = try await Worktree(opening: linked.path).pull(from: .remoteBranch("topic", on: "origin"), mode: .merge)
 
         XCTAssertEqual(result.outcome, .joined(mode: .merge))
         XCTAssertEqual(try linked.objectName("HEAD^1"), localTip)
@@ -78,7 +78,7 @@ final class BranchUpdateTests: XCTestCase {
         try advanceRemote(file: "remote.txt", contents: "remote\n")
         let (linked, localTip) = try topicInWorktree(file: "local.txt", contents: "local\n")
 
-        let result = try await Worktree(opening: linked.path).updateCurrentBranch(to: .remoteBranch("origin/topic"), mode: .fastForwardOnly)
+        let result = try await Worktree(opening: linked.path).pull(from: .remoteBranch("topic", on: "origin"), mode: .fastForwardOnly)
 
         XCTAssertEqual(result.outcome, .notUpdatedDiverged)
         XCTAssertEqual(try linked.objectName("HEAD"), localTip)
@@ -97,7 +97,7 @@ final class BranchUpdateTests: XCTestCase {
         try fixture.git("update-ref", "refs/remotes/origin/topic", rewritten)
         try fixture.git("switch", "-q", "main")
 
-        let result = try await Worktree(opening: linked.path).updateCurrentBranch(to: .remoteBranch("origin/topic"), mode: .rebase)
+        let result = try await Worktree(opening: linked.path).pull(from: .remoteBranch("topic", on: "origin"), mode: .rebase)
 
         XCTAssertEqual(result.outcome, .joined(mode: .rebase))
         XCTAssertEqual(try linked.objectName("HEAD~1"), rewritten)
@@ -111,7 +111,7 @@ final class BranchUpdateTests: XCTestCase {
         let worktree = Worktree(opening: linked.path)
 
         do {
-            _ = try await worktree.updateCurrentBranch(to: .remoteBranch("origin/topic"), mode: .rebase)
+            _ = try await worktree.pull(from: .remoteBranch("topic", on: "origin"), mode: .rebase)
             XCTFail("the rebase should stop")
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict)
@@ -126,7 +126,7 @@ final class BranchUpdateTests: XCTestCase {
         let worktree = Worktree(opening: linked.path)
 
         do {
-            _ = try await worktree.updateCurrentBranch(to: .remoteBranch("origin/topic"), mode: .merge)
+            _ = try await worktree.pull(from: .remoteBranch("topic", on: "origin"), mode: .merge)
             XCTFail("the merge should stop")
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict)
@@ -139,7 +139,7 @@ final class BranchUpdateTests: XCTestCase {
         try advanceRemote(file: "remote.txt", contents: "remote\n")
         let (linked, _) = try topicInWorktree(file: "local.txt", contents: "local\n")
 
-        let preview = try await Worktree(opening: linked.path).updatePreview(to: .remoteBranch("origin/topic"))
+        let preview = try await Worktree(opening: linked.path).updatePreview(to: .remoteBranch("topic", on: "origin"))
 
         XCTAssertEqual(preview, .newer(ownCommits: 1))
     }
@@ -149,7 +149,7 @@ final class BranchUpdateTests: XCTestCase {
         let (linked, _) = try topicInWorktree(file: "local.txt", contents: "local\n")
         try linked.commit("more", file: "more.txt", contents: "more\n")
 
-        let preview = try await Worktree(opening: linked.path).updatePreview(to: .remoteBranch("origin/topic"))
+        let preview = try await Worktree(opening: linked.path).updatePreview(to: .remoteBranch("topic", on: "origin"))
 
         XCTAssertEqual(preview, .older)
     }
@@ -164,7 +164,7 @@ final class BranchUpdateTests: XCTestCase {
         try fixture.git("update-ref", "refs/remotes/origin/topic", rewritten)
         try fixture.git("switch", "-q", "main")
 
-        let preview = try await Worktree(opening: linked.path).updatePreview(to: .remoteBranch("origin/topic"))
+        let preview = try await Worktree(opening: linked.path).updatePreview(to: .remoteBranch("topic", on: "origin"))
 
         XCTAssertEqual(preview, .newer(ownCommits: 0))
     }
@@ -175,7 +175,7 @@ final class BranchUpdateTests: XCTestCase {
         let (linked, _) = try topicInWorktree(file: "local.txt", contents: "local\n")
         try linked.write("shared.txt", "edited\n")
 
-        try await Worktree(opening: linked.path).resetCurrentBranch(toRemote: .remoteBranch("origin/topic"))
+        try await Worktree(opening: linked.path).resetCurrentBranch(toRemote: .remoteBranch("topic", on: "origin"))
 
         XCTAssertEqual(try linked.objectName("HEAD"), remoteTip)
         XCTAssertEqual(try String(contentsOfFile: linked.path + "/shared.txt", encoding: .utf8), "edited\n")
@@ -191,13 +191,13 @@ final class BranchUpdateTests: XCTestCase {
         let worktree = Worktree(opening: linked.path)
 
         // Following it drops a commit, so the app asks first.
-        let preview = try await worktree.updatePreview(to: .remoteBranch("origin/topic"))
+        let preview = try await worktree.updatePreview(to: .remoteBranch("topic", on: "origin"))
         XCTAssertEqual(preview, .older)
 
-        let merged = try await worktree.updateCurrentBranch(to: .remoteBranch("origin/topic"), mode: .merge)
+        let merged = try await worktree.pull(from: .remoteBranch("topic", on: "origin"), mode: .merge)
         XCTAssertEqual(merged.outcome, .upToDate)
 
-        let rebased = try await worktree.updateCurrentBranch(to: .remoteBranch("origin/topic"), mode: .rebase)
+        let rebased = try await worktree.pull(from: .remoteBranch("topic", on: "origin"), mode: .rebase)
         XCTAssertEqual(rebased.outcome, .joined(mode: .rebase))
         XCTAssertEqual(try linked.objectName("HEAD"), older)
     }
@@ -214,6 +214,6 @@ final class BranchUpdateTests: XCTestCase {
 
         let choices = BranchCheckout.choices(at: remoteTip, refs: try await opened.repository.refListing(), checkedOut: try await opened.status().branch.branch)
 
-        XCTAssertEqual(choices, [BranchCheckout(branch: .localBranch("topic"), kind: .diverged(from: .remoteBranch("origin/topic"), localCommits: 1))])
+        XCTAssertEqual(choices, [BranchCheckout(branch: .localBranch("topic"), kind: .diverged(from: .remoteBranch("topic", on: "origin"), localCommits: 1))])
     }
 }

@@ -44,7 +44,7 @@ final class PushUseCase {
 
     /// "Push <branch>" to its upstream for a local branch with an upstream on a known remote, "Push <branch>…" with the first-push sheet for one without upstream, nil for anything else. A rejected push offers the same ways out as the toolbar's.
     func entry(for ref: Ref) -> MenuEntry? {
-        guard ref.isLocalBranch else { return nil }
+        guard ref.kind == .branch else { return nil }
         let name = ref
         guard let upstream = viewModel.refs.branch(ref)?.upstream else {
             guard !remotes.isEmpty else { return nil }

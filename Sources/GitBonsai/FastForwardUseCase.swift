@@ -32,7 +32,7 @@ final class FastForwardUseCase {
 
     /// "Fast-Forward old to main" for another local branch that HEAD's history contains: the one move of a branch that is not checked out here, always to HEAD.
     func toHeadEntry(for ref: Ref) -> MenuEntry? {
-        guard ref.isLocalBranch, !viewModel.isCheckedOut(ref), let current = viewModel.currentBranch, let head = viewModel.headSHA, let branchHead = viewModel.commit(of: ref) else { return nil }
+        guard ref.kind == .branch, !viewModel.isCheckedOut(ref), let current = viewModel.currentBranch, let head = viewModel.headSHA, let branchHead = viewModel.commit(of: ref) else { return nil }
         guard CommandRules.fastForwardToHead(branch: ref, currentBranch: current, branchHead: branchHead, head: head, reachableFromHead: reachable(from: head)) == nil else { return nil }
         let title = LocalizedStringResource("branch.menu.fastForwardToHead", defaultValue: "Fast-Forward \(ref.pill) to \(current.pill)", bundle: .module)
         return MenuEntry(title) { [weak self] in self?.fastForwardToHead(ref, current: current) }

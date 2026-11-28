@@ -12,8 +12,8 @@ extension FastForwardUseCase: CommandProvider {
         let descendants = descendants(of: head)
         return viewModel.refs.commits.compactMap { ref, target -> Command? in
             let glyph: Glyph
-            if ref.isLocalBranch, ref != current { glyph = .laptop }
-            else if ref.isRemoteBranch, !ref.shortName.hasSuffix("/HEAD") { glyph = .cloud }
+            if ref.kind == .branch, ref != current { glyph = .laptop }
+            else if ref.kind == .remoteTrackingBranch, !ref.shortName.hasSuffix("/HEAD") { glyph = .cloud }
             else { return nil }
             // One walk for all targets: a target that descends from HEAD reaches it.
             let blocker = CommandRules.fastForward(branchHead: head, target: target, reachableFromTarget: descendants.contains(target) ? [head] : [])

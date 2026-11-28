@@ -45,7 +45,7 @@ final class PullUseCase {
 
     /// "Pull <branch>" for a local branch with an upstream, nil for anything else.
     func entry(for ref: Ref) -> MenuEntry? {
-        guard ref.isLocalBranch, viewModel.refs.branch(ref)?.upstream != nil else { return nil }
+        guard ref.kind == .branch, viewModel.refs.branch(ref)?.upstream != nil else { return nil }
         let name = ref
         return MenuEntry(LocalizedStringResource("branch.menu.pull", defaultValue: "Pull \(name.pill)", bundle: .module)) { [weak self] in self?.pull(name) }
     }
@@ -71,7 +71,8 @@ final class PullUseCase {
     private func pullAndRefresh(_ variant: PullVariant) async -> Bool {
         let worktree = viewModel.worktree
         let focus = GraphViewModel.Focus.followSelectedHead(from: viewModel.headSHA)
-        let upstreamName = upstream?.trackingBranch ?? Ref(String(localized: "pull.diverged.upstreamName", defaultValue: "Upstream", bundle: .module, comment: "Stands for the upstream branch when its name is unknown."))
+        let unknownUpstream = String(localized: "pull.diverged.upstreamName", defaultValue: "Upstream", bundle: .module, comment: "Stands for the upstream branch when its name is unknown.")
+        let upstreamName = upstream?.trackingBranch.pill ?? Pill(text: unknownUpstream, kind: .remoteBranch)
         do {
             let result = try await Signposts.measure("pull", variant.commandLine) { try await worktree.pull(variant) }
             await viewModel.refresh(note: variant.commandLine + (result.localChangesConflicted ? " · " + Self.conflictedChanges : ""), focus: focus)
@@ -94,7 +95,7 @@ final class PullUseCase {
 
     /// A fast-forward-only pull found commits on both sides; the local ones can go on top of the upstream, or the two can be merged.
     /// The pull fetched first, so the counts are read again rather than taken from before it.
-    private func offerRebase(after error: GitError, upstream: Ref) async {
+    private func offerRebase(after error: GitError, upstream: Pill) async {
         let fresh: Upstream? = if let branch { await viewModel.repository.upstream(of: branch) } else { nil }
         let summary: LocalizedStringResource = if let ahead = fresh?.ahead, let behind = fresh?.behind {
             LocalizedStringResource("pull.diverged.infoCounts", defaultValue: "Local commits: \(ahead), new on \(upstream.pill): \(behind).", bundle: .module)
@@ -113,10 +114,10 @@ final class PullUseCase {
         let repository = viewModel.repository
         let worktree = viewModel.worktree
         Task {
-            let result: BranchPullResult
+            let result: BranchFastForwardResult
             do {
-                result = try await worktree.fastForwardBranch(branch)
-            } catch BranchPullError.isCurrentBranch {
+                result = try await worktree.repository.fastForward(branch, from: worktree)
+            } catch BranchFastForwardError.isCurrentBranch {
                 pull(PullVariant(mode: defaultMode))
                 return
             } catch {
@@ -124,8 +125,11 @@ final class PullUseCase {
                 prompter.report(error, title: LocalizedStringResource("failure.branch.notPulled", defaultValue: "\(branch.pill) not pulled", bundle: .module))
                 return
             }
-            // The pull needed the upstream, so only a race can lose it here; git's own name for it stands in then.
-            let upstream = await repository.upstream(of: branch)?.trackingBranch ?? Ref("\(branch.shortName)@{upstream}")
+            // The pull needed the upstream, so only a race can lose it here; the last read one stands in then.
+            guard let upstream = await repository.upstream(of: branch)?.trackingBranch ?? viewModel.refs.branch(branch)?.upstream else {
+                await viewModel.refresh(note: result.commandLine, focus: .followHead)
+                return
+            }
             switch result.outcome {
             case .fastForwarded(let commits):
                 let summary = Self.fastForwarded(branch, by: commits, to: upstream, place: result.place, conflicted: result.localChangesConflicted)
@@ -148,7 +152,7 @@ final class PullUseCase {
     }
 
     /// A pull in another worktree carries its local changes; only there can bringing them back conflict.
-    private static func fastForwarded(_ branch: Ref, by commits: Int, to upstream: Ref, place: BranchPullPlace, conflicted: Bool) -> RefString {
+    private static func fastForwarded(_ branch: Ref, by commits: Int, to upstream: Ref, place: BranchFastForwardPlace, conflicted: Bool) -> RefString {
         let name = branch.pill.marked
         let target = upstream.pill.marked
         guard case .worktree(let worktree) = place else { return RefString(LocalizedStringResource("branch.pull.fastForwarded", defaultValue: "Fast-forwarded \(name) by \(commits) commits to \(target)", bundle: .module)) }
@@ -163,7 +167,7 @@ final class PullUseCase {
 
     /// Nothing merges or rebases on its own: the branch can be checked out and pulled with the normal pull, or reset to its upstream.
     /// A branch checked out in another worktree is pulled there, so the tab moves to that worktree instead.
-    private func offerWayOut(branch: Ref, upstream: Ref, ahead: Int, behind: Int, place: BranchPullPlace) async {
+    private func offerWayOut(branch: Ref, upstream: Ref, ahead: Int, behind: Int, place: BranchFastForwardPlace) async {
         let alert = NSAlert()
         let title = LocalizedStringResource("branch.diverged.title", defaultValue: "Branch and Upstream have diverged", bundle: .module)
         let names = RefString(marked: branch.pill.marked + " ↔ " + upstream.pill.marked)

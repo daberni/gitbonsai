@@ -1,56 +1,6 @@
 import Foundation
 import Synchronization
 
-/// How the history sorts commits that do not depend on each other; every order lists a commit before its parents.
-public enum HistoryOrder: String, Sendable, Hashable, CaseIterable {
-    /// Newest commit date first across branches (`--date-order`).
-    case date
-    /// Newest author date first across branches (`--author-date-order`); differs from `date` after rebases, amends and cherry-picks.
-    case authorDate
-    /// Each line of development kept together (`--topo-order`).
-    case branchesTogether
-
-    var argument: String {
-        switch self {
-        case .date: "--date-order"
-        case .authorDate: "--author-date-order"
-        case .branchesTogether: "--topo-order"
-        }
-    }
-}
-
-public struct LogOptions: Sendable, Hashable {
-    /// The history is branches, remote branches, tags and this worktree's HEAD.
-    /// Other namespaces stay out: tools keep snapshots and backups under their own refs (`refs/codex/…`), and other worktrees' HEADs are theirs.
-    public var limit: Int? = nil
-    public var order: HistoryOrder = .date
-    /// Stash commits shown as rows of their own; the stash ref alone would only reach the newest.
-    public var stashCommits: [ObjectName] = []
-
-    public init() {}
-
-    static let historyRefs = ["--branches", "--remotes", "--tags"]
-
-    /// An unborn HEAD (no commit yet) would make git fail, so it is only named when it exists.
-    func arguments(includingHead: Bool) -> [String] {
-        ["log", LogFormat.formatArgument] + selection(includingHead: includingHead)
-    }
-
-    /// The same commits in the same order, as bare IDs from `git rev-list`.
-    func revListArguments(includingHead: Bool) -> [String] {
-        ["rev-list"] + selection(includingHead: includingHead)
-    }
-
-    /// `--ignore-missing` skips a stash commit dropped since the refs were read; `--` keeps a file named like a revision, such as `HEAD`, from being taken for a path.
-    private func selection(includingHead: Bool) -> [String] {
-        var args = [order.argument, "--ignore-missing"] + Self.historyRefs + (includingHead ? ["HEAD"] : [])
-        if let limit { args.append("-n\(limit)") }
-        args.append(contentsOf: stashCommits.map(\.rawValue))
-        args.append("--")
-        return args
-    }
-}
-
 /// A working tree and the repository it belongs to, which linked worktrees share.
 public struct RepositoryLocation: Sendable, Equatable {
     public let root: String
@@ -133,8 +83,9 @@ public final class Repository: Sendable {
 
     /// Branches, remote-tracking branches and tags of commits, in one read. Tools keep snapshots under their own namespaces (`refs/codex/…`, `refs/jj/…`); those are no labels.
     public func refListing() async throws -> RefListing {
+        async let configured = remotes()
         let result = try await runner.run(["for-each-ref", RefsParser.formatArgument, "refs/heads", "refs/remotes", "refs/tags"])
-        return RefsParser.parse(result.stdout)
+        return RefsParser.parse(result.stdout, remotes: try await configured)
     }
 
     public func worktrees() async throws -> [Worktree] {

@@ -33,7 +33,7 @@ extension Worktree {
     /// Brings the branch checked out in this working tree up to `remoteBranch` (such as `origin/topic`) without fetching: the remote branch is the state the user picked in the history.
     /// A fast-forward when possible; otherwise the commits are joined the way a pull in `mode` joins them, local changes carried with `--autostash`.
     /// Never resets. A merge or rebase that stops on conflicts stays for resolving, as a pull's does, and is thrown so that `stoppedOnConflict` holds.
-    public func updateCurrentBranch(to remoteBranch: Ref, mode: PullMode) async throws -> BranchUpdateResult {
+    public func pull(from remoteBranch: Ref, mode: PullMode) async throws -> BranchUpdateResult {
         let target = try await commitID(of: remoteBranch.revision)
         // A remote branch moved back to an older state: the commits above it were the remote's, not the branch's own, so a rebase in `git pull --rebase` style follows it there. Merge and fast-forward-only leave the branch, as their pulls do.
         let head = try await branchHeadSHA()
@@ -91,5 +91,64 @@ extension Worktree {
 
     private func branchHeadSHA() async throws -> ObjectName {
         try await commitID(of: "HEAD")
+    }
+}
+
+/// How a pull joins the upstream's commits with the local ones.
+public enum PullMode: Sendable, Hashable, CaseIterable {
+    /// Only moves the branch forward; refuses when both sides have new commits.
+    case fastForwardOnly
+    /// Fast-forwards when possible, otherwise records a merge commit.
+    case merge
+    /// Replays the local commits on top of the upstream.
+    case rebase
+}
+
+/// One way to pull the current branch from its upstream.
+public struct PullVariant: Sendable, Hashable {
+    public let mode: PullMode
+
+    public init(mode: PullMode) {
+        self.mode = mode
+    }
+
+    /// Every flag is explicit, so `pull.rebase` and `pull.ff` in the user's configuration cannot turn one variant into another.
+    /// Local changes always come along with `--autostash`: git stashes them before the pull and applies them afterwards, also after a merge or rebase that stopped on conflicts and was finished later.
+    public var arguments: [String] {
+        let mode = switch self.mode {
+        case .fastForwardOnly: ["--no-rebase", "--ff-only"]
+        case .merge: ["--no-rebase", "--ff", "--no-edit"]
+        case .rebase: ["--rebase"]
+        }
+        return ["pull"] + mode + ["--autostash"]
+    }
+
+    public var commandLine: String { "git " + arguments.joined(separator: " ") }
+}
+
+/// What a pull that succeeded did with the local changes it carried.
+public struct PullResult: Sendable, Equatable {
+    /// Applying the stashed local changes after the pull conflicted. The conflicts are in the working tree, and the stash stays in the list as `autostash`.
+    public let localChangesConflicted: Bool
+
+    public init(localChangesConflicted: Bool) {
+        self.localChangesConflicted = localChangesConflicted
+    }
+
+    /// git reports a conflicting autostash with exit code 0, so only its message tells: "Applying autostash resulted in conflicts" or "…however applying them resulted in conflicts", wrapped over lines.
+    static func parse(_ result: GitCommandResult) -> PullResult {
+        PullResult(localChangesConflicted: Repository.autostashConflicted(result.stdoutString + "\n" + result.stderr))
+    }
+}
+
+extension Worktree {
+    /// Pulls the current branch from its upstream. A conflict leaves git's merge or rebase in progress and is thrown so that `stoppedOnConflict` holds.
+    @discardableResult
+    public func pull(_ variant: PullVariant) async throws -> PullResult {
+        do {
+            return PullResult.parse(try await runner.runWrite(variant.arguments, environment: ["GIT_EDITOR": "true"]))
+        } catch let error as GitError {
+            throw await mergeConflictError(from: error) ?? error
+        }
     }
 }

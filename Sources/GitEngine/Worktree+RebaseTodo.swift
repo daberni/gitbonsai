@@ -58,7 +58,7 @@ public enum RebaseTodoLine: Sendable, Equatable {
         let rest = trimmed.dropFirst(command.count).drop { $0 == " " || $0 == "\t" }
         switch command {
         case "update-ref", "u":
-            return .updateRef(Ref(String(rest.prefix { $0 != " " })))
+            return .updateRef(Ref(parsed: String(rest.prefix { $0 != " " })))
         case "exec", "x":
             return .exec(String(rest))
         default:

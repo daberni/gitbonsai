@@ -1,12 +1,6 @@
 import Foundation
 
 extension Repository {
-    /// Local branches, remote branches and tags with the commit each points to.
-    public func refTips() async throws -> [RefTip] {
-        let result = try await runner.run(["for-each-ref", RefTipsParser.formatArgument, "refs/heads", "refs/remotes", "refs/tags"])
-        return RefTipsParser.parse(result.stdout)
-    }
-
     /// The commit `revision` names, such as a pasted SHA, or nil when it names none.
     public func commitSummary(_ revision: Revision) async -> CommitSummary? { await summary(of: revision) }
 

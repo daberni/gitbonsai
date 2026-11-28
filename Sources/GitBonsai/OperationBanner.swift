@@ -121,9 +121,9 @@ final class OperationBannerController {
     func name(of sha: ObjectName, limit: Int? = nil) -> RefString {
         // origin/HEAD only repeats the branch it points at.
         let refs = (viewModel.refsByCommit[sha] ?? []).filter { !$0.shortName.hasSuffix("/HEAD") }
-        let order: (Ref) -> Int = { ref in ref.isLocalBranch ? 0 : ref.isRemoteBranch ? 1 : 2 }
+        let order: (Ref) -> Int = { ref in ref.kind == .branch ? 0 : ref.kind == .remoteTrackingBranch ? 1 : 2 }
         guard let ref = refs.min(by: { order($0) < order($1) }) else { return RefString(marked: sha.pill.marked) }
-        let kind: RefKind = ref.isLocalBranch ? .branch : ref.isTag ? .tag : .remoteBranch
+        let kind: RefKind = ref.kind == .branch ? .branch : ref.kind == .tag ? .tag : .remoteBranch
         return RefString(marked: Pill(text: Self.shortened(ref.shortName, to: limit), kind: kind).marked)
     }
 

@@ -29,7 +29,7 @@ enum HistoryRowModel {
             previousKind: index > 0 ? viewModel.kinds[index - 1] : nil,
             wipLaneAbove: viewModel.wipStrand.flatMap { index >= 1 && index <= $0.headRow ? $0.lane : nil },
             wipLaneBelow: viewModel.wipStrand.flatMap { index < $0.headRow ? $0.lane : nil },
-            pills: pills(for: refs, checkedOut: viewModel.currentBranch, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: isDetachedHead),
+            pills: pills(for: refs, in: viewModel.refs, checkedOut: viewModel.currentBranch, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: isDetachedHead),
             isHead: isDetachedHead || refs.contains { viewModel.isCheckedOut($0) },
             dimmed: kind != .stash && !viewModel.isReachableFromHead(commit.id),
             isSelected: isSelected,
@@ -52,21 +52,21 @@ enum HistoryRowModel {
 
     /// A local branch and its same-named remote branches share one label. The first glyph says where the branch stands: checked out here, checked out in another worktree, or just local.
     /// A detached HEAD has no branch to carry that mark, so the commit gets a "HEAD" label of its own in front of its other labels.
-    static func pills(for refs: [Ref], checkedOut: Ref?, branchesElsewhere elsewhere: [Ref: Worktree], detachedHead: Bool) -> [PillModel] {
+    static func pills(for refs: [Ref], in listing: RefListing, checkedOut: Ref?, branchesElsewhere elsewhere: [Ref: Worktree], detachedHead: Bool) -> [PillModel] {
         var order: [String] = []
         var local: [String: Ref] = [:]
         var remoteCount: [String: Int] = [:]
         var others: [PillModel] = []
         for ref in refs {
-            if ref.isLocalBranch {
+            if ref.kind == .branch {
                 if local[ref.shortName] == nil, remoteCount[ref.shortName] == nil { order.append(ref.shortName) }
                 local[ref.shortName] = ref
-            } else if let base = ref.branchOnRemote?.shortName {
+            } else if let base = listing.remoteTrackingBranch(ref)?.branchOnRemote.shortName {
                 // `origin/HEAD` only points at the remote's default branch and carries no information of its own.
                 if base == "HEAD" { continue }
                 if local[base] == nil, remoteCount[base] == nil { order.append(base) }
                 remoteCount[base, default: 0] += 1
-            } else if ref.isTag {
+            } else if ref.kind == .tag {
                 others.append(PillModel(name: ref.shortName, glyphs: [.tag], isHead: false, ref: .tag(ref.shortName)))
             }
         }

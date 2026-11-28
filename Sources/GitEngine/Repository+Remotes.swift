@@ -21,53 +21,6 @@ public enum FetchVariant: Sendable, Hashable {
     public var commandLine: String { "git " + arguments.joined(separator: " ") }
 }
 
-/// How a pull joins the upstream's commits with the local ones.
-public enum PullMode: Sendable, Hashable, CaseIterable {
-    /// Only moves the branch forward; refuses when both sides have new commits.
-    case fastForwardOnly
-    /// Fast-forwards when possible, otherwise records a merge commit.
-    case merge
-    /// Replays the local commits on top of the upstream.
-    case rebase
-}
-
-/// One way to pull the current branch from its upstream.
-public struct PullVariant: Sendable, Hashable {
-    public let mode: PullMode
-
-    public init(mode: PullMode) {
-        self.mode = mode
-    }
-
-    /// Every flag is explicit, so `pull.rebase` and `pull.ff` in the user's configuration cannot turn one variant into another.
-    /// Local changes always come along with `--autostash`: git stashes them before the pull and applies them afterwards, also after a merge or rebase that stopped on conflicts and was finished later.
-    public var arguments: [String] {
-        let mode = switch self.mode {
-        case .fastForwardOnly: ["--no-rebase", "--ff-only"]
-        case .merge: ["--no-rebase", "--ff", "--no-edit"]
-        case .rebase: ["--rebase"]
-        }
-        return ["pull"] + mode + ["--autostash"]
-    }
-
-    public var commandLine: String { "git " + arguments.joined(separator: " ") }
-}
-
-/// What a pull that succeeded did with the local changes it carried.
-public struct PullResult: Sendable, Equatable {
-    /// Applying the stashed local changes after the pull conflicted. The conflicts are in the working tree, and the stash stays in the list as `autostash`.
-    public let localChangesConflicted: Bool
-
-    public init(localChangesConflicted: Bool) {
-        self.localChangesConflicted = localChangesConflicted
-    }
-
-    /// git reports a conflicting autostash with exit code 0, so only its message tells: "Applying autostash resulted in conflicts" or "…however applying them resulted in conflicts", wrapped over lines.
-    static func parse(_ result: GitCommandResult) -> PullResult {
-        PullResult(localChangesConflicted: Repository.autostashConflicted(result.stdoutString + "\n" + result.stderr))
-    }
-}
-
 /// Where the current branch pulls from and pushes to, and how far the two have moved apart.
 public struct Upstream: Sendable, Equatable {
     public let remote: RemoteName
@@ -121,7 +74,7 @@ extension Repository {
     public func upstream(of branch: Ref) async -> Upstream? {
         let name = branch.shortName
         guard let remote = await configValue("branch.\(name).remote"), let merge = await configValue("branch.\(name).merge") else { return nil }
-        let remoteBranch = merge.hasPrefix("refs/") ? Ref(merge) : .localBranch(merge)
+        let remoteBranch = merge.hasPrefix("refs/") ? Ref(parsed: merge) : .localBranch(merge)
         let counts = try? await runner.run(["rev-list", "--left-right", "--count", "\(branch)...\(name)@{upstream}"])
         let numbers = counts?.stdoutString.split(whereSeparator: \.isWhitespace).compactMap { Int($0) } ?? []
         return Upstream(remote: RemoteName(remote), branch: remoteBranch, ahead: numbers.count == 2 ? numbers[0] : nil, behind: numbers.count == 2 ? numbers[1] : nil)

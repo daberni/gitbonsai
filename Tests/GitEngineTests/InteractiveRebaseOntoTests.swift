@@ -95,7 +95,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
         try fixture.git("fetch", "-q", "origin")
         let rewritten = try fixture.objectName("origin/main")
 
-        let range = try await rebaseInteractively(fixture, branch: "work", onto: rewritten, targetRef: .remoteBranch("origin/main"))
+        let range = try await rebaseInteractively(fixture, branch: "work", onto: rewritten, targetRef: .remoteBranch("main", on: "origin"))
 
         XCTAssertEqual(range.commits.map(\.subject), ["w1", "w2"])
         XCTAssertEqual(try subjects(fixture, "origin/main..work"), ["w2", "reworded"])

@@ -172,8 +172,8 @@ final class MenuBuilder {
         switch ref {
         case .branch(let name):
             let refs = viewModel.refsByCommit[commit.id] ?? []
-            let local = refs.first { $0.isLocalBranch && $0.shortName == name }
-            let remotes = refs.filter { $0.branchOnRemote?.shortName == name }
+            let local = refs.first { $0.kind == .branch && $0.shortName == name }
+            let remotes = refs.filter { viewModel.refs.remoteTrackingBranch($0)?.branchOnRemote.shortName == name }
             if local == nil, remotes.count == 1, let remote = remotes.first { return branches.sections(for: remote, in: .historyPill) }
             let submenus = remotes.compactMap { remote -> MenuEntry? in
                 let sections = branches.sections(for: remote, in: .historyPill)
@@ -197,7 +197,7 @@ final class MenuBuilder {
         let named = pills.contains { if case .branch = $0 { true } else { false } }
         let moveHere = named ? nil : fastForward.entry(to: .commit(commit.id))?.movingHead
         var worktreeForBranch: (() -> Void)?
-        if case .branch(let name) = subject, let local = viewModel.refsByCommit[commit.id]?.first(where: { $0.isLocalBranch && $0.shortName == name }), branches.canCreateWorktree(for: local) {
+        if case .branch(let name) = subject, let local = viewModel.refsByCommit[commit.id]?.first(where: { $0.kind == .branch && $0.shortName == name }), branches.canCreateWorktree(for: local) {
             worktreeForBranch = { [weak branches] in branches?.createWorktree(for: local) }
         }
         var sections = commitActions.sections(for: commit, moveHere: moveHere, worktreeForBranch: worktreeForBranch)
@@ -219,7 +219,7 @@ final class MenuBuilder {
     }
 
     private func pills(of commit: Commit) -> [PillModel] {
-        HistoryRowModel.pills(for: viewModel.refsByCommit[commit.id] ?? [], checkedOut: viewModel.currentBranch, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: viewModel.currentBranch == nil && viewModel.headSHA == commit.id)
+        HistoryRowModel.pills(for: viewModel.refsByCommit[commit.id] ?? [], in: viewModel.refs, checkedOut: viewModel.currentBranch, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: viewModel.currentBranch == nil && viewModel.headSHA == commit.id)
     }
 
     private static func title(of ref: PillRef) -> RefString {

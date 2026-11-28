@@ -10,8 +10,8 @@ extension ObjectName: ExpressibleByStringLiteral {
 // A ref literal is a full name; a short one such as "main" would silently name another ref, so it stops the test.
 extension Ref: ExpressibleByStringLiteral {
     public init(stringLiteral value: String) {
-        precondition(value.hasPrefix("refs/"), "a ref literal is a full name such as refs/heads/main, not \(value)")
-        self.init(value)
+        guard let ref = Ref(value) else { preconditionFailure("a ref literal is a full name such as refs/heads/main, not \(value)") }
+        self = ref
     }
 }
 

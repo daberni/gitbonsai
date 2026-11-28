@@ -6,14 +6,14 @@ import XCTest
 /// The sidebar's tree from refs and worktrees, which sections start collapsed, and how the outline keeps and restores what the user opened.
 @MainActor
 final class SidebarTests: XCTestCase {
-    private func ref(_ fullName: String) -> Ref { Ref(fullName) }
+    private func ref(_ fullName: String) -> Ref { Ref(fullName)! }
 
     /// The refs as one listing, all at the same commit.
     private func listing(_ refs: [Ref]) -> RefListing {
         RefListing(
-            branches: refs.filter(\.isLocalBranch).map { Branch(ref: $0, commit: "c0ffee") },
-            remoteTrackingBranches: refs.compactMap { ref in ref.remote.map { RemoteTrackingBranch(ref: ref, commit: "c0ffee", remote: $0) } },
-            tags: refs.filter(\.isTag).map { Tag(ref: $0, commitID: "c0ffee", isAnnotated: false, date: Date(), subject: "") }
+            branches: refs.filter { $0.kind == .branch }.map { Branch(ref: $0, commit: "c0ffee") },
+            remoteTrackingBranches: refs.filter { $0.kind == .remoteTrackingBranch }.map { RemoteTrackingBranch(ref: $0, commit: "c0ffee", remote: RemoteName(String($0.shortName.prefix { $0 != "/" }))) },
+            tags: refs.filter { $0.kind == .tag }.map { Tag(ref: $0, commitID: "c0ffee", isAnnotated: false, date: Date(), subject: "") }
         )
     }
 

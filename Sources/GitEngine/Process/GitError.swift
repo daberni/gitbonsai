@@ -1,4 +1,20 @@
 import Foundation
+import Synchronization
+import os
+
+public struct GitError: Error, Sendable, CustomStringConvertible {
+    public let arguments: [String]
+    public let exitCode: Int32
+    public let stderr: String
+
+    public init(arguments: [String], exitCode: Int32, stderr: String) {
+        self.arguments = arguments
+        self.exitCode = exitCode
+        self.stderr = stderr
+    }
+
+    public var description: String { "git \(arguments.joined(separator: " ")) failed (\(exitCode)): \(stderr)" }
+}
 
 extension GitError {
     static let timeoutExitCode: Int32 = -2

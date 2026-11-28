@@ -73,7 +73,7 @@ struct RefCatalog: Sendable {
     /// `current` comes first as given: HEAD, then for example the commit selected in the history.
     /// Only the remote branches of `tips`, without the symbolic `<remote>/HEAD`, for upstream and push target pickers.
     static func remoteBranches(_ tips: [RefTip]) -> RefCatalog {
-        RefCatalog(tips: tips.filter { $0.ref.isRemoteBranch && !$0.name.hasSuffix("/HEAD") }, current: [])
+        RefCatalog(tips: tips.filter { $0.ref.kind == .remoteTrackingBranch && !$0.name.hasSuffix("/HEAD") }, current: [])
     }
 
     init(tips: [RefTip], current: [Item]) {
@@ -84,12 +84,12 @@ struct RefCatalog: Sendable {
         let headBranch = current.lazy.compactMap { if case .head(let branch) = $0.kind { branch } else { nil } }.first
         for tip in tips {
             let ref = tip.ref
-            if ref.isLocalBranch {
+            if ref.kind == .branch {
                 locals.append(Item(kind: .localBranch(isHead: ref == headBranch), title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit))
-            } else if ref.isRemoteBranch {
+            } else if ref.kind == .remoteTrackingBranch {
                 let remote = RemoteName(String(tip.name.prefix { $0 != "/" }))
                 remotes[remote, default: []].append(Item(kind: .remoteBranch(remote: remote), title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit))
-            } else if ref.isTag {
+            } else if ref.kind == .tag {
                 tags.append((Item(kind: .tag, title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit), tip.commit.date))
             }
         }

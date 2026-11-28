@@ -63,7 +63,7 @@ extension Repository {
         return result.stdoutString.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
             guard parts.count == 3 else { return nil }
-            return RemovedRemote.TrackingBranch(name: Ref(parts[0]), id: ObjectName(parts[1]), symref: parts[2].isEmpty ? nil : Ref(parts[2]))
+            return RemovedRemote.TrackingBranch(name: Ref(parsed: parts[0]), id: ObjectName(parts[1]), symref: parts[2].isEmpty ? nil : Ref(parsed: parts[2]))
         }
     }
 

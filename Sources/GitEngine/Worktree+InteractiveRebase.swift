@@ -124,7 +124,7 @@ extension Worktree {
             let fields = line.split(separator: "\0", omittingEmptySubsequences: false)
             let commit = ObjectName(String(fields[0]))
             guard fields.count == 3, ids.contains(commit), fields[2].isEmpty else { continue }
-            branches[commit, default: []].append(Ref(String(fields[1])))
+            branches[commit, default: []].append(Ref(parsed: String(fields[1])))
         }
         return branches
     }

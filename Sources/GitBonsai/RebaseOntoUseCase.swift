@@ -80,7 +80,7 @@ final class RebaseOntoUseCase {
         let refs = viewModel.refsByCommit[commit.id] ?? []
         if let local = branch(at: commit, local: true) { return RefString(marked: local.pill.marked) }
         if let remote = branch(at: commit, local: false) { return RefString(marked: remote.pill.marked) }
-        if let tag = refs.first(where: { $0.isTag }) { return RefString(marked: tag.pill.marked) }
+        if let tag = refs.first(where: { $0.kind == .tag }) { return RefString(marked: tag.pill.marked) }
         return nil
     }
 
@@ -97,8 +97,8 @@ final class RebaseOntoUseCase {
 
     private func branch(at commit: Commit, local: Bool) -> Ref? {
         let refs = viewModel.refsByCommit[commit.id] ?? []
-        if local { return refs.first { $0.isLocalBranch } }
-        return refs.first { $0.isRemoteBranch && !$0.shortName.hasSuffix("/HEAD") }
+        if local { return refs.first { $0.kind == .branch } }
+        return refs.first { $0.kind == .remoteTrackingBranch && !$0.shortName.hasSuffix("/HEAD") }
     }
 
     // MARK: Running

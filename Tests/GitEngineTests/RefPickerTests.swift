@@ -29,7 +29,7 @@ final class RefPickerTests: XCTestCase {
         // A tag of a tree is no start point.
         try fixture.git("tag", "tree-tag", "HEAD^{tree}")
 
-        let tips = try await fixture.worktree.repository.refTips()
+        let tips = try await fixture.worktree.repository.refListing().tips
         let byName = Dictionary(uniqueKeysWithValues: tips.map { ($0.ref, $0) })
 
         XCTAssertNil(byName["refs/remotes/origin/HEAD"])
@@ -37,17 +37,17 @@ final class RefPickerTests: XCTestCase {
         let annotated = try XCTUnwrap(byName["refs/tags/v1.0"])
         XCTAssertEqual(annotated.commit.sha, first)
         XCTAssertEqual(annotated.commit.subject, "first commit")
-        XCTAssertTrue(annotated.ref.isTag)
+        XCTAssertTrue(annotated.ref.kind == .tag)
         XCTAssertEqual(byName["refs/tags/light"]?.commit.sha, second)
         XCTAssertEqual(byName["refs/heads/feature/ünï"]?.name, "feature/ünï")
         XCTAssertEqual(byName["refs/heads/main"]?.commit.subject, "zweiter Commit mit Umlaut")
         let originMain = try XCTUnwrap(byName["refs/remotes/origin/main"])
-        XCTAssertEqual(originMain.ref.remote, "origin")
+        XCTAssertEqual(originMain.ref.branch(on: "origin"), .localBranch("main"))
         XCTAssertEqual(originMain.commit.date, ISO8601DateFormatter().date(from: "2024-01-01T12:00:00Z"))
     }
 
     func testRefTipsOfEmptyRepository() async throws {
-        let tips = try await fixture.worktree.repository.refTips()
+        let tips = try await fixture.worktree.repository.refListing().tips
         XCTAssertTrue(tips.isEmpty)
     }
 

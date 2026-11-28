@@ -49,7 +49,7 @@ extension Repository {
             places.append((.local(branch), ObjectName(fields[0])))
             if fields.count == 3, !fields[1].isEmpty, fields[2].hasPrefix("refs/heads/") {
                 let remote = RemoteName(fields[1])
-                let upstream = Ref(fields[2])
+                let upstream = Ref(parsed: fields[2])
                 if let sha = await resolveCommit(Ref.remoteBranch(upstream.shortName, on: remote).revision) { places.append((.remote(remote, branch: upstream), sha)) }
             }
         }

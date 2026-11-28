@@ -495,7 +495,7 @@ final class SnapshotTests: XCTestCase {
         for (name, look) in Self.looks {
             let repository = Repository(commonDirectory: repo.path + "/.git")
             let worktree = repository.worktree(at: repo.path)
-            let tips = try await repository.refTips()
+            let tips = try await repository.refListing().tips
             let head = await worktree.commitSummary(.head)
             let current: [RefCatalog.Item] = head.map { [.head(branch: .localBranch("main"), commit: $0)] } ?? []
             let picker = RefPicker(worktree: worktree)

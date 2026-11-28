@@ -39,8 +39,8 @@ extension Worktree {
 
     /// Moves another local branch forward to the commit HEAD points at, without a checkout.
     /// A branch checked out nowhere is updated with `git fetch . HEAD:refs/heads/<branch>`, which refuses anything but a fast-forward; one checked out in another worktree is merged there with `--ff-only`, so its files move with it.
-    public func fastForwardBranchToHead(_ branch: Ref) async throws -> (result: FastForwardResult, place: BranchPullPlace) {
-        let place = try await pullPlace(of: branch)
+    public func fastForwardBranchToHead(_ branch: Ref) async throws -> (result: FastForwardResult, place: BranchFastForwardPlace) {
+        let place = try await repository.fastForwardPlace(of: branch, from: self)
         if case .current = place { throw FastForwardError.isCurrentBranch(branch: branch) }
         let head = try await commitID(of: "HEAD")
         let before = try await repository.branchHead(branch)

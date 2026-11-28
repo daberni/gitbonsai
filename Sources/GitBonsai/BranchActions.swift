@@ -30,8 +30,9 @@ final class BranchActions {
     /// In the history a remote branch whose local branch of the same name sits on the same commit is shown with it; it keeps only what the local branch's entries do not cover: Delete Branches…, Pull and the copy group already reach it.
     func sections(for ref: Ref, in context: MenuContext) -> MenuSections {
         let inHistory = context.isHistory
-        if ref.isLocalBranch { return localSections(ref, inHistory: inHistory) }
-        guard let remote = ref.remote, let branch = ref.branchOnRemote, let commit = viewModel.commit(of: ref) else { return MenuSections() }
+        if ref.kind == .branch { return localSections(ref, inHistory: inHistory) }
+        guard let tracking = viewModel.refs.remoteTrackingBranch(ref) else { return MenuSections() }
+        let (remote, branch, commit) = (tracking.remote, tracking.branchOnRemote, tracking.commit)
         let counterpart = inHistory && (viewModel.refsByCommit[commit] ?? []).contains(branch)
         return remoteSections(ref, remote: remote, branch: branch, inHistory: inHistory, counterpart: counterpart)
     }
@@ -74,7 +75,7 @@ final class BranchActions {
     private func integrateItems(_ ref: Ref, inHistory: Bool) -> [MenuEntry] {
         guard let current = viewModel.currentBranch, let commit = viewModel.commit(of: ref), !fastForward.canFastForwardCurrent(to: commit), !viewModel.isReachableFromHead(commit) else { return [] }
         let name = ref
-        let isRemote = !ref.isLocalBranch
+        let isRemote = ref.kind != .branch
         let mergeTitle: LocalizedStringResource = isRemote ? LocalizedStringResource("branch.menu.mergeRemote", defaultValue: "Merge \(name.pill) into \(current.pill)", bundle: .module) : LocalizedStringResource("branch.menu.merge", defaultValue: "Merge \(name.pill) into \(current.pill)", bundle: .module)
         var items = [MenuEntry(mergeTitle) { [weak self] in self?.merge(name, into: current) }.movingHead]
         if !inHistory {
@@ -106,7 +107,7 @@ final class BranchActions {
 
     /// A local branch checked out nowhere can get a worktree of its own.
     func canCreateWorktree(for ref: Ref) -> Bool {
-        ref.isLocalBranch && !viewModel.isCheckedOut(ref) && viewModel.branchesInOtherWorktrees[ref] == nil
+        ref.kind == .branch && !viewModel.isCheckedOut(ref) && viewModel.branchesInOtherWorktrees[ref] == nil
     }
 
     /// A remote-tracking branch exists for the branch's upstream or under its name on any remote, as `branchDeletion(of:)` collects them; an upstream that is gone does not count.
@@ -149,13 +150,14 @@ final class BranchActions {
         let repository = viewModel.repository
         let form = ActionForm(title: LocalizedStringResource("branch.upstream.title", defaultValue: "Upstream of \(name.pill)", bundle: .module), confirm: LocalizedStringResource("common.apply", defaultValue: "Apply", bundle: .module))
         Task {
-            let tips = (try? await repository.refTips()) ?? []
+            let tips = (try? await repository.refListing().tips) ?? []
             let catalog = RefCatalog.remoteBranches(tips)
             let suggested = viewModel.refs.branch(ref)?.upstream?.shortName ?? catalog.groups(matching: "").flatMap(\.matches).map(\.item.title).first { $0.hasSuffix("/" + ref.shortName) } ?? ""
             form.addRefPicker(key: "upstream", label: LocalizedStringResource("branch.upstream.remoteBranch", defaultValue: "Remote branch", bundle: .module), worktree: viewModel.worktree, catalog: catalog, selection: catalog.item(titled: suggested))
             if viewModel.refs.branch(ref)?.upstream != nil { form.addCheckbox(LocalizedStringResource("branch.upstream.remove", defaultValue: "Remove upstream", bundle: .module), checked: false) }
             guard let values = await prompter.ask(form) else { return }
-            let upstream = values.isChecked ? nil : values.value("upstream").map(Ref.remoteBranch)
+            let chosen = values.value("upstream")
+            let upstream = values.isChecked ? nil : viewModel.refs.remoteTrackingBranches.first { $0.name == chosen }?.ref
             guard upstream != viewModel.refs.branch(ref)?.upstream else { return }
             await runner.perform(failure: LocalizedStringResource("failure.upstream.notSet", defaultValue: "Upstream not set", bundle: .module), note: upstream == nil ? "git branch --unset-upstream" : "git branch --set-upstream-to") { try await $0.repository.setUpstream(of: name, to: upstream) }
         }

@@ -7,13 +7,13 @@ final class RefJumpTests: XCTestCase {
     private func listing(branches: [String], remotes: [String] = [], tags: [String] = []) -> RefListing {
         RefListing(
             branches: branches.map { Branch(ref: .localBranch($0), commit: ObjectName("sha-" + $0)) },
-            remoteTrackingBranches: remotes.map { RemoteTrackingBranch(ref: .remoteBranch($0), commit: ObjectName("sha-" + $0), remote: RemoteName(String($0.prefix { $0 != "/" }))) },
+            remoteTrackingBranches: remotes.map { RemoteTrackingBranch(ref: Ref("refs/remotes/" + $0)!, commit: ObjectName("sha-" + $0), remote: RemoteName(String($0.prefix { $0 != "/" }))) },
             tags: tags.map { Tag(ref: .tag($0), commitID: ObjectName("sha-" + $0), isAnnotated: false, date: Date(), subject: "") }
         )
     }
 
     private func worktree(_ path: String, branch: String?, prunable: Bool = false) -> Worktree {
-        let head: Worktree.Head = if let branch { .branch(Ref(branch), at: "sha-wt") } else { .detached("sha-wt") }
+        let head: Worktree.Head = if let branch { .branch(Ref(branch)!, at: "sha-wt") } else { .detached("sha-wt") }
         return Worktree(path: path, head: head, isMain: false, isPrunable: prunable, repository: Repository(commonDirectory: "/nonexistent"))
     }
 

@@ -220,7 +220,7 @@ final class CommitActions {
     static func publishedHint(_ count: Int, upstream: String?) -> RefString? {
         guard count > 0 else { return nil }
         guard let upstream else { return RefString(LocalizedStringResource("commit.rewrite.alreadyOnUpstream", defaultValue: "\(count) commits are already on the upstream; push afterwards only with --force-with-lease", bundle: .module)) }
-        return RefString(LocalizedStringResource("commit.rewrite.alreadyOnRemote", defaultValue: "\(count) commits are already on \(Ref.remoteBranch(upstream).pill); push afterwards only with --force-with-lease", bundle: .module))
+        return RefString(LocalizedStringResource("commit.rewrite.alreadyOnRemote", defaultValue: "\(count) commits are already on \(Pill(text: upstream, kind: .remoteBranch)); push afterwards only with --force-with-lease", bundle: .module))
     }
 
     /// The status line's note: the command, and the hint when there is one.
