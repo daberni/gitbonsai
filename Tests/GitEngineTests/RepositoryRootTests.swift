@@ -8,15 +8,15 @@ final class RepositoryRootTests: XCTestCase {
         try fixture.write("nested/deep ü/file.txt", "x\n")
         let expected = URL(fileURLWithPath: fixture.path).resolvingSymlinksInPath().path
 
-        let location = try await Repository.location(containing: fixture.path + "/nested/deep ü")
-        XCTAssertEqual(URL(fileURLWithPath: location.root).resolvingSymlinksInPath().path, expected)
-        XCTAssertEqual(location.name, fixture.url.lastPathComponent)
+        let worktree = try await Worktree.open(containing: fixture.path + "/nested/deep ü")
+        XCTAssertEqual(URL(fileURLWithPath: worktree.path).resolvingSymlinksInPath().path, expected)
+        XCTAssertEqual(worktree.repository.name, fixture.url.lastPathComponent)
 
         let plain = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-plain-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: plain) }
         do {
-            _ = try await Repository.location(containing: plain.path)
+            _ = try await Worktree.open(containing: plain.path)
             XCTFail("expected GitError for a folder outside any repository")
         } catch is GitError {}
     }
@@ -30,15 +30,15 @@ final class RepositoryRootTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: linked) }
         try fixture.git("worktree", "add", "-q", "--detach", linked, first)
 
-        let location = try await Repository.location(containing: linked)
-        XCTAssertEqual(URL(fileURLWithPath: location.root).resolvingSymlinksInPath().path, URL(fileURLWithPath: linked).resolvingSymlinksInPath().path)
-        XCTAssertEqual(location.name, fixture.url.lastPathComponent)
+        let worktree = try await Worktree.open(containing: linked)
+        XCTAssertEqual(URL(fileURLWithPath: worktree.path).resolvingSymlinksInPath().path, URL(fileURLWithPath: linked).resolvingSymlinksInPath().path)
+        XCTAssertEqual(worktree.repository.name, fixture.url.lastPathComponent)
     }
 
     /// git keeps a submodule's repository under the superproject's `.git/modules`.
     func testSubmoduleIsNamedByItsOwnDirectory() {
-        let location = Repository.parseLocation(Data("/work/app/vendor/tool\n/work/app/.git/modules/vendor/tool\n".utf8))
-        XCTAssertEqual(location?.name, "tool")
-        XCTAssertNil(Repository.parseLocation(Data("".utf8)))
+        let location = Worktree.parseLocation(Data("/work/app/vendor/tool\n/work/app/.git/modules/vendor/tool\n".utf8))
+        XCTAssertEqual(location.map { Repository(commonDirectory: $0.commonDirectory).name }, "tool")
+        XCTAssertNil(Worktree.parseLocation(Data("".utf8)))
     }
 }

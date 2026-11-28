@@ -106,6 +106,6 @@ extension Worktree {
         for ref in refs {
             if let id = await resolveRef(ref) { resolved[ref] = id }
         }
-        return UndoPoint.State(branch: await currentBranchRef(), head: try? await commit(of: .head), refs: resolved)
+        return UndoPoint.State(branch: await currentHead()?.branch, head: try? await commit(of: .head), refs: resolved)
     }
 }

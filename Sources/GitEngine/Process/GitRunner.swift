@@ -92,6 +92,16 @@ public actor GitRunner {
         return version
     }
 
+    /// The version of the git binary at `gitPath`, read once per binary; nil when git cannot tell.
+    static func cachedVersion(ofGitAt gitPath: String) async -> GitVersion? {
+        if let known = versions.withLock({ $0[gitPath] }) { return known }
+        guard let version = try? await version(ofGitAt: gitPath) else { return nil }
+        versions.withLock { $0[gitPath] = version }
+        return version
+    }
+
+    private static let versions = Mutex<[String: GitVersion]>([:])
+
     /// Runs a read-only command to completion. Throws `GitError` on an exit code outside `accepting`;
     /// `git diff --no-index` for instance exits with 1 when the files differ. `stdin` feeds filters such as `git patch-id`.
     public func run(_ arguments: [String], environment: [String: String] = [:], accepting exitCodes: Set<Int32> = [0], stdin: Data? = nil) async throws -> GitCommandResult {

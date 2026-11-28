@@ -185,7 +185,7 @@ extension Worktree {
     /// Rewrites only HEAD's message and leaves `ORIG_HEAD` and an undo record as a finished rebase does; returns the new HEAD.
     private func amendHeadMessage(_ message: String) async throws -> ObjectName {
         let before = try await commit(of: .head)
-        let branch = await currentBranchRef()
+        let branch = await currentHead()?.branch
         _ = try await runner.runWrite(["commit", "--amend", "--only", "--cleanup=whitespace", "-F", "-"], stdin: Data(message.utf8))
         guard let after = try? await commit(of: "HEAD") else { throw RebasePlanError.nothingToRebase }
         _ = try await runner.runWrite(["update-ref", "ORIG_HEAD", before.rawValue])
@@ -197,7 +197,7 @@ extension Worktree {
     public func startInteractiveRebase(_ plan: RebasePlan) async throws -> InteractiveRebaseOutcome {
         if let problem = plan.problem { throw RebasePlanError.invalidPlan(problem) }
         let head = try await commit(of: .head)
-        let branch = await currentBranchRef()
+        let branch = await currentHead()?.branch
         let stacked = plan.updateRefs ? plan.branches.flatMap { sha, refs in refs.map { RebaseUndo.Move(ref: $0, before: sha, after: nil) } }.sorted { $0.ref < $1.ref } : []
         let session = try await rebaseSession()
         try session.create(for: plan, state: RebaseUndo(branch: branch, before: head, after: nil, stacked: stacked))
@@ -251,7 +251,7 @@ extension Worktree {
     /// True while HEAD, its branch and `ORIG_HEAD` are still where the rebase left them and no other operation is in progress.
     public func canUndoRebase(_ undo: RebaseUndo) async -> Bool {
         guard let after = undo.after, await operationInProgress() == nil else { return false }
-        let branch = await currentBranchRef()
+        let branch = await currentHead()?.branch
         guard branch == undo.branch else { return false }
         let head = try? await commit(of: "HEAD")
         let original = try? await commit(of: "ORIG_HEAD")

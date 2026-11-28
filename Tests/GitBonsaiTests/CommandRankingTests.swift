@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
-@testable import GitEngine
+import GitEngine
+@testable import GitBonsai
 
 final class CommandRankingTests: XCTestCase {
     private func ids(_ results: [CommandRanking.Result]) -> [String] { results.map(\.id) }

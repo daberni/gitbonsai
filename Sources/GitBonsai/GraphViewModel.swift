@@ -128,12 +128,12 @@ final class GraphViewModel {
 
     private let settings: AppSettings
 
-    init(location: RepositoryLocation, settings: AppSettings) {
-        repository = Repository(commonDirectory: location.commonDirectory)
-        worktree = repository.worktree(at: location.root)
+    init(worktree: Worktree, settings: AppSettings) {
+        repository = worktree.repository
+        self.worktree = worktree
         self.settings = settings
         historyOrder = settings.historyOrder
-        repositoryName = location.name
+        repositoryName = worktree.repository.name
         // Only its own settings: another instance, such as a test's, changing its order is none of this tab's business.
         observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.followHistoryOrder() }
     }
@@ -216,10 +216,15 @@ final class GraphViewModel {
     }
 
     /// Shows another worktree of the same repository in place.
-    func switchWorktree(to path: String) {
-        worktree = repository.worktree(at: path)
+    func switchWorktree(to worktree: Worktree) {
+        self.worktree = worktree
         updateBranchesInOtherWorktrees()
-        Task { await refresh(note: worktreeShownNote(path: path), focus: .current) }
+        Task { await refresh(note: worktreeShownNote(path: worktree.path), focus: .current) }
+    }
+
+    /// The listed worktree at `path`, as the sidebar and the menus name it.
+    func listedWorktree(at path: String) -> Worktree? {
+        worktrees.first { $0.worktree.path == path }?.worktree
     }
 
     /// The status line after the tab moved to another worktree, so a switch is never silent.
@@ -231,13 +236,13 @@ final class GraphViewModel {
     /// A worktree removed outside the app, such as by `git worktree remove` in a terminal, fails every git call run in it. The tab then moves to the main worktree before reading, so it never keeps showing, or running git in, a folder that is gone.
     func replaceRemovedWorktree() async {
         let shown = worktree.path
-        guard let replacement = await Repository.replacementWorktree(for: shown, commonDirectory: commonDirectory, gitPath: repository.gitPath), worktree.path == shown else { return }
-        worktree = repository.worktree(at: replacement)
+        guard let replacement = await repository.replacement(for: worktree), worktree.path == shown else { return }
+        worktree = replacement
         updateBranchesInOtherWorktrees()
         let removed = (shown as NSString).lastPathComponent
-        let shownNow = (replacement as NSString).lastPathComponent
+        let shownNow = (replacement.path as NSString).lastPathComponent
         setNote(String(localized: "history.status.worktreeRemoved", defaultValue: "Worktree \(removed) was removed; showing \(shownNow)", bundle: .module, comment: "Status line after the shown worktree was removed outside the app: removed folder, folder shown now"))
-        onChange?(.worktreeReplaced(replacement))
+        onChange?(.worktreeReplaced(replacement.path))
     }
 
     /// Runs one fetch variant; the status line names the command and its duration. Returns git's error so the caller can show its message.

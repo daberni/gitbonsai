@@ -205,7 +205,7 @@ final class RebaseTests: XCTestCase {
         XCTAssertNil(after, "continuing did not stop at git's empty cherry-pick")
         XCTAssertEqual(try fixture.objectName("HEAD"), head)
 
-        let version = await repo.gitVersion()
+        let version = await GitRunner.cachedVersion(ofGitAt: repo.gitPath)
         guard let version, version >= Worktree.cherryPickEmptyDrop else { return }
         try await repo.cherryPick(try XCTUnwrap(commits.first { $0.subject == "Add x" && $0.parents.first != head }))
         XCTAssertEqual(try fixture.objectName("HEAD"), head, "x is already on main and is dropped instead of stopping")

@@ -25,17 +25,17 @@ extension MainWindowController {
     /// Opens each folder as a tab, in order, and returns the folders that lie in no repository. A folder inside a repository opens that repository; one that is already open is not opened twice.
     /// All folders are resolved before the first tab is added, so the tab row changes once.
     private func open(_ paths: [String], activate index: Int) async -> [String] {
-        let locations = await opener.locations(containing: paths)
-        let opened = locations.compactMap { $0 }.map { showRepository(at: $0) }
+        let worktrees = await opener.worktrees(containing: paths)
+        let opened = worktrees.compactMap { $0 }.map { showRepository(at: $0) }
         if !opened.isEmpty { activate(opened[min(max(index, 0), opened.count - 1)]) }
-        return zip(paths, locations).filter { $0.1 == nil }.map(\.0)
+        return zip(paths, worktrees).filter { $0.1 == nil }.map(\.0)
     }
 
     /// Adds the repository as a tab behind the others and keeps the active tab, so the empty tab can open several repositories in a row.
     func openInBackground(_ path: String) {
         Task {
-            guard let location = await opener.locations(containing: [path]).first ?? nil else { return reportNotARepository([path]) }
-            _ = showRepository(at: location, replacingEmptyTab: false)
+            guard let worktree = await opener.worktrees(containing: [path]).first ?? nil else { return reportNotARepository([path]) }
+            _ = showRepository(at: worktree, replacingEmptyTab: false)
             refreshTabBar()
             tabs.active?.welcome?.openPaths = tabs.repositoryPaths
             tabs.active?.welcome?.recents = store.recentRepositories
@@ -47,10 +47,10 @@ extension MainWindowController {
         guard let entry = closedTabs.pop() else { return NSSound.beep() }
         if let existing = tabs.index(showing: entry.path) { return activate(existing) }
         Task {
-            guard let location = await opener.locations(containing: [entry.path]).first ?? nil else { return reportNotARepository([entry.path]) }
-            store.noteOpened(location.root)
-            if let existing = tabs.index(showing: location.root) { return activate(existing) }
-            activate(tabs.insert(makeTab(for: location), at: entry.index))
+            guard let worktree = await opener.worktrees(containing: [entry.path]).first ?? nil else { return reportNotARepository([entry.path]) }
+            store.noteOpened(worktree.path)
+            if let existing = tabs.index(showing: worktree.path) { return activate(existing) }
+            activate(tabs.insert(makeTab(for: worktree), at: entry.index))
         }
     }
 
@@ -60,35 +60,35 @@ extension MainWindowController {
     }
 
     /// Returns the index of the tab that shows the repository.
-    private func showRepository(at location: RepositoryLocation, replacingEmptyTab: Bool = true) -> Int {
-        store.noteOpened(location.root)
-        if let existing = tabs.index(showing: location.root) { return existing }
-        let tab = makeTab(for: location)
+    private func showRepository(at worktree: Worktree, replacingEmptyTab: Bool = true) -> Int {
+        store.noteOpened(worktree.path)
+        if let existing = tabs.index(showing: worktree.path) { return existing }
+        let tab = makeTab(for: worktree)
         return replacingEmptyTab ? tabs.add(tab) : tabs.append(tab)
     }
 
-    private func makeTab(for location: RepositoryLocation) -> WindowTab {
-        let model = GraphViewModel(location: location, settings: context.settings)
+    private func makeTab(for worktree: Worktree) -> WindowTab {
+        let model = GraphViewModel(worktree: worktree, settings: context.settings)
         let controller = RepositoryViewController(context: RepositoryContext(app: context, model: model, commandBar: commandBar))
         controller.panelWidths = panelWidths
         let tab = WindowTab(repository: controller)
         controller.onLoaded = { [weak tab] in tab?.isLoaded = true }
-        controller.onSwitchWorktree = { [weak self, weak tab] path in
+        controller.onSwitchWorktree = { [weak self, weak tab] worktree in
             guard let self, let tab, let index = tabs.index(of: tab) else { return }
-            showWorktree(at: path, inTab: index)
+            showWorktree(worktree, inTab: index)
         }
         controller.onWorktreeReplaced = { [weak self] in self?.refreshTabBar() }
         return tab
     }
 
     /// The tab and everything loaded in it stay; only HEAD and the working directory change. A tab that already shows that worktree wins.
-    private func showWorktree(at path: String, inTab index: Int) {
-        if let existing = tabs.index(showing: path) {
+    private func showWorktree(_ worktree: Worktree, inTab index: Int) {
+        if let existing = tabs.index(showing: worktree.path) {
             activate(existing)
-            if let model = tabs[existing].repository?.viewModel { model.setNote(model.worktreeShownNote(path: path)) }
+            if let model = tabs[existing].repository?.viewModel { model.setNote(model.worktreeShownNote(path: worktree.path)) }
             return
         }
-        tabs[index].repository?.switchWorktree(to: path)
+        tabs[index].repository?.switchWorktree(to: worktree)
         refreshTabBar()
     }
 

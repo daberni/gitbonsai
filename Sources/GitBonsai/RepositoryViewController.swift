@@ -10,7 +10,7 @@ final class RepositoryViewController: NSObject {
     /// Called once, when the first full load has finished and the initial selection is set.
     var onLoaded: (() -> Void)?
     /// A worktree was chosen. The window decides whether this tab moves there or another tab already shows it.
-    var onSwitchWorktree: ((String) -> Void)? {
+    var onSwitchWorktree: ((Worktree) -> Void)? {
         didSet { checkoutUseCase.onSwitchWorktree = onSwitchWorktree }
     }
     /// The shown worktree was removed outside the app and the tab moved to the main worktree.
@@ -181,9 +181,9 @@ final class RepositoryViewController: NSObject {
         context.lifecycle.close()
     }
 
-    func switchWorktree(to path: String) {
-        viewModel.switchWorktree(to: path)
-        context.lifecycle.watch(root: path)
+    func switchWorktree(to worktree: Worktree) {
+        viewModel.switchWorktree(to: worktree)
+        context.lifecycle.watch(root: worktree.path)
     }
 
     // MARK: Binding

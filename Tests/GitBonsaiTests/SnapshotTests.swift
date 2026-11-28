@@ -494,7 +494,7 @@ final class SnapshotTests: XCTestCase {
         let repo = try repository()
         for (name, look) in Self.looks {
             let repository = Repository(commonDirectory: repo.path + "/.git")
-            let worktree = repository.worktree(at: repo.path)
+            let worktree = Worktree(path: repo.path, head: nil, isMain: true, repository: repository)
             let tips = try await repository.refListing().tips
             let head = await worktree.commitSummary(.head)
             let current: [RefCatalog.Item] = head.map { [.head(branch: .localBranch("main"), commit: $0)] } ?? []

@@ -1,8 +1,9 @@
 import Foundation
+import GitEngine
 
 /// Groups branch names by their first path segment and orders folders and plain branches together, strictly by name, as one list.
-public enum BranchTree {
-    public enum Entry<Item> {
+enum BranchTree {
+    enum Entry<Item> {
         /// A folder such as `bugfix/` with its branches, named without the folder and sorted by name.
         case folder(String, [(name: String, item: Item)])
         case branch(String, Item)
@@ -17,7 +18,7 @@ public enum BranchTree {
     }
 
     /// `items` with the names they are shown under; a name with a slash goes into the folder of its first segment.
-    public static func entries<Item>(_ items: [(name: String, item: Item)]) -> [Entry<Item>] {
+    static func entries<Item>(_ items: [(name: String, item: Item)]) -> [Entry<Item>] {
         var folders: [String: [(name: String, item: Item)]] = [:]
         var result: [Entry<Item>] = []
         for (name, item) in items {

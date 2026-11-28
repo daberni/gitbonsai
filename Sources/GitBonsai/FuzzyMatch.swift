@@ -1,19 +1,20 @@
 import Foundation
+import GitEngine
 
 /// A query matched against a title: every character of each query word appears in order, ignoring case and diacritics.
 /// Matches at the start of a word and runs of consecutive characters score higher, so "pf" prefers "Pull (Fast-Forward)" over "Stash apply".
-public struct FuzzyMatch: Sendable, Equatable {
-    public let score: Int
+struct FuzzyMatch: Sendable, Equatable {
+    let score: Int
     /// The matched characters as UTF-16 ranges of the text, merged where they touch.
-    public let ranges: [NSRange]
+    let ranges: [NSRange]
 
     private static let wordStartBonus = 8
     private static let consecutiveBonus = 5
-    public static let prefixBonus = 12
+    static let prefixBonus = 12
     private static let gapPenalty = 1
 
     /// Nil when the text does not contain the query's characters in order. An empty query matches with score 0.
-    public static func match(_ query: String, in text: String) -> FuzzyMatch? {
+    static func match(_ query: String, in text: String) -> FuzzyMatch? {
         let needle = Array(fold(query))
         guard !needle.isEmpty else { return FuzzyMatch(score: 0, ranges: []) }
         let characters = Array(text)
@@ -88,14 +89,14 @@ public struct FuzzyMatch: Sendable, Equatable {
 }
 
 /// Orders the command bar's entries for a query. Pure, so the ranking rules are testable without the panel.
-public enum CommandRanking {
-    public struct Candidate: Sendable {
-        public let id: String
-        public let title: String
-        public let keywords: [String]
-        public let isEnabled: Bool
+enum CommandRanking {
+    struct Candidate: Sendable {
+        let id: String
+        let title: String
+        let keywords: [String]
+        let isEnabled: Bool
 
-        public init(id: String, title: String, keywords: [String] = [], isEnabled: Bool = true) {
+        init(id: String, title: String, keywords: [String] = [], isEnabled: Bool = true) {
             self.id = id
             self.title = title
             self.keywords = keywords
@@ -103,17 +104,17 @@ public enum CommandRanking {
         }
     }
 
-    public struct Result: Sendable, Equatable {
-        public let id: String
+    struct Result: Sendable, Equatable {
+        let id: String
         /// What to highlight in the title; empty when only keywords matched.
-        public let titleRanges: [NSRange]
+        let titleRanges: [NSRange]
     }
 
     /// A keyword is one word, so its hit always starts the text; without this discount any keyword would beat a word inside a title, as "editor" in the keywords of "Einstellungen …" would beat "Im Editor öffnen".
     private static let keywordDiscount = FuzzyMatch.prefixBonus + 2
 
     /// Every word of the query has to match the title or a keyword. Enabled entries come before disabled ones, then recently used ones in the order of `recent` (most recent first), then the best match; ties keep the registry's order.
-    public static func rank(_ candidates: [Candidate], query: String, recent: [String]) -> [Result] {
+    static func rank(_ candidates: [Candidate], query: String, recent: [String]) -> [Result] {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
         let recency = Dictionary(recent.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
         var scored: [(index: Int, candidate: Candidate, score: Int, ranges: [NSRange])] = []

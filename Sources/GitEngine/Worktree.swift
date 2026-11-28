@@ -55,6 +55,21 @@ public struct Worktree: Sendable, Identifiable {
         runner = repository.runner(for: path)
     }
 
+    /// The worktree that contains `path`, which may be any folder inside it, with the repository it belongs to: `git rev-parse --show-toplevel --git-common-dir`. Throws `GitError` when the folder is not inside a repository.
+    /// It knows nothing of the worktree list yet: `head` is nil and `isMain` false until a listing reads them.
+    public static func open(containing path: String, gitPath: String = GitRunner.defaultGitPath()) async throws -> Worktree {
+        let arguments = ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"]
+        let result = try await GitRunner(repositoryPath: path, gitPath: gitPath).run(arguments)
+        guard let (root, commonDirectory) = parseLocation(result.stdout) else { throw GitError(arguments: arguments, exitCode: 0, stderr: "unexpected output: \(result.stdoutString)") }
+        return Worktree(path: root, head: nil, isMain: false, repository: Repository(commonDirectory: commonDirectory, gitPath: gitPath))
+    }
+
+    static func parseLocation(_ data: Data) -> (root: String, commonDirectory: String)? {
+        let lines = String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.count >= 2, !lines[0].isEmpty, !lines[1].isEmpty else { return nil }
+        return (String(lines[0]), String(lines[1]))
+    }
+
     public var headSHA: ObjectName? { head?.commit }
     public var branch: Ref? { head?.branch }
     public var isDetached: Bool { if case .detached = head { true } else { false } }

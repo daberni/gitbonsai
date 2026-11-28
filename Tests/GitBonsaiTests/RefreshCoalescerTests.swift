@@ -1,5 +1,6 @@
 import XCTest
-@testable import GitEngine
+import GitEngine
+@testable import GitBonsai
 
 final class RefreshCoalescerTests: XCTestCase {
     func testTriggersBeforeTheRunStartsJoinIt() {

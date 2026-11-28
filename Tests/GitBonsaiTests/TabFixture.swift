@@ -80,7 +80,7 @@ final class TabFixture {
         UserDefaults().removePersistentDomain(forName: suite)
         let settings = AppSettings(persistence: persistence)
         let app = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name(suite))), avatarCacheDirectory: repo.url.appendingPathComponent(".avatars"), avatarTransport: NoAvatars(), trace: TraceSink(subsystem: "app.gitbonsai.tests"))
-        let model = GraphViewModel(location: RepositoryLocation(root: repo.path, commonDirectory: repo.url.appendingPathComponent(".git").path), settings: settings)
+        let model = GraphViewModel(worktree: Worktree(path: repo.path, head: nil, isMain: true, repository: Repository(commonDirectory: repo.url.appendingPathComponent(".git").path)), settings: settings)
         context = RepositoryContext(app: app, model: model, commandBar: CommandBarController(persistence: persistence), prompter: prompter)
         checkout = CheckoutUseCase(context: context)
         commitActions = CommitActions(context: context)

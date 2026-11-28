@@ -1,5 +1,6 @@
 import XCTest
-@testable import GitEngine
+import GitEngine
+@testable import GitBonsai
 
 /// Moving to parents and children, and when the commands are disabled.
 final class CommitRelativesTests: XCTestCase {

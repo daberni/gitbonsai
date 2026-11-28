@@ -8,7 +8,7 @@ final class WorktreeActions {
     private let prompter: any Prompting
     private let settings: AppSettings
     /// Moves the tab to another worktree, like a double click on it in the sidebar.
-    var onSwitchWorktree: ((String) -> Void)?
+    var onSwitchWorktree: ((Worktree) -> Void)?
 
 
     init(context: RepositoryContext) {
@@ -28,7 +28,7 @@ final class WorktreeActions {
         }
         var goThere: [MenuEntry] = []
         if !isCurrent, !worktree.isBare {
-            goThere.append(MenuEntry(LocalizedStringResource("worktree.menu.switch", defaultValue: "Switch to this Worktree", bundle: .module)) { [weak self] in self?.onSwitchWorktree?(path) }.movingHead)
+            goThere.append(MenuEntry(LocalizedStringResource("worktree.menu.switch", defaultValue: "Switch to this Worktree", bundle: .module)) { [weak self] in self?.onSwitchWorktree?(worktree) }.movingHead)
         }
         goThere.append(MenuEntry(LocalizedStringResource("common.showInFinder", defaultValue: "Show in Finder", bundle: .module)) { ExternalApps.reveal([URL(fileURLWithPath: path)]) })
         goThere.append(MenuEntry(LocalizedStringResource("command.openTerminal.title", defaultValue: "Open in Terminal", bundle: .module)) { [weak self] in self?.openInTerminal(path) })

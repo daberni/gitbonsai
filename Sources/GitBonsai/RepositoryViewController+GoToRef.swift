@@ -32,7 +32,7 @@ extension RepositoryViewController {
         case .tag:
             if let commit = target.commit { checkoutUseCase.perform(.commit(commit), worktreePath: nil) }
         case .worktree(let path, _):
-            onSwitchWorktree?(path)
+            if let worktree = viewModel.listedWorktree(at: path) { onSwitchWorktree?(worktree) }
         case .stash:
             break
         }

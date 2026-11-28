@@ -16,7 +16,7 @@ final class CheckoutUseCase: NSObject {
     }
 
     /// A worktree was chosen instead of a checkout.
-    var onSwitchWorktree: ((String) -> Void)?
+    var onSwitchWorktree: ((Worktree) -> Void)?
     let viewModel: GraphViewModel
     /// Gives the window that questions and errors are shown on.
     private let prompter: any Prompting
@@ -96,7 +96,7 @@ final class CheckoutUseCase: NSObject {
 
     /// A choice already resolved from a remote branch ends here; creating a tracking branch keeps `.remoteBranch` as its target and must not be resolved again.
     private func go(to target: CheckoutTarget, worktreePath: String?) {
-        if let worktreePath { onSwitchWorktree?(worktreePath) } else { checkout(target) }
+        if let worktree = worktreePath.flatMap(viewModel.listedWorktree(at:)) { onSwitchWorktree?(worktree) } else { checkout(target) }
     }
 
     /// `branch` as the remote names it, which is the name of the local branch too.
@@ -112,9 +112,9 @@ final class CheckoutUseCase: NSObject {
     private func perform(_ choice: Choice) {
         if let upstream = choice.fastForwardTo, let branch = choice.target.branch { return fastForwardAndCheckout(branch, to: upstream) }
         guard let upstream = choice.update, let branch = choice.target.branch else { return go(to: choice.target, worktreePath: choice.worktreePath) }
-        if let path = choice.worktreePath {
-            onSwitchWorktree?(path)
-            Task { await update(branch, to: upstream, in: viewModel.repository.worktree(at: path), shownPath: path) }
+        if let path = choice.worktreePath, let worktree = viewModel.listedWorktree(at: path) {
+            onSwitchWorktree?(worktree)
+            Task { await update(branch, to: upstream, in: worktree, shownPath: path) }
             return
         }
         Task { [weak self] in

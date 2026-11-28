@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
-@testable import GitEngine
+import GitEngine
+@testable import GitBonsai
 
 final class BranchTreeTests: XCTestCase {
     private func names(_ entries: [BranchTree.Entry<Int>]) -> [String] {

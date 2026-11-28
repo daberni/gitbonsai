@@ -22,7 +22,7 @@ extension Worktree {
         try! process.run()
         process.waitUntilExit()
         let commonDirectory = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        self = Repository(commonDirectory: commonDirectory).worktree(at: path)
+        self = Worktree(path: path, head: nil, isMain: false, repository: Repository(commonDirectory: commonDirectory))
     }
 }
 

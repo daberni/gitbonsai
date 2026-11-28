@@ -57,7 +57,7 @@ extension Worktree {
     /// The app words the message, since it follows the interface language.
     public func defaultStashMessageParts() async -> (branch: Ref?, subject: String) {
         let subject = (try? await runner.run(["log", "-1", "--format=%s", "HEAD"]))?.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return (await currentBranchRef(), subject)
+        return (await currentHead()?.branch, subject)
     }
 
     /// Takes back a stash just made: pops it with its index, but only while it is still the newest stash, HEAD is still the commit it was made on and the working tree is as the stash left it.

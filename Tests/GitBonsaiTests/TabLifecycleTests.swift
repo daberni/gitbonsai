@@ -11,7 +11,7 @@ final class TabLifecycleTests: XCTestCase {
         let settings = AppSettings(persistence: Persistence(defaults: UserDefaults(suiteName: suite)!))
         UserDefaults().removePersistentDomain(forName: suite)
         let path = FileManager.default.temporaryDirectory.path
-        return TabLifecycle(viewModel: GraphViewModel(location: RepositoryLocation(root: path, commonDirectory: path + "/.git"), settings: settings))
+        return TabLifecycle(viewModel: GraphViewModel(worktree: Worktree(path: path, head: nil, isMain: true, repository: Repository(commonDirectory: path + "/.git")), settings: settings))
     }
 
     func testClosingAnswersAWaitingQuestionWithoutWindow() async {

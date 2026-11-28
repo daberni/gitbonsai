@@ -36,13 +36,13 @@ final class RemovedWorktreeTests: XCTestCase {
         try fixture.commit("one")
         let worktreePath = fixture.url.appendingPathComponent("wt-feature").path
         try fixture.git("worktree", "add", "-q", "-b", "feature", worktreePath)
-        let commonDirectory = fixture.url.appendingPathComponent(".git").path
+        let shown = Worktree(opening: worktreePath)
 
-        let whileThere = await Repository.replacementWorktree(for: worktreePath, commonDirectory: commonDirectory)
+        let whileThere = await shown.repository.replacement(for: shown)
         XCTAssertNil(whileThere)
 
         try fixture.git("worktree", "remove", worktreePath)
-        let replacement = await Repository.replacementWorktree(for: worktreePath, commonDirectory: commonDirectory)
-        XCTAssertEqual(replacement.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }, fixture.url.resolvingSymlinksInPath().path)
+        let replacement = await shown.repository.replacement(for: shown)
+        XCTAssertEqual(replacement.map { URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path }, fixture.url.resolvingSymlinksInPath().path)
     }
 }

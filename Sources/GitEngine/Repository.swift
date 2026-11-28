@@ -1,24 +1,6 @@
 import Foundation
 import Synchronization
 
-/// A working tree and the repository it belongs to, which linked worktrees share.
-public struct RepositoryLocation: Sendable, Equatable {
-    public let root: String
-    /// The directory git keeps the repository in, shared by all its worktrees.
-    public let commonDirectory: String
-
-    public init(root: String, commonDirectory: String) {
-        self.root = root
-        self.commonDirectory = commonDirectory
-    }
-
-    /// The folder of the main worktree, whichever worktree `root` is. A submodule keeps its repository under the superproject's `.git/modules` and is named by that directory.
-    public var name: String {
-        let common = URL(fileURLWithPath: commonDirectory)
-        return common.lastPathComponent == ".git" ? common.deletingLastPathComponent().lastPathComponent : common.lastPathComponent
-    }
-}
-
 /// A repository with what all its worktrees share: refs, tags, remotes, the stash list, configuration and the worktree list. Every git call and parse of the engine goes through it or through one of its `Worktree`s.
 /// Its commands never read `HEAD`, which names no particular worktree's checkout here; commands about HEAD, the index or the files belong to a `Worktree`.
 public final class Repository: Sendable {
@@ -62,23 +44,10 @@ public final class Repository: Sendable {
         }
     }
 
-    /// The worktree at `path`, without reading the worktree list; see `Worktree` for what it does not know then.
-    public func worktree(at path: String) -> Worktree {
-        Worktree(path: path, head: nil, isMain: false, repository: self)
-    }
-
-    /// The working tree that contains `path`, which may be any folder inside it, and the repository it belongs to. Throws `GitError` when the folder is not inside a repository.
-    public static func location(containing path: String, gitPath: String = GitRunner.defaultGitPath()) async throws -> RepositoryLocation {
-        let arguments = ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"]
-        let result = try await GitRunner(repositoryPath: path, gitPath: gitPath).run(arguments)
-        guard let location = parseLocation(result.stdout) else { throw GitError(arguments: arguments, exitCode: 0, stderr: "unexpected output: \(result.stdoutString)") }
-        return location
-    }
-
-    static func parseLocation(_ data: Data) -> RepositoryLocation? {
-        let lines = String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
-        guard lines.count >= 2, !lines[0].isEmpty, !lines[1].isEmpty else { return nil }
-        return RepositoryLocation(root: String(lines[0]), commonDirectory: String(lines[1]))
+    /// The folder of the main worktree, whichever worktree is shown. A submodule keeps its repository under the superproject's `.git/modules` and is named by that directory.
+    public var name: String {
+        let common = URL(fileURLWithPath: commonDirectory)
+        return common.lastPathComponent == ".git" ? common.deletingLastPathComponent().lastPathComponent : common.lastPathComponent
     }
 
     /// Branches, remote-tracking branches and tags of commits, in one read. Tools keep snapshots under their own namespaces (`refs/codex/…`, `refs/jj/…`); those are no labels.
@@ -92,61 +61,4 @@ public final class Repository: Sendable {
         let result = try await runner.run(["worktree", "list", "--porcelain", "-z"])
         return try WorktreeParser.parse(result.stdout, repository: self)
     }
-
-    /// Files a commit changed relative to its first parent (a root commit is compared with the empty tree).
-    public func changedFiles(of commit: Commit) async throws -> [ChangedFile] {
-        guard let parent = commit.parents.first else {
-            return try await changedFiles(command: ["diff-tree", "-r", "--root", "--no-commit-id"], revisions: [commit.id])
-        }
-        return try await changedFiles(from: parent, to: commit.id)
-    }
-
-    /// What a stash holds, split like the working directory it was taken from: the index against its base, the working tree against the index, and the untracked files of `git stash -u` (its third parent).
-    /// `stash` is the stash commit with all of its parents, as `log` reads it.
-    public func stashChanges(of stash: Commit) async throws -> StashChanges {
-        guard stash.parents.count >= 2 else { return StashChanges(staged: [], unstaged: try await changedFiles(of: stash), untracked: [], untrackedCommit: nil) }
-        let base = stash.parents[0]
-        let index = stash.parents[1]
-        let untrackedCommit = stash.parents.count > 2 ? stash.parents[2] : nil
-        async let staged = changedFiles(from: base, to: index)
-        async let unstaged = changedFiles(from: index, to: stash.id)
-        let untracked = if let untrackedCommit { try await changedFiles(command: ["diff-tree", "-r", "--root", "--no-commit-id"], revisions: [untrackedCommit]) } else { [ChangedFile]() }
-        return StashChanges(staged: try await staged, unstaged: try await unstaged, untracked: untracked, untrackedCommit: untrackedCommit)
-    }
-
-    /// Files that differ between two revisions, with their line counts.
-    public func changedFiles(from base: ObjectName, to target: ObjectName) async throws -> [ChangedFile] {
-        try await changedFiles(command: ["diff"], revisions: [base, target])
-    }
-
-    /// Names from `--name-status` with the line counts of `--numstat`, both from the same diff command; missing counts leave `stat` nil.
-    private func changedFiles(command: [String], revisions: [ObjectName]) async throws -> [ChangedFile] {
-        var nameOptions = Self.countOptions
-        nameOptions.output = .nameStatus
-        async let names = runner.run(command + nameOptions.arguments + revisions.map(\.rawValue))
-        async let stats = runner.run(command + Self.countOptions.arguments + revisions.map(\.rawValue))
-        let counted = DiffParser.parseNumstat(try await stats.stdout)
-        return Self.parseNameStatus(try await names.stdout).map { file in
-            var file = file
-            file.stat = counted[file.path]
-            return file
-        }
-    }
-
-    /// `--name-status -z`: `status NUL path NUL`, and for renames and copies `status NUL old NUL new NUL`.
-    static func parseNameStatus(_ data: Data) -> [ChangedFile] {
-        var tokens = data.split(separator: 0, omittingEmptySubsequences: true).map { String(decoding: $0, as: UTF8.self) }[...]
-        var files: [ChangedFile] = []
-        while let status = tokens.popFirst(), let first = tokens.popFirst() {
-            let letter = status.first ?? "M"
-            let state = FileState(rawValue: letter) ?? .modified
-            if letter == "R" || letter == "C", let renamed = tokens.popFirst() {
-                files.append(ChangedFile(path: renamed, originalPath: first, state: state))
-            } else {
-                files.append(ChangedFile(path: first, originalPath: nil, state: state))
-            }
-        }
-        return files
-    }
-
 }

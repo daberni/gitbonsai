@@ -10,7 +10,7 @@ final class SidebarView: NSView {
     /// Double click on a branch. `worktreePath` is set when the branch is checked out in another worktree.
     var onCheckout: ((CheckoutTarget, _ worktreePath: String?) -> Void)?
     /// Double click on a worktree other than the one shown.
-    var onSwitchWorktree: ((String) -> Void)?
+    var onSwitchWorktree: ((Worktree) -> Void)?
     /// The Tags or Stashes row was clicked; `anchor` is the row's rectangle in `outlineView`, which a popover follows while the sidebar scrolls.
     var onOpenPanel: ((SidebarPanel, NSRect) -> Void)?
     /// The plus on the Local header.
@@ -212,7 +212,7 @@ final class SidebarView: NSView {
         switch node.item {
         case .worktree(let info, let isCurrent):
             guard !isCurrent, !info.worktree.isPrunable, !info.worktree.isBare else { return false }
-            onSwitchWorktree?(info.worktree.path)
+            onSwitchWorktree?(info.worktree)
             return true
         case .row(let row):
             guard let checkout = row.checkout else { return false }

@@ -66,7 +66,7 @@ extension RepositoryViewController: CommandProvider {
             Command(.switchWorktree, context: current, disabledReason: others.isEmpty ? LocalizedStringResource("command.switchWorktree.noOther", defaultValue: "No other worktree", bundle: .module) : nil, action: .choose(placeholder: LocalizedStringResource("command.switchWorktree.searchPlaceholder", defaultValue: "Search worktrees", bundle: .module)) { [weak self] in
                 others.map { worktree in
                     let folder = (worktree.path as NSString).lastPathComponent
-                    return Command(id: worktree.path, title: .verbatim(folder), glyph: .glyph(worktree.isMain ? .bonsaiMain : .bonsaiLinked), context: worktree.branch?.rawValue ?? String(localized: "common.detachedHead", defaultValue: "Detached HEAD", bundle: .module)) { self?.onSwitchWorktree?(worktree.path) }
+                    return Command(id: worktree.path, title: .verbatim(folder), glyph: .glyph(worktree.isMain ? .bonsaiMain : .bonsaiLinked), context: worktree.branch?.rawValue ?? String(localized: "common.detachedHead", defaultValue: "Detached HEAD", bundle: .module)) { self?.onSwitchWorktree?(worktree) }
                 }
             }),
             Command(.search) { [weak self] in

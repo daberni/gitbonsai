@@ -5,15 +5,15 @@ import GitEngine
 @MainActor
 struct RepositoryOpener {
 
-    /// Resolves all folders at once and returns their locations in the order of `paths`, with nil for a folder outside any repository.
-    func locations(containing paths: [String]) async -> [RepositoryLocation?] {
-        await withTaskGroup(of: (Int, RepositoryLocation?).self) { group in
+    /// Resolves all folders at once and returns their worktrees in the order of `paths`, with nil for a folder outside any repository.
+    func worktrees(containing paths: [String]) async -> [Worktree?] {
+        await withTaskGroup(of: (Int, Worktree?).self) { group in
             for (index, path) in paths.enumerated() {
-                group.addTask { (index, try? await Repository.location(containing: path)) }
+                group.addTask { (index, try? await Worktree.open(containing: path)) }
             }
-            var locations = [RepositoryLocation?](repeating: nil, count: paths.count)
-            for await (index, location) in group { locations[index] = location }
-            return locations
+            var worktrees = [Worktree?](repeating: nil, count: paths.count)
+            for await (index, worktree) in group { worktrees[index] = worktree }
+            return worktrees
         }
     }
 

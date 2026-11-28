@@ -1,5 +1,6 @@
 import XCTest
-@testable import GitEngine
+import GitEngine
+@testable import GitBonsai
 
 final class AutoFetchPolicyTests: XCTestCase {
     let start = Date(timeIntervalSinceReferenceDate: 1_000_000)

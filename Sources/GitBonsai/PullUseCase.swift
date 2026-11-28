@@ -8,7 +8,7 @@ final class PullUseCase {
     let status: UpstreamStatus
     private let viewModel: GraphViewModel
     /// Moves the tab to another worktree, like a double click on it in the sidebar.
-    var onSwitchWorktree: ((String) -> Void)?
+    var onSwitchWorktree: ((Worktree) -> Void)?
 
     init(context: RepositoryContext, status: UpstreamStatus) {
         viewModel = context.model
@@ -191,7 +191,7 @@ final class PullUseCase {
             alert.setConfirmation(title, names: names, info: RefString(LocalizedStringResource("branch.pull.divergedInWorktree", defaultValue: "Pull in its worktree \(Pill.worktree(folder)).", bundle: .module)))
             alert.addButton(withTitle: String(localized: "worktree.action.switchTo", defaultValue: "Switch to Worktree \(folder)", bundle: .module))
             alert.addButton(withTitle: cancel)
-            if await prompter.confirm(alert) { onSwitchWorktree?(worktree.path) }
+            if await prompter.confirm(alert) { onSwitchWorktree?(worktree) }
             return
         }
         alert.setConfirmation(title, names: names, info: counts)
