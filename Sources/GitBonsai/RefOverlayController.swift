@@ -15,6 +15,8 @@ final class RefOverlayController {
     let overlay = RefOverlayView()
     private var pending: (row: Int, timer: Timer)?
     private var scrollObserver: NSObjectProtocol?
+    /// A click on the rows holds the hover expansion back for a double-click interval, so its second click lands on the pills the first one saw.
+    private var pressedAt: Date?
 
     var shownRow: Int? { overlay.content?.row }
 
@@ -41,6 +43,7 @@ final class RefOverlayController {
         if shownRow != nil { return open(target.row) }
         if pending?.row == target.row { return }
         cancelPending()
+        if let pressedAt, Date().timeIntervalSince(pressedAt) < NSEvent.doubleClickInterval { return }
         let row = target.row
         let timer = Timer(timeInterval: Theme.RefOverlay.hoverDelay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -54,6 +57,8 @@ final class RefOverlayController {
 
     /// A press on a row's "+n" counter expands its labels at once. Returns whether it was taken.
     func pressCounter(at point: NSPoint) -> Bool {
+        cancelPending()
+        pressedAt = Date()
         guard let target = target(at: point), RefPills.hit(target.compact, at: point) == .counter else { return false }
         cancelPending()
         open(target.row)
@@ -129,10 +134,10 @@ final class RefOverlayController {
         return Target(row: row, model: model, compact: compact, labelEnd: label.upperBound)
     }
 
-    private func open(_ row: Int) {
+    func open(_ row: Int) {
         guard let target = target(row: row), target.compact.hidesSomething else { return collapse() }
         let anchor = target.labelEnd - Theme.Pill.trailing
-        overlay.content = RefOverlayView.layout(target.model.pills, row: row, rowRect: table.rect(ofRow: row), anchorRight: anchor, visible: table.visibleRect, strand: Theme.strand(target.model.row.color), isSelected: target.model.isSelected)
+        overlay.content = RefOverlayView.layout(target.model.pills, row: row, rowRect: table.rect(ofRow: row), anchorRight: anchor, visible: table.visibleRect, strand: Theme.strand(target.model.row.color))
         if overlay.superview !== table || table.subviews.last !== overlay {
             table.addSubview(overlay, positioned: .above, relativeTo: nil)
         }

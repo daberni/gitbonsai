@@ -66,8 +66,12 @@ final class CheckoutUseCase: NSObject {
     }
 
     /// A double click checks out the branch at the row. A row without a branch does nothing: a detached HEAD should be asked for, not happen by accident.
-    /// A double click on a branch pill checks out that branch rather than the row's first.
+    /// A double click on a branch pill checks out that branch rather than the row's first; one on a tag or other non-branch pill does nothing, since it names no branch.
     func activate(row index: Int, pill: PillRef? = nil) {
+        switch pill {
+        case nil, .branch?: break
+        case .tag?, .detachedHead?, .other?: return
+        }
         let choices = choices(forRow: index)
         let onPill = choices.first { choice in pill.map { $0 == .branch(choice.target.branchName ?? "") } ?? false }
         guard let choice = onPill ?? choices.first, choice.target != .commit(viewModel.commits[index].id) else { return }

@@ -156,6 +156,24 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// The selected newest commit with more labels than one line holds, expanded: a card with one pill per line on the neutral ground, over the selection.
+    func testExpandedRefPills() async throws {
+        let repo = try repository()
+        for branch in ["feature/login-redesign", "feature/payment-retry", "bugfix/crash-on-start", "release/2.4", "experiment/new-graph-layout"] {
+            _ = try repo.git(["branch", branch, "feature/leaves"])
+        }
+        for tag in ["v2.3.0", "v2.3.1", "v2.4.0-beta"] {
+            _ = try repo.git(["tag", tag, "feature/leaves"])
+        }
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            controller.history.refOverlay.open(0)
+            XCTAssertNotNil(controller.history.refOverlay.shownRow)
+            try Snapshot.assert(controller.view, named: "history-expanded-pills-\(name)")
+            window.close()
+        }
+    }
+
     /// The "Create Tag" form as the commit menu opens it, filled in.
     /// The command bar over the conflict view of a rebase that stopped: it opens below the operation banner, as it opens below the history header, never under the window's title bar.
     func testCommandBarOverConflictView() async throws {

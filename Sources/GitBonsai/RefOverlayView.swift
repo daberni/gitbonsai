@@ -7,7 +7,6 @@ final class RefOverlayView: NSView, PointerOverlay {
         let row: Int
         let pills: [PillModel]
         let strand: NSColor
-        let isSelected: Bool
         /// The drawn card, in the table's coordinates.
         let card: CGRect
         /// Each pill and the width its name gets, in the table's coordinates.
@@ -49,9 +48,8 @@ final class RefOverlayView: NSView, PointerOverlay {
         context.addPath(path)
         context.fillPath()
         context.restoreGState()
-        // The same ground as the row underneath: the selection tint, or the hover wash of an unselected row.
-        let wash = content.isSelected ? Theme.surfaceSelected : Theme.ink.withAlphaComponent(Theme.Wash.hover)
-        context.setFillColor(wash.cgColor)
+        // A neutral ground even on the selected row, so the card reads as a popover and not as part of the selection.
+        context.setFillColor(Theme.ink.withAlphaComponent(Theme.Wash.hover).cgColor)
         context.addPath(path)
         context.fillPath()
         context.setStrokeColor(Theme.hairline.cgColor)
@@ -64,8 +62,8 @@ final class RefOverlayView: NSView, PointerOverlay {
     }
 
     /// Lays the pills out at full length. A line that fits stays in place: right-aligned where the row's pills end, in the row's order, growing leftwards and over the graph when the label column is too narrow.
-    /// A line wider than `maxWidth` or the visible area wraps into a card that reads left to right, most important label first, anchored to the row and opening downwards, or upwards near the bottom.
-    static func layout(_ pills: [PillModel], row: Int, rowRect: CGRect, anchorRight: CGFloat, visible: CGRect, strand: NSColor, isSelected: Bool) -> Content {
+    /// A line wider than `maxWidth` or the visible area becomes a card with one pill per line, most important label first, anchored to the row and opening downwards, or upwards near the bottom.
+    static func layout(_ pills: [PillModel], row: Int, rowRect: CGRect, anchorRight: CGFloat, visible: CGRect, strand: NSColor) -> Content {
         typealias O = Theme.RefOverlay
         typealias P = Theme.Pill
         let widths = pills.map(RefPills.naturalWidth)
@@ -86,16 +84,17 @@ final class RefOverlayView: NSView, PointerOverlay {
                 placements.append(RefPills.Placement(index: index, rect: rect, textWidth: widths[index] - RefPills.chrome(pill), isTruncated: false))
                 right = rect.minX - P.spacing
             }
-            return Content(row: row, pills: pills, strand: strand, isSelected: isSelected, card: card, placements: placements, isWrapped: false)
+            return Content(row: row, pills: pills, strand: strand, card: card, placements: placements, isWrapped: false)
         }
 
         let inner = limit - 2 * O.padding
         var x: CGFloat = 0
         var line = 0
         var slots: [(line: Int, x: CGFloat, width: CGFloat)] = []
+        // One pill per line: a list keeps each pill where the eye finds it, unlike a wrapped paragraph.
         for width in widths {
             let fitted = min(width, inner)
-            if x > 0, x + fitted > inner {
+            if !slots.isEmpty {
                 line += 1
                 x = 0
             }
@@ -117,6 +116,6 @@ final class RefOverlayView: NSView, PointerOverlay {
             let textWidth = slot.width - RefPills.chrome(pills[index])
             placements.append(RefPills.Placement(index: index, rect: rect, textWidth: textWidth, isTruncated: slot.width < widths[index]))
         }
-        return Content(row: row, pills: pills, strand: strand, isSelected: isSelected, card: card, placements: placements, isWrapped: true)
+        return Content(row: row, pills: pills, strand: strand, card: card, placements: placements, isWrapped: true)
     }
 }
