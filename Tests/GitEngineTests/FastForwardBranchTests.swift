@@ -187,12 +187,12 @@ final class FastForwardBranchTests: XCTestCase {
         _ = try await setup.local.worktree.repository.fastForwardToUpstream(.localBranch("feature"))
 
         do {
-            try await setup.local.worktree.repository.resetBranchToUpstream(.localBranch("feature"), expecting: theirs)
+            try await setup.local.worktree.repository.updateBranch(.localBranch("feature"), to: "feature@{upstream}", expecting: theirs)
             XCTFail("a stale expected position must refuse the reset")
         } catch is GitError {}
         XCTAssertEqual(try setup.local.objectName("refs/heads/feature"), mine)
 
-        try await setup.local.worktree.repository.resetBranchToUpstream(.localBranch("feature"), expecting: mine)
+        try await setup.local.worktree.repository.updateBranch(.localBranch("feature"), to: "feature@{upstream}", expecting: mine)
         XCTAssertEqual(try setup.local.objectName("refs/heads/feature"), theirs)
     }
 }

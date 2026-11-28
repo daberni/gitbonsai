@@ -132,7 +132,7 @@ final class RebaseOntoUseCase {
             interactive.start(plan, note: CommitActions.note(InteractiveRebaseUseCase.command(plan), hint), finished: toast)
         } catch {
             let hint = CommitActions.publishedHint(await worktree.publishedCommitCount(rewrittenBy: base.commit), upstream: upstream)
-            runPlainRebase(CommitActions.note("git rebase --onto \(target.short) \(base.commit.short)", hint)) { worktree in try await Signposts.measure("rebase", branch.shortName) { try await worktree.rebase(onto: target, from: base.commit, branch: branch) } }
+            runPlainRebase(CommitActions.note("git rebase --onto \(target.short) \(base.commit.short)", hint)) { worktree in try await Signposts.measure("rebase", branch.shortName) { try await worktree.rebase(onto: target, upstream: base.commit, branch: branch) } }
         }
     }
 }

@@ -24,16 +24,16 @@ final class CommitActionsTests: XCTestCase {
         try fixture.commit("second")
         let repo = fixture.worktree
 
-        try await repo.createBranch(.localBranch("kept"), at: first.revision, checkout: false)
+        try await repo.repository.createBranch(.localBranch("kept"), at: first.revision)
         XCTAssertEqual(try fixture.objectName("kept"), first)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
 
-        try await repo.createBranch(.localBranch("feature"), at: first.revision, checkout: true)
+        try await repo.checkout(.newBranch(.localBranch("feature"), at: first.revision), stashMessage: "carried by the test")
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "feature")
         XCTAssertEqual(try fixture.objectName("HEAD"), first)
 
         do {
-            try await repo.createBranch(.localBranch("kept"), at: first.revision, checkout: false)
+            try await repo.repository.createBranch(.localBranch("kept"), at: first.revision)
             XCTFail("an existing branch must not be overwritten")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("already exists"), error.stderr)
@@ -48,16 +48,16 @@ final class CommitActionsTests: XCTestCase {
         let repo = fixture.worktree
 
         try fixture.write("file.txt", "dirty\n")
-        try await repo.reset(to: base, mode: .soft)
+        try await repo.reset(to: base.revision, mode: .soft)
         XCTAssertEqual(try fixture.objectName("HEAD"), base)
         XCTAssertEqual(try fixture.git("diff", "--cached", "--name-only"), "file.txt", "soft keeps the reset commit's change staged")
         XCTAssertEqual(try read(fixture, "file.txt"), "dirty\n")
 
-        try await repo.reset(to: base, mode: .mixed)
+        try await repo.reset(to: base.revision, mode: .mixed)
         XCTAssertEqual(try fixture.git("diff", "--cached", "--name-only"), "", "mixed empties the index")
         XCTAssertEqual(try read(fixture, "file.txt"), "dirty\n", "mixed keeps the working tree")
 
-        try await repo.reset(to: base, mode: .hard)
+        try await repo.reset(to: base.revision, mode: .hard)
         XCTAssertEqual(try read(fixture, "file.txt"), "base\n", "hard discards the uncommitted edit")
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "")
     }

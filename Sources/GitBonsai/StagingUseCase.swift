@@ -25,15 +25,15 @@ final class StagingUseCase {
     }
 
     func stage(_ hunk: DiffHunk, of file: FileDiff) {
-        run { try await $0.stage(hunk, of: file) }
+        run { try await $0.apply(hunk, of: file, .stage) }
     }
 
     func unstage(_ hunk: DiffHunk, of file: FileDiff) {
-        run { try await $0.unstage(hunk, of: file) }
+        run { try await $0.apply(hunk, of: file, .unstage) }
     }
 
     /// Stages or unstages only the selected lines, by hunk index and line index within the hunk.
-    func apply(lines: [Int: IndexSet], of file: FileDiff, in source: DiffSource, _ direction: LinePatchDirection) {
+    func apply(lines: [Int: IndexSet], of file: FileDiff, in source: DiffSource, _ direction: PatchDirection) {
         run { try await $0.apply(lines: lines, of: file, in: source, direction) }
     }
 
@@ -50,12 +50,12 @@ final class StagingUseCase {
     func discard(_ hunk: DiffHunk, of file: FileDiff, untracked: Bool) {
         if untracked {
             confirmDeletion(of: file.path) { [weak self] in
-                self?.run(failure: Self.discardFailure) { try await $0.discard(hunk, of: file) }
+                self?.run(failure: Self.discardFailure) { try await $0.apply(hunk, of: file, .discard) }
             }
             return
         }
         confirm(title: LocalizedStringResource("files.discardHunk.title", defaultValue: "Discard Hunk?", bundle: .module), names: RefString(marked: Pill.path(file.path).marked)) { [weak self] in
-            self?.run(failure: Self.discardFailure) { try await $0.discard(hunk, of: file) }
+            self?.run(failure: Self.discardFailure) { try await $0.apply(hunk, of: file, .discard) }
         }
     }
 

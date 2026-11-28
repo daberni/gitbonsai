@@ -232,9 +232,9 @@ final class CheckoutUseCase: NSObject {
         let command = "git reset --keep \(upstream.shortName)"
         do {
             if viewModel.worktree.path == worktree.path {
-                try await viewModel.withUndoPoint(scope: .head, operation: command) { try await worktree.resetCurrentBranch(toRemote: upstream) }
+                try await viewModel.withUndoPoint(scope: .head, operation: command) { try await worktree.reset(to: upstream.revision, mode: .keep) }
             } else {
-                try await worktree.resetCurrentBranch(toRemote: upstream)
+                try await worktree.reset(to: upstream.revision, mode: .keep)
             }
             await viewModel.refresh(note: command, focus: .followHead)
             prompter.toast(RefString(LocalizedStringResource("branch.reset.done", defaultValue: "\(branch.pill) reset to \(upstream.pill)", bundle: .module)))
@@ -305,7 +305,7 @@ private extension CheckoutTarget {
     /// The local branch a checkout lands on; nil for a detached HEAD.
     var branch: Ref? {
         switch self {
-        case .localBranch(let branch), .remoteBranch(_, let branch): branch
+        case .localBranch(let branch), .remoteBranch(_, let branch), .newBranch(let branch, _): branch
         case .commit: nil
         }
     }

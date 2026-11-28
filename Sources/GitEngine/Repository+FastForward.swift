@@ -48,11 +48,11 @@ extension Repository {
         return try await commitID(of: Revision("\(branch.shortName)@{upstream}"))
     }
 
-    /// Moves a local branch that is checked out nowhere onto its upstream, dropping the commits only it has.
+    /// Moves a branch that is checked out nowhere to `revision` with `git update-ref`, whatever the commits in between; the commits only it had are dropped.
     /// The update is guarded by the branch's current position, so a branch that moved meanwhile is left alone.
-    public func resetBranchToUpstream(_ branch: Ref, expecting oldSHA: ObjectName) async throws {
-        let target = try await commitID(of: "\(branch.shortName)@{upstream}")
-        _ = try await runner.runWrite(["update-ref", "-m", "reset: moving to \(branch.shortName)@{upstream}", branch.rawValue, target.rawValue, oldSHA.rawValue])
+    public func updateBranch(_ branch: Ref, to revision: Revision, expecting oldSHA: ObjectName) async throws {
+        let target = try await commitID(of: revision)
+        _ = try await runner.runWrite(["update-ref", "-m", "reset: moving to \(revision)", branch.rawValue, target.rawValue, oldSHA.rawValue])
     }
 
     /// The commit a local branch points at.

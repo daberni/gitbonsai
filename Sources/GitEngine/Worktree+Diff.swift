@@ -87,22 +87,12 @@ extension Worktree {
         _ = try await runner.runWrite(hasHead ? ["restore", "--staged", "--"] + paths : ["rm", "--cached", "-q", "--"] + paths)
     }
 
-    /// Stages one hunk of an unstaged or untracked file.
-    public func stage(_ hunk: DiffHunk, of file: FileDiff) async throws {
-        _ = try await runner.runWrite(["apply", "--cached", "--whitespace=nowarn", "-"], stdin: file.patch(for: hunk))
-    }
-
-    /// Takes one hunk of a staged file out of the index.
-    public func unstage(_ hunk: DiffHunk, of file: FileDiff) async throws {
-        _ = try await runner.runWrite(["apply", "--cached", "--reverse", "--whitespace=nowarn", "-"], stdin: file.patch(for: hunk))
+    /// Stages one hunk of an unstaged or untracked file, takes one of a staged file out of the index, or reverts one of an unstaged file in the working tree (the one hunk of an untracked file deletes it).
+    public func apply(_ hunk: DiffHunk, of file: FileDiff, _ direction: PatchDirection) async throws {
+        _ = try await runner.runWrite(direction.applyArguments, stdin: file.patch(for: hunk))
     }
 
     // MARK: Discarding
-
-    /// Reverts one hunk of an unstaged file in the working tree; the index stays as it is. The one hunk of an untracked file deletes it.
-    public func discard(_ hunk: DiffHunk, of file: FileDiff) async throws {
-        _ = try await runner.runWrite(["apply", "--reverse", "--whitespace=nowarn", "-"], stdin: file.patch(for: hunk))
-    }
 
     /// Resets tracked files in the working tree to their staged content, so staged changes survive.
     public func discardUnstagedChanges(_ paths: [String]) async throws {

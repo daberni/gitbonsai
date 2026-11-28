@@ -1,13 +1,12 @@
 import Foundation
 
 /// How far `git reset` takes the current branch back: only the branch, also the index, or also the working tree.
-public enum ResetMode: String, Sendable, CaseIterable {
-    case soft
-    case mixed
-    case hard
-}
-
 extension Repository {
+    /// Creates local branch `branch` at `revision` without checking it out. Fails when the branch exists.
+    public func createBranch(_ branch: Ref, at revision: Revision) async throws {
+        _ = try await runner.runWrite(["branch", branch.shortName, revision.rawValue])
+    }
+
     /// Deletes local branch `branch`. Without `force` it refuses, with `GitError.Kind.unmergedBranch`, a branch whose commits no other head (`refs/heads/`) reaches; git's own `-d` only looks at the upstream or the HEAD it runs in.
     /// git refuses a branch checked out in any worktree either way.
     public func deleteBranch(_ branch: Ref, force: Bool) async throws {
@@ -35,8 +34,4 @@ extension Repository {
         _ = try await runner.runWrite(arguments)
     }
 
-    /// Deletes `branch`, as the remote names it (`refs/heads/…`), on `remote` and the matching remote-tracking ref. The full ref name keeps a tag of the same name on the remote out of it.
-    public func deleteRemoteBranch(_ branch: Ref, on remote: RemoteName) async throws {
-        _ = try await runner.runWithoutIndex(["push", remote.rawValue, "--delete", branch.rawValue])
-    }
 }

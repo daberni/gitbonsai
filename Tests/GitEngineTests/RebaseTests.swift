@@ -28,7 +28,7 @@ final class RebaseTests: XCTestCase {
 
         let moving = try await repo.commitCount(from: parent.revision, to: "stacked")
         XCTAssertEqual(moving, 2)
-        try await repo.rebase(onto: main, from: parent, branch: .localBranch("stacked"))
+        try await repo.rebase(onto: main, upstream: parent, branch: .localBranch("stacked"))
 
         XCTAssertEqual(try subjects(fixture, "main..stacked"), ["s2", "s1"], "p1 stays behind, only s1 and s2 move")
         XCTAssertEqual(try fixture.objectName("stacked~2"), main)
@@ -43,7 +43,7 @@ final class RebaseTests: XCTestCase {
         let repo = fixture.worktree
 
         do {
-            try await repo.rebase(onto: main, from: parent, branch: .localBranch("stacked"))
+            try await repo.rebase(onto: main, upstream: parent, branch: .localBranch("stacked"))
             XCTFail("s2 conflicts with m1")
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict, error.stderr)
@@ -70,7 +70,7 @@ final class RebaseTests: XCTestCase {
         let repo = fixture.worktree
         let before = try fixture.objectName("stacked")
 
-        try? await repo.rebase(onto: main, from: parent, branch: .localBranch("stacked"))
+        try? await repo.rebase(onto: main, upstream: parent, branch: .localBranch("stacked"))
         try await repo.abortOperation(.rebase)
         XCTAssertEqual(try fixture.objectName("stacked"), before)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "stacked")
@@ -78,7 +78,7 @@ final class RebaseTests: XCTestCase {
         let aborted = await repo.operationInProgress()
         XCTAssertNil(aborted)
 
-        try? await repo.rebase(onto: main, from: parent, branch: .localBranch("stacked"))
+        try? await repo.rebase(onto: main, upstream: parent, branch: .localBranch("stacked"))
         try await repo.skipOperation(.rebase)
         XCTAssertEqual(try subjects(fixture, "main..stacked"), ["s1"])
     }
@@ -169,7 +169,7 @@ final class RebaseTests: XCTestCase {
         let repo = fixture.worktree
 
         do {
-            try await repo.rebase(onto: "main", from: base, branch: .localBranch("feature"))
+            try await repo.rebase(onto: "main", upstream: base, branch: .localBranch("feature"))
             XCTFail("f conflicts")
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict)

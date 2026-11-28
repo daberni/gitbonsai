@@ -74,13 +74,14 @@ public enum RebaseStop: Sendable, Equatable {
 }
 
 extension Worktree {
-    /// Replays the commits of `branch` after `oldBase` onto `newBase`: `git rebase --onto <newBase> <oldBase> <branch>`.
+    /// Replays commits onto `newBase`: the current branch's own commits (`git rebase <newBase>`), or with `upstream` those of `branch` after it (`git rebase --onto <newBase> <upstream> <branch>`).
     /// A conflict stops git mid-rebase and is thrown; the rebase stays in progress.
     /// Commits that become empty on the new base, because their changes are already there, are dropped and counted.
     /// Local changes always come along (`--autostash`); git applies them once the rebase ends, also after it stopped and was continued.
     @discardableResult
-    public func rebase(onto newBase: ObjectName, from oldBase: ObjectName, branch: Ref) async throws -> OperationReport {
-        let result = try await runner.runWrite(["rebase", "--empty=drop", "--autostash", "--onto", newBase.rawValue, oldBase.rawValue, branch.shortName])
+    public func rebase(onto newBase: ObjectName, upstream: ObjectName? = nil, branch: Ref? = nil) async throws -> OperationReport {
+        let range = upstream.map { ["--onto", newBase.rawValue, $0.rawValue] + (branch.map { [$0.shortName] } ?? []) } ?? [newBase.rawValue]
+        let result = try await runner.runWrite(["rebase", "--empty=drop", "--autostash"] + range)
         return OperationReport(output: result.stderr + result.stdoutString)
     }
 

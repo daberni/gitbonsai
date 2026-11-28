@@ -7,6 +7,8 @@ public enum FetchVariant: Sendable, Hashable {
     case remote(RemoteName, prune: Bool)
     /// Every remote's tags in addition to its branches.
     case tags
+    /// One tag from `remote` and nothing else: `--no-tags` keeps git from following other tags along; an existing local tag of that name is not overwritten.
+    case tag(Ref, remote: RemoteName)
 
     public var arguments: [String] {
         switch self {
@@ -14,6 +16,7 @@ public enum FetchVariant: Sendable, Hashable {
         // Explicit both ways: `fetch.prune` in the user's configuration would otherwise decide.
         case .remote(let name, let prune): ["fetch", prune ? "--prune" : "--no-prune", name.rawValue]
         case .tags: ["fetch", "--all", "--tags"]
+        case .tag(let tag, let remote): ["fetch", "--no-tags", remote.rawValue, "\(tag):\(tag)"]
         }
     }
 
@@ -47,6 +50,10 @@ public enum PushVariant: Sendable, Hashable {
     case branch(Ref, remote: RemoteName, remoteBranch: Ref, setUpstream: Bool, forceWithLease: Bool)
     /// Every local tag that the remote lacks.
     case tags(remote: RemoteName)
+    /// One tag; `force` replaces a tag of the same name that points elsewhere on the remote.
+    case tag(Ref, remote: RemoteName, force: Bool)
+    /// Deletes `ref` on `remote`, by its full name as the remote names it (`refs/heads/…`, `refs/tags/…`), so a branch and a tag of the same name never stand in for each other; a deleted branch's remote-tracking branch goes too.
+    case delete(Ref, remote: RemoteName)
 
     public var arguments: [String] {
         switch self {
@@ -54,6 +61,10 @@ public enum PushVariant: Sendable, Hashable {
             ["push"] + (setUpstream ? ["-u"] : []) + (forceWithLease ? ["--force-with-lease"] : []) + [remote.rawValue, "\(branch):\(remoteBranch)"]
         case .tags(let remote):
             ["push", remote.rawValue, "--tags"]
+        case .tag(let tag, let remote, let force):
+            ["push"] + (force ? ["--force"] : []) + [remote.rawValue, tag.rawValue]
+        case .delete(let ref, let remote):
+            ["push", remote.rawValue, "--delete", ref.rawValue]
         }
     }
 

@@ -148,8 +148,4 @@ extension Worktree {
         return Int(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
     }
 
-    /// Moves the checked-out branch to `remoteBranch`, dropping the commits only it has. `--keep` carries uncommitted changes that do not touch the files that change, and refuses otherwise, so no local change is lost.
-    public func resetCurrentBranch(toRemote remoteBranch: Ref) async throws {
-        _ = try await runner.runWrite(["reset", "--keep", remoteBranch.shortName])
-    }
 }

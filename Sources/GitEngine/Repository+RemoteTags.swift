@@ -9,10 +9,6 @@ extension Repository {
         return Self.parseRemoteTags(output)
     }
 
-    /// Fetches one tag from `remote` and nothing else: `--no-tags` keeps git from following other tags along. An existing local tag of that name is not overwritten.
-    public func fetchTag(_ tag: Ref, from remote: RemoteName) async throws {
-        _ = try await runner.runWithoutIndex(["fetch", "--no-tags", remote.rawValue, "\(tag):\(tag)"])
-    }
 
     /// Every local tag, whatever it points at, so that a tag of a tree is not taken for one that exists only on the remote.
     public func localTagTargets() async throws -> [Ref: TagTarget] {

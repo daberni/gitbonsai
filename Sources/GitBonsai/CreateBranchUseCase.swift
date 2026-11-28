@@ -65,9 +65,9 @@ final class CreateBranchUseCase {
         let start = request.start
         switch request.follow {
         case .stay:
-            await runner.perform(failure: LocalizedStringResource("failure.branch.notCreated", defaultValue: "Branch not created", bundle: .module), note: "git branch") { try await $0.createBranch(.localBranch(name), at: start, checkout: false) }
+            await runner.perform(failure: LocalizedStringResource("failure.branch.notCreated", defaultValue: "Branch not created", bundle: .module), note: "git branch") { try await $0.repository.createBranch(.localBranch(name), at: start) }
         case .checkout:
-            await runner.perform(failure: LocalizedStringResource("failure.branch.notCreated", defaultValue: "Branch not created", bundle: .module), note: "git switch -c") { try await $0.createBranch(.localBranch(name), at: start, checkout: true) }
+            await runner.perform(failure: LocalizedStringResource("failure.branch.notCreated", defaultValue: "Branch not created", bundle: .module), note: "git switch -c") { let target = CheckoutTarget.newBranch(.localBranch(name), at: start); try await $0.checkout(target, stashMessage: target.stashMessage) }
         case .worktree(let path) where name.isEmpty:
             await runner.perform(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.repository.addWorktree(at: path, branch: .localBranch(start.rawValue)) }
         case .worktree(let path):

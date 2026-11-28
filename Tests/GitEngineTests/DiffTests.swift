@@ -125,14 +125,14 @@ final class DiffTests: XCTestCase {
         let repo = fixture.worktree
 
         let unstaged = try await XCTUnwrapAsync(await repo.diff(of: "numbers.txt", in: .unstaged))
-        try await repo.stage(unstaged.hunks[1], of: unstaged)
+        try await repo.apply(unstaged.hunks[1], of: unstaged, .stage)
 
         let staged = try await XCTUnwrapAsync(await repo.diff(of: "numbers.txt", in: .staged))
         XCTAssertEqual(staged.hunks.flatMap(\.lines).filter { $0.kind == .added }.map(\.text), ["line eighteen"])
         let rest = try await XCTUnwrapAsync(await repo.diff(of: "numbers.txt", in: .unstaged))
         XCTAssertEqual(rest.hunks.flatMap(\.lines).filter { $0.kind == .added }.map(\.text), ["line two"])
 
-        try await repo.unstage(staged.hunks[0], of: staged)
+        try await repo.apply(staged.hunks[0], of: staged, .unstage)
         let afterUnstage = try await repo.diff(of: "numbers.txt", in: .staged)
         XCTAssertNil(afterUnstage)
         XCTAssertEqual(try String(contentsOf: fixture.url.appendingPathComponent("numbers.txt"), encoding: .utf8), numbered(changing: [2: "line two", 18: "line eighteen"]), "staging never touches the working tree")
@@ -150,7 +150,7 @@ final class DiffTests: XCTestCase {
 
             let unstaged = try await XCTUnwrapAsync(await repo.diff(of: "numbers.txt", in: .unstaged))
             XCTAssertEqual(unstaged.path, "numbers.txt", setting[0])
-            try await repo.stage(unstaged.hunks[1], of: unstaged)
+            try await repo.apply(unstaged.hunks[1], of: unstaged, .stage)
             XCTAssertEqual(try fixture.git("diff", "--cached", "--numstat"), "1\t1\tnumbers.txt", setting[0])
         }
     }
@@ -170,7 +170,7 @@ final class DiffTests: XCTestCase {
 
         let unstaged = try await XCTUnwrapAsync(await repo.diff(of: "latin1.txt", in: .unstaged))
         XCTAssertEqual(unstaged.hunks.count, 2)
-        try await repo.stage(unstaged.hunks[1], of: unstaged)
+        try await repo.apply(unstaged.hunks[1], of: unstaged, .stage)
         let staged = try await repo.runner.run(["show", ":latin1.txt"]).stdout
         let expected = latin1(base.replacingOccurrences(of: "Zeile 18 ", with: "Zeile achtzehn \u{df} "))
         XCTAssertEqual(staged, expected)
@@ -186,7 +186,7 @@ final class DiffTests: XCTestCase {
         let diff = try await XCTUnwrapAsync(await repo.diff(of: "notes/new file.txt", in: .untracked))
         XCTAssertTrue(diff.isNew)
         XCTAssertEqual(diff.path, "notes/new file.txt")
-        try await repo.stage(diff.hunks[0], of: diff)
+        try await repo.apply(diff.hunks[0], of: diff, .stage)
 
         let entry = try await repo.status().entries.first { $0.path == "notes/new file.txt" }
         XCTAssertEqual(entry?.indexState, .added)
@@ -207,7 +207,7 @@ final class DiffTests: XCTestCase {
 
         let unstaged = try await XCTUnwrapAsync(await repo.diff(of: "numbers.txt", in: .unstaged))
         XCTAssertEqual(unstaged.hunks.count, 2)
-        try await repo.discard(unstaged.hunks[0], of: unstaged)
+        try await repo.apply(unstaged.hunks[0], of: unstaged, .discard)
 
         XCTAssertEqual(try String(contentsOf: fixture.url.appendingPathComponent("numbers.txt"), encoding: .utf8), numbered(changing: [10: "line ten", 18: "line eighteen"]))
         let stagedAfter = try await repo.diff(of: "numbers.txt", in: .staged)
@@ -300,7 +300,7 @@ final class DiffTests: XCTestCase {
 
         let diff = try await XCTUnwrapAsync(await repo.diff(of: "notes/new file.txt", in: .untracked))
         XCTAssertEqual(diff.hunks.count, 1)
-        try await repo.discard(diff.hunks[0], of: diff)
+        try await repo.apply(diff.hunks[0], of: diff, .discard)
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.url.appendingPathComponent("notes/new file.txt").path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.url.appendingPathComponent("notes/keep.txt").path))

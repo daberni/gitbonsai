@@ -68,12 +68,12 @@ final class TagTests: XCTestCase {
         let remotes = try await repo.repository.remotes()
         XCTAssertEqual(remotes, ["origin"])
 
-        try await repo.repository.pushTag(.tag("v1"), to: "origin")
+        try await repo.repository.push(.tag(.tag("v1"), remote: "origin", force: false))
         XCTAssertEqual(try remote.objectName("v1^{commit}"), commit)
         XCTAssertEqual(try remote.git("cat-file", "-t", "v1"), "tag", "the annotated tag object travels, not only the commit")
         XCTAssertFalse((try? remote.git("rev-parse", "-q", "--verify", "refs/heads/main")) != nil, "only the tag is pushed")
 
-        try await repo.repository.deleteRemoteTag(.tag("v1"), on: "origin")
+        try await repo.repository.push(.delete(.tag("v1"), remote: "origin"))
         XCTAssertFalse(tagExists(remote, "v1"))
         XCTAssertTrue(tagExists(fixture, "v1"))
     }

@@ -103,7 +103,7 @@ final class CarryLocalChangesTests: XCTestCase {
         try repo.commit("own", file: "own.txt")
         try repo.write("shared.txt", "local\n\n\n\nend\n")
 
-        let report = try await repo.worktree.rebase(onto: "dev", from: base, branch: .localBranch("main"))
+        let report = try await repo.worktree.rebase(onto: "dev", upstream: base, branch: .localBranch("main"))
 
         XCTAssertTrue(report.localChangesConflicted)
         XCTAssertTrue(try repo.git("stash", "list").contains("autostash"))

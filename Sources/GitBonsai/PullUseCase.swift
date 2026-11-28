@@ -223,7 +223,7 @@ final class PullUseCase {
         let repository = viewModel.repository
         guard let head = try? await repository.branchHead(branch) else { return }
         do {
-            try await viewModel.withUndoPoint(scope: .branch(branch), operation: "git update-ref \(branch)") { try await repository.resetBranchToUpstream(branch, expecting: head) }
+            try await viewModel.withUndoPoint(scope: .branch(branch), operation: "git update-ref \(branch)") { try await repository.updateBranch(branch, to: Revision("\(branch.shortName)@{upstream}"), expecting: head) }
             let done = String(localized: "branch.reset.done", defaultValue: "\(branch.shortName) reset to \(upstream.shortName)", bundle: .module)
             await viewModel.refresh(note: done + " · git update-ref \(branch)", focus: .followHead)
             prompter.toast(RefString(LocalizedStringResource("branch.reset.done", defaultValue: "\(branch.pill) reset to \(upstream.pill)", bundle: .module)))

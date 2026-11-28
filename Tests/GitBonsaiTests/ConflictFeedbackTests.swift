@@ -50,7 +50,7 @@ final class ConflictFeedbackTests: XCTestCase {
     }
 
     func testRebaseStopToastsWithCount() async throws {
-        await runner.perform(failure: "Rebase failed", conflict: .operation(.rebase), note: "git rebase") { [base] in _ = try await $0.rebase(onto: "side", from: base, branch: .localBranch("main")) }
+        await runner.perform(failure: "Rebase failed", conflict: .operation(.rebase), note: "git rebase") { [base] in _ = try await $0.rebase(onto: "side", upstream: base, branch: .localBranch("main")) }
         try await assertStopped("Rebase stopped on conflicts in 2 files", kind: .rebase)
     }
 
@@ -100,7 +100,7 @@ final class ConflictFeedbackTests: XCTestCase {
         let first = try await commit(base.rawValue)
         let runs: [(String, @Sendable (Worktree) async throws -> Void)] = [
             ("Merge of", { try await $0.merge("side") }),
-            ("Rebase of main onto", { [base] in _ = try await $0.rebase(onto: "side", from: base, branch: .localBranch("main")) }),
+            ("Rebase of main onto", { [base] in _ = try await $0.rebase(onto: "side", upstream: base, branch: .localBranch("main")) }),
             ("Cherry-pick of", { try await $0.cherryPick(side) }),
             ("Revert of", { try await $0.revert(first) }),
         ]

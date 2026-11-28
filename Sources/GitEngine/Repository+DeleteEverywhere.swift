@@ -24,11 +24,11 @@ public struct BranchDeletion: Sendable, Equatable {
 
         public var isRemote: Bool { if case .remote = place { true } else { false } }
 
-        /// The command that deletes it: `-d` for a local branch whose commits stay reachable, `-D` otherwise.
+        /// The command that deletes it; the merge check of a local branch ran before.
         public var commandLine: String {
             switch place {
-            case .local(let branch): "git branch \(isUnmerged ? "-D" : "-d") \(branch.shortName)"
-            case .remote(let remote, let branch): "git push \(remote) --delete \(branch)"
+            case .local(let branch): "git branch -D \(branch.shortName)"
+            case .remote(let remote, let branch): PushVariant.delete(branch, remote: remote).commandLine
             }
         }
     }
@@ -75,14 +75,10 @@ extension Repository {
             do {
                 switch target.place {
                 case .local(let branch):
-                    do {
-                        try await deleteBranch(branch, force: target.isUnmerged)
-                    } catch let error as GitError where error.kind == .unmergedBranch {
-                        // `-d` only looks at HEAD and the upstream; the commits are in another ref, so nothing is lost.
-                        try await deleteBranch(branch, force: true)
-                    }
+                    // The sheet asked with every target's merge state, so the branch goes whatever the check says now.
+                    try await deleteBranch(branch, force: true)
                 case .remote(let remote, let branch):
-                    try await deleteRemoteBranch(branch, on: remote)
+                    try await push(.delete(branch, remote: remote))
                 }
             } catch {
                 if case .local = target.place { throw error }

@@ -177,7 +177,7 @@ final class BranchActionsTests: XCTestCase {
         defer { remote.remove() }
         try fixture.git("push", "-q", "origin", "main:refs/heads/gone")
 
-        try await fixture.worktree.repository.deleteRemoteBranch(.localBranch("gone"), on: "origin")
+        try await fixture.worktree.repository.push(.delete(.localBranch("gone"), remote: "origin"))
 
         XCTAssertThrowsError(try remote.git("-C", "origin.git", "rev-parse", "--verify", "-q", "refs/heads/gone"))
         XCTAssertThrowsError(try fixture.git("rev-parse", "--verify", "-q", "refs/remotes/origin/gone"))
@@ -188,7 +188,7 @@ final class BranchActionsTests: XCTestCase {
         defer { remote.remove() }
         try fixture.git("push", "-q", "origin", "main:refs/heads/release", "main:refs/tags/release")
 
-        try await fixture.worktree.repository.deleteRemoteBranch(.localBranch("release"), on: "origin")
+        try await fixture.worktree.repository.push(.delete(.localBranch("release"), remote: "origin"))
 
         XCTAssertThrowsError(try remote.git("-C", "origin.git", "rev-parse", "--verify", "-q", "refs/heads/release"))
         XCTAssertNoThrow(try remote.git("-C", "origin.git", "rev-parse", "--verify", "-q", "refs/tags/release"))
@@ -200,7 +200,7 @@ final class BranchActionsTests: XCTestCase {
         defer { remote.remove() }
         try fixture.git("update-ref", "refs/remotes/origin/missing", "HEAD")
 
-        try await fixture.worktree.repository.deleteRemoteBranch(.localBranch("missing"), on: "origin")
+        try await fixture.worktree.repository.push(.delete(.localBranch("missing"), remote: "origin"))
 
         XCTAssertThrowsError(try fixture.git("rev-parse", "--verify", "-q", "refs/remotes/origin/missing"))
     }

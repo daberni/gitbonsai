@@ -58,7 +58,7 @@ struct UndoScope {
         let restore: UndoPoint.HeadRestore = switch mode {
         case .soft: .soft
         case .mixed: .mixed
-        case .hard: .keep
+        case .keep, .hard: .keep
         }
         return UndoScope(headRestore: restore)
     }
@@ -69,7 +69,7 @@ extension CheckoutTarget {
     var undoScope: UndoScope {
         switch self {
         case .localBranch, .commit: .head
-        case .remoteBranch(_, let branch): .branch(branch)
+        case .remoteBranch(_, let branch), .newBranch(let branch, _): .branch(branch)
         }
     }
 }

@@ -98,7 +98,7 @@ final class RemoteTagTests: XCTestCase {
         try setup.other.git("push", "-q", "origin", "refs/tags/*")
         let repo = setup.local.repository
 
-        try await repo.fetchTag(.tag("wanted"), from: "origin")
+        try await repo.fetch(.tag(.tag("wanted"), remote: "origin"))
         XCTAssertEqual(try setup.local.git("tag"), "wanted")
         XCTAssertEqual(try setup.local.git("cat-file", "-t", "wanted"), "tag")
         XCTAssertEqual(try setup.local.objectName("wanted^{commit}"), second)
@@ -116,7 +116,7 @@ final class RemoteTagTests: XCTestCase {
         try setup.local.git("tag", "v1", setup.base)
 
         do {
-            try await setup.local.worktree.repository.fetchTag(.tag("v1"), from: "origin")
+            try await setup.local.worktree.repository.fetch(.tag(.tag("v1"), remote: "origin"))
             XCTFail("fetching over a differing tag must fail")
         } catch is GitError {}
         XCTAssertEqual(try setup.local.objectName("v1"), setup.base)

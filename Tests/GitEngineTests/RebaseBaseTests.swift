@@ -42,7 +42,7 @@ final class RebaseBaseTests: XCTestCase {
         let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("stacked"), onto: amended, targetRef: .localBranch("parent"))
 
         XCTAssertEqual(detection, .detected(RebaseBase(commit: parent, reason: .branch(.localBranch("parent")), moving: 2)))
-        try await fixture.worktree.rebase(onto: amended, from: parent, branch: .localBranch("stacked"))
+        try await fixture.worktree.rebase(onto: amended, upstream: parent, branch: .localBranch("stacked"))
         XCTAssertEqual(try subjects(fixture, "main..stacked"), ["s2", "s1", "p2 amended", "p1"], "the old p2 is gone, s1 and s2 sit on the amended one")
     }
 
@@ -59,7 +59,7 @@ final class RebaseBaseTests: XCTestCase {
         let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("stacked"), onto: squash, targetRef: .localBranch("main"))
 
         XCTAssertEqual(detection, .detected(RebaseBase(commit: parent, reason: .squashed(into: squash), moving: 2)))
-        try await fixture.worktree.rebase(onto: squash, from: parent, branch: .localBranch("stacked"))
+        try await fixture.worktree.rebase(onto: squash, upstream: parent, branch: .localBranch("stacked"))
         XCTAssertEqual(try subjects(fixture, "main..stacked"), ["s2", "s1"])
     }
 
@@ -117,7 +117,7 @@ final class RebaseBaseTests: XCTestCase {
         let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("work"), onto: rewritten, targetRef: .remoteBranch("main", on: "origin"))
 
         XCTAssertEqual(detection, .detected(RebaseBase(commit: old, reason: .forkPoint(.remoteBranch("main", on: "origin")), moving: 2)))
-        try await fixture.worktree.rebase(onto: rewritten, from: old, branch: .localBranch("work"))
+        try await fixture.worktree.rebase(onto: rewritten, upstream: old, branch: .localBranch("work"))
         XCTAssertEqual(try subjects(fixture, "origin/main..work"), ["w2", "w1"], "the old t1 is not replayed")
     }
 

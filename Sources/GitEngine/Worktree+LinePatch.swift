@@ -3,15 +3,10 @@ import Foundation
 extension Worktree {
     /// Stages, unstages or discards only the selected lines of `file`, given by hunk index and line index within the hunk, as shown from `source` (`.unstaged` or `.untracked` to stage or discard, `.staged` to unstage). Context lines in the selection are ignored; a selection without added or removed lines does nothing.
     /// The patch comes from a fresh read without textconv and with `--binary`, so it carries the file's own bytes; when its hunks differ from the shown ones, nothing is applied and `LinePatchMismatch` is thrown.
-    public func apply(lines selection: [Int: IndexSet], of file: FileDiff, in source: DiffSource, _ direction: LinePatchDirection) async throws {
+    public func apply(lines selection: [Int: IndexSet], of file: FileDiff, in source: DiffSource, _ direction: PatchDirection) async throws {
         guard let applicable = try await applicableDiff(of: file, in: source), applicable.hunks.count == file.hunks.count, zip(applicable.hunks, file.hunks).allSatisfy({ $0.header == $1.header && $0.lines == $1.lines }) else { throw LinePatchMismatch() }
         guard let patch = LinePatch.patch(of: applicable, selecting: selection, direction: direction) else { return }
-        let arguments: [String] = switch direction {
-        case .stage: ["apply", "--cached", "--whitespace=nowarn", "-"]
-        case .unstage: ["apply", "--cached", "--reverse", "--whitespace=nowarn", "-"]
-        case .discard: ["apply", "--reverse", "--whitespace=nowarn", "-"]
-        }
-        _ = try await runner.runWrite(arguments, stdin: patch)
+        _ = try await runner.runWrite(direction.applyArguments, stdin: patch)
     }
 
     /// The diff of the shown file as `git apply` needs it: no textconv, binary changes as data.
@@ -37,7 +32,8 @@ extension Worktree {
 }
 
 /// Which way a patch of selected lines goes: into the index, out of it, or out of the working tree.
-public enum LinePatchDirection: Sendable {
+/// Where a hunk or a selection of lines goes with `git apply`.
+public enum PatchDirection: Sendable {
     /// An unstaged or untracked diff, applied to the index.
     case stage
     /// A staged diff, applied to the index in reverse.
@@ -47,6 +43,14 @@ public enum LinePatchDirection: Sendable {
 
     /// The patch is applied backwards: its new side is what is there now.
     var isReverse: Bool { self != .stage }
+
+    var applyArguments: [String] {
+        switch self {
+        case .stage: ["apply", "--cached", "--whitespace=nowarn", "-"]
+        case .unstage: ["apply", "--cached", "--reverse", "--whitespace=nowarn", "-"]
+        case .discard: ["apply", "--reverse", "--whitespace=nowarn", "-"]
+        }
+    }
 }
 
 /// Builds a patch that carries only some changed lines of a diff, from git's own bytes so that line endings and encodings stay as they are.
@@ -61,7 +65,7 @@ enum LinePatch {
     }
 
     /// The patch for the selected lines, by hunk index and line index within the hunk, or nil when the selection holds no added or removed line.
-    static func patch(of file: FileDiff, selecting selection: [Int: IndexSet], direction: LinePatchDirection) -> Data? {
+    static func patch(of file: FileDiff, selecting selection: [Int: IndexSet], direction: PatchDirection) -> Data? {
         var body = Data()
         var isComplete = true
         for (index, hunk) in file.hunks.enumerated() {
@@ -76,7 +80,7 @@ enum LinePatch {
     }
 
     /// A new or deleted file whose changes go only in part is a modification of the file that exists: only staging part of an untracked file still creates it. Taking part of a rename out again leaves the rename in place.
-    private static func header(of file: FileDiff, isComplete: Bool, direction: LinePatchDirection) -> Data {
+    private static func header(of file: FileDiff, isComplete: Bool, direction: PatchDirection) -> Data {
         let rewrites = file.isDeleted || (file.isNew && direction != .stage) || (file.oldPath != nil && direction.isReverse)
         guard !isComplete, rewrites else { return file.rawHeader }
         let lines = file.rawHeader.split(separator: 0x0A, omittingEmptySubsequences: false)

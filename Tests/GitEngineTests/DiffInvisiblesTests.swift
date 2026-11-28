@@ -58,7 +58,7 @@ final class DiffInvisiblesTests: XCTestCase {
         try writeBytes(fixture, "win.txt", Data("one\r\nzwei\r\nthree\r\n".utf8))
         let diff = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "win.txt", in: .unstaged))
         XCTAssertEqual(diff.hunks.flatMap(\.lines).filter { $0.kind == .added }.map(\.text), ["zwei"])
-        try await fixture.worktree.stage(diff.hunks[0], of: diff)
+        try await fixture.worktree.apply(diff.hunks[0], of: diff, .stage)
         XCTAssertEqual(try fixture.objectName(":win.txt"), ObjectName(try fixture.git("hash-object", "win.txt")), "the index holds the working tree's bytes, CRs included")
     }
 

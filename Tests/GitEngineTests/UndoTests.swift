@@ -22,7 +22,7 @@ final class UndoTests: XCTestCase {
     func testUndoMixedResetRestoresBranchAndIndex() async throws {
         let worktree = fixture.worktree
         let point = await worktree.undoPoint(watching: [], headRestore: .mixed)
-        try await worktree.reset(to: first, mode: .mixed)
+        try await worktree.reset(to: first.revision, mode: .mixed)
         let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
@@ -35,7 +35,7 @@ final class UndoTests: XCTestCase {
     func testUndoSoftResetKeepsNothingStaged() async throws {
         let worktree = fixture.worktree
         let point = await worktree.undoPoint(watching: [], headRestore: .soft)
-        try await worktree.reset(to: first, mode: .soft)
+        try await worktree.reset(to: first.revision, mode: .soft)
         let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
@@ -76,7 +76,7 @@ final class UndoTests: XCTestCase {
     func testNoUndoOnceTheBranchMovedOn() async throws {
         let worktree = fixture.worktree
         let point = await worktree.undoPoint(watching: [])
-        try await worktree.reset(to: first, mode: .mixed)
+        try await worktree.reset(to: first.revision, mode: .mixed)
         let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
         try fixture.commit("three")

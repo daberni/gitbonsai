@@ -1,22 +1,17 @@
 import Foundation
 
+/// What `git reset` does to the index and the working tree besides moving the branch.
+public enum ResetMode: String, Sendable, CaseIterable {
+    case soft
+    case mixed
+    case keep
+    case hard
+}
+
 extension Worktree {
-    /// Creates local branch `branch` at `revision`, and switches to it with `checkout`. Fails when the branch exists.
-    public func createBranch(_ branch: Ref, at revision: Revision, checkout: Bool) async throws {
-        _ = try await runner.runWrite(checkout ? ["switch", "-c", branch.shortName, revision.rawValue] : ["branch", branch.shortName, revision.rawValue])
-    }
-
-    /// Moves the current branch to `commit`. `hard` discards uncommitted changes to tracked files.
-    public func reset(to commit: ObjectName, mode: ResetMode) async throws {
-        _ = try await runner.runWrite(["reset", "--\(mode.rawValue)", commit.rawValue])
-    }
-
-    /// Replays the current branch's own commits onto `commit`; commits that become empty are dropped. A conflict stops git mid-rebase and is thrown; the rebase stays in progress.
-    /// Local changes always come along (`--autostash`), as with `rebase(onto:from:branch:)`.
-    @discardableResult
-    public func rebase(onto commit: ObjectName) async throws -> OperationReport {
-        let result = try await runner.runWrite(["rebase", "--empty=drop", "--autostash", commit.rawValue])
-        return OperationReport(output: result.stderr + result.stdoutString)
+    /// Moves the current branch, or a detached HEAD, to `revision`. `hard` discards uncommitted changes to tracked files; `keep` carries those that do not touch the files that change and refuses otherwise, so no local change is lost.
+    public func reset(to revision: Revision, mode: ResetMode) async throws {
+        _ = try await runner.runWrite(["reset", "--\(mode.rawValue)", revision.rawValue])
     }
 
     /// How many of the commits that a reset to or a rebase onto `commit` rewrites or drops are already in the current branch's upstream.

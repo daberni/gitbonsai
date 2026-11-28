@@ -175,7 +175,7 @@ final class IntegrateTests: XCTestCase {
         let (linked, _) = try topicInWorktree(file: "local.txt", contents: "local\n")
         try linked.write("shared.txt", "edited\n")
 
-        try await Worktree(opening: linked.path).resetCurrentBranch(toRemote: .remoteBranch("topic", on: "origin"))
+        try await Worktree(opening: linked.path).reset(to: Ref.remoteBranch("topic", on: "origin").revision, mode: .keep)
 
         XCTAssertEqual(try linked.objectName("HEAD"), remoteTip)
         XCTAssertEqual(try String(contentsOfFile: linked.path + "/shared.txt", encoding: .utf8), "edited\n")

@@ -188,7 +188,7 @@ final class BranchActions {
     private func deleteRemote(_ branch: Ref, on remote: RemoteName) {
         Task {
             guard await runner.confirm(LocalizedStringResource("branch.deleteRemote.title", defaultValue: "Delete Remote Branch?", bundle: .module), names: RefString(marked: Ref.remoteBranch(branch.shortName, on: remote).pill.marked), button: LocalizedStringResource("branch.deleteRemote.confirm", defaultValue: "Delete on Remote", bundle: .module), destructive: true, style: .informational) else { return }
-            await runner.perform(failure: LocalizedStringResource("failure.branch.remoteNotDeleted", defaultValue: "Remote branch not deleted", bundle: .module), note: "git push --delete") { try await $0.repository.deleteRemoteBranch(branch, on: remote) }
+            await runner.perform(failure: LocalizedStringResource("failure.branch.remoteNotDeleted", defaultValue: "Remote branch not deleted", bundle: .module), note: "git push --delete") { try await $0.repository.push(.delete(branch, remote: remote)) }
         }
     }
 
