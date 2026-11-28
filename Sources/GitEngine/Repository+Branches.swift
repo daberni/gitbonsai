@@ -1,6 +1,5 @@
 import Foundation
 
-/// How far `git reset` takes the current branch back: only the branch, also the index, or also the working tree.
 extension Repository {
     /// Whether git accepts `branch` as a new local branch. `check-ref-format --branch` also expands shorthands such as `@{-1}`; only a name it returns unchanged counts.
     public func isValidBranchName(_ branch: Ref) async -> Bool {

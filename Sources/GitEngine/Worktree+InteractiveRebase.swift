@@ -252,7 +252,7 @@ extension Worktree {
     }
 
     /// True while HEAD, its branch and `ORIG_HEAD` are still where the rebase left them and no other operation is in progress.
-    public func canUndoRebase(_ undo: RebaseUndo) async -> Bool {
+    func canUndoRebase(_ undo: RebaseUndo) async -> Bool {
         guard let after = undo.after, await operationInProgress() == nil else { return false }
         let branch = await currentHead()?.branch
         guard branch == undo.branch else { return false }
@@ -262,7 +262,7 @@ extension Worktree {
     }
 
     /// Puts the branch back on `ORIG_HEAD`, the commit before the rebase, keeping uncommitted changes (`git reset --keep`), and moves stacked branches back that are still where the rebase put them.
-    public func undoRebase(_ undo: RebaseUndo) async throws {
+    func undoRebase(_ undo: RebaseUndo) async throws {
         guard await canUndoRebase(undo) else { throw GitError(arguments: ["reset", "--keep", "ORIG_HEAD"], exitCode: 1, stderr: "HEAD has moved since the rebase; there is nothing to undo.") }
         // Stacked branches go back first, only those still where the rebase put them; the record is removed once the branch is back too.
         var moves: [String] = []

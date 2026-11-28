@@ -256,9 +256,9 @@ final class InteractiveRebaseTests: XCTestCase {
         let finished = await repo.finishedInteractiveRebase()
         let undo = try XCTUnwrap(finished)
         XCTAssertEqual(undo.stacked.map(\.ref), ["refs/heads/stacked"])
-        let canUndo = await repo.canUndoRebase(undo)
+        let canUndo = await repo.canUndo(.rebase(undo))
         XCTAssertTrue(canUndo)
-        try await repo.undoRebase(undo)
+        try await repo.undo(.rebase(undo))
         XCTAssertEqual(try subjects(fixture, "\(base)..main"), ["a", "b", "c", "d"])
         XCTAssertEqual(try fixture.objectName("stacked"), commits[1].id, "the stacked branch goes back too")
         let afterUndo = await repo.lastRebaseUndo()
@@ -280,7 +280,7 @@ final class InteractiveRebaseTests: XCTestCase {
         let undo = try XCTUnwrap(finished)
         try fixture.git("branch", "-f", "stacked", base)
 
-        try await repo.undoRebase(undo)
+        try await repo.undo(.rebase(undo))
 
         XCTAssertEqual(try subjects(fixture, "\(base)..main"), ["a", "b", "c", "d"])
         XCTAssertEqual(try fixture.objectName("stacked"), base, "the branch the user moved stays")
@@ -302,12 +302,12 @@ final class InteractiveRebaseTests: XCTestCase {
         XCTAssertEqual(kept, undo, "the record stays for a later launch")
 
         try fixture.commit("later", file: "later.txt")
-        let canUndo = await repo.canUndoRebase(undo)
+        let canUndo = await repo.canUndo(.rebase(undo))
         XCTAssertFalse(canUndo)
         let stale = await repo.lastRebaseUndo()
         XCTAssertNil(stale)
         do {
-            try await repo.undoRebase(undo)
+            try await repo.undo(.rebase(undo))
             XCTFail("HEAD moved")
         } catch {}
         XCTAssertEqual(try subjects(fixture, "\(base)..main"), ["a", "b", "d", "later"])

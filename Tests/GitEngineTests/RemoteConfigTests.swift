@@ -88,12 +88,12 @@ final class RemoteConfigTests: XCTestCase {
         XCTAssertEqual(try remoteRefs(local), [])
         XCTAssertThrowsError(try local.git("config", "branch.main.remote"))
 
-        try await repo.repository.restoreRemote(removed)
+        try await repo.undo(.remote(removed))
 
         XCTAssertEqual(try local.git("config", "--local", "--get-regexp", "^(remote|branch)\\."), config)
         XCTAssertEqual(try remoteRefs(local), ["team/ü/HEAD", "team/ü/main"])
         XCTAssertEqual(try local.git("symbolic-ref", "refs/remotes/team/ü/HEAD"), "refs/remotes/team/ü/main")
-        let again = await repo.repository.canRestoreRemote(removed)
+        let again = await repo.canUndo(.remote(removed))
         XCTAssertFalse(again, "the remote exists again, so there is nothing left to undo")
     }
 }

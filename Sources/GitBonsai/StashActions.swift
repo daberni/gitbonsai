@@ -130,7 +130,7 @@ final class StashActions {
         let worktree = viewModel.worktree
         Task {
             do {
-                try await worktree.undoStash(created)
+                try await worktree.undo(.stash(created))
                 await viewModel.refresh(note: "git stash pop --index stash@{0}")
                 prompter.toast(RefString(LocalizedStringResource("stash.toast.undone", defaultValue: "Stash taken back: \(Pill.stash(created.stash.text))", bundle: .module)))
             } catch let error as StashUndoError {

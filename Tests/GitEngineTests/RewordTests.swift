@@ -39,7 +39,7 @@ final class RewordTests: XCTestCase {
         let undo = try XCTUnwrap(lastUndo, "the amend can be undone from the status line")
         XCTAssertEqual(undo.before, before)
         XCTAssertEqual(undo.after, after)
-        try await repo.undoRebase(undo)
+        try await repo.undo(.rebase(undo))
         XCTAssertEqual(try fixture.objectName("HEAD"), before)
         // `git reset --keep` keeps the files but not what was staged: the new file is untracked again.
         XCTAssertEqual(try status(fixture), " M c.txt\n?? staged.txt")

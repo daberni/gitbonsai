@@ -147,7 +147,7 @@ extension Repository {
         _ = try await runner.runWrite(["remote", "remove", "--", name.name])
     }
 
-    /// Removes remote `name` like `removeRemote` and returns what it removed, so that `restoreRemote` can bring it back.
+    /// Removes remote `name` like `removeRemote` and returns what it removed, so that `UndoStep.remote` can bring it back.
     public func removeRemoteKeepingConfig(_ name: Remote) async throws -> RemovedRemote {
         let removed = RemovedRemote(name: name, entries: await configEntries(matching: "^remote\\.\(NSRegularExpression.escapedPattern(for: name.name))\\."), upstreams: await branchesTracking(name), refs: await trackingRefs(of: name))
         try await removeRemote(name)
@@ -155,14 +155,14 @@ extension Repository {
     }
 
     /// True while no remote of that name has been added since it was removed.
-    public func canRestoreRemote(_ removed: RemovedRemote) async -> Bool {
+    func canRestoreRemote(_ removed: RemovedRemote) async -> Bool {
         let names = ((try? await remotes()) ?? [])
         return !names.contains(removed.name)
     }
 
     /// Writes the remote's configuration, the upstreams of the branches that tracked it and its remote-tracking branches back, then fetches it to bring them up to date.
     /// A failed fetch, for example offline, leaves the remote as it was at removal; it is not reported.
-    public func restoreRemote(_ removed: RemovedRemote) async throws {
+    func restoreRemote(_ removed: RemovedRemote) async throws {
         guard await canRestoreRemote(removed) else { throw GitError(arguments: ["remote"], exitCode: 1, stderr: "A remote named \(removed.name) exists again; there is nothing to undo.") }
         for entry in removed.entries + removed.upstreams {
             _ = try await runner.runWrite(["config", "--add", entry.key, entry.value])

@@ -21,12 +21,12 @@ final class UndoTests: XCTestCase {
 
     func testUndoMixedResetRestoresBranchAndIndex() async throws {
         let worktree = fixture.worktree
-        let point = await worktree.undoPoint(watching: [], headRestore: .mixed)
+        let point = await worktree.undoPoint(watching: [], reset: .mixed)
         try await worktree.reset(to: first.revision, mode: .mixed)
         let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await worktree.undo(done)
+        try await worktree.undo(.refs(done))
 
         XCTAssertEqual(sha("HEAD"), second)
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "")
@@ -34,12 +34,12 @@ final class UndoTests: XCTestCase {
 
     func testUndoSoftResetKeepsNothingStaged() async throws {
         let worktree = fixture.worktree
-        let point = await worktree.undoPoint(watching: [], headRestore: .soft)
+        let point = await worktree.undoPoint(watching: [], reset: .soft)
         try await worktree.reset(to: first.revision, mode: .soft)
         let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await worktree.undo(done)
+        try await worktree.undo(.refs(done))
 
         XCTAssertEqual(sha("HEAD"), second)
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "")
@@ -53,7 +53,7 @@ final class UndoTests: XCTestCase {
         let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await worktree.undo(done)
+        try await worktree.undo(.refs(done))
 
         XCTAssertEqual(sha("refs/heads/done"), first)
     }
@@ -67,7 +67,7 @@ final class UndoTests: XCTestCase {
         let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await worktree.undo(done)
+        try await worktree.undo(.refs(done))
 
         XCTAssertEqual(try fixture.git("symbolic-ref", "--short", "HEAD"), "main")
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "?? notes.txt")
@@ -81,7 +81,7 @@ final class UndoTests: XCTestCase {
         let done = try XCTUnwrap(finished)
         try fixture.commit("three")
 
-        let possible = await worktree.canUndo(done)
+        let possible = await worktree.canUndo(.refs(done))
         XCTAssertFalse(possible)
     }
 
@@ -103,7 +103,7 @@ extension UndoTests {
         let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await worktree.undo(done)
+        try await worktree.undo(.refs(done))
 
         XCTAssertEqual(try fixture.git("symbolic-ref", "--short", "HEAD"), "main")
         XCTAssertNil(sha("refs/heads/topic"))
@@ -128,7 +128,7 @@ extension UndoTests {
         try "".write(to: fixture.url.appendingPathComponent(".git/refs/heads/other.lock"), atomically: true, encoding: .utf8)
 
         do {
-            try await fixture.worktree.undo(done)
+            try await fixture.worktree.undo(.refs(done))
             XCTFail("the locked ref cannot move")
         } catch is GitError {}
 
@@ -142,7 +142,7 @@ extension UndoTests {
         try "".write(to: fixture.url.appendingPathComponent(".git/refs/heads/topic.lock"), atomically: true, encoding: .utf8)
 
         do {
-            try await fixture.worktree.undo(done)
+            try await fixture.worktree.undo(.refs(done))
             XCTFail("the locked branch cannot be deleted")
         } catch is GitError {}
 
@@ -161,7 +161,7 @@ extension UndoTests {
         let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
-        try await worktree.undo(done)
+        try await worktree.undo(.refs(done))
 
         XCTAssertEqual(sha("refs/tags/v1"), tagObject)
         XCTAssertEqual(try fixture.git("cat-file", "-t", "v1"), "tag")

@@ -128,7 +128,7 @@ final class StashTests: XCTestCase {
         XCTAssertTrue(remaining.hasPrefix("1 .M ") && remaining.hasSuffix(" file.txt\0"), remaining)
         XCTAssertEqual(try fixture.git("stash", "show", "--name-only", "stash@{0}"), "staged.txt")
 
-        try await repo.undoStash(try XCTUnwrap(created))
+        try await repo.undo(.stash(try XCTUnwrap(created)))
         XCTAssertEqual(try fixture.git("status", "--porcelain"), " M file.txt\nA  staged.txt", "undo puts the staged change back into the index")
         XCTAssertEqual(try fixture.git("stash", "list"), "")
     }
@@ -145,7 +145,9 @@ final class StashTests: XCTestCase {
 
         let stashed = try await repo.stash(message: "undo me", scope: .includingUntracked)
         let created = try XCTUnwrap(stashed)
-        try await repo.undoStash(created)
+        let possible = await repo.canUndo(.stash(created))
+        XCTAssertTrue(possible)
+        try await repo.undo(.stash(created))
         XCTAssertEqual(try fixture.git("status", "--porcelain"), " M file.txt\nA  staged.txt\n?? new.txt")
         XCTAssertEqual(try fixture.git("stash", "list"), "")
     }
@@ -172,7 +174,7 @@ final class StashTests: XCTestCase {
         try fixture.write("file.txt", "again\n")
         let second = try await repo.stash(message: "second", scope: .includingUntracked)
         created = try XCTUnwrap(second)
-        try await repo.undoStash(created)
+        try await repo.undo(.stash(created))
         XCTAssertEqual(try read(fixture, "file.txt"), "again\n")
         XCTAssertEqual(try fixture.git("stash", "list").split(separator: "\n").count, 1, "only the refused first stash is left")
     }
@@ -258,8 +260,10 @@ final class StashTests: XCTestCase {
     }
 
     private func assertUndo(_ created: NewStash, in repo: Worktree, fails expected: StashUndoError, line: UInt = #line) async {
+        let possible = await repo.canUndo(.stash(created))
+        XCTAssertFalse(possible, line: line)
         do {
-            try await repo.undoStash(created)
+            try await repo.undo(.stash(created))
             XCTFail("undo should be refused", line: line)
         } catch {
             XCTAssertEqual(error as? StashUndoError, expected, line: line)

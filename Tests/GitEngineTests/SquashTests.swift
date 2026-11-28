@@ -35,7 +35,7 @@ final class SquashTests: XCTestCase {
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%an", "main"), "Other", "d is replayed with its own author")
 
         let undo = await repo.finishedInteractiveRebase()
-        try await repo.undoRebase(try XCTUnwrap(undo))
+        try await repo.undo(.rebase(try XCTUnwrap(undo)))
         XCTAssertEqual(try subjects(fixture, "\(ids["base"]!)..main"), ["a", "b", "c", "d"])
     }
 

@@ -70,7 +70,7 @@ final class RemoteActions {
         let note = "git remote remove \(remote)"
         runner.run(failure: LocalizedStringResource("failure.remote.notRemoved", defaultValue: "Remote not removed", bundle: .module), note: note) { worktree in
             let removed = try await worktree.repository.removeRemoteKeepingConfig(remote)
-            await MainActor.run { viewModel.undoOffer = UndoOffer(remote: removed, operation: note) }
+            await MainActor.run { viewModel.undoOffer = UndoOffer(step: .remote(removed), operation: note) }
         }
     }
 }

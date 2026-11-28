@@ -62,14 +62,20 @@ extension Worktree {
 
     /// Takes back a stash just made: pops it with its index, but only while it is still the newest stash, HEAD is still the commit it was made on and the working tree is as the stash left it.
     /// Anything else could mix the stash into newer work, so it throws `StashUndoError` and leaves everything as it is.
-    public func undoStash(_ created: NewStash) async throws {
+    func undoStash(_ created: NewStash) async throws {
+        if let refusal = try await stashUndoRefusal(created) { throw refusal }
+        _ = try await runner.runWrite(["stash", "pop", "--index", "stash@{0}"])
+    }
+
+    /// Why the stash just made cannot be taken back, or nil when it can.
+    func stashUndoRefusal(_ created: NewStash) async throws -> StashUndoError? {
         let stash = created.stash
-        guard try await repository.stashEntries().first?.commitID == stash.commitID else { throw StashUndoError.notNewest }
+        guard try await repository.stashEntries().first?.commitID == stash.commitID else { return .notNewest }
         let base = try await commit(of: "\(stash.commitID)^1")
         let head = try await commit(of: "HEAD")
-        guard base == head else { throw StashUndoError.headMoved }
-        guard try await workingTreeState() == created.remaining else { throw StashUndoError.workingTreeChanged }
-        _ = try await runner.runWrite(["stash", "pop", "--index", "stash@{0}"])
+        guard base == head else { return .headMoved }
+        guard try await workingTreeState() == created.remaining else { return .workingTreeChanged }
+        return nil
     }
 
     /// Runs `body` with the working tree's changes, untracked files included, set aside in a stash, and puts them back afterwards. Returns whether putting them back conflicted; the stash then stays.
