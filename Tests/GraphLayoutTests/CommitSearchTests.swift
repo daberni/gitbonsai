@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
-@testable import GitEngine
+import GitEngine
+@testable import GraphLayout
 
 final class CommitSearchTests: XCTestCase {
     private func commit(_ id: String, subject: String, body: String = "", author: String = "Ada Lovelace", email: String = "ada@example.com") -> Commit {

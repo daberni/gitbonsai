@@ -48,16 +48,16 @@ final class CommitActionsTests: XCTestCase {
         let repo = fixture.worktree
 
         try fixture.write("file.txt", "dirty\n")
-        try await repo.resetCurrentBranch(to: base, mode: .soft)
+        try await repo.reset(to: base, mode: .soft)
         XCTAssertEqual(try fixture.objectName("HEAD"), base)
         XCTAssertEqual(try fixture.git("diff", "--cached", "--name-only"), "file.txt", "soft keeps the reset commit's change staged")
         XCTAssertEqual(try read(fixture, "file.txt"), "dirty\n")
 
-        try await repo.resetCurrentBranch(to: base, mode: .mixed)
+        try await repo.reset(to: base, mode: .mixed)
         XCTAssertEqual(try fixture.git("diff", "--cached", "--name-only"), "", "mixed empties the index")
         XCTAssertEqual(try read(fixture, "file.txt"), "dirty\n", "mixed keeps the working tree")
 
-        try await repo.resetCurrentBranch(to: base, mode: .hard)
+        try await repo.reset(to: base, mode: .hard)
         XCTAssertEqual(try read(fixture, "file.txt"), "base\n", "hard discards the uncommitted edit")
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "")
     }
@@ -73,7 +73,7 @@ final class CommitActionsTests: XCTestCase {
         try fixture.git("switch", "-q", "feature")
         let repo = fixture.worktree
 
-        try await repo.rebaseCurrentBranch(onto: clean)
+        try await repo.rebase(onto: clean)
         XCTAssertEqual(try fixture.objectName("HEAD~1"), clean)
 
         try fixture.git("switch", "-q", "main")
@@ -81,7 +81,7 @@ final class CommitActionsTests: XCTestCase {
         try fixture.git("switch", "-q", "feature")
         try fixture.commit("feature clash", file: "shared.txt", contents: "feature\n")
         do {
-            try await repo.rebaseCurrentBranch(onto: clash)
+            try await repo.rebase(onto: clash)
             XCTFail("conflicting edits must stop the rebase")
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict, error.stderr)

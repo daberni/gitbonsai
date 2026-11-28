@@ -1,5 +1,6 @@
 import AppKit
 import GitEngine
+import GraphLayout
 
 /// Turns one row of the view model into what a history row draws.
 @MainActor

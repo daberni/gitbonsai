@@ -21,21 +21,4 @@ final class CommitRelativesTests: XCTestCase {
         XCTAssertEqual(children.map(\.isFirstParent), [false, true, true])
         XCTAssertEqual(CommitRelatives.children(of: "m", in: history), [])
     }
-
-    func testRules() {
-        XCTAssertEqual(CommandRules.goToParent(parentCount: nil), .noCommitSelected)
-        XCTAssertEqual(CommandRules.goToParent(parentCount: 0), .rootCommit)
-        XCTAssertNil(CommandRules.goToParent(parentCount: 1))
-        XCTAssertNil(CommandRules.goToParent(parentCount: 3))
-        XCTAssertEqual(CommandRules.goToChild(childCount: nil), .noCommitSelected)
-        XCTAssertEqual(CommandRules.goToChild(childCount: 0), .noChildren)
-        XCTAssertNil(CommandRules.goToChild(childCount: 2))
-    }
-
-    func testCompareWithWorkingDirectoryNeedsACommitAndChanges() {
-        let dirty = RepositoryCommandState(branch: .localBranch("main"), headSHA: "abc", unstagedCount: 1)
-        XCTAssertEqual(CommandRules.compareWithWorkingDirectory(dirty, selectedCommit: nil), .noCommitSelected)
-        XCTAssertEqual(CommandRules.compareWithWorkingDirectory(RepositoryCommandState(branch: .localBranch("main"), headSHA: "abc"), selectedCommit: "abc"), .noChanges)
-        XCTAssertNil(CommandRules.compareWithWorkingDirectory(dirty, selectedCommit: "abc"))
-    }
 }

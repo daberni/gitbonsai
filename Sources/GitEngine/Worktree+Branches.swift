@@ -7,14 +7,14 @@ extension Worktree {
     }
 
     /// Moves the current branch to `commit`. `hard` discards uncommitted changes to tracked files.
-    public func resetCurrentBranch(to commit: ObjectName, mode: ResetMode) async throws {
+    public func reset(to commit: ObjectName, mode: ResetMode) async throws {
         _ = try await runner.runWrite(["reset", "--\(mode.rawValue)", commit.rawValue])
     }
 
     /// Replays the current branch's own commits onto `commit`; commits that become empty are dropped. A conflict stops git mid-rebase and is thrown; the rebase stays in progress.
     /// Local changes always come along (`--autostash`), as with `rebase(onto:from:branch:)`.
     @discardableResult
-    public func rebaseCurrentBranch(onto commit: ObjectName) async throws -> OperationReport {
+    public func rebase(onto commit: ObjectName) async throws -> OperationReport {
         let result = try await runner.runWrite(["rebase", "--empty=drop", "--autostash", commit.rawValue])
         return OperationReport(output: result.stderr + result.stdoutString)
     }

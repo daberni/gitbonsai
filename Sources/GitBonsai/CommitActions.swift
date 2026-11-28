@@ -133,7 +133,7 @@ final class CommitActions {
                 alert.buttons.first?.hasDestructiveAction = true
                 guard await prompter.confirm(alert) else { return }
             }
-            run(failure: LocalizedStringResource("failure.reset.failed", defaultValue: "Reset failed", bundle: .module), note: Self.note("git reset --\(mode.rawValue)", hint), undo: .reset(mode)) { try await $0.resetCurrentBranch(to: commit.id, mode: mode) }
+            run(failure: LocalizedStringResource("failure.reset.failed", defaultValue: "Reset failed", bundle: .module), note: Self.note("git reset --\(mode.rawValue)", hint), undo: .reset(mode)) { try await $0.reset(to: commit.id, mode: mode) }
         }
     }
 

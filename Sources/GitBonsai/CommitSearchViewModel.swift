@@ -1,5 +1,6 @@
 import Foundation
 import GitEngine
+import GraphLayout
 
 /// The commit search of one history: the query, which loaded commits match it, and stepping from match to match.
 ///

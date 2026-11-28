@@ -1,8 +1,10 @@
 import Foundation
+import GitEngine
+import GraphLayout
 
 /// The refs "Go to Ref…" offers and how it orders them for a query. Pure, so the ranking and the checkout rules are testable without the command bar.
-public enum RefJump {
-    public enum Kind: Sendable, Hashable {
+enum RefJump {
+    enum Kind: Sendable, Hashable {
         case localBranch(isHead: Bool)
         case remoteBranch(remote: RemoteName)
         case tag
@@ -32,17 +34,17 @@ public enum RefJump {
         }
     }
 
-    public struct Target: Sendable, Hashable, Identifiable {
-        public let kind: Kind
+    struct Target: Sendable, Hashable, Identifiable {
+        let kind: Kind
         /// What the row shows and the query is matched against: branch or tag name, worktree folder, `stash@{n}`.
-        public let name: String
+        let name: String
         /// The commit the ref points at; nil for a worktree without a commit.
-        public let commit: ObjectName?
+        let commit: ObjectName?
         /// Also searched, never highlighted: the worktree's branch, the stash's message.
-        public let detail: String?
+        let detail: String?
 
         /// The branch or tag it stands for; nil for a worktree or a stash.
-        public var ref: Ref? {
+        var ref: Ref? {
             switch kind {
             case .localBranch: .localBranch(name)
             case .remoteBranch: .remoteBranch(name)
@@ -51,7 +53,7 @@ public enum RefJump {
             }
         }
 
-        public var id: String {
+        var id: String {
             switch kind {
             case .localBranch: "refs/heads/" + name
             case .remoteBranch: "refs/remotes/" + name
@@ -61,7 +63,7 @@ public enum RefJump {
             }
         }
 
-        public init(kind: Kind, name: String, commit: ObjectName?, detail: String? = nil) {
+        init(kind: Kind, name: String, commit: ObjectName?, detail: String? = nil) {
             self.kind = kind
             self.name = name
             self.commit = commit
@@ -69,14 +71,14 @@ public enum RefJump {
         }
     }
 
-    public struct Match: Sendable, Equatable {
-        public let target: Target
+    struct Match: Sendable, Equatable {
+        let target: Target
         /// What to highlight in the name; empty when only the detail matched.
-        public let nameRanges: [NSRange]
+        let nameRanges: [NSRange]
     }
 
     /// Branches, worktrees, remote-tracking branches without their `HEAD` alias, tags and stash entries; the checked-out branch first among the branches.
-    public static func targets(refs: RefListing, checkedOut: Ref?, worktrees: [(worktree: Worktree, isCurrent: Bool)], stashes: [StashEntry]) -> [Target] {
+    static func targets(refs: RefListing, checkedOut: Ref?, worktrees: [(worktree: Worktree, isCurrent: Bool)], stashes: [StashEntry]) -> [Target] {
         var result: [Target] = refs.branches.map { Target(kind: .localBranch(isHead: $0.ref == checkedOut), name: $0.name, commit: $0.commit) }
         for remote in refs.remoteTrackingBranches where !remote.name.hasSuffix("/HEAD") {
             result.append(Target(kind: .remoteBranch(remote: remote.remote), name: remote.name, commit: remote.commit))
@@ -103,7 +105,7 @@ public enum RefJump {
     private static let detailDiscount = FuzzyMatch.prefixBonus + 2
 
     /// Every word of the query has to match the name or the detail. Better matches first; equal ones keep the kinds' order and then the order of `targets`.
-    public static func rank(_ targets: [Target], query: String) -> [Match] {
+    static func rank(_ targets: [Target], query: String) -> [Match] {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
         let whole = fold(query.trimmingCharacters(in: .whitespaces))
         var scored: [(index: Int, match: Match, score: Int)] = []
@@ -123,13 +125,13 @@ public enum RefJump {
     }
 
     /// Matches that point at the same commit, shown as one row: the best-matching ref first, then local branches, remote branches, tags and worktrees.
-    public struct Group: Sendable, Equatable {
-        public let matches: [Match]
+    struct Group: Sendable, Equatable {
+        let matches: [Match]
 
-        public var best: Match { matches[0] }
+        var best: Match { matches[0] }
 
         /// What ⌥⏎ checks out: the best match, unless it is a tag and the group has a branch to check out instead, so the checkout does not detach HEAD needlessly.
-        public var checkoutTarget: Target {
+        var checkoutTarget: Target {
             guard best.target.kind == .tag else { return best.target }
             let local = matches.first { if case .localBranch = $0.target.kind { true } else { false } }
             let remote = matches.first { if case .remoteBranch = $0.target.kind { true } else { false } }
@@ -138,7 +140,7 @@ public enum RefJump {
     }
 
     /// Groups ranked matches by commit, keeping the ranking: a group stands where its best match stood. Stashes and worktrees without a commit stay alone.
-    public static func group(_ matches: [Match]) -> [Group] {
+    static func group(_ matches: [Match]) -> [Group] {
         var order: [String] = []
         var members: [String: [Match]] = [:]
         for match in matches {
@@ -182,7 +184,7 @@ public enum RefJump {
 
 extension CommandRules {
     /// ⌥⏎ in "Go to Ref…": checks out a branch or tag, or switches to a worktree. Stashes cannot be checked out, and the checked-out branch and the shown worktree are already there.
-    public static func checkout(_ target: RefJump.Target, _ state: RepositoryCommandState) -> CommandBlocker? {
+    static func checkout(_ target: RefJump.Target, _ state: RepositoryCommandState) -> CommandBlocker? {
         switch target.kind {
         case .stash: return .notCheckoutable
         case .localBranch(isHead: true), .worktree(_, isCurrent: true): return .checkedOut
@@ -192,7 +194,7 @@ extension CommandRules {
     }
 
     /// "Go to Ref…" lists the refs of a repository with at least one commit.
-    public static func goToRef(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func goToRef(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.headSHA == nil ? .noCommits : nil
     }
 }

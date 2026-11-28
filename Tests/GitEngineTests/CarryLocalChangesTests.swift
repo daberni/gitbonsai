@@ -88,7 +88,7 @@ final class CarryLocalChangesTests: XCTestCase {
         try repo.write("file.txt", "local edit\n")
         try repo.write("untracked.txt", "new\n")
 
-        let report = try await repo.worktree.rebaseCurrentBranch(onto: "dev")
+        let report = try await repo.worktree.rebase(onto: "dev")
 
         XCTAssertFalse(report.localChangesConflicted)
         XCTAssertEqual(try repo.objectName("HEAD~1"), dev)

@@ -104,17 +104,4 @@ final class SquashTests: XCTestCase {
             XCTAssertEqual(error as? RebasePlanError, expected, message, line: line)
         }
     }
-
-    func testCommandRule() {
-        let state = RepositoryCommandState(branch: .localBranch("main"), headSHA: "d")
-        let line: [(id: ObjectName, parentCount: Int)] = [("d", 1), ("m", 2), ("c", 1), ("b", 1), ("a", 0)]
-        XCTAssertNil(CommandRules.squash(state, selected: ["c", "b"], line: Array(line.dropFirst(2))))
-        XCTAssertEqual(CommandRules.squash(state, selected: ["c", "b"], line: line), .mergeAbove)
-        XCTAssertEqual(CommandRules.squash(state, selected: ["d", "m"], line: line), .containsMerge)
-        XCTAssertEqual(CommandRules.squash(state, selected: ["d", "c"], line: line), .notConsecutive)
-        XCTAssertEqual(CommandRules.squash(state, selected: ["d", "x"], line: line), .notOnCurrentBranch)
-        XCTAssertEqual(CommandRules.squash(state, selected: ["d"], line: line), .tooFewCommits)
-        XCTAssertEqual(CommandRules.squash(state, selected: ["b", "a"], line: Array(line.dropFirst(2))), .rootCommit)
-        XCTAssertEqual(CommandRules.squash(RepositoryCommandState(headSHA: "d"), selected: ["c", "b"], line: line), .detachedHead)
-    }
 }

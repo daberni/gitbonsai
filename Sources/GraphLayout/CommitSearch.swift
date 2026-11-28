@@ -1,4 +1,5 @@
 import Foundation
+import GitEngine
 
 /// A case-insensitive text query over loaded commits: subject, body, author name and email, co-authors, ref names on the commit, and a SHA prefix.
 ///
@@ -87,7 +88,7 @@ public struct CommitSearch: Sendable, Equatable {
 
 extension String {
     /// Every non-overlapping case-insensitive occurrence of `text`, as ranges for highlighting.
-    func caseInsensitiveOccurrences(of text: String) -> [NSRange] {
+    public func caseInsensitiveOccurrences(of text: String) -> [NSRange] {
         let haystack = self as NSString
         var result: [NSRange] = []
         var searchRange = NSRange(location: 0, length: haystack.length)

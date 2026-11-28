@@ -1,22 +1,23 @@
 import Foundation
+import GitEngine
 
 /// What a repository tab knows when the command bar opens: enough to say for each command whether it can run, without asking git.
-public struct RepositoryCommandState: Sendable, Equatable {
+struct RepositoryCommandState: Sendable, Equatable {
     /// Nil when HEAD is detached.
-    public var branch: Ref?
-    public var headSHA: ObjectName?
-    public var upstream: String?
-    public var remotes: [RemoteName]
-    public var stagedCount: Int
+    var branch: Ref?
+    var headSHA: ObjectName?
+    var upstream: String?
+    var remotes: [RemoteName]
+    var stagedCount: Int
     /// Tracked files with changes in the working tree, untracked files included.
-    public var unstagedCount: Int
+    var unstagedCount: Int
     /// Changes `git restore` can take back: tracked files only.
-    public var trackedChangeCount: Int
-    public var conflictCount: Int
-    public var stashCount: Int
-    public var operation: OperationProgress.Kind?
+    var trackedChangeCount: Int
+    var conflictCount: Int
+    var stashCount: Int
+    var operation: OperationProgress.Kind?
 
-    public init(branch: Ref? = nil, headSHA: ObjectName? = nil, upstream: String? = nil, remotes: [RemoteName] = [], stagedCount: Int = 0, unstagedCount: Int = 0, trackedChangeCount: Int = 0, conflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil) {
+    init(branch: Ref? = nil, headSHA: ObjectName? = nil, upstream: String? = nil, remotes: [RemoteName] = [], stagedCount: Int = 0, unstagedCount: Int = 0, trackedChangeCount: Int = 0, conflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil) {
         self.branch = branch
         self.headSHA = headSHA
         self.upstream = upstream
@@ -29,7 +30,7 @@ public struct RepositoryCommandState: Sendable, Equatable {
         self.operation = operation
     }
 
-    public init(status: RepositoryStatus?, remotes: [RemoteName], stashCount: Int, operation: OperationProgress.Kind?) {
+    init(status: RepositoryStatus?, remotes: [RemoteName], stashCount: Int, operation: OperationProgress.Kind?) {
         let entries = status?.entries.filter { !$0.isIgnored } ?? []
         self.init(
             branch: status?.branch.branch,
@@ -45,11 +46,11 @@ public struct RepositoryCommandState: Sendable, Equatable {
         )
     }
 
-    public var hasChanges: Bool { stagedCount + unstagedCount + conflictCount > 0 }
+    var hasChanges: Bool { stagedCount + unstagedCount + conflictCount > 0 }
 }
 
 /// Why a command cannot run right now. The command bar shows it greyed out with this reason instead of hiding it.
-public enum CommandBlocker: Sendable, Equatable {
+enum CommandBlocker: Sendable, Equatable {
     case detachedHead
     case noCommits
     case noRemote
@@ -96,12 +97,12 @@ public enum CommandBlocker: Sendable, Equatable {
 }
 
 /// The enabled rules of the repository commands, one function per command family. Nil means the command can run.
-public enum CommandRules {
-    public static func fetch(_ state: RepositoryCommandState) -> CommandBlocker? {
+enum CommandRules {
+    static func fetch(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.remotes.isEmpty ? .noRemote : nil
     }
 
-    public static func pull(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func pull(_ state: RepositoryCommandState) -> CommandBlocker? {
         if state.branch == nil { return .detachedHead }
         if state.remotes.isEmpty { return .noRemote }
         if state.upstream == nil { return .noUpstream }
@@ -110,93 +111,93 @@ public enum CommandRules {
     }
 
     /// A branch without upstream can still be pushed: the first push sets it.
-    public static func push(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func push(_ state: RepositoryCommandState) -> CommandBlocker? {
         if state.branch == nil { return .detachedHead }
         if state.headSHA == nil { return .noCommits }
         if state.remotes.isEmpty { return .noRemote }
         return nil
     }
 
-    public static func pushTags(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func pushTags(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.remotes.isEmpty ? .noRemote : nil
     }
 
-    public static func commit(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func commit(_ state: RepositoryCommandState) -> CommandBlocker? {
         if state.conflictCount > 0 { return .conflicts }
         return state.stagedCount == 0 ? .nothingStaged : nil
     }
 
     /// Stages everything first, so any change will do; unresolved conflicts still block, as staging would mark them resolved.
-    public static func commitAll(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func commitAll(_ state: RepositoryCommandState) -> CommandBlocker? {
         if state.conflictCount > 0 { return .conflicts }
         return state.hasChanges ? nil : .noChanges
     }
 
-    public static func amend(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func amend(_ state: RepositoryCommandState) -> CommandBlocker? {
         if state.headSHA == nil { return .noCommits }
         return state.conflictCount > 0 ? .conflicts : nil
     }
 
-    public static func stageAll(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func stageAll(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.unstagedCount == 0 ? .nothingToStage : nil
     }
 
-    public static func unstageAll(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func unstageAll(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.stagedCount == 0 ? .nothingToUnstage : nil
     }
 
     /// Untracked files are left alone; discarding them would delete work git never saw.
-    public static func discardAll(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func discardAll(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.trackedChangeCount == 0 ? .noTrackedChanges : nil
     }
 
-    public static func stash(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func stash(_ state: RepositoryCommandState) -> CommandBlocker? {
         if state.headSHA == nil { return .noCommits }
         if state.conflictCount > 0 { return .conflicts }
         return state.hasChanges ? nil : .noChanges
     }
 
-    public static func pop(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func pop(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.stashCount == 0 ? .noStash : nil
     }
 
-    public static func reopenTab(reopenableCount: Int) -> CommandBlocker? {
+    static func reopenTab(reopenableCount: Int) -> CommandBlocker? {
         reopenableCount == 0 ? .noClosedTab : nil
     }
 
-    public static func switchTab(tabCount: Int) -> CommandBlocker? {
+    static func switchTab(tabCount: Int) -> CommandBlocker? {
         tabCount > 1 ? nil : .onlyOneTab
     }
 
     /// The tab after (or before) the active one, wrapping around at either end; nil when there is no other tab.
-    public static func adjacentTab(from active: Int, count: Int, forward: Bool) -> Int? {
+    static func adjacentTab(from active: Int, count: Int, forward: Bool) -> Int? {
         guard switchTab(tabCount: count) == nil else { return nil }
         let step = forward ? 1 : count - 1
         return (active + step) % count
     }
 
     /// The tab index ⌘1…⌘9 select: 1 to 8 by place, 9 the last tab as in browsers; nil when no tab is at that place.
-    public static func numberedTab(_ number: Int, count: Int) -> Int? {
+    static func numberedTab(_ number: Int, count: Int) -> Int? {
         guard count > 0 else { return nil }
         if number == 9 { return count - 1 }
         return number <= count ? number - 1 : nil
     }
 
-    public static func newBranch(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func newBranch(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.headSHA == nil ? .noCommits : nil
     }
 
     /// Menu entries that move HEAD or rewrite history (checkout, pull, merge, rebase, cherry-pick, reset, revert, rewording, moving or dropping commits, squash, applying a stash) wait while git is in the middle of an operation; copying, opening, creating refs, fetching and pushing stay possible.
-    public static func movingHead(operation: OperationProgress.Kind?) -> CommandBlocker? {
+    static func movingHead(operation: OperationProgress.Kind?) -> CommandBlocker? {
         operation.map { .operationInProgress($0) }
     }
 
-    public static func checkout(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func checkout(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.operation.map { .operationInProgress($0) }
     }
 
     /// Fast-forwarding the current branch to some ref, before a target is chosen.
-    public static func fastForward(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func fastForward(_ state: RepositoryCommandState) -> CommandBlocker? {
         if state.branch == nil { return .detachedHead }
         if let operation = state.operation { return .operationInProgress(operation) }
         return state.headSHA == nil ? .noCommits : nil
@@ -204,63 +205,63 @@ public enum CommandRules {
 
     /// Fast-forwarding a branch at `branchHead` to `target` is offered only when the branch is a strict ancestor of the target.
     /// `reachableFromTarget` holds the commits the target's history reaches; a branch outside it has commits of its own, or the history is not loaded that far.
-    public static func fastForward(branchHead: ObjectName, target: ObjectName, reachableFromTarget: Set<ObjectName>) -> CommandBlocker? {
+    static func fastForward(branchHead: ObjectName, target: ObjectName, reachableFromTarget: Set<ObjectName>) -> CommandBlocker? {
         if branchHead == target { return .upToDate }
         return reachableFromTarget.contains(branchHead) ? nil : .notFastForward
     }
 
     /// Fast-forwarding another local branch to HEAD is offered only for a branch that is not HEAD's and is a strict ancestor of HEAD.
-    public static func fastForwardToHead(branch: Ref, currentBranch: Ref?, branchHead: ObjectName, head: ObjectName?, reachableFromHead: Set<ObjectName>) -> CommandBlocker? {
+    static func fastForwardToHead(branch: Ref, currentBranch: Ref?, branchHead: ObjectName, head: ObjectName?, reachableFromHead: Set<ObjectName>) -> CommandBlocker? {
         guard let currentBranch else { return .detachedHead }
         guard let head else { return .noCommits }
         if branch == currentBranch { return .upToDate }
         return fastForward(branchHead: branchHead, target: head, reachableFromTarget: reachableFromHead)
     }
 
-    public static func rebaseInteractive(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func rebaseInteractive(_ state: RepositoryCommandState) -> CommandBlocker? {
         if state.branch == nil { return .detachedHead }
         if let operation = state.operation { return .operationInProgress(operation) }
         return state.headSHA == nil ? .noCommits : nil
     }
 
     /// Continuing needs every conflict resolved; aborting is always possible while something runs.
-    public static func continueOperation(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func continueOperation(_ state: RepositoryCommandState) -> CommandBlocker? {
         if state.operation == nil { return .noOperation }
         return state.conflictCount > 0 ? .conflicts : nil
     }
 
-    public static func abortOperation(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func abortOperation(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.operation == nil ? .noOperation : nil
     }
 
-    public static func copyBranchName(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func copyBranchName(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.branch == nil ? .detachedHead : nil
     }
 
     /// `parentCount` is nil when no single commit is selected.
-    public static func goToParent(parentCount: Int?) -> CommandBlocker? {
+    static func goToParent(parentCount: Int?) -> CommandBlocker? {
         guard let parentCount else { return .noCommitSelected }
         return parentCount == 0 ? .rootCommit : nil
     }
 
     /// `childCount` counts the loaded commits that have the selected one as parent; nil when no single commit is selected.
-    public static func goToChild(childCount: Int?) -> CommandBlocker? {
+    static func goToChild(childCount: Int?) -> CommandBlocker? {
         guard let childCount else { return .noCommitSelected }
         return childCount == 0 ? .noChildren : nil
     }
 
     /// Comparing the selected commit with the working directory, whose history row exists only while there are changes. `selectedCommit` is nil when no single commit is selected.
-    public static func compareWithWorkingDirectory(_ state: RepositoryCommandState, selectedCommit: ObjectName?) -> CommandBlocker? {
+    static func compareWithWorkingDirectory(_ state: RepositoryCommandState, selectedCommit: ObjectName?) -> CommandBlocker? {
         guard selectedCommit != nil else { return .noCommitSelected }
         return state.hasChanges ? nil : .noChanges
     }
 
-    public static func copyHead(_ state: RepositoryCommandState) -> CommandBlocker? {
+    static func copyHead(_ state: RepositoryCommandState) -> CommandBlocker? {
         state.headSHA == nil ? .noCommits : nil
     }
 
     /// Squashing the selected commits. `line` is HEAD's first-parent line as far as it is loaded, newest first, with each commit's parent count.
-    public static func squash(_ state: RepositoryCommandState, selected: Set<ObjectName>, line: [(id: ObjectName, parentCount: Int)]) -> CommandBlocker? {
+    static func squash(_ state: RepositoryCommandState, selected: Set<ObjectName>, line: [(id: ObjectName, parentCount: Int)]) -> CommandBlocker? {
         if state.branch == nil { return .detachedHead }
         if let operation = state.operation { return .operationInProgress(operation) }
         guard selected.count >= 2 else { return .tooFewCommits }

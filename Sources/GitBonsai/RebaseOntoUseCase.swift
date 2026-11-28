@@ -121,7 +121,7 @@ final class RebaseOntoUseCase {
         let upstream = viewModel.status?.branch.upstream
         guard case .detected(let base) = detection else {
             let hint = CommitActions.publishedHint(await worktree.publishedCommitCount(rewrittenBy: target), upstream: upstream)
-            return runPlainRebase(CommitActions.note("git rebase", hint)) { worktree in try await Signposts.measure("rebase", branch.shortName) { try await worktree.rebaseCurrentBranch(onto: target) } }
+            return runPlainRebase(CommitActions.note("git rebase", hint)) { worktree in try await Signposts.measure("rebase", branch.shortName) { try await worktree.rebase(onto: target) } }
         }
         let toast = Self.leftOutToast(branch: branch, base: base, target: targetRef)
         do {

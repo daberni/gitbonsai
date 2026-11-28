@@ -423,14 +423,14 @@ final class ConflictTests: XCTestCase {
     func testOnlyTheMergedFilesCopiesWithItsGroupCountAsTemporary() {
         let group = getpgrp()
         let pid = getpid()
-        XCTAssertTrue(MergeToolRuns.isTemporaryFile("dir/f_LOCAL_\(pid).txt", of: "dir/f.txt", group: group))
-        XCTAssertFalse(MergeToolRuns.isTemporaryFile(".env_BASE_\(pid)", of: ".env", group: group), "git takes all of .env as the extension")
-        XCTAssertTrue(MergeToolRuns.isTemporaryFile("_BASE_\(pid).env", of: ".env", group: group))
-        XCTAssertTrue(MergeToolRuns.isTemporaryFile("a.tar_REMOTE_\(pid).gz", of: "a.tar.gz", group: group))
-        XCTAssertFalse(MergeToolRuns.isTemporaryFile("dir/g_LOCAL_\(pid).txt", of: "dir/f.txt", group: group))
-        XCTAssertFalse(MergeToolRuns.isTemporaryFile("dir/f_LOCAL_\(pid).md", of: "dir/f.txt", group: group))
-        XCTAssertFalse(MergeToolRuns.isTemporaryFile("dir/f_LOCAL_1.txt", of: "dir/f.txt", group: group))
-        XCTAssertFalse(MergeToolRuns.isTemporaryFile("dir/f_NOTES_\(pid).txt", of: "dir/f.txt", group: group))
+        XCTAssertTrue(Worktree.MergeToolRuns.isTemporaryFile("dir/f_LOCAL_\(pid).txt", of: "dir/f.txt", group: group))
+        XCTAssertFalse(Worktree.MergeToolRuns.isTemporaryFile(".env_BASE_\(pid)", of: ".env", group: group), "git takes all of .env as the extension")
+        XCTAssertTrue(Worktree.MergeToolRuns.isTemporaryFile("_BASE_\(pid).env", of: ".env", group: group))
+        XCTAssertTrue(Worktree.MergeToolRuns.isTemporaryFile("a.tar_REMOTE_\(pid).gz", of: "a.tar.gz", group: group))
+        XCTAssertFalse(Worktree.MergeToolRuns.isTemporaryFile("dir/g_LOCAL_\(pid).txt", of: "dir/f.txt", group: group))
+        XCTAssertFalse(Worktree.MergeToolRuns.isTemporaryFile("dir/f_LOCAL_\(pid).md", of: "dir/f.txt", group: group))
+        XCTAssertFalse(Worktree.MergeToolRuns.isTemporaryFile("dir/f_LOCAL_1.txt", of: "dir/f.txt", group: group))
+        XCTAssertFalse(Worktree.MergeToolRuns.isTemporaryFile("dir/f_NOTES_\(pid).txt", of: "dir/f.txt", group: group))
     }
 
     func testChoosingTheGlobalGuiToolWritesOnlyTheGivenGlobalConfig() async throws {

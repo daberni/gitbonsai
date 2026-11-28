@@ -144,6 +144,5 @@ final class SHA256Tests: XCTestCase {
         XCTAssertEqual(commits.first?.parents, [first])
         let refs = try await repository.refListing()
         XCTAssertEqual(refs.branches.first?.commit, second)
-        XCTAssertTrue(RefCatalog.looksLikeSHA(second.rawValue))
     }
 }

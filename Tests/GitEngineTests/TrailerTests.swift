@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import GraphLayout
 @testable import GitEngine
 
 final class TrailerTests: XCTestCase {

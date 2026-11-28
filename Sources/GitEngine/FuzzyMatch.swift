@@ -9,7 +9,7 @@ public struct FuzzyMatch: Sendable, Equatable {
 
     private static let wordStartBonus = 8
     private static let consecutiveBonus = 5
-    static let prefixBonus = 12
+    public static let prefixBonus = 12
     private static let gapPenalty = 1
 
     /// Nil when the text does not contain the query's characters in order. An empty query matches with score 0.

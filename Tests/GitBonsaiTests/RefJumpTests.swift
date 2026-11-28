@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
-@testable import GitEngine
+import GitEngine
+@testable import GitBonsai
 
 final class RefJumpTests: XCTestCase {
     private func listing(branches: [String], remotes: [String] = [], tags: [String] = []) -> RefListing {

@@ -1,4 +1,5 @@
 import Foundation
+import GitEngine
 
 /// Where the history selection goes when a query takes effect: to the topmost match. When an active query is changed, a selected commit that still matches stays selected, so refining a query keeps your place.
 /// A new search always jumps, since a broad first character such as "c" matches almost any row and would otherwise never move the selection.

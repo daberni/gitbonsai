@@ -1,9 +1,11 @@
 import Foundation
+import GitEngine
+import GraphLayout
 
 /// What a ref picker offers, in sections: the current position, local branches, remote branches per remote, tags, and a commit a typed SHA names.
 /// Filtering keeps the order and drops sections without a match.
-public struct RefCatalog: Sendable {
-    public enum Section: Sendable, Hashable {
+struct RefCatalog: Sendable {
+    enum Section: Sendable, Hashable {
         case current
         case local
         case remote(RemoteName)
@@ -11,8 +13,8 @@ public struct RefCatalog: Sendable {
         case commit
     }
 
-    public struct Item: Sendable, Hashable, Identifiable {
-        public enum Kind: Sendable, Hashable {
+    struct Item: Sendable, Hashable, Identifiable {
+        enum Kind: Sendable, Hashable {
             /// HEAD, on `branch` or detached when nil.
             case head(branch: Ref?)
             case commit
@@ -21,20 +23,20 @@ public struct RefCatalog: Sendable {
             case tag
         }
 
-        public let kind: Kind
+        let kind: Kind
         /// The name a row shows: a branch or tag name, or the short SHA of a commit.
-        public let title: String
+        let title: String
         /// What git is given for it.
-        public let revision: Revision
+        let revision: Revision
         /// The branch or tag it stands for; nil for HEAD and commits.
-        public let ref: Ref?
-        public let commit: CommitSummary
+        let ref: Ref?
+        let commit: CommitSummary
         /// Why a commit is offered, such as "Merge-Base"; shown and searched next to its subject.
-        public let note: String?
+        let note: String?
 
-        public var id: String { "\(kind)|\(revision)" }
+        var id: String { "\(kind)|\(revision)" }
 
-        public init(kind: Kind, title: String, revision: Revision, ref: Ref? = nil, commit: CommitSummary, note: String? = nil) {
+        init(kind: Kind, title: String, revision: Revision, ref: Ref? = nil, commit: CommitSummary, note: String? = nil) {
             self.kind = kind
             self.title = title
             self.revision = revision
@@ -43,24 +45,24 @@ public struct RefCatalog: Sendable {
             self.note = note
         }
 
-        public static func head(branch: Ref?, commit: CommitSummary) -> Item {
+        static func head(branch: Ref?, commit: CommitSummary) -> Item {
             Item(kind: .head(branch: branch), title: branch?.shortName ?? commit.shortID, revision: "HEAD", commit: commit)
         }
 
-        public static func commit(_ commit: CommitSummary, note: String? = nil) -> Item {
+        static func commit(_ commit: CommitSummary, note: String? = nil) -> Item {
             Item(kind: .commit, title: commit.shortID, revision: commit.sha.revision, commit: commit, note: note)
         }
     }
 
     /// An item with the ranges of its title that the query matched.
-    public struct Match: Sendable, Hashable {
-        public let item: Item
-        public let titleRanges: [NSRange]
+    struct Match: Sendable, Hashable {
+        let item: Item
+        let titleRanges: [NSRange]
     }
 
-    public struct Group: Sendable, Hashable {
-        public let section: Section
-        public let matches: [Match]
+    struct Group: Sendable, Hashable {
+        let section: Section
+        let matches: [Match]
     }
 
     private let current: [Item]
@@ -70,11 +72,11 @@ public struct RefCatalog: Sendable {
 
     /// `current` comes first as given: HEAD, then for example the commit selected in the history.
     /// Only the remote branches of `tips`, without the symbolic `<remote>/HEAD`, for upstream and push target pickers.
-    public static func remoteBranches(_ tips: [RefTip]) -> RefCatalog {
+    static func remoteBranches(_ tips: [RefTip]) -> RefCatalog {
         RefCatalog(tips: tips.filter { $0.ref.isRemoteBranch && !$0.name.hasSuffix("/HEAD") }, current: [])
     }
 
-    public init(tips: [RefTip], current: [Item]) {
+    init(tips: [RefTip], current: [Item]) {
         self.current = current
         var locals: [Item] = []
         var remotes: [RemoteName: [Item]] = [:]
@@ -98,7 +100,7 @@ public struct RefCatalog: Sendable {
     }
 
     /// The groups whose items match `query`; `resolved` is the commit the query names as a revision, offered in its own group.
-    public func groups(matching query: String, resolved: CommitSummary? = nil) -> [Group] {
+    func groups(matching query: String, resolved: CommitSummary? = nil) -> [Group] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         var groups: [Group] = []
         func add(_ section: Section, _ items: [Item]) {
@@ -114,13 +116,13 @@ public struct RefCatalog: Sendable {
     }
 
     /// The item whose title is exactly `query`, ignoring surrounding whitespace.
-    public func item(titled query: String) -> Item? {
+    func item(titled query: String) -> Item? {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return (current + locals + remotes.flatMap(\.items) + tags).first { $0.title == text }
     }
 
     /// Whether `query` could name a commit by its SHA-1 or SHA-256, so it is worth asking git.
-    public static func looksLikeSHA(_ query: String) -> Bool {
+    static func looksLikeSHA(_ query: String) -> Bool {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return (CommitSearch.minimumSHAPrefix...64).contains(text.utf8.count) && text.utf8.allSatisfy { ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x66) }
     }
