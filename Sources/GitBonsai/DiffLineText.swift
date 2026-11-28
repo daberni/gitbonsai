@@ -1,10 +1,11 @@
 import Foundation
+import GitEngine
 
 /// A diff line as it is drawn: plain text, faint markers that stand in for invisible characters, and badges that name them.
 /// Control characters and line separators always become markers or badges, so no byte git passes through can break a line's layout; the rest shows only with `showsInvisibles`.
-public enum DiffLineText {
-    public struct Run: Sendable, Hashable {
-        public enum Kind: Sendable, Hashable {
+enum DiffLineText {
+    struct Run: Sendable, Hashable {
+        enum Kind: Sendable, Hashable {
             case text
             /// A faint glyph in place of a character: `→` for a tab, `·` for a trailing space, a control picture such as `␍` or `␀`.
             case marker
@@ -12,14 +13,14 @@ public enum DiffLineText {
             case badge
         }
 
-        public let kind: Kind
-        public let text: String
+        let kind: Kind
+        let text: String
         /// Inside the changed part of a changed line pair.
-        public let emphasized: Bool
+        let emphasized: Bool
         /// The caller's style of this text, such as a syntax colour; nil for plain text.
-        public let style: Int?
+        let style: Int?
 
-        public init(kind: Kind, text: String, emphasized: Bool = false, style: Int? = nil) {
+        init(kind: Kind, text: String, emphasized: Bool = false, style: Int? = nil) {
             self.kind = kind
             self.text = text
             self.emphasized = emphasized
@@ -27,23 +28,23 @@ public enum DiffLineText {
         }
     }
 
-    public struct Options: Sendable, Hashable {
-        public var showsInvisibles: Bool
+    struct Options: Sendable, Hashable {
+        var showsInvisibles: Bool
         /// Tabs and trailing spaces are marked in added and removed lines only.
-        public var isChanged: Bool
+        var isChanged: Bool
         /// The first line of a file, where U+FEFF is a byte order mark.
-        public var isFileStart: Bool
+        var isFileStart: Bool
         /// Draw `␍` at the end, for a line that ended with CR LF.
-        public var marksCarriageReturn: Bool
+        var marksCarriageReturn: Bool
         /// The line ending differs from the paired line's.
-        public var carriageReturnEmphasized: Bool
+        var carriageReturnEmphasized: Bool
         /// The changed part, in Unicode scalars of the line's text.
-        public var emphasis: Range<Int>?
-        public var tabWidth: Int
+        var emphasis: Range<Int>?
+        var tabWidth: Int
         /// Styles of stretches of the text, in Unicode scalars; text outside them is plain.
-        public var styles: [StyledRange] = []
+        var styles: [StyledRange] = []
 
-        public init(showsInvisibles: Bool, isChanged: Bool = false, isFileStart: Bool = false, marksCarriageReturn: Bool = false, carriageReturnEmphasized: Bool = false, emphasis: Range<Int>? = nil, tabWidth: Int = 4) {
+        init(showsInvisibles: Bool, isChanged: Bool = false, isFileStart: Bool = false, marksCarriageReturn: Bool = false, carriageReturnEmphasized: Bool = false, emphasis: Range<Int>? = nil, tabWidth: Int = 4) {
             self.showsInvisibles = showsInvisibles
             self.isChanged = isChanged
             self.isFileStart = isFileStart
@@ -55,11 +56,11 @@ public enum DiffLineText {
     }
 
     /// A stretch of a line's text, in Unicode scalars, with the caller's style.
-    public struct StyledRange: Sendable, Hashable {
-        public let range: Range<Int>
-        public let style: Int
+    struct StyledRange: Sendable, Hashable {
+        let range: Range<Int>
+        let style: Int
 
-        public init(range: Range<Int>, style: Int) {
+        init(range: Range<Int>, style: Int) {
             self.range = range
             self.style = style
         }
@@ -96,7 +97,7 @@ public enum DiffLineText {
         0x2029: "PSEP",
     ]
 
-    public static func runs(_ text: String, options: Options) -> [Run] {
+    static func runs(_ text: String, options: Options) -> [Run] {
         let scalars = Array(text.unicodeScalars)
         let marksWhitespace = options.showsInvisibles && options.isChanged
         let trailingStart = marksWhitespace ? (scalars.lastIndex { $0 != " " && $0 != "\t" }.map { $0 + 1 } ?? 0) : scalars.count
@@ -138,7 +139,7 @@ public enum DiffLineText {
     }
 
     /// Monospaced columns the runs take, with a badge counted as its name plus room for the capsule.
-    public static func columns(of runs: [Run]) -> Int {
+    static func columns(of runs: [Run]) -> Int {
         runs.reduce(0) { $0 + $1.text.count + ($1.kind == .badge ? 2 : 0) }
     }
 
@@ -157,17 +158,17 @@ public enum DiffLineText {
 }
 
 /// The changed part of a removed line and the added line paired with it, for intraline highlighting.
-public struct IntralineChange: Sendable, Hashable {
+struct IntralineChange: Sendable, Hashable {
     /// The scalars between the common prefix and suffix of both texts; nil when the texts are equal or share nothing.
-    public let range: Range<Int>?
+    let range: Range<Int>?
     /// One line ends with CR LF and the other does not.
-    public let lineEndingChanged: Bool
+    let lineEndingChanged: Bool
 }
 
-public enum IntralineDiff {
+enum IntralineDiff {
     /// Pairs each block of removed lines with the added lines right after it, line by line in order, and returns the change of every paired line by its index in `lines`.
     /// Only common prefix and suffix are compared, which is linear in the line length and enough to point at a single changed character.
-    public static func changes(in lines: [DiffLine]) -> [Int: IntralineChange] {
+    static func changes(in lines: [DiffLine]) -> [Int: IntralineChange] {
         var result: [Int: IntralineChange] = [:]
         var index = 0
         while index < lines.count {
@@ -204,12 +205,12 @@ public enum IntralineDiff {
     }
 }
 
-public enum LineEnding: String, Sendable, Hashable {
+enum LineEnding: String, Sendable, Hashable {
     case lf = "LF"
     case crlf = "CRLF"
 }
 
-public extension FileDiff {
+extension FileDiff {
     /// Every line of the file changed only its line ending, as after a conversion between LF and CR LF; one notice says so instead of a marker on each line.
     var lineEndingConversion: (from: LineEnding, to: LineEnding)? {
         let lines = hunks.flatMap(\.lines)
@@ -225,51 +226,5 @@ public extension FileDiff {
         }
         guard uniform else { return nil }
         return (oldEnding ? .crlf : .lf, newEnding ? .crlf : .lf)
-    }
-}
-
-/// A text encoding git does not read as text: UTF-16 and UTF-32 contain NUL bytes, so git calls such files binary.
-public enum WideTextEncoding: Sendable, Hashable {
-    case utf16LE(bom: Bool)
-    case utf16BE(bom: Bool)
-    case utf32LE
-    case utf32BE
-
-    public var name: String {
-        switch self {
-        case .utf16LE: "UTF-16 LE"
-        case .utf16BE: "UTF-16 BE"
-        case .utf32LE: "UTF-32 LE"
-        case .utf32BE: "UTF-32 BE"
-        }
-    }
-
-    /// The value for `working-tree-encoding` in `.gitattributes` that lets git store the file as UTF-8 and diff it as text.
-    public var workingTreeEncoding: String {
-        switch self {
-        case .utf16LE(let bom): bom ? "UTF-16LE-BOM" : "UTF-16LE"
-        case .utf16BE(let bom): bom ? "UTF-16BE-BOM" : "UTF-16BE"
-        case .utf32LE: "UTF-32LE"
-        case .utf32BE: "UTF-32BE"
-        }
-    }
-
-    /// Recognises the encoding by its byte order mark, or for UTF-16 without one by ASCII text whose every other byte is NUL.
-    public static func detect(_ data: Data) -> WideTextEncoding? {
-        let bytes = [UInt8](data.prefix(4096))
-        if bytes.starts(with: [0xFF, 0xFE, 0x00, 0x00]) { return .utf32LE }
-        if bytes.starts(with: [0x00, 0x00, 0xFE, 0xFF]) { return .utf32BE }
-        if bytes.starts(with: [0xFF, 0xFE]) { return .utf16LE(bom: true) }
-        if bytes.starts(with: [0xFE, 0xFF]) { return .utf16BE(bom: true) }
-        let pairs = bytes.count / 2
-        guard pairs >= 2 else { return nil }
-        let evens = stride(from: 0, to: pairs * 2, by: 2).map { bytes[$0] }
-        let odds = stride(from: 1, to: pairs * 2, by: 2).map { bytes[$0] }
-        func isText(_ byte: UInt8) -> Bool { byte == 0x09 || byte == 0x0A || byte == 0x0D || (0x20..<0x7F).contains(byte) }
-        // Mostly ASCII text on one side and NUL on the other; a few non-Latin characters may break the pattern.
-        let threshold = pairs * 9 / 10
-        if odds.filter({ $0 == 0 }).count >= threshold, evens.filter(isText).count >= threshold { return .utf16LE(bom: false) }
-        if evens.filter({ $0 == 0 }).count >= threshold, odds.filter(isText).count >= threshold { return .utf16BE(bom: false) }
-        return nil
     }
 }
