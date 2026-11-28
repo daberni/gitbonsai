@@ -28,7 +28,7 @@ final class RemoteTagTests: XCTestCase {
         return Setup(remote: remote, local: local, other: other, base: base)
     }
 
-    private func states(of repository: Repository, against remote: RemoteName) async throws -> [String: TagSyncState] {
+    private func states(of repository: Repository, against remote: Remote) async throws -> [String: TagSyncState] {
         let states = Repository.compareTags(local: try await repository.localTagTargets(), remote: try await repository.remoteTags(on: remote))
         return Dictionary(uniqueKeysWithValues: states.map { ($0.key.shortName, $0.value) })
     }

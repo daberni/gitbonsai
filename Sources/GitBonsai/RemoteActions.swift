@@ -19,7 +19,7 @@ final class RemoteActions {
     }
 
     /// Edit before Remove, against the shared group order: a two-entry menu should not lead with the destructive one.
-    func groups(for remote: RemoteName) -> [[MenuEntry]] {
+    func groups(for remote: Remote) -> [[MenuEntry]] {
         var edit = MenuEntry(LocalizedStringResource("sidebar.remote.menu.edit", defaultValue: "Edit Remote…", bundle: .module)) { [weak self] in self?.showEdit(remote) }
         edit.toolTip = "git remote rename / git remote set-url"
         var remove = MenuEntry(LocalizedStringResource("sidebar.remote.menu.remove", defaultValue: "Remove Remote", bundle: .module)) { [weak self] in self?.remove(remote) }
@@ -30,7 +30,7 @@ final class RemoteActions {
     func showAdd() {
         guard sheet == nil, let parent = prompter.window else { return }
         Task {
-            let existing = Set((try? await repository.remotes().map(\.name)) ?? [])
+            let existing = Set((try? await repository.remotes()) ?? [])
             let sheet = RemoteSheet(mode: .add, repository: repository, existing: existing)
             self.sheet = sheet
             let request = await sheet.run(on: parent)
@@ -43,12 +43,12 @@ final class RemoteActions {
         }
     }
 
-    func showEdit(_ remote: RemoteName) {
+    func showEdit(_ remote: Remote) {
         guard sheet == nil, let parent = prompter.window else { return }
         Task {
             let remotes = (try? await repository.remotes()) ?? []
-            let url = remotes.first { $0.name == remote }?.url ?? ""
-            let existing = Set(remotes.map(\.name))
+            let url = remotes.first { $0 == remote }?.url ?? ""
+            let existing = Set(remotes)
             let sheet = RemoteSheet(mode: .edit(name: remote, url: url), repository: repository, existing: existing)
             self.sheet = sheet
             let request = await sheet.run(on: parent)
@@ -65,7 +65,7 @@ final class RemoteActions {
     }
 
     /// Runs without asking: the status line's Undo adds the remote back as it was and fetches it.
-    func remove(_ remote: RemoteName) {
+    func remove(_ remote: Remote) {
         let viewModel = viewModel
         let note = "git remote remove \(remote)"
         runner.run(failure: LocalizedStringResource("failure.remote.notRemoved", defaultValue: "Remote not removed", bundle: .module), note: note) { worktree in

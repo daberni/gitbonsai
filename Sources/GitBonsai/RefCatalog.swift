@@ -8,7 +8,7 @@ struct RefCatalog: Sendable {
     enum Section: Sendable, Hashable {
         case current
         case local
-        case remote(RemoteName)
+        case remote(Remote)
         case tags
         case commit
     }
@@ -19,7 +19,7 @@ struct RefCatalog: Sendable {
             case head(branch: Ref?)
             case commit
             case localBranch(isHead: Bool)
-            case remoteBranch(remote: RemoteName)
+            case remoteBranch(remote: Remote)
             case tag
         }
 
@@ -67,7 +67,7 @@ struct RefCatalog: Sendable {
 
     private let current: [Item]
     private let locals: [Item]
-    private let remotes: [(remote: RemoteName, items: [Item])]
+    private let remotes: [(remote: Remote, items: [Item])]
     private let tags: [Item]
 
     /// `current` comes first as given: HEAD, then for example the commit selected in the history.
@@ -79,7 +79,7 @@ struct RefCatalog: Sendable {
     init(tips: [RefTip], current: [Item]) {
         self.current = current
         var locals: [Item] = []
-        var remotes: [RemoteName: [Item]] = [:]
+        var remotes: [Remote: [Item]] = [:]
         var tags: [(Item, Date)] = []
         let headBranch = current.lazy.compactMap { if case .head(let branch) = $0.kind { branch } else { nil } }.first
         for tip in tips {
@@ -87,7 +87,7 @@ struct RefCatalog: Sendable {
             if ref.kind == .branch {
                 locals.append(Item(kind: .localBranch(isHead: ref == headBranch), title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit))
             } else if ref.kind == .remoteTrackingBranch {
-                let remote = RemoteName(String(tip.name.prefix { $0 != "/" }))
+                let remote = Remote(String(tip.name.prefix { $0 != "/" }))
                 remotes[remote, default: []].append(Item(kind: .remoteBranch(remote: remote), title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit))
             } else if ref.kind == .tag {
                 tags.append((Item(kind: .tag, title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit), tip.commit.date))
@@ -95,7 +95,7 @@ struct RefCatalog: Sendable {
         }
         let byName: (Item, Item) -> Bool = { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         self.locals = locals.sorted(by: byName)
-        self.remotes = remotes.keys.sorted { lhs, rhs in lhs.rawValue == "origin" || (rhs.rawValue != "origin" && lhs < rhs) }.map { ($0, remotes[$0]!.sorted(by: byName)) }
+        self.remotes = remotes.keys.sorted { lhs, rhs in lhs.name == "origin" || (rhs.name != "origin" && lhs < rhs) }.map { ($0, remotes[$0]!.sorted(by: byName)) }
         self.tags = tags.sorted { $0.1 > $1.1 }.map(\.0)
     }
 

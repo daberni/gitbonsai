@@ -6,7 +6,7 @@ import GraphLayout
 enum RefJump {
     enum Kind: Sendable, Hashable {
         case localBranch(isHead: Bool)
-        case remoteBranch(remote: RemoteName)
+        case remoteBranch(remote: Remote)
         case tag
         case worktree(path: String, isCurrent: Bool)
         case stash
@@ -47,7 +47,7 @@ enum RefJump {
         var ref: Ref? {
             switch kind {
             case .localBranch: .localBranch(name)
-            case .remoteBranch(let remote): .remoteBranch(String(name.dropFirst(remote.rawValue.count + 1)), on: remote)
+            case .remoteBranch(let remote): .remoteBranch(String(name.dropFirst(remote.name.count + 1)), on: remote)
             case .tag: .tag(name)
             case .worktree, .stash: nil
             }

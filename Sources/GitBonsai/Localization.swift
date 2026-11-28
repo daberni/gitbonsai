@@ -57,8 +57,8 @@ extension ObjectName: PillConvertible {
     var pill: Pill { Pill(text: short, kind: .commit) }
 }
 
-extension RemoteName: PillConvertible {
-    var pill: Pill { Pill(text: rawValue, kind: .remote) }
+extension Remote: PillConvertible {
+    var pill: Pill { Pill(text: name, kind: .remote) }
 }
 
 extension Worktree: PillConvertible {

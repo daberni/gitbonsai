@@ -21,7 +21,7 @@ extension CheckoutUseCase: CommandProvider {
         for remoteBranch in viewModel.refs.remoteTrackingBranches where !remoteBranch.name.hasSuffix("/HEAD") {
             let remote = remoteBranch.remote
             let branch = remoteBranch.branchOnRemote
-            commands.append(Command(id: remoteBranch.ref.rawValue, title: .verbatim(remoteBranch.name), glyph: .glyph(.cloud), context: remote.rawValue) { [weak self] in
+            commands.append(Command(id: remoteBranch.ref.rawValue, title: .verbatim(remoteBranch.name), glyph: .glyph(.cloud), context: remote.name) { [weak self] in
                 self?.perform(.remoteBranch(remote: remote, branch: branch), worktreePath: nil)
             })
         }

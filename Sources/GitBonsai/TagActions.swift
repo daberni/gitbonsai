@@ -16,7 +16,7 @@ final class TagActions {
     private let runner: ActionRunner
     private let remoteTags = RemoteTagCache()
     private(set) var tags: [Tag] = []
-    private(set) var remotes: [RemoteName] = []
+    private(set) var remotes: [Remote] = []
     private var localTargets: [Ref: TagTarget] = [:]
     private(set) var rows = TagRows(tags: [], remotes: [])
 
@@ -65,7 +65,7 @@ final class TagActions {
         let repository = viewModel.repository
         Task {
             guard popover.isShown else {
-                remotes = (try? await repository.remotes().map(\.name)) ?? remotes
+                remotes = (try? await repository.remotes()) ?? remotes
                 return
             }
             await reload()
@@ -76,7 +76,7 @@ final class TagActions {
     func reload() async {
         let repository = viewModel.repository
         async let loadedTags = try? repository.refListing().tags.sorted { $0.date > $1.date }
-        async let loadedRemotes = try? repository.remotes().map(\.name)
+        async let loadedRemotes = try? repository.remotes()
         async let loadedTargets = try? repository.localTagTargets()
         tags = await loadedTags ?? []
         remotes = await loadedRemotes ?? []
@@ -161,7 +161,7 @@ final class TagActions {
     }
 
     /// With one remote the button acts at once; with several it asks which one in a menu below itself.
-    private func chooseRemote(from buttonTitle: LocalizedStringResource, among candidates: [RemoteName], title: (RemoteName) -> LocalizedStringResource, perform: @escaping (RemoteName) -> Void) {
+    private func chooseRemote(from buttonTitle: LocalizedStringResource, among candidates: [Remote], title: (Remote) -> LocalizedStringResource, perform: @escaping (Remote) -> Void) {
         guard candidates.count > 1, let button = popover.list.footerButtons.first(where: { $0.title == buttonTitle.text }) else {
             if let remote = candidates.first { perform(remote) }
             return
@@ -171,16 +171,16 @@ final class TagActions {
         menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + Theme.Space.xs), in: button)
     }
 
-    func fetch(_ name: Ref, from remote: RemoteName) {
+    func fetch(_ name: Ref, from remote: Remote) {
         runner.run(failure: LocalizedStringResource("failure.tag.notFetched", defaultValue: "Tag not fetched", bundle: .module), note: "git fetch --no-tags \(remote) \(name):\(name)") { try await $0.repository.fetch(.tag(name, remote: remote)) }
     }
 
-    func push(_ name: Ref, to remote: RemoteName) {
+    func push(_ name: Ref, to remote: Remote) {
         runner.run(failure: LocalizedStringResource("failure.tag.notPushed", defaultValue: "Tag not pushed", bundle: .module), note: "git push \(remote) \(name)") { try await $0.repository.push(.tag(name, remote: remote, force: false)) }
     }
 
     /// The remote's tag points elsewhere; only a force push replaces it, so it asks first.
-    private func replace(_ name: Ref, on remote: RemoteName) {
+    private func replace(_ name: Ref, on remote: Remote) {
         Task {
             guard await confirm(LocalizedStringResource("tag.replaceRemote.title", defaultValue: "Replace Tag on Remote?", bundle: .module), names: RefString(names: [name, remote]), button: LocalizedStringResource("tag.replaceRemote.confirm", defaultValue: "Replace", bundle: .module)) else { return }
             runner.run(failure: LocalizedStringResource("failure.tag.notPushed", defaultValue: "Tag not pushed", bundle: .module), note: "git push --force \(remote) \(name)") { try await $0.repository.push(.tag(name, remote: remote, force: true)) }
@@ -192,9 +192,9 @@ final class TagActions {
         runner.run(failure: LocalizedStringResource("failure.tag.notDeleted", defaultValue: "Tag not deleted", bundle: .module), note: "git tag --delete \(name.shortName)", undo: UndoScope(refs: [name])) { try await $0.repository.deleteTag(name) }
     }
 
-    func deleteRemotely(_ name: Ref, on remote: RemoteName) {
+    func deleteRemotely(_ name: Ref, on remote: Remote) {
         Task {
-            guard await confirm(LocalizedStringResource("tag.deleteRemote.title", defaultValue: "Delete Tag on Remote?", bundle: .module), names: RefString(names: [name, remote]), button: LocalizedStringResource("tag.deleteRemote.confirm", defaultValue: "Delete on \(remote.rawValue)", bundle: .module)) else { return }
+            guard await confirm(LocalizedStringResource("tag.deleteRemote.title", defaultValue: "Delete Tag on Remote?", bundle: .module), names: RefString(names: [name, remote]), button: LocalizedStringResource("tag.deleteRemote.confirm", defaultValue: "Delete on \(remote.name)", bundle: .module)) else { return }
             runner.run(failure: LocalizedStringResource("failure.tag.notDeletedOnRemote", defaultValue: "Tag not deleted on \(remote.pill)", bundle: .module), note: "git push \(remote) --delete \(name)") { try await $0.repository.push(.delete(name, remote: remote)) }
         }
     }

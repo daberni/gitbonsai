@@ -8,7 +8,7 @@ enum MenuSubject {
     case tag(Ref)
     case worktree(WorktreeInfo, isCurrent: Bool)
     case stash(ObjectName)
-    case remote(RemoteName)
+    case remote(Remote)
     /// A commit of the history.
     case commit(ObjectName)
 }

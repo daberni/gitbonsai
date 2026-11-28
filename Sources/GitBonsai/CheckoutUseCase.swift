@@ -100,7 +100,7 @@ final class CheckoutUseCase: NSObject {
     }
 
     /// `branch` as the remote names it, which is the name of the local branch too.
-    private func remoteChoice(remote: RemoteName, branch: Ref) -> Choice? {
+    private func remoteChoice(remote: Remote, branch: Ref) -> Choice? {
         let name = Ref.remoteBranch(branch.shortName, on: remote)
         guard let commit = viewModel.refs.remoteTrackingBranch(name)?.commit else { return nil }
         let checkouts = BranchCheckout.choices(at: commit, refs: viewModel.refs, checkedOut: viewModel.currentBranch)

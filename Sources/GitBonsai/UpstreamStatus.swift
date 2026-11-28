@@ -7,7 +7,7 @@ final class UpstreamStatus {
     private(set) var branch: Ref?
     private(set) var upstream: Upstream?
     private(set) var defaultMode: PullMode = .fastForwardOnly
-    private(set) var remotes: [RemoteName] = []
+    private(set) var remotes: [Remote] = []
     /// Called after a refresh, to update the toolbar.
     var onChange: (() -> Void)?
     /// Each refresh starts a new read; only the latest one may change the state.
@@ -47,7 +47,7 @@ final class UpstreamStatus {
         return Task {
             async let upstream: Upstream? = if let branch { await repository.upstream(of: branch) } else { nil }
             async let mode = repository.defaultPullMode()
-            async let remotes = (try? repository.remotes().map(\.name)) ?? []
+            async let remotes = (try? repository.remotes()) ?? []
             let state = await (upstream, mode, remotes)
             guard current == generation else { return }
             self.branch = branch
@@ -57,8 +57,8 @@ final class UpstreamStatus {
     }
 
     /// The remote of a local branch's upstream, the longest matching name so remotes with slashes resolve; nil when no known remote matches.
-    func remote(ofUpstream upstream: Ref) -> RemoteName? {
+    func remote(ofUpstream upstream: Ref) -> Remote? {
         guard upstream.kind == .remoteTrackingBranch else { return nil }
-        return remotes.filter { upstream.shortName.hasPrefix($0.rawValue + "/") }.max { $0.rawValue.count < $1.rawValue.count }
+        return remotes.filter { upstream.shortName.hasPrefix($0.name + "/") }.max { $0.name.count < $1.name.count }
     }
 }

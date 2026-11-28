@@ -9,7 +9,7 @@ public enum RefsParser {
     }
 
     /// `remotes` are the configured remotes; a remote-tracking branch belongs to the longest one its name starts with, since a remote name may contain `/`.
-    public static func parse(_ data: Data, remotes: [RemoteName]) -> RefListing {
+    public static func parse(_ data: Data, remotes: [Remote]) -> RefListing {
         var listing = RefListing()
         for fields in FieldRecords.parse(data) {
             guard fields.count == 11, !fields[0].isEmpty else { continue }
@@ -42,10 +42,10 @@ public enum RefsParser {
     }
 
     /// The configured remote a remote-tracking branch belongs to; one of a remote that is no longer configured takes its first path segment.
-    static func remote(of ref: Ref, among remotes: [RemoteName]) -> RemoteName {
+    static func remote(of ref: Ref, among remotes: [Remote]) -> Remote {
         let name = ref.shortName
-        if let known = remotes.filter({ name.hasPrefix($0.rawValue + "/") }).max(by: { $0.rawValue.count < $1.rawValue.count }) { return known }
-        return RemoteName(String(name.prefix { $0 != "/" }))
+        if let known = remotes.filter({ name.hasPrefix($0.name + "/") }).max(by: { $0.name.count < $1.name.count }) { return known }
+        return Remote(String(name.prefix { $0 != "/" }))
     }
 
     /// Parses `[ahead 1, behind 2]`, `[ahead 1]`, `[behind 2]`, `[gone]` or empty. Gone upstreams report nil counts.

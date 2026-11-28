@@ -5,9 +5,9 @@ public struct RemoteTrackingBranch: Sendable, Hashable, Identifiable {
     public var id: Ref { ref }
     public let ref: Ref
     public let commit: ObjectName
-    public let remote: RemoteName
+    public let remote: Remote
 
-    public init(ref: Ref, commit: ObjectName, remote: RemoteName) {
+    public init(ref: Ref, commit: ObjectName, remote: Remote) {
         self.ref = ref
         self.commit = commit
         self.remote = remote

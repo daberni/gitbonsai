@@ -7,7 +7,7 @@ final class FetchUseCase {
     let prompter: any Prompting
     private let viewModel: GraphViewModel
     /// The configured remotes as of the last refresh; a menu has to be built without waiting for git.
-    private(set) var remotes: [RemoteName] = []
+    private(set) var remotes: [Remote] = []
     /// Called when the configured remotes changed, for instance after `git remote add` in a terminal.
     var onRemotesChanged: (() -> Void)?
 
@@ -20,7 +20,7 @@ final class FetchUseCase {
     func refreshRemotes() {
         let repository = viewModel.repository
         Task {
-            guard let list = try? await repository.remotes().map(\.name), list != remotes else { return }
+            guard let list = try? await repository.remotes(), list != remotes else { return }
             remotes = list
             onRemotesChanged?()
         }

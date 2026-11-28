@@ -87,7 +87,7 @@ final class BranchActions {
 
     /// Checking out a remote branch goes to the local branch of the same name, which is created to track it when there is none.
     /// A local branch following this remote branch is offered a pull from it.
-    private func remoteSections(_ ref: Ref, remote: RemoteName, branch: Ref, inHistory: Bool, counterpart: Bool) -> MenuSections {
+    private func remoteSections(_ ref: Ref, remote: Remote, branch: Ref, inHistory: Bool, counterpart: Bool) -> MenuSections {
         let local = viewModel.refs.branch(branch)?.ref
         var sections = MenuSections()
         // Beside its local branch on the same commit, the local branch's own Checkout covers it.
@@ -185,7 +185,7 @@ final class BranchActions {
     }
 
     /// `branch` as the remote names it, `refs/heads/…`.
-    private func deleteRemote(_ branch: Ref, on remote: RemoteName) {
+    private func deleteRemote(_ branch: Ref, on remote: Remote) {
         Task {
             guard await runner.confirm(LocalizedStringResource("branch.deleteRemote.title", defaultValue: "Delete Remote Branch?", bundle: .module), names: RefString(marked: Ref.remoteBranch(branch.shortName, on: remote).pill.marked), button: LocalizedStringResource("branch.deleteRemote.confirm", defaultValue: "Delete on Remote", bundle: .module), destructive: true, style: .informational) else { return }
             await runner.perform(failure: LocalizedStringResource("failure.branch.remoteNotDeleted", defaultValue: "Remote branch not deleted", bundle: .module), note: "git push --delete") { try await $0.repository.push(.delete(branch, remote: remote)) }

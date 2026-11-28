@@ -48,7 +48,7 @@ public struct BranchDeletion: Sendable, Equatable {
     public enum Place: Sendable, Hashable {
         case local(Ref)
         /// `branch` is the name on the remote (`refs/heads/…`), which differs from the local name for a tracked upstream of another name.
-        case remote(RemoteName, branch: Ref)
+        case remote(Remote, branch: Ref)
     }
 
     public struct Target: Sendable, Equatable, Hashable {
@@ -85,13 +85,13 @@ extension Repository {
     public func branchDeletion(of branch: Ref) async throws -> BranchDeletion {
         let name = branch.shortName
         let local = try await runner.run(["for-each-ref", "--format=%(objectname)%00%(upstream:remotename)%00%(upstream:remoteref)", branch.rawValue]).stdoutString.trimmingCharacters(in: .newlines)
-        let remoteNames = try await remotes().map(\.name)
+        let remoteNames = try await remotes()
         var places: [(BranchDeletion.Place, ObjectName)] = []
         if !local.isEmpty {
             let fields = local.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
             places.append((.local(branch), ObjectName(fields[0])))
             if fields.count == 3, !fields[1].isEmpty, fields[2].hasPrefix("refs/heads/") {
-                let remote = RemoteName(fields[1])
+                let remote = Remote(fields[1])
                 let upstream = Ref(parsed: fields[2])
                 if let sha = try? await commit(of: Ref.remoteBranch(upstream.shortName, on: remote).revision) { places.append((.remote(remote, branch: upstream), sha)) }
             }

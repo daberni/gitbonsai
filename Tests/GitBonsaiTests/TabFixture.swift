@@ -108,7 +108,7 @@ final class TabFixture {
         try await waitUntil { !self.model.isLoading }
         await upstream.refresh().value
         await tags.reload()
-        let remotes = try repo.git("remote").split(separator: "\n").map { RemoteName(String($0)) }
+        let remotes = try repo.git("remote").split(separator: "\n").map { Remote(String($0)) }
         fetch.refreshRemotes()
         try await waitUntil { self.fetch.remotes == remotes }
     }

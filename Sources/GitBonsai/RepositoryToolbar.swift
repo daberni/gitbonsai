@@ -188,7 +188,7 @@ final class RepositoryToolbar: BarView {
     /// What the fetch state names: the upstream's remote, the only remote, or all of them, which is what Fetch reaches.
     enum FetchTarget: Equatable {
         case none
-        case remote(RemoteName)
+        case remote(Remote)
         case allRemotes
     }
 
@@ -196,7 +196,7 @@ final class RepositoryToolbar: BarView {
     func showFetchState(target: FetchTarget, lastFetch: Date?, fetching: Bool, failure: String?) {
         let remote = switch target {
         case .none: String(localized: "toolbar.fetch.noRemote", defaultValue: "no remote", bundle: .module, comment: "Start of the toolbar's fetch status, in place of the remote name.")
-        case .remote(let name): name.rawValue
+        case .remote(let name): name.name
         case .allRemotes: String(localized: "toolbar.fetch.allRemotes", defaultValue: "all remotes", bundle: .module, comment: "Start of the toolbar's fetch status when there are several remotes and the branch has no upstream.")
         }
         if fetching { fetchSpinner.startAnimation(nil) } else { fetchSpinner.stopAnimation(nil) }

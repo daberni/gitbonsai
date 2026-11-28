@@ -18,7 +18,7 @@ final class PushUseCase {
 
     private var branch: Ref? { status.branch }
     private var upstream: Upstream? { status.upstream }
-    private var remotes: [RemoteName] { status.remotes }
+    private var remotes: [Remote] { status.remotes }
 
     // MARK: Menus
 
@@ -53,7 +53,7 @@ final class PushUseCase {
             return entry
         }
         guard let remote = status.remote(ofUpstream: upstream) else { return nil }
-        let remoteBranch = Ref.localBranch(String(upstream.shortName.dropFirst(remote.rawValue.count + 1)))
+        let remoteBranch = Ref.localBranch(String(upstream.shortName.dropFirst(remote.name.count + 1)))
         return MenuEntry(LocalizedStringResource("branch.menu.push", defaultValue: "Push \(name.pill)", bundle: .module)) { [weak self] in
             self?.push(.branch(name, remote: remote, remoteBranch: remoteBranch, setUpstream: false, forceWithLease: false), upstream: upstream)
         }
@@ -97,10 +97,10 @@ final class PushUseCase {
     func firstPush(of branch: Ref? = nil) {
         guard let branch = branch ?? self.branch, !remotes.isEmpty else { return }
         let form = ActionForm(title: LocalizedStringResource("push.setUpstream.title", defaultValue: "Push \(branch.pill)", bundle: .module), confirm: LocalizedStringResource("push.setUpstream.confirm", defaultValue: "Push Branch", bundle: .module))
-        form.addChoice(key: "remote", label: LocalizedStringResource("push.setUpstream.remote", defaultValue: "Remote", bundle: .module, comment: "Field label: the remote to push to."), options: remotes.map { ($0.rawValue, .verbatim($0.rawValue)) }, selected: remotes.contains(RemoteName("origin")) ? "origin" : remotes[0].rawValue)
+        form.addChoice(key: "remote", label: LocalizedStringResource("push.setUpstream.remote", defaultValue: "Remote", bundle: .module, comment: "Field label: the remote to push to."), options: remotes.map { ($0.name, .verbatim($0.name)) }, selected: remotes.contains(Remote("origin")) ? "origin" : remotes[0].name)
         form.addField(key: "name", label: LocalizedStringResource("push.setUpstream.remoteName", defaultValue: "Branch on the remote", bundle: .module), value: branch.shortName)
         Task {
-            guard let values = await prompter.ask(form), let remote = values.text["remote"].map({ RemoteName($0) }), let name = values.value("name") else { return }
+            guard let values = await prompter.ask(form), let remote = values.text["remote"].map({ Remote($0) }), let name = values.value("name") else { return }
             push(.branch(branch, remote: remote, remoteBranch: .localBranch(name), setUpstream: true, forceWithLease: false), upstream: .remoteBranch(name, on: remote))
         }
     }

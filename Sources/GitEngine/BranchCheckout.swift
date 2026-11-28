@@ -13,7 +13,7 @@ public struct BranchCheckout: Sendable, Hashable {
         /// The local branch follows `from` and has `localCommits` on top of it; `from` has nothing new. It is checked out, and the commits can be kept or dropped by resetting to `from`.
         case ahead(from: Ref, localCommits: Int)
         /// No local branch follows the remote one yet; create one that tracks it.
-        case createTracking(remote: RemoteName)
+        case createTracking(remote: Remote)
     }
 
     /// The local branch that ends up checked out.
@@ -45,7 +45,7 @@ public struct BranchCheckout: Sendable, Hashable {
         }
         let remotes = refs.remoteTrackingBranches.filter { $0.commit == commit && !$0.name.hasSuffix("/HEAD") }
         // With the same branch on several remotes, a new tracking branch follows origin.
-        let origin = RemoteName("origin")
+        let origin = Remote("origin")
         let ordered = remotes.filter { $0.remote == origin } + remotes.filter { $0.remote != origin }
         for remote in ordered {
             let name = remote.branchOnRemote

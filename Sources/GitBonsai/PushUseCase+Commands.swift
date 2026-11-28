@@ -12,7 +12,7 @@ extension PushUseCase: CommandProvider {
         var commands = [Command(.push, context: pushContext, blocker: CommandRules.push(state)) { [weak self] in self?.pushCurrentBranch() }]
         let tagRemotes = state.remotes.isEmpty ? [nil] : state.remotes.map(Optional.some)
         for remote in tagRemotes {
-            commands.append(Command(id: "push.tags.\(remote?.rawValue ?? "")", title: LocalizedStringResource("push.command.tags", defaultValue: "Push Tags", bundle: .module), keywords: Command.searchWords(LocalizedStringResource("command.push.keywords", defaultValue: "push, upload, publish", bundle: .module)), glyph: .glyph(.tag), context: remote?.rawValue, blocker: CommandRules.pushTags(state)) { [weak self] in
+            commands.append(Command(id: "push.tags.\(remote?.name ?? "")", title: LocalizedStringResource("push.command.tags", defaultValue: "Push Tags", bundle: .module), keywords: Command.searchWords(LocalizedStringResource("command.push.keywords", defaultValue: "push, upload, publish", bundle: .module)), glyph: .glyph(.tag), context: remote?.name, blocker: CommandRules.pushTags(state)) { [weak self] in
                 guard let remote else { return }
                 self?.pushTags(.tags(remote: remote))
             })

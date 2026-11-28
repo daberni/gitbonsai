@@ -4,7 +4,7 @@ import Foundation
 public enum CheckoutTarget: Sendable, Hashable {
     case localBranch(Ref)
     /// The branch as `remote` names it (`refs/heads/…`); the local branch of the same name is checked out, created to track it when missing.
-    case remoteBranch(remote: RemoteName, branch: Ref)
+    case remoteBranch(remote: Remote, branch: Ref)
     /// A new local branch at `revision`, created by the switch; fails when the branch exists.
     case newBranch(Ref, at: Revision)
     /// Detached HEAD at a commit.

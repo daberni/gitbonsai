@@ -12,7 +12,7 @@ final class SidebarTests: XCTestCase {
     private func listing(_ refs: [Ref]) -> RefListing {
         RefListing(
             branches: refs.filter { $0.kind == .branch }.map { Branch(ref: $0, commit: "c0ffee") },
-            remoteTrackingBranches: refs.filter { $0.kind == .remoteTrackingBranch }.map { RemoteTrackingBranch(ref: $0, commit: "c0ffee", remote: RemoteName(String($0.shortName.prefix { $0 != "/" }))) },
+            remoteTrackingBranches: refs.filter { $0.kind == .remoteTrackingBranch }.map { RemoteTrackingBranch(ref: $0, commit: "c0ffee", remote: Remote(String($0.shortName.prefix { $0 != "/" }))) },
             tags: refs.filter { $0.kind == .tag }.map { Tag(ref: $0, commitID: "c0ffee", isAnnotated: false, date: Date(), subject: "") }
         )
     }

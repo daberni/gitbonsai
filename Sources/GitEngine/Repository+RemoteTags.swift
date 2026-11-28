@@ -3,8 +3,8 @@ import Foundation
 extension Repository {
     /// The tags `remote` has, from `git ls-remote --tags`, keyed by name.
     /// git cannot prompt (`GIT_TERMINAL_PROMPT=0`); a remote that does not answer within `timeout` fails with `GitError.kind == .timedOut`, so a caller never waits on the network.
-    public func remoteTags(on remote: RemoteName, timeout: Duration = .seconds(10)) async throws -> [Ref: TagTarget] {
-        let arguments = ["ls-remote", "--tags", remote.rawValue]
+    public func remoteTags(on remote: Remote, timeout: Duration = .seconds(10)) async throws -> [Ref: TagTarget] {
+        let arguments = ["ls-remote", "--tags", remote.name]
         let output = try await Self.withTimeout(timeout, arguments: arguments) { [runner] in try await runner.run(arguments).stdout }
         return Self.parseRemoteTags(output)
     }

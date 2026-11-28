@@ -31,7 +31,7 @@ public struct Ref: RawRepresentable, Hashable, Comparable, Sendable, Codable, Cu
     }
 
     public static func localBranch(_ name: String) -> Ref { Ref(parsed: "refs/heads/\(name)") }
-    public static func remoteBranch(_ branch: String, on remote: RemoteName) -> Ref { Ref(parsed: "refs/remotes/\(remote)/\(branch)") }
+    public static func remoteBranch(_ branch: String, on remote: Remote) -> Ref { Ref(parsed: "refs/remotes/\(remote)/\(branch)") }
     public static func tag(_ name: String) -> Ref { Ref(parsed: "refs/tags/\(name)") }
 
     public var kind: Kind {
@@ -51,7 +51,7 @@ public struct Ref: RawRepresentable, Hashable, Comparable, Sendable, Codable, Cu
     public var shortName: String { strip("refs/heads/") ?? strip("refs/remotes/") ?? strip("refs/tags/") ?? rawValue }
 
     /// For a remote-tracking branch of `remote`, the branch as the remote names it (`refs/heads/main` for `refs/remotes/origin/main`); nil when the ref is no branch of that remote.
-    public func branch(on remote: RemoteName) -> Ref? {
+    public func branch(on remote: Remote) -> Ref? {
         strip("refs/remotes/\(remote)/").map { .localBranch($0) }
     }
 

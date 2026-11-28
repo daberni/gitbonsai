@@ -7,7 +7,7 @@ struct RepositoryCommandState: Sendable, Equatable {
     var branch: Ref?
     var headSHA: ObjectName?
     var upstream: String?
-    var remotes: [RemoteName]
+    var remotes: [Remote]
     var stagedCount: Int
     /// Tracked files with changes in the working tree, untracked files included.
     var unstagedCount: Int
@@ -17,7 +17,7 @@ struct RepositoryCommandState: Sendable, Equatable {
     var stashCount: Int
     var operation: OperationProgress.Kind?
 
-    init(branch: Ref? = nil, headSHA: ObjectName? = nil, upstream: String? = nil, remotes: [RemoteName] = [], stagedCount: Int = 0, unstagedCount: Int = 0, trackedChangeCount: Int = 0, conflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil) {
+    init(branch: Ref? = nil, headSHA: ObjectName? = nil, upstream: String? = nil, remotes: [Remote] = [], stagedCount: Int = 0, unstagedCount: Int = 0, trackedChangeCount: Int = 0, conflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil) {
         self.branch = branch
         self.headSHA = headSHA
         self.upstream = upstream
@@ -30,7 +30,7 @@ struct RepositoryCommandState: Sendable, Equatable {
         self.operation = operation
     }
 
-    init(status: RepositoryStatus?, remotes: [RemoteName], stashCount: Int, operation: OperationProgress.Kind?) {
+    init(status: RepositoryStatus?, remotes: [Remote], stashCount: Int, operation: OperationProgress.Kind?) {
         let entries = status?.entries.filter { !$0.isIgnored } ?? []
         self.init(
             branch: status?.branch.branch,

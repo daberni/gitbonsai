@@ -15,7 +15,7 @@ extension Ref: ExpressibleByStringLiteral {
     }
 }
 
-extension RemoteName: ExpressibleByStringLiteral {
+extension Remote: ExpressibleByStringLiteral {
     public init(stringLiteral value: String) {
         self.init(value)
     }

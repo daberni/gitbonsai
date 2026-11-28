@@ -7,7 +7,7 @@ final class RefJumpTests: XCTestCase {
     private func listing(branches: [String], remotes: [String] = [], tags: [String] = []) -> RefListing {
         RefListing(
             branches: branches.map { Branch(ref: .localBranch($0), commit: ObjectName("sha-" + $0)) },
-            remoteTrackingBranches: remotes.map { RemoteTrackingBranch(ref: Ref("refs/remotes/" + $0)!, commit: ObjectName("sha-" + $0), remote: RemoteName(String($0.prefix { $0 != "/" }))) },
+            remoteTrackingBranches: remotes.map { RemoteTrackingBranch(ref: Ref("refs/remotes/" + $0)!, commit: ObjectName("sha-" + $0), remote: Remote(String($0.prefix { $0 != "/" }))) },
             tags: tags.map { Tag(ref: .tag($0), commitID: ObjectName("sha-" + $0), isAnnotated: false, date: Date(), subject: "") }
         )
     }

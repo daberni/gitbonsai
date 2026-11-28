@@ -28,7 +28,7 @@ extension RepositoryViewController {
         case .localBranch:
             checkoutUseCase.perform(.localBranch(.localBranch(target.name)), worktreePath: viewModel.branchesInOtherWorktrees[.localBranch(target.name)]?.path)
         case .remoteBranch(let remote):
-            checkoutUseCase.perform(.remoteBranch(remote: remote, branch: .localBranch(String(target.name.dropFirst(remote.rawValue.count + 1)))), worktreePath: nil)
+            checkoutUseCase.perform(.remoteBranch(remote: remote, branch: .localBranch(String(target.name.dropFirst(remote.name.count + 1)))), worktreePath: nil)
         case .tag:
             if let commit = target.commit { checkoutUseCase.perform(.commit(commit), worktreePath: nil) }
         case .worktree(let path, _):

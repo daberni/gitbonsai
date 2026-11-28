@@ -36,7 +36,7 @@ final class RemoteConfigTests: XCTestCase {
 
         try await repo.repository.setRemoteURL("team/ü", url: "https://example.invalid/other.git")
         let remotes = try await repo.repository.remotes()
-        XCTAssertEqual(remotes, [Remote(name: "team/ü", url: "https://example.invalid/other.git")])
+        XCTAssertEqual(remotes, [Remote("team/ü", url: "https://example.invalid/other.git")])
 
         try await repo.repository.removeRemote("team/ü")
         let removed = try await repo.repository.remotes().map(\.name)
@@ -62,11 +62,11 @@ final class RemoteConfigTests: XCTestCase {
         defer { fixture.remove() }
         let repo = fixture.worktree
         for name in ["origin", "team/fork", "ü-remote"] {
-            let valid = await repo.repository.isValidRemoteName(RemoteName(name))
+            let valid = await repo.repository.isValidRemoteName(Remote(name))
             XCTAssertTrue(valid, name)
         }
         for name in ["", "with space", "a..b", "-option", "trailing/", "x:y"] {
-            let valid = await repo.repository.isValidRemoteName(RemoteName(name))
+            let valid = await repo.repository.isValidRemoteName(Remote(name))
             XCTAssertFalse(valid, name)
         }
     }

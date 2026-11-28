@@ -24,7 +24,7 @@ enum SidebarItem {
         switch self {
         case .worktree(let info, let isCurrent): .worktree(info, isCurrent: isCurrent)
         case .row(let row): row.ref.map(SidebarMenuSubject.branch)
-        case .header(let key, _, _, _, _): key.hasPrefix(Self.remotePrefix) ? .remote(RemoteName(String(key.dropFirst(Self.remotePrefix.count)))) : nil
+        case .header(let key, _, _, _, _): key.hasPrefix(Self.remotePrefix) ? .remote(Remote(String(key.dropFirst(Self.remotePrefix.count)))) : nil
         }
     }
 
@@ -68,7 +68,7 @@ enum SidebarMenuSubject {
     case branch(Ref)
     case worktree(WorktreeInfo, isCurrent: Bool)
     /// A remote's header.
-    case remote(RemoteName)
+    case remote(Remote)
 
     var menuSubject: MenuSubject {
         switch self {
@@ -110,10 +110,10 @@ struct SidebarContent {
     var headSHA: ObjectName?
     var branchesInOtherWorktrees: [Ref: Worktree] = [:]
     /// The configured remotes; one without fetched branches still gets its header.
-    var remotes: [RemoteName]
+    var remotes: [Remote]
 
     @MainActor
-    init(model: GraphViewModel, remotes: [RemoteName]) {
+    init(model: GraphViewModel, remotes: [Remote]) {
         refs = model.refs
         checkedOut = model.currentBranch
         worktrees = model.worktrees
@@ -125,7 +125,7 @@ struct SidebarContent {
         self.remotes = remotes
     }
 
-    init(refs: RefListing, checkedOut: Ref? = nil, worktrees: [WorktreeInfo] = [], currentWorktree: String? = nil, changes: Int = 0, stashes: Int = 0, headSHA: ObjectName? = nil, remotes: [RemoteName] = []) {
+    init(refs: RefListing, checkedOut: Ref? = nil, worktrees: [WorktreeInfo] = [], currentWorktree: String? = nil, changes: Int = 0, stashes: Int = 0, headSHA: ObjectName? = nil, remotes: [Remote] = []) {
         self.refs = refs
         self.checkedOut = checkedOut
         self.worktrees = worktrees
@@ -204,10 +204,10 @@ struct SidebarOutline {
 
         var remotes = Dictionary(uniqueKeysWithValues: content.remotes.map { ($0, [Ref]()) })
         for branch in content.refs.remoteTrackingBranches where !branch.name.hasSuffix("/HEAD") { remotes[branch.remote, default: []].append(branch.ref) }
-        for (index, remote) in remotes.keys.sorted(by: { $0.rawValue == "origin" ? true : $1.rawValue == "origin" ? false : $0 < $1 }).enumerated() {
+        for (index, remote) in remotes.keys.sorted(by: { $0.name == "origin" ? true : $1.name == "origin" ? false : $0 < $1 }).enumerated() {
             let refs = remotes[remote]!
-            let key = SidebarItem.remotePrefix + remote.rawValue
-            result.append(section(key, title: remote.rawValue, count: refs.count, icon: .cloud, startCollapsed: index > 0 || refs.count > Self.expandedRemoteLimit, children: branches(refs, display: { String($0.shortName.dropFirst(remote.rawValue.count + 1)) }, section: key)))
+            let key = SidebarItem.remotePrefix + remote.name
+            result.append(section(key, title: remote.name, count: refs.count, icon: .cloud, startCollapsed: index > 0 || refs.count > Self.expandedRemoteLimit, children: branches(refs, display: { String($0.shortName.dropFirst(remote.name.count + 1)) }, section: key)))
         }
         result.append(SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.addRemote", defaultValue: "Add Remote…", bundle: .module), expander: .plus, ghost: true, target: SidebarItem.addRemoteTarget)), id: SidebarItem.addRemoteTarget))
         return result
@@ -222,7 +222,7 @@ struct SidebarOutline {
         case .localBranch:
             (section, display) = ("local", target.name)
         case .remoteBranch(let remote):
-            (section, display) = (SidebarItem.remotePrefix + remote.rawValue, String(target.name.dropFirst(remote.rawValue.count + 1)))
+            (section, display) = (SidebarItem.remotePrefix + remote.name, String(target.name.dropFirst(remote.name.count + 1)))
         case .worktree(let path, _):
             setCollapsed("worktrees", false)
             return "worktree:" + path

@@ -13,7 +13,7 @@ final class RemotesTests: XCTestCase {
         try repo.git("config", "remote.nourl.fetch", "+refs/heads/*:refs/remotes/nourl/*")
 
         let remotes = try await repo.worktree.repository.remotes()
-        XCTAssertEqual(remotes, [Remote(name: "upstream", url: "https://github.com/owner/project.git"), Remote(name: "my.fork", url: "git@github.com:me/project.git"), Remote(name: "nourl", url: nil)])
+        XCTAssertEqual(remotes, [Remote("upstream", url: "https://github.com/owner/project.git"), Remote("my.fork", url: "git@github.com:me/project.git"), Remote("nourl", url: nil)])
     }
 
     func testNoRemotes() async throws {

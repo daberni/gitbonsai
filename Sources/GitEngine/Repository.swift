@@ -54,7 +54,7 @@ public final class Repository: Sendable {
     public func refListing() async throws -> RefListing {
         async let configured = remotes()
         let result = try await runner.run(["for-each-ref", RefsParser.formatArgument, "refs/heads", "refs/remotes", "refs/tags"])
-        return RefsParser.parse(result.stdout, remotes: try await configured.map(\.name))
+        return RefsParser.parse(result.stdout, remotes: try await configured)
     }
 
     public func worktrees() async throws -> [Worktree] {
