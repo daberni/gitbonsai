@@ -3410,6 +3410,24 @@
         }
       }
     },
+    "command.openEditorIn.title" : {
+      "comment" : "A command bar entry that opens the repository in one named editor.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Editor öffnen — %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open in editor — %@"
+          }
+        }
+      }
+    },
     "command.openRepository.keywords" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -3491,6 +3509,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Open in Terminal"
+          }
+        }
+      }
+    },
+    "command.openTerminalIn.title" : {
+      "comment" : "A command bar entry that opens the repository in one named terminal.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Terminal öffnen — %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open in terminal — %@"
           }
         }
       }

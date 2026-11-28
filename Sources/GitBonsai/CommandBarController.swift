@@ -134,7 +134,9 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
                 return CommandRowView.Content(command: command, titleRanges: group.best.nameRanges, sameCommit: sameCommit, checkout: byID[group.checkoutTarget.id]?.ref)
             }
         } else {
-            let candidates = step.commands.map { CommandRanking.Candidate(id: $0.id, title: $0.title, keywords: $0.keywords + [$0.context].compactMap { $0 }, isEnabled: $0.isEnabled) }
+            let commands = steps.count == 1 ? Command.searchable(step.commands, query: step.query) : step.commands
+            let byID = Dictionary(commands.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let candidates = commands.map { CommandRanking.Candidate(id: $0.id, title: $0.title, keywords: $0.keywords + [$0.context].compactMap { $0 }, isEnabled: $0.isEnabled) }
             let recent = steps.count == 1 ? recents.ids : []
             rows = CommandRanking.rank(candidates, query: step.query, recent: recent).compactMap { result in byID[result.id].map { CommandRowView.Content(command: $0, titleRanges: result.titleRanges) } }
         }

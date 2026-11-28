@@ -32,6 +32,8 @@ struct Command {
     let action: Action
     /// Set on the entries of "Go to Ref…": the bar ranks such a list by ref name and draws the name as a pill.
     var ref: RefEntry? = nil
+    /// The choices of a `.choose` step as entries of their own, such as "Open in editor — Zed": the bar lists them instead of this command while a search text is entered, so one search finds and runs the combination.
+    var direct: [Command] = []
 
     var isEnabled: Bool { disabledReason == nil }
 
@@ -73,6 +75,14 @@ extension Command {
             if !trimmed.isEmpty, !words.contains(trimmed) { words.append(trimmed) }
         }
         return words
+    }
+}
+
+extension Command {
+    /// The entries the bar searches: with a search text, a command that offers `direct` choices is replaced by them; without one the two-step entry stays, which keeps the list short.
+    static func searchable(_ commands: [Command], query: String) -> [Command] {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return commands }
+        return commands.flatMap { $0.direct.isEmpty || !$0.isEnabled ? [$0] : $0.direct }
     }
 }
 

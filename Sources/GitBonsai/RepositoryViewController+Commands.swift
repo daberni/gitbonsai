@@ -103,13 +103,22 @@ extension RepositoryViewController: CommandProvider {
         let shown = ExternalApps.shown(kind, settings: settings)
         let none: LocalizedStringResource = kind == .editor ? LocalizedStringResource("command.openEditor.notFound", defaultValue: "No editor found", bundle: .module) : LocalizedStringResource("command.openTerminal.notFound", defaultValue: "No terminal found", bundle: .module)
         let placeholder: LocalizedStringResource = kind == .editor ? LocalizedStringResource("command.chooseEditor.searchPlaceholder", defaultValue: "Search editors", bundle: .module) : LocalizedStringResource("command.chooseTerminal.searchPlaceholder", defaultValue: "Search terminals", bundle: .module)
-        return Command(spec, keywords: shown.map(\.app.name), context: context, disabledReason: shown.isEmpty ? none : nil, action: .choose(placeholder: placeholder) {
+        let defaultMark = String(localized: "common.default", defaultValue: "Default", bundle: .module, comment: "Marks the default app in the list of editors or terminals.")
+        var command = Command(spec, keywords: shown.map(\.app.name), context: context, disabledReason: shown.isEmpty ? none : nil, action: .choose(placeholder: placeholder) {
             shown.map { choice in
-                Command(id: choice.app.bundleID, title: .verbatim(choice.app.name), glyph: .app(choice.url), context: choice.app.bundleID == preferred?.app.bundleID ? String(localized: "common.default", defaultValue: "Default", bundle: .module, comment: "Marks the default app in the list of editors or terminals.") : nil) {
+                Command(id: choice.app.bundleID, title: .verbatim(choice.app.name), glyph: .app(choice.url), context: choice.app.bundleID == preferred?.app.bundleID ? defaultMark : nil) {
                     ExternalApps.open(folder, in: choice.app, at: choice.url)
                 }
             }
         })
+        command.direct = shown.map { choice in
+            let name = choice.app.name
+            let title: LocalizedStringResource = kind == .editor ? LocalizedStringResource("command.openEditorIn.title", defaultValue: "Open in editor — \(name)", bundle: .module, comment: "A command bar entry that opens the repository in one named editor.") : LocalizedStringResource("command.openTerminalIn.title", defaultValue: "Open in terminal — \(name)", bundle: .module, comment: "A command bar entry that opens the repository in one named terminal.")
+            return Command(id: "\(spec.id).\(choice.app.bundleID)", title: title, keywords: command.keywords.filter { !shown.map(\.app.name).contains($0) } + [name], glyph: .app(choice.url), scope: spec.scope, context: context) {
+                ExternalApps.open(folder, in: choice.app, at: choice.url)
+            }
+        }
+        return command
     }
 
     func copyCommands(_ state: RepositoryCommandState) -> [Command] {
