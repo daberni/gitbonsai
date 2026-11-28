@@ -103,7 +103,7 @@ extension GraphViewModel {
     /// The history keeps its selection unless `focus` asks for another row. The status line's note stays as it is.
     private func update(focus requested: Focus = .keepSelection) async {
         guard !isLoading else {
-            reload(focus: requested == .followHead ? .current : requested)
+            reload(focus: Self.reloadFocus(requested))
             return
         }
         let headBefore = headSHA
@@ -189,12 +189,24 @@ extension GraphViewModel {
         maxLaneCount = laneCount
         if historyMoved { computeReachability() }
         readRevision += 1
-        let focus: Focus = requested == .followHead ? (head == headBefore ? .keepSelection : .current) : requested
+        let focus: Focus = switch requested {
+        case .followHead: head == headBefore ? .keepSelection : .current
+        default: requested
+        }
         onRowsRebuilt?(rowDiff(layoutDiff, from: shown, to: next), focus)
         onMetadataChanged?()
         setSummary(loadedSummary + " · " + String(localized: "history.status.view", defaultValue: "view \(elapsed(since: start))", bundle: .module, comment: "Status line: how long updating the history view took, e.g. view 3 ms"))
         // The other worktrees' change counters are slow to gather and nothing waits for them.
         Task { await loadWorktreeStatuses() }
+    }
+
+    /// A reload forgets the rows before HEAD is read again, so a selection can follow HEAD only by selecting the current row.
+    private static func reloadFocus(_ requested: Focus) -> Focus {
+        switch requested {
+        case .followHead: .current
+        case .followSelectedHead: .keepSelection
+        default: requested
+        }
     }
 
     /// Reads the whole log into rows of their own while the table keeps showing the current ones. Nil when the log could not be read to its end.

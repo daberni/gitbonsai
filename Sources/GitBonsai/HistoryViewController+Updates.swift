@@ -40,7 +40,11 @@ extension HistoryViewController {
     /// A refresh swapped in new rows. The table takes in only the difference without animation, so unchanged rows stay as they are on screen; a reorder reloads every row once.
     /// The selected commit stays where it was on screen unless the focus moves elsewhere or the commit left the history.
     func rowsRebuilt(_ diff: HistoryRowDiff?, focus: GraphViewModel.Focus) {
-        let kept = focus == .keepSelection || focus == .keepPlace ? anchor() : nil
+        if case .followSelectedHead(let from?) = focus, let head = viewModel.headSHA, head != from { followRewrite(of: from, to: head) }
+        let kept: Anchor? = switch focus {
+        case .keepSelection, .keepPlace, .followSelectedHead: anchor()
+        case .current, .followHead: nil
+        }
         let top = tableView.enclosingScrollView?.contentView.bounds.minY
         selectedRow = -1
         selectedRows = []
@@ -60,7 +64,7 @@ extension HistoryViewController {
         columnsController.update(laneCount: viewModel.maxLaneCount)
         search.historyChanged()
         switch focus {
-        case .keepSelection where restore(kept), .keepPlace where restore(kept): break
+        case .keepSelection where restore(kept), .keepPlace where restore(kept), .followSelectedHead where restore(kept): break
         case .keepPlace:
             staysUnselected = true
             if let top { scroll(toY: top) }

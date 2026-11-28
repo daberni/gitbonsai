@@ -70,19 +70,20 @@ final class PullUseCase {
 
     private func pullAndRefresh(_ variant: PullVariant) async -> Bool {
         let repository = viewModel.repository
+        let focus = GraphViewModel.Focus.followSelectedHead(from: viewModel.headSHA)
         let upstreamName = upstream?.name ?? String(localized: "pull.diverged.upstreamName", defaultValue: "Upstream", bundle: .module, comment: "Stands for the upstream branch when its name is unknown.")
         do {
             let result = try await Signposts.measure("pull", variant.commandLine) { try await repository.pull(variant) }
-            await viewModel.refresh(note: variant.commandLine + (result.localChangesConflicted ? " · " + Self.conflictedChanges : ""), focus: .followHead)
+            await viewModel.refresh(note: variant.commandLine + (result.localChangesConflicted ? " · " + Self.conflictedChanges : ""), focus: focus)
             if result.localChangesConflicted { prompter.toast(RefString(LocalizedStringResource("pull.toast.doneWithConflicts", defaultValue: "Pull done, local changes brought back with conflicts, stash “autostash” stays", bundle: .module)), action: prompter.showConflictsAction) }
             return true
         } catch is CancellationError {
-            await viewModel.refreshAfterCancel(variant.commandLine, focus: .followHead)
+            await viewModel.refreshAfterCancel(variant.commandLine, focus: focus)
         } catch let error as GitError where error.isDivergedPull {
-            await viewModel.refresh(note: nil, focus: .followHead)
+            await viewModel.refresh(note: nil, focus: focus)
             await offerRebase(after: error, upstream: upstreamName)
         } catch {
-            await viewModel.refresh(note: nil, focus: .followHead)
+            await viewModel.refresh(note: nil, focus: focus)
             await prompter.reportUnlessStopped(error, title: LocalizedStringResource("failure.pull.failed", defaultValue: "Pull failed", bundle: .module), stop: .pull, actions: [], in: repository)
         }
         return false
