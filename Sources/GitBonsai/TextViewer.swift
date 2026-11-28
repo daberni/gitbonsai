@@ -63,6 +63,9 @@ final class TextViewer: NSView {
         textView.selectionManager.highlightSelectedLine = false
         // The backdrop draws the selection: CodeEditTextView ends a selected line's fill at a text width it never measures (see `fitWidth`).
         textView.selectionManager.selectionBackgroundColor = .clear
+        textView.selectionManager.insertionPointColor = .clear
+        // CodeEditTextView fills the line of a caret even with `highlightSelectedLine` off.
+        textView.selectionManager.selectedLineBackgroundColor = .clear
         textView.setAccessibilityIdentifier("textViewer.text")
         let click = NSClickGestureRecognizer(target: self, action: #selector(clicked))
         click.delaysPrimaryMouseButtonEvents = false
@@ -183,7 +186,10 @@ final class TextViewer: NSView {
     /// Lets the text be typed into; the context menu then offers the library's Cut, Copy and Paste.
     var isEditable: Bool {
         get { textView.isEditable }
-        set { textView.isEditable = newValue }
+        set {
+            textView.isEditable = newValue
+            textView.selectionManager.insertionPointColor = newValue ? Theme.ink : .clear
+        }
     }
 
     /// Takes new decorations for a text the user just edited, keeping the caret, the selection and the scroll position; `content` must hold the text as it is now.
@@ -294,10 +300,17 @@ final class TextViewer: NSView {
         return IndexSet(textView.selectionManager.textSelections.filter { $0.range.length > 0 }.flatMap { Array(document.selection(of: $0.range).lines) })
     }
 
-    /// CodeEditTextView keeps the selection on a single click into read-only text; a native text view ends it there.
+    /// CodeEditTextView neither ends the selection nor places a caret on a single click into read-only text, and its double and triple clicks only grow a caret into the word or line around it; a native text view does both.
     @objc private func clicked(_ recognizer: NSClickGestureRecognizer) {
-        guard !isEditable, !(NSApp.currentEvent?.modifierFlags.contains(.shift) ?? false) else { return }
-        clearSelection()
+        guard !isEditable, let event = NSApp.currentEvent, event.clickCount == 1, !event.modifierFlags.contains(.shift) else { return }
+        placeCaret(at: recognizer.location(in: textView))
+    }
+
+    /// The caret stays invisible while the text is read-only (see `isEditable`); it only anchors the next double or triple click.
+    func placeCaret(at point: NSPoint) {
+        guard let offset = textView.layoutManager.textOffsetAtPoint(point) else { return clearSelection() }
+        textView.selectionManager.setSelectedRanges([NSRange(location: offset, length: 0)])
+        textView.needsDisplay = true
     }
 
     func clearSelection() {
