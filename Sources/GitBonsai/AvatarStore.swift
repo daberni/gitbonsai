@@ -112,8 +112,8 @@ final class AvatarStore {
 
     private static func resolveService(of repository: Repository) async -> AvatarService {
         let urls = try? await repository.remoteURLs()
-        let remotes = (urls?.remotes ?? []).map { (name: $0.name, url: $0.url) }
-        let url = AvatarService.remoteURL(in: remotes, upstreamRemote: urls?.upstreamRemote)
+        let remotes = (urls?.remotes ?? []).map { (name: $0.name.rawValue, url: $0.url) }
+        let url = AvatarService.remoteURL(in: remotes, upstreamRemote: urls?.upstreamRemote?.rawValue)
         return url.map(AvatarService.init(remoteURL:)) ?? AvatarService.none
     }
 

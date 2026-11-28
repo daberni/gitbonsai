@@ -2,9 +2,10 @@ import Foundation
 
 /// A tag as the Tags list shows it.
 public struct Tag: Sendable, Hashable, Identifiable {
-    public var id: String { name }
+    public var id: RefName { ref }
+    public let ref: RefName
     /// Short name without `refs/tags/`.
-    public let name: String
+    public var name: String { ref.shortName }
     /// The commit the tag points to, peeled through an annotated tag object.
     public let commitID: ObjectID
     /// Annotated tags are objects of their own with tagger, date and message; lightweight tags are only a ref.
@@ -14,8 +15,8 @@ public struct Tag: Sendable, Hashable, Identifiable {
     /// First line of the tag message, or of the commit message for a lightweight tag.
     public let subject: String
 
-    public init(name: String, commitID: ObjectID, isAnnotated: Bool, date: Date, subject: String) {
-        self.name = name
+    public init(ref: RefName, commitID: ObjectID, isAnnotated: Bool, date: Date, subject: String) {
+        self.ref = ref
         self.commitID = commitID
         self.isAnnotated = isAnnotated
         self.date = date

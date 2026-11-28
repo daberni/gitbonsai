@@ -42,7 +42,7 @@ enum RefItemStyle {
         switch section {
         case .current: String(localized: "refPicker.section.current", defaultValue: "Current", bundle: .module, comment: "Ref picker section with HEAD and the commit the picker was opened for.")
         case .local: String(localized: "refPicker.section.local", defaultValue: "Local Branches", bundle: .module)
-        case .remote(let remote): String(localized: "refPicker.section.remote", defaultValue: "Remote Branches · \(remote)", bundle: .module)
+        case .remote(let remote): String(localized: "refPicker.section.remote", defaultValue: "Remote Branches · \(remote.rawValue)", bundle: .module)
         case .tags: String(localized: "refPicker.section.tags", defaultValue: "Tags", bundle: .module)
         case .commit: String(localized: "refPicker.section.commit", defaultValue: "Commit", bundle: .module)
         }

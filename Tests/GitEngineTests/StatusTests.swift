@@ -27,7 +27,7 @@ final class StatusTests: XCTestCase {
         let byPath = Dictionary(uniqueKeysWithValues: status.entries.map { ($0.path, $0) })
 
         XCTAssertEqual(status.branch.headSHA, head2)
-        XCTAssertEqual(status.branch.branch, "main")
+        XCTAssertEqual(status.branch.branch, .localBranch("main"))
         XCTAssertNil(status.branch.upstream)
 
         let staged = try XCTUnwrap(byPath["staged.txt"])
@@ -88,7 +88,7 @@ final class StatusTests: XCTestCase {
         let status = try await fixture.repository.status()
 
         XCTAssertNil(status.branch.headSHA)
-        XCTAssertEqual(status.branch.branch, "main")
+        XCTAssertEqual(status.branch.branch, .localBranch("main"))
         XCTAssertEqual(status.entries.map(\.path), ["new.txt"])
     }
 

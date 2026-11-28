@@ -90,7 +90,7 @@ final class CommandRankingTests: XCTestCase {
 }
 
 final class CommandRulesTests: XCTestCase {
-    private let clean = RepositoryCommandState(branch: "main", headSHA: "abc", upstream: "origin/main", remotes: ["origin"])
+    private let clean = RepositoryCommandState(branch: .localBranch("main"), headSHA: "abc", upstream: "origin/main", remotes: ["origin"])
 
     func testPullNeedsBranchRemoteUpstreamAndNoRunningOperation() {
         XCTAssertNil(CommandRules.pull(clean))
@@ -123,11 +123,11 @@ final class CommandRulesTests: XCTestCase {
     func testFastForwardToHeadOnlyForAnotherBranchBehindHead() {
         // a ← b ← c (HEAD on main), d forked from a.
         let reachableFromHead: Set<ObjectID> = ["c", "b", "a"]
-        XCTAssertNil(CommandRules.fastForwardToHead(branch: "old", currentBranch: "main", branchHead: "a", head: "c", reachableFromHead: reachableFromHead))
-        XCTAssertEqual(CommandRules.fastForwardToHead(branch: "main", currentBranch: "main", branchHead: "c", head: "c", reachableFromHead: reachableFromHead), .upToDate)
-        XCTAssertEqual(CommandRules.fastForwardToHead(branch: "same", currentBranch: "main", branchHead: "c", head: "c", reachableFromHead: reachableFromHead), .upToDate)
-        XCTAssertEqual(CommandRules.fastForwardToHead(branch: "forked", currentBranch: "main", branchHead: "d", head: "c", reachableFromHead: reachableFromHead), .notFastForward)
-        XCTAssertEqual(CommandRules.fastForwardToHead(branch: "old", currentBranch: nil, branchHead: "a", head: "c", reachableFromHead: reachableFromHead), .detachedHead)
+        XCTAssertNil(CommandRules.fastForwardToHead(branch: .localBranch("old"), currentBranch: .localBranch("main"), branchHead: "a", head: "c", reachableFromHead: reachableFromHead))
+        XCTAssertEqual(CommandRules.fastForwardToHead(branch: .localBranch("main"), currentBranch: .localBranch("main"), branchHead: "c", head: "c", reachableFromHead: reachableFromHead), .upToDate)
+        XCTAssertEqual(CommandRules.fastForwardToHead(branch: .localBranch("same"), currentBranch: .localBranch("main"), branchHead: "c", head: "c", reachableFromHead: reachableFromHead), .upToDate)
+        XCTAssertEqual(CommandRules.fastForwardToHead(branch: .localBranch("forked"), currentBranch: .localBranch("main"), branchHead: "d", head: "c", reachableFromHead: reachableFromHead), .notFastForward)
+        XCTAssertEqual(CommandRules.fastForwardToHead(branch: .localBranch("old"), currentBranch: nil, branchHead: "a", head: "c", reachableFromHead: reachableFromHead), .detachedHead)
     }
 
     func testFirstPushNeedsNoUpstreamButARemoteAndACommit() {
@@ -136,7 +136,7 @@ final class CommandRulesTests: XCTestCase {
         XCTAssertNil(CommandRules.push(state))
         state.headSHA = nil
         XCTAssertEqual(CommandRules.push(state), .noCommits)
-        XCTAssertEqual(CommandRules.pushTags(RepositoryCommandState(branch: "main")), .noRemote)
+        XCTAssertEqual(CommandRules.pushTags(RepositoryCommandState(branch: .localBranch("main"))), .noRemote)
     }
 
     func testIndexCommandsFollowTheCounts() {
@@ -162,7 +162,7 @@ final class CommandRulesTests: XCTestCase {
     func testDiscardAllOnlyCountsTrackedChanges() throws {
         let untracked = StatusEntry(path: "new.txt", originalPath: nil, indexState: .unmodified, worktreeState: .unmodified, isUntracked: true, isIgnored: false, conflict: nil, isSubmodule: false)
         let edited = StatusEntry(path: "a.txt", originalPath: nil, indexState: .unmodified, worktreeState: .modified, isUntracked: false, isIgnored: false, conflict: nil, isSubmodule: false)
-        let branch = BranchStatus(headSHA: "abc", branch: "main", upstream: nil, ahead: 0, behind: 0)
+        let branch = BranchStatus(headSHA: "abc", branch: .localBranch("main"), upstream: nil, ahead: 0, behind: 0)
         let onlyUntracked = RepositoryCommandState(status: RepositoryStatus(branch: branch, entries: [untracked]), remotes: [], stashCount: 0, operation: nil)
         XCTAssertEqual(CommandRules.discardAll(onlyUntracked), .noTrackedChanges)
         XCTAssertNil(CommandRules.stageAll(onlyUntracked))

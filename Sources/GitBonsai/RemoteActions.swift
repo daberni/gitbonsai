@@ -19,7 +19,7 @@ final class RemoteActions {
     }
 
     /// Edit before Remove, against the shared group order: a two-entry menu should not lead with the destructive one.
-    func groups(for remote: String) -> [[MenuEntry]] {
+    func groups(for remote: RemoteName) -> [[MenuEntry]] {
         var edit = MenuEntry(LocalizedStringResource("sidebar.remote.menu.edit", defaultValue: "Edit Remote…", bundle: .module)) { [weak self] in self?.showEdit(remote) }
         edit.toolTip = "git remote rename / git remote set-url"
         var remove = MenuEntry(LocalizedStringResource("sidebar.remote.menu.remove", defaultValue: "Remove Remote", bundle: .module)) { [weak self] in self?.remove(remote) }
@@ -43,7 +43,7 @@ final class RemoteActions {
         }
     }
 
-    func showEdit(_ remote: String) {
+    func showEdit(_ remote: RemoteName) {
         guard sheet == nil, let parent = prompter.window else { return }
         Task {
             let urls = try? await repository.remoteURLs()
@@ -65,7 +65,7 @@ final class RemoteActions {
     }
 
     /// Runs without asking: the status line's Undo adds the remote back as it was and fetches it.
-    func remove(_ remote: String) {
+    func remove(_ remote: RemoteName) {
         let viewModel = viewModel
         let note = "git remote remove \(remote)"
         runner.run(failure: LocalizedStringResource("failure.remote.notRemoved", defaultValue: "Remote not removed", bundle: .module), note: note) { repository in

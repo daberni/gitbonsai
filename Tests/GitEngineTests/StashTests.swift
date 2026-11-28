@@ -93,7 +93,7 @@ final class StashTests: XCTestCase {
         let repo = fixture.repository
 
         let parts = await repo.defaultStashMessageParts()
-        XCTAssertEqual(parts.branch, "main")
+        XCTAssertEqual(parts.branch, .localBranch("main"))
         XCTAssertEqual(parts.subject, "Add the parser")
         let created = try await repo.stash(message: "WIP on main: Add the parser", scope: .includingUntracked)
         XCTAssertEqual(created?.stash.text, "WIP on main: Add the parser")
@@ -339,7 +339,7 @@ final class StashTests: XCTestCase {
         try fixture.commit("moved on", contents: "later\n")
         let stash = try await newest(repo)
 
-        try await repo.createBranch("idea", from: stash)
+        try await repo.createBranch(.localBranch("idea"), from: stash)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "idea")
         XCTAssertEqual(try fixture.objectID("HEAD"), base)
         XCTAssertEqual(try read(fixture, "file.txt"), "stashed\n")

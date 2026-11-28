@@ -4,7 +4,7 @@ import Foundation
 public enum RefJump {
     public enum Kind: Sendable, Hashable {
         case localBranch(isHead: Bool)
-        case remoteBranch(remote: String)
+        case remoteBranch(remote: RemoteName)
         case tag
         case worktree(path: String, isCurrent: Bool)
         case stash
@@ -40,6 +40,16 @@ public enum RefJump {
         public let commit: ObjectID?
         /// Also searched, never highlighted: the worktree's branch, the stash's message.
         public let detail: String?
+
+        /// The branch or tag it stands for; nil for a worktree or a stash.
+        public var ref: RefName? {
+            switch kind {
+            case .localBranch: .localBranch(name)
+            case .remoteBranch: .remoteBranch(name)
+            case .tag: .tag(name)
+            case .worktree, .stash: nil
+            }
+        }
 
         public var id: String {
             switch kind {

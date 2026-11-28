@@ -3,7 +3,7 @@ import GitEngine
 
 extension InteractiveRebaseUseCase: CommandProvider {
     func commands(_ state: RepositoryCommandState) -> [Command] {
-        [Command(.rebaseInteractive, context: state.branch, blocker: CommandRules.rebaseInteractive(state), action: .choose(placeholder: LocalizedStringResource("rebase.command.ontoPlaceholder", defaultValue: "Rebase onto branch or tag", bundle: .module)) { [weak self] in self?.targetChoices() ?? [] })]
+        [Command(.rebaseInteractive, context: state.branch?.shortName, blocker: CommandRules.rebaseInteractive(state), action: .choose(placeholder: LocalizedStringResource("rebase.command.ontoPlaceholder", defaultValue: "Rebase onto branch or tag", bundle: .module)) { [weak self] in self?.targetChoices() ?? [] })]
     }
 
     /// Branches and tags to rebase the current branch onto, with the base the commit menu would detect.
@@ -30,16 +30,16 @@ extension InteractiveRebaseUseCase: CommandProvider {
         }
     }
 
-    private func openSheet(branch: String, onto commit: Commit, ref: Ref, inPlace: Bool) {
+    private func openSheet(branch: RefName, onto commit: Commit, ref: Ref, inPlace: Bool) {
         let name = switch ref.kind {
-        case .localBranch: RefLabel.branch(ref.name)
-        case .tag: RefLabel.tag(ref.name)
-        default: RefLabel.remoteBranch(ref.name)
+        case .localBranch: RefLabel.branch(ref.fullName)
+        case .tag: RefLabel.tag(ref.fullName)
+        default: RefLabel.remoteBranch(ref.fullName)
         }
         let place = RefString(marked: name)
         guard !inPlace else { return openSheet(branch: branch, onto: commit, targetName: place, detection: .plain(moving: 0)) }
         let repository = viewModel.repository
-        let targetRef = ref.kind == .tag ? nil : ref.name
+        let targetRef = ref.kind == .tag ? nil : ref.fullName
         Task {
             let detection = await repository.detectRebaseBase(of: branch, onto: commit.id, targetRef: targetRef)
             openSheet(branch: branch, onto: commit, targetName: place, detection: detection)

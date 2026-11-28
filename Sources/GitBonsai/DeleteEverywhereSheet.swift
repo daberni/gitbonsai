@@ -33,7 +33,7 @@ final class DeleteEverywhereSheet: NSObject {
     }
 
     private var plain: RefString {
-        let rows = deletion.targets.map { target in "\(target.name) \(target.commit.short)\(target.isUnmerged ? " " + unmergedText : "")" }
+        let rows = deletion.targets.map { target in "\(target.ref.shortName) \(target.commit.short)\(target.isUnmerged ? " " + unmergedText : "")" }
         return RefString(verbatim: (rows + checked.map(\.commandLine)).joined(separator: "\n"))
     }
 
@@ -48,9 +48,9 @@ final class DeleteEverywhereSheet: NSObject {
         for target in deletion.targets {
             let box = NSButton(checkboxWithTitle: "", target: self, action: #selector(toggled))
             box.state = .on
-            box.setAccessibilityLabel(target.name)
+            box.setAccessibilityLabel(target.ref.shortName)
             boxes.append(box)
-            let pill = RefPillView(target.name, kind: target.isRemote ? .remoteBranch : .branch, font: Theme.caption)
+            let pill = RefPillView(target.ref.shortName, kind: target.isRemote ? .remoteBranch : .branch, font: Theme.caption)
             let sha = NSTextField(labelWithString: target.commit.short)
             sha.font = Theme.monoSmall
             sha.textColor = Theme.inkMuted

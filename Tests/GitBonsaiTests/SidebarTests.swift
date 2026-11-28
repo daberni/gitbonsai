@@ -14,7 +14,7 @@ final class SidebarTests: XCTestCase {
             kind = .localBranch
         } else if fullName.hasPrefix("refs/remotes/") {
             name = String(fullName.dropFirst("refs/remotes/".count))
-            kind = .remoteBranch(remote: String(name.prefix { $0 != "/" }))
+            kind = .remoteBranch(remote: RemoteName(String(name.prefix { $0 != "/" })))
         } else {
             name = String(fullName.dropFirst("refs/tags/".count))
             kind = .tag
@@ -166,7 +166,7 @@ final class SidebarTests: XCTestCase {
         sidebar.outlineView.keyDown(with: key(KeyCode.return, "\r", in: window))
 
         XCTAssertEqual(shown, [try XCTUnwrap(fixture.model.headSHA)])
-        XCTAssertEqual(checkedOut, [.localBranch("feature/one")])
+        XCTAssertEqual(checkedOut, [.localBranch(.localBranch("feature/one"))])
     }
 
     func testReturnOnAFolderFoldsItAndSpaceOnTheCheckedOutBranchChecksNothingOut() async throws {

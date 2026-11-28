@@ -86,7 +86,7 @@ final class StashActions {
     func stashNow(_ scope: StashScope) {
         Task {
             let parts = await viewModel.repository.defaultStashMessageParts()
-            await stash(message: Self.defaultMessage(branch: parts.branch, subject: parts.subject), scope: scope)
+            await stash(message: Self.defaultMessage(branch: parts.branch?.shortName, subject: parts.subject), scope: scope)
         }
     }
 
@@ -189,7 +189,7 @@ final class StashActions {
         Task {
             guard let values = await prompter.ask(form), let name = values.value("name") else { return }
             popover.close()
-            runner.run(failure: LocalizedStringResource("failure.branch.notCreated", defaultValue: "Branch not created", bundle: .module), note: "git stash branch \(name)") { try await $0.createBranch(name, from: stash) }
+            runner.run(failure: LocalizedStringResource("failure.branch.notCreated", defaultValue: "Branch not created", bundle: .module), note: "git stash branch \(name)") { try await $0.createBranch(.localBranch(name), from: stash) }
         }
     }
 }

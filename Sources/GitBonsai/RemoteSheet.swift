@@ -3,7 +3,7 @@ import GitEngine
 
 /// What the remote sheet asks git to do: add a remote, or give an existing one another name or URL.
 struct RemoteRequest: Equatable {
-    let name: String
+    let name: RemoteName
     let url: String
     /// Fetches the new remote right away; only when adding.
     let fetch: Bool
@@ -17,7 +17,7 @@ final class RemoteSheet: NSViewController {
 
     enum Mode: Equatable {
         case add
-        case edit(name: String, url: String)
+        case edit(name: RemoteName, url: String)
     }
 
     let nameInput = TextInput(placeholder: "upstream")
@@ -30,13 +30,13 @@ final class RemoteSheet: NSViewController {
 
     private let mode: Mode
     private let repository: Repository
-    private let existing: Set<String>
+    private let existing: Set<RemoteName>
     /// Each edit of the name starts a new check; only the latest one may update the form.
     private var check = 0
     private(set) var isNameValid = false
     private var request: RemoteRequest?
 
-    init(mode: Mode, repository: Repository, existing: Set<String>) {
+    init(mode: Mode, repository: Repository, existing: Set<RemoteName>) {
         self.mode = mode
         self.repository = repository
         self.existing = existing
@@ -58,7 +58,7 @@ final class RemoteSheet: NSViewController {
         title.textColor = Theme.ink
 
         if case let .edit(name, url) = mode {
-            nameInput.stringValue = name
+            nameInput.stringValue = name.rawValue
             urlInput.stringValue = url
             isNameValid = true
         }
@@ -150,10 +150,10 @@ final class RemoteSheet: NSViewController {
 
     // MARK: Validation
 
-    private var name: String { nameInput.stringValue.trimmingCharacters(in: .whitespaces) }
+    private var name: RemoteName { RemoteName(nameInput.stringValue.trimmingCharacters(in: .whitespaces)) }
     private var url: String { urlInput.stringValue.trimmingCharacters(in: .whitespaces) }
 
-    private var originalName: String? {
+    private var originalName: RemoteName? {
         if case let .edit(name, _) = mode { name } else { nil }
     }
 
@@ -162,7 +162,7 @@ final class RemoteSheet: NSViewController {
         let current = check
         let candidate = name
         isNameValid = false
-        guard !candidate.isEmpty else { return show(nil) }
+        guard !candidate.rawValue.isEmpty else { return show(nil) }
         if candidate == originalName {
             isNameValid = true
             return show(nil)

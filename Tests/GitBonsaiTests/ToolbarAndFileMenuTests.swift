@@ -102,7 +102,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         try repo.commit("main gone", file: "gone.txt", contents: "y\n")
         XCTAssertThrowsError(try repo.git("merge", "side"))
         await tab.model.refresh(note: nil)
-        tab.conflicts.sides = { ConflictSides(ours: RefLabel.branch("main"), theirs: RefLabel.branch("side")) }
+        tab.conflicts.sides = { ConflictSides(ours: RefLabel.branch(.localBranch("main")), theirs: RefLabel.branch(.localBranch("side"))) }
 
         let both = tab.conflicts.groups(for: ["c.txt"])
         XCTAssertEqual(both.first?.map(\.plainTitle), ["Accept side", "Accept main", "Delete File", "Mark as resolved", "Restore Conflict Markers"])

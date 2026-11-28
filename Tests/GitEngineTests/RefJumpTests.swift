@@ -107,8 +107,8 @@ final class RefJumpTests: XCTestCase {
     }
 
     func testCheckoutRules() {
-        let state = RepositoryCommandState(branch: "main", headSHA: "abc")
-        let busy = RepositoryCommandState(branch: "main", headSHA: "abc", operation: .rebase)
+        let state = RepositoryCommandState(branch: .localBranch("main"), headSHA: "abc")
+        let busy = RepositoryCommandState(branch: .localBranch("main"), headSHA: "abc", operation: .rebase)
         let branch = RefJump.Target(kind: .localBranch(isHead: false), name: "dev", commit: "a")
         XCTAssertNil(CommandRules.checkout(branch, state))
         XCTAssertEqual(CommandRules.checkout(branch, busy), .operationInProgress(.rebase))

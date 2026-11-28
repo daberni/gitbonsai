@@ -68,12 +68,12 @@ final class WorktreeActions {
     private func remove(_ worktree: Worktree) {
         let folder = (worktree.path as NSString).lastPathComponent
         let form = ActionForm(title: LocalizedStringResource("worktree.remove.title", defaultValue: "Remove Worktree?", bundle: .module), names: RefString(marked: RefLabel.worktree(folder)), confirm: LocalizedStringResource("worktree.remove.confirm", defaultValue: "Remove", bundle: .module))
-        if let branch = worktree.branchName { form.addCheckbox(LocalizedStringResource("worktree.remove.deleteBranch", defaultValue: "Also delete branch \(RefLabel.branch(branch))", bundle: .module), checked: false) }
+        if let branch = worktree.branch { form.addCheckbox(LocalizedStringResource("worktree.remove.deleteBranch", defaultValue: "Also delete branch \(RefLabel.branch(branch))", bundle: .module), checked: false) }
         form.alert.buttons.first?.hasDestructiveAction = true
         Task {
             guard let values = await prompter.ask(form) else { return }
             guard await runner.removeWorktree(at: worktree.path) else { return }
-            if values.isChecked, let branch = worktree.branchName { await runner.deleteBranch(branch) }
+            if values.isChecked, let branch = worktree.branch { await runner.deleteBranch(branch) }
         }
     }
 

@@ -3,33 +3,33 @@ import Foundation
 extension Repository {
     /// The tags `remote` has, from `git ls-remote --tags`, keyed by name.
     /// git cannot prompt (`GIT_TERMINAL_PROMPT=0`); a remote that does not answer within `timeout` fails with `GitError.kind == .timedOut`, so a caller never waits on the network.
-    public func remoteTags(on remote: String, timeout: Duration = .seconds(10)) async throws -> [String: TagTarget] {
-        let arguments = ["ls-remote", "--tags", remote]
+    public func remoteTags(on remote: RemoteName, timeout: Duration = .seconds(10)) async throws -> [RefName: TagTarget] {
+        let arguments = ["ls-remote", "--tags", remote.rawValue]
         let output = try await Self.withTimeout(timeout, arguments: arguments) { [runner] in try await runner.run(arguments).stdout }
         return Self.parseRemoteTags(output)
     }
 
     /// Fetches one tag from `remote` and nothing else: `--no-tags` keeps git from following other tags along. An existing local tag of that name is not overwritten.
-    public func fetchTag(_ name: String, from remote: String) async throws {
-        _ = try await runner.runWithoutIndex(["fetch", "--no-tags", remote, "refs/tags/\(name):refs/tags/\(name)"])
+    public func fetchTag(_ tag: RefName, from remote: RemoteName) async throws {
+        _ = try await runner.runWithoutIndex(["fetch", "--no-tags", remote.rawValue, "\(tag):\(tag)"])
     }
 
     /// Every local tag, whatever it points at, so that a tag of a tree is not taken for one that exists only on the remote.
-    public func localTagTargets() async throws -> [String: TagTarget] {
+    public func localTagTargets() async throws -> [RefName: TagTarget] {
         let format = "--format=%(refname:strip=2)%1f%(objectname)%1f%(*objectname)%1e"
         let result = try await runner.run(["for-each-ref", format, "refs/tags"])
-        var targets: [String: TagTarget] = [:]
+        var targets: [RefName: TagTarget] = [:]
         for fields in FieldRecords.parse(result.stdout) {
             guard fields.count == 3 else { continue }
             let name = fields[0]
             guard !name.isEmpty else { continue }
-            targets[name] = TagTarget(objectID: ObjectID(fields[1]), commitID: ObjectID(fields[2].isEmpty ? fields[1] : fields[2]))
+            targets[.tag(name)] = TagTarget(objectID: ObjectID(fields[1]), commitID: ObjectID(fields[2].isEmpty ? fields[1] : fields[2]))
         }
         return targets
     }
 
     /// `<object>\trefs/tags/<name>` per tag, followed by `<commit>\trefs/tags/<name>^{}` for an annotated one.
-    static func parseRemoteTags(_ data: Data) -> [String: TagTarget] {
+    static func parseRemoteTags(_ data: Data) -> [RefName: TagTarget] {
         var objects: [String: String] = [:]
         var peeled: [String: String] = [:]
         for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
@@ -44,13 +44,13 @@ extension Repository {
             }
         }
         return objects.reduce(into: [:]) { targets, entry in
-            targets[entry.key] = TagTarget(objectID: ObjectID(entry.value), commitID: ObjectID(peeled[entry.key] ?? entry.value))
+            targets[.tag(entry.key)] = TagTarget(objectID: ObjectID(entry.value), commitID: ObjectID(peeled[entry.key] ?? entry.value))
         }
     }
 
     /// Tags are the same when their refs name the same object; for annotated tags that is the tag object, so a tag recreated on the same commit still differs.
-    public static func compareTags(local: [String: TagTarget], remote: [String: TagTarget]) -> [String: TagSyncState] {
-        var states: [String: TagSyncState] = [:]
+    public static func compareTags(local: [RefName: TagTarget], remote: [RefName: TagTarget]) -> [RefName: TagSyncState] {
+        var states: [RefName: TagSyncState] = [:]
         for (name, target) in local {
             if let remoteTarget = remote[name] {
                 states[name] = remoteTarget.objectID == target.objectID ? .same : .differs(local: target, remote: remoteTarget)

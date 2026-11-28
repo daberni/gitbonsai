@@ -6,21 +6,21 @@ public struct BranchCheckout: Sendable, Hashable {
         /// Switch to the existing local branch.
         case local
         /// The local branch follows `from` and is behind it only; check it out and fast-forward it there.
-        case fastForward(from: String)
+        case fastForward(from: RefName)
         /// The local branch and `from`, the remote branch it follows, both have commits of their own; `localCommits` are those only the local branch has.
         /// It is checked out and then brought up to `from` the way a pull joins them; it is never reset there.
-        case diverged(from: String, localCommits: Int)
+        case diverged(from: RefName, localCommits: Int)
         /// The local branch follows `from` and has `localCommits` on top of it; `from` has nothing new. It is checked out, and the commits can be kept or dropped by resetting to `from`.
-        case ahead(from: String, localCommits: Int)
+        case ahead(from: RefName, localCommits: Int)
         /// No local branch follows the remote one yet; create one that tracks it.
-        case createTracking(remote: String)
+        case createTracking(remote: RemoteName)
     }
 
     /// The local branch that ends up checked out.
-    public let branch: String
+    public let branch: RefName
     public let kind: Kind
 
-    public init(branch: String, kind: Kind) {
+    public init(branch: RefName, kind: Kind) {
         self.branch = branch
         self.kind = kind
     }
@@ -43,18 +43,19 @@ public struct BranchCheckout: Sendable, Hashable {
             choices.append(choice)
         }
         for ref in locals where ref.target == commit && !ref.isHead {
-            add(BranchCheckout(branch: ref.name, kind: .local))
+            add(BranchCheckout(branch: ref.fullName, kind: .local))
         }
         let remotes = refs.filter { ref in
             guard case .remoteBranch = ref.kind else { return false }
             return ref.target == commit && !ref.name.hasSuffix("/HEAD")
         }
         // With the same branch on several remotes, a new tracking branch follows origin.
-        let ordered = remotes.filter { $0.kind == .remoteBranch(remote: "origin") } + remotes.filter { $0.kind != .remoteBranch(remote: "origin") }
+        let origin = RefKind.remoteBranch(remote: RemoteName("origin"))
+        let ordered = remotes.filter { $0.kind == origin } + remotes.filter { $0.kind != origin }
         for ref in ordered {
             guard case .remoteBranch(let remote) = ref.kind else { continue }
-            let branch = String(ref.name.dropFirst(remote.count + 1))
-            if let local = locals.first(where: { $0.upstream == ref.name }) ?? locals.first(where: { $0.name == branch }) {
+            let branch = RefName.localBranch(String(ref.name.dropFirst(remote.rawValue.count + 1)))
+            if let local = locals.first(where: { $0.upstream == ref.fullName }) ?? locals.first(where: { $0.fullName == branch }) {
                 add(counterpartChoice(local, of: ref))
             } else {
                 add(BranchCheckout(branch: branch, kind: .createTracking(remote: remote)))
@@ -66,10 +67,10 @@ public struct BranchCheckout: Sendable, Hashable {
     /// How `local` is checked out from the row of `remote`. The current branch gets only a fast-forward, an update or the choice to drop its own commits; there is nothing to switch to.
     /// The relation is known only when `local` tracks `remote`; a branch that merely shares the name is checked out as it is.
     private static func counterpartChoice(_ local: Ref, of remote: Ref) -> BranchCheckout? {
-        let plain = local.isHead ? nil : BranchCheckout(branch: local.name, kind: .local)
-        guard local.target != remote.target, local.upstream == remote.name, let ahead = local.ahead, let behind = local.behind else { return plain }
-        if behind == 0 { return ahead > 0 ? BranchCheckout(branch: local.name, kind: .ahead(from: remote.name, localCommits: ahead)) : plain }
-        if ahead == 0 { return BranchCheckout(branch: local.name, kind: .fastForward(from: remote.name)) }
-        return BranchCheckout(branch: local.name, kind: .diverged(from: remote.name, localCommits: ahead))
+        let plain = local.isHead ? nil : BranchCheckout(branch: local.fullName, kind: .local)
+        guard local.target != remote.target, local.upstream == remote.fullName, let ahead = local.ahead, let behind = local.behind else { return plain }
+        if behind == 0 { return ahead > 0 ? BranchCheckout(branch: local.fullName, kind: .ahead(from: remote.fullName, localCommits: ahead)) : plain }
+        if ahead == 0 { return BranchCheckout(branch: local.fullName, kind: .fastForward(from: remote.fullName)) }
+        return BranchCheckout(branch: local.fullName, kind: .diverged(from: remote.fullName, localCommits: ahead))
     }
 }

@@ -7,25 +7,25 @@ import GitEngine
 @MainActor
 final class RemoteTagCache {
     enum Lookup {
-        case loaded([String: TagTarget])
+        case loaded([RefName: TagTarget])
         case failed(GitError?)
     }
 
     /// Called when a lookup finished.
     var onChange: (() -> Void)?
     /// The latest answer of each remote, kept while it is asked again.
-    private(set) var lookups: [String: Lookup] = [:]
+    private(set) var lookups: [RemoteName: Lookup] = [:]
     /// The remotes being asked right now.
-    private(set) var pending: Set<String> = []
+    private(set) var pending: Set<RemoteName> = []
     private var repository: Repository?
     /// The URL each remote had when it was asked; a remote that now points elsewhere is asked again.
-    private var urls: [String: String] = [:]
+    private var urls: [RemoteName: String] = [:]
     private var startedAt: Date?
     /// Answers of lookups started before the last round are dropped.
     private var generation = 0
 
     /// Asks every remote whose answer is missing or stale. Returns at once; answers arrive through `onChange`.
-    func refresh(repository: Repository, remotes: [String]) async {
+    func refresh(repository: Repository, remotes: [RemoteName]) async {
         let stale = await isStale(repository: repository, remotes: remotes)
         let current = Dictionary(((try? await repository.remoteURLs())?.remotes ?? []).map { ($0.name, $0.url) }) { first, _ in first }
         let moved = urls.contains { name, url in current[name].map { $0 != url } ?? false }
@@ -66,7 +66,7 @@ final class RemoteTagCache {
     }
 
     /// How each answered remote compares with `local`, in the order of `remotes`.
-    func states(for remotes: [String], local: [String: TagTarget]) -> [(remote: String, states: [String: TagSyncState])] {
+    func states(for remotes: [RemoteName], local: [RefName: TagTarget]) -> [(remote: RemoteName, states: [RefName: TagSyncState])] {
         remotes.compactMap { remote in
             guard case .loaded(let tags)? = lookups[remote] else { return nil }
             return (remote, Repository.compareTags(local: local, remote: tags))
@@ -74,20 +74,20 @@ final class RemoteTagCache {
     }
 
     /// A quiet line for the list: still asking, or which remotes did not answer. Nil when every remote answered.
-    func note(for remotes: [String]) -> String? {
+    func note(for remotes: [RemoteName]) -> String? {
         if remotes.isEmpty { return String(localized: "tag.remoteStatus.noRemote", defaultValue: "No remote to compare with", bundle: .module) }
         if !pending.isDisjoint(with: remotes) { return String(localized: "tag.remoteStatus.comparing", defaultValue: "Comparing with remote…", bundle: .module) }
-        let failed = remotes.compactMap { remote -> (String, GitError?)? in
+        let failed = remotes.compactMap { remote -> (RemoteName, GitError?)? in
             guard case .failed(let error)? = lookups[remote] else { return nil }
             return (remote, error)
         }
         guard let (remote, error) = failed.first else { return nil }
         guard failed.count == 1 else { return String(localized: "tag.remoteStatus.unreachableCount", defaultValue: "\(failed.count) remotes not reachable", bundle: .module) }
-        if error?.kind == .timedOut { return String(localized: "tag.remoteStatus.timeout", defaultValue: "\(remote) does not answer", bundle: .module) }
-        return String(localized: "tag.remoteStatus.unreachable", defaultValue: "\(remote) not reachable", bundle: .module)
+        if error?.kind == .timedOut { return String(localized: "tag.remoteStatus.timeout", defaultValue: "\(remote.rawValue) does not answer", bundle: .module) }
+        return String(localized: "tag.remoteStatus.unreachable", defaultValue: "\(remote.rawValue) not reachable", bundle: .module)
     }
 
-    private func isStale(repository: Repository, remotes: [String]) async -> Bool {
+    private func isStale(repository: Repository, remotes: [RemoteName]) async -> Bool {
         guard let cached = self.repository, cached === repository, let startedAt else { return false }
         let log = await repository.commandLog
         return log.contains { entry in

@@ -3,7 +3,7 @@ import GitEngine
 
 extension CheckoutUseCase: CommandProvider {
     func commands(_ state: RepositoryCommandState) -> [Command] {
-        [Command(.checkout, context: state.branch, blocker: CommandRules.checkout(state), action: .choose(placeholder: LocalizedStringResource("checkout.command.searchPlaceholder", defaultValue: "Search Branches", bundle: .module)) { [weak self] in self?.branchChoices() ?? [] })]
+        [Command(.checkout, context: state.branch?.shortName, blocker: CommandRules.checkout(state), action: .choose(placeholder: LocalizedStringResource("checkout.command.searchPlaceholder", defaultValue: "Search Branches", bundle: .module)) { [weak self] in self?.branchChoices() ?? [] })]
     }
 
     /// Local branches with the sidebar's glyphs, then remote branches; the checked-out branch stays listed, greyed out.
@@ -17,11 +17,11 @@ extension CheckoutUseCase: CommandProvider {
                 let worktree = elsewhere[ref.fullName]
                 let context = worktree.map { String(localized: "checkout.command.inWorktree", defaultValue: "in worktree \(($0.path as NSString).lastPathComponent)", bundle: .module, comment: "Where a branch in the checkout list is checked out.") }
                 commands.append(Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(ref.isHead ? .check : .laptop), context: context, disabledReason: ref.isHead ? LocalizedStringResource("checkout.command.checkedOut", defaultValue: "Checked out", bundle: .module) : nil) { [weak self] in
-                    self?.perform(.localBranch(ref.name), worktreePath: worktree?.path)
+                    self?.perform(.localBranch(ref.fullName), worktreePath: worktree?.path)
                 })
             case .remoteBranch(let remote) where !ref.name.hasSuffix("/HEAD"):
-                let branch = String(ref.name.dropFirst(remote.count + 1))
-                commands.append(Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(.cloud), context: remote) { [weak self] in
+                guard let branch = ref.branchOnRemote else { break }
+                commands.append(Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(.cloud), context: remote.rawValue) { [weak self] in
                     self?.perform(.remoteBranch(remote: remote, branch: branch), worktreePath: nil)
                 })
             default:

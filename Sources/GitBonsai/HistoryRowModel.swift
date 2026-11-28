@@ -62,7 +62,7 @@ enum HistoryRowModel {
                 if local[ref.name] == nil, remoteCount[ref.name] == nil { order.append(ref.name) }
                 local[ref.name] = ref
             case .remoteBranch(let remote):
-                let base = String(ref.name.dropFirst(remote.count + 1))
+                let base = String(ref.name.dropFirst(remote.rawValue.count + 1))
                 // `origin/HEAD` only points at the remote's default branch and carries no information of its own.
                 if base == "HEAD" { continue }
                 if local[base] == nil, remoteCount[base] == nil { order.append(base) }

@@ -105,7 +105,7 @@ final class CommitActions {
         Task {
             guard let values = await prompter.ask(form), let folder = values.value("path") else { return }
             let path = (folder as NSString).expandingTildeInPath
-            let branch = values.value("branch")
+            let branch = values.value("branch").map(RefName.localBranch)
             run(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.addWorktree(at: path, revision: commit.id.revision, newBranch: branch) }
         }
     }
@@ -119,7 +119,7 @@ final class CommitActions {
         run(failure: LocalizedStringResource("failure.revert.failed", defaultValue: "Revert failed", bundle: .module), conflict: .operation(.revert), note: commit.parents.count > 1 ? "git revert -m 1" : "git revert", undo: .head) { try await $0.revert(commit) }
     }
 
-    private func reset(_ branch: String, to commit: Commit, mode: ResetMode) {
+    private func reset(_ branch: RefName, to commit: Commit, mode: ResetMode) {
         Task {
             let hint = await publishedHint(rewrittenBy: commit.id)
             // Only a hard reset over uncommitted changes asks: those are lost for good. Everything else can be undone; published commits only get the hint.
@@ -158,7 +158,7 @@ final class CommitActions {
         Task {
             guard let values = await prompter.ask(form), let name = values.value("name") else { return }
             let message = annotated ? values.text[ActionForm.messageKey] : nil
-            run(failure: LocalizedStringResource("failure.tag.notCreated", defaultValue: "Tag not created", bundle: .module), note: annotated ? "git tag -a" : "git tag") { try await $0.createTag(name, at: revision, message: message) }
+            run(failure: LocalizedStringResource("failure.tag.notCreated", defaultValue: "Tag not created", bundle: .module), note: annotated ? "git tag -a" : "git tag") { try await $0.createTag(.tag(name), at: revision, message: message) }
         }
     }
 
@@ -220,7 +220,7 @@ final class CommitActions {
     static func publishedHint(_ count: Int, upstream: String?) -> RefString? {
         guard count > 0 else { return nil }
         guard let upstream else { return RefString(LocalizedStringResource("commit.rewrite.alreadyOnUpstream", defaultValue: "\(count) commits are already on the upstream; push afterwards only with --force-with-lease", bundle: .module)) }
-        return RefString(LocalizedStringResource("commit.rewrite.alreadyOnRemote", defaultValue: "\(count) commits are already on \(RefLabel.remoteBranch(upstream)); push afterwards only with --force-with-lease", bundle: .module))
+        return RefString(LocalizedStringResource("commit.rewrite.alreadyOnRemote", defaultValue: "\(count) commits are already on \(RefLabel.remoteBranch(.remoteBranch(upstream))); push afterwards only with --force-with-lease", bundle: .module))
     }
 
     /// The status line's note: the command, and the hint when there is one.

@@ -35,11 +35,20 @@ public struct RefName: RawRepresentable, Hashable, Comparable, Sendable, Codable
     }
 
     public static func localBranch(_ name: String) -> RefName { RefName("refs/heads/\(name)") }
+    /// `origin/main` as git's short name of a remote-tracking branch.
     public static func remoteBranch(_ name: String) -> RefName { RefName("refs/remotes/\(name)") }
+    public static func remoteBranch(_ branch: String, on remote: RemoteName) -> RefName { RefName("refs/remotes/\(remote)/\(branch)") }
     public static func tag(_ name: String) -> RefName { RefName("refs/tags/\(name)") }
+
+    public var isLocalBranch: Bool { rawValue.hasPrefix("refs/heads/") }
+    public var isRemoteBranch: Bool { rawValue.hasPrefix("refs/remotes/") }
+    public var isTag: Bool { rawValue.hasPrefix("refs/tags/") }
 
     /// The branch name of a local branch (`main` for `refs/heads/main`), nil for any other ref.
     public var branchName: String? { strip("refs/heads/") }
+
+    /// The name of a tag (`v1` for `refs/tags/v1`), nil for any other ref.
+    public var tagName: String? { strip("refs/tags/") }
 
     /// The name git shows for the ref: `main`, `origin/main`, `v1`; other refs keep their full name.
     public var shortName: String { strip("refs/heads/") ?? strip("refs/remotes/") ?? strip("refs/tags/") ?? rawValue }
@@ -61,6 +70,23 @@ extension ObjectID {
 extension RefName {
     /// The ref as a revision, for an operation that also accepts objects and expressions.
     public var revision: Revision { Revision(rawValue: rawValue) }
+}
+
+/// The name of a configured remote, such as `origin`.
+public struct RemoteName: RawRepresentable, Hashable, Comparable, Sendable, Codable, CustomStringConvertible {
+    public let rawValue: String
+
+    public init(rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    public init(_ rawValue: String) {
+        self.rawValue = rawValue
+    }
+
+    public var description: String { rawValue }
+
+    public static func < (lhs: RemoteName, rhs: RemoteName) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
 /// What git resolves to an object (gitrevisions(7)): an object name, a ref name or an expression such as `HEAD~2`, `main@{upstream}` or `a^{commit}`.

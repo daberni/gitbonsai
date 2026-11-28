@@ -66,7 +66,7 @@ final class InteractiveRebaseUseCase {
 
     /// Why an in-place rebase from `commit`, an ancestor of HEAD, is not offered; nil when it is.
     func inPlaceReason(for commit: Commit) -> String? {
-        guard firstParentLine(to: commit.id) != nil else { return Self.offLineReason(viewModel.currentBranch ?? "HEAD") }
+        guard firstParentLine(to: commit.id) != nil else { return Self.offLineReason(viewModel.currentBranch) }
         if commit.id == viewModel.headSHA { return String(localized: "rebase.disabled.nothingAbove", defaultValue: "Nothing lies above this commit", bundle: .module) }
         // Merges are checked when the sheet opens: one that only brings in what the base has is flattened.
         return nil
@@ -75,8 +75,8 @@ final class InteractiveRebaseUseCase {
     private static var mergeReason: String { String(localized: "rebase.disabled.merge", defaultValue: "A merge lies in between", bundle: .module) }
     private static var rootReason: String { String(localized: "rebase.disabled.root", defaultValue: "The repository’s first commit has no parent", bundle: .module) }
 
-    private static func offLineReason(_ branch: String) -> String {
-        String(localized: "rebase.disabled.notOnLine", defaultValue: "Not on the line of \(branch)", bundle: .module, comment: "Tooltip of a disabled rebase entry: the commit is not on the first-parent line of this branch.")
+    private static func offLineReason(_ branch: RefName?) -> String {
+        String(localized: "rebase.disabled.notOnLine", defaultValue: "Not on the line of \(branch?.shortName ?? "HEAD")", bundle: .module, comment: "Tooltip of a disabled rebase entry: the commit is not on the first-parent line of this branch.")
     }
 
 
@@ -97,7 +97,7 @@ final class InteractiveRebaseUseCase {
     // MARK: Sheet
 
     /// Opens the sheet for a rebase of `branch` onto `target`: in place on an ancestor of HEAD, otherwise from the detected base, which the sheet can change.
-    func openSheet(branch: String, onto target: Commit, targetName: RefString, detection: RebaseBaseDetection) {
+    func openSheet(branch: RefName, onto target: Commit, targetName: RefString, detection: RebaseBaseDetection) {
         let repository = viewModel.repository
         let hasLocalChanges = viewModel.status?.entries.contains { !$0.isUntracked && !$0.isIgnored } ?? false
         let upstream = viewModel.status?.branch.upstream
@@ -112,7 +112,7 @@ final class InteractiveRebaseUseCase {
                 let published = await repository.publishedCommitCount(rewrittenBy: range.base)
                 let model = InteractiveRebaseModel(branch: branch, range: range, base: base, target: targetCommit, targetName: targetName, branches: branches, published: published, hasLocalChanges: hasLocalChanges)
                 let suggestions = await Self.suggestions(of: detection, range: range, target: target.id, targetName: targetName, in: repository)
-                let tips = ((try? await repository.refTips()) ?? []).filter { !($0.kind == .localBranch && $0.name == branch) }
+                let tips = ((try? await repository.refTips()) ?? []).filter { $0.fullName != branch }
                 let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(RefLabel.commit(targetCommit.id)) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(tips: tips, current: suggestions.items), repository: repository, note: Self.note(for: detection, range: range))
                 // The sheet owns the picker and goes away when it closes, which ends this reference to the controller.
                 picker.changeBase = { [weak model] revision in
@@ -193,7 +193,7 @@ final class InteractiveRebaseUseCase {
 
     // MARK: Single steps
 
-    private func singleStep(_ step: RebaseSingleStep, _ commit: Commit, branch: String) {
+    private func singleStep(_ step: RebaseSingleStep, _ commit: Commit, branch: RefName) {
         let repository = viewModel.repository
         Task {
             do {

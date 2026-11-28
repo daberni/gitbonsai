@@ -22,7 +22,7 @@ final class GraphViewModelLoadingTests: XCTestCase {
     func testLoadReadsHistoryRefsStashAndWorktrees() async throws {
         try await tab.load()
         let model = tab.model
-        XCTAssertEqual(model.currentBranch, "main")
+        XCTAssertEqual(model.currentBranch, .localBranch("main"))
         XCTAssertEqual(model.headSHA, fixture.head)
         for sha in [fixture.root, fixture.tagged, fixture.head, fixture.feature] {
             XCTAssertNotNil(model.rowIndex(of: sha), "commit \(sha) not loaded")

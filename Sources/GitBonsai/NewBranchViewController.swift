@@ -180,11 +180,11 @@ final class NewBranchViewController: NSViewController {
             return
         }
         if existingBranches.contains(candidate) {
-            show(RefString(LocalizedStringResource("branch.new.exists", defaultValue: "A branch \(RefLabel.branch(candidate)) already exists.", bundle: .module)), in: nameMessage, input: nameInput)
+            show(RefString(LocalizedStringResource("branch.new.exists", defaultValue: "A branch \(RefLabel.branch(.localBranch(candidate))) already exists.", bundle: .module)), in: nameMessage, input: nameInput)
             return
         }
         Task {
-            let valid = await repository.isValidBranchName(candidate)
+            let valid = await repository.isValidBranchName(.localBranch(candidate))
             guard current == check else { return }
             isNameValid = valid
             show(valid ? nil : RefString(LocalizedStringResource("branch.new.invalidName", defaultValue: "Not a valid branch name. Spaces, ~ ^ : ? * [ \\ and “..” are not allowed.", bundle: .module)), in: nameMessage, input: nameInput)

@@ -30,7 +30,7 @@ final class BranchActionsTests: XCTestCase {
     func testDeleteMergedBranch() async throws {
         try fixture.git("branch", "done")
 
-        try await fixture.repository.deleteBranch("done", force: false)
+        try await fixture.repository.deleteBranch(.localBranch("done"), force: false)
 
         XCTAssertFalse(branchExists("done"))
     }
@@ -41,14 +41,14 @@ final class BranchActionsTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
 
         do {
-            try await fixture.repository.deleteBranch("work", force: false)
+            try await fixture.repository.deleteBranch(.localBranch("work"), force: false)
             XCTFail("an unmerged branch was deleted without force")
         } catch let error as GitError {
             XCTAssertEqual(error.kind, .unmergedBranch, error.stderr)
         }
         XCTAssertTrue(branchExists("work"))
 
-        try await fixture.repository.deleteBranch("work", force: true)
+        try await fixture.repository.deleteBranch(.localBranch("work"), force: true)
         XCTAssertFalse(branchExists("work"))
     }
 
@@ -56,7 +56,7 @@ final class BranchActionsTests: XCTestCase {
         try fixture.git("worktree", "add", "-q", "-b", "elsewhere", fixture.url.appendingPathComponent("wt").path)
 
         do {
-            try await fixture.repository.deleteBranch("elsewhere", force: true)
+            try await fixture.repository.deleteBranch(.localBranch("elsewhere"), force: true)
             XCTFail("a branch checked out in a worktree was deleted")
         } catch let error as GitError {
             XCTAssertNotEqual(error.kind, .unmergedBranch)
@@ -71,7 +71,7 @@ final class BranchActionsTests: XCTestCase {
         try fixture.git("worktree", "add", "-q", "-b", "old", worktree)
         try fixture.git("branch", "--set-upstream-to=origin/main", "old")
 
-        try await fixture.repository.renameBranch("old", to: "new")
+        try await fixture.repository.renameBranch(.localBranch("old"), to: .localBranch("new"))
 
         XCTAssertFalse(branchExists("old"))
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "new@{upstream}"), "origin/main")
@@ -84,7 +84,7 @@ final class BranchActionsTests: XCTestCase {
         try fixture.git("branch", "b")
 
         do {
-            try await fixture.repository.renameBranch("a", to: "b")
+            try await fixture.repository.renameBranch(.localBranch("a"), to: .localBranch("b"))
             XCTFail("renamed onto an existing branch")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("already exists"), error.stderr)
@@ -97,10 +97,10 @@ final class BranchActionsTests: XCTestCase {
         defer { remote.remove() }
         try fixture.git("branch", "topic")
 
-        try await fixture.repository.setUpstream(of: "topic", to: "origin/main")
+        try await fixture.repository.setUpstream(of: .localBranch("topic"), to: .remoteBranch("origin/main"))
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "topic@{upstream}"), "origin/main")
 
-        try await fixture.repository.setUpstream(of: "topic", to: nil)
+        try await fixture.repository.setUpstream(of: .localBranch("topic"), to: nil)
         XCTAssertThrowsError(try fixture.git("rev-parse", "--abbrev-ref", "topic@{upstream}"))
     }
 
@@ -109,7 +109,7 @@ final class BranchActionsTests: XCTestCase {
         defer { remote.remove() }
 
         do {
-            try await fixture.repository.setUpstream(of: "main", to: "origin/missing")
+            try await fixture.repository.setUpstream(of: .localBranch("main"), to: .remoteBranch("origin/missing"))
             XCTFail("set a missing upstream")
         } catch is GitError {}
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "main@{upstream}"), "origin/main")
@@ -155,7 +155,7 @@ final class BranchActionsTests: XCTestCase {
         defer { remote.remove() }
         try fixture.git("push", "-q", "origin", "main:refs/heads/gone")
 
-        try await fixture.repository.deleteRemoteBranch("gone", on: "origin")
+        try await fixture.repository.deleteRemoteBranch(.localBranch("gone"), on: "origin")
 
         XCTAssertThrowsError(try remote.git("-C", "origin.git", "rev-parse", "--verify", "-q", "refs/heads/gone"))
         XCTAssertThrowsError(try fixture.git("rev-parse", "--verify", "-q", "refs/remotes/origin/gone"))
@@ -166,7 +166,7 @@ final class BranchActionsTests: XCTestCase {
         defer { remote.remove() }
         try fixture.git("push", "-q", "origin", "main:refs/heads/release", "main:refs/tags/release")
 
-        try await fixture.repository.deleteRemoteBranch("release", on: "origin")
+        try await fixture.repository.deleteRemoteBranch(.localBranch("release"), on: "origin")
 
         XCTAssertThrowsError(try remote.git("-C", "origin.git", "rev-parse", "--verify", "-q", "refs/heads/release"))
         XCTAssertNoThrow(try remote.git("-C", "origin.git", "rev-parse", "--verify", "-q", "refs/tags/release"))
@@ -178,7 +178,7 @@ final class BranchActionsTests: XCTestCase {
         defer { remote.remove() }
         try fixture.git("update-ref", "refs/remotes/origin/missing", "HEAD")
 
-        try await fixture.repository.deleteRemoteBranch("missing", on: "origin")
+        try await fixture.repository.deleteRemoteBranch(.localBranch("missing"), on: "origin")
 
         XCTAssertThrowsError(try fixture.git("rev-parse", "--verify", "-q", "refs/remotes/origin/missing"))
     }

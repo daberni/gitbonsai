@@ -28,8 +28,9 @@ final class RemoteTagTests: XCTestCase {
         return Setup(remote: remote, local: local, other: other, base: base)
     }
 
-    private func states(of repository: Repository, against remote: String) async throws -> [String: TagSyncState] {
-        Repository.compareTags(local: try await repository.localTagTargets(), remote: try await repository.remoteTags(on: remote))
+    private func states(of repository: Repository, against remote: RemoteName) async throws -> [String: TagSyncState] {
+        let states = Repository.compareTags(local: try await repository.localTagTargets(), remote: try await repository.remoteTags(on: remote))
+        return Dictionary(uniqueKeysWithValues: states.map { ($0.key.shortName, $0.value) })
     }
 
     func testEachTagGetsItsStateAgainstTheRemote() async throws {
@@ -97,7 +98,7 @@ final class RemoteTagTests: XCTestCase {
         try setup.other.git("push", "-q", "origin", "refs/tags/*")
         let repo = setup.local.repository
 
-        try await repo.fetchTag("wanted", from: "origin")
+        try await repo.fetchTag(.tag("wanted"), from: "origin")
         XCTAssertEqual(try setup.local.git("tag"), "wanted")
         XCTAssertEqual(try setup.local.git("cat-file", "-t", "wanted"), "tag")
         XCTAssertEqual(try setup.local.objectID("wanted^{commit}"), second)
@@ -115,7 +116,7 @@ final class RemoteTagTests: XCTestCase {
         try setup.local.git("tag", "v1", setup.base)
 
         do {
-            try await setup.local.repository.fetchTag("v1", from: "origin")
+            try await setup.local.repository.fetchTag(.tag("v1"), from: "origin")
             XCTFail("fetching over a differing tag must fail")
         } catch is GitError {}
         XCTAssertEqual(try setup.local.objectID("v1"), setup.base)

@@ -195,12 +195,12 @@ final class PullPushTests: XCTestCase {
         let tip = try setup.local.commit("feature work", file: "feature.txt")
         try setup.local.git("switch", "-q", "-c", "elsewhere")
 
-        try await repo.push(.branch("feature", remote: "origin", remoteBranch: "remote-feature", setUpstream: true, forceWithLease: false))
+        try await repo.push(.branch(.localBranch("feature"), remote: "origin", remoteBranch: .localBranch("remote-feature"), setUpstream: true, forceWithLease: false))
 
         XCTAssertEqual(try remoteHead(setup, "remote-feature"), tip)
-        let pushed = await repo.upstream(of: "feature")
-        XCTAssertEqual(pushed, Upstream(remote: "origin", branch: "remote-feature", ahead: 0, behind: 0))
-        let current = await repo.upstream(of: "elsewhere")
+        let pushed = await repo.upstream(of: .localBranch("feature"))
+        XCTAssertEqual(pushed, Upstream(remote: "origin", branch: .localBranch("remote-feature"), ahead: 0, behind: 0))
+        let current = await repo.upstream(of: .localBranch("elsewhere"))
         XCTAssertNil(current)
     }
 
@@ -210,13 +210,13 @@ final class PullPushTests: XCTestCase {
         let repo = setup.local.repository
         try setup.local.git("switch", "-q", "-c", "feature")
         let tip = try setup.local.commit("feature work", file: "feature.txt")
-        let none = await repo.upstream(of: "feature")
+        let none = await repo.upstream(of: .localBranch("feature"))
         XCTAssertNil(none)
 
-        try await repo.push(.branch("feature", remote: "origin", remoteBranch: "feature", setUpstream: true, forceWithLease: false))
+        try await repo.push(.branch(.localBranch("feature"), remote: "origin", remoteBranch: .localBranch("feature"), setUpstream: true, forceWithLease: false))
         XCTAssertEqual(try remoteHead(setup, "feature"), tip)
-        let pushed = await repo.upstream(of: "feature")
-        XCTAssertEqual(pushed, Upstream(remote: "origin", branch: "feature", ahead: 0, behind: 0))
+        let pushed = await repo.upstream(of: .localBranch("feature"))
+        XCTAssertEqual(pushed, Upstream(remote: "origin", branch: .localBranch("feature"), ahead: 0, behind: 0))
 
         try setup.local.commit("two", file: "two.txt")
         try setup.local.commit("three", file: "three.txt")
@@ -225,7 +225,7 @@ final class PullPushTests: XCTestCase {
         try setup.other.commit("theirs", file: "theirs.txt")
         try setup.other.git("push", "-q", "origin", "feature")
         try await repo.fetch(.allRemotes)
-        let diverged = await repo.upstream(of: "feature")
+        let diverged = await repo.upstream(of: .localBranch("feature"))
         XCTAssertEqual(diverged?.ahead, 2)
         XCTAssertEqual(diverged?.behind, 1)
     }
@@ -237,8 +237,8 @@ final class PullPushTests: XCTestCase {
         try setup.other.commit("theirs", file: "theirs.txt")
         try setup.other.git("push", "-q", "origin", "main")
         try setup.local.commit("mine", file: "mine.txt")
-        let push = PushVariant.branch("main", remote: "origin", remoteBranch: "main", setUpstream: false, forceWithLease: false)
-        let force = PushVariant.branch("main", remote: "origin", remoteBranch: "main", setUpstream: false, forceWithLease: true)
+        let push = PushVariant.branch(.localBranch("main"), remote: "origin", remoteBranch: .localBranch("main"), setUpstream: false, forceWithLease: false)
+        let force = PushVariant.branch(.localBranch("main"), remote: "origin", remoteBranch: .localBranch("main"), setUpstream: false, forceWithLease: true)
 
         do {
             try await repo.push(push)

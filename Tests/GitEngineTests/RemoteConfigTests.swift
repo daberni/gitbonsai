@@ -62,11 +62,11 @@ final class RemoteConfigTests: XCTestCase {
         defer { fixture.remove() }
         let repo = fixture.repository
         for name in ["origin", "team/fork", "ü-remote"] {
-            let valid = await repo.isValidRemoteName(name)
+            let valid = await repo.isValidRemoteName(RemoteName(name))
             XCTAssertTrue(valid, name)
         }
         for name in ["", "with space", "a..b", "-option", "trailing/", "x:y"] {
-            let valid = await repo.isValidRemoteName(name)
+            let valid = await repo.isValidRemoteName(RemoteName(name))
             XCTAssertFalse(valid, name)
         }
     }

@@ -2,16 +2,16 @@ import Foundation
 
 extension Repository {
     /// Adds a worktree at `path` with `commit` checked out: on a new branch when `newBranch` is given, detached otherwise.
-    public func addWorktree(at path: String, revision: Revision, newBranch: String?) async throws {
-        let branchArguments = newBranch.map { ["-b", $0] } ?? ["--detach"]
+    public func addWorktree(at path: String, revision: Revision, newBranch: RefName?) async throws {
+        let branchArguments = newBranch.map { ["-b", $0.shortName] } ?? ["--detach"]
         _ = try await runner.runWrite(["worktree", "add"] + branchArguments + [path, revision.rawValue])
     }
 }
 
 extension Repository {
     /// Adds a worktree at `path` with the existing local `branch` checked out. Fails when the branch is checked out in another worktree.
-    public func addWorktree(at path: String, branch: String) async throws {
-        _ = try await runner.runWrite(["worktree", "add", path, branch])
+    public func addWorktree(at path: String, branch: RefName) async throws {
+        _ = try await runner.runWrite(["worktree", "add", path, branch.shortName])
     }
 
     /// Removes the worktree at `path` and its folder. Without `force` git refuses a worktree with modified or untracked files (`isDirtyWorktree`); a locked worktree is refused either way.

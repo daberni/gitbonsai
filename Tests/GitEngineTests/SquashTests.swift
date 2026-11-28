@@ -106,7 +106,7 @@ final class SquashTests: XCTestCase {
     }
 
     func testCommandRule() {
-        let state = RepositoryCommandState(branch: "main", headSHA: "d")
+        let state = RepositoryCommandState(branch: .localBranch("main"), headSHA: "d")
         let line: [(id: ObjectID, parentCount: Int)] = [("d", 1), ("m", 2), ("c", 1), ("b", 1), ("a", 0)]
         XCTAssertNil(CommandRules.squash(state, selected: ["c", "b"], line: Array(line.dropFirst(2))))
         XCTAssertEqual(CommandRules.squash(state, selected: ["c", "b"], line: line), .mergeAbove)

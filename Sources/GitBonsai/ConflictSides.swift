@@ -7,7 +7,7 @@ struct ConflictSides {
     let theirs: String
 
     /// A merge or cherry-pick brings `theirs` into the checked-out branch; a rebase replays `theirs` onto what HEAD has become; without an operation the conflicts come from a stash.
-    static func of(_ progress: OperationProgress?, branch: String?, head: ObjectID?, name: (ObjectID) -> String) -> ConflictSides {
+    static func of(_ progress: OperationProgress?, branch: RefName?, head: ObjectID?, name: (ObjectID) -> String) -> ConflictSides {
         let current = branch.map(RefLabel.branch) ?? head.map(name) ?? "HEAD"
         guard let progress else { return ConflictSides(ours: current, theirs: RefLabel.stash("stash")) }
         switch progress.kind {

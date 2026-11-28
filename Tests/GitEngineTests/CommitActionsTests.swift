@@ -24,16 +24,16 @@ final class CommitActionsTests: XCTestCase {
         try fixture.commit("second")
         let repo = fixture.repository
 
-        try await repo.createBranch("kept", at: first.revision, checkout: false)
+        try await repo.createBranch(.localBranch("kept"), at: first.revision, checkout: false)
         XCTAssertEqual(try fixture.objectID("kept"), first)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
 
-        try await repo.createBranch("feature", at: first.revision, checkout: true)
+        try await repo.createBranch(.localBranch("feature"), at: first.revision, checkout: true)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "feature")
         XCTAssertEqual(try fixture.objectID("HEAD"), first)
 
         do {
-            try await repo.createBranch("kept", at: first.revision, checkout: false)
+            try await repo.createBranch(.localBranch("kept"), at: first.revision, checkout: false)
             XCTFail("an existing branch must not be overwritten")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("already exists"), error.stderr)
@@ -223,15 +223,15 @@ final class CommitActionsTests: XCTestCase {
         try fixture.commit("second")
         let repo = fixture.repository
 
-        try await repo.createTag("v1", at: first.revision)
+        try await repo.createTag(.tag("v1"), at: first.revision)
         XCTAssertEqual(try fixture.git("cat-file", "-t", "v1"), "commit")
-        try await repo.createTag("v1.1", at: first.revision, message: "Release 1.1\n\n# keeps hash lines")
+        try await repo.createTag(.tag("v1.1"), at: first.revision, message: "Release 1.1\n\n# keeps hash lines")
         XCTAssertEqual(try fixture.git("cat-file", "-t", "v1.1"), "tag")
         XCTAssertEqual(try fixture.objectID("v1.1^{commit}"), first)
         XCTAssertTrue(try fixture.git("tag", "-l", "--format=%(contents)", "v1.1").contains("Release 1.1"))
 
         do {
-            try await repo.createTag("v1", at: first.revision)
+            try await repo.createTag(.tag("v1"), at: first.revision)
             XCTFail("an existing tag must not be overwritten")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("already exists"), error.stderr)
@@ -259,12 +259,12 @@ final class CommitActionsTests: XCTestCase {
         XCTAssertNil(detachedStatus.branch.branch)
         XCTAssertEqual(detachedStatus.branch.headSHA, first)
 
-        try await repo.addWorktree(at: branched, revision: first.revision, newBranch: "spike")
+        try await repo.addWorktree(at: branched, revision: first.revision, newBranch: .localBranch("spike"))
         let branchedStatus = try await Repository(path: branched).status()
-        XCTAssertEqual(branchedStatus.branch.branch, "spike")
+        XCTAssertEqual(branchedStatus.branch.branch, .localBranch("spike"))
 
         do {
-            try await repo.addWorktree(at: fixture.url.appendingPathExtension("again").path, revision: first.revision, newBranch: "spike")
+            try await repo.addWorktree(at: fixture.url.appendingPathExtension("again").path, revision: first.revision, newBranch: .localBranch("spike"))
             XCTFail("an existing branch name must be refused")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("already exists"), error.stderr)

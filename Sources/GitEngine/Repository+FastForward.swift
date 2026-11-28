@@ -2,17 +2,17 @@ import Foundation
 
 public enum FastForwardError: Error, Sendable, Equatable {
     /// The branch has commits the target does not have; nothing was changed.
-    case notFastForward(branch: String)
+    case notFastForward(branch: RefName)
     /// The branch already contains the target.
-    case upToDate(branch: String)
+    case upToDate(branch: RefName)
     /// HEAD is detached; only a checked-out branch is fast-forwarded.
     case detachedHead
     /// The branch is the one checked out here; it moves with `fastForwardCurrentBranch(to:)`.
-    case isCurrentBranch(branch: String)
+    case isCurrentBranch(branch: RefName)
 }
 
 public struct FastForwardResult: Sendable, Equatable {
-    public let branch: String
+    public let branch: RefName
     public let commits: Int
     /// The command as the user would type it, for the status line.
     public let commandLine: String
@@ -25,8 +25,7 @@ extension Repository {
     /// A target the branch already contains, or one it has diverged from, is refused before anything runs.
     /// Local changes always come along (`--autostash`), as with pull; when they conflict on their way back, the result says so.
     public func fastForwardCurrentBranch(to revision: Revision) async throws -> FastForwardResult {
-        guard let fullName = await currentBranchRef() else { throw FastForwardError.detachedHead }
-        let branch = fullName.shortName
+        guard let branch = await currentBranchRef() else { throw FastForwardError.detachedHead }
         let before = try await branchHead(branch)
         let target = try await commitID(of: revision)
         guard before != target, await !isAncestor(target.revision, of: before.revision) else { throw FastForwardError.upToDate(branch: branch) }
@@ -40,7 +39,7 @@ extension Repository {
 
     /// Moves another local branch forward to the commit HEAD points at, without a checkout.
     /// A branch checked out nowhere is updated with `git fetch . HEAD:refs/heads/<branch>`, which refuses anything but a fast-forward; one checked out in another worktree is merged there with `--ff-only`, so its files move with it.
-    public func fastForwardBranchToHead(_ branch: String) async throws -> (result: FastForwardResult, place: BranchPullPlace) {
+    public func fastForwardBranchToHead(_ branch: RefName) async throws -> (result: FastForwardResult, place: BranchPullPlace) {
         let place = try await pullPlace(of: branch)
         if case .current = place { throw FastForwardError.isCurrentBranch(branch: branch) }
         let head = try await commitID(of: "HEAD")
@@ -50,7 +49,7 @@ extension Repository {
         let commandLine: String
         switch place {
         case .current, .ref:
-            let arguments = ["fetch", "--no-write-fetch-head", ".", "HEAD:refs/heads/\(branch)"]
+            let arguments = ["fetch", "--no-write-fetch-head", ".", "HEAD:\(branch)"]
             _ = try await runner.runWrite(arguments)
             commandLine = "git " + arguments.joined(separator: " ")
         case .worktree(let path):

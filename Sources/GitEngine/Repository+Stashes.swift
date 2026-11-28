@@ -45,10 +45,9 @@ extension Repository {
 
     /// What the toolbar's one-click stash names in its message, git's own default in the app's words: the branch, nil on a detached HEAD, and the subject of HEAD, empty without a commit.
     /// The app words the message, since it follows the interface language.
-    public func defaultStashMessageParts() async -> (branch: String?, subject: String) {
-        let branch = (try? await runner.run(["symbolic-ref", "-q", "--short", "HEAD"]))?.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+    public func defaultStashMessageParts() async -> (branch: RefName?, subject: String) {
         let subject = (try? await runner.run(["log", "-1", "--format=%s", "HEAD"]))?.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return (branch.flatMap { $0.isEmpty ? nil : $0 }, subject)
+        return (await currentBranchRef(), subject)
     }
 
     /// Takes back a stash just made: pops it with its index, but only while it is still the newest stash, HEAD is still the commit it was made on and the working tree is as the stash left it.
@@ -126,9 +125,9 @@ extension Repository {
         _ = try await runner.runWrite(["stash", "drop", try await currentSelector(of: stash)])
     }
 
-    /// Creates `name` at the commit the stash was made on, checks it out, applies the stash there and drops it.
-    public func createBranch(_ name: String, from stash: Stash) async throws {
-        _ = try await runner.runWrite(["stash", "branch", name, try await currentSelector(of: stash)])
+    /// Creates `branch` at the commit the stash was made on, checks it out, applies the stash there and drops it.
+    public func createBranch(_ branch: RefName, from stash: Stash) async throws {
+        _ = try await runner.runWrite(["stash", "branch", branch.shortName, try await currentSelector(of: stash)])
     }
 
     /// The selector that names this stash now. Every worktree of a repository shares one stash list, and a stash pushed or dropped elsewhere shifts the numbers;

@@ -2,9 +2,9 @@ import Foundation
 
 /// Parses `git for-each-ref` output in the format produced by `formatArgument`.
 public enum RefsParser {
-    /// `--format=` argument: refname, objecttype, objectname, peeled objectname (`*objectname`), HEAD marker, upstream short name, upstream track (`[ahead 1, behind 2]`), peeled objecttype.
+    /// `--format=` argument: refname, objecttype, objectname, peeled objectname (`*objectname`), HEAD marker, upstream, upstream track (`[ahead 1, behind 2]`), peeled objecttype.
     public static var formatArgument: String {
-        let fields = ["%(refname)", "%(objecttype)", "%(objectname)", "%(*objectname)", "%(HEAD)", "%(upstream:short)", "%(upstream:track)", "%(*objecttype)"]
+        let fields = ["%(refname)", "%(objecttype)", "%(objectname)", "%(*objectname)", "%(HEAD)", "%(upstream)", "%(upstream:track)", "%(*objecttype)"]
         return "--format=" + fields.joined(separator: "%1f") + "%1e"
     }
 
@@ -26,7 +26,7 @@ public enum RefsParser {
                 kind: kind,
                 target: ObjectID(peeled.isEmpty ? fields[2] : peeled),
                 isHead: fields[4] == "*",
-                upstream: fields[5].isEmpty ? nil : fields[5],
+                upstream: fields[5].isEmpty ? nil : RefName(fields[5]),
                 ahead: ahead,
                 behind: behind
             ))
@@ -38,7 +38,7 @@ public enum RefsParser {
         if let name = strip(fullName, "refs/heads/") { return (.localBranch, name) }
         if let name = strip(fullName, "refs/remotes/") {
             let remote = name.split(separator: "/", maxSplits: 1).first.map(String.init) ?? name
-            return (.remoteBranch(remote: remote), name)
+            return (.remoteBranch(remote: RemoteName(remote)), name)
         }
         if let name = strip(fullName, "refs/tags/") { return (.tag, name) }
         if fullName == "refs/stash" { return (.stash, "stash") }

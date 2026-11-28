@@ -7,7 +7,7 @@ final class FetchUseCase {
     let prompter: any Prompting
     private let viewModel: GraphViewModel
     /// The configured remotes as of the last refresh; a menu has to be built without waiting for git.
-    private(set) var remotes: [String] = []
+    private(set) var remotes: [RemoteName] = []
     /// Called when the configured remotes changed, for instance after `git remote add` in a terminal.
     var onRemotesChanged: (() -> Void)?
 

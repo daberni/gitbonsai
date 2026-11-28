@@ -4,10 +4,10 @@ import GitEngine
 @MainActor
 final class UpstreamStatus {
     private let viewModel: GraphViewModel
-    private(set) var branch: String?
+    private(set) var branch: RefName?
     private(set) var upstream: Upstream?
     private(set) var defaultMode: PullMode = .fastForwardOnly
-    private(set) var remotes: [String] = []
+    private(set) var remotes: [RemoteName] = []
     /// Called after a refresh, to update the toolbar.
     var onChange: (() -> Void)?
     /// Each refresh starts a new read; only the latest one may change the state.
@@ -22,7 +22,7 @@ final class UpstreamStatus {
     /// Why Pull cannot run: a detached HEAD, or a branch without upstream.
     var pullBlocked: String? {
         guard let branch else { return Self.detached }
-        guard upstream != nil else { return String(localized: "toolbar.pull.noUpstream", defaultValue: "\(branch) has no upstream", bundle: .module, comment: "Tooltip of the disabled Pull button; the argument is the branch.") }
+        guard upstream != nil else { return String(localized: "toolbar.pull.noUpstream", defaultValue: "\(branch.shortName) has no upstream", bundle: .module, comment: "Tooltip of the disabled Pull button; the argument is the branch.") }
         return nil
     }
 
@@ -57,7 +57,8 @@ final class UpstreamStatus {
     }
 
     /// The remote of a local branch's upstream, the longest matching name so remotes with slashes resolve; nil when no known remote matches.
-    func remote(ofUpstream upstream: String) -> String? {
-        remotes.filter { upstream.hasPrefix($0 + "/") }.max { $0.count < $1.count }
+    func remote(ofUpstream upstream: RefName) -> RemoteName? {
+        guard upstream.isRemoteBranch else { return nil }
+        return remotes.filter { upstream.shortName.hasPrefix($0.rawValue + "/") }.max { $0.rawValue.count < $1.rawValue.count }
     }
 }

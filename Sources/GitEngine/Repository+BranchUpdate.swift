@@ -33,8 +33,8 @@ extension Repository {
     /// Brings the branch checked out in this working tree up to `remoteBranch` (such as `origin/topic`) without fetching: the remote branch is the state the user picked in the history.
     /// A fast-forward when possible; otherwise the commits are joined the way a pull in `mode` joins them, local changes carried with `--autostash`.
     /// Never resets. A merge or rebase that stops on conflicts stays for resolving, as a pull's does, and is thrown so that `stoppedOnConflict` holds.
-    public func updateCurrentBranch(to remoteBranch: String, mode: PullMode) async throws -> BranchUpdateResult {
-        let target = try await commitID(of: Revision(remoteBranch))
+    public func updateCurrentBranch(to remoteBranch: RefName, mode: PullMode) async throws -> BranchUpdateResult {
+        let target = try await commitID(of: remoteBranch.revision)
         // A remote branch moved back to an older state: the commits above it were the remote's, not the branch's own, so a rebase in `git pull --rebase` style follows it there. Merge and fast-forward-only leave the branch, as their pulls do.
         let head = try await branchHeadSHA()
         if head == target { return BranchUpdateResult(outcome: .upToDate, commandLine: nil) }
@@ -48,14 +48,14 @@ extension Repository {
         let arguments: [String]
         let outcome: BranchUpdateOutcome
         if canFastForward {
-            arguments = ["merge", "--ff-only", "--autostash", remoteBranch]
+            arguments = ["merge", "--ff-only", "--autostash", remoteBranch.shortName]
             outcome = .fastForwarded
         } else {
             switch mode {
             case .fastForwardOnly: return BranchUpdateResult(outcome: .notUpdatedDiverged, commandLine: nil)
-            case .merge: arguments = ["merge", "--ff", "--no-edit", "--autostash", remoteBranch]
+            case .merge: arguments = ["merge", "--ff", "--no-edit", "--autostash", remoteBranch.shortName]
             // Like `git pull --rebase`: the remote branch's reflog tells which local commits were taken from it, so a rewritten remote branch does not replay their old copies.
-            case .rebase: arguments = ["rebase", "--fork-point", "--autostash", remoteBranch]
+            case .rebase: arguments = ["rebase", "--fork-point", "--autostash", remoteBranch.shortName]
             }
             outcome = .joined(mode: mode)
         }
@@ -70,23 +70,23 @@ extension Repository {
 
     /// How the checked-out branch stands against `remoteBranch` before an update.
     /// Own commits are those a rebase in `git pull --rebase` style would keep: commits the remote branch already had (by its reflog, `--fork-point`) and copies of its commits (same patch) do not count, so a branch whose commits all came from a rewritten remote branch has none.
-    public func updatePreview(to remoteBranch: String) async throws -> BranchUpdatePreview {
-        let target = try await commitID(of: Revision(remoteBranch))
+    public func updatePreview(to remoteBranch: RefName) async throws -> BranchUpdatePreview {
+        let target = try await commitID(of: remoteBranch.revision)
         if try await branchHeadSHA() == target { return .same }
         if await isAncestor(target.revision, of: .head) { return .older }
         return .newer(ownCommits: try await commitsKeptByRebase(onto: remoteBranch))
     }
 
-    private func commitsKeptByRebase(onto remoteBranch: String) async throws -> Int {
-        let forkPoint = try? await runner.run(["merge-base", "--fork-point", remoteBranch, "HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func commitsKeptByRebase(onto remoteBranch: RefName) async throws -> Int {
+        let forkPoint = try? await runner.run(["merge-base", "--fork-point", remoteBranch.shortName, "HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         let base = forkPoint.flatMap { $0.isEmpty ? nil : $0 }.map { ["^\($0)"] } ?? []
-        let result = try await runner.run(["rev-list", "--count", "--cherry-pick", "--right-only", "--no-merges", "\(remoteBranch)...HEAD"] + base)
+        let result = try await runner.run(["rev-list", "--count", "--cherry-pick", "--right-only", "--no-merges", "\(remoteBranch.shortName)...HEAD"] + base)
         return Int(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
     }
 
     /// Moves the checked-out branch to `remoteBranch`, dropping the commits only it has. `--keep` carries uncommitted changes that do not touch the files that change, and refuses otherwise, so no local change is lost.
-    public func resetCurrentBranch(toRemote remoteBranch: String) async throws {
-        _ = try await runner.runWrite(["reset", "--keep", remoteBranch])
+    public func resetCurrentBranch(toRemote remoteBranch: RefName) async throws {
+        _ = try await runner.runWrite(["reset", "--keep", remoteBranch.shortName])
     }
 
     private func branchHeadSHA() async throws -> ObjectID {

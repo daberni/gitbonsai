@@ -19,7 +19,7 @@ final class SidebarView: NSView {
     var onNewWorktree: (() -> Void)?
     var onAddRemote: (() -> Void)?
     /// The configured remotes, so that one without fetched branches still shows.
-    var remotes: [String] = []
+    var remotes: [RemoteName] = []
     /// The entries of a row's context menu.
     var menuItems: ((SidebarMenuSubject) -> [NSMenuItem])?
 

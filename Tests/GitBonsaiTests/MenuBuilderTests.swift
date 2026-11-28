@@ -83,8 +83,8 @@ final class MenuBuilderTests: XCTestCase {
 
     /// The Tags list leads with the jump and checks out detached; on a pill the commit's own checkout covers that. origin lacks the tag, so it is offered a push and no delete.
     func testTagMenusDifferBetweenListAndPill() async throws {
-        try await waitUntil { self.tab.tags.isSettled && !self.tab.tags.rows.remoteOffers("v1", remotes: ["origin"]).allSatisfy(\.canDelete) }
-        let list = tab.menus.menu(for: .tag("v1"), in: .sidebar)
+        try await waitUntil { self.tab.tags.isSettled && !self.tab.tags.rows.remoteOffers(.tag("v1"), remotes: ["origin"]).allSatisfy(\.canDelete) }
+        let list = tab.menus.menu(for: .tag(.tag("v1")), in: .sidebar)
         XCTAssertEqual(list.outline, [["Jump to Commit", "Checkout (Detached HEAD)"], ["Push v1 to origin"], ["Delete v1"], ["Copy v1"]])
         let pill = tab.menus.pillMenu(for: fixture.tagged, ref: .tag("v1"))
         XCTAssertNil(pill.entry("Checkout (Detached HEAD)"))
@@ -163,7 +163,7 @@ final class MenuBuilderTests: XCTestCase {
         try fixture.repo.git("fetch", "-q", "--prune", "origin")
         await tab.model.refresh(note: nil)
         let feature = try tab.ref("feature")
-        XCTAssertEqual(feature.upstream, "origin/feature", "the upstream stays configured")
+        XCTAssertEqual(feature.upstream, .remoteBranch("origin/feature"), "the upstream stays configured")
         XCTAssertNil(tab.menus.menu(for: .branch(feature), in: .sidebar).entry("Delete Branches…"))
     }
 

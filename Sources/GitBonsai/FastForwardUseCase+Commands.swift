@@ -3,7 +3,7 @@ import GitEngine
 
 extension FastForwardUseCase: CommandProvider {
     func commands(_ state: RepositoryCommandState) -> [Command] {
-        [Command(.fastForward, context: state.branch, blocker: CommandRules.fastForward(state), action: .choose(placeholder: LocalizedStringResource("checkout.command.searchPlaceholder", defaultValue: "Search Branches", bundle: .module)) { [weak self] in self?.targetChoices() ?? [] })]
+        [Command(.fastForward, context: state.branch?.shortName, blocker: CommandRules.fastForward(state), action: .choose(placeholder: LocalizedStringResource("checkout.command.searchPlaceholder", defaultValue: "Search Branches", bundle: .module)) { [weak self] in self?.targetChoices() ?? [] })]
     }
 
     /// Local and remote branches; those the current branch cannot fast-forward to stay listed, greyed out with the reason.
@@ -13,7 +13,7 @@ extension FastForwardUseCase: CommandProvider {
         return viewModel.refs.compactMap { ref -> Command? in
             let glyph: Glyph
             switch ref.kind {
-            case .localBranch where ref.name != current: glyph = .laptop
+            case .localBranch where ref.fullName != current: glyph = .laptop
             case .remoteBranch where !ref.name.hasSuffix("/HEAD"): glyph = .cloud
             default: return nil
             }

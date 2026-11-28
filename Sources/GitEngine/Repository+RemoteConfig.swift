@@ -3,34 +3,34 @@ import Foundation
 /// Adding, renaming, re-pointing and removing remotes with `git remote`.
 extension Repository {
     /// Whether git accepts `name` for a new remote: its branches must be valid under `refs/remotes/<name>/`, as `git remote add` checks it.
-    public func isValidRemoteName(_ name: String) async -> Bool {
-        guard !name.isEmpty, !name.hasPrefix("-") else { return false }
+    public func isValidRemoteName(_ name: RemoteName) async -> Bool {
+        guard !name.rawValue.isEmpty, !name.rawValue.hasPrefix("-") else { return false }
         return (try? await runner.run(["check-ref-format", "refs/remotes/\(name)/test"])) != nil
     }
 
     /// Adds remote `name` with `url`; nothing is fetched. Fails when the remote exists.
-    public func addRemote(_ name: String, url: String) async throws {
-        _ = try await runner.runWrite(["remote", "add", "--", name, url])
+    public func addRemote(_ name: RemoteName, url: String) async throws {
+        _ = try await runner.runWrite(["remote", "add", "--", name.rawValue, url])
     }
 
     /// Renames remote `name`; its remote-tracking branches and the upstreams of local branches follow.
-    public func renameRemote(_ name: String, to newName: String) async throws {
-        _ = try await runner.runWrite(["remote", "rename", "--", name, newName])
+    public func renameRemote(_ name: RemoteName, to newName: RemoteName) async throws {
+        _ = try await runner.runWrite(["remote", "rename", "--", name.rawValue, newName.rawValue])
     }
 
     /// Replaces the fetch and push URL of remote `name`.
-    public func setRemoteURL(_ name: String, url: String) async throws {
-        _ = try await runner.runWrite(["remote", "set-url", "--", name, url])
+    public func setRemoteURL(_ name: RemoteName, url: String) async throws {
+        _ = try await runner.runWrite(["remote", "set-url", "--", name.rawValue, url])
     }
 
     /// Removes remote `name` with its remote-tracking branches and its configuration; local branches that tracked it lose their upstream.
-    public func removeRemote(_ name: String) async throws {
-        _ = try await runner.runWrite(["remote", "remove", "--", name])
+    public func removeRemote(_ name: RemoteName) async throws {
+        _ = try await runner.runWrite(["remote", "remove", "--", name.rawValue])
     }
 
     /// Removes remote `name` like `removeRemote` and returns what it removed, so that `restoreRemote` can bring it back.
-    public func removeRemoteKeepingConfig(_ name: String) async throws -> RemovedRemote {
-        let removed = RemovedRemote(name: name, entries: await configEntries(matching: "^remote\\.\(NSRegularExpression.escapedPattern(for: name))\\."), upstreams: await branchesTracking(name), refs: await trackingRefs(of: name))
+    public func removeRemoteKeepingConfig(_ name: RemoteName) async throws -> RemovedRemote {
+        let removed = RemovedRemote(name: name, entries: await configEntries(matching: "^remote\\.\(NSRegularExpression.escapedPattern(for: name.rawValue))\\."), upstreams: await branchesTracking(name), refs: await trackingRefs(of: name))
         try await removeRemote(name)
         return removed
     }
@@ -53,23 +53,23 @@ extension Repository {
             _ = try await runner.runWrite(["update-ref", "--stdin"], stdin: Data(("start\n" + direct.joined() + "commit\n").utf8))
         }
         for ref in removed.refs {
-            if let target = ref.symref { _ = try await runner.runWrite(["symbolic-ref", ref.name, target]) }
+            if let target = ref.symref { _ = try await runner.runWrite(["symbolic-ref", ref.name.rawValue, target.rawValue]) }
         }
         _ = try? await fetch(.remote(removed.name, prune: false))
     }
 
-    private func trackingRefs(of remote: String) async -> [RemovedRemote.Ref] {
+    private func trackingRefs(of remote: RemoteName) async -> [RemovedRemote.Ref] {
         guard let result = try? await runner.run(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)", "refs/remotes/\(remote)/"]) else { return [] }
         return result.stdoutString.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
             guard parts.count == 3 else { return nil }
-            return RemovedRemote.Ref(name: parts[0], id: parts[1], symref: parts[2].isEmpty ? nil : parts[2])
+            return RemovedRemote.Ref(name: RefName(parts[0]), id: ObjectID(parts[1]), symref: parts[2].isEmpty ? nil : RefName(parts[2]))
         }
     }
 
     /// The branches whose upstream is `remote`, as their `branch.<name>.remote` and `branch.<name>.merge` entries.
-    private func branchesTracking(_ remote: String) async -> [RemovedRemote.Entry] {
-        let remotes = await configEntries(matching: "^branch\\..*\\.remote$").filter { $0.value == remote }
+    private func branchesTracking(_ remote: RemoteName) async -> [RemovedRemote.Entry] {
+        let remotes = await configEntries(matching: "^branch\\..*\\.remote$").filter { $0.value == remote.rawValue }
         var entries: [RemovedRemote.Entry] = []
         for entry in remotes {
             let branch = String(entry.key.dropFirst("branch.".count).dropLast(".remote".count))
@@ -99,12 +99,12 @@ public struct RemovedRemote: Sendable, Equatable {
 
     /// A remote-tracking branch; `symref` is the target of a symbolic one such as `refs/remotes/origin/HEAD`.
     public struct Ref: Sendable, Equatable {
-        public let name: String
-        public let id: String
-        public let symref: String?
+        public let name: RefName
+        public let id: ObjectID
+        public let symref: RefName?
     }
 
-    public let name: String
+    public let name: RemoteName
     public let entries: [Entry]
     public let upstreams: [Entry]
     public let refs: [Ref]

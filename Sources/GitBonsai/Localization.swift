@@ -1,14 +1,19 @@
 import Foundation
 import GitEngine
 
-/// Marks names inside localized UI copy: `"Rebase \(RefLabel.branch(name)) onto \(RefLabel.branch(onto))"`.
+/// Marks names inside localized UI copy: `"Rebase \(RefLabel.branch(branch)) onto \(RefLabel.branch(onto))"`.
 /// A marked name is an ordinary `%@` argument for the String Catalog, so a translation may move it; `RefString` finds the mark again and draws the name as a pill.
 /// Marked text belongs in a `LocalizedStringResource` that is shown through `RefString`; in a plain `String(localized:)` the marks would show up as stray characters.
 enum RefLabel {
-    static func branch(_ name: String) -> String { mark(name, .branch) }
-    static func remoteBranch(_ name: String) -> String { mark(name, .remoteBranch) }
-    static func remote(_ name: String) -> String { mark(name, .remote) }
-    static func tag(_ name: String) -> String { mark(name, .tag) }
+    static func branch(_ branch: RefName) -> String { mark(branch.shortName, .branch) }
+    static func remoteBranch(_ branch: RefName) -> String { mark(branch.shortName, .remoteBranch) }
+    static func remote(_ remote: RemoteName) -> String { mark(remote.rawValue, .remote) }
+    static func tag(_ tag: RefName) -> String { mark(tag.shortName, .tag) }
+    /// A branch or tag with the pill its kind takes.
+    static func ref(_ ref: RefName) -> String {
+        if ref.isRemoteBranch { return remoteBranch(ref) }
+        return ref.isTag ? tag(ref) : branch(ref)
+    }
     /// A commit is always named by its short SHA.
     static func commit(_ id: ObjectID) -> String { mark(id.short, .commit) }
     /// A commit git named abbreviated in its own output, such as a todo line or a "could not apply" message.

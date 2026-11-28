@@ -116,13 +116,13 @@ final class RepositoryToolbar: BarView {
         self.pullBlocked = pullBlocked
         self.pushBlocked = pushBlocked
         behindBadge.show(upstream?.behind.map(CornerBadge.Content.count))
-        pullToolTip = upstream.flatMap { up in up.behind.map { Self.behind($0, up.name) } }
+        pullToolTip = upstream.flatMap { up in up.behind.map { Self.behind($0, up.trackingBranch.shortName) } }
         if lacksUpstream {
             aheadBadge.show(.symbol("exclamationmark"), tone: .danger)
             pushToolTip = String(localized: "toolbar.push.noUpstreamToolTip", defaultValue: "No upstream: the first push creates the branch on the remote and sets it as upstream.", bundle: .module)
         } else {
             aheadBadge.show(upstream?.ahead.map(CornerBadge.Content.count))
-            pushToolTip = upstream.flatMap { up in up.ahead.map { Self.ahead($0, up.name) } }
+            pushToolTip = upstream.flatMap { up in up.ahead.map { Self.ahead($0, up.trackingBranch.shortName) } }
         }
         applyRemoteState()
     }
@@ -188,7 +188,7 @@ final class RepositoryToolbar: BarView {
     /// What the fetch state names: the upstream's remote, the only remote, or all of them, which is what Fetch reaches.
     enum FetchTarget: Equatable {
         case none
-        case remote(String)
+        case remote(RemoteName)
         case allRemotes
     }
 
@@ -196,7 +196,7 @@ final class RepositoryToolbar: BarView {
     func showFetchState(target: FetchTarget, lastFetch: Date?, fetching: Bool, failure: String?) {
         let remote = switch target {
         case .none: String(localized: "toolbar.fetch.noRemote", defaultValue: "no remote", bundle: .module, comment: "Start of the toolbar's fetch status, in place of the remote name.")
-        case .remote(let name): name
+        case .remote(let name): name.rawValue
         case .allRemotes: String(localized: "toolbar.fetch.allRemotes", defaultValue: "all remotes", bundle: .module, comment: "Start of the toolbar's fetch status when there are several remotes and the branch has no upstream.")
         }
         if fetching { fetchSpinner.startAnimation(nil) } else { fetchSpinner.stopAnimation(nil) }

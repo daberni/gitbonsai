@@ -33,9 +33,9 @@ final class CommitRelativesTests: XCTestCase {
     }
 
     func testCompareWithWorkingDirectoryNeedsACommitAndChanges() {
-        let dirty = RepositoryCommandState(branch: "main", headSHA: "abc", unstagedCount: 1)
+        let dirty = RepositoryCommandState(branch: .localBranch("main"), headSHA: "abc", unstagedCount: 1)
         XCTAssertEqual(CommandRules.compareWithWorkingDirectory(dirty, selectedCommit: nil), .noCommitSelected)
-        XCTAssertEqual(CommandRules.compareWithWorkingDirectory(RepositoryCommandState(branch: "main", headSHA: "abc"), selectedCommit: "abc"), .noChanges)
+        XCTAssertEqual(CommandRules.compareWithWorkingDirectory(RepositoryCommandState(branch: .localBranch("main"), headSHA: "abc"), selectedCommit: "abc"), .noChanges)
         XCTAssertNil(CommandRules.compareWithWorkingDirectory(dirty, selectedCommit: "abc"))
     }
 }

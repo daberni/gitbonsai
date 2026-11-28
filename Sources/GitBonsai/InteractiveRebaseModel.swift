@@ -5,7 +5,7 @@ import GitEngine
 /// The old base can change while the sheet is open; the list then starts over with the new range.
 @MainActor
 final class InteractiveRebaseModel {
-    let branch: String
+    let branch: RefName
     /// The commit the steps land on, and how the sheet names it: main or a short SHA.
     let targetCommit: RebaseCommit
     let targetName: RefString
@@ -20,7 +20,7 @@ final class InteractiveRebaseModel {
     /// The range was replaced: the rows are new.
     var onReload: (() -> Void)?
 
-    init(branch: String, range: RebaseRange, base: RebaseCommit, target: RebaseCommit, targetName: RefString, branches: [ObjectID: [RefName]], published: Int, hasLocalChanges: Bool) {
+    init(branch: RefName, range: RebaseRange, base: RebaseCommit, target: RebaseCommit, targetName: RefString, branches: [ObjectID: [RefName]], published: Int, hasLocalChanges: Bool) {
         self.branch = branch
         self.targetCommit = target
         self.targetName = targetName

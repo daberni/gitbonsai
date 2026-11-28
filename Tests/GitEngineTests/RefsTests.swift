@@ -29,7 +29,7 @@ final class RefsTests: XCTestCase {
         XCTAssertEqual(main.name, "main")
         XCTAssertTrue(main.isHead)
         XCTAssertEqual(main.target, local)
-        XCTAssertEqual(main.upstream, "origin/main")
+        XCTAssertEqual(main.upstream, .remoteBranch("origin/main"))
         XCTAssertEqual(main.ahead, 1)
         XCTAssertEqual(main.behind, 1)
 
@@ -96,7 +96,7 @@ final class RefsTests: XCTestCase {
 
         XCTAssertEqual(refs["main"].map { [$0.ahead, $0.behind] }, [0, 1])
         XCTAssertEqual(refs["feature"].map { [$0.ahead, $0.behind] }, [2, 0])
-        XCTAssertEqual(refs["stale"]?.upstream, "origin/main")
+        XCTAssertEqual(refs["stale"]?.upstream, .remoteBranch("origin/main"))
         XCTAssertNil(refs["even"]?.ahead, "git reports nothing for a branch even with its upstream")
     }
 }

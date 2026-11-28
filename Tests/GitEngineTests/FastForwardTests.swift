@@ -20,7 +20,7 @@ final class FastForwardTests: XCTestCase {
 
         let result = try await repo.repository.fastForwardCurrentBranch(to: "dev")
 
-        XCTAssertEqual(result.branch, "main")
+        XCTAssertEqual(result.branch, .localBranch("main"))
         XCTAssertEqual(result.commits, 2)
         XCTAssertEqual(result.commandLine, "git merge --ff-only --autostash dev")
         XCTAssertEqual(try repo.objectID("HEAD"), dev)
@@ -36,7 +36,7 @@ final class FastForwardTests: XCTestCase {
             _ = try await repo.repository.fastForwardCurrentBranch(to: "dev")
             XCTFail("expected a refusal")
         } catch let error as FastForwardError {
-            XCTAssertEqual(error, .notFastForward(branch: "main"))
+            XCTAssertEqual(error, .notFastForward(branch: .localBranch("main")))
         }
         XCTAssertEqual(try repo.objectID("HEAD"), own)
         XCTAssertNotEqual(own, base)
@@ -51,7 +51,7 @@ final class FastForwardTests: XCTestCase {
             _ = try await repo.repository.fastForwardCurrentBranch(to: base.revision)
             XCTFail("expected a refusal")
         } catch let error as FastForwardError {
-            XCTAssertEqual(error, .upToDate(branch: "dev"))
+            XCTAssertEqual(error, .upToDate(branch: .localBranch("dev")))
         }
         XCTAssertEqual(try repo.objectID("dev"), dev)
     }

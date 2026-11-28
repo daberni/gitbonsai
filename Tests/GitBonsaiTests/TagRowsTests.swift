@@ -8,14 +8,14 @@ final class TagRowsTests: XCTestCase {
     private let there = TagTarget(objectID: "b2", commitID: "b2")
 
     func testEachRemoteGetsOnlyThePushAndDeleteThatApply() {
-        let tag = Tag(name: "v1", commitID: "a1", isAnnotated: false, date: Date(), subject: "")
+        let tag = Tag(ref: .tag("v1"), commitID: "a1", isAnnotated: false, date: Date(), subject: "")
         let rows = TagRows(tags: [tag], remotes: ["lacking", "same", "other", "silent"], states: [
-            ("lacking", ["v1": .localOnly]),
-            ("same", ["v1": .same]),
-            ("other", ["v1": .differs(local: here, remote: there)]),
+            ("lacking", [.tag("v1"): .localOnly]),
+            ("same", [.tag("v1"): .same]),
+            ("other", [.tag("v1"): .differs(local: here, remote: there)]),
         ])
 
-        let offers = rows.remoteOffers("v1", remotes: ["lacking", "same", "other", "silent"])
+        let offers = rows.remoteOffers(.tag("v1"), remotes: ["lacking", "same", "other", "silent"])
 
         XCTAssertEqual(offers.map(\.remote), ["lacking", "same", "other", "silent"])
         XCTAssertEqual(offers.map(\.push), [.add, nil, .replace, .add], "push where the tag is missing, replace where it differs; a remote that has not answered is offered the push")

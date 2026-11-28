@@ -2,18 +2,19 @@ import Foundation
 
 /// What a checkout switches to.
 public enum CheckoutTarget: Sendable, Hashable {
-    case localBranch(String)
-    case remoteBranch(remote: String, branch: String)
-    /// Switch to local `branch` and fast-forward it to `to`; fails rather than merging when it cannot fast-forward.
-    case fastForward(branch: String, to: String)
+    case localBranch(RefName)
+    /// The branch as `remote` names it (`refs/heads/…`); the local branch of the same name is checked out, created to track it when missing.
+    case remoteBranch(remote: RemoteName, branch: RefName)
+    /// Switch to local `branch` and fast-forward it to `to`, a remote-tracking branch; fails rather than merging when it cannot fast-forward.
+    case fastForward(branch: RefName, to: RefName)
     /// Detached HEAD at a commit.
     case commit(ObjectID)
 
     /// How the target reads in a stash message and the command log: the branch name or the short SHA.
     public var label: String {
         switch self {
-        case .localBranch(let name), .fastForward(let name, _): name
-        case .remoteBranch(let remote, let branch): "\(remote)/\(branch)"
+        case .localBranch(let branch), .fastForward(let branch, _): branch.shortName
+        case .remoteBranch(let remote, let branch): "\(remote)/\(branch.shortName)"
         case .commit(let sha): sha.short
         }
     }
@@ -54,30 +55,26 @@ extension Repository {
 
     private func switchTo(_ target: CheckoutTarget) async throws {
         switch target {
-        case .localBranch(let name):
-            _ = try await runner.runWrite(["switch", name])
+        case .localBranch(let branch):
+            _ = try await runner.runWrite(["switch", branch.shortName])
         case .remoteBranch(let remote, let branch):
-            let localExists = await revisionExists("refs/heads/\(branch)")
-            _ = try await runner.runWrite(localExists ? ["switch", branch] : ["switch", "-c", branch, "--track", "\(remote)/\(branch)"])
+            let name = branch.shortName
+            let localExists = await revisionExists(RefName.localBranch(name).rawValue)
+            _ = try await runner.runWrite(localExists ? ["switch", name] : ["switch", "-c", name, "--track", "\(remote)/\(name)"])
         case .fastForward(let branch, let upstream):
             // The branch moves first, as a ref only, and the working tree switches once: a refused fast-forward leaves everything where it was, with no switch back that could fail.
             // A SHA as the fetch source: a short name like `origin/topic` matches no ref on `.`, and git then reads the refspec as a deletion of the branch.
-            let target = try await commitID(of: Revision(upstream))
-            if await isCurrentBranch(branch) {
+            let target = try await commitID(of: Revision(upstream.shortName))
+            // git refuses to fetch into the checked-out branch; that one fast-forwards in place.
+            if await currentBranchRef() == branch {
                 _ = try await runner.runWrite(["merge", "--ff-only", target.rawValue])
             } else {
-                _ = try await runner.runWrite(["fetch", "--no-write-fetch-head", ".", "\(target):refs/heads/\(branch)"])
-                _ = try await runner.runWrite(["switch", branch])
+                _ = try await runner.runWrite(["fetch", "--no-write-fetch-head", ".", "\(target):\(branch)"])
+                _ = try await runner.runWrite(["switch", branch.shortName])
             }
         case .commit(let sha):
             _ = try await runner.runWrite(["switch", "--detach", sha.rawValue])
         }
-    }
-
-    /// git refuses to fetch into the checked-out branch; that one fast-forwards in place.
-    private func isCurrentBranch(_ branch: String) async -> Bool {
-        let ref = try? await runner.run(["symbolic-ref", "-q", "HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return ref == "refs/heads/\(branch)"
     }
 
     /// Stashes tracked and untracked changes under `message`; nil when there was nothing to stash.

@@ -9,7 +9,7 @@ extension PullUseCase: CommandProvider {
     /// Pull with the configured mode first, then the other modes, as in the Pull button's menu; every one carries local changes. Without upstream they show the reason; the upstream is set from the branch's menu or by the first push.
     private func pullCommands(_ state: RepositoryCommandState) -> [Command] {
         let blocker = CommandRules.pull(state)
-        let context = status.upstream?.name ?? state.upstream
+        let context = status.upstream?.trackingBranch.shortName ?? state.upstream
         // The mode is taken now, so the title and what runs always agree.
         let standard = defaultMode
         let standardContext = context.map { "\($0) · \(Self.label(of: standard))" }

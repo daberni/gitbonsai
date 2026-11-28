@@ -25,9 +25,9 @@ final class InteractiveRebaseOntoTests: XCTestCase {
 
     /// Detects, plans with s1 reworded and runs; returns the range for its checks.
     @discardableResult
-    private func rebaseInteractively(_ fixture: FixtureRepo, branch: String = "stacked", onto target: ObjectID, targetRef: String?) async throws -> RebaseRange {
+    private func rebaseInteractively(_ fixture: FixtureRepo, branch: String = "stacked", onto target: ObjectID, targetRef: RefName?) async throws -> RebaseRange {
         let repo = fixture.repository
-        let detection = await repo.detectRebaseBase(of: branch, onto: target, targetRef: targetRef)
+        let detection = await repo.detectRebaseBase(of: .localBranch(branch), onto: target, targetRef: targetRef)
         let range = try await repo.rebaseRange(onto: target, detection: detection)
         var plan = RebasePlan(range: range)
         if let first = plan.steps.firstIndex(where: { $0.commit?.subject == "s1" || $0.commit?.subject == "w1" }), let id = plan.steps[first].commit?.id {
@@ -43,7 +43,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
         let (fixture, _, parent) = try stackedFixture()
         defer { fixture.remove() }
 
-        let range = try await rebaseInteractively(fixture, onto: parent, targetRef: "parent")
+        let range = try await rebaseInteractively(fixture, onto: parent, targetRef: .localBranch("parent"))
 
         XCTAssertTrue(range.isInPlace)
         XCTAssertEqual(range.commits.map(\.subject), ["s1", "s2"])
@@ -54,7 +54,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
         let (fixture, main, _) = try stackedFixture()
         defer { fixture.remove() }
 
-        let range = try await rebaseInteractively(fixture, onto: main, targetRef: "main")
+        let range = try await rebaseInteractively(fixture, onto: main, targetRef: .localBranch("main"))
 
         XCTAssertEqual(range.commits.map(\.subject), ["s1", "s2"], "the sheet lists only the branch's own commits")
         XCTAssertEqual(try subjects(fixture, "main..stacked"), ["s2", "reworded"])
@@ -72,7 +72,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
         try fixture.git("branch", "-q", "-D", "parent")
         try fixture.git("switch", "-q", "stacked")
 
-        let range = try await rebaseInteractively(fixture, onto: squash, targetRef: "main")
+        let range = try await rebaseInteractively(fixture, onto: squash, targetRef: .localBranch("main"))
 
         XCTAssertEqual(range.commits.map(\.subject), ["s1", "s2"])
         XCTAssertEqual(try subjects(fixture, "main..stacked"), ["s2", "reworded"])
@@ -95,7 +95,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
         try fixture.git("fetch", "-q", "origin")
         let rewritten = try fixture.objectID("origin/main")
 
-        let range = try await rebaseInteractively(fixture, branch: "work", onto: rewritten, targetRef: "origin/main")
+        let range = try await rebaseInteractively(fixture, branch: "work", onto: rewritten, targetRef: .remoteBranch("origin/main"))
 
         XCTAssertEqual(range.commits.map(\.subject), ["w1", "w2"])
         XCTAssertEqual(try subjects(fixture, "origin/main..work"), ["w2", "reworded"])
@@ -113,7 +113,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
         let main = try fixture.commit("m1", file: "m1.txt")
         try fixture.git("switch", "-q", "work")
 
-        let range = try await rebaseInteractively(fixture, branch: "work", onto: main, targetRef: "main")
+        let range = try await rebaseInteractively(fixture, branch: "work", onto: main, targetRef: .localBranch("main"))
 
         XCTAssertEqual(range.commits.map(\.subject), ["w1", "w2"])
         XCTAssertEqual(range.alreadyOnTarget, [picked])

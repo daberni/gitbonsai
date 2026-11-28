@@ -18,7 +18,7 @@ extension RepositoryViewController {
         switch commitActions.interactiveRebase.rewordAccess(for: commit) {
         case .allowed: return nil
         case let .disabled(reason): return .verbatim(reason)
-        case nil: return viewModel.currentBranch.map { LocalizedStringResource("commit.editDisabled.notInHistory", defaultValue: "Not in the history of \($0)", bundle: .module) } ?? LocalizedStringResource("common.detachedHead", defaultValue: "Detached HEAD", bundle: .module)
+        case nil: return viewModel.currentBranch.map { LocalizedStringResource("commit.editDisabled.notInHistory", defaultValue: "Not in the history of \($0.shortName)", bundle: .module) } ?? LocalizedStringResource("common.detachedHead", defaultValue: "Detached HEAD", bundle: .module)
         }
     }
 

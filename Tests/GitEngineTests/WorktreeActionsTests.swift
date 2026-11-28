@@ -22,7 +22,7 @@ final class WorktreeActionsTests: XCTestCase {
     func testAddWorktreeForExistingBranch() async throws {
         try fixture.git("branch", "topic")
 
-        try await fixture.repository.addWorktree(at: worktree, branch: "topic")
+        try await fixture.repository.addWorktree(at: worktree, branch: .localBranch("topic"))
 
         let added = try await linked()
         XCTAssertEqual(added?.branchName, "topic")
@@ -30,7 +30,7 @@ final class WorktreeActionsTests: XCTestCase {
 
     func testAddWorktreeForBranchCheckedOutElsewhereFails() async throws {
         do {
-            try await fixture.repository.addWorktree(at: worktree, branch: "main")
+            try await fixture.repository.addWorktree(at: worktree, branch: .localBranch("main"))
             XCTFail("checked out main twice")
         } catch is GitError {}
         let added = try await linked()

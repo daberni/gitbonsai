@@ -49,10 +49,10 @@ final class RebasePreviewView: NSView {
             if commit.stopsForEdit { marks.append((String(localized: "rebase.preview.stopsForEditing", defaultValue: "stops for editing", bundle: .module, comment: "Rebase preview mark: the rebase stops at this commit (edit)."), Theme.ochre)) }
             if inOriginalOrder[offset] != commit.head.id { marks.append((String(localized: "rebase.preview.moved", defaultValue: "moved", bundle: .module, comment: "Rebase preview mark: the commit changed its place."), Theme.clay)) }
             var branches = commit.branches.map(\.shortName)
-            if offset == result.count - 1 { branches.insert(model.branch, at: 0) }
+            if offset == result.count - 1 { branches.insert(model.branch.shortName, at: 0) }
             rows.append(Row(subject: commit.subject, sha: commit.head.shortID, marks: marks, branches: branches, isBase: false))
         }
-        let baseBranches = result.isEmpty ? [model.branch] : []
+        let baseBranches = result.isEmpty ? [model.branch.shortName] : []
         rows.append(Row(subject: model.targetCommit.subject, sha: model.targetCommit.shortID, marks: [], branches: baseBranches, isBase: true))
         self.rows = rows
         dropped = plan.steps.filter { $0.action == .drop }.compactMap { $0.commit?.shortID }

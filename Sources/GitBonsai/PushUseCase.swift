@@ -16,9 +16,9 @@ final class PushUseCase {
         pullUseCase = pull
     }
 
-    private var branch: String? { status.branch }
+    private var branch: RefName? { status.branch }
     private var upstream: Upstream? { status.upstream }
-    private var remotes: [String] { status.remotes }
+    private var remotes: [RemoteName] { status.remotes }
 
     // MARK: Menus
 
@@ -27,7 +27,7 @@ final class PushUseCase {
         var branchEntry: MenuEntry
         if let branch, let upstream {
             let variant = PushVariant.branch(branch, remote: upstream.remote, remoteBranch: upstream.branch, setUpstream: false, forceWithLease: false)
-            branchEntry = MenuEntry(LocalizedStringResource("push.menu.branch", defaultValue: "Push \(RefLabel.branch(branch)) to \(RefLabel.remoteBranch(upstream.name))", bundle: .module)) { [weak self] in self?.push(variant, upstream: upstream.name) }
+            branchEntry = MenuEntry(LocalizedStringResource("push.menu.branch", defaultValue: "Push \(RefLabel.branch(branch)) to \(RefLabel.remoteBranch(upstream.trackingBranch))", bundle: .module)) { [weak self] in self?.push(variant, upstream: upstream.trackingBranch) }
             branchEntry.toolTip = variant.commandLine
         } else {
             branchEntry = MenuEntry(branch.map { name -> LocalizedStringResource in LocalizedStringResource("push.menu.setUpstream", defaultValue: "Push \(RefLabel.branch(name)) and Set Upstream…", bundle: .module) } ?? LocalizedStringResource("push.menu.headSetUpstream", defaultValue: "Push HEAD and Set Upstream…", bundle: .module)) { [weak self] in self?.firstPush() }
@@ -45,7 +45,7 @@ final class PushUseCase {
     /// "Push <branch>" to its upstream for a local branch with an upstream on a known remote, "Push <branch>…" with the first-push sheet for one without upstream, nil for anything else. A rejected push offers the same ways out as the toolbar's.
     func entry(for ref: Ref) -> MenuEntry? {
         guard ref.kind == .localBranch else { return nil }
-        let name = ref.name
+        let name = ref.fullName
         guard let upstream = ref.upstream else {
             guard !remotes.isEmpty else { return nil }
             var entry = MenuEntry(LocalizedStringResource("branch.menu.pushSetUpstream", defaultValue: "Push \(RefLabel.branch(name))…", bundle: .module)) { [weak self] in self?.firstPush(of: name) }
@@ -53,7 +53,7 @@ final class PushUseCase {
             return entry
         }
         guard let remote = status.remote(ofUpstream: upstream) else { return nil }
-        let remoteBranch = String(upstream.dropFirst(remote.count + 1))
+        let remoteBranch = RefName.localBranch(String(upstream.shortName.dropFirst(remote.rawValue.count + 1)))
         return MenuEntry(LocalizedStringResource("branch.menu.push", defaultValue: "Push \(RefLabel.branch(name))", bundle: .module)) { [weak self] in
             self?.push(.branch(name, remote: remote, remoteBranch: remoteBranch, setUpstream: false, forceWithLease: false), upstream: upstream)
         }
@@ -62,11 +62,11 @@ final class PushUseCase {
     // MARK: Push
 
     /// A rejection because the remote has other commits offers to pull first and push again, or to overwrite with `--force-with-lease`, which still refuses when the remote moved since the last fetch.
-    func push(_ variant: PushVariant, upstream: String) {
+    func push(_ variant: PushVariant, upstream: RefName) {
         run(variant, failure: LocalizedStringResource("failure.push.failed", defaultValue: "Push failed", bundle: .module)) { [weak self] error in
             guard let self, error.kind == .rejectedNonFastForward, case .branch(let branch, let remote, let remoteBranch, let setUpstream, false) = variant else { return false }
             let force = PushVariant.branch(branch, remote: remote, remoteBranch: remoteBranch, setUpstream: setUpstream, forceWithLease: true)
-            let canPullFirst = branch == self.branch && self.upstream?.name == upstream
+            let canPullFirst = branch == self.branch && self.upstream?.trackingBranch == upstream
             var actions: [FailureAction] = []
             if canPullFirst {
                 actions.append(FailureAction(title: LocalizedStringResource("push.rejected.pullAndPush", defaultValue: "Pull and Push again", bundle: .module)) { [weak self] in
@@ -83,7 +83,7 @@ final class PushUseCase {
         }
     }
 
-    private func forcePush(_ variant: PushVariant, upstream: String) {
+    private func forcePush(_ variant: PushVariant, upstream: RefName) {
         run(variant, failure: LocalizedStringResource("failure.push.forceFailed", defaultValue: "Force push failed", bundle: .module)) { [weak self] error in
             guard let self, error.kind == .staleLease else { return false }
             // The history shows what is new on the remote, so nothing is overwritten unseen; the status line names the fetch.
@@ -94,14 +94,14 @@ final class PushUseCase {
     }
 
     /// The sheet of the first push of `branch`, the checked-out one by default: the remote (origin when there is one) and the branch's name there; the push sets the upstream.
-    func firstPush(of branch: String? = nil) {
+    func firstPush(of branch: RefName? = nil) {
         guard let branch = branch ?? self.branch, !remotes.isEmpty else { return }
         let form = ActionForm(title: LocalizedStringResource("push.setUpstream.title", defaultValue: "Push \(RefLabel.branch(branch))", bundle: .module), confirm: LocalizedStringResource("push.setUpstream.confirm", defaultValue: "Push Branch", bundle: .module))
-        form.addChoice(key: "remote", label: LocalizedStringResource("push.setUpstream.remote", defaultValue: "Remote", bundle: .module, comment: "Field label: the remote to push to."), options: remotes.map { ($0, .verbatim($0)) }, selected: remotes.contains("origin") ? "origin" : remotes[0])
-        form.addField(key: "name", label: LocalizedStringResource("push.setUpstream.remoteName", defaultValue: "Branch on the remote", bundle: .module), value: branch)
+        form.addChoice(key: "remote", label: LocalizedStringResource("push.setUpstream.remote", defaultValue: "Remote", bundle: .module, comment: "Field label: the remote to push to."), options: remotes.map { ($0.rawValue, .verbatim($0.rawValue)) }, selected: remotes.contains(RemoteName("origin")) ? "origin" : remotes[0].rawValue)
+        form.addField(key: "name", label: LocalizedStringResource("push.setUpstream.remoteName", defaultValue: "Branch on the remote", bundle: .module), value: branch.shortName)
         Task {
-            guard let values = await prompter.ask(form), let remote = values.text["remote"], let name = values.value("name") else { return }
-            push(.branch(branch, remote: remote, remoteBranch: name, setUpstream: true, forceWithLease: false), upstream: "\(remote)/\(name)")
+            guard let values = await prompter.ask(form), let remote = values.text["remote"].map({ RemoteName($0) }), let name = values.value("name") else { return }
+            push(.branch(branch, remote: remote, remoteBranch: .localBranch(name), setUpstream: true, forceWithLease: false), upstream: .remoteBranch(name, on: remote))
         }
     }
 

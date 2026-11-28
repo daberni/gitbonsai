@@ -28,7 +28,7 @@ final class RebaseTests: XCTestCase {
 
         let moving = try await repo.commitCount(from: parent.revision, to: "stacked")
         XCTAssertEqual(moving, 2)
-        try await repo.rebase(onto: main, from: parent, branch: "stacked")
+        try await repo.rebase(onto: main, from: parent, branch: .localBranch("stacked"))
 
         XCTAssertEqual(try subjects(fixture, "main..stacked"), ["s2", "s1"], "p1 stays behind, only s1 and s2 move")
         XCTAssertEqual(try fixture.objectID("stacked~2"), main)
@@ -43,14 +43,14 @@ final class RebaseTests: XCTestCase {
         let repo = fixture.repository
 
         do {
-            try await repo.rebase(onto: main, from: parent, branch: "stacked")
+            try await repo.rebase(onto: main, from: parent, branch: .localBranch("stacked"))
             XCTFail("s2 conflicts with m1")
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict, error.stderr)
         }
         let progress = await repo.operationInProgress()
         let s2 = try fixture.objectID("stacked")
-        XCTAssertEqual(progress, OperationProgress(kind: .rebase, step: 2, total: 2, branch: "stacked", onto: main, commit: nil, stop: .conflict(commit: s2.rawValue, subject: "s2")))
+        XCTAssertEqual(progress, OperationProgress(kind: .rebase, step: 2, total: 2, branch: .localBranch("stacked"), onto: main, commit: nil, stop: .conflict(commit: s2.rawValue, subject: "s2")))
         let status = try await repo.status()
         XCTAssertEqual(status.conflicted.map(\.path), ["shared.txt"])
 
@@ -70,7 +70,7 @@ final class RebaseTests: XCTestCase {
         let repo = fixture.repository
         let before = try fixture.objectID("stacked")
 
-        try? await repo.rebase(onto: main, from: parent, branch: "stacked")
+        try? await repo.rebase(onto: main, from: parent, branch: .localBranch("stacked"))
         try await repo.abortOperation(.rebase)
         XCTAssertEqual(try fixture.objectID("stacked"), before)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "stacked")
@@ -78,7 +78,7 @@ final class RebaseTests: XCTestCase {
         let aborted = await repo.operationInProgress()
         XCTAssertNil(aborted)
 
-        try? await repo.rebase(onto: main, from: parent, branch: "stacked")
+        try? await repo.rebase(onto: main, from: parent, branch: .localBranch("stacked"))
         try await repo.skipOperation(.rebase)
         XCTAssertEqual(try subjects(fixture, "main..stacked"), ["s1"])
     }
@@ -123,7 +123,7 @@ final class RebaseTests: XCTestCase {
         XCTAssertEqual(progress?.kind, .rebase)
         XCTAssertEqual(progress?.step, 2)
         XCTAssertEqual(progress?.total, 2)
-        XCTAssertEqual(progress?.branch, "stacked")
+        XCTAssertEqual(progress?.branch, .localBranch("stacked"))
         let mainWorktree = await fixture.repository.operationInProgress()
         XCTAssertNil(mainWorktree, "the rebase belongs to the linked worktree only")
     }
@@ -169,7 +169,7 @@ final class RebaseTests: XCTestCase {
         let repo = fixture.repository
 
         do {
-            try await repo.rebase(onto: "main", from: base, branch: "feature")
+            try await repo.rebase(onto: "main", from: base, branch: .localBranch("feature"))
             XCTFail("f conflicts")
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict)

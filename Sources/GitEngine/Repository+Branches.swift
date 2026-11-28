@@ -8,9 +8,9 @@ public enum ResetMode: String, Sendable, CaseIterable {
 }
 
 extension Repository {
-    /// Creates branch `name` at `commit`, and switches to it with `checkout`. Fails when the branch exists.
-    public func createBranch(_ name: String, at revision: Revision, checkout: Bool) async throws {
-        _ = try await runner.runWrite(checkout ? ["switch", "-c", name, revision.rawValue] : ["branch", name, revision.rawValue])
+    /// Creates local branch `branch` at `revision`, and switches to it with `checkout`. Fails when the branch exists.
+    public func createBranch(_ branch: RefName, at revision: Revision, checkout: Bool) async throws {
+        _ = try await runner.runWrite(checkout ? ["switch", "-c", branch.shortName, revision.rawValue] : ["branch", branch.shortName, revision.rawValue])
     }
 
     /// Moves the current branch to `commit`. `hard` discards uncommitted changes to tracked files.
@@ -37,20 +37,20 @@ extension Repository {
 }
 
 extension Repository {
-    /// Deletes local branch `name`. Without `force` git refuses a branch whose commits are not merged into its upstream or HEAD; that refusal is thrown with `isUnmergedBranch`.
+    /// Deletes local branch `branch`. Without `force` git refuses a branch whose commits are not merged into its upstream or HEAD; that refusal is thrown with `isUnmergedBranch`.
     /// git also refuses a branch checked out in any worktree, with or without `force`.
-    public func deleteBranch(_ name: String, force: Bool) async throws {
-        _ = try await runner.runWrite(["branch", force ? "-D" : "-d", name])
+    public func deleteBranch(_ branch: RefName, force: Bool) async throws {
+        _ = try await runner.runWrite(["branch", force ? "-D" : "-d", branch.shortName])
     }
 
-    /// Renames local branch `name` to `newName`; its reflog, upstream and any worktree that has it checked out follow. Fails when `newName` exists.
-    public func renameBranch(_ name: String, to newName: String) async throws {
-        _ = try await runner.runWrite(["branch", "-m", name, newName])
+    /// Renames local branch `branch` to `newBranch`; its reflog, upstream and any worktree that has it checked out follow. Fails when `newBranch` exists.
+    public func renameBranch(_ branch: RefName, to newBranch: RefName) async throws {
+        _ = try await runner.runWrite(["branch", "-m", branch.shortName, newBranch.shortName])
     }
 
     /// Makes `upstream` (a remote branch such as `origin/main`) the branch that `branch` pulls from and compares with; nil removes the upstream.
-    public func setUpstream(of branch: String, to upstream: String?) async throws {
-        let arguments = upstream.map { ["branch", "--set-upstream-to=\($0)", branch] } ?? ["branch", "--unset-upstream", branch]
+    public func setUpstream(of branch: RefName, to upstream: RefName?) async throws {
+        let arguments = upstream.map { ["branch", "--set-upstream-to=\($0.shortName)", branch.shortName] } ?? ["branch", "--unset-upstream", branch.shortName]
         _ = try await runner.runWrite(arguments)
     }
 
@@ -64,8 +64,8 @@ extension Repository {
         }
     }
 
-    /// Deletes `branch` on `remote` and the matching remote-tracking ref. The full ref name keeps a tag of the same name on the remote out of it.
-    public func deleteRemoteBranch(_ branch: String, on remote: String) async throws {
-        _ = try await runner.runWithoutIndex(["push", remote, "--delete", "refs/heads/\(branch)"])
+    /// Deletes `branch`, as the remote names it (`refs/heads/…`), on `remote` and the matching remote-tracking ref. The full ref name keeps a tag of the same name on the remote out of it.
+    public func deleteRemoteBranch(_ branch: RefName, on remote: RemoteName) async throws {
+        _ = try await runner.runWithoutIndex(["push", remote.rawValue, "--delete", branch.rawValue])
     }
 }

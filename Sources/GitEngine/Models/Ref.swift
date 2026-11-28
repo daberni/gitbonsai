@@ -2,7 +2,7 @@ import Foundation
 
 public enum RefKind: Sendable, Hashable {
     case localBranch
-    case remoteBranch(remote: String)
+    case remoteBranch(remote: RemoteName)
     case tag
     case stash
     case other
@@ -17,11 +17,12 @@ public struct Ref: Sendable, Hashable, Identifiable {
     /// SHA of the commit the ref points to (peeled for annotated tags).
     public let target: ObjectID
     public let isHead: Bool
-    public let upstream: String?
+    /// The branch it pulls from, usually a remote-tracking branch.
+    public let upstream: RefName?
     public let ahead: Int?
     public let behind: Int?
 
-    public init(fullName: RefName, name: String, kind: RefKind, target: ObjectID, isHead: Bool, upstream: String?, ahead: Int?, behind: Int?) {
+    public init(fullName: RefName, name: String, kind: RefKind, target: ObjectID, isHead: Bool, upstream: RefName?, ahead: Int?, behind: Int?) {
         self.fullName = fullName
         self.name = name
         self.kind = kind
@@ -30,5 +31,11 @@ public struct Ref: Sendable, Hashable, Identifiable {
         self.upstream = upstream
         self.ahead = ahead
         self.behind = behind
+    }
+
+    /// For a remote-tracking branch, the branch as its remote names it (`refs/heads/…`); nil for every other ref.
+    public var branchOnRemote: RefName? {
+        guard case .remoteBranch(let remote) = kind else { return nil }
+        return .localBranch(String(name.dropFirst(remote.rawValue.count + 1)))
     }
 }

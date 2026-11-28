@@ -52,7 +52,7 @@ struct UndoScope {
 
     static let head = UndoScope()
 
-    static func branch(_ name: String) -> UndoScope { UndoScope(refs: [.localBranch(name)]) }
+    static func branch(_ branch: RefName) -> UndoScope { UndoScope(refs: [branch]) }
 
     static func reset(_ mode: ResetMode) -> UndoScope {
         let restore: UndoPoint.HeadRestore = switch mode {

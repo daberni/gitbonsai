@@ -32,7 +32,7 @@ final class UseCaseTests: XCTestCase {
     func testCheckingOutARemoteBranchWithoutLocalBranchCreatesTheTrackingBranch() async throws {
         try fixture.repo.git("update-ref", "refs/remotes/origin/lonely", "HEAD")
         try await tab.load()
-        tab.checkout.perform(.remoteBranch(remote: "origin", branch: "lonely"), worktreePath: nil)
+        tab.checkout.perform(.remoteBranch(remote: "origin", branch: .localBranch("lonely")), worktreePath: nil)
         try await waitUntil { self.branchExists("lonely") }
         XCTAssertEqual(try fixture.repo.git("rev-parse", "--abbrev-ref", "lonely@{upstream}"), "origin/lonely")
     }

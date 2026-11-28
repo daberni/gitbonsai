@@ -5,10 +5,10 @@ import GitEngine
 enum MenuSubject {
     /// A local or remote branch.
     case branch(Ref)
-    case tag(String)
+    case tag(RefName)
     case worktree(WorktreeInfo, isCurrent: Bool)
     case stash(ObjectID)
-    case remote(String)
+    case remote(RemoteName)
     /// A commit of the history.
     case commit(ObjectID)
 }
@@ -181,11 +181,11 @@ final class MenuBuilder {
             let submenus = remotes.compactMap { remote -> MenuEntry? in
                 let sections = branches.sections(for: remote, in: .historyPill)
                 guard !sections.isEmpty else { return nil }
-                return MenuEntry(RefString(marked: RefLabel.remoteBranch(remote.name)), submenu: sections.groups)
+                return MenuEntry(RefString(marked: RefLabel.remoteBranch(remote.fullName)), submenu: sections.groups)
             }
             return MenuSections(refs: submenus) + (local.map { branches.sections(for: $0, in: .historyPill) } ?? MenuSections())
         case .tag(let name):
-            return tags.localTagSections(name, commit: commit.id, checkout: false)
+            return tags.localTagSections(.tag(name), commit: commit.id, checkout: false)
         case .detachedHead:
             // HEAD is the commit itself; the commit section has everything it offers.
             return MenuSections()
@@ -201,7 +201,7 @@ final class MenuBuilder {
         let moveHere = named ? nil : fastForward.entry(to: .commit(commit.id))?.movingHead
         var worktreeForBranch: (() -> Void)?
         if case .branch(let name) = subject, let local = viewModel.refsByCommit[commit.id]?.first(where: { $0.kind == .localBranch && $0.name == name }), branches.canCreateWorktree(for: local) {
-            worktreeForBranch = { [weak branches] in branches?.createWorktree(for: name) }
+            worktreeForBranch = { [weak branches] in branches?.createWorktree(for: local.fullName) }
         }
         var sections = commitActions.sections(for: commit, moveHere: moveHere, worktreeForBranch: worktreeForBranch)
         if let detached = checkout.detachedEntry(for: commit) { sections.goThere.append(detached.movingHead) }
@@ -227,8 +227,8 @@ final class MenuBuilder {
 
     private static func title(of ref: PillRef) -> RefString {
         switch ref {
-        case .branch(let name): RefString(marked: RefLabel.branch(name))
-        case .tag(let name): RefString(marked: RefLabel.tag(name))
+        case .branch(let name): RefString(marked: RefLabel.branch(.localBranch(name)))
+        case .tag(let name): RefString(marked: RefLabel.tag(.tag(name)))
         case .detachedHead: RefString(verbatim: "HEAD")
         case .other(let name): RefString(verbatim: name)
         }
@@ -239,9 +239,9 @@ enum RefMenus {
     /// The ref as a pill inside a menu title.
     static func pillName(of ref: Ref) -> String {
         switch ref.kind {
-        case .localBranch: RefLabel.branch(ref.name)
-        case .remoteBranch: RefLabel.remoteBranch(ref.name)
-        case .tag: RefLabel.tag(ref.name)
+        case .localBranch: RefLabel.branch(ref.fullName)
+        case .remoteBranch: RefLabel.remoteBranch(ref.fullName)
+        case .tag: RefLabel.tag(ref.fullName)
         default: RefLabel.commit(ref.target)
         }
     }

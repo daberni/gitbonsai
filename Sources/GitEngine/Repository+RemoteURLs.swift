@@ -3,10 +3,10 @@ import Foundation
 /// The repository's remotes in configuration order and the remote the current branch tracks.
 public struct RemoteURLs: Sendable, Equatable {
     public struct Remote: Sendable, Equatable {
-        public let name: String
+        public let name: RemoteName
         public let url: String
 
-        public init(name: String, url: String) {
+        public init(name: RemoteName, url: String) {
             self.name = name
             self.url = url
         }
@@ -14,9 +14,9 @@ public struct RemoteURLs: Sendable, Equatable {
 
     public let remotes: [Remote]
     /// Nil on a detached HEAD or a branch without upstream.
-    public let upstreamRemote: String?
+    public let upstreamRemote: RemoteName?
 
-    public init(remotes: [Remote], upstreamRemote: String?) {
+    public init(remotes: [Remote], upstreamRemote: RemoteName?) {
         self.remotes = remotes
         self.upstreamRemote = upstreamRemote
     }
@@ -39,19 +39,19 @@ extension Repository {
             let key = text[..<newline]
             guard key.hasPrefix("remote."), key.hasSuffix(".url") else { continue }
             let name = String(key.dropFirst("remote.".count).dropLast(".url".count))
-            guard !name.isEmpty, !remotes.contains(where: { $0.name == name }) else { continue }
-            remotes.append(RemoteURLs.Remote(name: name, url: String(text[text.index(after: newline)...])))
+            guard !name.isEmpty, !remotes.contains(where: { $0.name.rawValue == name }) else { continue }
+            remotes.append(RemoteURLs.Remote(name: RemoteName(name), url: String(text[text.index(after: newline)...])))
         }
         return remotes
     }
 
     /// `*\0<remote>` marks the checked-out branch.
-    static func parseUpstreamRemote(_ data: Data) -> String? {
+    static func parseUpstreamRemote(_ data: Data) -> RemoteName? {
         for line in data.split(separator: UInt8(ascii: "\n")) {
             let fields = line.split(separator: 0, omittingEmptySubsequences: false)
             guard fields.count == 2, fields[0] == Data("*".utf8)[...] else { continue }
             let remote = String(decoding: fields[1], as: UTF8.self)
-            return remote.isEmpty ? nil : remote
+            return remote.isEmpty ? nil : RemoteName(remote)
         }
         return nil
     }

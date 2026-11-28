@@ -124,8 +124,8 @@ extension RepositoryViewController: CommandProvider {
     func copyCommands(_ state: RepositoryCommandState) -> [Command] {
         let pasteboard = context.app.pasteboard
         return [
-            Command(.copyBranch, context: state.branch, blocker: CommandRules.copyBranchName(state)) {
-                if let branch = state.branch { pasteboard.copy(branch) }
+            Command(.copyBranch, context: state.branch?.shortName, blocker: CommandRules.copyBranchName(state)) {
+                if let branch = state.branch { pasteboard.copy(branch.shortName) }
             },
             Command(.copyHead, context: state.headSHA?.short, blocker: CommandRules.copyHead(state)) {
                 if let sha = state.headSHA { pasteboard.copy(sha.rawValue) }

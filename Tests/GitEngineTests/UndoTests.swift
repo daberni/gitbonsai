@@ -49,7 +49,7 @@ final class UndoTests: XCTestCase {
         try fixture.git("branch", "done", first)
         let repository = fixture.repository
         let point = await repository.undoPoint(watching: ["refs/heads/done"])
-        try await repository.deleteBranch("done", force: true)
+        try await repository.deleteBranch(.localBranch("done"), force: true)
         let finished = await repository.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
@@ -99,7 +99,7 @@ extension UndoTests {
         try fixture.git("update-ref", "refs/remotes/origin/topic", first)
         let repository = fixture.repository
         let point = await repository.undoPoint(watching: ["refs/heads/topic"])
-        try await repository.checkout(.remoteBranch(remote: "origin", branch: "topic"), stashMessage: "test")
+        try await repository.checkout(.remoteBranch(remote: "origin", branch: .localBranch("topic")), stashMessage: "test")
         let finished = await repository.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
@@ -116,7 +116,7 @@ extension UndoTests {
         try fixture.git("branch", "other", second)
         let repository = fixture.repository
         let point = await repository.undoPoint(watching: ["refs/heads/topic", "refs/heads/other"])
-        try await repository.checkout(.remoteBranch(remote: "origin", branch: "topic"), stashMessage: "test")
+        try await repository.checkout(.remoteBranch(remote: "origin", branch: .localBranch("topic")), stashMessage: "test")
         try fixture.git("branch", "-f", "other", first)
         let finished = await repository.finishUndoPoint(point)
         return try XCTUnwrap(finished)
@@ -157,7 +157,7 @@ extension UndoTests {
         let tagObject = sha("refs/tags/v1")
         let repository = fixture.repository
         let point = await repository.undoPoint(watching: ["refs/tags/v1"])
-        try await repository.deleteTag("v1")
+        try await repository.deleteTag(.tag("v1"))
         let finished = await repository.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 

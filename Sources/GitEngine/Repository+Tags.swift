@@ -1,12 +1,12 @@
 import Foundation
 
 extension Repository {
-    /// Tags `commit` with `name`. A message makes it an annotated tag carrying tagger and date. Fails when the tag exists.
-    public func createTag(_ name: String, at revision: Revision, message: String? = nil) async throws {
+    /// Creates `tag` at `revision`. A message makes it an annotated tag carrying tagger and date. Fails when the tag exists.
+    public func createTag(_ tag: RefName, at revision: Revision, message: String? = nil) async throws {
         if let message {
-            _ = try await runner.runWrite(["tag", "-a", name, "-F", "-", revision.rawValue], stdin: Data(message.utf8))
+            _ = try await runner.runWrite(["tag", "-a", tag.shortName, "-F", "-", revision.rawValue], stdin: Data(message.utf8))
         } else {
-            _ = try await runner.runWrite(["tag", name, revision.rawValue])
+            _ = try await runner.runWrite(["tag", tag.shortName, revision.rawValue])
         }
     }
 
@@ -27,21 +27,21 @@ extension Repository {
             let type = isAnnotated ? fields[6] : fields[1]
             guard !fields[0].isEmpty, !commitID.isEmpty, type == "commit" else { return nil }
             let seconds = TimeInterval(fields[4]) ?? 0
-            return Tag(name: fields[0], commitID: ObjectID(commitID), isAnnotated: isAnnotated, date: Date(timeIntervalSince1970: seconds), subject: fields[5])
+            return Tag(ref: .tag(fields[0]), commitID: ObjectID(commitID), isAnnotated: isAnnotated, date: Date(timeIntervalSince1970: seconds), subject: fields[5])
         }
     }
 
-    public func deleteTag(_ name: String) async throws {
-        _ = try await runner.runWrite(["tag", "--delete", name])
+    public func deleteTag(_ tag: RefName) async throws {
+        _ = try await runner.runWrite(["tag", "--delete", tag.shortName])
     }
 
     /// `force` replaces a tag of the same name that points elsewhere on the remote.
-    public func pushTag(_ name: String, to remote: String, force: Bool = false) async throws {
-        _ = try await runner.runWithoutIndex(["push"] + (force ? ["--force"] : []) + [remote, "refs/tags/\(name)"])
+    public func pushTag(_ tag: RefName, to remote: RemoteName, force: Bool = false) async throws {
+        _ = try await runner.runWithoutIndex(["push"] + (force ? ["--force"] : []) + [remote.rawValue, tag.rawValue])
     }
 
     /// Deletes the tag on the remote only; the local tag stays.
-    public func deleteRemoteTag(_ name: String, on remote: String) async throws {
-        _ = try await runner.runWithoutIndex(["push", remote, "--delete", "refs/tags/\(name)"])
+    public func deleteRemoteTag(_ tag: RefName, on remote: RemoteName) async throws {
+        _ = try await runner.runWithoutIndex(["push", remote.rawValue, "--delete", tag.rawValue])
     }
 }

@@ -26,9 +26,9 @@ extension RepositoryViewController {
     private func checkOut(_ target: RefJump.Target) {
         switch target.kind {
         case .localBranch:
-            checkoutUseCase.perform(.localBranch(target.name), worktreePath: viewModel.branchesInOtherWorktrees[.localBranch(target.name)]?.path)
+            checkoutUseCase.perform(.localBranch(.localBranch(target.name)), worktreePath: viewModel.branchesInOtherWorktrees[.localBranch(target.name)]?.path)
         case .remoteBranch(let remote):
-            checkoutUseCase.perform(.remoteBranch(remote: remote, branch: String(target.name.dropFirst(remote.count + 1))), worktreePath: nil)
+            checkoutUseCase.perform(.remoteBranch(remote: remote, branch: .localBranch(String(target.name.dropFirst(remote.rawValue.count + 1)))), worktreePath: nil)
         case .tag:
             if let commit = target.commit { checkoutUseCase.perform(.commit(commit), worktreePath: nil) }
         case .worktree(let path, _):

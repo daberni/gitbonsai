@@ -6,7 +6,7 @@ public struct RefCatalog: Sendable {
     public enum Section: Sendable, Hashable {
         case current
         case local
-        case remote(String)
+        case remote(RemoteName)
         case tags
         case commit
     }
@@ -14,10 +14,10 @@ public struct RefCatalog: Sendable {
     public struct Item: Sendable, Hashable, Identifiable {
         public enum Kind: Sendable, Hashable {
             /// HEAD, on `branch` or detached when nil.
-            case head(branch: String?)
+            case head(branch: RefName?)
             case commit
             case localBranch(isHead: Bool)
-            case remoteBranch(remote: String)
+            case remoteBranch(remote: RemoteName)
             case tag
         }
 
@@ -26,22 +26,25 @@ public struct RefCatalog: Sendable {
         public let title: String
         /// What git is given for it.
         public let revision: Revision
+        /// The branch or tag it stands for; nil for HEAD and commits.
+        public let ref: RefName?
         public let commit: CommitSummary
         /// Why a commit is offered, such as "Merge-Base"; shown and searched next to its subject.
         public let note: String?
 
         public var id: String { "\(kind)|\(revision)" }
 
-        public init(kind: Kind, title: String, revision: Revision, commit: CommitSummary, note: String? = nil) {
+        public init(kind: Kind, title: String, revision: Revision, ref: RefName? = nil, commit: CommitSummary, note: String? = nil) {
             self.kind = kind
             self.title = title
             self.revision = revision
+            self.ref = ref
             self.commit = commit
             self.note = note
         }
 
-        public static func head(branch: String?, commit: CommitSummary) -> Item {
-            Item(kind: .head(branch: branch), title: branch ?? commit.shortID, revision: "HEAD", commit: commit)
+        public static func head(branch: RefName?, commit: CommitSummary) -> Item {
+            Item(kind: .head(branch: branch), title: branch?.shortName ?? commit.shortID, revision: "HEAD", commit: commit)
         }
 
         public static func commit(_ commit: CommitSummary, note: String? = nil) -> Item {
@@ -62,7 +65,7 @@ public struct RefCatalog: Sendable {
 
     private let current: [Item]
     private let locals: [Item]
-    private let remotes: [(remote: String, items: [Item])]
+    private let remotes: [(remote: RemoteName, items: [Item])]
     private let tags: [Item]
 
     /// `current` comes first as given: HEAD, then for example the commit selected in the history.
@@ -77,24 +80,24 @@ public struct RefCatalog: Sendable {
     public init(tips: [RefTip], current: [Item]) {
         self.current = current
         var locals: [Item] = []
-        var remotes: [String: [Item]] = [:]
+        var remotes: [RemoteName: [Item]] = [:]
         var tags: [(Item, Date)] = []
         let headBranch = current.lazy.compactMap { if case .head(let branch) = $0.kind { branch } else { nil } }.first
         for tip in tips {
             switch tip.kind {
             case .localBranch:
-                locals.append(Item(kind: .localBranch(isHead: tip.name == headBranch), title: tip.name, revision: Revision(tip.name), commit: tip.commit))
+                locals.append(Item(kind: .localBranch(isHead: tip.fullName == headBranch), title: tip.name, revision: Revision(tip.name), ref: tip.fullName, commit: tip.commit))
             case .remoteBranch(let remote):
-                remotes[remote, default: []].append(Item(kind: .remoteBranch(remote: remote), title: tip.name, revision: Revision(tip.name), commit: tip.commit))
+                remotes[remote, default: []].append(Item(kind: .remoteBranch(remote: remote), title: tip.name, revision: Revision(tip.name), ref: tip.fullName, commit: tip.commit))
             case .tag:
-                tags.append((Item(kind: .tag, title: tip.name, revision: Revision(tip.name), commit: tip.commit), tip.commit.date))
+                tags.append((Item(kind: .tag, title: tip.name, revision: Revision(tip.name), ref: tip.fullName, commit: tip.commit), tip.commit.date))
             case .stash, .other:
                 break
             }
         }
         let byName: (Item, Item) -> Bool = { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         self.locals = locals.sorted(by: byName)
-        self.remotes = remotes.keys.sorted { lhs, rhs in lhs == "origin" || (rhs != "origin" && lhs < rhs) }.map { ($0, remotes[$0]!.sorted(by: byName)) }
+        self.remotes = remotes.keys.sorted { lhs, rhs in lhs.rawValue == "origin" || (rhs.rawValue != "origin" && lhs < rhs) }.map { ($0, remotes[$0]!.sorted(by: byName)) }
         self.tags = tags.sorted { $0.1 > $1.1 }.map(\.0)
     }
 

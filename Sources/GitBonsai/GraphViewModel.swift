@@ -143,7 +143,7 @@ final class GraphViewModel {
     }
 
     var headSHA: ObjectID? { status?.branch.headSHA }
-    var currentBranch: String? { status?.branch.branch }
+    var currentBranch: RefName? { status?.branch.branch }
 
     /// Full ref names of branches checked out in a worktree other than this window's. Kept, since every history row asks while it draws and resolving paths costs file system calls.
     private(set) var branchesInOtherWorktrees: [RefName: Worktree] = [:]

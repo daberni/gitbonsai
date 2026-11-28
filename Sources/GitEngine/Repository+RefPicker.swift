@@ -16,8 +16,9 @@ extension Repository {
         return CommitSummary(sha: ObjectID(fields[0]), date: Date(timeIntervalSince1970: seconds), subject: fields[2])
     }
 
-    /// Whether git accepts `name` as the name of a new branch. `check-ref-format --branch` also expands shorthands such as `@{-1}`; only a name it returns unchanged counts.
-    public func isValidBranchName(_ name: String) async -> Bool {
+    /// Whether git accepts `branch` as a new local branch. `check-ref-format --branch` also expands shorthands such as `@{-1}`; only a name it returns unchanged counts.
+    public func isValidBranchName(_ branch: RefName) async -> Bool {
+        let name = branch.shortName
         guard !name.isEmpty, let result = try? await runner.run(["check-ref-format", "--branch", name]) else { return false }
         return result.stdoutString.trimmingCharacters(in: .newlines) == name
     }

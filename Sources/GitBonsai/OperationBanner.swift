@@ -83,7 +83,7 @@ final class OperationBannerController {
     /// `nameLimit` shortens branch names and the subject in their middle, so a narrow banner gives up names before it cuts the operation off; 0 leaves only the operation's name.
     static func describe(_ progress: OperationProgress, conflicts: Int, ontoName: RefString?, nameLimit: Int? = nil) -> Description {
         let label = progress.kind.label
-        let from = progress.branch.map { RefLabel.branch(shortened($0, to: nameLimit)) }
+        let from = progress.branch.map { RefLabel.mark(shortened($0.shortName, to: nameLimit), .branch) }
         let onto = ontoName?.marked
         let commit = progress.commit.map(RefLabel.commit)
         let full: RefString = switch progress.kind {
@@ -131,9 +131,9 @@ final class OperationBannerController {
         }
         guard let ref = refs.filter({ order($0) < 3 }).min(by: { order($0) < order($1) }) else { return RefString(marked: RefLabel.commit(sha)) }
         return switch ref.kind {
-        case .localBranch: RefString(marked: RefLabel.branch(Self.shortened(ref.name, to: limit)))
-        case .tag: RefString(marked: RefLabel.tag(Self.shortened(ref.name, to: limit)))
-        default: RefString(marked: RefLabel.remoteBranch(Self.shortened(ref.name, to: limit)))
+        case .localBranch: RefString(marked: RefLabel.mark(Self.shortened(ref.name, to: limit), .branch))
+        case .tag: RefString(marked: RefLabel.mark(Self.shortened(ref.name, to: limit), .tag))
+        default: RefString(marked: RefLabel.mark(Self.shortened(ref.name, to: limit), .remoteBranch))
         }
     }
 

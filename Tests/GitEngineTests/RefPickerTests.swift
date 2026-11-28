@@ -68,12 +68,12 @@ final class RefPickerTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         let repository = fixture.repository
         for name in ["feature/x", "fix-1", "ünï"] {
-            let valid = await repository.isValidBranchName(name)
+            let valid = await repository.isValidBranchName(.localBranch(name))
             XCTAssertTrue(valid, name)
         }
         // "@{-1}" is a valid shorthand for the previous branch, but no name for a new one.
         for name in ["", "a..b", "with space", "-dash", "end.lock", "trailing/", "@{-1}", "a:b", "x~1"] {
-            let valid = await repository.isValidBranchName(name)
+            let valid = await repository.isValidBranchName(.localBranch(name))
             XCTAssertFalse(valid, name)
         }
     }
@@ -93,7 +93,7 @@ final class RefPickerTests: XCTestCase {
             RefTip(fullName: "refs/tags/v1", name: "v1", kind: .tag, commit: summary("dddd4444", daysAgo: 10)),
             RefTip(fullName: "refs/tags/v2", name: "v2", kind: .tag, commit: summary("eeee5555", daysAgo: 1)),
         ]
-        return RefCatalog(tips: tips, current: [.head(branch: "main", commit: summary("aaaa1111")), .commit(summary("ffff6666", "Fix login"))])
+        return RefCatalog(tips: tips, current: [.head(branch: .localBranch("main"), commit: summary("aaaa1111")), .commit(summary("ffff6666", "Fix login"))])
     }
 
     func testCatalogOrdersSectionsAndMarksTheCheckedOutBranch() {

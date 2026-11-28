@@ -56,15 +56,15 @@ final class BranchCheckoutTests: XCTestCase {
         // The row of `base` carries main, origin/main, fork/main, origin/feature and fork/feature.
         let atBase = try await choices(at: base)
         XCTAssertEqual(atBase, [
-            BranchCheckout(branch: "main", kind: .local),
-            BranchCheckout(branch: "feature", kind: .createTracking(remote: "origin")),
+            BranchCheckout(branch: .localBranch("main"), kind: .local),
+            BranchCheckout(branch: .localBranch("feature"), kind: .createTracking(remote: "origin")),
         ])
     }
 
     func testLocalBranchBehindItsRemoteIsFastForwarded() async throws {
         let tip = try advanceRemote("main")
         let atTip = try await choices(at: tip)
-        XCTAssertEqual(atTip, [BranchCheckout(branch: "main", kind: .fastForward(from: "origin/main"))])
+        XCTAssertEqual(atTip, [BranchCheckout(branch: .localBranch("main"), kind: .fastForward(from: .remoteBranch("origin/main")))])
     }
 
     func testDivergedLocalBranchIsCheckedOutAsItIs() async throws {
@@ -73,30 +73,30 @@ final class BranchCheckoutTests: XCTestCase {
         try fixture.git("switch", "-q", "work")
         let tip = try advanceRemote("main")
         let atTip = try await choices(at: tip)
-        XCTAssertEqual(atTip, [BranchCheckout(branch: "main", kind: .diverged(from: "origin/main", localCommits: 1))])
+        XCTAssertEqual(atTip, [BranchCheckout(branch: .localBranch("main"), kind: .diverged(from: .remoteBranch("origin/main"), localCommits: 1))])
     }
 
     func testTrackingBranchWithAnotherNameIsTheCounterpart() async throws {
         try fixture.git("branch", "--track", "login", "origin/feature")
         let tip = try advanceRemote("feature")
         let atTip = try await choices(at: tip)
-        XCTAssertEqual(atTip, [BranchCheckout(branch: "login", kind: .fastForward(from: "origin/feature"))])
+        XCTAssertEqual(atTip, [BranchCheckout(branch: .localBranch("login"), kind: .fastForward(from: .remoteBranch("origin/feature")))])
     }
 
     func testRemoteBranchWithoutLocalCounterpartCreatesTrackingBranch() async throws {
         let tip = try advanceRemote("feature")
         let atTip = try await choices(at: tip)
-        XCTAssertEqual(atTip, [BranchCheckout(branch: "feature", kind: .createTracking(remote: "origin"))])
+        XCTAssertEqual(atTip, [BranchCheckout(branch: .localBranch("feature"), kind: .createTracking(remote: "origin"))])
     }
 
     func testCurrentBranchBehindItsRemoteOffersOnlyTheFastForward() async throws {
         try fixture.git("switch", "-q", "main")
         try fixture.git("branch", "-D", "work")
         let atBase = try await choices(at: base)
-        XCTAssertEqual(atBase, [BranchCheckout(branch: "feature", kind: .createTracking(remote: "origin"))], "the current branch at its remote has nothing to check out")
+        XCTAssertEqual(atBase, [BranchCheckout(branch: .localBranch("feature"), kind: .createTracking(remote: "origin"))], "the current branch at its remote has nothing to check out")
         let tip = try advanceRemote("main")
         let atTip = try await choices(at: tip)
-        XCTAssertEqual(atTip, [BranchCheckout(branch: "main", kind: .fastForward(from: "origin/main"))])
+        XCTAssertEqual(atTip, [BranchCheckout(branch: .localBranch("main"), kind: .fastForward(from: .remoteBranch("origin/main")))])
     }
 
     /// The remote branch is an older state of the local one: its row offers the local branch with its own commits, to keep or drop them.
@@ -104,12 +104,12 @@ final class BranchCheckoutTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         try fixture.commit("own", file: "own.txt")
         let atBase = try await choices(at: base)
-        XCTAssertEqual(atBase, [BranchCheckout(branch: "work", kind: .local), BranchCheckout(branch: "feature", kind: .createTracking(remote: "origin")), BranchCheckout(branch: "main", kind: .ahead(from: "origin/main", localCommits: 1))])
+        XCTAssertEqual(atBase, [BranchCheckout(branch: .localBranch("work"), kind: .local), BranchCheckout(branch: .localBranch("feature"), kind: .createTracking(remote: "origin")), BranchCheckout(branch: .localBranch("main"), kind: .ahead(from: .remoteBranch("origin/main"), localCommits: 1))])
     }
 
     func testFastForwardSwitchesAndMovesTheBranch() async throws {
         let tip = try advanceRemote("main")
-        try await Repository(path: fixture.path).checkout(.fastForward(branch: "main", to: "origin/main"), stashMessage: "carried by the test")
+        try await Repository(path: fixture.path).checkout(.fastForward(branch: .localBranch("main"), to: .remoteBranch("origin/main")), stashMessage: "carried by the test")
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
         XCTAssertEqual(try fixture.objectID("HEAD"), tip)
     }

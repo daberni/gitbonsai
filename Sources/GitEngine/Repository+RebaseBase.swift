@@ -4,11 +4,11 @@ import Foundation
 public struct RebaseBase: Sendable, Equatable {
     public enum Reason: Sendable, Equatable {
         /// The commit is, or per its reflog was, the tip of this other local branch: the branch is stacked on it.
-        case branch(String)
+        case branch(RefName)
         /// The branch's commits up to here add up to this commit of the target, which squash-merged them.
         case squashed(into: ObjectID)
         /// The target ref named here pointed at the commit before it was rewritten (`git merge-base --fork-point`).
-        case forkPoint(String)
+        case forkPoint(RefName)
     }
 
     public let commit: ObjectID
@@ -39,7 +39,8 @@ extension Repository {
 
     /// Finds where the own work of `branch` starts relative to `target`, trying in order: the nearest commit that is or was the tip of another local branch,
     /// the longest run of the branch's oldest commits that a target commit squash-merged, and the fork point of `targetRef` (a branch name with a reflog).
-    public func detectRebaseBase(of branch: String, onto target: ObjectID, targetRef: String?) async -> RebaseBaseDetection {
+    public func detectRebaseBase(of branchRef: RefName, onto target: ObjectID, targetRef: RefName?) async -> RebaseBaseDetection {
+        let branch = branchRef.shortName
         let own = (try? await revList(["^\(target)", branch])) ?? []
         let plain = RebaseBaseDetection.plain(moving: own.count)
         guard own.count > 1 else { return plain }
@@ -74,7 +75,7 @@ extension Repository {
         var bases: [RebaseBase] = []
         for (commit, branches) in names {
             guard let moving = try? await commitCount(from: Revision(commit), to: Revision(branch)) else { continue }
-            bases.append(RebaseBase(commit: ObjectID(commit), reason: .branch(branches[0]), moving: moving))
+            bases.append(RebaseBase(commit: ObjectID(commit), reason: .branch(.localBranch(branches[0])), moving: moving))
         }
         guard let nearest = bases.map(\.moving).min() else { return nil }
         let winners = bases.filter { $0.moving == nearest }.sorted { $0.commit < $1.commit }
@@ -135,8 +136,8 @@ extension Repository {
     }
 
     /// Rule 3. Only a fork point other than the merge base says more than a plain rebase.
-    private func forkPointBase(of branch: String, onto target: ObjectID, targetRef: String, ownCommits: Set<String>) async -> RebaseBase? {
-        guard let result = try? await runner.run(["merge-base", "--fork-point", targetRef, branch], accepting: [0, 1]) else { return nil }
+    private func forkPointBase(of branch: String, onto target: ObjectID, targetRef: RefName, ownCommits: Set<String>) async -> RebaseBase? {
+        guard let result = try? await runner.run(["merge-base", "--fork-point", targetRef.shortName, branch], accepting: [0, 1]) else { return nil }
         let forkPoint = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ownCommits.contains(forkPoint), let moving = try? await commitCount(from: Revision(forkPoint), to: Revision(branch)), moving > 0 else { return nil }
         return RebaseBase(commit: ObjectID(forkPoint), reason: .forkPoint(targetRef), moving: moving)
