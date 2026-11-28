@@ -11,22 +11,19 @@ extension CheckoutUseCase: CommandProvider {
     private func branchChoices() -> [Command] {
         let elsewhere = viewModel.branchesInOtherWorktrees
         var commands: [Command] = []
-        for ref in viewModel.refs {
-            switch ref.kind {
-            case .localBranch:
-                let worktree = elsewhere[ref.fullName]
-                let context = worktree.map { String(localized: "checkout.command.inWorktree", defaultValue: "in worktree \(($0.path as NSString).lastPathComponent)", bundle: .module, comment: "Where a branch in the checkout list is checked out.") }
-                commands.append(Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(ref.isHead ? .check : .laptop), context: context, disabledReason: ref.isHead ? LocalizedStringResource("checkout.command.checkedOut", defaultValue: "Checked out", bundle: .module) : nil) { [weak self] in
-                    self?.perform(.localBranch(ref.fullName), worktreePath: worktree?.path)
-                })
-            case .remoteBranch(let remote) where !ref.name.hasSuffix("/HEAD"):
-                guard let branch = ref.branchOnRemote else { break }
-                commands.append(Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(.cloud), context: remote.rawValue) { [weak self] in
-                    self?.perform(.remoteBranch(remote: remote, branch: branch), worktreePath: nil)
-                })
-            default:
-                break
-            }
+        for ref in viewModel.refs.branches.map(\.ref) {
+            let worktree = elsewhere[ref]
+            let context = worktree.map { String(localized: "checkout.command.inWorktree", defaultValue: "in worktree \(($0.path as NSString).lastPathComponent)", bundle: .module, comment: "Where a branch in the checkout list is checked out.") }
+            commands.append(Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(viewModel.isCheckedOut(ref) ? .check : .laptop), context: context, disabledReason: viewModel.isCheckedOut(ref) ? LocalizedStringResource("checkout.command.checkedOut", defaultValue: "Checked out", bundle: .module) : nil) { [weak self] in
+                self?.perform(.localBranch(ref), worktreePath: worktree?.path)
+            })
+        }
+        for remoteBranch in viewModel.refs.remoteTrackingBranches where !remoteBranch.name.hasSuffix("/HEAD") {
+            let remote = remoteBranch.remote
+            let branch = remoteBranch.branchOnRemote
+            commands.append(Command(id: remoteBranch.ref.rawValue, title: .verbatim(remoteBranch.name), glyph: .glyph(.cloud), context: remote.rawValue) { [weak self] in
+                self?.perform(.remoteBranch(remote: remote, branch: branch), worktreePath: nil)
+            })
         }
         return commands
     }

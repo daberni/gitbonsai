@@ -72,12 +72,12 @@ public struct PullResult: Sendable, Equatable {
 public struct Upstream: Sendable, Equatable {
     public let remote: RemoteName
     /// The branch as the remote names it, `refs/heads/…`.
-    public let branch: RefName
+    public let branch: Ref
     /// Commits only on the local branch and only on the upstream; nil when the remote-tracking branch does not exist (never fetched, or gone).
     public let ahead: Int?
     public let behind: Int?
 
-    public init(remote: RemoteName, branch: RefName, ahead: Int?, behind: Int?) {
+    public init(remote: RemoteName, branch: Ref, ahead: Int?, behind: Int?) {
         self.remote = remote
         self.branch = branch
         self.ahead = ahead
@@ -85,13 +85,13 @@ public struct Upstream: Sendable, Equatable {
     }
 
     /// The remote-tracking branch that stands for it here, `refs/remotes/<remote>/<branch>`.
-    public var trackingBranch: RefName { .remoteBranch(branch.shortName, on: remote) }
+    public var trackingBranch: Ref { .remoteBranch(branch.shortName, on: remote) }
 }
 
 /// One push of the push menu or the first-push sheet.
 public enum PushVariant: Sendable, Hashable {
     /// Local branch `branch` to `remoteBranch` (`refs/heads/…` as the remote names it) on `remote`; `setUpstream` records that as its upstream, `forceWithLease` overwrites the remote branch only if it still is where the remote-tracking branch says.
-    case branch(RefName, remote: RemoteName, remoteBranch: RefName, setUpstream: Bool, forceWithLease: Bool)
+    case branch(Ref, remote: RemoteName, remoteBranch: Ref, setUpstream: Bool, forceWithLease: Bool)
     /// Every local tag that the remote lacks.
     case tags(remote: RemoteName)
 
@@ -118,10 +118,10 @@ extension Repository {
     }
 
     /// The upstream that `branch.<name>.remote` and `branch.<name>.merge` configure for a local branch, or nil.
-    public func upstream(of branch: RefName) async -> Upstream? {
+    public func upstream(of branch: Ref) async -> Upstream? {
         let name = branch.shortName
         guard let remote = await configValue("branch.\(name).remote"), let merge = await configValue("branch.\(name).merge") else { return nil }
-        let remoteBranch = merge.hasPrefix("refs/") ? RefName(merge) : .localBranch(merge)
+        let remoteBranch = merge.hasPrefix("refs/") ? Ref(merge) : .localBranch(merge)
         let counts = try? await runner.run(["rev-list", "--left-right", "--count", "\(branch)...\(name)@{upstream}"])
         let numbers = counts?.stdoutString.split(whereSeparator: \.isWhitespace).compactMap { Int($0) } ?? []
         return Upstream(remote: RemoteName(remote), branch: remoteBranch, ahead: numbers.count == 2 ? numbers[0] : nil, behind: numbers.count == 2 ? numbers[1] : nil)

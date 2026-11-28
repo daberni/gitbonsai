@@ -100,19 +100,22 @@ final class SidebarNode {
 
 /// What the sidebar shows, read from the view model once per reload.
 struct SidebarContent {
-    var refs: [Ref]
+    var refs: RefListing
+    /// The branch the tab's worktree has checked out.
+    var checkedOut: Ref?
     var worktrees: [WorktreeInfo]
     var currentWorktree: String?
     var changes: Int
     var stashes: Int
     var headSHA: ObjectName?
-    var branchesInOtherWorktrees: [RefName: Worktree] = [:]
+    var branchesInOtherWorktrees: [Ref: Worktree] = [:]
     /// The configured remotes; one without fetched branches still gets its header.
     var remotes: [RemoteName]
 
     @MainActor
     init(model: GraphViewModel, remotes: [RemoteName]) {
         refs = model.refs
+        checkedOut = model.currentBranch
         worktrees = model.worktrees
         currentWorktree = model.worktrees.first { model.isCurrent($0.worktree) }?.worktree.path
         changes = model.status?.entries.count ?? 0
@@ -122,8 +125,9 @@ struct SidebarContent {
         self.remotes = remotes
     }
 
-    init(refs: [Ref], worktrees: [WorktreeInfo] = [], currentWorktree: String? = nil, changes: Int = 0, stashes: Int = 0, headSHA: ObjectName? = nil, remotes: [RemoteName] = []) {
+    init(refs: RefListing, checkedOut: Ref? = nil, worktrees: [WorktreeInfo] = [], currentWorktree: String? = nil, changes: Int = 0, stashes: Int = 0, headSHA: ObjectName? = nil, remotes: [RemoteName] = []) {
         self.refs = refs
+        self.checkedOut = checkedOut
         self.worktrees = worktrees
         self.currentWorktree = currentWorktree
         self.changes = changes
@@ -166,15 +170,13 @@ struct SidebarOutline {
         /// Branches grouped into folders by their first path segment; folders and branches sorted together by name.
         func branches(_ refs: [Ref], display: (Ref) -> String, section key: String) -> [SidebarNode] {
             func leaf(_ name: String, _ ref: Ref, indent: CGFloat) -> SidebarNode {
-                let linked = content.branchesInOtherWorktrees[ref.fullName]
-                let slot: Glyph? = ref.isHead ? .check : linked != nil ? .bonsaiLinked : nil
-                let checkout: CheckoutTarget? = switch ref.kind {
-                case .localBranch: .localBranch(ref.fullName)
-                case .remoteBranch(let remote): ref.branchOnRemote.map { .remoteBranch(remote: remote, branch: $0) }
-                default: nil
-                }
-                let row = SidebarRow(text: name, ahead: ref.ahead ?? 0, behind: ref.behind ?? 0, slot: slot, slotColor: ref.isHead ? Theme.moss : nil, indent: indent, strong: ref.isHead, isCheckedOut: ref.isHead, target: ref.target.rawValue, linkedWorktree: linked?.path, checkout: ref.isHead ? nil : checkout, ref: ref)
-                return SidebarNode(.row(row), id: "ref:" + ref.fullName.rawValue)
+                let linked = content.branchesInOtherWorktrees[ref]
+                let isHead = ref == content.checkedOut
+                let branch = content.refs.branch(ref)
+                let slot: Glyph? = isHead ? .check : linked != nil ? .bonsaiLinked : nil
+                let checkout: CheckoutTarget? = if ref.isLocalBranch { .localBranch(ref) } else if let remote = ref.remote, let onRemote = ref.branchOnRemote { .remoteBranch(remote: remote, branch: onRemote) } else { nil }
+                let row = SidebarRow(text: name, ahead: branch?.ahead ?? 0, behind: branch?.behind ?? 0, slot: slot, slotColor: isHead ? Theme.moss : nil, indent: indent, strong: isHead, isCheckedOut: isHead, target: content.refs.commit(of: ref)?.rawValue, linkedWorktree: linked?.path, checkout: isHead ? nil : checkout, ref: ref)
+                return SidebarNode(.row(row), id: "ref:" + ref.rawValue)
             }
             return BranchTree.entries(refs.map { (name: display($0), item: $0) }).map { entry in
                 switch entry {
@@ -191,23 +193,21 @@ struct SidebarOutline {
         let worktrees = content.worktrees.map { SidebarNode(.worktree($0, isCurrent: $0.worktree.path == content.currentWorktree), id: "worktree:" + $0.worktree.path) }
         result.append(section("worktrees", title: String(localized: "sidebar.section.worktrees", defaultValue: "Worktrees", bundle: .module, comment: "Sidebar section."), count: content.worktrees.count, icon: .bonsaiMain, plus: true, children: worktrees))
 
-        let tags = content.refs.lazy.filter { $0.kind == .tag }.count
+        let tags = content.refs.tags.count
         result.append(SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.tags", defaultValue: "Tags", bundle: .module, comment: "Sidebar row that opens the tag list."), value: "\(tags)", icon: .tag, slot: .chevronRight, target: SidebarPanel.tags.target)), id: SidebarPanel.tags.target))
 
-        let locals = content.refs.filter { $0.kind == .localBranch }
+        let locals = content.refs.branches.map(\.ref)
         // The uncommitted changes of this worktree; a click selects their row in the history, or HEAD when there are none.
         let workingDirectory = SidebarNode(.row(SidebarRow(text: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"), value: "\(content.changes)", icon: .pencil, target: (content.changes > 0 ? GraphViewModel.wipID : content.headSHA)?.rawValue)), id: "workingDirectory")
         let stashes = SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.stashes", defaultValue: "Stashes", bundle: .module, comment: "Sidebar row that opens the stash list."), value: "\(content.stashes)", icon: .stashBowl, slot: .chevronRight, target: SidebarPanel.stashes.target)), id: SidebarPanel.stashes.target)
-        result.append(section("local", title: String(localized: "sidebar.section.local", defaultValue: "Local", bundle: .module, comment: "Sidebar section of local branches."), count: locals.count, icon: .laptop, plus: true, children: [workingDirectory, stashes] + branches(locals, display: { $0.name }, section: "local")))
+        result.append(section("local", title: String(localized: "sidebar.section.local", defaultValue: "Local", bundle: .module, comment: "Sidebar section of local branches."), count: locals.count, icon: .laptop, plus: true, children: [workingDirectory, stashes] + branches(locals, display: { $0.shortName }, section: "local")))
 
         var remotes = Dictionary(uniqueKeysWithValues: content.remotes.map { ($0, [Ref]()) })
-        for ref in content.refs {
-            if case .remoteBranch(let remote) = ref.kind, !ref.name.hasSuffix("/HEAD") { remotes[remote, default: []].append(ref) }
-        }
+        for branch in content.refs.remoteTrackingBranches where !branch.name.hasSuffix("/HEAD") { remotes[branch.remote, default: []].append(branch.ref) }
         for (index, remote) in remotes.keys.sorted(by: { $0.rawValue == "origin" ? true : $1.rawValue == "origin" ? false : $0 < $1 }).enumerated() {
             let refs = remotes[remote]!
             let key = SidebarItem.remotePrefix + remote.rawValue
-            result.append(section(key, title: remote.rawValue, count: refs.count, icon: .cloud, startCollapsed: index > 0 || refs.count > Self.expandedRemoteLimit, children: branches(refs, display: { String($0.name.dropFirst(remote.rawValue.count + 1)) }, section: key)))
+            result.append(section(key, title: remote.rawValue, count: refs.count, icon: .cloud, startCollapsed: index > 0 || refs.count > Self.expandedRemoteLimit, children: branches(refs, display: { String($0.shortName.dropFirst(remote.rawValue.count + 1)) }, section: key)))
         }
         result.append(SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.addRemote", defaultValue: "Add Remote…", bundle: .module), expander: .plus, ghost: true, target: SidebarItem.addRemoteTarget)), id: SidebarItem.addRemoteTarget))
         return result

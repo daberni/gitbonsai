@@ -29,21 +29,21 @@ public struct BranchPullResult: Sendable, Equatable {
 }
 
 public enum BranchPullError: Error, Sendable, Equatable {
-    case noUpstream(branch: RefName)
+    case noUpstream(branch: Ref)
     /// The checked-out branch takes the normal pull, which knows the user's chosen variant.
-    case isCurrentBranch(branch: RefName)
+    case isCurrentBranch(branch: Ref)
 }
 
 extension Repository {
     /// Moves a local branch that is checked out nowhere onto its upstream, dropping the commits only it has.
     /// The update is guarded by the branch's current position, so a branch that moved meanwhile is left alone.
-    public func resetBranchToUpstream(_ branch: RefName, expecting oldSHA: ObjectName) async throws {
+    public func resetBranchToUpstream(_ branch: Ref, expecting oldSHA: ObjectName) async throws {
         let target = try await commitID(of: "\(branch.shortName)@{upstream}")
         _ = try await runner.runWrite(["update-ref", "-m", "reset: moving to \(branch.shortName)@{upstream}", branch.rawValue, target.rawValue, oldSHA.rawValue])
     }
 
     /// The commit a local branch points at.
-    public func branchHead(_ branch: RefName) async throws -> ObjectName {
+    public func branchHead(_ branch: Ref) async throws -> ObjectName {
         try await commitID(of: branch.revision)
     }
 }

@@ -210,7 +210,9 @@ final class BranchUpdateTests: XCTestCase {
         try fixture.git("config", "branch.topic.remote", "origin")
         try fixture.git("config", "branch.topic.merge", "refs/heads/topic")
 
-        let choices = BranchCheckout.choices(at: remoteTip, refs: try await Worktree(opening: fixture.path).repository.refs())
+        let opened = Worktree(opening: fixture.path)
+
+        let choices = BranchCheckout.choices(at: remoteTip, refs: try await opened.repository.refListing(), checkedOut: try await opened.status().branch.branch)
 
         XCTAssertEqual(choices, [BranchCheckout(branch: .localBranch("topic"), kind: .diverged(from: .remoteBranch("origin/topic"), localCommits: 1))])
     }

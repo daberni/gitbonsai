@@ -42,7 +42,7 @@ public enum RefJump {
         public let detail: String?
 
         /// The branch or tag it stands for; nil for a worktree or a stash.
-        public var ref: RefName? {
+        public var ref: Ref? {
             switch kind {
             case .localBranch: .localBranch(name)
             case .remoteBranch: .remoteBranch(name)
@@ -75,17 +75,13 @@ public enum RefJump {
         public let nameRanges: [NSRange]
     }
 
-    /// Branches, worktrees, remote branches without their `HEAD` alias, tags and stashes; the checked-out branch first among the local ones.
-    public static func targets(refs: [Ref], worktrees: [(worktree: Worktree, isCurrent: Bool)], stashes: [StashEntry]) -> [Target] {
-        var result: [Target] = []
-        for ref in refs {
-            switch ref.kind {
-            case .localBranch: result.append(Target(kind: .localBranch(isHead: ref.isHead), name: ref.name, commit: ref.target))
-            case .remoteBranch(let remote) where !ref.name.hasSuffix("/HEAD"): result.append(Target(kind: .remoteBranch(remote: remote), name: ref.name, commit: ref.target))
-            case .tag: result.append(Target(kind: .tag, name: ref.name, commit: ref.target))
-            default: break
-            }
+    /// Branches, worktrees, remote-tracking branches without their `HEAD` alias, tags and stash entries; the checked-out branch first among the branches.
+    public static func targets(refs: RefListing, checkedOut: Ref?, worktrees: [(worktree: Worktree, isCurrent: Bool)], stashes: [StashEntry]) -> [Target] {
+        var result: [Target] = refs.branches.map { Target(kind: .localBranch(isHead: $0.ref == checkedOut), name: $0.name, commit: $0.commit) }
+        for remote in refs.remoteTrackingBranches where !remote.name.hasSuffix("/HEAD") {
+            result.append(Target(kind: .remoteBranch(remote: remote.remote), name: remote.name, commit: remote.commit))
         }
+        result += refs.tags.map { Target(kind: .tag, name: $0.name, commit: $0.commitID) }
         for (worktree, isCurrent) in worktrees where !worktree.isBare && !worktree.isPrunable {
             result.append(Target(kind: .worktree(path: worktree.path, isCurrent: isCurrent), name: (worktree.path as NSString).lastPathComponent, commit: worktree.headSHA, detail: worktree.branch?.shortName))
         }

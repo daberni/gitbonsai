@@ -68,7 +68,7 @@ extension RepositoryViewController {
             let commit = viewModel.rowIndex(of: relative.id).map { viewModel.commits[$0] }
             var parts = [relative.id.short]
             if relation == .parent, relative.isFirstParent { parts.append(String(localized: "command.goToParent.firstParent", defaultValue: "first parent", bundle: .module, comment: "Marks the parent a merge was made on in the Go to Parent list.")) }
-            parts += (viewModel.refsByCommit[relative.id] ?? []).filter { switch $0.kind { case .localBranch, .remoteBranch: true; default: false } }.map(\.name)
+            parts += (viewModel.refsByCommit[relative.id] ?? []).filter { $0.isLocalBranch || $0.isRemoteBranch }.map(\.shortName)
             let title = commit?.subject ?? relative.id.short
             return Command(id: "relative.\(relative.id)", title: .verbatim(title), glyph: .symbol(relation == .parent ? "arrow.down.circle" : "arrow.up.circle"), context: parts.joined(separator: " · ")) { [weak self] in self?.show(relative.id) }
         }

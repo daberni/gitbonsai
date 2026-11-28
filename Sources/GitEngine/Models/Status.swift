@@ -53,13 +53,13 @@ public struct BranchStatus: Sendable, Hashable {
     /// Nil on an unborn branch (fresh repository).
     public let headSHA: ObjectName?
     /// Nil when HEAD is detached.
-    public let branch: RefName?
+    public let branch: Ref?
     /// The upstream as `git status` names it, such as `origin/main`, for showing; `Ref.upstream` has the ref itself.
     public let upstream: String?
     public let ahead: Int
     public let behind: Int
 
-    public init(headSHA: ObjectName?, branch: RefName?, upstream: String?, ahead: Int, behind: Int) {
+    public init(headSHA: ObjectName?, branch: Ref?, upstream: String?, ahead: Int, behind: Int) {
         self.headSHA = headSHA
         self.branch = branch
         self.upstream = upstream

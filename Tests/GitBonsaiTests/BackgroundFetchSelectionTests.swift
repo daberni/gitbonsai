@@ -44,7 +44,7 @@ final class BackgroundFetchSelectionTests: XCTestCase {
         XCTAssertNil(error)
         try await Task.sleep(for: .milliseconds(300))
 
-        XCTAssertNotNil(fixture.model.refs.first { $0.name == "origin/main" && $0.target != fixture.model.headSHA }, "the fetch brought a new commit")
+        XCTAssertNotNil(fixture.model.refs.remoteTrackingBranches.first { $0.name == "origin/main" && $0.commit != fixture.model.headSHA }, "the fetch brought a new commit")
         XCTAssertEqual(controller.history.selectedID, selected)
         XCTAssertEqual(clip.bounds.minY, offset, accuracy: Theme.Graph.rowHeight * 1.5, "the rows move by the new commit at most")
     }

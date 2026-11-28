@@ -14,7 +14,7 @@ public struct RefCatalog: Sendable {
     public struct Item: Sendable, Hashable, Identifiable {
         public enum Kind: Sendable, Hashable {
             /// HEAD, on `branch` or detached when nil.
-            case head(branch: RefName?)
+            case head(branch: Ref?)
             case commit
             case localBranch(isHead: Bool)
             case remoteBranch(remote: RemoteName)
@@ -27,14 +27,14 @@ public struct RefCatalog: Sendable {
         /// What git is given for it.
         public let revision: Revision
         /// The branch or tag it stands for; nil for HEAD and commits.
-        public let ref: RefName?
+        public let ref: Ref?
         public let commit: CommitSummary
         /// Why a commit is offered, such as "Merge-Base"; shown and searched next to its subject.
         public let note: String?
 
         public var id: String { "\(kind)|\(revision)" }
 
-        public init(kind: Kind, title: String, revision: Revision, ref: RefName? = nil, commit: CommitSummary, note: String? = nil) {
+        public init(kind: Kind, title: String, revision: Revision, ref: Ref? = nil, commit: CommitSummary, note: String? = nil) {
             self.kind = kind
             self.title = title
             self.revision = revision
@@ -43,7 +43,7 @@ public struct RefCatalog: Sendable {
             self.note = note
         }
 
-        public static func head(branch: RefName?, commit: CommitSummary) -> Item {
+        public static func head(branch: Ref?, commit: CommitSummary) -> Item {
             Item(kind: .head(branch: branch), title: branch?.shortName ?? commit.shortID, revision: "HEAD", commit: commit)
         }
 
@@ -71,10 +71,7 @@ public struct RefCatalog: Sendable {
     /// `current` comes first as given: HEAD, then for example the commit selected in the history.
     /// Only the remote branches of `tips`, without the symbolic `<remote>/HEAD`, for upstream and push target pickers.
     public static func remoteBranches(_ tips: [RefTip]) -> RefCatalog {
-        RefCatalog(tips: tips.filter { tip in
-            guard case .remoteBranch = tip.kind else { return false }
-            return !tip.name.hasSuffix("/HEAD")
-        }, current: [])
+        RefCatalog(tips: tips.filter { $0.ref.isRemoteBranch && !$0.name.hasSuffix("/HEAD") }, current: [])
     }
 
     public init(tips: [RefTip], current: [Item]) {
@@ -84,15 +81,14 @@ public struct RefCatalog: Sendable {
         var tags: [(Item, Date)] = []
         let headBranch = current.lazy.compactMap { if case .head(let branch) = $0.kind { branch } else { nil } }.first
         for tip in tips {
-            switch tip.kind {
-            case .localBranch:
-                locals.append(Item(kind: .localBranch(isHead: tip.fullName == headBranch), title: tip.name, revision: Revision(tip.name), ref: tip.fullName, commit: tip.commit))
-            case .remoteBranch(let remote):
-                remotes[remote, default: []].append(Item(kind: .remoteBranch(remote: remote), title: tip.name, revision: Revision(tip.name), ref: tip.fullName, commit: tip.commit))
-            case .tag:
-                tags.append((Item(kind: .tag, title: tip.name, revision: Revision(tip.name), ref: tip.fullName, commit: tip.commit), tip.commit.date))
-            case .stash, .other:
-                break
+            let ref = tip.ref
+            if ref.isLocalBranch {
+                locals.append(Item(kind: .localBranch(isHead: ref == headBranch), title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit))
+            } else if ref.isRemoteBranch {
+                let remote = RemoteName(String(tip.name.prefix { $0 != "/" }))
+                remotes[remote, default: []].append(Item(kind: .remoteBranch(remote: remote), title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit))
+            } else if ref.isTag {
+                tags.append((Item(kind: .tag, title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit), tip.commit.date))
             }
         }
         let byName: (Item, Item) -> Bool = { $0.title.localizedStandardCompare($1.title) == .orderedAscending }

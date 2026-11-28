@@ -2,7 +2,7 @@ import Foundation
 
 extension Repository {
     /// Adds a worktree at `path` with `commit` checked out: on a new branch when `newBranch` is given, detached otherwise.
-    public func addWorktree(at path: String, revision: Revision, newBranch: RefName?) async throws {
+    public func addWorktree(at path: String, revision: Revision, newBranch: Ref?) async throws {
         let branchArguments = newBranch.map { ["-b", $0.shortName] } ?? ["--detach"]
         _ = try await runner.runWrite(["worktree", "add"] + branchArguments + [path, revision.rawValue])
     }
@@ -10,7 +10,7 @@ extension Repository {
 
 extension Repository {
     /// Adds a worktree at `path` with the existing local `branch` checked out. Fails when the branch is checked out in another worktree.
-    public func addWorktree(at path: String, branch: RefName) async throws {
+    public func addWorktree(at path: String, branch: Ref) async throws {
         _ = try await runner.runWrite(["worktree", "add", path, branch.shortName])
     }
 

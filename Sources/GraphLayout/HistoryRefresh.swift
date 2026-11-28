@@ -10,15 +10,10 @@ public enum HistoryRefresh: Equatable, Sendable {
     case keep(dropping: Set<ObjectName>)
 
     /// The commits the history starts from: the refs `git log --branches --remotes --tags` names, HEAD and the stash commits.
-    public static func tips(refs: [Ref], head: ObjectName?, stashCommits: some Sequence<ObjectName>) -> Set<ObjectName> {
+    public static func tips(refs: RefListing, head: ObjectName?, stashCommits: some Sequence<ObjectName>) -> Set<ObjectName> {
         var tips = Set(stashCommits)
         if let head { tips.insert(head) }
-        for ref in refs {
-            switch ref.kind {
-            case .localBranch, .remoteBranch, .tag: tips.insert(ref.target)
-            case .stash, .other: break
-            }
-        }
+        tips.formUnion(refs.commits.map(\.commit))
         return tips
     }
 

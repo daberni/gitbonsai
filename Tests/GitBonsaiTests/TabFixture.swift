@@ -118,7 +118,7 @@ final class TabFixture {
     }
 
     func ref(_ name: String) throws -> Ref {
-        try XCTUnwrap(model.refs.first { $0.name == name }, "no ref \(name)")
+        try XCTUnwrap(model.refs.refs.first { $0.shortName == name }, "no ref \(name)")
     }
 }
 

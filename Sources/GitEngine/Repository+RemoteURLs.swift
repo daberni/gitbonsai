@@ -24,7 +24,7 @@ public struct RemoteURLs: Sendable, Equatable {
 
 extension Repository {
     /// The remotes with their URLs, and the remote `branch` pulls from; a worktree's checked-out branch names which one matters.
-    public func remoteURLs(upstreamOf branch: RefName? = nil) async throws -> RemoteURLs {
+    public func remoteURLs(upstreamOf branch: Ref? = nil) async throws -> RemoteURLs {
         // Exit code 1 means no remote is configured.
         let config = try await runner.run(["config", "-z", "--get-regexp", #"^remote\..*\.url$"#], accepting: [0, 1])
         let upstream: RemoteName? = if let branch { await configValue("branch.\(branch.shortName).remote").map { RemoteName($0) } } else { nil }

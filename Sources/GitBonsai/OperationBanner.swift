@@ -120,21 +120,11 @@ final class OperationBannerController {
     /// The branch, remote branch or tag at a commit, or its short SHA; `limit` shortens the name as `describe` does.
     func name(of sha: ObjectName, limit: Int? = nil) -> RefString {
         // origin/HEAD only repeats the branch it points at.
-        let refs = viewModel.refs.filter { $0.target == sha && !$0.name.hasSuffix("/HEAD") }
-        let order: (Ref) -> Int = { ref in
-            switch ref.kind {
-            case .localBranch: 0
-            case .remoteBranch: 1
-            case .tag: 2
-            default: 3
-            }
-        }
-        guard let ref = refs.filter({ order($0) < 3 }).min(by: { order($0) < order($1) }) else { return RefString(marked: sha.pill.marked) }
-        return switch ref.kind {
-        case .localBranch: RefString(marked: Pill(text: Self.shortened(ref.name, to: limit), kind: .branch).marked)
-        case .tag: RefString(marked: Pill(text: Self.shortened(ref.name, to: limit), kind: .tag).marked)
-        default: RefString(marked: Pill(text: Self.shortened(ref.name, to: limit), kind: .remoteBranch).marked)
-        }
+        let refs = (viewModel.refsByCommit[sha] ?? []).filter { !$0.shortName.hasSuffix("/HEAD") }
+        let order: (Ref) -> Int = { ref in ref.isLocalBranch ? 0 : ref.isRemoteBranch ? 1 : 2 }
+        guard let ref = refs.min(by: { order($0) < order($1) }) else { return RefString(marked: sha.pill.marked) }
+        let kind: RefKind = ref.isLocalBranch ? .branch : ref.isTag ? .tag : .remoteBranch
+        return RefString(marked: Pill(text: Self.shortened(ref.shortName, to: limit), kind: kind).marked)
     }
 
     enum Action { case `continue`, skip, abort }

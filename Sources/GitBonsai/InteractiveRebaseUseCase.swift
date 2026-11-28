@@ -75,7 +75,7 @@ final class InteractiveRebaseUseCase {
     private static var mergeReason: String { String(localized: "rebase.disabled.merge", defaultValue: "A merge lies in between", bundle: .module) }
     private static var rootReason: String { String(localized: "rebase.disabled.root", defaultValue: "The repository’s first commit has no parent", bundle: .module) }
 
-    private static func offLineReason(_ branch: RefName?) -> String {
+    private static func offLineReason(_ branch: Ref?) -> String {
         String(localized: "rebase.disabled.notOnLine", defaultValue: "Not on the line of \(branch?.shortName ?? "HEAD")", bundle: .module, comment: "Tooltip of a disabled rebase entry: the commit is not on the first-parent line of this branch.")
     }
 
@@ -97,7 +97,7 @@ final class InteractiveRebaseUseCase {
     // MARK: Sheet
 
     /// Opens the sheet for a rebase of `branch` onto `target`: in place on an ancestor of HEAD, otherwise from the detected base, which the sheet can change.
-    func openSheet(branch: RefName, onto target: Commit, targetName: RefString, detection: RebaseBaseDetection) {
+    func openSheet(branch: Ref, onto target: Commit, targetName: RefString, detection: RebaseBaseDetection) {
         let repository = viewModel.repository
         let worktree = viewModel.worktree
         let hasLocalChanges = viewModel.status?.entries.contains { !$0.isUntracked && !$0.isIgnored } ?? false
@@ -113,7 +113,7 @@ final class InteractiveRebaseUseCase {
                 let published = await worktree.publishedCommitCount(rewrittenBy: range.base)
                 let model = InteractiveRebaseModel(branch: branch, range: range, base: base, target: targetCommit, targetName: targetName, branches: branches, published: published, hasLocalChanges: hasLocalChanges)
                 let suggestions = await Self.suggestions(of: detection, range: range, target: target.id, targetName: targetName, in: worktree)
-                let tips = ((try? await repository.refTips()) ?? []).filter { $0.fullName != branch }
+                let tips = ((try? await repository.refTips()) ?? []).filter { $0.ref != branch }
                 let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(targetCommit.id.pill) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(tips: tips, current: suggestions.items), worktree: worktree, note: Self.note(for: detection, range: range))
                 // The sheet owns the picker and goes away when it closes, which ends this reference to the controller.
                 picker.changeBase = { [weak model] revision in
@@ -194,7 +194,7 @@ final class InteractiveRebaseUseCase {
 
     // MARK: Single steps
 
-    private func singleStep(_ step: RebaseSingleStep, _ commit: Commit, branch: RefName) {
+    private func singleStep(_ step: RebaseSingleStep, _ commit: Commit, branch: Ref) {
         let worktree = viewModel.worktree
         Task {
             do {

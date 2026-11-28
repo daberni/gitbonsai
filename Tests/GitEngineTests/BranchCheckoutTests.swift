@@ -43,7 +43,8 @@ final class BranchCheckoutTests: XCTestCase {
     }
 
     private func choices(at commit: ObjectName) async throws -> [BranchCheckout] {
-        BranchCheckout.choices(at: commit, refs: try await Worktree(opening: fixture.path).repository.refs())
+        let worktree = Worktree(opening: fixture.path)
+        return BranchCheckout.choices(at: commit, refs: try await worktree.repository.refListing(), checkedOut: try await worktree.status().branch.branch)
     }
 
     func testLocalBranchEqualToItsRemoteIsOfferedOnce() async throws {

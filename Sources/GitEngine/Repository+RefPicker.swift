@@ -11,7 +11,7 @@ extension Repository {
     public func commitSummary(_ revision: Revision) async -> CommitSummary? { await summary(of: revision) }
 
     /// Whether git accepts `branch` as a new local branch. `check-ref-format --branch` also expands shorthands such as `@{-1}`; only a name it returns unchanged counts.
-    public func isValidBranchName(_ branch: RefName) async -> Bool {
+    public func isValidBranchName(_ branch: Ref) async -> Bool {
         let name = branch.shortName
         guard !name.isEmpty, let result = try? await runner.run(["check-ref-format", "--branch", name]) else { return false }
         return result.stdoutString.trimmingCharacters(in: .newlines) == name

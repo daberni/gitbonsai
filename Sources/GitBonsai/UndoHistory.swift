@@ -47,12 +47,12 @@ struct UndoOffer: Equatable {
 
 /// Which refs a local operation may move besides HEAD, and how HEAD's branch goes back.
 struct UndoScope {
-    var refs: [RefName] = []
+    var refs: [Ref] = []
     var headRestore: UndoPoint.HeadRestore = .keep
 
     static let head = UndoScope()
 
-    static func branch(_ branch: RefName) -> UndoScope { UndoScope(refs: [branch]) }
+    static func branch(_ branch: Ref) -> UndoScope { UndoScope(refs: [branch]) }
 
     static func reset(_ mode: ResetMode) -> UndoScope {
         let restore: UndoPoint.HeadRestore = switch mode {

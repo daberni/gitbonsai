@@ -5,7 +5,7 @@ import GitEngine
 enum MenuSubject {
     /// A local or remote branch.
     case branch(Ref)
-    case tag(RefName)
+    case tag(Ref)
     case worktree(WorktreeInfo, isCurrent: Bool)
     case stash(ObjectName)
     case remote(RemoteName)
@@ -172,16 +172,13 @@ final class MenuBuilder {
         switch ref {
         case .branch(let name):
             let refs = viewModel.refsByCommit[commit.id] ?? []
-            let local = refs.first { $0.kind == .localBranch && $0.name == name }
-            let remotes = refs.filter { ref in
-                guard case .remoteBranch(let remote) = ref.kind else { return false }
-                return ref.name == "\(remote)/\(name)"
-            }
+            let local = refs.first { $0.isLocalBranch && $0.shortName == name }
+            let remotes = refs.filter { $0.branchOnRemote?.shortName == name }
             if local == nil, remotes.count == 1, let remote = remotes.first { return branches.sections(for: remote, in: .historyPill) }
             let submenus = remotes.compactMap { remote -> MenuEntry? in
                 let sections = branches.sections(for: remote, in: .historyPill)
                 guard !sections.isEmpty else { return nil }
-                return MenuEntry(RefString(marked: remote.fullName.pill.marked), submenu: sections.groups)
+                return MenuEntry(RefString(marked: remote.pill.marked), submenu: sections.groups)
             }
             return MenuSections(refs: submenus) + (local.map { branches.sections(for: $0, in: .historyPill) } ?? MenuSections())
         case .tag(let name):
@@ -200,8 +197,8 @@ final class MenuBuilder {
         let named = pills.contains { if case .branch = $0 { true } else { false } }
         let moveHere = named ? nil : fastForward.entry(to: .commit(commit.id))?.movingHead
         var worktreeForBranch: (() -> Void)?
-        if case .branch(let name) = subject, let local = viewModel.refsByCommit[commit.id]?.first(where: { $0.kind == .localBranch && $0.name == name }), branches.canCreateWorktree(for: local) {
-            worktreeForBranch = { [weak branches] in branches?.createWorktree(for: local.fullName) }
+        if case .branch(let name) = subject, let local = viewModel.refsByCommit[commit.id]?.first(where: { $0.isLocalBranch && $0.shortName == name }), branches.canCreateWorktree(for: local) {
+            worktreeForBranch = { [weak branches] in branches?.createWorktree(for: local) }
         }
         var sections = commitActions.sections(for: commit, moveHere: moveHere, worktreeForBranch: worktreeForBranch)
         if let detached = checkout.detachedEntry(for: commit) { sections.goThere.append(detached.movingHead) }
@@ -222,13 +219,13 @@ final class MenuBuilder {
     }
 
     private func pills(of commit: Commit) -> [PillModel] {
-        HistoryRowModel.pills(for: viewModel.refsByCommit[commit.id] ?? [], branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: viewModel.currentBranch == nil && viewModel.headSHA == commit.id)
+        HistoryRowModel.pills(for: viewModel.refsByCommit[commit.id] ?? [], checkedOut: viewModel.currentBranch, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: viewModel.currentBranch == nil && viewModel.headSHA == commit.id)
     }
 
     private static func title(of ref: PillRef) -> RefString {
         switch ref {
-        case .branch(let name): RefString(marked: RefName.localBranch(name).pill.marked)
-        case .tag(let name): RefString(marked: RefName.tag(name).pill.marked)
+        case .branch(let name): RefString(marked: Ref.localBranch(name).pill.marked)
+        case .tag(let name): RefString(marked: Ref.tag(name).pill.marked)
         case .detachedHead: RefString(verbatim: "HEAD")
         case .other(let name): RefString(verbatim: name)
         }
@@ -238,11 +235,6 @@ final class MenuBuilder {
 enum RefMenus {
     /// The ref as a pill inside a menu title.
     static func pillName(of ref: Ref) -> String {
-        switch ref.kind {
-        case .localBranch: ref.fullName.pill.marked
-        case .remoteBranch: ref.fullName.pill.marked
-        case .tag: ref.fullName.pill.marked
-        default: ref.target.pill.marked
-        }
+        ref.pill.marked
     }
 }

@@ -9,13 +9,13 @@ public struct UndoPoint: Sendable, Equatable {
 
     public struct State: Sendable, Equatable {
         /// HEAD's branch as a full ref name, nil when detached.
-        public var branch: RefName?
+        public var branch: Ref?
         public var head: ObjectName?
         /// The watched refs that exist.
-        public var refs: [RefName: ObjectName]
+        public var refs: [Ref: ObjectName]
     }
 
-    public let watched: [RefName]
+    public let watched: [Ref]
     public let before: State
     public var after: State?
     public let headRestore: HeadRestore
@@ -34,13 +34,13 @@ public struct UndoPoint: Sendable, Equatable {
     }
 
     /// The branch HEAD stayed on goes back with the reset; after a switch, the branch left behind is an ordinary ref again.
-    func isHeadBranch(_ ref: RefName) -> Bool { before.branch == after?.branch && ref == before.branch }
+    func isHeadBranch(_ ref: Ref) -> Bool { before.branch == after?.branch && ref == before.branch }
 
 }
 
 extension Worktree {
     /// Records HEAD and `refs` (full names) before a local operation; `finishUndoPoint` records them after it.
-    public func undoPoint(watching refs: [RefName], headRestore: UndoPoint.HeadRestore = .keep) async -> UndoPoint {
+    public func undoPoint(watching refs: [Ref], headRestore: UndoPoint.HeadRestore = .keep) async -> UndoPoint {
         UndoPoint(watched: refs, before: await undoState(refs), after: nil, headRestore: headRestore)
     }
 
@@ -81,7 +81,7 @@ extension Worktree {
     }
 
     /// One `update-ref` transaction that puts `refs` back, each only if it is still where the operation left it.
-    private func moveBack(_ refs: [RefName], before: UndoPoint.State, after: UndoPoint.State) async throws {
+    private func moveBack(_ refs: [Ref], before: UndoPoint.State, after: UndoPoint.State) async throws {
         let moves = refs.map { ref -> String in
             switch (before.refs[ref], after.refs[ref]) {
             case (let old?, let new?): "update \(ref) \(old) \(new)\n"
@@ -95,14 +95,14 @@ extension Worktree {
     }
 
     /// The object a ref points at, unpeeled: an annotated tag comes back as the tag object itself.
-    private func resolveRef(_ ref: RefName) async -> ObjectName? {
+    private func resolveRef(_ ref: Ref) async -> ObjectName? {
         guard let result = try? await runner.run(["rev-parse", "--verify", "--quiet", "--end-of-options", ref.rawValue]) else { return nil }
         let id = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         return id.isEmpty ? nil : ObjectName(id)
     }
 
-    private func undoState(_ refs: [RefName]) async -> UndoPoint.State {
-        var resolved: [RefName: ObjectName] = [:]
+    private func undoState(_ refs: [Ref]) async -> UndoPoint.State {
+        var resolved: [Ref: ObjectName] = [:]
         for ref in refs {
             if let id = await resolveRef(ref) { resolved[ref] = id }
         }

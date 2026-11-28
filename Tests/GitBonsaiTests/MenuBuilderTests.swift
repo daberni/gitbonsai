@@ -163,7 +163,7 @@ final class MenuBuilderTests: XCTestCase {
         try fixture.repo.git("fetch", "-q", "--prune", "origin")
         await tab.model.refresh(note: nil)
         let feature = try tab.ref("feature")
-        XCTAssertEqual(feature.upstream, .remoteBranch("origin/feature"), "the upstream stays configured")
+        XCTAssertEqual(tab.model.refs.branch(feature)?.upstream, .remoteBranch("origin/feature"), "the upstream stays configured")
         XCTAssertNil(tab.menus.menu(for: .branch(feature), in: .sidebar).entry("Delete Branches…"))
     }
 

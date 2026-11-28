@@ -3,7 +3,7 @@ import Foundation
 /// What a repository tab knows when the command bar opens: enough to say for each command whether it can run, without asking git.
 public struct RepositoryCommandState: Sendable, Equatable {
     /// Nil when HEAD is detached.
-    public var branch: RefName?
+    public var branch: Ref?
     public var headSHA: ObjectName?
     public var upstream: String?
     public var remotes: [RemoteName]
@@ -16,7 +16,7 @@ public struct RepositoryCommandState: Sendable, Equatable {
     public var stashCount: Int
     public var operation: OperationProgress.Kind?
 
-    public init(branch: RefName? = nil, headSHA: ObjectName? = nil, upstream: String? = nil, remotes: [RemoteName] = [], stagedCount: Int = 0, unstagedCount: Int = 0, trackedChangeCount: Int = 0, conflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil) {
+    public init(branch: Ref? = nil, headSHA: ObjectName? = nil, upstream: String? = nil, remotes: [RemoteName] = [], stagedCount: Int = 0, unstagedCount: Int = 0, trackedChangeCount: Int = 0, conflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil) {
         self.branch = branch
         self.headSHA = headSHA
         self.upstream = upstream
@@ -210,7 +210,7 @@ public enum CommandRules {
     }
 
     /// Fast-forwarding another local branch to HEAD is offered only for a branch that is not HEAD's and is a strict ancestor of HEAD.
-    public static func fastForwardToHead(branch: RefName, currentBranch: RefName?, branchHead: ObjectName, head: ObjectName?, reachableFromHead: Set<ObjectName>) -> CommandBlocker? {
+    public static func fastForwardToHead(branch: Ref, currentBranch: Ref?, branchHead: ObjectName, head: ObjectName?, reachableFromHead: Set<ObjectName>) -> CommandBlocker? {
         guard let currentBranch else { return .detachedHead }
         guard let head else { return .noCommits }
         if branch == currentBranch { return .upToDate }

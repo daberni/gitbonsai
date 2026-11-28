@@ -4,7 +4,7 @@ import GraphLayout
 @testable import GitEngine
 
 final class RefsTests: XCTestCase {
-    func testLocalRemoteTagUpstreamAndHead() async throws {
+    func testBranchesRemoteTrackingBranchesAndTagsWithUpstream() async throws {
         let remote = try FixtureRepo(name: "remote")
         defer { remote.remove() }
         let remoteFirst = try remote.commit("remote one")
@@ -21,45 +21,30 @@ final class RefsTests: XCTestCase {
         try fixture.git("tag", "light", local)
         try fixture.git("branch", "feature")
 
-        let refs = try await fixture.worktree.repository.refs()
-        let byName = Dictionary(uniqueKeysWithValues: refs.map { ($0.fullName, $0) })
+        let refs = try await fixture.worktree.repository.refListing()
 
-        let main = try XCTUnwrap(byName["refs/heads/main"])
-        XCTAssertEqual(main.kind, .localBranch)
+        let main = try XCTUnwrap(refs.branch("refs/heads/main"))
         XCTAssertEqual(main.name, "main")
-        XCTAssertTrue(main.isHead)
-        XCTAssertEqual(main.target, local)
+        XCTAssertEqual(main.commit, local)
         XCTAssertEqual(main.upstream, .remoteBranch("origin/main"))
         XCTAssertEqual(main.ahead, 1)
         XCTAssertEqual(main.behind, 1)
 
-        let feature = try XCTUnwrap(byName["refs/heads/feature"])
-        XCTAssertFalse(feature.isHead)
+        let feature = try XCTUnwrap(refs.branch("refs/heads/feature"))
         XCTAssertNil(feature.upstream)
         XCTAssertNil(feature.ahead)
 
-        let originMain = try XCTUnwrap(byName["refs/remotes/origin/main"])
-        XCTAssertEqual(originMain.kind, .remoteBranch(remote: "origin"))
+        let originMain = try XCTUnwrap(refs.remoteTrackingBranch("refs/remotes/origin/main"))
+        XCTAssertEqual(originMain.remote, "origin")
         XCTAssertEqual(originMain.name, "origin/main")
+        XCTAssertEqual(originMain.branchOnRemote, "refs/heads/main")
 
-        let annotated = try XCTUnwrap(byName["refs/tags/v1.0"])
-        XCTAssertEqual(annotated.kind, .tag)
-        XCTAssertEqual(annotated.target, remoteFirst, "annotated tags report the peeled commit")
+        let annotated = try XCTUnwrap(refs.tag("refs/tags/v1.0"))
+        XCTAssertTrue(annotated.isAnnotated)
+        XCTAssertEqual(annotated.commitID, remoteFirst, "annotated tags report the peeled commit")
 
-        let lightweight = try XCTUnwrap(byName["refs/tags/light"])
-        XCTAssertEqual(lightweight.target, local)
-    }
-
-    func testDetachedHeadMarksNoBranch() async throws {
-        let fixture = try FixtureRepo()
-        defer { fixture.remove() }
-        let first = try fixture.commit("one")
-        try fixture.commit("two")
-        try fixture.git("checkout", "-q", first)
-
-        let refs = try await fixture.worktree.repository.refs()
-
-        XCTAssertFalse(refs.contains { $0.isHead })
+        let lightweight = try XCTUnwrap(refs.tag("refs/tags/light"))
+        XCTAssertEqual(lightweight.commitID, local)
     }
 
     func testTrackParsing() {
@@ -92,7 +77,7 @@ final class RefsTests: XCTestCase {
         try fixture.commit("two", file: "b.txt")
         try fixture.git("branch", "--track", "even", "origin/main")
 
-        let refs = Dictionary(uniqueKeysWithValues: try await fixture.worktree.repository.refs().map { ($0.name, $0) })
+        let refs = Dictionary(uniqueKeysWithValues: try await fixture.worktree.repository.refListing().branches.map { ($0.name, $0) })
 
         XCTAssertEqual(refs["main"].map { [$0.ahead, $0.behind] }, [0, 1])
         XCTAssertEqual(refs["feature"].map { [$0.ahead, $0.behind] }, [2, 0])
@@ -120,8 +105,8 @@ final class RefSelectionTests: XCTestCase {
         try fixture.write("file.txt", "changed\n")
         try fixture.git("stash", "push", "-q")
 
-        let names = try await fixture.worktree.repository.refs().map(\.fullName).sorted()
-        XCTAssertEqual(names, ["refs/heads/main", "refs/stash"])
+        let names = try await fixture.worktree.repository.refListing().refs
+        XCTAssertEqual(names, ["refs/heads/main"])
     }
 
     /// Tags of a tree or a blob are no commits; as history tips they were never loaded and made every refresh read the whole log again.
@@ -134,8 +119,8 @@ final class RefSelectionTests: XCTestCase {
         let worktree = fixture.worktree
         let repository = worktree.repository
 
-        let refs = try await repository.refs()
-        XCTAssertEqual(refs.filter { $0.kind == .tag }.map(\.name), ["release"])
+        let refs = try await repository.refListing()
+        XCTAssertEqual(refs.tags.map(\.name), ["release"])
         let tags = try await repository.tags()
         XCTAssertEqual(tags.map(\.name), ["release"])
         let commits = try await worktree.collectLog()
@@ -157,8 +142,8 @@ final class SHA256Tests: XCTestCase {
         let commits = try await worktree.collectLog()
         XCTAssertEqual(commits.map(\.id), [second, first])
         XCTAssertEqual(commits.first?.parents, [first])
-        let refs = try await repository.refs()
-        XCTAssertEqual(refs.first { $0.kind == .localBranch }?.target, second)
+        let refs = try await repository.refListing()
+        XCTAssertEqual(refs.branches.first?.commit, second)
         XCTAssertTrue(RefCatalog.looksLikeSHA(second.rawValue))
     }
 }

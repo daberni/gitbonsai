@@ -10,36 +10,29 @@ extension InteractiveRebaseUseCase: CommandProvider {
     /// A target on the branch's own line rebases in place; one that is not loaded in the history yet cannot open the sheet.
     private func targetChoices() -> [Command] {
         guard let branch = viewModel.currentBranch else { return [] }
-        return viewModel.refs.compactMap { ref -> Command? in
+        return viewModel.refs.commits.compactMap { ref, target -> Command? in
             let glyph: Glyph
-            switch ref.kind {
-            case .localBranch where !ref.isHead: glyph = .laptop
-            case .remoteBranch where !ref.name.hasSuffix("/HEAD"): glyph = .cloud
-            case .tag: glyph = .tag
-            default: return nil
-            }
-            guard let row = viewModel.rowIndex(of: ref.target) else {
-                return Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(glyph), disabledReason: LocalizedStringResource("rebase.command.notLoaded", defaultValue: "Not in the loaded history", bundle: .module)) {}
+            if ref.isLocalBranch, ref != branch { glyph = .laptop }
+            else if ref.isRemoteBranch, !ref.shortName.hasSuffix("/HEAD") { glyph = .cloud }
+            else if ref.isTag { glyph = .tag }
+            else { return nil }
+            guard let row = viewModel.rowIndex(of: target) else {
+                return Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(glyph), disabledReason: LocalizedStringResource("rebase.command.notLoaded", defaultValue: "Not in the loaded history", bundle: .module)) {}
             }
             let commit = viewModel.commits[row]
             let inPlace = viewModel.isReachableFromHead(commit.id)
             let reason = inPlace ? inPlaceReason(for: commit) : nil
-            return Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(glyph), context: commit.id.short, disabledReason: reason.map { .verbatim($0) }) { [weak self] in
+            return Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(glyph), context: commit.id.short, disabledReason: reason.map { .verbatim($0) }) { [weak self] in
                 self?.openSheet(branch: branch, onto: commit, ref: ref, inPlace: inPlace)
             }
         }
     }
 
-    private func openSheet(branch: RefName, onto commit: Commit, ref: Ref, inPlace: Bool) {
-        let name = switch ref.kind {
-        case .localBranch: ref.fullName.pill.marked
-        case .tag: ref.fullName.pill.marked
-        default: ref.fullName.pill.marked
-        }
-        let place = RefString(marked: name)
+    private func openSheet(branch: Ref, onto commit: Commit, ref: Ref, inPlace: Bool) {
+        let place = RefString(marked: ref.pill.marked)
         guard !inPlace else { return openSheet(branch: branch, onto: commit, targetName: place, detection: .plain(moving: 0)) }
         let worktree = viewModel.worktree
-        let targetRef = ref.kind == .tag ? nil : ref.fullName
+        let targetRef = ref.isTag ? nil : ref
         Task {
             let detection = await worktree.detectRebaseBase(of: branch, onto: commit.id, targetRef: targetRef)
             openSheet(branch: branch, onto: commit, targetName: place, detection: detection)

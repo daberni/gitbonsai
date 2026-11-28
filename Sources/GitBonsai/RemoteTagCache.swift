@@ -7,7 +7,7 @@ import GitEngine
 @MainActor
 final class RemoteTagCache {
     enum Lookup {
-        case loaded([RefName: TagTarget])
+        case loaded([Ref: TagTarget])
         case failed(GitError?)
     }
 
@@ -66,7 +66,7 @@ final class RemoteTagCache {
     }
 
     /// How each answered remote compares with `local`, in the order of `remotes`.
-    func states(for remotes: [RemoteName], local: [RefName: TagTarget]) -> [(remote: RemoteName, states: [RefName: TagSyncState])] {
+    func states(for remotes: [RemoteName], local: [Ref: TagTarget]) -> [(remote: RemoteName, states: [Ref: TagSyncState])] {
         remotes.compactMap { remote in
             guard case .loaded(let tags)? = lookups[remote] else { return nil }
             return (remote, Repository.compareTags(local: local, remote: tags))

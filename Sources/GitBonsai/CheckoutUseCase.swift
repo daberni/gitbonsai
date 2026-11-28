@@ -10,7 +10,7 @@ final class CheckoutUseCase: NSObject {
         /// Set when the branch is checked out in another worktree; going there is the checkout.
         let worktreePath: String?
         /// Set for a local branch behind the remote branch it follows that cannot simply be fast-forwarded on the way: once checked out it is brought up to this remote branch the way Pull joins them.
-        var update: RefName? = nil
+        var update: Ref? = nil
     }
 
     /// A worktree was chosen instead of a checkout.
@@ -27,7 +27,7 @@ final class CheckoutUseCase: NSObject {
 
     /// What a double click or the context menu offers on a history row: its branches first, the bare commit last.
     func choices(for commit: Commit) -> [Choice] {
-        var choices = BranchCheckout.choices(at: commit.id, refs: viewModel.refs).map(choice(for:))
+        var choices = BranchCheckout.choices(at: commit.id, refs: viewModel.refs, checkedOut: viewModel.currentBranch).map(choice(for:))
         if commit.id != viewModel.headSHA || viewModel.currentBranch != nil {
             choices.append(Choice(title: RefString(LocalizedStringResource("checkout.choice.commit", defaultValue: "Checkout Commit \(commit.id.pill) (Detached HEAD)", bundle: .module)), target: .commit(commit.id), worktreePath: nil))
         }
@@ -57,7 +57,7 @@ final class CheckoutUseCase: NSObject {
         case .diverged(let upstream, _): LocalizedStringResource("checkout.choice.checkoutAndUpdate", defaultValue: "Checkout \(branch) and update to \(upstream.pill)", bundle: .module)
         case .ahead(let upstream, _) where checkout.branch == viewModel.currentBranch: LocalizedStringResource("checkout.choice.keepOrReset", defaultValue: "Keep or drop the own Commits of \(branch) over \(upstream.pill)…", bundle: .module)
         case .ahead(let upstream, _): LocalizedStringResource("checkout.choice.checkoutAhead", defaultValue: "Checkout \(branch) (ahead of \(upstream.pill))…", bundle: .module)
-        case .createTracking(let remote): LocalizedStringResource("checkout.action.asLocalBranch", defaultValue: "Checkout \(RefName.remoteBranch(checkout.branch.shortName, on: remote).pill) as local Branch", bundle: .module)
+        case .createTracking(let remote): LocalizedStringResource("checkout.action.asLocalBranch", defaultValue: "Checkout \(Ref.remoteBranch(checkout.branch.shortName, on: remote).pill) as local Branch", bundle: .module)
         }
         return RefString(title)
     }
@@ -94,10 +94,10 @@ final class CheckoutUseCase: NSObject {
     }
 
     /// `branch` as the remote names it, which is the name of the local branch too.
-    private func remoteChoice(remote: RemoteName, branch: RefName) -> Choice? {
-        let name = RefName.remoteBranch(branch.shortName, on: remote)
-        guard let ref = viewModel.refs.first(where: { $0.fullName == name }) else { return nil }
-        let checkouts = BranchCheckout.choices(at: ref.target, refs: viewModel.refs)
+    private func remoteChoice(remote: RemoteName, branch: Ref) -> Choice? {
+        let name = Ref.remoteBranch(branch.shortName, on: remote)
+        guard let commit = viewModel.refs.remoteTrackingBranch(name)?.commit else { return nil }
+        let checkouts = BranchCheckout.choices(at: commit, refs: viewModel.refs, checkedOut: viewModel.currentBranch)
         let tracking = BranchCheckout.Kind.createTracking(remote: remote)
         let matching = checkouts.first { $0.kind.upstream == name || ($0.kind == tracking && $0.branch == branch) } ?? checkouts.first { $0.branch == branch }
         return matching.map(choice(for:))
@@ -120,7 +120,7 @@ final class CheckoutUseCase: NSObject {
     }
 
     /// Brings the checked-out `branch` up to `upstream` like Pull does, in the user's pull mode. With commits of its own the user first chooses between joining and resetting; a join that stops on conflicts goes on in the conflict view, as a pull's does.
-    private func update(_ branch: RefName, to upstream: RefName, in worktree: Worktree, shownPath: String?) async {
+    private func update(_ branch: Ref, to upstream: Ref, in worktree: Worktree, shownPath: String?) async {
         let mode = await worktree.repository.defaultPullMode()
         let preview = try? await worktree.updatePreview(to: upstream)
         let ownCommits: Int?? = switch preview {
@@ -161,7 +161,7 @@ final class CheckoutUseCase: NSObject {
     private enum JoinOrReset { case join, reset, keep }
 
     /// The local branch has commits that an update would leave on top (`ownCommits`) or, when the remote branch is an older state of it (nil), drop: they are joined with the remote branch the way Pull does, or dropped by a reset. For an older remote branch, or with fast-forward-only pulls, joining is not on offer and keeping them changes nothing.
-    private func askJoinOrReset(_ branch: RefName, _ upstream: RefName, ownCommits: Int?, mode: PullMode) async -> JoinOrReset {
+    private func askJoinOrReset(_ branch: Ref, _ upstream: Ref, ownCommits: Int?, mode: PullMode) async -> JoinOrReset {
         let alert = NSAlert()
         let name = branch.pill.marked
         let remote = upstream.pill.marked
@@ -197,7 +197,7 @@ final class CheckoutUseCase: NSObject {
     }
 
     /// "Reset to origin/x" names how many commits it drops when that is known; plain text only, as buttons take no pills.
-    private func addResetButton(to alert: NSAlert, upstream: RefName, lostCommits: Int) {
+    private func addResetButton(to alert: NSAlert, upstream: Ref, lostCommits: Int) {
         let title = lostCommits > 0
             ? String(localized: "checkout.own.resetDropping", defaultValue: "Reset to \(upstream.shortName), drop \(lostCommits) Commits", bundle: .module, comment: "Destructive button; a remote branch and the number of local commits it drops.")
             : String(localized: "checkout.own.reset", defaultValue: "Reset to \(upstream.shortName)", bundle: .module, comment: "Destructive button; the argument is a remote branch.")
@@ -205,7 +205,7 @@ final class CheckoutUseCase: NSObject {
     }
 
     /// Drops the own commits with `git reset --keep`, which refuses rather than lose uncommitted changes; Undo in the status line brings the commits back.
-    private func reset(_ branch: RefName, to upstream: RefName, in worktree: Worktree) async {
+    private func reset(_ branch: Ref, to upstream: Ref, in worktree: Worktree) async {
         let command = "git reset --keep \(upstream.shortName)"
         do {
             if viewModel.worktree.path == worktree.path {
@@ -221,7 +221,7 @@ final class CheckoutUseCase: NSObject {
         }
     }
 
-    private func informNotUpdated(_ branch: RefName, _ upstream: RefName, in worktree: Worktree, reason: LocalizedStringResource) async {
+    private func informNotUpdated(_ branch: Ref, _ upstream: Ref, in worktree: Worktree, reason: LocalizedStringResource) async {
         let alert = NSAlert()
         alert.alertStyle = .informational
         alert.setText(LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(branch.pill) not updated to \(upstream.pill)", bundle: .module), info: reason)
@@ -280,7 +280,7 @@ extension CheckoutTarget {
 
 private extension CheckoutTarget {
     /// The local branch a checkout lands on; nil for a detached HEAD.
-    var branch: RefName? {
+    var branch: Ref? {
         switch self {
         case .localBranch(let branch), .fastForward(let branch, _), .remoteBranch(_, let branch): branch
         case .commit: nil
@@ -290,7 +290,7 @@ private extension CheckoutTarget {
 
 private extension BranchCheckout.Kind {
     /// The remote branch a local branch is behind, for the kinds that bring it there.
-    var upstream: RefName? {
+    var upstream: Ref? {
         switch self {
         case .fastForward(let upstream), .diverged(let upstream, _), .ahead(let upstream, _): upstream
         case .local, .createTracking: nil

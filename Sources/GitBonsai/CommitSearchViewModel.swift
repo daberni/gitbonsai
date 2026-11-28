@@ -24,7 +24,7 @@ final class CommitSearchViewModel {
     private var replaceOnNextChunk = false
     private var scanTask: Task<Void, Never>?
     private var debounceTask: Task<Void, Never>?
-    private var scannedRefs: [Ref] = []
+    private var scannedRefs = RefListing()
     /// Set by a typed query only; rescans after history changes leave the selection alone.
     private var jump: CommitSearchJump?
 
@@ -112,7 +112,7 @@ final class CommitSearchViewModel {
         }
         let range = scannedUpTo..<min(scannedUpTo + Self.chunkSize, commits.count)
         if scannedUpTo == 0 { scannedRefs = viewModel.refs }
-        let refNames = viewModel.refsByCommit.mapValues { $0.map(\.name) }
+        let refNames = viewModel.refsByCommit.mapValues { $0.map(\.shortName) }
         let wipID = GraphViewModel.wipID
         scanTask = Task { [weak self] in
             let ids = await Signposts.measure("search", "\(range)") {
@@ -155,7 +155,7 @@ final class CommitSearchViewModel {
 
     private func selectedRefNames() -> [String] {
         guard let id = selectedCommit()?.id else { return [] }
-        return viewModel.refsByCommit[id]?.map(\.name) ?? []
+        return viewModel.refsByCommit[id]?.map(\.shortName) ?? []
     }
 
     // MARK: Stepping

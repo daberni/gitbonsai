@@ -30,7 +30,7 @@ final class GraphViewModel {
     var rows: [GraphRow] { history.rows }
     var kinds: [RowKind] { history.kinds }
     // Only real changes count, so a reconcile that read the same state leaves the sidebar alone.
-    var refs: [Ref] = [] { didSet { if refs != oldValue { sidebarChanges += 1 } } }
+    var refs = RefListing() { didSet { if refs != oldValue { sidebarChanges += 1 } } }
     var refsByCommit: [ObjectName: [Ref]] = [:]
     var stashes: [StashEntry] = [] { didSet { if stashes != oldValue { sidebarChanges += 1 } } }
     var stashesByCommit: [ObjectName: StashEntry] = [:]
@@ -145,13 +145,19 @@ final class GraphViewModel {
     }
 
     var headSHA: ObjectName? { status?.branch.headSHA }
-    var currentBranch: RefName? { status?.branch.branch }
+    var currentBranch: Ref? { status?.branch.branch }
+
+    /// Whether `ref` is the branch this tab's worktree has checked out.
+    func isCheckedOut(_ ref: Ref) -> Bool { ref.isLocalBranch && ref == currentBranch }
+
+    /// The commit `ref` points to, peeled for a tag; nil for a ref the last read did not list.
+    func commit(of ref: Ref) -> ObjectName? { refs.commit(of: ref) }
 
     /// Full ref names of branches checked out in a worktree other than this window's. Kept, since every history row asks while it draws and resolving paths costs file system calls.
-    private(set) var branchesInOtherWorktrees: [RefName: Worktree] = [:]
+    private(set) var branchesInOtherWorktrees: [Ref: Worktree] = [:]
 
     private func updateBranchesInOtherWorktrees() {
-        var result: [RefName: Worktree] = [:]
+        var result: [Ref: Worktree] = [:]
         for info in worktrees {
             guard let branch = info.worktree.branch, !isCurrent(info.worktree) else { continue }
             result[branch] = info.worktree

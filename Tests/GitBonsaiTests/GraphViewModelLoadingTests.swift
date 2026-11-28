@@ -28,7 +28,7 @@ final class GraphViewModelLoadingTests: XCTestCase {
             XCTAssertNotNil(model.rowIndex(of: sha), "commit \(sha) not loaded")
         }
         XCTAssertEqual(model.kinds.filter { $0 == .stash }.count, 1)
-        XCTAssertTrue(Set(model.refs.map(\.name)).isSuperset(of: ["main", "feature", "other", "origin/main", "origin/feature", "v1"]))
+        XCTAssertTrue(Set(model.refs.refs.map(\.shortName)).isSuperset(of: ["main", "feature", "other", "origin/main", "origin/feature", "v1"]))
         XCTAssertEqual(model.worktrees.count, 2)
     }
 
@@ -57,7 +57,7 @@ final class GraphViewModelLoadingTests: XCTestCase {
         try fixture.repo.git("branch", "-D", "feature")
         try fixture.repo.git("update-ref", "-d", "refs/remotes/origin/feature")
         await tab.model.refresh(note: nil)
-        XCTAssertFalse(tab.model.refs.contains { $0.name == "feature" })
+        XCTAssertFalse(tab.model.refs.refs.contains { $0.shortName == "feature" })
         XCTAssertNil(tab.model.rowIndex(of: fixture.feature))
         XCTAssertNotNil(tab.model.rowIndex(of: fixture.root))
     }

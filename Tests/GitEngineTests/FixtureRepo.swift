@@ -139,5 +139,5 @@ enum TestGitEnvironment {
 protocol FixtureArgument: CustomStringConvertible {}
 extension String: FixtureArgument {}
 extension ObjectName: FixtureArgument {}
-extension RefName: FixtureArgument {}
+extension Ref: FixtureArgument {}
 extension Revision: FixtureArgument {}

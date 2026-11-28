@@ -8,9 +8,9 @@ struct Pill: Equatable, CustomLocalizedStringResourceConvertible, PillConvertibl
     let text: String
     let kind: RefKind
 
-    static func branch(_ branch: RefName) -> Pill { Pill(text: branch.shortName, kind: .branch) }
-    static func remoteBranch(_ branch: RefName) -> Pill { Pill(text: branch.shortName, kind: .remoteBranch) }
-    static func tag(_ tag: RefName) -> Pill { Pill(text: tag.shortName, kind: .tag) }
+    static func branch(_ branch: Ref) -> Pill { Pill(text: branch.shortName, kind: .branch) }
+    static func remoteBranch(_ branch: Ref) -> Pill { Pill(text: branch.shortName, kind: .remoteBranch) }
+    static func tag(_ tag: Ref) -> Pill { Pill(text: tag.shortName, kind: .tag) }
     /// A commit git named abbreviated in its own output, such as a todo line or a "could not apply" message.
     static func abbreviatedCommit(_ name: String) -> Pill { Pill(text: String(name.prefix(RefString.shortSHA)), kind: .commit) }
     static func path(_ path: String) -> Pill { Pill(text: path, kind: .path) }
@@ -40,7 +40,7 @@ protocol PillConvertible {
     var pill: Pill { get }
 }
 
-extension RefName: PillConvertible {
+extension Ref: PillConvertible {
     /// A local branch, remote branch or tag with the pill its kind takes.
     var pill: Pill {
         if isRemoteBranch { return .remoteBranch(self) }
@@ -48,9 +48,6 @@ extension RefName: PillConvertible {
     }
 }
 
-extension Ref: PillConvertible {
-    var pill: Pill { fullName.pill }
-}
 
 extension ObjectName: PillConvertible {
     /// A commit is always named by its short SHA.

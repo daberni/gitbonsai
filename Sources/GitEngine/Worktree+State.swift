@@ -3,9 +3,9 @@ import Foundation
 extension Worktree {
 
     /// The full name of the checked-out branch (`refs/heads/…`), nil on a detached HEAD.
-    func currentBranchRef() async -> RefName? {
+    func currentBranchRef() async -> Ref? {
         let name = (try? await runner.run(["symbolic-ref", "-q", "HEAD"]))?.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name?.isEmpty == false ? name.map { RefName($0) } : nil
+        return name?.isEmpty == false ? name.map { Ref($0) } : nil
     }
 
     /// Paths with unresolved conflicts in the working tree; empty when there are none or git cannot tell.

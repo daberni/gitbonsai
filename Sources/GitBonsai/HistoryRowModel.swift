@@ -28,8 +28,8 @@ enum HistoryRowModel {
             previousKind: index > 0 ? viewModel.kinds[index - 1] : nil,
             wipLaneAbove: viewModel.wipStrand.flatMap { index >= 1 && index <= $0.headRow ? $0.lane : nil },
             wipLaneBelow: viewModel.wipStrand.flatMap { index < $0.headRow ? $0.lane : nil },
-            pills: pills(for: refs, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: isDetachedHead),
-            isHead: isDetachedHead || refs.contains(where: \.isHead),
+            pills: pills(for: refs, checkedOut: viewModel.currentBranch, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: isDetachedHead),
+            isHead: isDetachedHead || refs.contains { viewModel.isCheckedOut($0) },
             dimmed: kind != .stash && !viewModel.isReachableFromHead(commit.id),
             isSelected: isSelected,
             subject: subject,
@@ -51,39 +51,33 @@ enum HistoryRowModel {
 
     /// A local branch and its same-named remote branches share one label. The first glyph says where the branch stands: checked out here, checked out in another worktree, or just local.
     /// A detached HEAD has no branch to carry that mark, so the commit gets a "HEAD" label of its own in front of its other labels.
-    static func pills(for refs: [Ref], branchesElsewhere elsewhere: [RefName: Worktree], detachedHead: Bool) -> [PillModel] {
+    static func pills(for refs: [Ref], checkedOut: Ref?, branchesElsewhere elsewhere: [Ref: Worktree], detachedHead: Bool) -> [PillModel] {
         var order: [String] = []
         var local: [String: Ref] = [:]
         var remoteCount: [String: Int] = [:]
         var others: [PillModel] = []
         for ref in refs {
-            switch ref.kind {
-            case .localBranch:
-                if local[ref.name] == nil, remoteCount[ref.name] == nil { order.append(ref.name) }
-                local[ref.name] = ref
-            case .remoteBranch(let remote):
-                let base = String(ref.name.dropFirst(remote.rawValue.count + 1))
+            if ref.isLocalBranch {
+                if local[ref.shortName] == nil, remoteCount[ref.shortName] == nil { order.append(ref.shortName) }
+                local[ref.shortName] = ref
+            } else if let base = ref.branchOnRemote?.shortName {
                 // `origin/HEAD` only points at the remote's default branch and carries no information of its own.
                 if base == "HEAD" { continue }
                 if local[base] == nil, remoteCount[base] == nil { order.append(base) }
                 remoteCount[base, default: 0] += 1
-            case .tag:
-                others.append(PillModel(name: ref.name, glyphs: [.tag], isHead: false, ref: .tag(ref.name)))
-            case .stash:
-                continue
-            case .other:
-                others.append(PillModel(name: ref.name, glyphs: [], isHead: false, ref: .other(ref.name)))
+            } else if ref.isTag {
+                others.append(PillModel(name: ref.shortName, glyphs: [.tag], isHead: false, ref: .tag(ref.shortName)))
             }
         }
         let branches = order.map { name -> PillModel in
             var glyphs: [Glyph] = []
             if let ref = local[name] {
-                if ref.isHead { glyphs += [.check, .laptop] }
-                else if elsewhere[ref.fullName] != nil { glyphs.append(.bonsaiLinked) }
+                if ref == checkedOut { glyphs += [.check, .laptop] }
+                else if elsewhere[ref] != nil { glyphs.append(.bonsaiLinked) }
                 else { glyphs.append(.laptop) }
             }
             glyphs += Array(repeating: Glyph.cloud, count: remoteCount[name] ?? 0)
-            return PillModel(name: name, glyphs: glyphs, isHead: local[name]?.isHead ?? false, ref: .branch(name))
+            return PillModel(name: name, glyphs: glyphs, isHead: local[name] != nil && local[name] == checkedOut, ref: .branch(name))
         }
         // The pill list is drawn right to left, so the most important label comes first.
         let head = detachedHead ? [PillModel(name: "HEAD", glyphs: [.check, .laptop], isHead: true, ref: .detachedHead)] : []

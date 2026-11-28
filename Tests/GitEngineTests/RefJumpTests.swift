@@ -3,18 +3,16 @@ import XCTest
 @testable import GitEngine
 
 final class RefJumpTests: XCTestCase {
-    private func ref(_ name: String, _ kind: RefKind, head: Bool = false) -> Ref {
-        let prefix = switch kind {
-        case .localBranch: "refs/heads/"
-        case .remoteBranch: "refs/remotes/"
-        case .tag: "refs/tags/"
-        default: "refs/"
-        }
-        return Ref(fullName: RefName(prefix + name), name: name, kind: kind, target: ObjectName("sha-" + name), isHead: head, upstream: nil, ahead: nil, behind: nil)
+    private func listing(branches: [String], remotes: [String] = [], tags: [String] = []) -> RefListing {
+        RefListing(
+            branches: branches.map { Branch(ref: .localBranch($0), commit: ObjectName("sha-" + $0)) },
+            remoteTrackingBranches: remotes.map { RemoteTrackingBranch(ref: .remoteBranch($0), commit: ObjectName("sha-" + $0), remote: RemoteName(String($0.prefix { $0 != "/" }))) },
+            tags: tags.map { Tag(ref: .tag($0), commitID: ObjectName("sha-" + $0), isAnnotated: false, date: Date(), subject: "") }
+        )
     }
 
     private func worktree(_ path: String, branch: String?, prunable: Bool = false) -> Worktree {
-        let head: Worktree.Head = if let branch { .branch(RefName(branch), at: "sha-wt") } else { .detached("sha-wt") }
+        let head: Worktree.Head = if let branch { .branch(Ref(branch), at: "sha-wt") } else { .detached("sha-wt") }
         return Worktree(path: path, head: head, isMain: false, isPrunable: prunable, repository: Repository(commonDirectory: "/nonexistent"))
     }
 
@@ -22,7 +20,8 @@ final class RefJumpTests: XCTestCase {
 
     private var sample: [RefJump.Target] {
         RefJump.targets(
-            refs: [ref("maintenance", .localBranch), ref("feature/login", .localBranch), ref("main", .localBranch, head: true), ref("origin/main", .remoteBranch(remote: "origin")), ref("origin/HEAD", .remoteBranch(remote: "origin")), ref("v1.0", .tag), ref("login-old", .tag)],
+            refs: listing(branches: ["maintenance", "feature/login", "main"], remotes: ["origin/main", "origin/HEAD"], tags: ["v1.0", "login-old"]),
+            checkedOut: .localBranch("main"),
             worktrees: [(worktree("/work/app", branch: "refs/heads/main"), true), (worktree("/work/app-login", branch: "refs/heads/feature/login"), false), (worktree("/work/gone", branch: nil, prunable: true), false)],
             stashes: [StashEntry(selector: "stash@{0}", commitID: "sha-stash", message: "On main: half-done login form", date: Date())]
         )
@@ -64,7 +63,7 @@ final class RefJumpTests: XCTestCase {
     }
 
     func testIDsAreUniqueAcrossKinds() {
-        let targets = RefJump.targets(refs: [ref("x", .localBranch), ref("x", .tag)], worktrees: [], stashes: [])
+        let targets = RefJump.targets(refs: listing(branches: ["x"], tags: ["x"]), checkedOut: nil, worktrees: [], stashes: [])
         XCTAssertEqual(Set(targets.map(\.id)).count, 2)
     }
 

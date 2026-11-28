@@ -144,7 +144,7 @@ final class CheckoutTests: XCTestCase {
         try fixture.write("untracked.txt", "new\n")
 
         do {
-            try await fixture.worktree.checkout(.fastForward(branch: .localBranch("topic"), to: RefName(target.rawValue)), stashMessage: "carried by the test")
+            try await fixture.worktree.checkout(.fastForward(branch: .localBranch("topic"), to: Ref(target.rawValue)), stashMessage: "carried by the test")
             XCTFail("a fast-forward of diverged branches succeeded")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("Not possible to fast-forward") || error.stderr.contains("fast-forward"), error.stderr)
@@ -186,7 +186,7 @@ final class CheckoutTests: XCTestCase {
         try fixture.write("shared.txt", "edited\n")
 
         do {
-            try await fixture.worktree.checkout(.fastForward(branch: .localBranch("topic"), to: RefName(target.rawValue)), stashMessage: "carried by the test")
+            try await fixture.worktree.checkout(.fastForward(branch: .localBranch("topic"), to: Ref(target.rawValue)), stashMessage: "carried by the test")
             XCTFail("a fast-forward of diverged branches succeeded")
         } catch is GitError {}
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.url.appendingPathComponent(".git/switched").path), "no branch switch ran")
@@ -205,7 +205,7 @@ final class CheckoutTests: XCTestCase {
         try fixture.git("switch", "-q", "-c", "work")
         try fixture.write("untracked.txt", "new\n")
 
-        try await fixture.worktree.checkout(.fastForward(branch: .localBranch("topic"), to: RefName(ahead.rawValue)), stashMessage: "carried by the test")
+        try await fixture.worktree.checkout(.fastForward(branch: .localBranch("topic"), to: Ref(ahead.rawValue)), stashMessage: "carried by the test")
 
         XCTAssertEqual(try currentBranch(fixture), "topic")
         XCTAssertEqual(try fixture.objectName("HEAD"), ahead)
@@ -221,7 +221,7 @@ final class CheckoutTests: XCTestCase {
         let ahead = try fixture.commit("ahead", file: "ahead.txt")
         try fixture.git("switch", "-q", "main")
 
-        try await fixture.worktree.checkout(.fastForward(branch: .localBranch("main"), to: RefName(ahead.rawValue)), stashMessage: "carried by the test")
+        try await fixture.worktree.checkout(.fastForward(branch: .localBranch("main"), to: Ref(ahead.rawValue)), stashMessage: "carried by the test")
 
         XCTAssertEqual(try currentBranch(fixture), "main")
         XCTAssertEqual(try fixture.objectName("HEAD"), ahead)

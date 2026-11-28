@@ -36,7 +36,7 @@ public enum RebaseTodoLine: Sendable, Equatable {
     /// pick, reword, edit, squash, fixup or drop of a commit; the subject after the SHA is a comment git ignores.
     case commit(RebaseAction, sha: String, subject: String)
     case exec(String)
-    case updateRef(RefName)
+    case updateRef(Ref)
     /// break, label, reset, merge and anything git adds later, kept as written.
     case other(command: String, argument: String)
 
@@ -58,7 +58,7 @@ public enum RebaseTodoLine: Sendable, Equatable {
         let rest = trimmed.dropFirst(command.count).drop { $0 == " " || $0 == "\t" }
         switch command {
         case "update-ref", "u":
-            return .updateRef(RefName(String(rest.prefix { $0 != " " })))
+            return .updateRef(Ref(String(rest.prefix { $0 != " " })))
         case "exec", "x":
             return .exec(String(rest))
         default:
@@ -149,7 +149,7 @@ public struct RebaseResultCommit: Sendable, Equatable {
     public let folded: [RebaseStep]
     public let message: String
     /// Branches that end up here with `--update-refs`.
-    public let branches: [RefName]
+    public let branches: [Ref]
 
     public var subject: String { message.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? "" }
     public var isMessageChanged: Bool { message != head.message }
@@ -173,12 +173,12 @@ public struct RebasePlan: Sendable, Equatable {
     /// Messages chosen for the resulting commits, keyed by the SHA of the commit that keeps its place. Without an entry a reword keeps the original message and a squash joins the messages.
     public var messages: [ObjectName: String]
     /// Branches other than the current one that point into the range, by commit; they move along when `updateRefs` is on.
-    public var branches: [ObjectName: [RefName]]
+    public var branches: [ObjectName: [Ref]]
     public var updateRefs: Bool
     /// Stashes uncommitted changes before the rebase and brings them back afterwards (`--autostash`).
     public var autostash: Bool
 
-    public init(base: ObjectName, onto: ObjectName? = nil, steps: [RebaseStep], messages: [ObjectName: String] = [:], branches: [ObjectName: [RefName]] = [:], updateRefs: Bool = false, autostash: Bool = false) {
+    public init(base: ObjectName, onto: ObjectName? = nil, steps: [RebaseStep], messages: [ObjectName: String] = [:], branches: [ObjectName: [Ref]] = [:], updateRefs: Bool = false, autostash: Bool = false) {
         self.base = base
         self.onto = onto
         self.steps = steps
@@ -189,12 +189,12 @@ public struct RebasePlan: Sendable, Equatable {
     }
 
     /// Picks every commit in its current order.
-    public init(base: ObjectName, commits: [RebaseCommit], branches: [ObjectName: [RefName]] = [:]) {
+    public init(base: ObjectName, commits: [RebaseCommit], branches: [ObjectName: [Ref]] = [:]) {
         self.init(base: base, steps: commits.map { RebaseStep(.pick, $0) }, branches: branches, updateRefs: !branches.isEmpty)
     }
 
     /// Picks every commit of the range; commits whose changes are already on the target start as drops.
-    public init(range: RebaseRange, branches: [ObjectName: [RefName]] = [:]) {
+    public init(range: RebaseRange, branches: [ObjectName: [Ref]] = [:]) {
         let steps = range.commits.map { RebaseStep(range.alreadyOnTarget.contains($0.id) ? .drop : .pick, $0) }
         self.init(base: range.base, onto: range.isInPlace ? nil : range.target, steps: steps, branches: branches, updateRefs: !branches.isEmpty)
     }
@@ -287,7 +287,7 @@ public struct RebasePlan: Sendable, Equatable {
     /// The todo list git runs. With `updateRefs` each stacked branch follows its commit: its `update-ref` line comes after the squashes and fixups that melt into that commit.
     public var todoLines: [RebaseTodoLine] {
         var lines: [RebaseTodoLine] = []
-        var pendingRefs: [RefName] = []
+        var pendingRefs: [Ref] = []
         for (index, step) in steps.enumerated() {
             if let commit = step.commit {
                 lines.append(.commit(step.action, sha: commit.id.rawValue, subject: Self.oneLine(commit.subject)))

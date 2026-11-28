@@ -6,34 +6,29 @@ import XCTest
 /// The sidebar's tree from refs and worktrees, which sections start collapsed, and how the outline keeps and restores what the user opened.
 @MainActor
 final class SidebarTests: XCTestCase {
-    private func ref(_ fullName: String, head: Bool = false, ahead: Int? = nil) -> Ref {
-        let kind: GitEngine.RefKind
-        let name: String
-        if fullName.hasPrefix("refs/heads/") {
-            name = String(fullName.dropFirst("refs/heads/".count))
-            kind = .localBranch
-        } else if fullName.hasPrefix("refs/remotes/") {
-            name = String(fullName.dropFirst("refs/remotes/".count))
-            kind = .remoteBranch(remote: RemoteName(String(name.prefix { $0 != "/" })))
-        } else {
-            name = String(fullName.dropFirst("refs/tags/".count))
-            kind = .tag
-        }
-        return Ref(fullName: RefName(fullName), name: name, kind: kind, target: "c0ffee", isHead: head, upstream: nil, ahead: ahead, behind: nil)
+    private func ref(_ fullName: String) -> Ref { Ref(fullName) }
+
+    /// The refs as one listing, all at the same commit.
+    private func listing(_ refs: [Ref]) -> RefListing {
+        RefListing(
+            branches: refs.filter(\.isLocalBranch).map { Branch(ref: $0, commit: "c0ffee") },
+            remoteTrackingBranches: refs.compactMap { ref in ref.remote.map { RemoteTrackingBranch(ref: ref, commit: "c0ffee", remote: $0) } },
+            tags: refs.filter(\.isTag).map { Tag(ref: $0, commitID: "c0ffee", isAnnotated: false, date: Date(), subject: "") }
+        )
     }
 
     private func ids(_ nodes: [SidebarNode]) -> [String] { nodes.map(\.id) }
 
     func testTreeGroupsBranchesIntoFoldersAndOrdersRemotesWithOriginFirst() {
         let refs = [
-            ref("refs/heads/main", head: true),
+            ref("refs/heads/main"),
             ref("refs/heads/feature/b"), ref("refs/heads/feature/a"), ref("refs/heads/fix"),
             ref("refs/tags/v1"), ref("refs/tags/v2"),
             ref("refs/remotes/upstream/main"),
             ref("refs/remotes/origin/HEAD"), ref("refs/remotes/origin/main"),
         ]
         var outline = SidebarOutline()
-        let roots = outline.nodes(from: SidebarContent(refs: refs, remotes: ["origin", "upstream", "empty"]))
+        let roots = outline.nodes(from: SidebarContent(refs: listing(refs), checkedOut: "refs/heads/main", remotes: ["origin", "upstream", "empty"]))
 
         XCTAssertEqual(ids(roots), ["section:worktrees", "panel:tags", "section:local", "section:remote:origin", "section:remote:empty", "section:remote:upstream", SidebarItem.addRemoteTarget], "a configured remote without branches still gets its header")
         guard case .row(let tags) = roots[1].item else { return XCTFail("tags row") }
@@ -51,16 +46,16 @@ final class SidebarTests: XCTestCase {
     func testOnlyTheFirstSmallRemoteStartsOpenAndALaterChoiceIsKept() {
         let many = (0...SidebarOutline.expandedRemoteLimit).map { ref("refs/remotes/big/b\($0)") }
         var outline = SidebarOutline()
-        _ = outline.nodes(from: SidebarContent(refs: [ref("refs/remotes/origin/main")] + many, remotes: ["origin", "big"]))
+        _ = outline.nodes(from: SidebarContent(refs: listing([ref("refs/remotes/origin/main")] + many), remotes: ["origin", "big"]))
         XCTAssertFalse(outline.isCollapsed("remote:origin"))
         XCTAssertTrue(outline.isCollapsed("remote:big"), "later remotes start collapsed")
 
         var small = SidebarOutline()
-        _ = small.nodes(from: SidebarContent(refs: many.map { ref($0.fullName.rawValue.replacingOccurrences(of: "/big/", with: "/origin/")) }, remotes: ["origin"]))
+        _ = small.nodes(from: SidebarContent(refs: listing(many.map { ref($0.rawValue.replacingOccurrences(of: "/big/", with: "/origin/")) }), remotes: ["origin"]))
         XCTAssertTrue(small.isCollapsed("remote:origin"), "even origin starts collapsed with more branches than the limit")
 
         outline.setCollapsed("remote:big", false)
-        _ = outline.nodes(from: SidebarContent(refs: many, remotes: ["big"]))
+        _ = outline.nodes(from: SidebarContent(refs: listing(many), remotes: ["big"]))
         XCTAssertFalse(outline.isCollapsed("remote:big"), "a section seen before keeps the user's choice")
     }
 
@@ -70,7 +65,7 @@ final class SidebarTests: XCTestCase {
         let local = outline.expand(toShow: RefJump.Target(kind: .localBranch(isHead: false), name: "feature/a", commit: nil, detail: nil))
         let remote = outline.expand(toShow: RefJump.Target(kind: .remoteBranch(remote: "origin"), name: "origin/fix/b", commit: nil, detail: nil))
         XCTAssertTrue(outline.state.collapsed.isEmpty)
-        let all = outline.nodes(from: SidebarContent(refs: refs, remotes: ["origin"])).flatMap { [$0] + $0.children + $0.children.flatMap(\.children) }
+        let all = outline.nodes(from: SidebarContent(refs: listing(refs), remotes: ["origin"])).flatMap { [$0] + $0.children + $0.children.flatMap(\.children) }
         XCTAssertNotNil(all.first { $0.id == local }, "the id it returns is the node's")
         XCTAssertNotNil(all.first { $0.id == remote })
     }

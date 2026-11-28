@@ -4,11 +4,11 @@ import Foundation
 public struct RebaseBase: Sendable, Equatable {
     public enum Reason: Sendable, Equatable {
         /// The commit is, or per its reflog was, the tip of this other local branch: the branch is stacked on it.
-        case branch(RefName)
+        case branch(Ref)
         /// The branch's commits up to here add up to this commit of the target, which squash-merged them.
         case squashed(into: ObjectName)
         /// The target ref named here pointed at the commit before it was rewritten (`git merge-base --fork-point`).
-        case forkPoint(RefName)
+        case forkPoint(Ref)
     }
 
     public let commit: ObjectName
@@ -39,7 +39,7 @@ extension Worktree {
 
     /// Finds where the own work of `branch` starts relative to `target`, trying in order: the nearest commit that is or was the tip of another local branch,
     /// the longest run of the branch's oldest commits that a target commit squash-merged, and the fork point of `targetRef` (a branch name with a reflog).
-    public func detectRebaseBase(of branchRef: RefName, onto target: ObjectName, targetRef: RefName?) async -> RebaseBaseDetection {
+    public func detectRebaseBase(of branchRef: Ref, onto target: ObjectName, targetRef: Ref?) async -> RebaseBaseDetection {
         let branch = branchRef.shortName
         let own = (try? await revList(["^\(target)", branch])) ?? []
         let plain = RebaseBaseDetection.plain(moving: own.count)
@@ -136,7 +136,7 @@ extension Worktree {
     }
 
     /// Rule 3. Only a fork point other than the merge base says more than a plain rebase.
-    private func forkPointBase(of branch: String, onto target: ObjectName, targetRef: RefName, ownCommits: Set<String>) async -> RebaseBase? {
+    private func forkPointBase(of branch: String, onto target: ObjectName, targetRef: Ref, ownCommits: Set<String>) async -> RebaseBase? {
         guard let result = try? await runner.run(["merge-base", "--fork-point", targetRef.shortName, branch], accepting: [0, 1]) else { return nil }
         let forkPoint = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ownCommits.contains(forkPoint), let moving = try? await commitCount(from: Revision(forkPoint), to: Revision(branch)), moving > 0 else { return nil }

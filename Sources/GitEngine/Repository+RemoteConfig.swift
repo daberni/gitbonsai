@@ -58,12 +58,12 @@ extension Repository {
         _ = try? await fetch(.remote(removed.name, prune: false))
     }
 
-    private func trackingRefs(of remote: RemoteName) async -> [RemovedRemote.Ref] {
+    private func trackingRefs(of remote: RemoteName) async -> [RemovedRemote.TrackingBranch] {
         guard let result = try? await runner.run(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)", "refs/remotes/\(remote)/"]) else { return [] }
         return result.stdoutString.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
             guard parts.count == 3 else { return nil }
-            return RemovedRemote.Ref(name: RefName(parts[0]), id: ObjectName(parts[1]), symref: parts[2].isEmpty ? nil : RefName(parts[2]))
+            return RemovedRemote.TrackingBranch(name: Ref(parts[0]), id: ObjectName(parts[1]), symref: parts[2].isEmpty ? nil : Ref(parts[2]))
         }
     }
 
@@ -98,14 +98,14 @@ public struct RemovedRemote: Sendable, Equatable {
     }
 
     /// A remote-tracking branch; `symref` is the target of a symbolic one such as `refs/remotes/origin/HEAD`.
-    public struct Ref: Sendable, Equatable {
-        public let name: RefName
+    public struct TrackingBranch: Sendable, Equatable {
+        public let name: Ref
         public let id: ObjectName
-        public let symref: RefName?
+        public let symref: Ref?
     }
 
     public let name: RemoteName
     public let entries: [Entry]
     public let upstreams: [Entry]
-    public let refs: [Ref]
+    public let refs: [TrackingBranch]
 }

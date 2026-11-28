@@ -131,10 +131,10 @@ public final class Repository: Sendable {
         return RepositoryLocation(root: String(lines[0]), commonDirectory: String(lines[1]))
     }
 
-    /// Branches, remote branches, tags of commits and the stash. Tools keep snapshots under their own namespaces (`refs/codex/…`, `refs/jj/…`); those are no labels.
-    public func refs() async throws -> [Ref] {
-        let result = try await runner.run(["for-each-ref", RefsParser.formatArgument, "refs/heads", "refs/remotes", "refs/tags", "refs/stash"])
-        return try RefsParser.parse(result.stdout)
+    /// Branches, remote-tracking branches and tags of commits, in one read. Tools keep snapshots under their own namespaces (`refs/codex/…`, `refs/jj/…`); those are no labels.
+    public func refListing() async throws -> RefListing {
+        let result = try await runner.run(["for-each-ref", RefsParser.formatArgument, "refs/heads", "refs/remotes", "refs/tags"])
+        return RefsParser.parse(result.stdout)
     }
 
     public func worktrees() async throws -> [Worktree] {

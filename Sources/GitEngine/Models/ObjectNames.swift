@@ -23,7 +23,7 @@ public struct ObjectName: RawRepresentable, Hashable, Comparable, Sendable, Coda
 }
 
 /// A ref by its full name (`refs/heads/main`, `refs/remotes/origin/main`, `refs/tags/v1`, `refs/stash`), in gitglossary(7) words a refname.
-public struct RefName: RawRepresentable, Hashable, Comparable, Sendable, Codable, CustomStringConvertible {
+public struct Ref: RawRepresentable, Hashable, Comparable, Sendable, Codable, CustomStringConvertible {
     public let rawValue: String
 
     public init(rawValue: String) {
@@ -34,15 +34,24 @@ public struct RefName: RawRepresentable, Hashable, Comparable, Sendable, Codable
         self.rawValue = rawValue
     }
 
-    public static func localBranch(_ name: String) -> RefName { RefName("refs/heads/\(name)") }
+    public static func localBranch(_ name: String) -> Ref { Ref("refs/heads/\(name)") }
     /// `origin/main` as git's short name of a remote-tracking branch.
-    public static func remoteBranch(_ name: String) -> RefName { RefName("refs/remotes/\(name)") }
-    public static func remoteBranch(_ branch: String, on remote: RemoteName) -> RefName { RefName("refs/remotes/\(remote)/\(branch)") }
-    public static func tag(_ name: String) -> RefName { RefName("refs/tags/\(name)") }
+    public static func remoteBranch(_ name: String) -> Ref { Ref("refs/remotes/\(name)") }
+    public static func remoteBranch(_ branch: String, on remote: RemoteName) -> Ref { Ref("refs/remotes/\(remote)/\(branch)") }
+    public static func tag(_ name: String) -> Ref { Ref("refs/tags/\(name)") }
 
     public var isLocalBranch: Bool { rawValue.hasPrefix("refs/heads/") }
     public var isRemoteBranch: Bool { rawValue.hasPrefix("refs/remotes/") }
     public var isTag: Bool { rawValue.hasPrefix("refs/tags/") }
+
+    /// The remote of a remote-tracking branch (`origin` for `refs/remotes/origin/main`), nil for any other ref.
+    public var remote: RemoteName? { strip("refs/remotes/").map { RemoteName(String($0.prefix { $0 != "/" })) } }
+
+    /// For a remote-tracking branch, the branch as its remote names it (`refs/heads/main` for `refs/remotes/origin/main`); nil for any other ref.
+    public var branchOnRemote: Ref? {
+        guard let remote, let name = strip("refs/remotes/") else { return nil }
+        return .localBranch(String(name.dropFirst(remote.rawValue.count + 1)))
+    }
 
     /// The branch name of a local branch (`main` for `refs/heads/main`), nil for any other ref.
     public var branchName: String? { strip("refs/heads/") }
@@ -59,7 +68,7 @@ public struct RefName: RawRepresentable, Hashable, Comparable, Sendable, Codable
 
     public var description: String { rawValue }
 
-    public static func < (lhs: RefName, rhs: RefName) -> Bool { lhs.rawValue < rhs.rawValue }
+    public static func < (lhs: Ref, rhs: Ref) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
 extension ObjectName {
@@ -67,7 +76,7 @@ extension ObjectName {
     public var revision: Revision { Revision(rawValue: rawValue) }
 }
 
-extension RefName {
+extension Ref {
     /// The ref as a revision, for an operation that also accepts objects and expressions.
     public var revision: Revision { Revision(rawValue: rawValue) }
 }

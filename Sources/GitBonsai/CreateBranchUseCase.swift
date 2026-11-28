@@ -33,7 +33,7 @@ final class CreateBranchUseCase {
         Task {
             defer { isOpen = false }
             let tips = (try? await repository.refTips()) ?? []
-            let headBranch = viewModel.refs.first { $0.kind == .localBranch && $0.isHead }?.fullName
+            let headBranch = viewModel.currentBranch
             let headCommit = await viewModel.worktree.commitSummary(.head)
             var current: [RefCatalog.Item] = headCommit.map { [.head(branch: headBranch, commit: $0)] } ?? []
             var picked: RefCatalog.Item?
@@ -43,7 +43,7 @@ final class CreateBranchUseCase {
             }
             let catalog = RefCatalog(tips: tips, current: current)
             if case .ref(let name) = start { picked = catalog.item(titled: name) }
-            let existing = Set(tips.filter { $0.kind == .localBranch }.map(\.name))
+            let existing = Set(tips.filter { $0.ref.isLocalBranch }.map(\.name))
             let checkedOut = Set(viewModel.worktrees.compactMap(\.worktree.branchName))
             let free = existing.subtracting(checkedOut)
             // A new worktree starts on the first branch it can check out as it is, otherwise on HEAD with a new branch.

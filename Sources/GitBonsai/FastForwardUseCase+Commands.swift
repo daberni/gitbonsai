@@ -10,16 +10,14 @@ extension FastForwardUseCase: CommandProvider {
     private func targetChoices() -> [Command] {
         guard let current = viewModel.currentBranch, let head = viewModel.headSHA else { return [] }
         let descendants = descendants(of: head)
-        return viewModel.refs.compactMap { ref -> Command? in
+        return viewModel.refs.commits.compactMap { ref, target -> Command? in
             let glyph: Glyph
-            switch ref.kind {
-            case .localBranch where ref.fullName != current: glyph = .laptop
-            case .remoteBranch where !ref.name.hasSuffix("/HEAD"): glyph = .cloud
-            default: return nil
-            }
+            if ref.isLocalBranch, ref != current { glyph = .laptop }
+            else if ref.isRemoteBranch, !ref.shortName.hasSuffix("/HEAD") { glyph = .cloud }
+            else { return nil }
             // One walk for all targets: a target that descends from HEAD reaches it.
-            let blocker = CommandRules.fastForward(branchHead: head, target: ref.target, reachableFromTarget: descendants.contains(ref.target) ? [head] : [])
-            return Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(glyph), blocker: blocker) { [weak self] in self?.fastForward(to: .ref(ref)) }
+            let blocker = CommandRules.fastForward(branchHead: head, target: target, reachableFromTarget: descendants.contains(target) ? [head] : [])
+            return Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(glyph), blocker: blocker) { [weak self] in self?.fastForward(to: .ref(ref, at: target)) }
         }
     }
 

@@ -2,11 +2,11 @@ import Foundation
 
 /// What a checkout switches to.
 public enum CheckoutTarget: Sendable, Hashable {
-    case localBranch(RefName)
+    case localBranch(Ref)
     /// The branch as `remote` names it (`refs/heads/…`); the local branch of the same name is checked out, created to track it when missing.
-    case remoteBranch(remote: RemoteName, branch: RefName)
+    case remoteBranch(remote: RemoteName, branch: Ref)
     /// Switch to local `branch` and fast-forward it to `to`, a remote-tracking branch; fails rather than merging when it cannot fast-forward.
-    case fastForward(branch: RefName, to: RefName)
+    case fastForward(branch: Ref, to: Ref)
     /// Detached HEAD at a commit.
     case commit(ObjectName)
 
@@ -59,7 +59,7 @@ extension Worktree {
             _ = try await runner.runWrite(["switch", branch.shortName])
         case .remoteBranch(let remote, let branch):
             let name = branch.shortName
-            let localExists = await revisionExists(RefName.localBranch(name).rawValue)
+            let localExists = await revisionExists(Ref.localBranch(name).rawValue)
             _ = try await runner.runWrite(localExists ? ["switch", name] : ["switch", "-c", name, "--track", "\(remote)/\(name)"])
         case .fastForward(let branch, let upstream):
             // The branch moves first, as a ref only, and the working tree switches once: a refused fast-forward leaves everything where it was, with no switch back that could fail.

@@ -4,7 +4,7 @@ import GitEngine
 @MainActor
 final class UpstreamStatus {
     private let viewModel: GraphViewModel
-    private(set) var branch: RefName?
+    private(set) var branch: Ref?
     private(set) var upstream: Upstream?
     private(set) var defaultMode: PullMode = .fastForwardOnly
     private(set) var remotes: [RemoteName] = []
@@ -57,7 +57,7 @@ final class UpstreamStatus {
     }
 
     /// The remote of a local branch's upstream, the longest matching name so remotes with slashes resolve; nil when no known remote matches.
-    func remote(ofUpstream upstream: RefName) -> RemoteName? {
+    func remote(ofUpstream upstream: Ref) -> RemoteName? {
         guard upstream.isRemoteBranch else { return nil }
         return remotes.filter { upstream.shortName.hasPrefix($0.rawValue + "/") }.max { $0.rawValue.count < $1.rawValue.count }
     }

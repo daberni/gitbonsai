@@ -19,7 +19,7 @@ public enum WorktreeParser {
             guard let currentPath = path else { return }
             // An unborn branch lists the null object as its HEAD.
             let commit = head.flatMap { $0.allSatisfy { $0 == "0" } ? nil : ObjectName($0) }
-            let state: Worktree.Head? = if let branch { .branch(RefName(branch), at: commit) } else if detached, let commit { .detached(commit) } else { nil }
+            let state: Worktree.Head? = if let branch { .branch(Ref(branch), at: commit) } else if detached, let commit { .detached(commit) } else { nil }
             worktrees.append(Worktree(path: currentPath, head: state, isMain: worktrees.isEmpty, isBare: bare, isLocked: locked, lockReason: lockReason, isPrunable: prunable, repository: repository))
             path = nil
             head = nil

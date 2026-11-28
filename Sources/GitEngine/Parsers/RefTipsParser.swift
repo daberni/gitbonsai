@@ -16,14 +16,10 @@ public enum RefTipsParser {
             let isPeeled = !fields[4].isEmpty
             let sha = isPeeled ? fields[4] : fields[1]
             guard let seconds = TimeInterval(isPeeled ? fields[5] : fields[2]) else { continue }
-            let (kind, name) = RefsParser.classify(fields[0])
-            switch kind {
-            case .localBranch, .tag: break
-            case .remoteBranch: if name.hasSuffix("/HEAD") { continue }
-            case .stash, .other: continue
-            }
+            let ref = Ref(fields[0])
+            guard ref.isLocalBranch || ref.isTag || (ref.isRemoteBranch && !ref.shortName.hasSuffix("/HEAD")) else { continue }
             let commit = CommitSummary(sha: ObjectName(sha), date: Date(timeIntervalSince1970: seconds), subject: isPeeled ? fields[6] : fields[3])
-            tips.append(RefTip(fullName: RefName(fields[0]), name: name, kind: kind, commit: commit))
+            tips.append(RefTip(ref: ref, commit: commit))
         }
         return tips
     }

@@ -6,7 +6,7 @@ import GitEngine
 @MainActor
 final class FastForwardUseCase {
     enum Target {
-        case ref(Ref)
+        case ref(Ref, at: ObjectName)
         case commit(ObjectName)
     }
 
@@ -32,10 +32,10 @@ final class FastForwardUseCase {
 
     /// "Fast-Forward old to main" for another local branch that HEAD's history contains: the one move of a branch that is not checked out here, always to HEAD.
     func toHeadEntry(for ref: Ref) -> MenuEntry? {
-        guard ref.kind == .localBranch, !ref.isHead, let current = viewModel.currentBranch, let head = viewModel.headSHA else { return nil }
-        guard CommandRules.fastForwardToHead(branch: ref.fullName, currentBranch: current, branchHead: ref.target, head: head, reachableFromHead: reachable(from: head)) == nil else { return nil }
-        let title = LocalizedStringResource("branch.menu.fastForwardToHead", defaultValue: "Fast-Forward \(ref.fullName.pill) to \(current.pill)", bundle: .module)
-        return MenuEntry(title) { [weak self] in self?.fastForwardToHead(ref.fullName, current: current) }
+        guard ref.isLocalBranch, !viewModel.isCheckedOut(ref), let current = viewModel.currentBranch, let head = viewModel.headSHA, let branchHead = viewModel.commit(of: ref) else { return nil }
+        guard CommandRules.fastForwardToHead(branch: ref, currentBranch: current, branchHead: branchHead, head: head, reachableFromHead: reachable(from: head)) == nil else { return nil }
+        let title = LocalizedStringResource("branch.menu.fastForwardToHead", defaultValue: "Fast-Forward \(ref.pill) to \(current.pill)", bundle: .module)
+        return MenuEntry(title) { [weak self] in self?.fastForwardToHead(ref, current: current) }
     }
 
     /// Whether the checked-out branch is a strict ancestor of `sha`; merging or rebasing onto it would only fast-forward then.
@@ -102,7 +102,7 @@ final class FastForwardUseCase {
     static let autostash = "autostash"
 
     /// A branch checked out nowhere can be put back from the status line; one checked out in another worktree is not, because Undo would move its ref without its files.
-    func fastForwardToHead(_ branch: RefName, current: RefName) {
+    func fastForwardToHead(_ branch: Ref, current: Ref) {
         let worktree = viewModel.worktree
         let inWorktree = viewModel.branchesInOtherWorktrees[branch] != nil
         let current = RefString(marked: current.pill.marked)
@@ -127,7 +127,7 @@ final class FastForwardUseCase {
         }
     }
 
-    private static func failure(_ branch: RefName) -> LocalizedStringResource {
+    private static func failure(_ branch: Ref) -> LocalizedStringResource {
         LocalizedStringResource("failure.fastForward.failed", defaultValue: "\(branch.pill) not fast-forwarded", bundle: .module)
     }
 
@@ -135,21 +135,21 @@ final class FastForwardUseCase {
 
     static func sha(of target: Target) -> ObjectName {
         switch target {
-        case .ref(let ref): ref.target
+        case .ref(_, let commit): commit
         case .commit(let id): id
         }
     }
 
     static func name(of target: Target) -> RefString {
         switch target {
-        case .ref(let ref): RefString(marked: RefMenus.pillName(of: ref))
+        case .ref(let ref, _): RefString(marked: RefMenus.pillName(of: ref))
         case .commit(let id): RefString(marked: id.pill.marked)
         }
     }
 
     private static func revision(of target: Target) -> Revision {
         switch target {
-        case .ref(let ref): ref.fullName.revision
+        case .ref(let ref, _): ref.revision
         case .commit(let id): id.revision
         }
     }

@@ -3,7 +3,7 @@ import GitEngine
 
 extension ActionRunner {
     /// Deletes a local branch without asking, undoable from the status line; when git refuses it as unmerged, asks before deleting it anyway.
-    func deleteBranch(_ name: RefName) async {
+    func deleteBranch(_ name: Ref) async {
         let question = ForceQuestion(title: LocalizedStringResource("branch.deleteUnmerged.title", defaultValue: "Delete Branch?", bundle: .module), names: RefString(marked: name.pill.marked), info: LocalizedStringResource("branch.deleteUnmerged.info", defaultValue: "The branch has unmerged changes.", bundle: .module), button: LocalizedStringResource("branch.deleteUnmerged.confirm", defaultValue: "Delete anyway", bundle: .module))
         await performOrForce(failure: LocalizedStringResource("failure.branch.notDeleted", defaultValue: "Branch not deleted", bundle: .module), note: "git branch -d", forcedNote: "git branch -D", undo: .branch(name), refusedBecause: .unmergedBranch, question: question) { try await $0.repository.deleteBranch(name, force: $1) }
     }

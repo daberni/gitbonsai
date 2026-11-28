@@ -6,10 +6,10 @@ import GitEngine
 struct TagRows {
     let rows: [PanelRow]
     let scopes: [PanelScope]
-    private let statesByName: [RefName: [(remote: RemoteName, state: TagSyncState)]]
+    private let statesByName: [Ref: [(remote: RemoteName, state: TagSyncState)]]
 
-    init(tags: [Tag], remotes: [RemoteName], states: [(remote: RemoteName, states: [RefName: TagSyncState])] = []) {
-        var byName: [RefName: [(remote: RemoteName, state: TagSyncState)]] = [:]
+    init(tags: [Tag], remotes: [RemoteName], states: [(remote: RemoteName, states: [Ref: TagSyncState])] = []) {
+        var byName: [Ref: [(remote: RemoteName, state: TagSyncState)]] = [:]
         for (remote, remoteStates) in states {
             for (name, state) in remoteStates { byName[name, default: []].append((remote, state)) }
         }
@@ -38,12 +38,12 @@ struct TagRows {
     }
 
     /// The remotes that have the tag while this repository does not, which "Fetch Tag" offers.
-    func remotesOnlyHaving(_ name: RefName) -> [RemoteName] {
+    func remotesOnlyHaving(_ name: Ref) -> [RemoteName] {
         (statesByName[name] ?? []).compactMap { if case .remoteOnly = $0.state { $0.remote } else { nil } }
     }
 
     /// "Push Tag" goes straight to the remotes that lack the tag; when none is known to lack it, every remote is offered.
-    func remotesPreferredForPush(_ name: RefName, all remotes: [RemoteName]) -> [RemoteName] {
+    func remotesPreferredForPush(_ name: Ref, all remotes: [RemoteName]) -> [RemoteName] {
         let lacking = (statesByName[name] ?? []).filter { $0.state == .localOnly }.map(\.remote)
         return lacking.isEmpty ? remotes : lacking
     }
@@ -54,7 +54,7 @@ struct TagRows {
     }
 
     /// What a local tag's menu offers for each remote: a push where the remote lacks the tag or has another one, a delete where it has one. A remote that has not answered yet gets both.
-    func remoteOffers(_ name: RefName, remotes: [RemoteName]) -> [(remote: RemoteName, push: PushOffer?, canDelete: Bool)] {
+    func remoteOffers(_ name: Ref, remotes: [RemoteName]) -> [(remote: RemoteName, push: PushOffer?, canDelete: Bool)] {
         let states = statesByName[name] ?? []
         return remotes.map { remote in
             switch states.first(where: { $0.remote == remote })?.state {
@@ -78,7 +78,7 @@ struct TagRows {
         return row
     }
 
-    private static func remoteOnlyRow(_ name: RefName, states: [(remote: RemoteName, state: TagSyncState)], labelled: Bool) -> PanelRow {
+    private static func remoteOnlyRow(_ name: Ref, states: [(remote: RemoteName, state: TagSyncState)], labelled: Bool) -> PanelRow {
         let having = states.compactMap { entry -> (remote: RemoteName, target: TagTarget)? in if case .remoteOnly(let target) = entry.state { (entry.remote, target) } else { nil } }
         let target = having.first?.target
         let isAnnotated = target.map { $0.objectID != $0.commitID } ?? false

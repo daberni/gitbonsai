@@ -164,7 +164,7 @@ final class RepositoryViewController: NSObject {
         if let upstream = upstreamStatus.upstream, remotes.isEmpty || remotes.contains(upstream.remote) { return .remote(upstream.remote) }
         if remotes.count > 1 { return .allRemotes }
         if let only = remotes.first { return .remote(only) }
-        let hasRemoteBranch = viewModel.refs.contains { if case .remoteBranch = $0.kind { true } else { false } }
+        let hasRemoteBranch = !viewModel.refs.remoteTrackingBranches.isEmpty
         return hasRemoteBranch ? .allRemotes : .none
     }
 

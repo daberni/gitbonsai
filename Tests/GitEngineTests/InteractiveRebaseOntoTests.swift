@@ -25,7 +25,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
 
     /// Detects, plans with s1 reworded and runs; returns the range for its checks.
     @discardableResult
-    private func rebaseInteractively(_ fixture: FixtureRepo, branch: String = "stacked", onto target: ObjectName, targetRef: RefName?) async throws -> RebaseRange {
+    private func rebaseInteractively(_ fixture: FixtureRepo, branch: String = "stacked", onto target: ObjectName, targetRef: Ref?) async throws -> RebaseRange {
         let repo = fixture.worktree
         let detection = await repo.detectRebaseBase(of: .localBranch(branch), onto: target, targetRef: targetRef)
         let range = try await repo.rebaseRange(onto: target, detection: detection)

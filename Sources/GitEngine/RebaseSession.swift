@@ -117,11 +117,11 @@ struct RebaseSession {
 /// Where a finished interactive rebase started, so that it can be undone: the branch and the stacked branches it moved, each with its place before and after.
 public struct RebaseUndo: Sendable, Equatable, Codable {
     public struct Move: Sendable, Equatable, Codable {
-        public let ref: RefName
+        public let ref: Ref
         public let before: ObjectName
         public var after: ObjectName?
 
-        public init(ref: RefName, before: ObjectName, after: ObjectName?) {
+        public init(ref: Ref, before: ObjectName, after: ObjectName?) {
             self.ref = ref
             self.before = before
             self.after = after
@@ -129,14 +129,14 @@ public struct RebaseUndo: Sendable, Equatable, Codable {
     }
 
     /// The current branch as a full ref name, or nil for a detached HEAD.
-    public let branch: RefName?
+    public let branch: Ref?
     public let before: ObjectName
     /// HEAD once the rebase has finished; nil while it still runs.
     public var after: ObjectName?
     /// Other branches `--update-refs` was asked to move.
     public var stacked: [Move]
 
-    public init(branch: RefName?, before: ObjectName, after: ObjectName?, stacked: [Move]) {
+    public init(branch: Ref?, before: ObjectName, after: ObjectName?, stacked: [Move]) {
         self.branch = branch
         self.before = before
         self.after = after

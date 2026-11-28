@@ -64,7 +64,7 @@ final class CommitActions {
 
     /// The same entries for the sidebar's branch menus, starting at the ref itself: `git branch <new> <ref>`, `git tag <name> <ref>`.
     func createEntries(at ref: Ref) -> [MenuEntry] {
-        createEntries(newBranch: { [weak self] in self?.onNewBranch?(.ref(ref.name)) }, tag: { [weak self] annotated in self?.createTag(at: Revision(ref.name), named: RefMenus.pillName(of: ref), subject: nil, annotated: annotated) })
+        createEntries(newBranch: { [weak self] in self?.onNewBranch?(.ref(ref.shortName)) }, tag: { [weak self] annotated in self?.createTag(at: Revision(ref.shortName), named: RefMenus.pillName(of: ref), subject: nil, annotated: annotated) })
     }
 
     private func createEntries(newBranch: @escaping @MainActor () -> Void, tag: @escaping @MainActor (_ annotated: Bool) -> Void) -> [MenuEntry] {
@@ -105,7 +105,7 @@ final class CommitActions {
         Task {
             guard let values = await prompter.ask(form), let folder = values.value("path") else { return }
             let path = (folder as NSString).expandingTildeInPath
-            let branch = values.value("branch").map(RefName.localBranch)
+            let branch = values.value("branch").map(Ref.localBranch)
             run(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.repository.addWorktree(at: path, revision: commit.id.revision, newBranch: branch) }
         }
     }
@@ -119,7 +119,7 @@ final class CommitActions {
         run(failure: LocalizedStringResource("failure.revert.failed", defaultValue: "Revert failed", bundle: .module), conflict: .operation(.revert), note: commit.parents.count > 1 ? "git revert -m 1" : "git revert", undo: .head) { try await $0.revert(commit) }
     }
 
-    private func reset(_ branch: RefName, to commit: Commit, mode: ResetMode) {
+    private func reset(_ branch: Ref, to commit: Commit, mode: ResetMode) {
         Task {
             let hint = await publishedHint(rewrittenBy: commit.id)
             // Only a hard reset over uncommitted changes asks: those are lost for good. Everything else can be undone; published commits only get the hint.
@@ -220,7 +220,7 @@ final class CommitActions {
     static func publishedHint(_ count: Int, upstream: String?) -> RefString? {
         guard count > 0 else { return nil }
         guard let upstream else { return RefString(LocalizedStringResource("commit.rewrite.alreadyOnUpstream", defaultValue: "\(count) commits are already on the upstream; push afterwards only with --force-with-lease", bundle: .module)) }
-        return RefString(LocalizedStringResource("commit.rewrite.alreadyOnRemote", defaultValue: "\(count) commits are already on \(RefName.remoteBranch(upstream).pill); push afterwards only with --force-with-lease", bundle: .module))
+        return RefString(LocalizedStringResource("commit.rewrite.alreadyOnRemote", defaultValue: "\(count) commits are already on \(Ref.remoteBranch(upstream).pill); push afterwards only with --force-with-lease", bundle: .module))
     }
 
     /// The status line's note: the command, and the hint when there is one.

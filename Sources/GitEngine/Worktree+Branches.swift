@@ -2,7 +2,7 @@ import Foundation
 
 extension Worktree {
     /// Creates local branch `branch` at `revision`, and switches to it with `checkout`. Fails when the branch exists.
-    public func createBranch(_ branch: RefName, at revision: Revision, checkout: Bool) async throws {
+    public func createBranch(_ branch: Ref, at revision: Revision, checkout: Bool) async throws {
         _ = try await runner.runWrite(checkout ? ["switch", "-c", branch.shortName, revision.rawValue] : ["branch", branch.shortName, revision.rawValue])
     }
 

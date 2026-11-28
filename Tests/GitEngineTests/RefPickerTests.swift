@@ -30,19 +30,19 @@ final class RefPickerTests: XCTestCase {
         try fixture.git("tag", "tree-tag", "HEAD^{tree}")
 
         let tips = try await fixture.worktree.repository.refTips()
-        let byName = Dictionary(uniqueKeysWithValues: tips.map { ($0.fullName, $0) })
+        let byName = Dictionary(uniqueKeysWithValues: tips.map { ($0.ref, $0) })
 
         XCTAssertNil(byName["refs/remotes/origin/HEAD"])
         XCTAssertNil(byName["refs/tags/tree-tag"])
         let annotated = try XCTUnwrap(byName["refs/tags/v1.0"])
         XCTAssertEqual(annotated.commit.sha, first)
         XCTAssertEqual(annotated.commit.subject, "first commit")
-        XCTAssertEqual(annotated.kind, .tag)
+        XCTAssertTrue(annotated.ref.isTag)
         XCTAssertEqual(byName["refs/tags/light"]?.commit.sha, second)
         XCTAssertEqual(byName["refs/heads/feature/ünï"]?.name, "feature/ünï")
         XCTAssertEqual(byName["refs/heads/main"]?.commit.subject, "zweiter Commit mit Umlaut")
         let originMain = try XCTUnwrap(byName["refs/remotes/origin/main"])
-        XCTAssertEqual(originMain.kind, .remoteBranch(remote: "origin"))
+        XCTAssertEqual(originMain.ref.remote, "origin")
         XCTAssertEqual(originMain.commit.date, ISO8601DateFormatter().date(from: "2024-01-01T12:00:00Z"))
     }
 
@@ -87,12 +87,12 @@ final class RefPickerTests: XCTestCase {
 
     private func catalog() -> RefCatalog {
         let tips = [
-            RefTip(fullName: "refs/heads/main", name: "main", kind: .localBranch, commit: summary("aaaa1111")),
-            RefTip(fullName: "refs/heads/feature/login", name: "feature/login", kind: .localBranch, commit: summary("bbbb2222")),
-            RefTip(fullName: "refs/remotes/upstream/main", name: "upstream/main", kind: .remoteBranch(remote: "upstream"), commit: summary("cccc3333")),
-            RefTip(fullName: "refs/remotes/origin/feature/login", name: "origin/feature/login", kind: .remoteBranch(remote: "origin"), commit: summary("bbbb2222")),
-            RefTip(fullName: "refs/tags/v1", name: "v1", kind: .tag, commit: summary("dddd4444", daysAgo: 10)),
-            RefTip(fullName: "refs/tags/v2", name: "v2", kind: .tag, commit: summary("eeee5555", daysAgo: 1)),
+            RefTip(ref: "refs/heads/main", commit: summary("aaaa1111")),
+            RefTip(ref: "refs/heads/feature/login", commit: summary("bbbb2222")),
+            RefTip(ref: "refs/remotes/upstream/main", commit: summary("cccc3333")),
+            RefTip(ref: "refs/remotes/origin/feature/login", commit: summary("bbbb2222")),
+            RefTip(ref: "refs/tags/v1", commit: summary("dddd4444", daysAgo: 10)),
+            RefTip(ref: "refs/tags/v2", commit: summary("eeee5555", daysAgo: 1)),
         ]
         return RefCatalog(tips: tips, current: [.head(branch: .localBranch("main"), commit: summary("aaaa1111")), .commit(summary("ffff6666", "Fix login"))])
     }

@@ -9,7 +9,7 @@ extension RepositoryViewController {
 
     private func refEntries(_ state: RepositoryCommandState) -> [Command] {
         let worktrees = viewModel.worktrees.map { (worktree: $0.worktree, isCurrent: viewModel.isCurrent($0.worktree)) }
-        return RefJump.targets(refs: viewModel.refs, worktrees: worktrees, stashes: viewModel.stashes).map { target in
+        return RefJump.targets(refs: viewModel.refs, checkedOut: viewModel.currentBranch, worktrees: worktrees, stashes: viewModel.stashes).map { target in
             let entry = RefEntry(target: target, pill: Self.pill(for: target), strand: strand(of: target.commit), checkoutBlocked: CommandRules.checkout(target, state)?.reason.text) { [weak self] in self?.checkOut(target) }
             var command = Command(id: target.id, title: .verbatim(target.name), glyph: .glyph(glyph(for: target)), context: Self.context(of: target)) { [weak self] in self?.show(target) }
             command.ref = entry

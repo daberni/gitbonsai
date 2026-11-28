@@ -23,7 +23,7 @@ extension Worktree {
 
     /// What the toolbar's one-click stash names in its message, git's own default in the app's words: the branch, nil on a detached HEAD, and the subject of HEAD, empty without a commit.
     /// The app words the message, since it follows the interface language.
-    public func defaultStashMessageParts() async -> (branch: RefName?, subject: String) {
+    public func defaultStashMessageParts() async -> (branch: Ref?, subject: String) {
         let subject = (try? await runner.run(["log", "-1", "--format=%s", "HEAD"]))?.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return (await currentBranchRef(), subject)
     }
@@ -101,7 +101,7 @@ extension Worktree {
 
 
     /// Creates `branch` at the commit the stash was made on, checks it out, applies the stash there and drops it.
-    public func createBranch(_ branch: RefName, from stash: StashEntry) async throws {
+    public func createBranch(_ branch: Ref, from stash: StashEntry) async throws {
         _ = try await runner.runWrite(["stash", "branch", branch.shortName, try await repository.currentSelector(of: stash)])
     }
 
