@@ -83,6 +83,11 @@ final class CheckoutUseCase: NSObject {
     /// Branches from the sidebar come in here too. A remote branch is taken the way its history pill is: to its local branch, brought up to it.
     func perform(_ target: CheckoutTarget, worktreePath: String?) {
         if case .remoteBranch(let remote, let branch) = target, let choice = remoteChoice(remote: remote, branch: branch) { return perform(choice) }
+        go(to: target, worktreePath: worktreePath)
+    }
+
+    /// A choice already resolved from a remote branch ends here; creating a tracking branch keeps `.remoteBranch` as its target and must not be resolved again.
+    private func go(to target: CheckoutTarget, worktreePath: String?) {
         if let worktreePath { onSwitchWorktree?(worktreePath) } else { checkout(target) }
     }
 
@@ -95,7 +100,7 @@ final class CheckoutUseCase: NSObject {
     }
 
     private func perform(_ choice: Choice) {
-        guard let upstream = choice.update, let branch = choice.target.branchName else { return perform(choice.target, worktreePath: choice.worktreePath) }
+        guard let upstream = choice.update, let branch = choice.target.branchName else { return go(to: choice.target, worktreePath: choice.worktreePath) }
         if let path = choice.worktreePath {
             onSwitchWorktree?(path)
             Task { await update(branch, to: upstream, in: Repository(path: path, gitPath: viewModel.repository.runner.gitPath), worktree: path) }

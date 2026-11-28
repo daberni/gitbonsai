@@ -28,6 +28,15 @@ final class UseCaseTests: XCTestCase {
     /// Lets an answered action run what it started; nothing it runs may happen after this.
     private func settle() async throws { try await Task.sleep(for: .milliseconds(500)) }
 
+    /// A remote branch without a local counterpart creates its tracking branch; resolving the remote branch twice once recursed until the stack overflowed.
+    func testCheckingOutARemoteBranchWithoutLocalBranchCreatesTheTrackingBranch() async throws {
+        try fixture.repo.git("update-ref", "refs/remotes/origin/lonely", "HEAD")
+        try await tab.load()
+        tab.checkout.perform(.remoteBranch(remote: "origin", branch: "lonely"), worktreePath: nil)
+        try await waitUntil { self.branchExists("lonely") }
+        XCTAssertEqual(try fixture.repo.git("rev-parse", "--abbrev-ref", "lonely@{upstream}"), "origin/lonely")
+    }
+
     /// A branch checked out in another worktree only goes together with that worktree, after asking.
     func testDeletingABranchOfAnotherWorktreeAsksAndKeepsBothOnNo() async throws {
         let menu = tab.menus.menu(for: .branch(try tab.ref("other")), in: .sidebar)
