@@ -118,7 +118,7 @@ final class RebaseOntoUseCase {
     /// A merge in the range or a fast-forward also goes to plain `git rebase`.
     private func rebase(_ branch: Ref, onto target: ObjectName, targetRef: Ref?, detection: RebaseBaseDetection) async {
         let worktree = viewModel.worktree
-        let upstream = viewModel.status?.branch.upstream
+        let upstream = viewModel.currentUpstream?.shortName
         guard case .detected(let base) = detection else {
             let hint = CommitActions.publishedHint(await worktree.publishedCommitCount(rewrittenBy: target), upstream: upstream)
             return runPlainRebase(CommitActions.note("git rebase", hint)) { worktree in try await Signposts.measure("rebase", branch.shortName) { try await worktree.rebase(onto: target) } }

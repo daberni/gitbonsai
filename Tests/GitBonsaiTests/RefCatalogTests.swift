@@ -5,19 +5,25 @@ import XCTest
 
 final class RefCatalogTests: XCTestCase {
     private func summary(_ sha: ObjectName, _ subject: String = "", daysAgo: Double = 0) -> CommitSummary {
-        CommitSummary(sha: sha, date: Date(timeIntervalSince1970: 1_700_000_000 - daysAgo * 86_400), subject: subject)
+        CommitSummary(id: sha, date: Date(timeIntervalSince1970: 1_700_000_000 - daysAgo * 86_400), subject: subject)
     }
 
     private func catalog() -> RefCatalog {
-        let tips = [
-            RefTip(ref: "refs/heads/main", commit: summary("aaaa1111")),
-            RefTip(ref: "refs/heads/feature/login", commit: summary("bbbb2222")),
-            RefTip(ref: "refs/remotes/upstream/main", commit: summary("cccc3333")),
-            RefTip(ref: "refs/remotes/origin/feature/login", commit: summary("bbbb2222")),
-            RefTip(ref: "refs/tags/v1", commit: summary("dddd4444", daysAgo: 10)),
-            RefTip(ref: "refs/tags/v2", commit: summary("eeee5555", daysAgo: 1)),
+        let summaries: [Ref: CommitSummary] = [
+            "refs/heads/main": summary("aaaa1111"),
+            "refs/heads/feature/login": summary("bbbb2222"),
+            "refs/remotes/upstream/main": summary("cccc3333"),
+            "refs/remotes/origin/feature/login": summary("bbbb2222"),
+            "refs/tags/v1": summary("dddd4444", daysAgo: 10),
+            "refs/tags/v2": summary("eeee5555", daysAgo: 1),
         ]
-        return RefCatalog(tips: tips, current: [.head(branch: .localBranch("main"), commit: summary("aaaa1111")), .commit(summary("ffff6666", "Fix login"))])
+        let refs = RefListing(
+            branches: [Branch(ref: "refs/heads/main", commit: "aaaa1111"), Branch(ref: "refs/heads/feature/login", commit: "bbbb2222")],
+            remoteTrackingBranches: [RemoteTrackingBranch(ref: "refs/remotes/upstream/main", commit: "cccc3333", remote: "upstream"), RemoteTrackingBranch(ref: "refs/remotes/origin/feature/login", commit: "bbbb2222", remote: "origin")],
+            tags: [Tag(ref: "refs/tags/v1", commitID: "dddd4444", isAnnotated: false, date: Date(), subject: ""), Tag(ref: "refs/tags/v2", commitID: "eeee5555", isAnnotated: false, date: Date(), subject: "")],
+            commitSummaries: summaries
+        )
+        return RefCatalog(refs: refs, current: [.head(branch: .localBranch("main"), commit: summary("aaaa1111")), .commit(summary("ffff6666", "Fix login"))])
     }
 
     func testCatalogOrdersSectionsAndMarksTheCheckedOutBranch() {

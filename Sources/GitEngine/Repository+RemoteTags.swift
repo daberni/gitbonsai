@@ -10,20 +10,6 @@ extension Repository {
     }
 
 
-    /// Every local tag, whatever it points at, so that a tag of a tree is not taken for one that exists only on the remote.
-    public func localTagTargets() async throws -> [Ref: TagTarget] {
-        let format = "--format=%(refname:strip=2)%1f%(objectname)%1f%(*objectname)%1e"
-        let result = try await runner.run(["for-each-ref", format, "refs/tags"])
-        var targets: [Ref: TagTarget] = [:]
-        for fields in FieldRecords.parse(result.stdout) {
-            guard fields.count == 3 else { continue }
-            let name = fields[0]
-            guard !name.isEmpty else { continue }
-            targets[.tag(name)] = TagTarget(objectID: ObjectName(fields[1]), commitID: ObjectName(fields[2].isEmpty ? fields[1] : fields[2]))
-        }
-        return targets
-    }
-
     /// `<object>\trefs/tags/<name>` per tag, followed by `<commit>\trefs/tags/<name>^{}` for an annotated one.
     static func parseRemoteTags(_ data: Data) -> [Ref: TagTarget] {
         var objects: [String: String] = [:]

@@ -33,7 +33,7 @@ extension GraphViewModel {
             async let status = try? read.status()
             async let stashes = RefLoader.stashes(of: read.repository)
             let (readStatus, readStashes) = await (status, stashes)
-            let log = LogLoader(worktree: read, stashesByCommit: readStashes?.byCommit ?? [:], head: readStatus?.branch.headSHA, order: order).start()
+            let log = LogLoader(worktree: read, stashesByCommit: readStashes?.byCommit ?? [:], head: readStatus?.head?.commit, order: order).start()
             return Prelude(status: readStatus, stashes: readStashes, log: log)
         }
         loadTask = Task { [weak self] in
@@ -134,7 +134,7 @@ extension GraphViewModel {
         var next = history
         next.removeWorkingDirectoryRow()
         var laneCount = maxLaneCount
-        let head = newStatus?.branch.headSHA
+        let head = newStatus?.head?.commit
         // A new commit, stash or a worktree HEAD that no branch contains is not loaded and needs the log.
         let tips = HistoryRefresh.tips(refs: newRefs, head: head, stashCommits: newStashesByCommit.keys)
         // With the same starting points and HEAD, the loaded commits, their layout and what HEAD reaches stay as they are; on a large history the walks cost hundreds of milliseconds.
@@ -291,7 +291,7 @@ extension GraphViewModel {
     @discardableResult
     private func insertWipRow(into rows: inout HistoryRows, status: RepositoryStatus?) -> Bool {
         guard let status, !status.entries.isEmpty else { return false }
-        return rows.insertWorkingDirectoryRow(head: status.branch.headSHA)
+        return rows.insertWorkingDirectoryRow(head: status.head?.commit)
     }
 
     private func computeReachability() {

@@ -24,20 +24,15 @@ public enum FetchVariant: Sendable, Hashable {
     public var commandLine: String { "git " + arguments.joined(separator: " ") }
 }
 
-/// Where the current branch pulls from and pushes to, and how far the two have moved apart.
-public struct Upstream: Sendable, Equatable {
+/// Where a branch pulls from and pushes to: a branch on a remote, which the repository follows as a remote-tracking branch.
+public struct Upstream: Sendable, Hashable {
     public let remote: Remote
     /// The branch as the remote names it, `refs/heads/…`.
     public let branch: Ref
-    /// Commits only on the local branch and only on the upstream; nil when the remote-tracking branch does not exist (never fetched, or gone).
-    public let ahead: Int?
-    public let behind: Int?
 
-    public init(remote: Remote, branch: Ref, ahead: Int?, behind: Int?) {
+    public init(remote: Remote, branch: Ref) {
         self.remote = remote
         self.branch = branch
-        self.ahead = ahead
-        self.behind = behind
     }
 
     /// The remote-tracking branch that stands for it here, `refs/remotes/<remote>/<branch>`.
@@ -101,14 +96,10 @@ extension Repository {
         _ = try await runner.runWithoutIndex(variant.arguments)
     }
 
-    /// The upstream that `branch.<name>.remote` and `branch.<name>.merge` configure for a local branch, or nil.
-    public func upstream(of branch: Ref) async -> Upstream? {
-        let name = branch.shortName
-        guard let remote = await configValue("branch.\(name).remote"), let merge = await configValue("branch.\(name).merge") else { return nil }
-        let remoteBranch = merge.hasPrefix("refs/") ? Ref(parsed: merge) : .localBranch(merge)
-        let counts = try? await runner.run(["rev-list", "--left-right", "--count", "\(branch)...\(name)@{upstream}"])
-        let numbers = counts?.stdoutString.split(whereSeparator: \.isWhitespace).compactMap { Int($0) } ?? []
-        return Upstream(remote: Remote(remote), branch: remoteBranch, ahead: numbers.count == 2 ? numbers[0] : nil, behind: numbers.count == 2 ? numbers[1] : nil)
+    /// Local branch `branch` read afresh, with its upstream and how far the two have moved apart; nil when it does not exist.
+    public func branch(_ branch: Ref) async -> Branch? {
+        guard let result = try? await runner.run(["for-each-ref", RefsParser.formatArgument, branch.rawValue]) else { return nil }
+        return RefsParser.parse(result.stdout, remotes: []).branches.first
     }
 
     /// The pull mode that `git pull` without flags would use: `pull.rebase` first, then `pull.ff`. Without either it is fast-forward only.
@@ -176,22 +167,22 @@ extension Repository {
         for entry in removed.entries + removed.upstreams {
             _ = try await runner.runWrite(["config", "--add", entry.key, entry.value])
         }
-        let direct = removed.refs.filter { $0.symref == nil }.map { "create \($0.name) \($0.id)\n" }
+        let direct = removed.refs.filter { $0.symref == nil }.map { "create \($0.ref) \($0.commit)\n" }
         if !direct.isEmpty {
             _ = try await runner.runWrite(["update-ref", "--stdin"], stdin: Data(("start\n" + direct.joined() + "commit\n").utf8))
         }
         for ref in removed.refs {
-            if let target = ref.symref { _ = try await runner.runWrite(["symbolic-ref", ref.name.rawValue, target.rawValue]) }
+            if let target = ref.symref { _ = try await runner.runWrite(["symbolic-ref", ref.ref.rawValue, target.rawValue]) }
         }
         _ = try? await fetch(.remote(removed.name, prune: false))
     }
 
-    private func trackingRefs(of remote: Remote) async -> [RemovedRemote.TrackingBranch] {
+    private func trackingRefs(of remote: Remote) async -> [RemoteTrackingBranch] {
         guard let result = try? await runner.run(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)", "refs/remotes/\(remote)/"]) else { return [] }
         return result.stdoutString.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
             guard parts.count == 3 else { return nil }
-            return RemovedRemote.TrackingBranch(name: Ref(parsed: parts[0]), id: ObjectName(parts[1]), symref: parts[2].isEmpty ? nil : Ref(parsed: parts[2]))
+            return RemoteTrackingBranch(ref: Ref(parsed: parts[0]), commit: ObjectName(parts[1]), remote: remote, symref: parts[2].isEmpty ? nil : Ref(parsed: parts[2]))
         }
     }
 
@@ -225,15 +216,8 @@ public struct RemovedRemote: Sendable, Equatable {
         public let value: String
     }
 
-    /// A remote-tracking branch; `symref` is the target of a symbolic one such as `refs/remotes/origin/HEAD`.
-    public struct TrackingBranch: Sendable, Equatable {
-        public let name: Ref
-        public let id: ObjectName
-        public let symref: Ref?
-    }
-
     public let name: Remote
     public let entries: [Entry]
     public let upstreams: [Entry]
-    public let refs: [TrackingBranch]
+    public let refs: [RemoteTrackingBranch]
 }

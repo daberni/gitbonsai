@@ -256,12 +256,12 @@ final class CommitActionsTests: XCTestCase {
         try await repo.repository.addWorktree(at: detached, revision: first.revision, newBranch: nil)
         let detachedRepo = Worktree(opening: detached)
         let detachedStatus = try await detachedRepo.status()
-        XCTAssertNil(detachedStatus.branch.branch)
-        XCTAssertEqual(detachedStatus.branch.headSHA, first)
+        XCTAssertNil(detachedStatus.head?.branch)
+        XCTAssertEqual(detachedStatus.head?.commit, first)
 
         try await repo.repository.addWorktree(at: branched, revision: first.revision, newBranch: .localBranch("spike"))
         let branchedStatus = try await Worktree(opening: branched).status()
-        XCTAssertEqual(branchedStatus.branch.branch, .localBranch("spike"))
+        XCTAssertEqual(branchedStatus.head?.branch, .localBranch("spike"))
 
         do {
             try await repo.repository.addWorktree(at: fixture.url.appendingPathExtension("again").path, revision: first.revision, newBranch: .localBranch("spike"))

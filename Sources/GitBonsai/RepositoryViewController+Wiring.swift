@@ -18,7 +18,7 @@ extension RepositoryViewController {
         toolbar.pushMenu = { [weak self] in MenuAdapter.menu(self?.menuBuilder.toolbarMenu(.push) ?? []) }
         upstreamStatus.onChange = { [weak self] in
             guard let self else { return }
-            toolbar.showUpstream(pullBlocked: upstreamStatus.pullBlocked, pushBlocked: upstreamStatus.pushBlocked, upstream: upstreamStatus.upstream, lacksUpstream: upstreamStatus.lacksUpstream)
+            toolbar.showUpstream(pullBlocked: upstreamStatus.pullBlocked, pushBlocked: upstreamStatus.pushBlocked, branch: upstreamStatus.branchState, lacksUpstream: upstreamStatus.lacksUpstream)
             showFetchState()
         }
         viewModel.remoteActivity.onChange = { [weak self] in

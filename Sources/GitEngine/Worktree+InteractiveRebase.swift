@@ -20,7 +20,10 @@ public enum RebasePlanError: Error, Sendable, Equatable {
     case notConsecutive
     /// A merge lies among or above the commits to squash.
     case containsMerge
-    case invalidPlan(RebasePlanProblem)
+    /// The first commit that stays squashes or fixes up, and there is nothing before it to fold into.
+    case nothingToFoldInto(RebaseCommit)
+    /// A reword or a squash would leave the commit without a message.
+    case emptyMessage(RebaseCommit)
 }
 
 /// How a started interactive rebase ended for now.
@@ -195,7 +198,7 @@ extension Worktree {
 
     /// Runs `git rebase --interactive` with the todo list and messages of `plan`. git stopping at an `edit`, a conflict or a failed `exec` is no error: the rebase stays in progress and the banner takes over.
     public func startInteractiveRebase(_ plan: RebasePlan) async throws -> InteractiveRebaseOutcome {
-        if let problem = plan.problem { throw RebasePlanError.invalidPlan(problem) }
+        if let problem = plan.problem { throw problem }
         let head = try await commit(of: .head)
         let branch = await currentHead()?.branch
         let stacked = plan.updateRefs ? plan.branches.flatMap { sha, refs in refs.map { RebaseUndo.Move(ref: $0, before: sha, after: nil) } }.sorted { $0.ref < $1.ref } : []

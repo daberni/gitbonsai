@@ -112,17 +112,18 @@ final class RepositoryToolbar: BarView {
 
     /// Enables Pull and Push and badges them with the commits each would move; without counts (no upstream, or never fetched) the badges stay hidden.
     /// A button with a reason in `pullBlocked` or `pushBlocked` is disabled and shows the reason as its tooltip. `lacksUpstream` marks a branch that could be pushed but has no upstream yet.
-    func showUpstream(pullBlocked: String?, pushBlocked: String?, upstream: Upstream?, lacksUpstream: Bool) {
+    func showUpstream(pullBlocked: String?, pushBlocked: String?, branch: Branch?, lacksUpstream: Bool) {
+        let upstream = branch?.upstream
         self.pullBlocked = pullBlocked
         self.pushBlocked = pushBlocked
-        behindBadge.show(upstream?.behind.map(CornerBadge.Content.count))
-        pullToolTip = upstream.flatMap { up in up.behind.map { Self.behind($0, up.trackingBranch.shortName) } }
+        behindBadge.show(branch?.behind.map(CornerBadge.Content.count))
+        pullToolTip = upstream.flatMap { up in branch?.behind.map { Self.behind($0, up.trackingBranch.shortName) } }
         if lacksUpstream {
             aheadBadge.show(.symbol("exclamationmark"), tone: .danger)
             pushToolTip = String(localized: "toolbar.push.noUpstreamToolTip", defaultValue: "No upstream: the first push creates the branch on the remote and sets it as upstream.", bundle: .module)
         } else {
-            aheadBadge.show(upstream?.ahead.map(CornerBadge.Content.count))
-            pushToolTip = upstream.flatMap { up in up.ahead.map { Self.ahead($0, up.trackingBranch.shortName) } }
+            aheadBadge.show(branch?.ahead.map(CornerBadge.Content.count))
+            pushToolTip = upstream.flatMap { up in branch?.ahead.map { Self.ahead($0, up.trackingBranch.shortName) } }
         }
         applyRemoteState()
     }

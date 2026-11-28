@@ -34,7 +34,7 @@ final class SquashUseCase {
     }
 
     private var commandState: RepositoryCommandState {
-        RepositoryCommandState(status: viewModel.status, remotes: [], stashCount: 0, operation: operation?())
+        RepositoryCommandState(status: viewModel.status, upstream: viewModel.currentUpstream, remotes: [], stashCount: 0, operation: operation?())
     }
 
     /// HEAD and its first parents as far as the history is loaded, newest first.

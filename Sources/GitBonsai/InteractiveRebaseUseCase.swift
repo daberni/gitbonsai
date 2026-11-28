@@ -101,7 +101,7 @@ final class InteractiveRebaseUseCase {
         let repository = viewModel.repository
         let worktree = viewModel.worktree
         let hasLocalChanges = viewModel.status?.entries.contains { !$0.isUntracked && !$0.isIgnored } ?? false
-        let upstream = viewModel.status?.branch.upstream
+        let upstream = viewModel.currentUpstream?.shortName
         guard !isOpening else { return }
         isOpening = true
         Task {
@@ -113,8 +113,8 @@ final class InteractiveRebaseUseCase {
                 let published = await worktree.publishedCommitCount(rewrittenBy: range.base)
                 let model = InteractiveRebaseModel(branch: branch, range: range, base: base, target: targetCommit, targetName: targetName, branches: branches, published: published, hasLocalChanges: hasLocalChanges)
                 let suggestions = await Self.suggestions(of: detection, range: range, target: target.id, targetName: targetName, in: worktree)
-                let tips = ((try? await repository.refListing().tips) ?? []).filter { $0.ref != branch }
-                let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(targetCommit.id.pill) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(tips: tips, current: suggestions.items), worktree: worktree, note: Self.note(for: detection, range: range))
+                let refs = (try? await repository.refListing()) ?? RefListing()
+                let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(targetCommit.id.pill) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(refs: refs, current: suggestions.items, leavingOut: [branch]), worktree: worktree, note: Self.note(for: detection, range: range))
                 // The sheet owns the picker and goes away when it closes, which ends this reference to the controller.
                 picker.changeBase = { [weak model] revision in
                     guard let model else { return nil }
@@ -174,7 +174,7 @@ final class InteractiveRebaseUseCase {
             }
         }
         if let initial = items.first(where: { $0.revision == range.base.revision }) { return (items, initial) }
-        let commit = await worktree.commitSummary(range.base.revision) ?? CommitSummary(sha: range.base, date: Date(), subject: "")
+        let commit = await worktree.commitSummary(range.base.revision) ?? CommitSummary(id: range.base, date: Date(), subject: "")
         let initial = RefCatalog.Item.commit(commit, note: range.isInPlace ? targetName.plain : nil)
         return ([initial] + items, initial)
     }
@@ -215,7 +215,7 @@ final class InteractiveRebaseUseCase {
     }
 
     func publishedHint(_ plan: RebasePlan) async -> RefString? {
-        CommitActions.publishedHint(await viewModel.worktree.publishedCommitCount(rewrittenBy: plan.base), upstream: viewModel.status?.branch.upstream)
+        CommitActions.publishedHint(await viewModel.worktree.publishedCommitCount(rewrittenBy: plan.base), upstream: viewModel.currentUpstream?.shortName)
     }
 
     // MARK: Running
@@ -267,8 +267,8 @@ final class InteractiveRebaseUseCase {
         case .tooFewCommits: String(localized: "rebase.squash.error.tooFew", defaultValue: "Select at least two commits.", bundle: .module)
         case .notConsecutive: String(localized: "rebase.squash.error.notConsecutive", defaultValue: "Other commits lie between the selected ones.", bundle: .module)
         case .containsMerge: String(localized: "rebase.squash.error.merge", defaultValue: "A merge lies among or above the selected commits.", bundle: .module)
-        case let .invalidPlan(.nothingToFoldInto(commit)): String(localized: "rebase.error.nothingToFoldInto", defaultValue: "\(commit.shortID) has no commit above it to fold into.", bundle: .module)
-        case let .invalidPlan(.emptyMessage(commit)): String(localized: "rebase.error.emptyMessage", defaultValue: "The commit from \(commit.shortID) needs a message.", bundle: .module)
+        case let .nothingToFoldInto(commit): String(localized: "rebase.error.nothingToFoldInto", defaultValue: "\(commit.shortID) has no commit above it to fold into.", bundle: .module)
+        case let .emptyMessage(commit): String(localized: "rebase.error.emptyMessage", defaultValue: "The commit from \(commit.shortID) needs a message.", bundle: .module)
         }
     }
 }

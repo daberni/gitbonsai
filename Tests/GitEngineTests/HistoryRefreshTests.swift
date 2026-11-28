@@ -28,7 +28,7 @@ final class HistoryRefreshTests: XCTestCase {
     private func plan(after loaded: [Commit]) async throws -> HistoryRefresh {
         let worktree = repo.worktree
         let refs = try await worktree.repository.refListing()
-        let head = try await worktree.status().branch.headSHA
+        let head = try await worktree.status().head?.commit
         let stashes = try await worktree.repository.stashEntries().map(\.commitID)
         return HistoryRefresh.plan(loaded: loaded, tips: HistoryRefresh.tips(refs: refs, head: head, stashCommits: stashes))
     }

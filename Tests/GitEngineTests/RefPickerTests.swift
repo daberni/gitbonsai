@@ -16,7 +16,7 @@ final class RefPickerTests: XCTestCase {
         remote.remove()
     }
 
-    func testRefTipsPeelAnnotatedTagsAndSkipRemoteHead() async throws {
+    func testCommitSummariesPeelAnnotatedTagsAndSkipTagsOfTrees() async throws {
         let first = try fixture.commit("first commit")
         try fixture.git("tag", "-a", "v1.0", "-m", "release message", first)
         let second = try fixture.commit("zweiter Commit mit Umlaut", file: "ü.txt")
@@ -29,32 +29,28 @@ final class RefPickerTests: XCTestCase {
         // A tag of a tree is no start point.
         try fixture.git("tag", "tree-tag", "HEAD^{tree}")
 
-        let tips = try await fixture.worktree.repository.refListing().tips
-        let byName = Dictionary(uniqueKeysWithValues: tips.map { ($0.ref, $0) })
+        let summaries = try await fixture.worktree.repository.refListing().commitSummaries
 
-        XCTAssertNil(byName["refs/remotes/origin/HEAD"])
-        XCTAssertNil(byName["refs/tags/tree-tag"])
-        let annotated = try XCTUnwrap(byName["refs/tags/v1.0"])
-        XCTAssertEqual(annotated.commit.sha, first)
-        XCTAssertEqual(annotated.commit.subject, "first commit")
-        XCTAssertTrue(annotated.ref.kind == .tag)
-        XCTAssertEqual(byName["refs/tags/light"]?.commit.sha, second)
-        XCTAssertEqual(byName["refs/heads/feature/ünï"]?.name, "feature/ünï")
-        XCTAssertEqual(byName["refs/heads/main"]?.commit.subject, "zweiter Commit mit Umlaut")
-        let originMain = try XCTUnwrap(byName["refs/remotes/origin/main"])
-        XCTAssertEqual(originMain.ref.branch(on: "origin"), .localBranch("main"))
-        XCTAssertEqual(originMain.commit.date, ISO8601DateFormatter().date(from: "2024-01-01T12:00:00Z"))
+        XCTAssertNil(summaries["refs/tags/tree-tag"])
+        let annotated = try XCTUnwrap(summaries["refs/tags/v1.0"])
+        XCTAssertEqual(annotated.id, first)
+        XCTAssertEqual(annotated.subject, "first commit")
+        XCTAssertEqual(summaries["refs/tags/light"]?.id, second)
+        XCTAssertEqual(summaries["refs/heads/feature/ünï"]?.id, first)
+        XCTAssertEqual(summaries["refs/heads/main"]?.subject, "zweiter Commit mit Umlaut")
+        let originMain = try XCTUnwrap(summaries["refs/remotes/origin/main"])
+        XCTAssertEqual(originMain.date, ISO8601DateFormatter().date(from: "2024-01-01T12:00:00Z"))
     }
 
-    func testRefTipsOfEmptyRepository() async throws {
-        let tips = try await fixture.worktree.repository.refListing().tips
-        XCTAssertTrue(tips.isEmpty)
+    func testCommitSummariesOfEmptyRepository() async throws {
+        let summaries = try await fixture.worktree.repository.refListing().commitSummaries
+        XCTAssertTrue(summaries.isEmpty)
     }
 
     func testCommitSummaryResolvesShortSHAAndRejectsOthers() async throws {
         let sha = try fixture.commit("subject line")
         let summary = await fixture.worktree.commitSummary(Revision(sha.short))
-        XCTAssertEqual(summary?.sha, sha)
+        XCTAssertEqual(summary?.id, sha)
         XCTAssertEqual(summary?.subject, "subject line")
         let none = await fixture.worktree.commitSummary("deadbeef")
         XCTAssertNil(none)

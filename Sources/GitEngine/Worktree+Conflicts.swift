@@ -6,13 +6,6 @@ public struct NoConflict: Error, Sendable, Equatable {
     public let path: String
 }
 
-/// One commit of `git log --merge`.
-public struct ConflictCommit: Sendable, Equatable {
-    public let id: ObjectName
-    public let author: String
-    public let subject: String
-}
-
 /// The stage of an unmerged path that the working tree file is compared with: `git diff --base`, `--ours` or `--theirs`.
 public enum ConflictStage: String, Sendable {
     case base, ours, theirs
@@ -204,12 +197,12 @@ extension Worktree {
     }
 
     /// The commits of both sides that touch the conflicted paths, newest first: `git log --merge`. Empty outside a merge-like operation.
-    public func conflictCommits(touching paths: [String]) async throws -> [ConflictCommit] {
-        let result = try await runner.run(["log", "--merge", "--format=%H%x00%an%x00%s", "--"] + paths)
+    public func conflictCommits(touching paths: [String]) async throws -> [CommitSummary] {
+        let result = try await runner.run(["log", "--merge", "--format=%H%x00%ct%x00%an%x00%s", "--"] + paths)
         return result.stdoutString.split(separator: "\n").compactMap { line in
-            let parts = line.split(separator: "\0", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
-            guard parts.count == 3 else { return nil }
-            return ConflictCommit(id: ObjectName(parts[0]), author: parts[1], subject: parts[2])
+            let parts = line.split(separator: "\0", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
+            guard parts.count == 4 else { return nil }
+            return CommitSummary(id: ObjectName(parts[0]), date: Date(timeIntervalSince1970: TimeInterval(parts[1]) ?? 0), author: parts[2], subject: parts[3])
         }
     }
 
@@ -274,7 +267,7 @@ extension Worktree {
                 guard entry.isUntracked else { return true }
                 return !running.contains { run, group in isTemporaryFile(entry.path, of: run.file, group: group) }
             }
-            return RepositoryStatus(branch: status.branch, entries: entries)
+            return RepositoryStatus(head: status.head, entries: entries)
         }
 
         static func isTemporaryFile(_ candidate: String, of file: String, group: pid_t) -> Bool {

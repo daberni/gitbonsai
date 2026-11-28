@@ -50,7 +50,7 @@ struct RefCatalog: Sendable {
         }
 
         static func commit(_ commit: CommitSummary, note: String? = nil) -> Item {
-            Item(kind: .commit, title: commit.shortID, revision: commit.sha.revision, commit: commit, note: note)
+            Item(kind: .commit, title: commit.shortID, revision: commit.id.revision, commit: commit, note: note)
         }
     }
 
@@ -71,26 +71,31 @@ struct RefCatalog: Sendable {
     private let tags: [Item]
 
     /// `current` comes first as given: HEAD, then for example the commit selected in the history.
-    /// Only the remote branches of `tips`, without the symbolic `<remote>/HEAD`, for upstream and push target pickers.
-    static func remoteBranches(_ tips: [RefTip]) -> RefCatalog {
-        RefCatalog(tips: tips.filter { $0.ref.kind == .remoteTrackingBranch && !$0.name.hasSuffix("/HEAD") }, current: [])
+    /// Only the remote-tracking branches of `refs`, for upstream and push target pickers.
+    static func remoteBranches(_ refs: RefListing) -> RefCatalog {
+        RefCatalog(refs: RefListing(remoteTrackingBranches: refs.remoteTrackingBranches, commitSummaries: refs.commitSummaries), current: [])
     }
 
-    init(tips: [RefTip], current: [Item]) {
+    /// Every branch, remote-tracking branch without the symbolic `<remote>/HEAD`, and tag of `refs` with its commit; `leavingOut` drops refs a picker must not offer, such as the branch being rebased.
+    init(refs: RefListing, current: [Item], leavingOut: Set<Ref> = []) {
         self.current = current
         var locals: [Item] = []
         var remotes: [Remote: [Item]] = [:]
         var tags: [(Item, Date)] = []
         let headBranch = current.lazy.compactMap { if case .head(let branch) = $0.kind { branch } else { nil } }.first
-        for tip in tips {
-            let ref = tip.ref
-            if ref.kind == .branch {
-                locals.append(Item(kind: .localBranch(isHead: ref == headBranch), title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit))
-            } else if ref.kind == .remoteTrackingBranch {
-                let remote = Remote(String(tip.name.prefix { $0 != "/" }))
-                remotes[remote, default: []].append(Item(kind: .remoteBranch(remote: remote), title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit))
-            } else if ref.kind == .tag {
-                tags.append((Item(kind: .tag, title: tip.name, revision: Revision(tip.name), ref: ref, commit: tip.commit), tip.commit.date))
+        for ref in refs.refs where !leavingOut.contains(ref) {
+            guard let commit = refs.commitSummaries[ref] else { continue }
+            let name = ref.shortName
+            switch ref.kind {
+            case .branch:
+                locals.append(Item(kind: .localBranch(isHead: ref == headBranch), title: name, revision: Revision(name), ref: ref, commit: commit))
+            case .remoteTrackingBranch:
+                guard let remote = refs.remoteTrackingBranch(ref)?.remote, !name.hasSuffix("/HEAD") else { continue }
+                remotes[remote, default: []].append(Item(kind: .remoteBranch(remote: remote), title: name, revision: Revision(name), ref: ref, commit: commit))
+            case .tag:
+                tags.append((Item(kind: .tag, title: name, revision: Revision(name), ref: ref, commit: commit), commit.date))
+            case .other:
+                break
             }
         }
         let byName: (Item, Item) -> Bool = { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
@@ -133,7 +138,7 @@ struct RefCatalog: Sendable {
         let ranges = item.title.caseInsensitiveOccurrences(of: text)
         if !ranges.isEmpty { return Match(item: item, titleRanges: ranges) }
         if case .head = item.kind, "HEAD".range(of: text, options: .caseInsensitive) != nil { return Match(item: item, titleRanges: []) }
-        if looksLikeSHA(text), item.commit.sha.rawValue.hasPrefix(text.lowercased()) { return Match(item: item, titleRanges: []) }
+        if looksLikeSHA(text), item.commit.id.rawValue.hasPrefix(text.lowercased()) { return Match(item: item, titleRanges: []) }
         if case .commit = item.kind, ([item.commit.subject] + [item.note].compactMap { $0 }).contains(where: { $0.range(of: text, options: .caseInsensitive) != nil }) { return Match(item: item, titleRanges: []) }
         return nil
     }

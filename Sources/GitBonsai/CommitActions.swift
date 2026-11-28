@@ -214,7 +214,7 @@ final class CommitActions {
 
     /// "3 commits are already on origin/feature; push afterwards only with --force-with-lease", or nil when nothing rewritten from `commit` on is published.
     func publishedHint(rewrittenBy commit: ObjectName) async -> RefString? {
-        Self.publishedHint(await viewModel.worktree.publishedCommitCount(rewrittenBy: commit), upstream: viewModel.status?.branch.upstream)
+        Self.publishedHint(await viewModel.worktree.publishedCommitCount(rewrittenBy: commit), upstream: viewModel.currentUpstream?.shortName)
     }
 
     static func publishedHint(_ count: Int, upstream: String?) -> RefString? {

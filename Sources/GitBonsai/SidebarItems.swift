@@ -190,7 +190,11 @@ struct SidebarOutline {
             }
         }
 
-        let worktrees = content.worktrees.map { SidebarNode(.worktree($0, isCurrent: $0.worktree.path == content.currentWorktree), id: "worktree:" + $0.worktree.path) }
+        let worktrees = content.worktrees.map { info in
+            var info = info
+            info.branch = info.worktree.branch.flatMap(content.refs.branch)
+            return SidebarNode(.worktree(info, isCurrent: info.worktree.path == content.currentWorktree), id: "worktree:" + info.worktree.path)
+        }
         result.append(section("worktrees", title: String(localized: "sidebar.section.worktrees", defaultValue: "Worktrees", bundle: .module, comment: "Sidebar section."), count: content.worktrees.count, icon: .bonsaiMain, plus: true, children: worktrees))
 
         let tags = content.refs.tags.count

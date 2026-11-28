@@ -83,3 +83,16 @@ enum GitCommandTrace {
         }
     }
 }
+
+/// git's output as a terminal shows it.
+extension String {
+    /// Lines as a terminal leaves them: progress overwrites itself with carriage returns, so only the last part of each line stays.
+    var visibleLines: [String] {
+        split(separator: "\n", omittingEmptySubsequences: false).map { $0.split(separator: "\r").last.map(String.init) ?? "" }
+    }
+
+    /// git's output with carriage-return progress collapsed and surrounding blank lines removed.
+    var visibleText: String {
+        visibleLines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}

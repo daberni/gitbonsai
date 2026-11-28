@@ -495,11 +495,11 @@ final class SnapshotTests: XCTestCase {
         for (name, look) in Self.looks {
             let repository = Repository(commonDirectory: repo.path + "/.git")
             let worktree = Worktree(path: repo.path, head: nil, isMain: true, repository: repository)
-            let tips = try await repository.refListing().tips
+            let refs = try await repository.refListing()
             let head = await worktree.commitSummary(.head)
             let current: [RefCatalog.Item] = head.map { [.head(branch: .localBranch("main"), commit: $0)] } ?? []
             let picker = RefPicker(worktree: worktree)
-            picker.setCatalog(RefCatalog(tips: tips, current: current), selection: current.first)
+            picker.setCatalog(RefCatalog(refs: refs, current: current), selection: current.first)
             let form = NewBranchViewController(repository: repository, existingBranches: ["main", "feature/leaves"], picker: picker) { "/tmp/\($0)" }
             let sheet = NewBranchSheet(form: form)
             sheet.window.appearance = NSAppearance(named: look)

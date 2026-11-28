@@ -96,7 +96,7 @@ final class PullUseCase {
     /// A fast-forward-only pull found commits on both sides; the local ones can go on top of the upstream, or the two can be merged.
     /// The pull fetched first, so the counts are read again rather than taken from before it.
     private func offerRebase(after error: GitError, upstream: Pill) async {
-        let fresh: Upstream? = if let branch { await viewModel.repository.upstream(of: branch) } else { nil }
+        let fresh: Branch? = if let branch { await viewModel.repository.branch(branch) } else { nil }
         let summary: LocalizedStringResource = if let ahead = fresh?.ahead, let behind = fresh?.behind {
             LocalizedStringResource("pull.diverged.infoCounts", defaultValue: "Local commits: \(ahead), new on \(upstream.pill): \(behind).", bundle: .module)
         } else {
@@ -126,7 +126,7 @@ final class PullUseCase {
             do {
                 result = if let owner { try await owner.pull(fastForwardOnly) } else { try await repository.fastForwardToUpstream(branch) }
             } catch let error as GitError where error.kind == .divergedPull {
-                let counts = await repository.upstream(of: branch)
+                let counts = await repository.branch(branch)
                 result = BranchUpdate(outcome: .diverged(ahead: counts?.ahead ?? 0, behind: counts?.behind ?? 0), commandLine: fastForwardOnly.commandLine)
             } catch {
                 await viewModel.refresh(note: nil, focus: .followHead)
@@ -135,7 +135,7 @@ final class PullUseCase {
             }
             let commandLine = owner.map { "git -C \($0.path) " + fastForwardOnly.arguments.joined(separator: " ") } ?? result.commandLine ?? ""
             // The pull needed the upstream, so only a race can lose it here; the last read one stands in then.
-            guard let upstream = await repository.upstream(of: branch)?.trackingBranch ?? viewModel.refs.branch(branch)?.upstream else {
+            guard let upstream = await repository.branch(branch)?.upstream?.trackingBranch ?? viewModel.refs.branch(branch)?.upstream?.trackingBranch else {
                 await viewModel.refresh(note: commandLine, focus: .followHead)
                 return
             }
@@ -148,7 +148,7 @@ final class PullUseCase {
                 await viewModel.refresh(note: summary.plain + " · " + commandLine, focus: .followHead)
                 prompter.toast(summary)
             case .upToDate(let reported):
-                let ahead = owner == nil ? reported : await repository.upstream(of: branch)?.ahead ?? 0
+                let ahead = owner == nil ? reported : await repository.branch(branch)?.ahead ?? 0
                 let summary: RefString = if ahead > 0 {
                     RefString(LocalizedStringResource("branch.pull.upToDateUnpushed", defaultValue: "\(branch.pill) is up to date with \(upstream.pill), \(ahead) local commits not pushed yet", bundle: .module))
                 } else {

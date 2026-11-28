@@ -1,5 +1,6 @@
 import XCTest
-@testable import GitEngine
+import GitEngine
+@testable import GitBonsai
 
 /// What a history row offers to check out when remote branches have local counterparts elsewhere in the history.
 final class BranchCheckoutTests: XCTestCase {
@@ -43,8 +44,8 @@ final class BranchCheckoutTests: XCTestCase {
     }
 
     private func choices(at commit: ObjectName) async throws -> [BranchCheckout] {
-        let worktree = Worktree(opening: fixture.path)
-        return BranchCheckout.choices(at: commit, refs: try await worktree.repository.refListing(), checkedOut: try await worktree.status().branch.branch)
+        let worktree = try await Worktree.open(containing: fixture.path)
+        return BranchCheckout.choices(at: commit, refs: try await worktree.repository.refListing(), checkedOut: try await worktree.status().head?.branch)
     }
 
     func testLocalBranchEqualToItsRemoteIsOfferedOnce() async throws {
@@ -110,7 +111,7 @@ final class BranchCheckoutTests: XCTestCase {
 
     func testFastForwardSwitchesAndMovesTheBranch() async throws {
         let tip = try advanceRemote("main")
-        let worktree = Worktree(opening: fixture.path)
+        let worktree = try await Worktree.open(containing: fixture.path)
         _ = try await worktree.repository.fastForward(.localBranch("main"), to: Ref.remoteBranch("main", on: "origin").revision)
         try await worktree.checkout(.localBranch(.localBranch("main")), stashMessage: "carried by the test")
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")

@@ -198,10 +198,11 @@ final class PullPushTests: XCTestCase {
         try await repo.push(.branch(.localBranch("feature"), remote: "origin", remoteBranch: .localBranch("remote-feature"), setUpstream: true, forceWithLease: false))
 
         XCTAssertEqual(try remoteHead(setup, "remote-feature"), tip)
-        let pushed = await repo.upstream(of: .localBranch("feature"))
-        XCTAssertEqual(pushed, Upstream(remote: "origin", branch: .localBranch("remote-feature"), ahead: 0, behind: 0))
-        let current = await repo.upstream(of: .localBranch("elsewhere"))
-        XCTAssertNil(current)
+        let pushed = await repo.branch(.localBranch("feature"))
+        XCTAssertEqual(pushed?.upstream, Upstream(remote: "origin", branch: .localBranch("remote-feature")))
+        XCTAssertEqual(pushed.map { [$0.ahead, $0.behind] }, [0, 0])
+        let current = await repo.branch(.localBranch("elsewhere"))
+        XCTAssertNil(current?.upstream)
     }
 
     func testFirstPushSetsTheUpstreamAndCountsFollowCommits() async throws {
@@ -210,13 +211,14 @@ final class PullPushTests: XCTestCase {
         let repo = setup.local.repository
         try setup.local.git("switch", "-q", "-c", "feature")
         let tip = try setup.local.commit("feature work", file: "feature.txt")
-        let none = await repo.upstream(of: .localBranch("feature"))
-        XCTAssertNil(none)
+        let none = await repo.branch(.localBranch("feature"))
+        XCTAssertNil(none?.upstream)
 
         try await repo.push(.branch(.localBranch("feature"), remote: "origin", remoteBranch: .localBranch("feature"), setUpstream: true, forceWithLease: false))
         XCTAssertEqual(try remoteHead(setup, "feature"), tip)
-        let pushed = await repo.upstream(of: .localBranch("feature"))
-        XCTAssertEqual(pushed, Upstream(remote: "origin", branch: .localBranch("feature"), ahead: 0, behind: 0))
+        let pushed = await repo.branch(.localBranch("feature"))
+        XCTAssertEqual(pushed?.upstream, Upstream(remote: "origin", branch: .localBranch("feature")))
+        XCTAssertEqual(pushed.map { [$0.ahead, $0.behind] }, [0, 0])
 
         try setup.local.commit("two", file: "two.txt")
         try setup.local.commit("three", file: "three.txt")
@@ -225,7 +227,7 @@ final class PullPushTests: XCTestCase {
         try setup.other.commit("theirs", file: "theirs.txt")
         try setup.other.git("push", "-q", "origin", "feature")
         try await repo.fetch(.allRemotes)
-        let diverged = await repo.upstream(of: .localBranch("feature"))
+        let diverged = await repo.branch(.localBranch("feature"))
         XCTAssertEqual(diverged?.ahead, 2)
         XCTAssertEqual(diverged?.behind, 1)
     }

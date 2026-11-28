@@ -76,11 +76,11 @@ final class CommandRulesTests: XCTestCase {
     func testDiscardAllOnlyCountsTrackedChanges() throws {
         let untracked = StatusEntry(path: "new.txt", originalPath: nil, indexState: .unmodified, worktreeState: .unmodified, isUntracked: true, isIgnored: false, conflict: nil, isSubmodule: false)
         let edited = StatusEntry(path: "a.txt", originalPath: nil, indexState: .unmodified, worktreeState: .modified, isUntracked: false, isIgnored: false, conflict: nil, isSubmodule: false)
-        let branch = BranchStatus(headSHA: "abc", branch: .localBranch("main"), upstream: nil, ahead: 0, behind: 0)
-        let onlyUntracked = RepositoryCommandState(status: RepositoryStatus(branch: branch, entries: [untracked]), remotes: [], stashCount: 0, operation: nil)
+        let head = Worktree.Head.branch(.localBranch("main"), at: "abc")
+        let onlyUntracked = RepositoryCommandState(status: RepositoryStatus(head: head, entries: [untracked]), upstream: nil, remotes: [], stashCount: 0, operation: nil)
         XCTAssertEqual(CommandRules.discardAll(onlyUntracked), .noTrackedChanges)
         XCTAssertNil(CommandRules.stageAll(onlyUntracked))
-        let both = RepositoryCommandState(status: RepositoryStatus(branch: branch, entries: [untracked, edited]), remotes: [], stashCount: 0, operation: nil)
+        let both = RepositoryCommandState(status: RepositoryStatus(head: head, entries: [untracked, edited]), upstream: nil, remotes: [], stashCount: 0, operation: nil)
         XCTAssertNil(CommandRules.discardAll(both))
         XCTAssertEqual(both.unstagedCount, 2)
     }

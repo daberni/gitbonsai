@@ -32,18 +32,18 @@ final class CreateBranchUseCase {
         let repository = viewModel.repository
         Task {
             defer { isOpen = false }
-            let tips = (try? await repository.refListing().tips) ?? []
+            let refs = (try? await repository.refListing()) ?? RefListing()
             let headBranch = viewModel.currentBranch
             let headCommit = await viewModel.worktree.commitSummary(.head)
             var current: [RefCatalog.Item] = headCommit.map { [.head(branch: headBranch, commit: $0)] } ?? []
             var picked: RefCatalog.Item?
             if case .commit(let commit) = start {
-                picked = .commit(CommitSummary(sha: commit.id, date: commit.committerDate, subject: commit.subject))
+                picked = .commit(CommitSummary(id: commit.id, date: commit.committerDate, subject: commit.subject))
                 current.append(picked!)
             }
-            let catalog = RefCatalog(tips: tips, current: current)
+            let catalog = RefCatalog(refs: refs, current: current)
             if case .ref(let name) = start { picked = catalog.item(titled: name) }
-            let existing = Set(tips.filter { $0.ref.kind == .branch }.map(\.name))
+            let existing = Set(refs.branches.map(\.name))
             let checkedOut = Set(viewModel.worktrees.compactMap(\.worktree.branchName))
             let free = existing.subtracting(checkedOut)
             // A new worktree starts on the first branch it can check out as it is, otherwise on HEAD with a new branch.

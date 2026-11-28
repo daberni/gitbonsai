@@ -18,7 +18,7 @@ public struct OperationReport: Sendable, Equatable {
 
     /// Counts git's "skipped previously applied commit" warnings and the "-- patch contents already upstream" lines of `--empty=drop`.
     public init(output: String) {
-        let lines = GitOutput.visibleLines(output)
+        let lines = output.visibleLines
         let skipped = Set(lines.compactMap { line -> String? in
             if line.hasPrefix("warning: skipped previously applied commit ") { return String(line.dropFirst("warning: skipped previously applied commit ".count)) }
             if line.hasPrefix("dropping "), line.hasSuffix("-- patch contents already upstream") { return line.split(separator: " ").dropFirst().first.map(String.init) }

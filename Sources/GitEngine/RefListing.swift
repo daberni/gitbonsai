@@ -7,21 +7,18 @@ public struct RefListing: Sendable, Hashable {
     public var tags: [Tag]
     /// The commit each ref points to with its date and subject, tags peeled, as a ref picker shows it.
     public var commitSummaries: [Ref: CommitSummary]
+    /// What every local tag points at, tags of a tree or a blob included, to compare with a remote's tags: one of those is no tag only the remote has.
+    public var tagTargets: [Ref: TagTarget]
 
-    public init(branches: [Branch] = [], remoteTrackingBranches: [RemoteTrackingBranch] = [], tags: [Tag] = [], commitSummaries: [Ref: CommitSummary] = [:]) {
+    public init(branches: [Branch] = [], remoteTrackingBranches: [RemoteTrackingBranch] = [], tags: [Tag] = [], commitSummaries: [Ref: CommitSummary] = [:], tagTargets: [Ref: TagTarget] = [:]) {
         self.branches = branches
         self.remoteTrackingBranches = remoteTrackingBranches
         self.tags = tags
         self.commitSummaries = commitSummaries
+        self.tagTargets = tagTargets
     }
 
-    /// The start points a ref picker offers: every listed ref with its commit, without the `<remote>/HEAD` aliases.
-    public var tips: [RefTip] {
-        refs.compactMap { ref in
-            guard !(ref.kind == .remoteTrackingBranch && ref.shortName.hasSuffix("/HEAD")), let commit = commitSummaries[ref] else { return nil }
-            return RefTip(ref: ref, commit: commit)
-        }
-    }
+
 
     /// Every ref with the commit it points to, tags peeled: branches first, then remote-tracking branches, then tags.
     public var commits: [(ref: Ref, commit: ObjectName)] {

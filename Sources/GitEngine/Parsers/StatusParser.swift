@@ -11,9 +11,6 @@ public enum StatusParser {
         let items = data.split(separator: 0, omittingEmptySubsequences: true).map { String(decoding: $0, as: UTF8.self) }
         var headSHA: String?
         var branch: String?
-        var upstream: String?
-        var ahead = 0
-        var behind = 0
         var entries: [StatusEntry] = []
         var index = 0
         while index < items.count {
@@ -25,11 +22,6 @@ public enum StatusParser {
                 switch parts[0] {
                 case "branch.oid": headSHA = parts[1] == "(initial)" ? nil : parts[1]
                 case "branch.head": branch = parts[1] == "(detached)" ? nil : parts[1]
-                case "branch.upstream": upstream = parts[1]
-                case "branch.ab":
-                    let counts = parts[1].split(separator: " ")
-                    ahead = counts.first.flatMap { Int($0.dropFirst()) } ?? 0
-                    behind = counts.dropFirst().first.flatMap { Int($0.dropFirst()) } ?? 0
                 default: break
                 }
                 continue
@@ -52,8 +44,9 @@ public enum StatusParser {
                 throw ParseError(line: line)
             }
         }
-        let branchStatus = BranchStatus(headSHA: headSHA.map { ObjectName($0) }, branch: branch.map { Ref.localBranch($0) }, upstream: upstream, ahead: ahead, behind: behind)
-        return RepositoryStatus(branch: branchStatus, entries: entries)
+        let commit = headSHA.map { ObjectName($0) }
+        let head: Worktree.Head? = if let branch { .branch(.localBranch(branch), at: commit) } else { commit.map { .detached($0) } }
+        return RepositoryStatus(head: head, entries: entries)
     }
 
     /// `1 XY sub mH mI mW hH hI path`

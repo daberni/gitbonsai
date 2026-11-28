@@ -193,8 +193,10 @@ final class SidebarCellView: NSView {
             let sha = worktree.headSHA?.short ?? ""
             detail = String(localized: "sidebar.worktree.detached", defaultValue: "detached @ \(sha)", bundle: .module, comment: "A worktree on a detached HEAD at a short SHA.")
         }
-        if let branch = info.status?.branch, branch.upstream != nil {
-            let sync = [branch.ahead > 0 ? "↑\(branch.ahead)" : nil, branch.behind > 0 ? "↓\(branch.behind)" : nil].compactMap { $0 }.joined(separator: " ")
+        if let branch = info.branch, branch.upstream != nil {
+            let ahead = branch.ahead ?? 0
+            let behind = branch.behind ?? 0
+            let sync = [ahead > 0 ? "↑\(ahead)" : nil, behind > 0 ? "↓\(behind)" : nil].compactMap { $0 }.joined(separator: " ")
             detail += " · " + (sync.isEmpty ? String(localized: "sidebar.branch.synced", defaultValue: "synced", bundle: .module, comment: "A worktree's branch is even with its upstream.") : sync)
         }
         return detail

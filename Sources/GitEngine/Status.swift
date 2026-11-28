@@ -49,31 +49,13 @@ public struct StatusEntry: Sendable, Hashable, Identifiable {
     public var hasWorktreeChanges: Bool { worktreeState != .unmodified || isUntracked }
 }
 
-public struct BranchStatus: Sendable, Hashable {
-    /// Nil on an unborn branch (fresh repository).
-    public let headSHA: ObjectName?
-    /// Nil when HEAD is detached.
-    public let branch: Ref?
-    /// The upstream as `git status` names it, such as `origin/main`, for showing; `Ref.upstream` has the ref itself.
-    public let upstream: String?
-    public let ahead: Int
-    public let behind: Int
-
-    public init(headSHA: ObjectName?, branch: Ref?, upstream: String?, ahead: Int, behind: Int) {
-        self.headSHA = headSHA
-        self.branch = branch
-        self.upstream = upstream
-        self.ahead = ahead
-        self.behind = behind
-    }
-}
-
 public struct RepositoryStatus: Sendable, Hashable {
-    public let branch: BranchStatus
+    /// What the worktree has checked out; nil only when git reports neither a branch nor a commit. The branch's upstream and counts come with the ref listing.
+    public let head: Worktree.Head?
     public let entries: [StatusEntry]
 
-    public init(branch: BranchStatus, entries: [StatusEntry]) {
-        self.branch = branch
+    public init(head: Worktree.Head?, entries: [StatusEntry]) {
+        self.head = head
         self.entries = entries
     }
 

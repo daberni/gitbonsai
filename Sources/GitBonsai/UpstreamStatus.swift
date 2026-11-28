@@ -5,7 +5,9 @@ import GitEngine
 final class UpstreamStatus {
     private let viewModel: GraphViewModel
     private(set) var branch: Ref?
-    private(set) var upstream: Upstream?
+    /// The checked-out branch as last read, with its upstream and the counts against it.
+    private(set) var branchState: Branch?
+    var upstream: Upstream? { branchState?.upstream }
     private(set) var defaultMode: PullMode = .fastForwardOnly
     private(set) var remotes: [Remote] = []
     /// Called after a refresh, to update the toolbar.
@@ -45,20 +47,14 @@ final class UpstreamStatus {
         let repository = viewModel.repository
         let branch = viewModel.currentBranch
         return Task {
-            async let upstream: Upstream? = if let branch { await repository.upstream(of: branch) } else { nil }
+            async let read: Branch? = if let branch { await repository.branch(branch) } else { nil }
             async let mode = repository.defaultPullMode()
             async let remotes = (try? repository.remotes()) ?? []
-            let state = await (upstream, mode, remotes)
+            let state = await (read, mode, remotes)
             guard current == generation else { return }
             self.branch = branch
-            (self.upstream, defaultMode, self.remotes) = state
+            (self.branchState, defaultMode, self.remotes) = state
             onChange?()
         }
-    }
-
-    /// The remote of a local branch's upstream, the longest matching name so remotes with slashes resolve; nil when no known remote matches.
-    func remote(ofUpstream upstream: Ref) -> Remote? {
-        guard upstream.kind == .remoteTrackingBranch else { return nil }
-        return remotes.filter { upstream.shortName.hasPrefix($0.name + "/") }.max { $0.name.count < $1.name.count }
     }
 }

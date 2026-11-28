@@ -30,12 +30,12 @@ struct RepositoryCommandState: Sendable, Equatable {
         self.operation = operation
     }
 
-    init(status: RepositoryStatus?, remotes: [Remote], stashCount: Int, operation: OperationProgress.Kind?) {
+    init(status: RepositoryStatus?, upstream: Ref?, remotes: [Remote], stashCount: Int, operation: OperationProgress.Kind?) {
         let entries = status?.entries.filter { !$0.isIgnored } ?? []
         self.init(
-            branch: status?.branch.branch,
-            headSHA: status?.branch.headSHA,
-            upstream: status?.branch.upstream,
+            branch: status?.head?.branch,
+            headSHA: status?.head?.commit,
+            upstream: upstream?.shortName,
             remotes: remotes,
             stagedCount: status?.staged.count ?? 0,
             unstagedCount: status?.unstaged.count ?? 0,

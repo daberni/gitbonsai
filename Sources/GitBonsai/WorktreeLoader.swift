@@ -6,6 +6,8 @@ struct WorktreeInfo: Sendable, Hashable, Identifiable {
     let worktree: Worktree
     /// Nil when the worktree folder is missing or its status could not be read.
     let status: RepositoryStatus?
+    /// Its checked-out branch from the ref listing, with upstream and counts; set where the listing is at hand.
+    var branch: Branch? = nil
 }
 
 /// Reads the repository's worktrees and, separately, their working directory statuses.

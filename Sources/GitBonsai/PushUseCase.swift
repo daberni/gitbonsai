@@ -52,10 +52,8 @@ final class PushUseCase {
             entry.toolTip = "git push -u"
             return entry
         }
-        guard let remote = status.remote(ofUpstream: upstream) else { return nil }
-        let remoteBranch = Ref.localBranch(String(upstream.shortName.dropFirst(remote.name.count + 1)))
         return MenuEntry(LocalizedStringResource("branch.menu.push", defaultValue: "Push \(name.pill)", bundle: .module)) { [weak self] in
-            self?.push(.branch(name, remote: remote, remoteBranch: remoteBranch, setUpstream: false, forceWithLease: false), upstream: upstream)
+            self?.push(.branch(name, remote: upstream.remote, remoteBranch: upstream.branch, setUpstream: false, forceWithLease: false), upstream: upstream.trackingBranch)
         }
     }
 

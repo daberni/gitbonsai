@@ -99,7 +99,7 @@ final class BranchActions {
         sections.integrate = viewModel.commit(of: ref).flatMap { fastForward.entry(to: .ref(ref, at: $0)) }.map { [$0.movingHead] } ?? []
         guard !counterpart else { return sections }
         sections.integrate += integrateItems(ref, inHistory: inHistory)
-        sections.sync = viewModel.refs.branches.filter { $0.upstream == ref }.compactMap { pullUseCase.entry(for: $0.ref)?.movingHead }
+        sections.sync = viewModel.refs.branches.filter { $0.upstream?.trackingBranch == ref }.compactMap { pullUseCase.entry(for: $0.ref)?.movingHead }
         sections.copy = copyItems(ref, sha: !inHistory)
         sections.remove = [MenuEntry(LocalizedStringResource("branch.menu.deleteAsking", defaultValue: "Delete \(ref.pill)…", bundle: .module)) { [weak self] in self?.deleteRemote(branch, on: remote) }]
         return sections
@@ -113,7 +113,7 @@ final class BranchActions {
     /// A remote-tracking branch exists for the branch's upstream or under its name on any remote, as `branchDeletion(of:)` collects them; an upstream that is gone does not count.
     private func hasRemoteCounterpart(_ ref: Ref) -> Bool {
         viewModel.refs.remoteTrackingBranches.contains { candidate in
-            candidate.ref == viewModel.refs.branch(ref)?.upstream || candidate.ref == .remoteBranch(ref.shortName, on: candidate.remote)
+            candidate.ref == viewModel.refs.branch(ref)?.upstream?.trackingBranch || candidate.ref == .remoteBranch(ref.shortName, on: candidate.remote)
         }
     }
 
@@ -150,15 +150,15 @@ final class BranchActions {
         let repository = viewModel.repository
         let form = ActionForm(title: LocalizedStringResource("branch.upstream.title", defaultValue: "Upstream of \(name.pill)", bundle: .module), confirm: LocalizedStringResource("common.apply", defaultValue: "Apply", bundle: .module))
         Task {
-            let tips = (try? await repository.refListing().tips) ?? []
-            let catalog = RefCatalog.remoteBranches(tips)
-            let suggested = viewModel.refs.branch(ref)?.upstream?.shortName ?? catalog.groups(matching: "").flatMap(\.matches).map(\.item.title).first { $0.hasSuffix("/" + ref.shortName) } ?? ""
+            let refs = (try? await repository.refListing()) ?? RefListing()
+            let catalog = RefCatalog.remoteBranches(refs)
+            let suggested = viewModel.refs.branch(ref)?.upstream?.trackingBranch.shortName ?? catalog.groups(matching: "").flatMap(\.matches).map(\.item.title).first { $0.hasSuffix("/" + ref.shortName) } ?? ""
             form.addRefPicker(key: "upstream", label: LocalizedStringResource("branch.upstream.remoteBranch", defaultValue: "Remote branch", bundle: .module), worktree: viewModel.worktree, catalog: catalog, selection: catalog.item(titled: suggested))
             if viewModel.refs.branch(ref)?.upstream != nil { form.addCheckbox(LocalizedStringResource("branch.upstream.remove", defaultValue: "Remove upstream", bundle: .module), checked: false) }
             guard let values = await prompter.ask(form) else { return }
             let chosen = values.value("upstream")
             let upstream = values.isChecked ? nil : viewModel.refs.remoteTrackingBranches.first { $0.name == chosen }?.ref
-            guard upstream != viewModel.refs.branch(ref)?.upstream else { return }
+            guard upstream != viewModel.refs.branch(ref)?.upstream?.trackingBranch else { return }
             await runner.perform(failure: LocalizedStringResource("failure.upstream.notSet", defaultValue: "Upstream not set", bundle: .module), note: upstream == nil ? "git branch --unset-upstream" : "git branch --set-upstream-to") { try await $0.repository.setUpstream(of: name, to: upstream) }
         }
     }

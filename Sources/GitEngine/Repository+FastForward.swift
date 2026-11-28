@@ -16,7 +16,7 @@ extension Repository {
 
     /// Fetches the upstream of `branch`, checked out in no worktree, and fast-forwards the branch to it in one command: `git fetch <remote> <upstream>:<branch>`.
     public func fastForwardToUpstream(_ branch: Ref) async throws -> BranchUpdate {
-        guard let upstream = await upstream(of: branch) else { throw FastForwardError.noUpstream(branch: branch) }
+        guard let upstream = await self.branch(branch)?.upstream else { throw FastForwardError.noUpstream(branch: branch) }
         return try await fastForward(branch, to: nil, with: ["fetch", "--no-write-fetch-head", upstream.remote.name, "\(upstream.branch):\(branch)"])
     }
 

@@ -22,7 +22,7 @@ extension RepositoryViewController {
 
     /// The ours and theirs names for the operation that stopped.
     func conflictSides() -> ConflictSides {
-        ConflictSides.of(operationBanner.progress, branch: viewModel.status?.branch.branch, head: viewModel.headSHA) { [operationBanner] sha in operationBanner.name(of: sha).marked }
+        ConflictSides.of(operationBanner.progress, branch: viewModel.status?.head?.branch, head: viewModel.headSHA) { [operationBanner] sha in operationBanner.name(of: sha).marked }
     }
 
     /// The next unresolved file opens; with none left the graph comes back, where the banner offers Continue.

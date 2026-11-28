@@ -1,8 +1,9 @@
 import Foundation
+import GitEngine
 
 /// One branch that checking out a commit can land on, decided from the refs alone.
-public struct BranchCheckout: Sendable, Hashable {
-    public enum Kind: Sendable, Hashable {
+struct BranchCheckout: Sendable, Hashable {
+    enum Kind: Sendable, Hashable {
         /// Switch to the existing local branch.
         case local
         /// The local branch follows `from` and is behind it only; it is fast-forwarded there, as a ref before the checkout when it is not checked out.
@@ -17,15 +18,15 @@ public struct BranchCheckout: Sendable, Hashable {
     }
 
     /// The local branch that ends up checked out.
-    public let branch: Ref
-    public let kind: Kind
+    let branch: Ref
+    let kind: Kind
 
-    public init(branch: Ref, kind: Kind) {
+    init(branch: Ref, kind: Kind) {
         self.branch = branch
         self.kind = kind
     }
 
-    public var target: CheckoutTarget {
+    var target: CheckoutTarget {
         switch kind {
         case .local, .diverged, .ahead, .fastForward: .localBranch(branch)
         case .createTracking(let remote): .remoteBranch(remote: remote, branch: branch)
@@ -34,7 +35,7 @@ public struct BranchCheckout: Sendable, Hashable {
 
     /// The branches a history row at `commit` offers, each local branch once: the branches at the commit first, then for each remote-tracking branch at it the branch that tracks it (or has its name), or a new tracking branch.
     /// `refs` lists all refs of the repository, so that counterparts elsewhere in the history are found; `checkedOut` is the branch of the shown worktree, which offers nothing to switch to.
-    public static func choices(at commit: ObjectName, refs: RefListing, checkedOut: Ref?) -> [BranchCheckout] {
+    static func choices(at commit: ObjectName, refs: RefListing, checkedOut: Ref?) -> [BranchCheckout] {
         var choices: [BranchCheckout] = []
         func add(_ choice: BranchCheckout?) {
             guard let choice, !choices.contains(where: { $0.branch == choice.branch }) else { return }
@@ -49,7 +50,7 @@ public struct BranchCheckout: Sendable, Hashable {
         let ordered = remotes.filter { $0.remote == origin } + remotes.filter { $0.remote != origin }
         for remote in ordered {
             let name = remote.branchOnRemote
-            if let local = refs.branches.first(where: { $0.upstream == remote.ref }) ?? refs.branch(name) {
+            if let local = refs.branches.first(where: { $0.upstream?.trackingBranch == remote.ref }) ?? refs.branch(name) {
                 add(counterpartChoice(local, of: remote, isCheckedOut: local.ref == checkedOut))
             } else {
                 add(BranchCheckout(branch: name, kind: .createTracking(remote: remote.remote)))
@@ -62,7 +63,7 @@ public struct BranchCheckout: Sendable, Hashable {
     /// The relation is known only when `local` tracks `remote`; a branch that merely shares the name is checked out as it is.
     private static func counterpartChoice(_ local: Branch, of remote: RemoteTrackingBranch, isCheckedOut: Bool) -> BranchCheckout? {
         let plain = isCheckedOut ? nil : BranchCheckout(branch: local.ref, kind: .local)
-        guard local.commit != remote.commit, local.upstream == remote.ref, let ahead = local.ahead, let behind = local.behind else { return plain }
+        guard local.commit != remote.commit, local.upstream?.trackingBranch == remote.ref, let ahead = local.ahead, let behind = local.behind else { return plain }
         if behind == 0 { return ahead > 0 ? BranchCheckout(branch: local.ref, kind: .ahead(from: remote.ref, localCommits: ahead)) : plain }
         if ahead == 0 { return BranchCheckout(branch: local.ref, kind: .fastForward(from: remote.ref)) }
         return BranchCheckout(branch: local.ref, kind: .diverged(from: remote.ref, localCommits: ahead))

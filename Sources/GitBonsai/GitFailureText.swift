@@ -54,7 +54,7 @@ enum GitFailureText {
     /// git's output as a terminal would show it, or nil when it says nothing beyond the summary.
     static func details(of error: Error) -> String? {
         guard let gitError = error as? GitError else { return nil }
-        let text = GitOutput.visibleText(gitError.stderr)
+        let text = gitError.visibleText
         return text.isEmpty ? nil : text
     }
 

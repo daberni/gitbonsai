@@ -156,14 +156,6 @@ public struct RebaseResultCommit: Sendable, Equatable {
     public var stopsForEdit: Bool { headAction == .edit }
 }
 
-/// Why a plan cannot run as it is.
-public enum RebasePlanProblem: Sendable, Equatable {
-    /// The first commit that stays squashes or fixes up, and there is nothing before it to fold into.
-    case nothingToFoldInto(RebaseCommit)
-    /// A reword or a squash would leave the commit without a message.
-    case emptyMessage(RebaseCommit)
-}
-
 /// The todo list the app writes for `git rebase --interactive [--onto <onto>] <base>`, oldest commit first, with the messages it supplies. Lists show it newest on top through `step(atRow:)`.
 public struct RebasePlan: Sendable, Equatable {
     public var base: ObjectName
@@ -265,7 +257,8 @@ public struct RebasePlan: Sendable, Equatable {
         }
     }
 
-    public var problem: RebasePlanProblem? {
+    /// Why the plan cannot run as it is: `nothingToFoldInto` or `emptyMessage`; nil when it can.
+    public var problem: RebasePlanError? {
         if let first = steps.first(where: { $0.commit != nil && $0.action != .drop }), first.action.foldsIntoPrevious, let commit = first.commit {
             return .nothingToFoldInto(commit)
         }

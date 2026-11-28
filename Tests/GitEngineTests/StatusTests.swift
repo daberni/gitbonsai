@@ -26,9 +26,8 @@ final class StatusTests: XCTestCase {
         let status = try await fixture.worktree.status()
         let byPath = Dictionary(uniqueKeysWithValues: status.entries.map { ($0.path, $0) })
 
-        XCTAssertEqual(status.branch.headSHA, head2)
-        XCTAssertEqual(status.branch.branch, .localBranch("main"))
-        XCTAssertNil(status.branch.upstream)
+        XCTAssertEqual(status.head?.commit, head2)
+        XCTAssertEqual(status.head?.branch, .localBranch("main"))
 
         let staged = try XCTUnwrap(byPath["staged.txt"])
         XCTAssertEqual(staged.indexState, .added)
@@ -70,8 +69,8 @@ final class StatusTests: XCTestCase {
 
         let status = try await fixture.worktree.status()
 
-        XCTAssertNil(status.branch.branch)
-        XCTAssertEqual(status.branch.headSHA, ours)
+        XCTAssertNil(status.head?.branch)
+        XCTAssertEqual(status.head?.commit, ours)
         XCTAssertTrue(status.hasConflicts)
         let conflict = try XCTUnwrap(status.conflicted.first)
         XCTAssertEqual(conflict.path, "c.txt")
@@ -87,12 +86,13 @@ final class StatusTests: XCTestCase {
 
         let status = try await fixture.worktree.status()
 
-        XCTAssertNil(status.branch.headSHA)
-        XCTAssertEqual(status.branch.branch, .localBranch("main"))
+        XCTAssertNil(status.head?.commit)
+        XCTAssertEqual(status.head?.branch, .localBranch("main"))
         XCTAssertEqual(status.entries.map(\.path), ["new.txt"])
     }
 
-    func testUpstreamAheadBehindHeaders() async throws {
+    /// The branch read afresh has its upstream and the commits on either side; the status itself only knows what is checked out.
+    func testBranchReadAfreshHasUpstreamAheadAndBehind() async throws {
         let remote = try FixtureRepo(name: "remote")
         defer { remote.remove() }
         let first = try remote.commit("one")
@@ -106,11 +106,12 @@ final class StatusTests: XCTestCase {
         try fixture.commit("local", file: "l.txt")
         try fixture.commit("local 2", file: "l2.txt")
 
-        let status = try await fixture.worktree.status()
+        let branch = await fixture.worktree.repository.branch(.localBranch("main"))
 
-        XCTAssertEqual(status.branch.upstream, "origin/main")
-        XCTAssertEqual(status.branch.ahead, 2)
-        XCTAssertEqual(status.branch.behind, 1)
+        XCTAssertEqual(branch?.upstream, Upstream(remote: "origin", branch: .localBranch("main")))
+        XCTAssertEqual(branch?.upstream?.trackingBranch, .remoteBranch("main", on: "origin"))
+        XCTAssertEqual(branch?.ahead, 2)
+        XCTAssertEqual(branch?.behind, 1)
     }
 
     /// A submodule with a new commit and a dirty working tree shows as one submodule entry, not as its files.

@@ -144,8 +144,10 @@ final class GraphViewModel {
         reload()
     }
 
-    var headSHA: ObjectName? { status?.branch.headSHA }
-    var currentBranch: Ref? { status?.branch.branch }
+    var headSHA: ObjectName? { status?.head?.commit }
+    var currentBranch: Ref? { status?.head?.branch }
+    /// The remote-tracking branch the checked-out branch follows, from the ref listing.
+    var currentUpstream: Ref? { currentBranch.flatMap { refs.branch($0)?.upstream?.trackingBranch } }
 
     /// Whether `ref` is the branch this tab's worktree has checked out.
     func isCheckedOut(_ ref: Ref) -> Bool { ref.kind == .branch && ref == currentBranch }

@@ -201,19 +201,4 @@ final class IntegrateTests: XCTestCase {
         XCTAssertEqual(rebased.outcome, .integrated(.rebase))
         XCTAssertEqual(try linked.objectName("HEAD"), older)
     }
-
-    /// The history row of `origin/topic` offers `topic`, which is checked out in the linked worktree, as diverged; the app goes there instead of resetting it.
-    func testRowOfDivergedRemoteOffersTheLocalBranch() async throws {
-        let remoteTip = try advanceRemote(file: "remote.txt", contents: "remote\n")
-        _ = try topicInWorktree(file: "local.txt", contents: "local\n")
-        try fixture.git("remote", "add", "origin", fixture.path)
-        try fixture.git("config", "branch.topic.remote", "origin")
-        try fixture.git("config", "branch.topic.merge", "refs/heads/topic")
-
-        let opened = Worktree(opening: fixture.path)
-
-        let choices = BranchCheckout.choices(at: remoteTip, refs: try await opened.repository.refListing(), checkedOut: try await opened.status().branch.branch)
-
-        XCTAssertEqual(choices, [BranchCheckout(branch: .localBranch("topic"), kind: .diverged(from: .remoteBranch("topic", on: "origin"), localCommits: 1))])
-    }
 }

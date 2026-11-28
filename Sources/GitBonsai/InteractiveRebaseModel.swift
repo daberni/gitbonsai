@@ -159,7 +159,8 @@ final class InteractiveRebaseModel {
         switch plan.problem {
         case let .nothingToFoldInto(commit)?: RefString(LocalizedStringResource("rebase.error.cannotFold", defaultValue: "\(commit.id.pill) can’t fold into the commit below: no commit stays below it.", bundle: .module))
         case let .emptyMessage(commit)?: RefString(LocalizedStringResource("rebase.error.emptyMessage", defaultValue: "The commit from \(commit.id.pill) needs a message.", bundle: .module))
-        case nil: nil
+        // A plan reports only the two above; the other errors come from reading or running a rebase.
+        default: nil
         }
     }
 

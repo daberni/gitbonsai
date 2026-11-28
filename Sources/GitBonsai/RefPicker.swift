@@ -18,7 +18,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
     private let scroll = NSScrollView()
     private let popover = NSPopover()
     private let worktree: Worktree
-    private var catalog = RefCatalog(tips: [], current: [])
+    private var catalog = RefCatalog(refs: RefListing(), current: [])
     private var rows: [Row] = []
     /// Each query starts a new SHA lookup; only the latest one may update the list.
     private var lookup = 0

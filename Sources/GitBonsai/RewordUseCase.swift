@@ -63,8 +63,8 @@ final class RewordUseCase {
             let published = await worktree.publishedCommitCount(rewrittenBy: plan.base)
             guard editor === self.editor else { return }
             self.plan = plan
-            hint = CommitActions.publishedHint(published, upstream: viewModel.status?.branch.upstream)
-            editor.showNote(Self.note(plan, published: published, upstream: viewModel.status?.branch.upstream, hasStaged: hasStaged))
+            hint = CommitActions.publishedHint(published, upstream: viewModel.currentUpstream?.shortName)
+            editor.showNote(Self.note(plan, published: published, upstream: viewModel.currentUpstream?.shortName, hasStaged: hasStaged))
             editor.canSave = true
         } catch {
             guard editor === self.editor else { return }

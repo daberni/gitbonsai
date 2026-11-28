@@ -4,7 +4,7 @@ import GitEngine
 /// The commands of a repository tab: those its controllers register, and the ones that belong to the tab as a whole (commit form, worktree, search, opening the folder elsewhere).
 extension RepositoryViewController: CommandProvider {
     var commandState: RepositoryCommandState {
-        RepositoryCommandState(status: viewModel.status, remotes: fetchUseCase.remotes, stashCount: viewModel.stashes.count, operation: operationBanner.progress?.kind)
+        RepositoryCommandState(status: viewModel.status, upstream: viewModel.currentUpstream, remotes: fetchUseCase.remotes, stashCount: viewModel.stashes.count, operation: operationBanner.progress?.kind)
     }
 
     var commandProviders: [CommandProvider] {

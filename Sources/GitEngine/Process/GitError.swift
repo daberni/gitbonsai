@@ -3,6 +3,9 @@ import Synchronization
 import os
 
 public struct GitError: Error, Sendable, CustomStringConvertible {
+    /// What git wrote to stderr as a terminal shows it: carriage-return progress collapsed, surrounding blank lines removed.
+    public var visibleText: String { stderr.visibleText }
+
     public let arguments: [String]
     public let exitCode: Int32
     public let stderr: String
@@ -74,7 +77,7 @@ extension GitError {
                 self = refusal
                 return
             }
-            let lines = GitOutput.visibleLines(stderr).filter { !$0.hasPrefix("hint:") }
+            let lines = stderr.visibleLines.filter { !$0.hasPrefix("hint:") }
             if let failure = Self.step(in: lines, marker: "could not apply ", make: Kind.couldNotApply) ?? Self.step(in: lines, marker: "could not revert ", make: Kind.couldNotRevert) {
                 self = failure
             } else if let index = lines.firstIndex(where: { $0.contains("would be overwritten by") }) {
@@ -108,7 +111,7 @@ extension GitError {
 
         /// git's first `fatal:` or `error:` line without its prefix, or its first line; the words a kind without its own sentence is shown with.
         public static func firstMessage(of stderr: String) -> String {
-            firstMessage(in: GitOutput.visibleLines(stderr).filter { !$0.hasPrefix("hint:") })
+            firstMessage(in: stderr.visibleLines.filter { !$0.hasPrefix("hint:") })
         }
 
         private static func firstMessage(in lines: [String]) -> String {
@@ -144,18 +147,5 @@ extension GitError {
             if let range = line.range(of: "Merge conflict in ") { return String(line[range.upperBound...]) }
             return line.split(separator: ":", maxSplits: 1).last.map { $0.trimmingCharacters(in: .whitespaces) }
         }
-    }
-}
-
-/// git's output as a terminal shows it.
-public enum GitOutput {
-    /// Lines as a terminal leaves them: progress overwrites itself with carriage returns, so only the last part of each line stays.
-    public static func visibleLines(_ output: String) -> [String] {
-        output.split(separator: "\n", omittingEmptySubsequences: false).map { $0.split(separator: "\r").last.map(String.init) ?? "" }
-    }
-
-    /// git's output with carriage-return progress collapsed and surrounding blank lines removed.
-    public static func visibleText(_ output: String) -> String {
-        visibleLines(output).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

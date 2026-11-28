@@ -75,12 +75,12 @@ final class TagActions {
     /// Reads the local tags and asks the remotes whose answer is missing or stale; their marks follow when they answer.
     func reload() async {
         let repository = viewModel.repository
-        async let loadedTags = try? repository.refListing().tags.sorted { $0.date > $1.date }
+        async let loadedRefs = try? repository.refListing()
         async let loadedRemotes = try? repository.remotes()
-        async let loadedTargets = try? repository.localTagTargets()
-        tags = await loadedTags ?? []
+        let refs = await loadedRefs
+        tags = refs?.tags.sorted { $0.date > $1.date } ?? []
         remotes = await loadedRemotes ?? []
-        localTargets = await loadedTargets ?? [:]
+        localTargets = refs?.tagTargets ?? [:]
         await remoteTags.refresh(repository: repository, remotes: remotes)
         render()
     }

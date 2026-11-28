@@ -26,7 +26,7 @@ final class RefsTests: XCTestCase {
         let main = try XCTUnwrap(refs.branch("refs/heads/main"))
         XCTAssertEqual(main.name, "main")
         XCTAssertEqual(main.commit, local)
-        XCTAssertEqual(main.upstream, .remoteBranch("main", on: "origin"))
+        XCTAssertEqual(main.upstream?.trackingBranch, .remoteBranch("main", on: "origin"))
         XCTAssertEqual(main.ahead, 1)
         XCTAssertEqual(main.behind, 1)
 
@@ -81,8 +81,8 @@ final class RefsTests: XCTestCase {
 
         XCTAssertEqual(refs["main"].map { [$0.ahead, $0.behind] }, [0, 1])
         XCTAssertEqual(refs["feature"].map { [$0.ahead, $0.behind] }, [2, 0])
-        XCTAssertEqual(refs["stale"]?.upstream, .remoteBranch("main", on: "origin"))
-        XCTAssertNil(refs["even"]?.ahead, "git reports nothing for a branch even with its upstream")
+        XCTAssertEqual(refs["stale"]?.upstream?.trackingBranch, .remoteBranch("main", on: "origin"))
+        XCTAssertEqual(refs["even"].map { [$0.ahead, $0.behind] }, [0, 0], "git reports nothing for a branch even with its upstream")
     }
 }
 

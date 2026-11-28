@@ -8,19 +8,10 @@ public struct DiscoveredRepository: Sendable, Codable, Hashable {
     public var branch: String?
     /// True for a linked worktree or submodule whose repository lies outside the scanned folders, so it stands on its own.
     public let isLinked: Bool
-    public var worktrees: [Worktree]
+    /// The linked worktrees of the repository, each a folder with its branch and `isLinked` set.
+    public var worktrees: [DiscoveredRepository]
 
-    public struct Worktree: Sendable, Codable, Hashable {
-        public let path: String
-        public var branch: String?
-
-        public init(path: String, branch: String?) {
-            self.path = path
-            self.branch = branch
-        }
-    }
-
-    public init(path: String, branch: String?, isLinked: Bool = false, worktrees: [Worktree] = []) {
+    public init(path: String, branch: String?, isLinked: Bool = false, worktrees: [DiscoveredRepository] = []) {
         self.path = path
         self.branch = branch
         self.isLinked = isLinked
@@ -130,15 +121,15 @@ public enum RepositoryDiscovery {
     }
 
     /// `<git dir>/worktrees/<name>/gitdir` names the `.git` file of each linked worktree; a worktree whose folder is gone is left out.
-    private static func linkedWorktrees(of gitDirectory: String) -> [DiscoveredRepository.Worktree] {
+    private static func linkedWorktrees(of gitDirectory: String) -> [DiscoveredRepository] {
         let administrative = gitDirectory + "/worktrees"
         let names = directoryEntries(administrative).filter(\.isDirectory).map(\.name)
-        let worktrees = names.compactMap { name -> DiscoveredRepository.Worktree? in
+        let worktrees = names.compactMap { name -> DiscoveredRepository? in
             let entry = administrative + "/" + name
             guard let marker = firstLine(of: entry + "/gitdir") else { return nil }
             let path = URL(fileURLWithPath: marker).deletingLastPathComponent().path
             guard FileManager.default.fileExists(atPath: path) else { return nil }
-            return DiscoveredRepository.Worktree(path: path, branch: branch(inGitDirectory: entry))
+            return DiscoveredRepository(path: path, branch: branch(inGitDirectory: entry), isLinked: true)
         }
         return worktrees.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     }
