@@ -62,7 +62,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         let title = NSTextField(labelWithString: "")
         title.font = Theme.title
         title.textColor = Theme.ink
-        title.setText(LocalizedStringResource("rebase.sheet.heading", defaultValue: "Rebase \(RefLabel.branch(model.branch)) interactively", bundle: .module))
+        title.setText(LocalizedStringResource("rebase.sheet.heading", defaultValue: "Rebase \(model.branch.pill) interactively", bundle: .module))
         let keys = NSTextField(labelWithString: String(localized: "rebase.sheet.hint", defaultValue: "Newest on top · drag or ⌥↑ ⌥↓ to move, p r e s f d to choose the action · column edges can be dragged", bundle: .module))
         keys.font = Theme.caption
         keys.textColor = Theme.inkMuted
@@ -205,7 +205,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         list.refresh()
         preview.show(model)
         summary.setText(model.isUnchanged && !model.plan.movesBase ? RefString(LocalizedStringResource("rebase.sheet.nothingChanged", defaultValue: "Nothing changed", bundle: .module)) : model.summary)
-        let problemText = model.problemText ?? (model.plan.dropsEverything ? RefString(LocalizedStringResource("rebase.sheet.allDropped", defaultValue: "All commits dropped: \(RefLabel.branch(model.branch)) will be reset to \(RefLabel.commit(model.targetCommit.id)).", bundle: .module)) : nil)
+        let problemText = model.problemText ?? (model.plan.dropsEverything ? RefString(LocalizedStringResource("rebase.sheet.allDropped", defaultValue: "All commits dropped: \(model.branch.pill) will be reset to \(model.targetCommit.id.pill).", bundle: .module)) : nil)
         problem.textColor = model.plan.problem == nil ? Theme.ochre : Theme.persimmon
         problem.setText(problemText ?? RefString(verbatim: " "))
         problem.toolTip = problemText?.plain
@@ -226,15 +226,15 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         let folded = model.plan.groups.first { $0.first?.commit?.id == head?.id }.map { $0.count - 1 } ?? 0
         switch (model.steps[index].action, head) {
         case (.drop, _), (_, nil):
-            messageCaption.setText(LocalizedStringResource("rebase.sheet.messageDropped", defaultValue: "\(RefLabel.commit(commit.id)) is dropped", bundle: .module))
+            messageCaption.setText(LocalizedStringResource("rebase.sheet.messageDropped", defaultValue: "\(commit.id.pill) is dropped", bundle: .module))
         case let (_, head?) where folded > 0 && editable:
-            messageCaption.setText(LocalizedStringResource("rebase.sheet.messageCombined", defaultValue: "Message of \(RefLabel.commit(head.id)) with \(folded) combined commits", bundle: .module))
+            messageCaption.setText(LocalizedStringResource("rebase.sheet.messageCombined", defaultValue: "Message of \(head.id.pill) with \(folded) combined commits", bundle: .module))
         case let (_, head?) where folded > 0:
-            messageCaption.setText(LocalizedStringResource("rebase.sheet.messageCombinedFixup", defaultValue: "Message of \(RefLabel.commit(head.id)) with \(folded) combined commits (fixup keeps it)", bundle: .module))
+            messageCaption.setText(LocalizedStringResource("rebase.sheet.messageCombinedFixup", defaultValue: "Message of \(head.id.pill) with \(folded) combined commits (fixup keeps it)", bundle: .module))
         case let (.reword, head?):
-            messageCaption.setText(LocalizedStringResource("rebase.sheet.messageNew", defaultValue: "New message for \(RefLabel.commit(head.id))", bundle: .module))
+            messageCaption.setText(LocalizedStringResource("rebase.sheet.messageNew", defaultValue: "New message for \(head.id.pill)", bundle: .module))
         case let (_, head?):
-            messageCaption.setText(LocalizedStringResource("rebase.sheet.messageKept", defaultValue: "Message of \(RefLabel.commit(head.id)); choose reword to change it", bundle: .module))
+            messageCaption.setText(LocalizedStringResource("rebase.sheet.messageKept", defaultValue: "Message of \(head.id.pill); choose reword to change it", bundle: .module))
         }
         setMessage(model.message(forGroupOf: index) ?? commit.message, editable: editable)
     }

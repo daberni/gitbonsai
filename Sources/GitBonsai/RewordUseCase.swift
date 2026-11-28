@@ -77,10 +77,10 @@ final class RewordUseCase {
     static func note(_ plan: RebasePlan, published: Int, upstream: String?, hasStaged: Bool) -> RefString {
         var parts: [LocalizedStringResource] = [LocalizedStringResource("commit.reword.rewrites", defaultValue: "Rewrites \(plan.steps.count) commits", bundle: .module)]
         if published > 0 {
-            parts.append(upstream.map { LocalizedStringResource("commit.reword.alreadyOnRemote", defaultValue: "\(published) already on \(RefLabel.remoteBranch(.remoteBranch($0)))", bundle: .module) } ?? LocalizedStringResource("commit.reword.alreadyOnUpstream", defaultValue: "\(published) already on the upstream", bundle: .module))
+            parts.append(upstream.map { LocalizedStringResource("commit.reword.alreadyOnRemote", defaultValue: "\(published) already on \(RefName.remoteBranch($0).pill)", bundle: .module) } ?? LocalizedStringResource("commit.reword.alreadyOnUpstream", defaultValue: "\(published) already on the upstream", bundle: .module))
         }
         let moving = plan.branches.values.flatMap { $0 }.sorted()
-        if !moving.isEmpty { parts.append(LocalizedStringResource("commit.reword.alsoMoves", defaultValue: "also moves \(moving.map(RefLabel.branch).joined(separator: ", "))", bundle: .module)) }
+        if !moving.isEmpty { parts.append(LocalizedStringResource("commit.reword.alsoMoves", defaultValue: "also moves \(moving.map(\.pill.marked).joined(separator: ", "))", bundle: .module)) }
         if plan.rewordsHeadAlone, hasStaged { parts.append(LocalizedStringResource("commit.reword.stagedStayOut", defaultValue: "staged changes stay out (--only)", bundle: .module)) }
         if plan.autostash { parts.append(LocalizedStringResource("commit.reword.autostash", defaultValue: "local changes are set aside (--autostash)", bundle: .module)) }
         return RefString(marked: parts.map(\.marked).joined(separator: " · "))

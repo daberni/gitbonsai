@@ -180,7 +180,7 @@ final class NewBranchViewController: NSViewController {
             return
         }
         if existingBranches.contains(candidate) {
-            show(RefString(LocalizedStringResource("branch.new.exists", defaultValue: "A branch \(RefLabel.branch(.localBranch(candidate))) already exists.", bundle: .module)), in: nameMessage, input: nameInput)
+            show(RefString(LocalizedStringResource("branch.new.exists", defaultValue: "A branch \(RefName.localBranch(candidate).pill) already exists.", bundle: .module)), in: nameMessage, input: nameInput)
             return
         }
         Task {

@@ -105,9 +105,9 @@ final class TagActions {
     /// The list's menu of a tag: a tag only on remotes can be fetched or deleted there; a local one leads with the jump to its commit.
     func groups(for name: RefName) -> [[MenuEntry]] {
         guard let tag = tag(name) else {
-            let fetches = rows.remotesOnlyHaving(name).map { remote in MenuEntry(LocalizedStringResource("tag.menu.fetchFrom", defaultValue: "Fetch from \(RefLabel.remote(remote))", bundle: .module)) { [weak self] in self?.fetch(name, from: remote) } }
-            let deletes = rows.remotesOnlyHaving(name).map { remote in MenuEntry(LocalizedStringResource("tag.menu.deleteOn", defaultValue: "Delete on \(RefLabel.remote(remote))…", bundle: .module)) { [weak self] in self?.deleteRemotely(name, on: remote) } }
-            let copy: [MenuEntry] = [MenuEntry(LocalizedStringResource("tag.menu.copyName", defaultValue: "Copy \(RefLabel.tag(name))", bundle: .module)) { [pasteboard] in pasteboard.copy(name.shortName) }]
+            let fetches = rows.remotesOnlyHaving(name).map { remote in MenuEntry(LocalizedStringResource("tag.menu.fetchFrom", defaultValue: "Fetch from \(remote.pill)", bundle: .module)) { [weak self] in self?.fetch(name, from: remote) } }
+            let deletes = rows.remotesOnlyHaving(name).map { remote in MenuEntry(LocalizedStringResource("tag.menu.deleteOn", defaultValue: "Delete on \(remote.pill)…", bundle: .module)) { [weak self] in self?.deleteRemotely(name, on: remote) } }
+            let copy: [MenuEntry] = [MenuEntry(LocalizedStringResource("tag.menu.copyName", defaultValue: "Copy \(name.pill)", bundle: .module)) { [pasteboard] in pasteboard.copy(name.shortName) }]
             return [fetches, deletes, copy]
         }
         var sections = localTagSections(name, commit: tag.commitID)
@@ -124,13 +124,13 @@ final class TagActions {
         sections.sync = offers.compactMap { offer in
             switch offer.push {
             case nil: nil
-            case .add: MenuEntry(LocalizedStringResource("tag.menu.pushTo", defaultValue: "Push \(RefLabel.tag(name)) to \(RefLabel.remote(offer.remote))", bundle: .module)) { [weak self] in self?.push(name, to: offer.remote) }
-            case .replace: MenuEntry(LocalizedStringResource("tag.menu.pushReplace", defaultValue: "Push \(RefLabel.tag(name)) to \(RefLabel.remote(offer.remote)) (replace)…", bundle: .module)) { [weak self] in self?.replace(name, on: offer.remote) }
+            case .add: MenuEntry(LocalizedStringResource("tag.menu.pushTo", defaultValue: "Push \(name.pill) to \(offer.remote.pill)", bundle: .module)) { [weak self] in self?.push(name, to: offer.remote) }
+            case .replace: MenuEntry(LocalizedStringResource("tag.menu.pushReplace", defaultValue: "Push \(name.pill) to \(offer.remote.pill) (replace)…", bundle: .module)) { [weak self] in self?.replace(name, on: offer.remote) }
             }
         }
-        sections.copy = [MenuEntry(LocalizedStringResource("tag.menu.copyName", defaultValue: "Copy \(RefLabel.tag(name))", bundle: .module)) { [pasteboard] in pasteboard.copy(name.shortName) }]
-        sections.remove = [MenuEntry(LocalizedStringResource("tag.menu.delete", defaultValue: "Delete \(RefLabel.tag(name))", bundle: .module)) { [weak self] in self?.deleteLocally(name) }] + offers.filter(\.canDelete).map { offer in
-            MenuEntry(LocalizedStringResource("tag.menu.deleteOn", defaultValue: "Delete on \(RefLabel.remote(offer.remote))…", bundle: .module)) { [weak self] in self?.deleteRemotely(name, on: offer.remote) }
+        sections.copy = [MenuEntry(LocalizedStringResource("tag.menu.copyName", defaultValue: "Copy \(name.pill)", bundle: .module)) { [pasteboard] in pasteboard.copy(name.shortName) }]
+        sections.remove = [MenuEntry(LocalizedStringResource("tag.menu.delete", defaultValue: "Delete \(name.pill)", bundle: .module)) { [weak self] in self?.deleteLocally(name) }] + offers.filter(\.canDelete).map { offer in
+            MenuEntry(LocalizedStringResource("tag.menu.deleteOn", defaultValue: "Delete on \(offer.remote.pill)…", bundle: .module)) { [weak self] in self?.deleteRemotely(name, on: offer.remote) }
         }
         return sections
     }
@@ -153,11 +153,11 @@ final class TagActions {
     }
 
     private func pushFromButton(_ name: RefName) {
-        chooseRemote(from: Self.pushButton, among: rows.remotesPreferredForPush(name, all: remotes), title: { LocalizedStringResource("tag.menu.to", defaultValue: "To \(RefLabel.remote($0))", bundle: .module) }) { [weak self] remote in self?.push(name, to: remote) }
+        chooseRemote(from: Self.pushButton, among: rows.remotesPreferredForPush(name, all: remotes), title: { LocalizedStringResource("tag.menu.to", defaultValue: "To \($0.pill)", bundle: .module) }) { [weak self] remote in self?.push(name, to: remote) }
     }
 
     private func fetchFromButton(_ name: RefName) {
-        chooseRemote(from: Self.fetchButton, among: rows.remotesOnlyHaving(name), title: { LocalizedStringResource("tag.menu.from", defaultValue: "From \(RefLabel.remote($0))", bundle: .module) }) { [weak self] remote in self?.fetch(name, from: remote) }
+        chooseRemote(from: Self.fetchButton, among: rows.remotesOnlyHaving(name), title: { LocalizedStringResource("tag.menu.from", defaultValue: "From \($0.pill)", bundle: .module) }) { [weak self] remote in self?.fetch(name, from: remote) }
     }
 
     /// With one remote the button acts at once; with several it asks which one in a menu below itself.
@@ -182,7 +182,7 @@ final class TagActions {
     /// The remote's tag points elsewhere; only a force push replaces it, so it asks first.
     private func replace(_ name: RefName, on remote: RemoteName) {
         Task {
-            guard await confirm(LocalizedStringResource("tag.replaceRemote.title", defaultValue: "Replace Tag on Remote?", bundle: .module), names: RefString(marked: RefLabel.tag(name) + " " + RefLabel.remote(remote)), button: LocalizedStringResource("tag.replaceRemote.confirm", defaultValue: "Replace", bundle: .module)) else { return }
+            guard await confirm(LocalizedStringResource("tag.replaceRemote.title", defaultValue: "Replace Tag on Remote?", bundle: .module), names: RefString(names: [name, remote]), button: LocalizedStringResource("tag.replaceRemote.confirm", defaultValue: "Replace", bundle: .module)) else { return }
             runner.run(failure: LocalizedStringResource("failure.tag.notPushed", defaultValue: "Tag not pushed", bundle: .module), note: "git push --force \(remote) \(name)") { try await $0.pushTag(name, to: remote, force: true) }
         }
     }
@@ -194,8 +194,8 @@ final class TagActions {
 
     func deleteRemotely(_ name: RefName, on remote: RemoteName) {
         Task {
-            guard await confirm(LocalizedStringResource("tag.deleteRemote.title", defaultValue: "Delete Tag on Remote?", bundle: .module), names: RefString(marked: RefLabel.tag(name) + " " + RefLabel.remote(remote)), button: LocalizedStringResource("tag.deleteRemote.confirm", defaultValue: "Delete on \(remote.rawValue)", bundle: .module)) else { return }
-            runner.run(failure: LocalizedStringResource("failure.tag.notDeletedOnRemote", defaultValue: "Tag not deleted on \(RefLabel.remote(remote))", bundle: .module), note: "git push \(remote) --delete \(name)") { try await $0.deleteRemoteTag(name, on: remote) }
+            guard await confirm(LocalizedStringResource("tag.deleteRemote.title", defaultValue: "Delete Tag on Remote?", bundle: .module), names: RefString(names: [name, remote]), button: LocalizedStringResource("tag.deleteRemote.confirm", defaultValue: "Delete on \(remote.rawValue)", bundle: .module)) else { return }
+            runner.run(failure: LocalizedStringResource("failure.tag.notDeletedOnRemote", defaultValue: "Tag not deleted on \(remote.pill)", bundle: .module), note: "git push \(remote) --delete \(name)") { try await $0.deleteRemoteTag(name, on: remote) }
         }
     }
 

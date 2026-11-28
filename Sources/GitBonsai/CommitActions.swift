@@ -59,7 +59,7 @@ final class CommitActions {
 
     /// Create Branch…, Create Tag… and Create annotated Tag… at the commit.
     private func createEntries(for commit: Commit) -> [MenuEntry] {
-        createEntries(newBranch: { [weak self] in self?.onNewBranch?(.commit(commit)) }, tag: { [weak self] annotated in self?.createTag(at: commit.id.revision, named: RefLabel.commit(commit.id), subject: commit.subject, annotated: annotated) })
+        createEntries(newBranch: { [weak self] in self?.onNewBranch?(.commit(commit)) }, tag: { [weak self] annotated in self?.createTag(at: commit.id.revision, named: commit.id.pill.marked, subject: commit.subject, annotated: annotated) })
     }
 
     /// The same entries for the sidebar's branch menus, starting at the ref itself: `git branch <new> <ref>`, `git tag <name> <ref>`.
@@ -83,12 +83,12 @@ final class CommitActions {
         let inBranch = viewModel.isReachableFromHead(commit.id)
         items += rebaseOnto.entries(branch: branch, commit: commit)
         if !inBranch {
-            items.append(MenuEntry(LocalizedStringResource("commit.menu.cherryPick", defaultValue: "Cherry-Pick onto \(RefLabel.branch(branch))", bundle: .module)) { [weak self] in self?.cherryPick(commit) }.movingHead)
+            items.append(MenuEntry(LocalizedStringResource("commit.menu.cherryPick", defaultValue: "Cherry-Pick onto \(branch.pill)", bundle: .module)) { [weak self] in self?.cherryPick(commit) }.movingHead)
         }
         if !isHead {
             let modes: [(ResetMode, LocalizedStringResource)] = [(.soft, LocalizedStringResource("commit.menu.resetSoft", defaultValue: "Soft – keep changes staged", bundle: .module)), (.mixed, LocalizedStringResource("commit.menu.resetMixed", defaultValue: "Mixed – keep changes in working directory", bundle: .module)), (.hard, LocalizedStringResource("commit.menu.resetHard", defaultValue: "Hard – discard changes…", bundle: .module))]
             let entries = modes.map { mode, title in MenuEntry(title) { [weak self] in self?.reset(branch, to: commit, mode: mode) } }
-            items.append(MenuEntry(LocalizedStringResource("commit.menu.reset", defaultValue: "Reset \(RefLabel.branch(branch)) to here", bundle: .module), submenu: [entries]).movingHead)
+            items.append(MenuEntry(LocalizedStringResource("commit.menu.reset", defaultValue: "Reset \(branch.pill) to here", bundle: .module), submenu: [entries]).movingHead)
         }
         if inBranch {
             items.append(MenuEntry(LocalizedStringResource("commit.menu.revert", defaultValue: "Revert Commit", bundle: .module)) { [weak self] in self?.revert(commit) }.movingHead)
@@ -99,7 +99,7 @@ final class CommitActions {
     // MARK: Actions
 
     private func createWorktree(from commit: Commit) {
-        let form = ActionForm(title: LocalizedStringResource("commit.createWorktree.title", defaultValue: "Create Worktree from \(RefLabel.commit(commit.id))", bundle: .module), info: LocalizedStringResource("commit.createWorktree.info", defaultValue: "Without a branch name it stays detached.", bundle: .module), confirm: LocalizedStringResource("common.create", defaultValue: "Create", bundle: .module))
+        let form = ActionForm(title: LocalizedStringResource("commit.createWorktree.title", defaultValue: "Create Worktree from \(commit.id.pill)", bundle: .module), info: LocalizedStringResource("commit.createWorktree.info", defaultValue: "Without a branch name it stays detached.", bundle: .module), confirm: LocalizedStringResource("common.create", defaultValue: "Create", bundle: .module))
         form.addFolderField(key: "path", label: LocalizedStringResource("common.folder", defaultValue: "Folder", bundle: .module), value: defaultWorktreePath(for: commit))
         form.addField(key: "branch", label: LocalizedStringResource("commit.createWorktree.branch", defaultValue: "New branch (optional)", bundle: .module), required: false)
         Task {
@@ -127,7 +127,7 @@ final class CommitActions {
             if mode == .hard, trackedChanges {
                 let alert = NSAlert()
                 alert.alertStyle = .warning
-                alert.setConfirmation(LocalizedStringResource("commit.reset.title", defaultValue: "Reset Branch and discard Changes?", bundle: .module), names: RefString(marked: RefLabel.branch(branch) + " → " + RefLabel.commit(commit.id)), info: hint ?? RefString(verbatim: ""))
+                alert.setConfirmation(LocalizedStringResource("commit.reset.title", defaultValue: "Reset Branch and discard Changes?", bundle: .module), names: RefString(marked: branch.pill.marked + " → " + commit.id.pill.marked), info: hint ?? RefString(verbatim: ""))
                 alert.addButton(withTitle: String(localized: "common.reset", defaultValue: "Reset", bundle: .module, comment: "Button that resets a branch."))
                 alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
                 alert.buttons.first?.hasDestructiveAction = true
@@ -220,7 +220,7 @@ final class CommitActions {
     static func publishedHint(_ count: Int, upstream: String?) -> RefString? {
         guard count > 0 else { return nil }
         guard let upstream else { return RefString(LocalizedStringResource("commit.rewrite.alreadyOnUpstream", defaultValue: "\(count) commits are already on the upstream; push afterwards only with --force-with-lease", bundle: .module)) }
-        return RefString(LocalizedStringResource("commit.rewrite.alreadyOnRemote", defaultValue: "\(count) commits are already on \(RefLabel.remoteBranch(.remoteBranch(upstream))); push afterwards only with --force-with-lease", bundle: .module))
+        return RefString(LocalizedStringResource("commit.rewrite.alreadyOnRemote", defaultValue: "\(count) commits are already on \(RefName.remoteBranch(upstream).pill); push afterwards only with --force-with-lease", bundle: .module))
     }
 
     /// The status line's note: the command, and the hint when there is one.

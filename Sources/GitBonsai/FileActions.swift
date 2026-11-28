@@ -156,7 +156,7 @@ final class FileActions {
                 if try await repository.hasLocalChanges(at: paths) {
                     let alert = NSAlert()
                     alert.alertStyle = .warning
-                    let names = RefString(marked: paths.map(RefLabel.path).joined(separator: "\n") + "\n← " + RefLabel.commit(revision))
+                    let names = RefString(marked: paths.map { Pill.path($0).marked }.joined(separator: "\n") + "\n← " + revision.pill.marked)
                     if paths.count == 1 {
                         alert.setConfirmation(LocalizedStringResource("files.restore.title", defaultValue: "Restore File?", bundle: .module), names: names)
                     } else {

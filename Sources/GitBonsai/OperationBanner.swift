@@ -62,7 +62,7 @@ final class OperationBannerController {
         let conflicts = viewModel.status?.conflicted.count ?? 0
         // A merge names what it brings in, a rebase where it replays onto.
         let target = progress.kind == .merge ? progress.commit : progress.onto
-        view.show(text: { [weak self] limit in Self.describe(progress, conflicts: conflicts, ontoName: target.map { self?.name(of: $0, limit: limit) ?? RefString(marked: RefLabel.commit($0)) }, nameLimit: limit) }, conflicts: conflicts, canContinue: conflicts == 0 && !isRunning, canSkip: progress.kind.canSkip, canAmend: isEditStop, isEnabled: !isRunning)
+        view.show(text: { [weak self] limit in Self.describe(progress, conflicts: conflicts, ontoName: target.map { self?.name(of: $0, limit: limit) ?? RefString(marked: $0.pill.marked) }, nameLimit: limit) }, conflicts: conflicts, canContinue: conflicts == 0 && !isRunning, canSkip: progress.kind.canSkip, canAmend: isEditStop, isEnabled: !isRunning)
         view.isHidden = false
     }
 
@@ -83,9 +83,9 @@ final class OperationBannerController {
     /// `nameLimit` shortens branch names and the subject in their middle, so a narrow banner gives up names before it cuts the operation off; 0 leaves only the operation's name.
     static func describe(_ progress: OperationProgress, conflicts: Int, ontoName: RefString?, nameLimit: Int? = nil) -> Description {
         let label = progress.kind.label
-        let from = progress.branch.map { RefLabel.mark(shortened($0.shortName, to: nameLimit), .branch) }
+        let from = progress.branch.map { Pill(text: shortened($0.shortName, to: nameLimit), kind: .branch).marked }
         let onto = ontoName?.marked
-        let commit = progress.commit.map(RefLabel.commit)
+        let commit = progress.commit.map(\.pill.marked)
         let full: RefString = switch progress.kind {
         case .rebase:
             if let from, let onto { RefString(LocalizedStringResource("operation.banner.fromOnto", defaultValue: "\(label) of \(from) onto \(onto)", bundle: .module)) }
@@ -99,7 +99,7 @@ final class OperationBannerController {
         let step = progress.step.flatMap { step in progress.total.map { RefString(LocalizedStringResource("operation.banner.step", defaultValue: "Step \(step) of \($0)", bundle: .module)) } }
         // A stop that waits for the user leads, so a narrow banner still says why it waits. The parts are complete on their own and only listed.
         let stop: RefString? = switch (progress.stop, conflicts) {
-        case let (.edit(commit, subject)?, 0): RefString(LocalizedStringResource("operation.banner.stoppedToEdit", defaultValue: "Stopped to edit \(RefLabel.abbreviatedCommit(commit)) “\(shortened(subject, to: nameLimit))”", bundle: .module))
+        case let (.edit(commit, subject)?, 0): RefString(LocalizedStringResource("operation.banner.stoppedToEdit", defaultValue: "Stopped to edit \(Pill.abbreviatedCommit(commit)) “\(shortened(subject, to: nameLimit))”", bundle: .module))
         case let (.exec(command)?, 0): RefString(LocalizedStringResource("operation.banner.execFailed", defaultValue: "“\(command)” failed", bundle: .module))
         default: nil
         }
@@ -129,11 +129,11 @@ final class OperationBannerController {
             default: 3
             }
         }
-        guard let ref = refs.filter({ order($0) < 3 }).min(by: { order($0) < order($1) }) else { return RefString(marked: RefLabel.commit(sha)) }
+        guard let ref = refs.filter({ order($0) < 3 }).min(by: { order($0) < order($1) }) else { return RefString(marked: sha.pill.marked) }
         return switch ref.kind {
-        case .localBranch: RefString(marked: RefLabel.mark(Self.shortened(ref.name, to: limit), .branch))
-        case .tag: RefString(marked: RefLabel.mark(Self.shortened(ref.name, to: limit), .tag))
-        default: RefString(marked: RefLabel.mark(Self.shortened(ref.name, to: limit), .remoteBranch))
+        case .localBranch: RefString(marked: Pill(text: Self.shortened(ref.name, to: limit), kind: .branch).marked)
+        case .tag: RefString(marked: Pill(text: Self.shortened(ref.name, to: limit), kind: .tag).marked)
+        default: RefString(marked: Pill(text: Self.shortened(ref.name, to: limit), kind: .remoteBranch).marked)
         }
     }
 

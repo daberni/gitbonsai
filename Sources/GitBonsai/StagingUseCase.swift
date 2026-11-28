@@ -41,7 +41,7 @@ final class StagingUseCase {
 
     /// Reverts the selected lines of an unstaged or untracked file once the user confirmed it; the index stays as it is.
     func discard(lines: [Int: IndexSet], of file: FileDiff, in source: DiffSource) {
-        confirm(title: LocalizedStringResource("files.discardLines.title", defaultValue: "Discard selected Lines?", bundle: .module), names: RefString(marked: RefLabel.path(file.path))) { [weak self] in
+        confirm(title: LocalizedStringResource("files.discardLines.title", defaultValue: "Discard selected Lines?", bundle: .module), names: RefString(marked: Pill.path(file.path).marked)) { [weak self] in
             self?.run(failure: Self.discardFailure) { try await $0.apply(lines: lines, of: file, in: source, .discard) }
         }
     }
@@ -54,7 +54,7 @@ final class StagingUseCase {
             }
             return
         }
-        confirm(title: LocalizedStringResource("files.discardHunk.title", defaultValue: "Discard Hunk?", bundle: .module), names: RefString(marked: RefLabel.path(file.path))) { [weak self] in
+        confirm(title: LocalizedStringResource("files.discardHunk.title", defaultValue: "Discard Hunk?", bundle: .module), names: RefString(marked: Pill.path(file.path).marked)) { [weak self] in
             self?.run(failure: Self.discardFailure) { try await $0.discard(hunk, of: file) }
         }
     }
@@ -72,7 +72,7 @@ final class StagingUseCase {
                 try trash.forEach { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
             }
         }
-        let names = RefString(marked: (tracked + untracked).map(RefLabel.path).joined(separator: "\n"))
+        let names = RefString(marked: (tracked + untracked).map { Pill.path($0).marked }.joined(separator: "\n"))
         let text = Self.discardInfo(tracked: tracked.count, untracked: untracked.count)
         let title: LocalizedStringResource = tracked.count + untracked.count == 1 ? LocalizedStringResource("files.discard.title", defaultValue: "Discard Changes?", bundle: .module) : LocalizedStringResource("files.discardSeveral.title", defaultValue: "Discard Changes to several Files?", bundle: .module)
         confirm(title: title, names: names, text: text, then: perform)
@@ -89,7 +89,7 @@ final class StagingUseCase {
 
     /// Git has never seen an untracked file, so the sheet says plainly that it is gone for good.
     private func confirmDeletion(of path: String, then perform: @escaping () -> Void) {
-        confirm(title: LocalizedStringResource("files.deleteUntracked.title", defaultValue: "Delete untracked File?", bundle: .module), names: RefString(marked: RefLabel.path(path)), then: perform)
+        confirm(title: LocalizedStringResource("files.deleteUntracked.title", defaultValue: "Delete untracked File?", bundle: .module), names: RefString(marked: Pill.path(path).marked), then: perform)
     }
 
     /// The question comes as a sheet on the window; the destructive button is never the default, so Return does not discard, and Esc cancels too.

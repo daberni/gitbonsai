@@ -1,38 +1,72 @@
 import Foundation
 import GitEngine
 
-/// Marks names inside localized UI copy: `"Rebase \(RefLabel.branch(branch)) onto \(RefLabel.branch(onto))"`.
-/// A marked name is an ordinary `%@` argument for the String Catalog, so a translation may move it; `RefString` finds the mark again and draws the name as a pill.
-/// Marked text belongs in a `LocalizedStringResource` that is shown through `RefString`; in a plain `String(localized:)` the marks would show up as stray characters.
-enum RefLabel {
-    static func branch(_ branch: RefName) -> String { mark(branch.shortName, .branch) }
-    static func remoteBranch(_ branch: RefName) -> String { mark(branch.shortName, .remoteBranch) }
-    static func remote(_ remote: RemoteName) -> String { mark(remote.rawValue, .remote) }
-    static func tag(_ tag: RefName) -> String { mark(tag.shortName, .tag) }
-    /// A branch or tag with the pill its kind takes.
-    static func ref(_ ref: RefName) -> String {
-        if ref.isRemoteBranch { return remoteBranch(ref) }
-        return ref.isTag ? tag(ref) : branch(ref)
-    }
-    /// A commit is always named by its short SHA.
-    static func commit(_ id: ObjectID) -> String { mark(id.short, .commit) }
+/// A name drawn as a pill inside localized UI copy: `"Rebase \(branch.pill) onto \(target.pill)"`.
+/// Interpolated into a `LocalizedStringResource` it is an ordinary `%@` argument for the String Catalog, so a translation may move it; `RefString` finds its mark again and draws the pill.
+/// Pills belong in a `LocalizedStringResource` that is shown through `RefString`; in a plain `String(localized:)` the mark would show up as stray characters, which `LocalizationTests` catches.
+struct Pill: Equatable, CustomLocalizedStringResourceConvertible, PillConvertible {
+    let text: String
+    let kind: RefKind
+
+    static func branch(_ branch: RefName) -> Pill { Pill(text: branch.shortName, kind: .branch) }
+    static func remoteBranch(_ branch: RefName) -> Pill { Pill(text: branch.shortName, kind: .remoteBranch) }
+    static func tag(_ tag: RefName) -> Pill { Pill(text: tag.shortName, kind: .tag) }
     /// A commit git named abbreviated in its own output, such as a todo line or a "could not apply" message.
-    static func abbreviatedCommit(_ name: String) -> String { mark(String(name.prefix(RefString.shortSHA)), .commit) }
-    static func path(_ path: String) -> String { mark(path, .path) }
-    static func worktree(_ name: String) -> String { mark(name, .worktree) }
-    static func stash(_ name: String) -> String { mark(name, .stash) }
+    static func abbreviatedCommit(_ name: String) -> Pill { Pill(text: String(name.prefix(RefString.shortSHA)), kind: .commit) }
+    static func path(_ path: String) -> Pill { Pill(text: path, kind: .path) }
+    /// A worktree by its folder name.
+    static func worktree(_ folder: String) -> Pill { Pill(text: folder, kind: .worktree) }
+    static func stash(_ name: String) -> Pill { Pill(text: name, kind: .stash) }
 
     /// Several paths as one argument, each its own pill, one per line or separated by `separator`.
     static func paths(_ paths: [String], separator: String) -> String {
-        paths.map(path).joined(separator: separator)
+        paths.map { path($0).marked }.joined(separator: separator)
     }
 
     static let start: Character = "\u{E000}"
     static let end: Character = "\u{E001}"
 
-    static func mark(_ name: String, _ kind: RefKind) -> String {
-        "\(start)\(kind.rawValue)\(name)\(end)"
+    /// The pill as marked text, to join several names into one argument or to hand to `RefString(marked:)`.
+    var marked: String { "\(Self.start)\(kind.rawValue)\(text)\(Self.end)" }
+
+    /// The mark looked up nowhere: no table has it as a key, so it resolves to itself.
+    var localizedStringResource: LocalizedStringResource { LocalizedStringResource(stringLiteral: marked) }
+
+    var pill: Pill { self }
+}
+
+/// Anything the app names in its text and draws as a pill: refs, commits, remotes, worktrees, stashes.
+protocol PillConvertible {
+    var pill: Pill { get }
+}
+
+extension RefName: PillConvertible {
+    /// A local branch, remote branch or tag with the pill its kind takes.
+    var pill: Pill {
+        if isRemoteBranch { return .remoteBranch(self) }
+        return isTag ? .tag(self) : .branch(self)
     }
+}
+
+extension Ref: PillConvertible {
+    var pill: Pill { fullName.pill }
+}
+
+extension ObjectID: PillConvertible {
+    /// A commit is always named by its short SHA.
+    var pill: Pill { Pill(text: short, kind: .commit) }
+}
+
+extension RemoteName: PillConvertible {
+    var pill: Pill { Pill(text: rawValue, kind: .remote) }
+}
+
+extension Worktree: PillConvertible {
+    var pill: Pill { .worktree((path as NSString).lastPathComponent) }
+}
+
+extension Stash: PillConvertible {
+    var pill: Pill { .stash(selector) }
 }
 
 extension LocalizedStringResource.BundleDescription {

@@ -8,10 +8,10 @@ enum GitFailureText {
         guard let gitError = error as? GitError else { return RefString(verbatim: error.localizedDescription) }
         let resource: LocalizedStringResource
         switch gitError.kind {
-        case let .couldNotApply(commit, subject) where subject.isEmpty: resource = LocalizedStringResource("failure.reason.couldNotApply", defaultValue: "Commit \(RefLabel.abbreviatedCommit(commit)) could not be applied.", bundle: .module)
-        case let .couldNotApply(commit, subject): resource = LocalizedStringResource("failure.reason.couldNotApplySubject", defaultValue: "Commit \(RefLabel.abbreviatedCommit(commit)) “\(subject)” could not be applied.", bundle: .module)
-        case let .couldNotRevert(commit, subject) where subject.isEmpty: resource = LocalizedStringResource("failure.reason.couldNotRevert", defaultValue: "Commit \(RefLabel.abbreviatedCommit(commit)) could not be reverted.", bundle: .module)
-        case let .couldNotRevert(commit, subject): resource = LocalizedStringResource("failure.reason.couldNotRevertSubject", defaultValue: "Commit \(RefLabel.abbreviatedCommit(commit)) “\(subject)” could not be reverted.", bundle: .module)
+        case let .couldNotApply(commit, subject) where subject.isEmpty: resource = LocalizedStringResource("failure.reason.couldNotApply", defaultValue: "Commit \(Pill.abbreviatedCommit(commit)) could not be applied.", bundle: .module)
+        case let .couldNotApply(commit, subject): resource = LocalizedStringResource("failure.reason.couldNotApplySubject", defaultValue: "Commit \(Pill.abbreviatedCommit(commit)) “\(subject)” could not be applied.", bundle: .module)
+        case let .couldNotRevert(commit, subject) where subject.isEmpty: resource = LocalizedStringResource("failure.reason.couldNotRevert", defaultValue: "Commit \(Pill.abbreviatedCommit(commit)) could not be reverted.", bundle: .module)
+        case let .couldNotRevert(commit, subject): resource = LocalizedStringResource("failure.reason.couldNotRevertSubject", defaultValue: "Commit \(Pill.abbreviatedCommit(commit)) “\(subject)” could not be reverted.", bundle: .module)
         case let .conflicts(paths) where paths.count > shownPaths: resource = LocalizedStringResource("failure.reason.conflictsMore", defaultValue: "Conflicts in \(listed(paths)) and \(paths.count - shownPaths) more.", bundle: .module)
         case let .conflicts(paths): resource = LocalizedStringResource("failure.reason.conflicts", defaultValue: "Conflicts in \(listed(paths)).", bundle: .module)
         case let .localChangesInTheWay(paths) where paths.isEmpty: resource = LocalizedStringResource("failure.reason.localChanges", defaultValue: "Local changes would be overwritten.", bundle: .module)
@@ -74,6 +74,6 @@ enum GitFailureText {
     private static let shownPaths = 3
 
     private static func listed(_ paths: [String]) -> String {
-        RefLabel.paths(Array(paths.prefix(shownPaths)), separator: ", ")
+        Pill.paths(Array(paths.prefix(shownPaths)), separator: ", ")
     }
 }

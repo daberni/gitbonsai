@@ -25,7 +25,7 @@ final class PullUseCase {
     /// The three modes, the default marked and first; every mode carries local changes. Without an upstream the Pull button is disabled and its menu stays empty.
     func groups() -> [[MenuEntry]] {
         guard let branch, let upstream else { return [] }
-        let header = MenuEntry.header(LocalizedStringResource("pull.menu.header", defaultValue: "Pull \(RefLabel.remoteBranch(upstream.trackingBranch)) into \(RefLabel.branch(branch))", bundle: .module))
+        let header = MenuEntry.header(LocalizedStringResource("pull.menu.header", defaultValue: "Pull \(upstream.trackingBranch.pill) into \(branch.pill)", bundle: .module))
         let modes = [defaultMode] + PullMode.allCases.filter { $0 != defaultMode }
         let entries = modes.map { mode in
             var entry = pullEntry(Self.title(of: mode), PullVariant(mode: mode))
@@ -47,7 +47,7 @@ final class PullUseCase {
     func entry(for ref: Ref) -> MenuEntry? {
         guard ref.kind == .localBranch, ref.upstream != nil else { return nil }
         let name = ref.fullName
-        return MenuEntry(LocalizedStringResource("branch.menu.pull", defaultValue: "Pull \(RefLabel.branch(name))", bundle: .module)) { [weak self] in self?.pull(name) }
+        return MenuEntry(LocalizedStringResource("branch.menu.pull", defaultValue: "Pull \(name.pill)", bundle: .module)) { [weak self] in self?.pull(name) }
     }
 
     private func pullEntry(_ title: LocalizedStringResource, _ variant: PullVariant) -> MenuEntry {
@@ -97,7 +97,7 @@ final class PullUseCase {
     private func offerRebase(after error: GitError, upstream: RefName) async {
         let fresh: Upstream? = if let branch { await viewModel.repository.upstream(of: branch) } else { nil }
         let summary: LocalizedStringResource = if let ahead = fresh?.ahead, let behind = fresh?.behind {
-            LocalizedStringResource("pull.diverged.infoCounts", defaultValue: "Local commits: \(ahead), new on \(RefLabel.remoteBranch(upstream)): \(behind).", bundle: .module)
+            LocalizedStringResource("pull.diverged.infoCounts", defaultValue: "Local commits: \(ahead), new on \(upstream.pill): \(behind).", bundle: .module)
         } else {
             .verbatim(RefString(verbatim: ""))
         }
@@ -120,7 +120,7 @@ final class PullUseCase {
                 return
             } catch {
                 await viewModel.refresh(note: nil, focus: .followHead)
-                prompter.report(error, title: LocalizedStringResource("failure.branch.notPulled", defaultValue: "\(RefLabel.branch(branch)) not pulled", bundle: .module))
+                prompter.report(error, title: LocalizedStringResource("failure.branch.notPulled", defaultValue: "\(branch.pill) not pulled", bundle: .module))
                 return
             }
             // The pull needed the upstream, so only a race can lose it here; git's own name for it stands in then.
@@ -132,9 +132,9 @@ final class PullUseCase {
                 prompter.toast(summary)
             case .upToDate(let ahead):
                 let summary: RefString = if ahead > 0 {
-                    RefString(LocalizedStringResource("branch.pull.upToDateUnpushed", defaultValue: "\(RefLabel.branch(branch)) is up to date with \(RefLabel.remoteBranch(upstream)), \(ahead) local commits not pushed yet", bundle: .module))
+                    RefString(LocalizedStringResource("branch.pull.upToDateUnpushed", defaultValue: "\(branch.pill) is up to date with \(upstream.pill), \(ahead) local commits not pushed yet", bundle: .module))
                 } else {
-                    RefString(LocalizedStringResource("branch.pull.upToDate", defaultValue: "\(RefLabel.branch(branch)) is up to date with \(RefLabel.remoteBranch(upstream))", bundle: .module))
+                    RefString(LocalizedStringResource("branch.pull.upToDate", defaultValue: "\(branch.pill) is up to date with \(upstream.pill)", bundle: .module))
                 }
                 await viewModel.refresh(note: summary.plain + " · " + result.commandLine)
                 prompter.toast(summary)
@@ -148,10 +148,10 @@ final class PullUseCase {
 
     /// A pull in another worktree carries its local changes; only there can bringing them back conflict.
     private static func fastForwarded(_ branch: RefName, by commits: Int, to upstream: RefName, place: BranchPullPlace, conflicted: Bool) -> RefString {
-        let name = RefLabel.branch(branch)
-        let target = RefLabel.remoteBranch(upstream)
+        let name = branch.pill.marked
+        let target = upstream.pill.marked
         guard case .worktree(let path) = place else { return RefString(LocalizedStringResource("branch.pull.fastForwarded", defaultValue: "Fast-forwarded \(name) by \(commits) commits to \(target)", bundle: .module)) }
-        let folder = RefLabel.worktree((path as NSString).lastPathComponent)
+        let folder = Pill.worktree((path as NSString).lastPathComponent).marked
         if conflicted {
             return RefString(LocalizedStringResource("branch.pull.fastForwardedInWorktreeConflicts", defaultValue: "Fast-forwarded \(name) by \(commits) commits to \(target) (in worktree \(folder)); local changes came back with conflicts, the stash “autostash” stays", bundle: .module))
         }
@@ -165,12 +165,12 @@ final class PullUseCase {
     private func offerWayOut(branch: RefName, upstream: RefName, ahead: Int, behind: Int, place: BranchPullPlace) async {
         let alert = NSAlert()
         let title = LocalizedStringResource("branch.diverged.title", defaultValue: "Branch and Upstream have diverged", bundle: .module)
-        let names = RefString(marked: RefLabel.branch(branch) + " ↔ " + RefLabel.remoteBranch(upstream))
+        let names = RefString(marked: branch.pill.marked + " ↔ " + upstream.pill.marked)
         let counts = RefString(LocalizedStringResource("branch.pull.divergedInfo", defaultValue: "Local has \(Self.newCommits(ahead)), the upstream \(Self.newCommits(behind)).", bundle: .module))
         let cancel = String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module)
         if case .worktree(let path) = place {
             let folder = (path as NSString).lastPathComponent
-            alert.setConfirmation(title, names: names, info: RefString(LocalizedStringResource("branch.pull.divergedInWorktree", defaultValue: "Pull in its worktree \(RefLabel.worktree(folder)).", bundle: .module)))
+            alert.setConfirmation(title, names: names, info: RefString(LocalizedStringResource("branch.pull.divergedInWorktree", defaultValue: "Pull in its worktree \(Pill.worktree(folder)).", bundle: .module)))
             alert.addButton(withTitle: String(localized: "worktree.action.switchTo", defaultValue: "Switch to Worktree \(folder)", bundle: .module))
             alert.addButton(withTitle: cancel)
             if await prompter.confirm(alert) { onSwitchWorktree?(path) }
@@ -196,7 +196,7 @@ final class PullUseCase {
         case .changesLeftInStash(let conflict):
             prompter.report(GitError(arguments: ["switch", branch.shortName], exitCode: 1, stderr: conflict.conflictedPaths.joined(separator: "\n")), title: LocalizedStringResource("failure.branch.switchedNotPulled", defaultValue: "Switched, but the carried-over changes conflict; not pulled", bundle: .module))
         case .failed(let message):
-            prompter.report(GitError(arguments: ["switch", branch.shortName], exitCode: 1, stderr: message), title: LocalizedStringResource("failure.checkout.notCheckedOut", defaultValue: "\(RefLabel.branch(branch)) not checked out", bundle: .module))
+            prompter.report(GitError(arguments: ["switch", branch.shortName], exitCode: 1, stderr: message), title: LocalizedStringResource("failure.checkout.notCheckedOut", defaultValue: "\(branch.pill) not checked out", bundle: .module))
         }
     }
 
@@ -208,10 +208,10 @@ final class PullUseCase {
             try await viewModel.withUndoPoint(scope: .branch(branch), operation: "git update-ref \(branch)") { try await repository.resetBranchToUpstream(branch, expecting: head) }
             let done = String(localized: "branch.reset.done", defaultValue: "\(branch.shortName) reset to \(upstream.shortName)", bundle: .module)
             await viewModel.refresh(note: done + " · git update-ref \(branch)", focus: .followHead)
-            prompter.toast(RefString(LocalizedStringResource("branch.reset.done", defaultValue: "\(RefLabel.branch(branch)) reset to \(RefLabel.remoteBranch(upstream))", bundle: .module)))
+            prompter.toast(RefString(LocalizedStringResource("branch.reset.done", defaultValue: "\(branch.pill) reset to \(upstream.pill)", bundle: .module)))
         } catch {
             await viewModel.refresh(note: nil, focus: .followHead)
-            prompter.report(error, title: LocalizedStringResource("failure.branch.notReset", defaultValue: "\(RefLabel.branch(branch)) not reset", bundle: .module))
+            prompter.report(error, title: LocalizedStringResource("failure.branch.notReset", defaultValue: "\(branch.pill) not reset", bundle: .module))
         }
     }
 

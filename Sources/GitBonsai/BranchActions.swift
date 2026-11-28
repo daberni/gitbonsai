@@ -50,7 +50,7 @@ final class BranchActions {
         var sections = MenuSections()
         sections.integrate = [fastForward.entry(to: .ref(ref))?.movingHead, fastForward.toHeadEntry(for: ref)].compactMap { $0 }
         if !ref.isHead {
-            let title: LocalizedStringResource = worktreeName.map { folder -> LocalizedStringResource in LocalizedStringResource("worktree.action.switchTo", defaultValue: "Switch to Worktree \(RefLabel.worktree(folder))", bundle: .module) } ?? LocalizedStringResource("checkout.action.branch", defaultValue: "Checkout \(RefLabel.branch(name))", bundle: .module)
+            let title: LocalizedStringResource = worktreeName.map { folder -> LocalizedStringResource in LocalizedStringResource("worktree.action.switchTo", defaultValue: "Switch to Worktree \(Pill.worktree(folder))", bundle: .module) } ?? LocalizedStringResource("checkout.action.branch", defaultValue: "Checkout \(name.pill)", bundle: .module)
             sections.goThere.append(MenuEntry(title) { [weak self] in self?.checkout(.localBranch(name), worktree?.path) }.movingHead)
             sections.integrate += integrateItems(ref, inHistory: inHistory)
             if !inHistory, canCreateWorktree(for: ref) {
@@ -66,7 +66,7 @@ final class BranchActions {
         if !ref.isHead {
             // Deleting asks only for a branch with commits found nowhere else or one checked out in another worktree; only then the entry ends in an ellipsis.
             let asks = worktree != nil || !viewModel.isReachableFromHead(ref.target)
-            let title: LocalizedStringResource = asks ? LocalizedStringResource("branch.menu.deleteAsking", defaultValue: "Delete \(RefLabel.branch(name))…", bundle: .module) : LocalizedStringResource("branch.menu.delete", defaultValue: "Delete \(RefLabel.branch(name))", bundle: .module)
+            let title: LocalizedStringResource = asks ? LocalizedStringResource("branch.menu.deleteAsking", defaultValue: "Delete \(name.pill)…", bundle: .module) : LocalizedStringResource("branch.menu.delete", defaultValue: "Delete \(name.pill)", bundle: .module)
             sections.remove.append(MenuEntry(title) { [weak self] in self?.delete(name, worktree: worktree) })
             if worktree == nil, hasRemoteCounterpart(ref) { sections.remove.append(deleteEverywhereItem(name)) }
         }
@@ -79,10 +79,10 @@ final class BranchActions {
         guard let current = viewModel.currentBranch, !fastForward.canFastForwardCurrent(to: ref.target), !viewModel.isReachableFromHead(ref.target) else { return [] }
         let name = ref.fullName
         let isRemote = ref.kind != .localBranch
-        let mergeTitle: LocalizedStringResource = isRemote ? LocalizedStringResource("branch.menu.mergeRemote", defaultValue: "Merge \(RefLabel.remoteBranch(name)) into \(RefLabel.branch(current))", bundle: .module) : LocalizedStringResource("branch.menu.merge", defaultValue: "Merge \(RefLabel.branch(name)) into \(RefLabel.branch(current))", bundle: .module)
+        let mergeTitle: LocalizedStringResource = isRemote ? LocalizedStringResource("branch.menu.mergeRemote", defaultValue: "Merge \(name.pill) into \(current.pill)", bundle: .module) : LocalizedStringResource("branch.menu.merge", defaultValue: "Merge \(name.pill) into \(current.pill)", bundle: .module)
         var items = [MenuEntry(mergeTitle) { [weak self] in self?.merge(name, into: current) }.movingHead]
         if !inHistory {
-            let rebaseTitle: LocalizedStringResource = isRemote ? LocalizedStringResource("branch.menu.rebaseRemote", defaultValue: "Rebase \(RefLabel.branch(current)) onto \(RefLabel.remoteBranch(name))", bundle: .module) : LocalizedStringResource("branch.menu.rebase", defaultValue: "Rebase \(RefLabel.branch(current)) onto \(RefLabel.branch(name))", bundle: .module)
+            let rebaseTitle: LocalizedStringResource = isRemote ? LocalizedStringResource("branch.menu.rebaseRemote", defaultValue: "Rebase \(current.pill) onto \(name.pill)", bundle: .module) : LocalizedStringResource("branch.menu.rebase", defaultValue: "Rebase \(current.pill) onto \(name.pill)", bundle: .module)
             items.append(MenuEntry(rebaseTitle) { [weak self] in self?.rebaseOnto.rebase(current, onto: ref) }.movingHead)
         }
         return items
@@ -97,14 +97,14 @@ final class BranchActions {
         if local?.isHead != true, !counterpart {
             let worktree = local.flatMap { viewModel.branchesInOtherWorktrees[$0.fullName] }
             let target: CheckoutTarget = local == nil ? .remoteBranch(remote: remote, branch: branch) : .localBranch(branch)
-            sections.goThere = [MenuEntry(LocalizedStringResource("checkout.action.branch", defaultValue: "Checkout \(RefLabel.branch(branch))", bundle: .module)) { [weak self] in self?.checkout(target, worktree?.path) }.movingHead]
+            sections.goThere = [MenuEntry(LocalizedStringResource("checkout.action.branch", defaultValue: "Checkout \(branch.pill)", bundle: .module)) { [weak self] in self?.checkout(target, worktree?.path) }.movingHead]
         }
         sections.integrate = fastForward.entry(to: .ref(ref)).map { [$0.movingHead] } ?? []
         guard !counterpart else { return sections }
         sections.integrate += integrateItems(ref, inHistory: inHistory)
         sections.sync = viewModel.refs.filter { $0.kind == .localBranch && $0.upstream == ref.fullName }.compactMap { pullUseCase.entry(for: $0)?.movingHead }
         sections.copy = copyItems(ref, sha: !inHistory)
-        sections.remove = [MenuEntry(LocalizedStringResource("branch.menu.deleteAsking", defaultValue: "Delete \(RefLabel.remoteBranch(ref.fullName))…", bundle: .module)) { [weak self] in self?.deleteRemote(branch, on: remote) }]
+        sections.remove = [MenuEntry(LocalizedStringResource("branch.menu.deleteAsking", defaultValue: "Delete \(ref.fullName.pill)…", bundle: .module)) { [weak self] in self?.deleteRemote(branch, on: remote) }]
         return sections
     }
 
@@ -140,7 +140,7 @@ final class BranchActions {
     }
 
     private func rename(_ name: RefName) {
-        let form = ActionForm(title: LocalizedStringResource("branch.rename.title", defaultValue: "Rename \(RefLabel.branch(name))", bundle: .module), confirm: LocalizedStringResource("branch.rename.confirm", defaultValue: "Rename", bundle: .module))
+        let form = ActionForm(title: LocalizedStringResource("branch.rename.title", defaultValue: "Rename \(name.pill)", bundle: .module), confirm: LocalizedStringResource("branch.rename.confirm", defaultValue: "Rename", bundle: .module))
         form.addField(key: "name", label: LocalizedStringResource("branch.rename.newName", defaultValue: "New name", bundle: .module), value: name.shortName)
         Task {
             guard let values = await prompter.ask(form), let newName = values.value("name").map(RefName.localBranch), newName != name else { return }
@@ -152,7 +152,7 @@ final class BranchActions {
     private func setUpstream(of ref: Ref) {
         let name = ref.fullName
         let repository = viewModel.repository
-        let form = ActionForm(title: LocalizedStringResource("branch.upstream.title", defaultValue: "Upstream of \(RefLabel.branch(name))", bundle: .module), confirm: LocalizedStringResource("common.apply", defaultValue: "Apply", bundle: .module))
+        let form = ActionForm(title: LocalizedStringResource("branch.upstream.title", defaultValue: "Upstream of \(name.pill)", bundle: .module), confirm: LocalizedStringResource("common.apply", defaultValue: "Apply", bundle: .module))
         Task {
             let tips = (try? await repository.refTips()) ?? []
             let catalog = RefCatalog.remoteBranches(tips)
@@ -167,7 +167,7 @@ final class BranchActions {
     }
 
     func createWorktree(for name: RefName) {
-        let form = ActionForm(title: LocalizedStringResource("branch.createWorktree.title", defaultValue: "Create Worktree for \(RefLabel.branch(name))", bundle: .module), confirm: LocalizedStringResource("common.create", defaultValue: "Create", bundle: .module))
+        let form = ActionForm(title: LocalizedStringResource("branch.createWorktree.title", defaultValue: "Create Worktree for \(name.pill)", bundle: .module), confirm: LocalizedStringResource("common.create", defaultValue: "Create", bundle: .module))
         form.addFolderField(key: "path", label: LocalizedStringResource("common.folder", defaultValue: "Folder", bundle: .module), value: viewModel.defaultWorktreePath(suffix: name.shortName))
         Task {
             guard let values = await prompter.ask(form), let folder = values.value("path") else { return }
@@ -180,8 +180,7 @@ final class BranchActions {
     private func delete(_ name: RefName, worktree: Worktree?) {
         Task {
             if let worktree {
-                let folder = (worktree.path as NSString).lastPathComponent
-                guard await runner.confirm(LocalizedStringResource("branch.deleteWithWorktree.title", defaultValue: "Delete Branch and Worktree?", bundle: .module), names: RefString(marked: RefLabel.branch(name) + " " + RefLabel.worktree(folder)), button: LocalizedStringResource("branch.deleteWithWorktree.confirm", defaultValue: "Delete Worktree and Branch", bundle: .module), destructive: true, style: .informational) else { return }
+                guard await runner.confirm(LocalizedStringResource("branch.deleteWithWorktree.title", defaultValue: "Delete Branch and Worktree?", bundle: .module), names: RefString(names: [name, worktree]), button: LocalizedStringResource("branch.deleteWithWorktree.confirm", defaultValue: "Delete Worktree and Branch", bundle: .module), destructive: true, style: .informational) else { return }
                 guard await runner.removeWorktree(at: worktree.path) else { return }
             }
             await runner.deleteBranch(name)
@@ -191,7 +190,7 @@ final class BranchActions {
     /// `branch` as the remote names it, `refs/heads/…`.
     private func deleteRemote(_ branch: RefName, on remote: RemoteName) {
         Task {
-            guard await runner.confirm(LocalizedStringResource("branch.deleteRemote.title", defaultValue: "Delete Remote Branch?", bundle: .module), names: RefString(marked: RefLabel.remoteBranch(.remoteBranch(branch.shortName, on: remote))), button: LocalizedStringResource("branch.deleteRemote.confirm", defaultValue: "Delete on Remote", bundle: .module), destructive: true, style: .informational) else { return }
+            guard await runner.confirm(LocalizedStringResource("branch.deleteRemote.title", defaultValue: "Delete Remote Branch?", bundle: .module), names: RefString(marked: RefName.remoteBranch(branch.shortName, on: remote).pill.marked), button: LocalizedStringResource("branch.deleteRemote.confirm", defaultValue: "Delete on Remote", bundle: .module), destructive: true, style: .informational) else { return }
             await runner.perform(failure: LocalizedStringResource("failure.branch.remoteNotDeleted", defaultValue: "Remote branch not deleted", bundle: .module), note: "git push --delete") { try await $0.deleteRemoteBranch(branch, on: remote) }
         }
     }

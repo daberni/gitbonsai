@@ -265,8 +265,8 @@ final class SnapshotTests: XCTestCase {
     /// The worktree's pill and the checkbox with the branch pill each keep their own line, also with long names.
     func testRemoveWorktreeForm() throws {
         for (name, look) in Self.looks {
-            let form = ActionForm(title: LocalizedStringResource("worktree.remove.title", defaultValue: "Remove Worktree?", bundle: .module), names: RefString(marked: RefLabel.worktree("engineering-docs-domain-with-a-much-longer-folder-name")), confirm: LocalizedStringResource("worktree.remove.confirm", defaultValue: "Remove", bundle: .module))
-            form.addCheckbox(LocalizedStringResource("worktree.remove.deleteBranch", defaultValue: "Also delete branch \(RefLabel.branch(.localBranch("codex/engineering-docs-domain-with-a-much-longer-branch-name")))", bundle: .module), checked: true)
+            let form = ActionForm(title: LocalizedStringResource("worktree.remove.title", defaultValue: "Remove Worktree?", bundle: .module), names: RefString(marked: Pill.worktree("engineering-docs-domain-with-a-much-longer-folder-name").marked), confirm: LocalizedStringResource("worktree.remove.confirm", defaultValue: "Remove", bundle: .module))
+            form.addCheckbox(LocalizedStringResource("worktree.remove.deleteBranch", defaultValue: "Also delete branch \(RefName.localBranch("codex/engineering-docs-domain-with-a-much-longer-branch-name").pill)", bundle: .module), checked: true)
             form.prepare()
             form.alert.window.appearance = NSAppearance(named: look)
             form.alert.applyRefText()
@@ -292,7 +292,7 @@ final class SnapshotTests: XCTestCase {
     func testLongNameConfirmation() throws {
         for (name, look) in Self.looks {
             let alert = NSAlert()
-            alert.setConfirmation(LocalizedStringResource("branch.deleteWithWorktree.title", defaultValue: "Delete Branch and Worktree?", bundle: .module), names: RefString(marked: RefLabel.branch(.localBranch("task/TIMR-13355-migrate-existing-requests-to-the-new-approval-flow")) + " " + RefLabel.worktree("timr-backend-TIMR-13355-migrate-existing-requests")))
+            alert.setConfirmation(LocalizedStringResource("branch.deleteWithWorktree.title", defaultValue: "Delete Branch and Worktree?", bundle: .module), names: RefString(marked: RefName.localBranch("task/TIMR-13355-migrate-existing-requests-to-the-new-approval-flow").pill.marked + " " + Pill.worktree("timr-backend-TIMR-13355-migrate-existing-requests").marked))
             alert.addButton(withTitle: "Delete Worktree and Branch")
             alert.addButton(withTitle: "Cancel")
             alert.window.appearance = NSAppearance(named: look)

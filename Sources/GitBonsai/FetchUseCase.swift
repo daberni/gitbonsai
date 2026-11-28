@@ -31,8 +31,8 @@ final class FetchUseCase {
         let all = [entry(LocalizedStringResource("fetch.action.all", defaultValue: "Fetch all Remotes", bundle: .module), .allRemotes)]
         let each = remotes.flatMap { remote in
             [
-                entry(LocalizedStringResource("fetch.action.remote", defaultValue: "Fetch \(RefLabel.remote(remote))", bundle: .module), .remote(remote, prune: false)),
-                entry(LocalizedStringResource("fetch.action.remotePrune", defaultValue: "Fetch \(RefLabel.remote(remote)) and Prune deleted Branches", bundle: .module), .remote(remote, prune: true)),
+                entry(LocalizedStringResource("fetch.action.remote", defaultValue: "Fetch \(remote.pill)", bundle: .module), .remote(remote, prune: false)),
+                entry(LocalizedStringResource("fetch.action.remotePrune", defaultValue: "Fetch \(remote.pill) and Prune deleted Branches", bundle: .module), .remote(remote, prune: true)),
             ]
         }
         let tags = [entry(LocalizedStringResource("fetch.action.tags", defaultValue: "Fetch Tags from all Remotes", bundle: .module), .tags)]

@@ -1,12 +1,12 @@
 import AppKit
 
-/// What a name inside running text stands for; it picks the inline pill's glyph and colour. The raw value is its code inside a `RefLabel` mark.
+/// What a name inside running text stands for; it picks the inline pill's glyph and colour. The raw value is its code inside a pill's mark.
 enum RefKind: Character {
     case branch = "b", remoteBranch = "r", remote = "o", tag = "t", commit = "c", path = "p", worktree = "w", stash = "s"
 }
 
 /// UI copy in the app's language with its names found: `RefText` draws every name as an inline pill; `plain` is the same sentence as bare text.
-/// Built from a `LocalizedStringResource` whose names were marked with `RefLabel`, or from text shown as it is.
+/// Built from a `LocalizedStringResource` whose names are pills, or from text shown as it is.
 struct RefString: Equatable, CustomStringConvertible {
     enum Part: Equatable {
         case text(String)
@@ -19,17 +19,20 @@ struct RefString: Equatable, CustomStringConvertible {
 
     init(_ resource: LocalizedStringResource) { self.init(marked: resource.marked) }
 
+    /// Several names, each its own pill, joined by `separator`, such as the names a confirmation lists.
+    init(names: [any PillConvertible], separator: String = " ") { self.init(marked: names.map(\.pill.marked).joined(separator: separator)) }
+
     /// Text shown as it is, such as git's output or a commit subject; marks in it are not looked for.
     init(verbatim text: String) { parts = text.isEmpty ? [] : [.text(text)] }
 
-    /// Finds the names `RefLabel` marked in `text`.
+    /// Finds the pills marked in `text`.
     init(marked text: String) {
         var parts: [Part] = []
         var rest = Substring(text)
-        while let start = rest.firstIndex(of: RefLabel.start) {
+        while let start = rest.firstIndex(of: Pill.start) {
             if start > rest.startIndex { parts.append(.text(String(rest[..<start]))) }
             let afterStart = rest.index(after: start)
-            guard afterStart < rest.endIndex, let kind = RefKind(rawValue: rest[afterStart]), let end = rest[afterStart...].firstIndex(of: RefLabel.end) else {
+            guard afterStart < rest.endIndex, let kind = RefKind(rawValue: rest[afterStart]), let end = rest[afterStart...].firstIndex(of: Pill.end) else {
                 parts.append(.text(String(rest[start...])))
                 rest = ""
                 break
@@ -58,7 +61,7 @@ struct RefString: Equatable, CustomStringConvertible {
         parts.map { part in
             switch part {
             case .text(let text): text
-            case .name(let name, let kind): RefLabel.mark(name, kind)
+            case .name(let name, let kind): Pill(text: name, kind: kind).marked
             }
         }.joined()
     }

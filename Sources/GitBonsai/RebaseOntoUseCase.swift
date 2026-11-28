@@ -28,7 +28,7 @@ final class RebaseOntoUseCase {
     func entries(branch: RefName, commit: Commit) -> [MenuEntry] {
         if let head = viewModel.headSHA, head != commit.id, viewModel.history.reachable(from: commit.id).contains(head) { return [] }
         let place = placeName(of: commit)
-        let name = RefLabel.branch(branch)
+        let name = branch.pill.marked
         let interactiveTitle: LocalizedStringResource = if let place { LocalizedStringResource("rebase.onto.interactive", defaultValue: "Rebase \(name) interactively onto \(place.marked)…", bundle: .module) } else { LocalizedStringResource("rebase.onto.interactiveHere", defaultValue: "Rebase \(name) interactively onto this Commit…", bundle: .module) }
         // The sheet names the target in its own sentences; a commit without a branch or tag is "this commit" there too.
         let targetName = place ?? RefString(LocalizedStringResource("rebase.onto.thisCommit", defaultValue: "this commit", bundle: .module))
@@ -62,25 +62,25 @@ final class RebaseOntoUseCase {
     static func leftOutToast(branch: RefName, base: RebaseBase, target: RefName?) -> RefString {
         // A former tip of the target branch itself means the target was rewritten, like a fork point.
         let reason = if case .branch(let name) = base.reason, name == target { without(.forkPoint(name)) } else { without(base.reason) }
-        return RefString(LocalizedStringResource("rebase.onto.toast.ownCommits", defaultValue: "Rebased only \(RefLabel.branch(branch))'s own \(commits(base.moving).marked), \(reason.marked)", bundle: .module))
+        return RefString(LocalizedStringResource("rebase.onto.toast.ownCommits", defaultValue: "Rebased only \(branch.pill)'s own \(commits(base.moving).marked), \(reason.marked)", bundle: .module))
     }
 
     private static func commits(_ count: Int) -> RefString { RefString(LocalizedStringResource("common.commitCount", defaultValue: "\(count) commits", bundle: .module)) }
 
     static func without(_ reason: RebaseBase.Reason) -> RefString {
         switch reason {
-        case .branch(let name): RefString(LocalizedStringResource("rebase.onto.withoutBranch", defaultValue: "without \(RefLabel.branch(name))", bundle: .module))
-        case .squashed(let commit): RefString(LocalizedStringResource("rebase.onto.withoutSquashed", defaultValue: "without those squashed in \(RefLabel.commit(commit))", bundle: .module))
-        case .forkPoint(let ref): RefString(LocalizedStringResource("rebase.onto.withoutForkPoint", defaultValue: "without the old ones from \(RefLabel.branch(ref))", bundle: .module))
+        case .branch(let name): RefString(LocalizedStringResource("rebase.onto.withoutBranch", defaultValue: "without \(name.pill)", bundle: .module))
+        case .squashed(let commit): RefString(LocalizedStringResource("rebase.onto.withoutSquashed", defaultValue: "without those squashed in \(commit.pill)", bundle: .module))
+        case .forkPoint(let ref): RefString(LocalizedStringResource("rebase.onto.withoutForkPoint", defaultValue: "without the old ones from \(ref.pill)", bundle: .module))
         }
     }
 
     /// main for a row with a branch or tag, else nil for "this commit". Local branches come first, then remote branches, then tags.
     func placeName(of commit: Commit) -> RefString? {
         let refs = viewModel.refsByCommit[commit.id] ?? []
-        if let local = branch(at: commit, local: true) { return RefString(marked: RefLabel.branch(local)) }
-        if let remote = branch(at: commit, local: false) { return RefString(marked: RefLabel.remoteBranch(remote)) }
-        if let tag = refs.first(where: { $0.kind == .tag })?.fullName { return RefString(marked: RefLabel.tag(tag)) }
+        if let local = branch(at: commit, local: true) { return RefString(marked: local.pill.marked) }
+        if let remote = branch(at: commit, local: false) { return RefString(marked: remote.pill.marked) }
+        if let tag = refs.first(where: { $0.kind == .tag })?.fullName { return RefString(marked: tag.pill.marked) }
         return nil
     }
 

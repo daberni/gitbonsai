@@ -181,7 +181,7 @@ final class MenuBuilder {
             let submenus = remotes.compactMap { remote -> MenuEntry? in
                 let sections = branches.sections(for: remote, in: .historyPill)
                 guard !sections.isEmpty else { return nil }
-                return MenuEntry(RefString(marked: RefLabel.remoteBranch(remote.fullName)), submenu: sections.groups)
+                return MenuEntry(RefString(marked: remote.fullName.pill.marked), submenu: sections.groups)
             }
             return MenuSections(refs: submenus) + (local.map { branches.sections(for: $0, in: .historyPill) } ?? MenuSections())
         case .tag(let name):
@@ -227,8 +227,8 @@ final class MenuBuilder {
 
     private static func title(of ref: PillRef) -> RefString {
         switch ref {
-        case .branch(let name): RefString(marked: RefLabel.branch(.localBranch(name)))
-        case .tag(let name): RefString(marked: RefLabel.tag(.tag(name)))
+        case .branch(let name): RefString(marked: RefName.localBranch(name).pill.marked)
+        case .tag(let name): RefString(marked: RefName.tag(name).pill.marked)
         case .detachedHead: RefString(verbatim: "HEAD")
         case .other(let name): RefString(verbatim: name)
         }
@@ -239,10 +239,10 @@ enum RefMenus {
     /// The ref as a pill inside a menu title.
     static func pillName(of ref: Ref) -> String {
         switch ref.kind {
-        case .localBranch: RefLabel.branch(ref.fullName)
-        case .remoteBranch: RefLabel.remoteBranch(ref.fullName)
-        case .tag: RefLabel.tag(ref.fullName)
-        default: RefLabel.commit(ref.target)
+        case .localBranch: ref.fullName.pill.marked
+        case .remoteBranch: ref.fullName.pill.marked
+        case .tag: ref.fullName.pill.marked
+        default: ref.target.pill.marked
         }
     }
 }

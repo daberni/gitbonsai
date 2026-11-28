@@ -29,7 +29,7 @@ final class CheckoutUseCase: NSObject {
     func choices(for commit: Commit) -> [Choice] {
         var choices = BranchCheckout.choices(at: commit.id, refs: viewModel.refs).map(choice(for:))
         if commit.id != viewModel.headSHA || viewModel.currentBranch != nil {
-            choices.append(Choice(title: RefString(LocalizedStringResource("checkout.choice.commit", defaultValue: "Checkout Commit \(RefLabel.commit(commit.id)) (Detached HEAD)", bundle: .module)), target: .commit(commit.id), worktreePath: nil))
+            choices.append(Choice(title: RefString(LocalizedStringResource("checkout.choice.commit", defaultValue: "Checkout Commit \(commit.id.pill) (Detached HEAD)", bundle: .module)), target: .commit(commit.id), worktreePath: nil))
         }
         return choices
     }
@@ -37,11 +37,10 @@ final class CheckoutUseCase: NSObject {
     private func choice(for checkout: BranchCheckout) -> Choice {
         // A branch checked out in another worktree can only be reached by going there; behind its remote branch, it is updated there.
         if let worktree = viewModel.branchesInOtherWorktrees[checkout.branch] {
-            let folder = (worktree.path as NSString).lastPathComponent
             guard let upstream = checkout.kind.upstream else {
-                return Choice(title: RefString(LocalizedStringResource("checkout.choice.switchWorktree", defaultValue: "Switch to Worktree \(RefLabel.worktree(folder)) (\(RefLabel.branch(checkout.branch)))", bundle: .module)), target: .localBranch(checkout.branch), worktreePath: worktree.path)
+                return Choice(title: RefString(LocalizedStringResource("checkout.choice.switchWorktree", defaultValue: "Switch to Worktree \(worktree.pill) (\(checkout.branch.pill))", bundle: .module)), target: .localBranch(checkout.branch), worktreePath: worktree.path)
             }
-            return Choice(title: RefString(LocalizedStringResource("checkout.choice.switchWorktreeAndUpdate", defaultValue: "Switch to Worktree \(RefLabel.worktree(folder)) and update \(RefLabel.branch(checkout.branch)) to \(RefLabel.remoteBranch(upstream))", bundle: .module)), target: .localBranch(checkout.branch), worktreePath: worktree.path, update: upstream)
+            return Choice(title: RefString(LocalizedStringResource("checkout.choice.switchWorktreeAndUpdate", defaultValue: "Switch to Worktree \(worktree.pill) and update \(checkout.branch.pill) to \(upstream.pill)", bundle: .module)), target: .localBranch(checkout.branch), worktreePath: worktree.path, update: upstream)
         }
         var choice = Choice(title: title(of: checkout), target: checkout.target, worktreePath: nil)
         if case .fastForward = checkout.kind {} else { choice.update = checkout.kind.upstream }
@@ -49,16 +48,16 @@ final class CheckoutUseCase: NSObject {
     }
 
     private func title(of checkout: BranchCheckout) -> RefString {
-        let branch = RefLabel.branch(checkout.branch)
+        let branch = checkout.branch.pill.marked
         let title: LocalizedStringResource = switch checkout.kind {
         case .local: LocalizedStringResource("checkout.action.branch", defaultValue: "Checkout \(branch)", bundle: .module)
-        case .fastForward(let upstream) where checkout.branch == viewModel.currentBranch: LocalizedStringResource("checkout.choice.fastForward", defaultValue: "Fast-Forward \(branch) to \(RefLabel.remoteBranch(upstream))", bundle: .module)
-        case .fastForward(let upstream): LocalizedStringResource("checkout.choice.checkoutAndFastForward", defaultValue: "Checkout \(branch) and Fast-Forward to \(RefLabel.remoteBranch(upstream))", bundle: .module)
-        case .diverged(let upstream, _) where checkout.branch == viewModel.currentBranch: LocalizedStringResource("checkout.choice.update", defaultValue: "Update \(branch) to \(RefLabel.remoteBranch(upstream))", bundle: .module)
-        case .diverged(let upstream, _): LocalizedStringResource("checkout.choice.checkoutAndUpdate", defaultValue: "Checkout \(branch) and update to \(RefLabel.remoteBranch(upstream))", bundle: .module)
-        case .ahead(let upstream, _) where checkout.branch == viewModel.currentBranch: LocalizedStringResource("checkout.choice.keepOrReset", defaultValue: "Keep or drop the own Commits of \(branch) over \(RefLabel.remoteBranch(upstream))…", bundle: .module)
-        case .ahead(let upstream, _): LocalizedStringResource("checkout.choice.checkoutAhead", defaultValue: "Checkout \(branch) (ahead of \(RefLabel.remoteBranch(upstream)))…", bundle: .module)
-        case .createTracking(let remote): LocalizedStringResource("checkout.action.asLocalBranch", defaultValue: "Checkout \(RefLabel.remoteBranch(.remoteBranch(checkout.branch.shortName, on: remote))) as local Branch", bundle: .module)
+        case .fastForward(let upstream) where checkout.branch == viewModel.currentBranch: LocalizedStringResource("checkout.choice.fastForward", defaultValue: "Fast-Forward \(branch) to \(upstream.pill)", bundle: .module)
+        case .fastForward(let upstream): LocalizedStringResource("checkout.choice.checkoutAndFastForward", defaultValue: "Checkout \(branch) and Fast-Forward to \(upstream.pill)", bundle: .module)
+        case .diverged(let upstream, _) where checkout.branch == viewModel.currentBranch: LocalizedStringResource("checkout.choice.update", defaultValue: "Update \(branch) to \(upstream.pill)", bundle: .module)
+        case .diverged(let upstream, _): LocalizedStringResource("checkout.choice.checkoutAndUpdate", defaultValue: "Checkout \(branch) and update to \(upstream.pill)", bundle: .module)
+        case .ahead(let upstream, _) where checkout.branch == viewModel.currentBranch: LocalizedStringResource("checkout.choice.keepOrReset", defaultValue: "Keep or drop the own Commits of \(branch) over \(upstream.pill)…", bundle: .module)
+        case .ahead(let upstream, _): LocalizedStringResource("checkout.choice.checkoutAhead", defaultValue: "Checkout \(branch) (ahead of \(upstream.pill))…", bundle: .module)
+        case .createTracking(let remote): LocalizedStringResource("checkout.action.asLocalBranch", defaultValue: "Checkout \(RefName.remoteBranch(checkout.branch.shortName, on: remote).pill) as local Branch", bundle: .module)
         }
         return RefString(title)
     }
@@ -154,7 +153,7 @@ final class CheckoutUseCase: NSObject {
             }
         } catch {
             await viewModel.refresh(note: shown, focus: .followHead)
-            let title = LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(RefLabel.branch(branch)) not updated to \(RefLabel.remoteBranch(upstream))", bundle: .module)
+            let title = LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(branch.pill) not updated to \(upstream.pill)", bundle: .module)
             await prompter.reportUnlessStopped(error, title: title, stop: .operation(mode == .rebase ? .rebase : .merge), actions: [], in: repository)
         }
     }
@@ -164,8 +163,8 @@ final class CheckoutUseCase: NSObject {
     /// The local branch has commits that an update would leave on top (`ownCommits`) or, when the remote branch is an older state of it (nil), drop: they are joined with the remote branch the way Pull does, or dropped by a reset. For an older remote branch, or with fast-forward-only pulls, joining is not on offer and keeping them changes nothing.
     private func askJoinOrReset(_ branch: RefName, _ upstream: RefName, ownCommits: Int?, mode: PullMode) async -> JoinOrReset {
         let alert = NSAlert()
-        let name = RefLabel.branch(branch)
-        let remote = RefLabel.remoteBranch(upstream)
+        let name = branch.pill.marked
+        let remote = upstream.pill.marked
         let join: String? = switch mode {
         case _ where ownCommits == nil, .fastForwardOnly: nil
         case .rebase: String(localized: "checkout.own.rebase", defaultValue: "Rebase onto \(upstream.shortName)", bundle: .module, comment: "Button; the argument is a remote branch.")
@@ -215,17 +214,17 @@ final class CheckoutUseCase: NSObject {
                 try await repository.resetCurrentBranch(toRemote: upstream)
             }
             await viewModel.refresh(note: command, focus: .followHead)
-            prompter.toast(RefString(LocalizedStringResource("branch.reset.done", defaultValue: "\(RefLabel.branch(branch)) reset to \(RefLabel.remoteBranch(upstream))", bundle: .module)))
+            prompter.toast(RefString(LocalizedStringResource("branch.reset.done", defaultValue: "\(branch.pill) reset to \(upstream.pill)", bundle: .module)))
         } catch {
             await viewModel.refresh(note: nil, focus: .followHead)
-            prompter.report(error, title: LocalizedStringResource("failure.branch.notReset", defaultValue: "\(RefLabel.branch(branch)) not reset", bundle: .module))
+            prompter.report(error, title: LocalizedStringResource("failure.branch.notReset", defaultValue: "\(branch.pill) not reset", bundle: .module))
         }
     }
 
     private func informNotUpdated(_ branch: RefName, _ upstream: RefName, in repository: Repository, reason: LocalizedStringResource) async {
         let alert = NSAlert()
         alert.alertStyle = .informational
-        alert.setText(LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(RefLabel.branch(branch)) not updated to \(RefLabel.remoteBranch(upstream))", bundle: .module), info: reason)
+        alert.setText(LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(branch.pill) not updated to \(upstream.pill)", bundle: .module), info: reason)
         alert.addButton(withTitle: String(localized: "common.ok", defaultValue: "OK", bundle: .module))
         let lost = if case .newer(let count) = try? await repository.updatePreview(to: upstream) { count } else { 0 }
         addResetButton(to: alert, upstream: upstream, lostCommits: lost)
@@ -250,7 +249,7 @@ final class CheckoutUseCase: NSObject {
                 let info: LocalizedStringResource = if conflict.conflictedPaths.isEmpty {
                     LocalizedStringResource("checkout.conflict.info", defaultValue: "Resolve them in the working directory. The stash “\(stash)” keeps the changes until it is dropped.", bundle: .module)
                 } else {
-                    LocalizedStringResource("checkout.conflict.infoWithDetails", defaultValue: "Resolve them in the working directory. The stash “\(stash)” keeps the changes until it is dropped.\n\n\(RefLabel.paths(conflict.conflictedPaths, separator: "\n"))", bundle: .module)
+                    LocalizedStringResource("checkout.conflict.infoWithDetails", defaultValue: "Resolve them in the working directory. The stash “\(stash)” keeps the changes until it is dropped.\n\n\(Pill.paths(conflict.conflictedPaths, separator: "\n"))", bundle: .module)
                 }
                 alert.setText(LocalizedStringResource("checkout.conflict.title", defaultValue: "Switched, but the carried-over changes conflict", bundle: .module), info: info)
                 present(alert) { _ in }

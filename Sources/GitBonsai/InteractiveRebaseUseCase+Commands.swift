@@ -32,9 +32,9 @@ extension InteractiveRebaseUseCase: CommandProvider {
 
     private func openSheet(branch: RefName, onto commit: Commit, ref: Ref, inPlace: Bool) {
         let name = switch ref.kind {
-        case .localBranch: RefLabel.branch(ref.fullName)
-        case .tag: RefLabel.tag(ref.fullName)
-        default: RefLabel.remoteBranch(ref.fullName)
+        case .localBranch: ref.fullName.pill.marked
+        case .tag: ref.fullName.pill.marked
+        default: ref.fullName.pill.marked
         }
         let place = RefString(marked: name)
         guard !inPlace else { return openSheet(branch: branch, onto: commit, targetName: place, detection: .plain(moving: 0)) }

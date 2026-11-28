@@ -157,8 +157,8 @@ final class InteractiveRebaseModel {
     /// Why the plan cannot start, in the sheet's words.
     var problemText: RefString? {
         switch plan.problem {
-        case let .nothingToFoldInto(commit)?: RefString(LocalizedStringResource("rebase.error.cannotFold", defaultValue: "\(RefLabel.commit(commit.id)) can’t fold into the commit below: no commit stays below it.", bundle: .module))
-        case let .emptyMessage(commit)?: RefString(LocalizedStringResource("rebase.error.emptyMessage", defaultValue: "The commit from \(RefLabel.commit(commit.id)) needs a message.", bundle: .module))
+        case let .nothingToFoldInto(commit)?: RefString(LocalizedStringResource("rebase.error.cannotFold", defaultValue: "\(commit.id.pill) can’t fold into the commit below: no commit stays below it.", bundle: .module))
+        case let .emptyMessage(commit)?: RefString(LocalizedStringResource("rebase.error.emptyMessage", defaultValue: "The commit from \(commit.id.pill) needs a message.", bundle: .module))
         case nil: nil
         }
     }

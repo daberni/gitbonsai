@@ -27,15 +27,15 @@ final class PushUseCase {
         var branchEntry: MenuEntry
         if let branch, let upstream {
             let variant = PushVariant.branch(branch, remote: upstream.remote, remoteBranch: upstream.branch, setUpstream: false, forceWithLease: false)
-            branchEntry = MenuEntry(LocalizedStringResource("push.menu.branch", defaultValue: "Push \(RefLabel.branch(branch)) to \(RefLabel.remoteBranch(upstream.trackingBranch))", bundle: .module)) { [weak self] in self?.push(variant, upstream: upstream.trackingBranch) }
+            branchEntry = MenuEntry(LocalizedStringResource("push.menu.branch", defaultValue: "Push \(branch.pill) to \(upstream.trackingBranch.pill)", bundle: .module)) { [weak self] in self?.push(variant, upstream: upstream.trackingBranch) }
             branchEntry.toolTip = variant.commandLine
         } else {
-            branchEntry = MenuEntry(branch.map { name -> LocalizedStringResource in LocalizedStringResource("push.menu.setUpstream", defaultValue: "Push \(RefLabel.branch(name)) and Set Upstream…", bundle: .module) } ?? LocalizedStringResource("push.menu.headSetUpstream", defaultValue: "Push HEAD and Set Upstream…", bundle: .module)) { [weak self] in self?.firstPush() }
+            branchEntry = MenuEntry(branch.map { name -> LocalizedStringResource in LocalizedStringResource("push.menu.setUpstream", defaultValue: "Push \(name.pill) and Set Upstream…", bundle: .module) } ?? LocalizedStringResource("push.menu.headSetUpstream", defaultValue: "Push HEAD and Set Upstream…", bundle: .module)) { [weak self] in self?.firstPush() }
             branchEntry.disabledReason = status.pushBlocked
         }
         let tags = remotes.map { remote in
             let variant = PushVariant.tags(remote: remote)
-            var entry = MenuEntry(LocalizedStringResource("push.menu.tags", defaultValue: "Push Tags to \(RefLabel.remote(remote))", bundle: .module)) { [weak self] in self?.pushTags(variant) }
+            var entry = MenuEntry(LocalizedStringResource("push.menu.tags", defaultValue: "Push Tags to \(remote.pill)", bundle: .module)) { [weak self] in self?.pushTags(variant) }
             entry.toolTip = variant.commandLine
             return entry
         }
@@ -48,13 +48,13 @@ final class PushUseCase {
         let name = ref.fullName
         guard let upstream = ref.upstream else {
             guard !remotes.isEmpty else { return nil }
-            var entry = MenuEntry(LocalizedStringResource("branch.menu.pushSetUpstream", defaultValue: "Push \(RefLabel.branch(name))…", bundle: .module)) { [weak self] in self?.firstPush(of: name) }
+            var entry = MenuEntry(LocalizedStringResource("branch.menu.pushSetUpstream", defaultValue: "Push \(name.pill)…", bundle: .module)) { [weak self] in self?.firstPush(of: name) }
             entry.toolTip = "git push -u"
             return entry
         }
         guard let remote = status.remote(ofUpstream: upstream) else { return nil }
         let remoteBranch = RefName.localBranch(String(upstream.shortName.dropFirst(remote.rawValue.count + 1)))
-        return MenuEntry(LocalizedStringResource("branch.menu.push", defaultValue: "Push \(RefLabel.branch(name))", bundle: .module)) { [weak self] in
+        return MenuEntry(LocalizedStringResource("branch.menu.push", defaultValue: "Push \(name.pill)", bundle: .module)) { [weak self] in
             self?.push(.branch(name, remote: remote, remoteBranch: remoteBranch, setUpstream: false, forceWithLease: false), upstream: upstream)
         }
     }
@@ -78,7 +78,7 @@ final class PushUseCase {
                 })
             }
             actions.append(FailureAction(title: LocalizedStringResource("push.rejected.force", defaultValue: "Overwrite with --force-with-lease", bundle: .module), isDestructive: true) { [weak self] in self?.forcePush(force, upstream: upstream) })
-            prompter.report(error, title: LocalizedStringResource("failure.push.rejected", defaultValue: "Push rejected", bundle: .module), summary: LocalizedStringResource("push.rejected.summary", defaultValue: "\(RefLabel.remoteBranch(upstream)) has commits that \(RefLabel.branch(branch)) lacks. Pull them first, or overwrite them with --force-with-lease.", bundle: .module), actions: actions)
+            prompter.report(error, title: LocalizedStringResource("failure.push.rejected", defaultValue: "Push rejected", bundle: .module), summary: LocalizedStringResource("push.rejected.summary", defaultValue: "\(upstream.pill) has commits that \(branch.pill) lacks. Pull them first, or overwrite them with --force-with-lease.", bundle: .module), actions: actions)
             return true
         }
     }
@@ -88,7 +88,7 @@ final class PushUseCase {
             guard let self, error.kind == .staleLease else { return false }
             // The history shows what is new on the remote, so nothing is overwritten unseen; the status line names the fetch.
             if case .branch(_, let remote, _, _, _) = variant { _ = await viewModel.fetch(.remote(remote, prune: false)) }
-            prompter.report(error, title: LocalizedStringResource("failure.push.forceRejected", defaultValue: "Force push rejected", bundle: .module), summary: LocalizedStringResource("push.forceRejected.summary", defaultValue: "\(RefLabel.remoteBranch(upstream)) has new commits. They are fetched and shown in the history.", bundle: .module))
+            prompter.report(error, title: LocalizedStringResource("failure.push.forceRejected", defaultValue: "Force push rejected", bundle: .module), summary: LocalizedStringResource("push.forceRejected.summary", defaultValue: "\(upstream.pill) has new commits. They are fetched and shown in the history.", bundle: .module))
             return true
         }
     }
@@ -96,7 +96,7 @@ final class PushUseCase {
     /// The sheet of the first push of `branch`, the checked-out one by default: the remote (origin when there is one) and the branch's name there; the push sets the upstream.
     func firstPush(of branch: RefName? = nil) {
         guard let branch = branch ?? self.branch, !remotes.isEmpty else { return }
-        let form = ActionForm(title: LocalizedStringResource("push.setUpstream.title", defaultValue: "Push \(RefLabel.branch(branch))", bundle: .module), confirm: LocalizedStringResource("push.setUpstream.confirm", defaultValue: "Push Branch", bundle: .module))
+        let form = ActionForm(title: LocalizedStringResource("push.setUpstream.title", defaultValue: "Push \(branch.pill)", bundle: .module), confirm: LocalizedStringResource("push.setUpstream.confirm", defaultValue: "Push Branch", bundle: .module))
         form.addChoice(key: "remote", label: LocalizedStringResource("push.setUpstream.remote", defaultValue: "Remote", bundle: .module, comment: "Field label: the remote to push to."), options: remotes.map { ($0.rawValue, .verbatim($0.rawValue)) }, selected: remotes.contains(RemoteName("origin")) ? "origin" : remotes[0].rawValue)
         form.addField(key: "name", label: LocalizedStringResource("push.setUpstream.remoteName", defaultValue: "Branch on the remote", bundle: .module), value: branch.shortName)
         Task {

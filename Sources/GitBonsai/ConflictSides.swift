@@ -8,15 +8,15 @@ struct ConflictSides {
 
     /// A merge or cherry-pick brings `theirs` into the checked-out branch; a rebase replays `theirs` onto what HEAD has become; without an operation the conflicts come from a stash.
     static func of(_ progress: OperationProgress?, branch: RefName?, head: ObjectID?, name: (ObjectID) -> String) -> ConflictSides {
-        let current = branch.map(RefLabel.branch) ?? head.map(name) ?? "HEAD"
-        guard let progress else { return ConflictSides(ours: current, theirs: RefLabel.stash("stash")) }
+        let current = branch.map(\.pill.marked) ?? head.map(name) ?? "HEAD"
+        guard let progress else { return ConflictSides(ours: current, theirs: Pill.stash("stash").marked) }
         switch progress.kind {
         case .merge:
             return ConflictSides(ours: current, theirs: progress.commit.map(name) ?? "MERGE_HEAD")
         case .cherryPick, .revert:
-            return ConflictSides(ours: current, theirs: progress.commit.map(RefLabel.commit) ?? progress.kind.command)
+            return ConflictSides(ours: current, theirs: progress.commit.map(\.pill.marked) ?? progress.kind.command)
         case .rebase:
-            let replayed: String? = if case .conflict(let commit, _)? = progress.stop { RefLabel.abbreviatedCommit(commit) } else { progress.commit.map(RefLabel.commit) }
+            let replayed: String? = if case .conflict(let commit, _)? = progress.stop { Pill.abbreviatedCommit(commit).marked } else { progress.commit.map(\.pill.marked) }
             return ConflictSides(ours: head.map(name) ?? current, theirs: replayed ?? "REBASE_HEAD")
         }
     }
