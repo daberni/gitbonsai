@@ -1,5 +1,23 @@
 import Foundation
 
+/// What a diff compares.
+public enum DiffSource: Sendable, Hashable {
+    /// A commit against its first parent, or against nothing for a root commit.
+    case commit(Commit)
+    /// Two revisions, such as two selected commits or a merge base and a commit: `git diff <base> <target>`.
+    case revisions(base: ObjectName, target: ObjectName)
+    /// Working tree against the index.
+    case unstaged
+    /// Index against HEAD.
+    case staged
+    /// A file git does not track yet, shown as entirely added.
+    case untracked
+    /// A commit without parents read as entirely added, such as the commit that holds a stash's untracked files: `git diff-tree --root <commit>`.
+    case added(commit: ObjectName)
+    /// A commit against the working tree, staged and unstaged changes together: `git diff <base>`. An untracked file reads as entirely added.
+    case workingTree(base: ObjectName)
+}
+
 extension Worktree {
     /// The diff of one file, or nil when the file has no changes in that source.
     /// For a renamed or copied file pass `originalPath` too; limited to the new path alone git would show it as entirely new.
@@ -61,7 +79,6 @@ extension Worktree {
             return nil
         }
     }
-
 
     private static let encodingSample = 4096
     private static let encodingBlobLimit = 16 << 20

@@ -78,7 +78,7 @@ extension Worktree {
         } catch let error as GitError {
             throw await mergeConflictError(from: error) ?? error
         }
-        let conflicted = Repository.autostashConflicted(result.stdoutString + "\n" + result.stderr)
+        let conflicted = Worktree.autostashConflicted(result.stdoutString + "\n" + result.stderr)
         return BranchUpdate(outcome: await outcome(from: before), commandLine: variant.commandLine, localChangesConflicted: conflicted)
     }
 
@@ -119,7 +119,7 @@ extension Worktree {
             throw await mergeConflictError(from: error) ?? error
         }
         let outcome: BranchUpdateOutcome = canFastForward ? .fastForwarded(commits: try await countCommits(from: head.revision, to: target.revision)) : .integrated(mode)
-        return BranchUpdate(outcome: outcome, commandLine: commandLine, localChangesConflicted: Repository.autostashConflicted(result.stdoutString + "\n" + result.stderr))
+        return BranchUpdate(outcome: outcome, commandLine: commandLine, localChangesConflicted: Worktree.autostashConflicted(result.stdoutString + "\n" + result.stderr))
     }
 
     /// What a pull did, read from where HEAD was before it and is now.
@@ -148,4 +148,12 @@ extension Worktree {
         return Int(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
     }
 
+}
+
+extension Worktree {
+    /// git reports changes carried with `--autostash` that conflicted on their way back with exit code 0, so only its message tells: "Applying autostash resulted in conflicts" or "…however applying them resulted in conflicts", wrapped over lines.
+    /// The conflicts are then in the working tree, and the stash stays as `autostash`.
+    static func autostashConflicted(_ output: String) -> Bool {
+        output.replacingOccurrences(of: "\n", with: " ").contains("resulted in conflicts")
+    }
 }

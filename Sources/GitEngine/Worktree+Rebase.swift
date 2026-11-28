@@ -1,4 +1,33 @@
 import Foundation
+import os
+import Synchronization
+
+/// What a rebase, cherry-pick or revert reported besides succeeding or stopping, for a quiet line in the status bar.
+public struct OperationReport: Sendable, Equatable {
+    /// Commits a rebase left out because their changes are already on the new base.
+    public var alreadyApplied: Int
+    /// Continuing found the step empty after the conflict resolution and skipped it.
+    public var skippedEmptyStep: Bool
+    /// Local changes carried with `--autostash` conflicted when git applied them at the end; the stash `autostash` stays.
+    public var localChangesConflicted = false
+
+    public init(alreadyApplied: Int = 0, skippedEmptyStep: Bool = false) {
+        self.alreadyApplied = alreadyApplied
+        self.skippedEmptyStep = skippedEmptyStep
+    }
+
+    /// Counts git's "skipped previously applied commit" warnings and the "-- patch contents already upstream" lines of `--empty=drop`.
+    public init(output: String) {
+        let lines = GitOutput.visibleLines(output)
+        let skipped = Set(lines.compactMap { line -> String? in
+            if line.hasPrefix("warning: skipped previously applied commit ") { return String(line.dropFirst("warning: skipped previously applied commit ".count)) }
+            if line.hasPrefix("dropping "), line.hasSuffix("-- patch contents already upstream") { return line.split(separator: " ").dropFirst().first.map(String.init) }
+            return nil
+        })
+        self.init(alreadyApplied: skipped.count)
+        localChangesConflicted = Worktree.autostashConflicted(output)
+    }
+}
 
 /// A rebase, cherry-pick, revert or merge that git has stopped in the middle of, waiting for the user.
 public struct OperationProgress: Sendable, Equatable {
@@ -84,7 +113,6 @@ extension Worktree {
         let result = try await runner.runWrite(["rebase", "--empty=drop", "--autostash"] + range)
         return OperationReport(output: result.stderr + result.stdoutString)
     }
-
 
     /// Commits the resolved state and goes on with the next step. The commit message is taken as git prepared it, or, in an interactive rebase the app started, as the app prepared it.
     /// A step whose resolved state matches HEAD has nothing left to commit; it is skipped instead, so continuing never stops at git's "nothing to commit".

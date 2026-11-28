@@ -159,30 +159,3 @@ public enum GitOutput {
         visibleLines(output).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
-
-/// What a rebase, cherry-pick or revert reported besides succeeding or stopping, for a quiet line in the status bar.
-public struct OperationReport: Sendable, Equatable {
-    /// Commits a rebase left out because their changes are already on the new base.
-    public var alreadyApplied: Int
-    /// Continuing found the step empty after the conflict resolution and skipped it.
-    public var skippedEmptyStep: Bool
-    /// Local changes carried with `--autostash` conflicted when git applied them at the end; the stash `autostash` stays.
-    public var localChangesConflicted = false
-
-    public init(alreadyApplied: Int = 0, skippedEmptyStep: Bool = false) {
-        self.alreadyApplied = alreadyApplied
-        self.skippedEmptyStep = skippedEmptyStep
-    }
-
-    /// Counts git's "skipped previously applied commit" warnings and the "-- patch contents already upstream" lines of `--empty=drop`.
-    public init(output: String) {
-        let lines = GitOutput.visibleLines(output)
-        let skipped = Set(lines.compactMap { line -> String? in
-            if line.hasPrefix("warning: skipped previously applied commit ") { return String(line.dropFirst("warning: skipped previously applied commit ".count)) }
-            if line.hasPrefix("dropping "), line.hasSuffix("-- patch contents already upstream") { return line.split(separator: " ").dropFirst().first.map(String.init) }
-            return nil
-        })
-        self.init(alreadyApplied: skipped.count)
-        localChangesConflicted = Repository.autostashConflicted(output)
-    }
-}

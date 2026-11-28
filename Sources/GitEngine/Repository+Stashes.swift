@@ -1,39 +1,5 @@
 import Foundation
 
-/// A stash just made, with what it left in the working tree: nothing for a full stash, the unstaged rest for `--staged`.
-public struct NewStash: Sendable, Equatable {
-    public let stash: StashEntry
-    public let remaining: Data
-}
-
-/// Which changes a new stash takes.
-public enum StashScope: Sendable, Hashable {
-    /// Tracked and staged changes and untracked files.
-    case includingUntracked
-    /// Tracked and staged changes only.
-    case tracked
-    /// Only what is staged; the rest stays in the working tree (`--staged`, git 2.35 and later).
-    case staged
-
-    var arguments: [String] {
-        switch self {
-        case .includingUntracked: ["--include-untracked"]
-        case .tracked: []
-        case .staged: ["--staged"]
-        }
-    }
-
-    /// The command as the user would type it, for the status line.
-    public var commandLine: String { (["git", "stash", "push"] + arguments).joined(separator: " ") }
-}
-
-/// Why a stash just made could not be taken back.
-public enum StashUndoError: Error, Sendable, Equatable {
-    case notNewest
-    case headMoved
-    case workingTreeChanged
-}
-
 extension Repository {
     /// All stashes, newest first. Stash commits are not reachable from any branch, so callers that
     /// want them in the graph pass their ids as extra revisions to `log`.
