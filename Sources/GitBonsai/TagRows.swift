@@ -72,19 +72,19 @@ struct TagRows {
     private static func row(_ tag: Tag, states: [(remote: Remote, state: TagSyncState)], labelled: Bool) -> PanelRow {
         let notes = (tag.isAnnotated ? [String(localized: "tag.row.annotated", defaultValue: "Annotated tag", bundle: .module)] : []) + states.map { describe($0.state, on: $0.remote) }
         let differs = states.contains { if case .differs = $0.state { true } else { false } }
-        var row = PanelRow(id: tag.name, glyph: .tag, title: tag.name, marker: tag.isAnnotated ? "◆" : nil, tooltip: notes.isEmpty ? nil : notes.joined(separator: "\n"), detail: tag.subject, date: tag.date, sha: tag.commitID.short, searchText: tag.subject)
+        var row = PanelRow(id: tag.name, glyph: .tag, title: tag.name, marker: tag.isAnnotated ? "◆" : nil, tooltip: notes.isEmpty ? nil : notes.joined(separator: "\n"), detail: tag.subject, date: tag.date, sha: tag.commit.short, searchText: tag.subject)
         row.badges = states.map { badge(for: $0.state, remote: $0.remote, labelled: labelled) }
         row.isHighlighted = differs
         return row
     }
 
     private static func remoteOnlyRow(_ name: Ref, states: [(remote: Remote, state: TagSyncState)], labelled: Bool) -> PanelRow {
-        let having = states.compactMap { entry -> (remote: Remote, target: TagTarget)? in if case .remoteOnly(let target) = entry.state { (entry.remote, target) } else { nil } }
+        let having = states.compactMap { entry -> (remote: Remote, target: RemoteTag)? in if case .remoteOnly(let target) = entry.state { (entry.remote, target) } else { nil } }
         let target = having.first?.target
-        let isAnnotated = target.map { $0.objectID != $0.commitID } ?? false
+        let isAnnotated = target?.isAnnotated ?? false
         let remotes = having.map(\.remote.name).joined(separator: ", ")
         let detail = String(localized: "tag.status.onlyRemote", defaultValue: "Only on \(remotes), not fetched yet", bundle: .module, comment: "A tag only on the listed remotes.")
-        var row = PanelRow(id: name.shortName, glyph: .tag, title: name.shortName, marker: isAnnotated ? "◆" : nil, tooltip: states.map { describe($0.state, on: $0.remote) }.joined(separator: "\n"), detail: detail, date: nil, sha: target?.commitID.short ?? "", searchText: detail)
+        var row = PanelRow(id: name.shortName, glyph: .tag, title: name.shortName, marker: isAnnotated ? "◆" : nil, tooltip: states.map { describe($0.state, on: $0.remote) }.joined(separator: "\n"), detail: detail, date: nil, sha: target?.commit.short ?? "", searchText: detail)
         row.badges = states.map { badge(for: $0.state, remote: $0.remote, labelled: labelled) }
         row.isDimmed = true
         return row
@@ -107,16 +107,16 @@ struct TagRows {
         case .localOnly:
             return String(localized: "tag.status.onlyLocal", defaultValue: "Only local, not on \(remote)", bundle: .module)
         case .remoteOnly(let target):
-            let commit = target.commitID.short
+            let commit = target.commit.short
             return String(localized: "tag.status.onlyRemoteCommit", defaultValue: "Only on \(remote) (\(commit)), not fetched yet", bundle: .module)
         case .differs(let local, let other):
-            let here = local.commitID.short
-            guard local.commitID == other.commitID else {
-                let there = other.commitID.short
+            let here = local.commit.short
+            guard local.commit == other.commit else {
+                let there = other.commit.short
                 return String(localized: "tag.status.differentCommits", defaultValue: "Differs from \(remote): \(here) here, \(there) there", bundle: .module)
             }
             // Same commit, so the tags differ in kind, or both are annotated with different tag objects.
-            switch (isAnnotated(local), isAnnotated(other)) {
+            switch (local.isAnnotated, other.isAnnotated) {
             case (false, true):
                 return String(localized: "tag.status.lightweightHere", defaultValue: "Differs from \(remote): same commit \(here), but a lightweight tag here and an annotated tag there", bundle: .module)
             case (true, false):
@@ -125,9 +125,5 @@ struct TagRows {
                 return String(localized: "tag.status.differentAnnotated", defaultValue: "Differs from \(remote): same commit \(here), but different annotated tags here and there", bundle: .module)
             }
         }
-    }
-
-    private static func isAnnotated(_ target: TagTarget) -> Bool {
-        target.objectID != target.commitID
     }
 }

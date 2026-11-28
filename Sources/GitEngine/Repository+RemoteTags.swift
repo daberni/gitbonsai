@@ -3,7 +3,7 @@ import Foundation
 extension Repository {
     /// The tags `remote` has, from `git ls-remote --tags`, keyed by name.
     /// git cannot prompt (`GIT_TERMINAL_PROMPT=0`); a remote that does not answer within `timeout` fails with `GitError.kind == .timedOut`, so a caller never waits on the network.
-    public func remoteTags(on remote: Remote, timeout: Duration = .seconds(10)) async throws -> [Ref: TagTarget] {
+    public func remoteTags(on remote: Remote, timeout: Duration = .seconds(10)) async throws -> [Ref: RemoteTag] {
         let arguments = ["ls-remote", "--tags", remote.name]
         let output = try await Self.withTimeout(timeout, arguments: arguments) { [runner] in try await runner.run(arguments).stdout }
         return Self.parseRemoteTags(output)
@@ -11,7 +11,7 @@ extension Repository {
 
 
     /// `<object>\trefs/tags/<name>` per tag, followed by `<commit>\trefs/tags/<name>^{}` for an annotated one.
-    static func parseRemoteTags(_ data: Data) -> [Ref: TagTarget] {
+    static func parseRemoteTags(_ data: Data) -> [Ref: RemoteTag] {
         var objects: [String: String] = [:]
         var peeled: [String: String] = [:]
         for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
@@ -26,21 +26,26 @@ extension Repository {
             }
         }
         return objects.reduce(into: [:]) { targets, entry in
-            targets[.tag(entry.key)] = TagTarget(objectID: ObjectName(entry.value), commitID: ObjectName(peeled[entry.key] ?? entry.value))
+            targets[.tag(entry.key)] = RemoteTag(object: ObjectName(entry.value), commit: ObjectName(peeled[entry.key] ?? entry.value))
         }
     }
 
     /// Tags are the same when their refs name the same object; for annotated tags that is the tag object, so a tag recreated on the same commit still differs.
-    public static func compareTags(local: [Ref: TagTarget], remote: [Ref: TagTarget]) -> [Ref: TagSyncState] {
+    /// `otherLocal` are the local tags of trees and blobs: the remote may have them too, and they are no tags only the remote has.
+    public static func compareTags(local: [Tag], otherLocal: [Ref: ObjectName] = [:], remote: [Ref: RemoteTag]) -> [Ref: TagSyncState] {
         var states: [Ref: TagSyncState] = [:]
-        for (name, target) in local {
-            if let remoteTarget = remote[name] {
-                states[name] = remoteTarget.objectID == target.objectID ? .same : .differs(local: target, remote: remoteTarget)
+        for tag in local {
+            if let remoteTag = remote[tag.ref] {
+                states[tag.ref] = remoteTag.object == tag.object ? .same : .differs(local: tag, remote: remoteTag)
             } else {
-                states[name] = .localOnly
+                states[tag.ref] = .localOnly
             }
         }
-        for (name, target) in remote where local[name] == nil {
+        for (name, object) in otherLocal where remote[name]?.object == object {
+            states[name] = .same
+        }
+        let names = Set(local.map(\.ref)).union(otherLocal.keys)
+        for (name, target) in remote where !names.contains(name) {
             states[name] = .remoteOnly(target)
         }
         return states
@@ -84,15 +89,18 @@ private final class ResumeOnce<T: Sendable>: @unchecked Sendable {
     }
 }
 
-/// What a tag ref points at: its own object, and the commit behind it. For a lightweight tag both are the commit; an annotated tag points at a tag object.
-public struct TagTarget: Sendable, Hashable {
-    public let objectID: ObjectName
-    public let commitID: ObjectName
+/// A tag as a remote reports it with `git ls-remote --tags`: the object its ref names and the object behind it, which is the same for a lightweight tag.
+public struct RemoteTag: Sendable, Hashable {
+    public let object: ObjectName
+    /// The tagged object, peeled through an annotated tag; usually a commit.
+    public let commit: ObjectName
 
-    public init(objectID: ObjectName, commitID: ObjectName) {
-        self.objectID = objectID
-        self.commitID = commitID
+    public init(object: ObjectName, commit: ObjectName) {
+        self.object = object
+        self.commit = commit
     }
+
+    public var isAnnotated: Bool { object != commit }
 }
 
 /// How one tag name compares between this repository and one remote.
@@ -101,7 +109,7 @@ public enum TagSyncState: Sendable, Hashable {
     case same
     case localOnly
     /// Same name, other object: a moved tag, or one recreated as annotated or lightweight. A push without force is rejected.
-    case differs(local: TagTarget, remote: TagTarget)
+    case differs(local: Tag, remote: RemoteTag)
     /// Not fetched yet, or deleted here.
-    case remoteOnly(TagTarget)
+    case remoteOnly(RemoteTag)
 }

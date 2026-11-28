@@ -17,7 +17,8 @@ final class TagActions {
     private let remoteTags = RemoteTagCache()
     private(set) var tags: [Tag] = []
     private(set) var remotes: [Remote] = []
-    private var localTargets: [Ref: TagTarget] = [:]
+    /// The local tags of trees and blobs, which the comparison with the remotes needs too.
+    private var otherTags: [Ref: ObjectName] = [:]
     private(set) var rows = TagRows(tags: [], remotes: [])
 
     init(context: RepositoryContext) {
@@ -80,13 +81,13 @@ final class TagActions {
         let refs = await loadedRefs
         tags = refs?.tags.sorted { $0.date > $1.date } ?? []
         remotes = await loadedRemotes ?? []
-        localTargets = refs?.tagTargets ?? [:]
+        otherTags = refs?.otherTags ?? [:]
         await remoteTags.refresh(repository: repository, remotes: remotes)
         render()
     }
 
     private func render() {
-        rows = TagRows(tags: tags, remotes: remotes, states: remoteTags.states(for: remotes, local: localTargets))
+        rows = TagRows(tags: tags, remotes: remotes, states: remoteTags.states(for: remotes, local: tags, otherLocal: otherTags))
         let list = popover.list
         list.scopes = rows.scopes
         list.note = remoteTags.note(for: remotes)
@@ -110,7 +111,7 @@ final class TagActions {
             let copy: [MenuEntry] = [MenuEntry(LocalizedStringResource("tag.menu.copyName", defaultValue: "Copy \(name.pill)", bundle: .module)) { [pasteboard] in pasteboard.copy(name.shortName) }]
             return [fetches, deletes, copy]
         }
-        var sections = localTagSections(name, commit: tag.commitID)
+        var sections = localTagSections(name, commit: tag.commit)
         sections.goThere.insert(MenuEntry(LocalizedStringResource("tag.menu.jumpToCommit", defaultValue: "Jump to Commit", bundle: .module)) { [weak self] in self?.jump(to: name) }, at: 0)
         return sections.groups
     }
@@ -139,12 +140,12 @@ final class TagActions {
 
     private func jump(to name: Ref) {
         guard let tag = tag(name) else { return }
-        onNavigate?(tag.commitID)
+        onNavigate?(tag.commit)
     }
 
     private func checkout(_ name: Ref) {
         guard let tag = tag(name) else { return }
-        checkout(commit: tag.commitID)
+        checkout(commit: tag.commit)
     }
 
     private func checkout(commit: ObjectName) {

@@ -4,15 +4,14 @@ import XCTest
 
 /// What a local tag's menu offers per remote, from what each remote has.
 final class TagRowsTests: XCTestCase {
-    private let here = TagTarget(objectID: "a1", commitID: "a1")
-    private let there = TagTarget(objectID: "b2", commitID: "b2")
+    private let there = RemoteTag(object: "b2", commit: "b2")
 
     func testEachRemoteGetsOnlyThePushAndDeleteThatApply() {
-        let tag = Tag(ref: .tag("v1"), commitID: "a1", isAnnotated: false, date: Date(), subject: "")
+        let tag = Tag(ref: .tag("v1"), object: "a1", commit: "a1", isAnnotated: false, date: Date(), subject: "")
         let rows = TagRows(tags: [tag], remotes: ["lacking", "same", "other", "silent"], states: [
             ("lacking", [.tag("v1"): .localOnly]),
             ("same", [.tag("v1"): .same]),
-            ("other", [.tag("v1"): .differs(local: here, remote: there)]),
+            ("other", [.tag("v1"): .differs(local: tag, remote: there)]),
         ])
 
         let offers = rows.remoteOffers(.tag("v1"), remotes: ["lacking", "same", "other", "silent"])

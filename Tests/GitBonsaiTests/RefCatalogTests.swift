@@ -20,7 +20,7 @@ final class RefCatalogTests: XCTestCase {
         let refs = RefListing(
             branches: [Branch(ref: "refs/heads/main", commit: "aaaa1111"), Branch(ref: "refs/heads/feature/login", commit: "bbbb2222")],
             remoteTrackingBranches: [RemoteTrackingBranch(ref: "refs/remotes/upstream/main", commit: "cccc3333", remote: "upstream"), RemoteTrackingBranch(ref: "refs/remotes/origin/feature/login", commit: "bbbb2222", remote: "origin")],
-            tags: [Tag(ref: "refs/tags/v1", commitID: "dddd4444", isAnnotated: false, date: Date(), subject: ""), Tag(ref: "refs/tags/v2", commitID: "eeee5555", isAnnotated: false, date: Date(), subject: "")],
+            tags: [Tag(ref: "refs/tags/v1", object: "dddd4444", commit: "dddd4444", isAnnotated: false, date: Date(), subject: ""), Tag(ref: "refs/tags/v2", object: "eeee5555", commit: "eeee5555", isAnnotated: false, date: Date(), subject: "")],
             commitSummaries: summaries
         )
         return RefCatalog(refs: refs, current: [.head(branch: .localBranch("main"), commit: summary("aaaa1111")), .commit(summary("ffff6666", "Fix login"))])

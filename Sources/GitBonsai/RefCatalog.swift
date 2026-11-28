@@ -71,38 +71,32 @@ struct RefCatalog: Sendable {
     private let tags: [Item]
 
     /// `current` comes first as given: HEAD, then for example the commit selected in the history.
-    /// Only the remote-tracking branches of `refs`, for upstream and push target pickers.
-    static func remoteBranches(_ refs: RefListing) -> RefCatalog {
-        RefCatalog(refs: RefListing(remoteTrackingBranches: refs.remoteTrackingBranches, commitSummaries: refs.commitSummaries), current: [])
+    /// The branches, remote-tracking branches without the symbolic `<remote>/HEAD`, and tags of `refs` follow with their commits, sorted once here; `leavingOut` drops refs a picker must not offer, such as the branch being rebased.
+    init(refs: RefListing, current: [Item], leavingOut: Set<Ref> = []) {
+        self.init(refs: refs, current: current, leavingOut: leavingOut, remotesOnly: false)
     }
 
-    /// Every branch, remote-tracking branch without the symbolic `<remote>/HEAD`, and tag of `refs` with its commit; `leavingOut` drops refs a picker must not offer, such as the branch being rebased.
-    init(refs: RefListing, current: [Item], leavingOut: Set<Ref> = []) {
-        self.current = current
-        var locals: [Item] = []
-        var remotes: [Remote: [Item]] = [:]
-        var tags: [(Item, Date)] = []
-        let headBranch = current.lazy.compactMap { if case .head(let branch) = $0.kind { branch } else { nil } }.first
-        for ref in refs.refs where !leavingOut.contains(ref) {
-            guard let commit = refs.commitSummaries[ref] else { continue }
-            let name = ref.shortName
-            switch ref.kind {
-            case .branch:
-                locals.append(Item(kind: .localBranch(isHead: ref == headBranch), title: name, revision: Revision(name), ref: ref, commit: commit))
-            case .remoteTrackingBranch:
-                guard let remote = refs.remoteTrackingBranch(ref)?.remote, !name.hasSuffix("/HEAD") else { continue }
-                remotes[remote, default: []].append(Item(kind: .remoteBranch(remote: remote), title: name, revision: Revision(name), ref: ref, commit: commit))
-            case .tag:
-                tags.append((Item(kind: .tag, title: name, revision: Revision(name), ref: ref, commit: commit), commit.date))
-            case .other:
-                break
-            }
-        }
-        let byName: (Item, Item) -> Bool = { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-        self.locals = locals.sorted(by: byName)
-        self.remotes = remotes.keys.sorted { lhs, rhs in lhs.name == "origin" || (rhs.name != "origin" && lhs < rhs) }.map { ($0, remotes[$0]!.sorted(by: byName)) }
-        self.tags = tags.sorted { $0.1 > $1.1 }.map(\.0)
+    /// Only the remote-tracking branches of `refs`, for upstream and push target pickers.
+    static func remoteBranches(_ refs: RefListing) -> RefCatalog {
+        RefCatalog(refs: refs, current: [], leavingOut: [], remotesOnly: true)
     }
+
+    private init(refs: RefListing, current: [Item], leavingOut: Set<Ref>, remotesOnly: Bool) {
+        let headBranch = current.lazy.compactMap { if case .head(let branch) = $0.kind { branch } else { nil } }.first
+        func item(_ ref: Ref, _ kind: Item.Kind) -> Item? {
+            guard !leavingOut.contains(ref), let commit = refs.commitSummaries[ref] else { return nil }
+            return Item(kind: kind, title: ref.shortName, revision: Revision(ref.shortName), ref: ref, commit: commit)
+        }
+        self.current = current
+        locals = remotesOnly ? [] : refs.branches.compactMap { item($0.ref, .localBranch(isHead: $0.ref == headBranch)) }.sorted(by: Self.byName)
+        let byRemote = Dictionary(grouping: refs.remoteTrackingBranches.filter { !$0.name.hasSuffix("/HEAD") }, by: \.remote)
+        remotes = byRemote.keys.sorted { lhs, rhs in lhs.name == "origin" || (rhs.name != "origin" && lhs < rhs) }.map { remote in
+            (remote, byRemote[remote]!.compactMap { item($0.ref, .remoteBranch(remote: remote)) }.sorted(by: Self.byName))
+        }
+        tags = remotesOnly ? [] : refs.tags.compactMap { item($0.ref, .tag) }.sorted { $0.commit.date > $1.commit.date }
+    }
+
+    private static func byName(_ lhs: Item, _ rhs: Item) -> Bool { lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending }
 
     /// The groups whose items match `query`; `resolved` is the commit the query names as a revision, offered in its own group.
     func groups(matching query: String, resolved: CommitSummary? = nil) -> [Group] {

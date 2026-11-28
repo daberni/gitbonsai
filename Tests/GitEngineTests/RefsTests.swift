@@ -41,10 +41,10 @@ final class RefsTests: XCTestCase {
 
         let annotated = try XCTUnwrap(refs.tag("refs/tags/v1.0"))
         XCTAssertTrue(annotated.isAnnotated)
-        XCTAssertEqual(annotated.commitID, remoteFirst, "annotated tags report the peeled commit")
+        XCTAssertEqual(annotated.commit, remoteFirst, "annotated tags report the peeled commit")
 
         let lightweight = try XCTUnwrap(refs.tag("refs/tags/light"))
-        XCTAssertEqual(lightweight.commitID, local)
+        XCTAssertEqual(lightweight.commit, local)
     }
 
     func testTrackParsing() {

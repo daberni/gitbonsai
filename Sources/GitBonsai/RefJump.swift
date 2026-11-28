@@ -83,7 +83,7 @@ enum RefJump {
         for remote in refs.remoteTrackingBranches where !remote.name.hasSuffix("/HEAD") {
             result.append(Target(kind: .remoteBranch(remote: remote.remote), name: remote.name, commit: remote.commit))
         }
-        result += refs.tags.map { Target(kind: .tag, name: $0.name, commit: $0.commitID) }
+        result += refs.tags.map { Target(kind: .tag, name: $0.name, commit: $0.commit) }
         for (worktree, isCurrent) in worktrees where !worktree.isBare && !worktree.isPrunable {
             result.append(Target(kind: .worktree(path: worktree.path, isCurrent: isCurrent), name: (worktree.path as NSString).lastPathComponent, commit: worktree.headSHA, detail: worktree.branch?.shortName))
         }

@@ -26,14 +26,16 @@ public enum RefsParser {
                 listing.remoteTrackingBranches.append(RemoteTrackingBranch(ref: ref, commit: ObjectName(fields[2]), remote: remote(of: ref, among: remotes)))
                 listing.commitSummaries[ref] = summary(ObjectName(fields[2]), date: fields[7], subject: fields[8])
             case .tag:
-                // A tag of a tree or a blob is in no history; as a tip it would never be found among the loaded commits and force a full reload every refresh.
                 let isAnnotated = fields[1] == "tag"
                 let type = isAnnotated ? fields[6] : fields[1]
-                let commit = isAnnotated ? fields[3] : fields[2]
-                listing.tagTargets[ref] = TagTarget(objectID: ObjectName(fields[2]), commitID: ObjectName(commit.isEmpty ? fields[2] : commit))
-                guard type == "commit", !commit.isEmpty else { continue }
-                listing.tags.append(Tag(ref: ref, commitID: ObjectName(commit), isAnnotated: isAnnotated, date: Date(timeIntervalSince1970: TimeInterval(fields[7]) ?? 0), subject: fields[8]))
-                listing.commitSummaries[ref] = isAnnotated ? summary(ObjectName(commit), date: fields[9], subject: fields[10]) : summary(ObjectName(commit), date: fields[7], subject: fields[8])
+                // A tag of a tree or a blob is in no history; as a tip it would never be found among the loaded commits and force a full reload every refresh.
+                guard type == "commit" else {
+                    listing.otherTags[ref] = ObjectName(fields[2])
+                    continue
+                }
+                let commit = ObjectName(isAnnotated ? fields[3] : fields[2])
+                listing.tags.append(Tag(ref: ref, object: ObjectName(fields[2]), commit: commit, isAnnotated: isAnnotated, date: Date(timeIntervalSince1970: TimeInterval(fields[7]) ?? 0), subject: fields[8]))
+                listing.commitSummaries[ref] = isAnnotated ? summary(commit, date: fields[9], subject: fields[10]) : summary(commit, date: fields[7], subject: fields[8])
             case .other:
                 break
             }

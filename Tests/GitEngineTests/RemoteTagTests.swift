@@ -29,7 +29,8 @@ final class RemoteTagTests: XCTestCase {
     }
 
     private func states(of repository: Repository, against remote: Remote) async throws -> [String: TagSyncState] {
-        let states = Repository.compareTags(local: try await repository.refListing().tagTargets, remote: try await repository.remoteTags(on: remote))
+        let listing = try await repository.refListing()
+        let states = Repository.compareTags(local: listing.tags, otherLocal: listing.otherTags, remote: try await repository.remoteTags(on: remote))
         return Dictionary(uniqueKeysWithValues: states.map { ($0.key.shortName, $0.value) })
     }
 
@@ -64,16 +65,20 @@ final class RemoteTagTests: XCTestCase {
 
         let annotatedHere = try local.objectName("refs/tags/kind")
         let annotatedThere = try other.objectName("refs/tags/kind")
-        XCTAssertEqual(states["kind"], .differs(local: TagTarget(objectID: annotatedHere, commitID: setup.base), remote: TagTarget(objectID: annotatedThere, commitID: setup.base)))
+        guard case .differs(let kindLocal, let kindRemote) = states["kind"] else { return XCTFail("kind: \(String(describing: states["kind"]))") }
+        XCTAssertEqual([kindLocal.object, kindLocal.commit], [annotatedHere, setup.base])
+        XCTAssertEqual(kindRemote, RemoteTag(object: annotatedThere, commit: setup.base))
 
-        XCTAssertEqual(states["moved-here"], .differs(local: TagTarget(objectID: second, commitID: second), remote: TagTarget(objectID: setup.base, commitID: setup.base)))
+        guard case .differs(let hereLocal, let hereRemote) = states["moved-here"] else { return XCTFail("moved-here: \(String(describing: states["moved-here"]))") }
+        XCTAssertEqual([hereLocal.object, hereLocal.commit], [second, second])
+        XCTAssertEqual(hereRemote, RemoteTag(object: setup.base, commit: setup.base))
         guard case .differs(let movedLocal, let movedRemote) = states["moved-there"] else { return XCTFail("moved-there: \(String(describing: states["moved-there"]))") }
-        XCTAssertEqual(movedLocal.commitID, setup.base)
-        XCTAssertEqual(movedRemote.commitID, second, "the remote's annotated tag is peeled to its commit")
-        XCTAssertEqual(movedRemote.objectID, try other.objectName("refs/tags/moved-there"))
+        XCTAssertEqual(movedLocal.commit, setup.base)
+        XCTAssertEqual(movedRemote.commit, second, "the remote's annotated tag is peeled to its commit")
+        XCTAssertEqual(movedRemote.object, try other.objectName("refs/tags/moved-there"))
 
         guard case .remoteOnly(let remoteOnly) = states["remote-only"] else { return XCTFail("remote-only: \(String(describing: states["remote-only"]))") }
-        XCTAssertEqual(remoteOnly.commitID, second)
+        XCTAssertEqual(remoteOnly.commit, second)
         XCTAssertEqual(states.count, 7)
     }
 
