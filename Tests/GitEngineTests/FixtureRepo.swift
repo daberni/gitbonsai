@@ -33,9 +33,10 @@ final class FixtureRepo {
         try? FileManager.default.removeItem(at: url)
     }
 
+    /// Object and ref names go in as git prints them.
     @discardableResult
-    func git(_ arguments: String...) throws -> String {
-        try git(arguments)
+    func git(_ arguments: any FixtureArgument...) throws -> String {
+        try git(arguments.map(\.description))
     }
 
     @discardableResult
@@ -72,20 +73,25 @@ final class FixtureRepo {
 
     /// Writes a file, stages it and commits. Returns the new commit SHA.
     @discardableResult
-    func commit(_ message: String, file: String = "file.txt", contents: String? = nil) throws -> String {
+    func commit(_ message: String, file: String = "file.txt", contents: String? = nil) throws -> ObjectID {
         try write(file, contents ?? "\(message)\n")
         try git("add", "-A")
         try git("commit", "-q", "-m", message)
-        return try git("rev-parse", "HEAD")
+        return try objectID("HEAD")
     }
 
     /// A commit with author and committer date `date` (ISO 8601), for tests that depend on git's date order.
     @discardableResult
-    func commit(_ message: String, date: String) throws -> String {
+    func commit(_ message: String, date: String) throws -> ObjectID {
         try write("file.txt", "\(message)\n")
         try git("add", "-A")
         try git(["commit", "-q", "-m", message], date: date)
-        return try git("rev-parse", "HEAD")
+        return try objectID("HEAD")
+    }
+
+    /// The full object name `revision` resolves to.
+    func objectID(_ revision: String) throws -> ObjectID {
+        ObjectID(try git("rev-parse", revision))
     }
 
     struct FixtureError: Error, CustomStringConvertible {
@@ -128,3 +134,10 @@ enum TestGitEnvironment {
         _ = configured
     }
 }
+
+/// What a fixture passes to git as one argument.
+protocol FixtureArgument: CustomStringConvertible {}
+extension String: FixtureArgument {}
+extension ObjectID: FixtureArgument {}
+extension RefName: FixtureArgument {}
+extension Revision: FixtureArgument {}

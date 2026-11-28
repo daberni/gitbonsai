@@ -24,7 +24,7 @@ public struct LogOptions: Sendable, Hashable {
     public var limit: Int? = nil
     public var order: HistoryOrder = .date
     /// Stash commits shown as rows of their own; the stash ref alone would only reach the newest.
-    public var stashCommits: [String] = []
+    public var stashCommits: [ObjectID] = []
 
     public init() {}
 
@@ -44,7 +44,7 @@ public struct LogOptions: Sendable, Hashable {
     private func selection(includingHead: Bool) -> [String] {
         var args = [order.argument, "--ignore-missing"] + Self.historyRefs + (includingHead ? ["HEAD"] : [])
         if let limit { args.append("-n\(limit)") }
-        args.append(contentsOf: stashCommits)
+        args.append(contentsOf: stashCommits.map(\.rawValue))
         args.append("--")
         return args
     }
@@ -172,16 +172,16 @@ public final class Repository: Sendable {
     }
 
     /// Files that differ between two revisions, with their line counts.
-    public func changedFiles(from base: String, to target: String) async throws -> [ChangedFile] {
+    public func changedFiles(from base: ObjectID, to target: ObjectID) async throws -> [ChangedFile] {
         try await changedFiles(command: ["diff"], revisions: [base, target])
     }
 
     /// Names from `--name-status` with the line counts of `--numstat`, both from the same diff command; missing counts leave `stat` nil.
-    private func changedFiles(command: [String], revisions: [String]) async throws -> [ChangedFile] {
+    private func changedFiles(command: [String], revisions: [ObjectID]) async throws -> [ChangedFile] {
         var nameOptions = Self.countOptions
         nameOptions.output = .nameStatus
-        async let names = runner.run(command + nameOptions.arguments + revisions)
-        async let stats = runner.run(command + Self.countOptions.arguments + revisions)
+        async let names = runner.run(command + nameOptions.arguments + revisions.map(\.rawValue))
+        async let stats = runner.run(command + Self.countOptions.arguments + revisions.map(\.rawValue))
         let counted = DiffParser.parseNumstat(try await stats.stdout)
         return Self.parseNameStatus(try await names.stdout).map { file in
             var file = file
@@ -207,11 +207,11 @@ public final class Repository: Sendable {
     }
 
     /// The IDs of the history in the order the history's `git log` lists them, for the stash commits it adds. Cheaper than the log: no message is read.
-    public func historyOrder(_ order: HistoryOrder, stashCommits: [String]) async throws -> [String] {
+    public func historyOrder(_ order: HistoryOrder, stashCommits: [ObjectID]) async throws -> [ObjectID] {
         var options = LogOptions()
         options.order = order
         options.stashCommits = stashCommits
         let result = try await runner.run(options.revListArguments(includingHead: await revisionExists("HEAD")))
-        return result.stdoutString.split(separator: "\n").map(String.init)
+        return result.stdoutString.split(separator: "\n").map { ObjectID(String($0)) }
     }
 }

@@ -7,7 +7,7 @@ import XCTest
 final class CarryFeedbackTests: XCTestCase {
     private var repo: FixtureRepo!
     private var tab: TabFixture!
-    private var dev = ""
+    private var dev: ObjectID = ""
 
     /// main at base; `dev` one commit ahead, changing shared.txt.
     override func setUp() async throws {
@@ -33,7 +33,7 @@ final class CarryFeedbackTests: XCTestCase {
         useCase.fastForward(to: .commit(dev))
         try await waitUntil { tab.prompter.toasts.count == 1 }
 
-        XCTAssertEqual(try repo.git("rev-parse", "HEAD"), dev)
+        XCTAssertEqual(try repo.objectID("HEAD"), dev)
         XCTAssertEqual(tab.prompter.reports, [])
         XCTAssertTrue(FileManager.default.fileExists(atPath: repo.path + "/notes.txt"))
     }
@@ -48,7 +48,7 @@ final class CarryFeedbackTests: XCTestCase {
 
         XCTAssertEqual(tab.prompter.toasts, ["Local changes came back with conflicts in 1 file; the stash “autostash” stays"])
         XCTAssertEqual(tab.prompter.reports, [])
-        XCTAssertEqual(try repo.git("rev-parse", "HEAD"), dev)
+        XCTAssertEqual(try repo.objectID("HEAD"), dev)
     }
 
     func testStashedRetryThatConflictsToastsWithCountAndShowsConflicts() async throws {
@@ -57,11 +57,11 @@ final class CarryFeedbackTests: XCTestCase {
         let runner = ActionRunner(context: tab.model, prompter: tab.prompter)
         let dev = dev
 
-        runner.stashAndRetry(failure: "not fast-forwarded", conflict: nil, note: "git merge --ff-only", undo: .head, then: nil) { _ = try await $0.fastForwardCurrentBranch(to: dev) }.run()
+        runner.stashAndRetry(failure: "not fast-forwarded", conflict: nil, note: "git merge --ff-only", undo: .head, then: nil) { _ = try await $0.fastForwardCurrentBranch(to: dev.revision) }.run()
         try await waitUntil { tab.prompter.conflictsShown == 1 }
 
         XCTAssertEqual(tab.prompter.toasts, ["Local changes came back with conflicts in 1 file; the stash “GitBonsai: before git merge --ff-only” stays"])
         XCTAssertEqual(tab.prompter.reports, [])
-        XCTAssertEqual(try repo.git("rev-parse", "HEAD"), dev)
+        XCTAssertEqual(try repo.objectID("HEAD"), dev)
     }
 }

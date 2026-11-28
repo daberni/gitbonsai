@@ -13,7 +13,7 @@ struct NewBranchRequest: Equatable {
     }
 
     let name: String
-    let start: String
+    let start: Revision
     let follow: Follow
 }
 

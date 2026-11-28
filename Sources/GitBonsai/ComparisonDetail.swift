@@ -86,7 +86,7 @@ final class ComparisonDetail: NSObject {
             baseSwitch.isHidden = base == nil
             note.isHidden = base == nil
             if let base {
-                let text: LocalizedStringResource = sinceMergeBase ? LocalizedStringResource("detail.comparison.sinceBaseNote", defaultValue: "Only what \(RefName.commit(newer.id)) changed since the common base \(RefName.commit(base)).", bundle: .module) : LocalizedStringResource("detail.comparison.differentBranches", defaultValue: "The commits are on different branches; the diff also contains what only \(RefName.commit(older.id)) has.", bundle: .module)
+                let text: LocalizedStringResource = sinceMergeBase ? LocalizedStringResource("detail.comparison.sinceBaseNote", defaultValue: "Only what \(RefLabel.commit(newer.id)) changed since the common base \(RefLabel.commit(base)).", bundle: .module) : LocalizedStringResource("detail.comparison.differentBranches", defaultValue: "The commits are on different branches; the diff also contains what only \(RefLabel.commit(older.id)) has.", bundle: .module)
                 note.setText(text)
             }
         case .run(let run):

@@ -7,7 +7,7 @@ extension Repository {
     /// A commit whose changes are already there is dropped where git can (`--empty=drop`, git 2.45 and later) instead of stopping.
     public func cherryPick(_ commit: Commit) async throws {
         let empty = await gitVersion().map { $0 >= Self.cherryPickEmptyDrop } == true ? ["--empty=drop"] : []
-        _ = try await runner.runWrite(["cherry-pick"] + empty + Self.mainlineArguments(for: commit) + [commit.id])
+        _ = try await runner.runWrite(["cherry-pick"] + empty + Self.mainlineArguments(for: commit) + [commit.id.rawValue])
     }
 
     /// The first git whose cherry-pick knows `--empty=drop`.
@@ -27,12 +27,12 @@ extension Repository {
     /// Records a new commit that undoes `commit`. A merge commit is undone relative to its first parent.
     /// A conflict leaves git's revert in progress and is thrown.
     public func revert(_ commit: Commit) async throws {
-        _ = try await runner.runWrite(["revert", "--no-edit"] + Self.mainlineArguments(for: commit) + [commit.id])
+        _ = try await runner.runWrite(["revert", "--no-edit"] + Self.mainlineArguments(for: commit) + [commit.id.rawValue])
     }
 
     /// The commit as a mail-formatted patch that `git am` applies. Merge commits have no patch of their own and yield empty data.
-    public func patch(of commit: String) async throws -> Data {
-        try await runner.run(["format-patch", "-1", "--stdout"] + MachineDiff.patchPrefixes + [commit]).stdout
+    public func patch(of commit: ObjectID) async throws -> Data {
+        try await runner.run(["format-patch", "-1", "--stdout"] + MachineDiff.patchPrefixes + [commit.rawValue]).stdout
     }
 
     private static func mainlineArguments(for commit: Commit) -> [String] {

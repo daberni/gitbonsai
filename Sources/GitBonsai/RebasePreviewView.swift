@@ -48,7 +48,7 @@ final class RebasePreviewView: NSView {
             if !commit.folded.isEmpty { marks.append((String(localized: "rebase.preview.combined", defaultValue: "+\(commit.folded.count) combined", bundle: .module, comment: "Rebase preview mark: how many commits squash or fixup into this one."), Theme.moss)) }
             if commit.stopsForEdit { marks.append((String(localized: "rebase.preview.stopsForEditing", defaultValue: "stops for editing", bundle: .module, comment: "Rebase preview mark: the rebase stops at this commit (edit)."), Theme.ochre)) }
             if inOriginalOrder[offset] != commit.head.id { marks.append((String(localized: "rebase.preview.moved", defaultValue: "moved", bundle: .module, comment: "Rebase preview mark: the commit changed its place."), Theme.clay)) }
-            var branches = commit.branches.map { $0.hasPrefix("refs/heads/") ? String($0.dropFirst("refs/heads/".count)) : $0 }
+            var branches = commit.branches.map(\.shortName)
             if offset == result.count - 1 { branches.insert(model.branch, at: 0) }
             rows.append(Row(subject: commit.subject, sha: commit.head.shortID, marks: marks, branches: branches, isBase: false))
         }

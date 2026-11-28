@@ -2,11 +2,11 @@ import Foundation
 
 extension Repository {
     /// Tags `commit` with `name`. A message makes it an annotated tag carrying tagger and date. Fails when the tag exists.
-    public func createTag(_ name: String, at commit: String, message: String? = nil) async throws {
+    public func createTag(_ name: String, at revision: Revision, message: String? = nil) async throws {
         if let message {
-            _ = try await runner.runWrite(["tag", "-a", name, "-F", "-", commit], stdin: Data(message.utf8))
+            _ = try await runner.runWrite(["tag", "-a", name, "-F", "-", revision.rawValue], stdin: Data(message.utf8))
         } else {
-            _ = try await runner.runWrite(["tag", name, commit])
+            _ = try await runner.runWrite(["tag", name, revision.rawValue])
         }
     }
 
@@ -27,7 +27,7 @@ extension Repository {
             let type = isAnnotated ? fields[6] : fields[1]
             guard !fields[0].isEmpty, !commitID.isEmpty, type == "commit" else { return nil }
             let seconds = TimeInterval(fields[4]) ?? 0
-            return Tag(name: fields[0], commitID: commitID, isAnnotated: isAnnotated, date: Date(timeIntervalSince1970: seconds), subject: fields[5])
+            return Tag(name: fields[0], commitID: ObjectID(commitID), isAnnotated: isAnnotated, date: Date(timeIntervalSince1970: seconds), subject: fields[5])
         }
     }
 

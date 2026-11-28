@@ -19,7 +19,7 @@ final class CommitTests: XCTestCase {
         try fixture.git("add", "b.txt")
         try await repo.commit(message: "Rewritten", amend: true)
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%s"), "Rewritten")
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD~1"), base, "amend replaces the commit instead of adding one")
+        XCTAssertEqual(try fixture.objectID("HEAD~1"), base, "amend replaces the commit instead of adding one")
         XCTAssertEqual(try fixture.git("show", "--name-only", "--format=", "HEAD").split(separator: "\n").sorted(), ["a.txt", "b.txt"])
     }
 
@@ -37,7 +37,7 @@ final class CommitTests: XCTestCase {
         let repo = fixture.repository
 
         try await repo.commitAll(message: "Everything")
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD~1"), base)
+        XCTAssertEqual(try fixture.objectID("HEAD~1"), base)
         XCTAssertEqual(try fixture.git("-c", "core.quotepath=off", "show", "--name-status", "--format=", "HEAD").split(separator: "\n").sorted(), ["A\tneu ü.txt", "A\tstaged.txt", "D\tdeleted.txt", "M\tmodified.txt"])
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "", "nothing is left behind")
     }
@@ -60,7 +60,7 @@ final class CommitTests: XCTestCase {
             try await repo.commitAll(message: "Merge")
             XCTFail("unmerged paths must block commit all")
         } catch {}
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD"), head)
+        XCTAssertEqual(try fixture.objectID("HEAD"), head)
         XCTAssertTrue(try fixture.git("status", "--porcelain").hasPrefix("UU"), "the conflict stays unresolved")
     }
 }

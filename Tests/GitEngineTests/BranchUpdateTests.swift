@@ -21,7 +21,7 @@ final class BranchUpdateTests: XCTestCase {
 
     /// Adds a commit only `origin/topic` has.
     @discardableResult
-    private func advanceRemote(file: String, contents: String) throws -> String {
+    private func advanceRemote(file: String, contents: String) throws -> ObjectID {
         try fixture.git("switch", "-q", "--detach", "origin/topic")
         let tip = try fixture.commit("remote work", file: file, contents: contents)
         try fixture.git("update-ref", "refs/remotes/origin/topic", tip)
@@ -30,7 +30,7 @@ final class BranchUpdateTests: XCTestCase {
     }
 
     /// Adds a commit only `topic` has, checking it out in a linked worktree that keeps it.
-    private func topicInWorktree(file: String, contents: String) throws -> (FixtureRepo, String) {
+    private func topicInWorktree(file: String, contents: String) throws -> (FixtureRepo, ObjectID) {
         let path = fixture.path + "-topic"
         worktree = path
         try fixture.git("worktree", "add", "-q", path, "topic")
@@ -48,7 +48,7 @@ final class BranchUpdateTests: XCTestCase {
         let result = try await Repository(path: linked.path).updateCurrentBranch(to: "origin/topic", mode: .fastForwardOnly)
 
         XCTAssertEqual(result.outcome, .fastForwarded)
-        XCTAssertEqual(try linked.git("rev-parse", "HEAD"), remoteTip)
+        XCTAssertEqual(try linked.objectID("HEAD"), remoteTip)
         XCTAssertEqual(try String(contentsOfFile: linked.path + "/dirty.txt", encoding: .utf8), "carried\n")
     }
 
@@ -59,7 +59,7 @@ final class BranchUpdateTests: XCTestCase {
         let result = try await Repository(path: linked.path).updateCurrentBranch(to: "origin/topic", mode: .rebase)
 
         XCTAssertEqual(result.outcome, .joined(mode: .rebase))
-        XCTAssertEqual(try linked.git("rev-parse", "HEAD~1"), remoteTip)
+        XCTAssertEqual(try linked.objectID("HEAD~1"), remoteTip)
         XCTAssertEqual(try linked.git("rev-parse", "--abbrev-ref", "HEAD"), "topic")
     }
 
@@ -70,8 +70,8 @@ final class BranchUpdateTests: XCTestCase {
         let result = try await Repository(path: linked.path).updateCurrentBranch(to: "origin/topic", mode: .merge)
 
         XCTAssertEqual(result.outcome, .joined(mode: .merge))
-        XCTAssertEqual(try linked.git("rev-parse", "HEAD^1"), localTip)
-        XCTAssertEqual(try linked.git("rev-parse", "HEAD^2"), remoteTip)
+        XCTAssertEqual(try linked.objectID("HEAD^1"), localTip)
+        XCTAssertEqual(try linked.objectID("HEAD^2"), remoteTip)
     }
 
     func testDivergedBranchStaysInFastForwardOnlyMode() async throws {
@@ -81,7 +81,7 @@ final class BranchUpdateTests: XCTestCase {
         let result = try await Repository(path: linked.path).updateCurrentBranch(to: "origin/topic", mode: .fastForwardOnly)
 
         XCTAssertEqual(result.outcome, .notUpdatedDiverged)
-        XCTAssertEqual(try linked.git("rev-parse", "HEAD"), localTip)
+        XCTAssertEqual(try linked.objectID("HEAD"), localTip)
     }
 
     /// The remote branch was rebased onto a moved base with one commit amended. As with `git pull --rebase`, only the commit made locally after the old remote tip is replayed; the old copies are dropped instead of conflicting with the rewritten ones.
@@ -100,7 +100,7 @@ final class BranchUpdateTests: XCTestCase {
         let result = try await Repository(path: linked.path).updateCurrentBranch(to: "origin/topic", mode: .rebase)
 
         XCTAssertEqual(result.outcome, .joined(mode: .rebase))
-        XCTAssertEqual(try linked.git("rev-parse", "HEAD~1"), rewritten)
+        XCTAssertEqual(try linked.objectID("HEAD~1"), rewritten)
         XCTAssertEqual(try linked.git("log", "-1", "--format=%s"), "own")
     }
 
@@ -177,14 +177,14 @@ final class BranchUpdateTests: XCTestCase {
 
         try await Repository(path: linked.path).resetCurrentBranch(toRemote: "origin/topic")
 
-        XCTAssertEqual(try linked.git("rev-parse", "HEAD"), remoteTip)
+        XCTAssertEqual(try linked.objectID("HEAD"), remoteTip)
         XCTAssertEqual(try String(contentsOfFile: linked.path + "/shared.txt", encoding: .utf8), "edited\n")
     }
 
     /// The remote branch was force-pushed back to an older commit, and the local branch only had what the remote had: in rebase mode it follows the remote back, as `git pull --rebase` does; merge mode leaves it.
     func testRewoundRemoteBranchIsFollowedInRebaseMode() async throws {
         let (linked, _) = try topicInWorktree(file: "one.txt", contents: "1\n")
-        let older = try linked.git("rev-parse", "HEAD")
+        let older = try linked.objectID("HEAD")
         try linked.commit("two", file: "two.txt", contents: "2\n")
         try fixture.git("update-ref", "refs/remotes/origin/topic", "topic")
         try fixture.git("update-ref", "refs/remotes/origin/topic", older)
@@ -199,7 +199,7 @@ final class BranchUpdateTests: XCTestCase {
 
         let rebased = try await repository.updateCurrentBranch(to: "origin/topic", mode: .rebase)
         XCTAssertEqual(rebased.outcome, .joined(mode: .rebase))
-        XCTAssertEqual(try linked.git("rev-parse", "HEAD"), older)
+        XCTAssertEqual(try linked.objectID("HEAD"), older)
     }
 
     /// The history row of `origin/topic` offers `topic`, which is checked out in the linked worktree, as diverged; the app goes there instead of resetting it.

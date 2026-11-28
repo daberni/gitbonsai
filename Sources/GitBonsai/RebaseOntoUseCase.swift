@@ -13,7 +13,7 @@ final class RebaseOntoUseCase {
     private let interactive: InteractiveRebaseUseCase
     private let runPlainRebase: Runner
     /// Detections of earlier menus by branch, HEAD and target: an open menu keeps its shape, so a result that would change it shows from the next open on.
-    private var detections: [String: RebaseBaseDetection] = [:]
+    private var detections: [ObjectID: RebaseBaseDetection] = [:]
 
     init(viewModel: GraphViewModel, interactive: InteractiveRebaseUseCase, runPlainRebase: @escaping Runner) {
         self.viewModel = viewModel
@@ -28,7 +28,7 @@ final class RebaseOntoUseCase {
     func entries(branch: String, commit: Commit) -> [MenuEntry] {
         if let head = viewModel.headSHA, head != commit.id, viewModel.history.reachable(from: commit.id).contains(head) { return [] }
         let place = placeName(of: commit)
-        let name = RefName.branch(branch)
+        let name = RefLabel.branch(branch)
         let interactiveTitle: LocalizedStringResource = if let place { LocalizedStringResource("rebase.onto.interactive", defaultValue: "Rebase \(name) interactively onto \(place.marked)…", bundle: .module) } else { LocalizedStringResource("rebase.onto.interactiveHere", defaultValue: "Rebase \(name) interactively onto this Commit…", bundle: .module) }
         // The sheet names the target in its own sentences; a commit without a branch or tag is "this commit" there too.
         let targetName = place ?? RefString(LocalizedStringResource("rebase.onto.thisCommit", defaultValue: "this commit", bundle: .module))
@@ -62,30 +62,30 @@ final class RebaseOntoUseCase {
     static func leftOutToast(branch: String, base: RebaseBase, target: String?) -> RefString {
         // A former tip of the target branch itself means the target was rewritten, like a fork point.
         let reason = if case .branch(let name) = base.reason, name == target { without(.forkPoint(name)) } else { without(base.reason) }
-        return RefString(LocalizedStringResource("rebase.onto.toast.ownCommits", defaultValue: "Rebased only \(RefName.branch(branch))'s own \(commits(base.moving).marked), \(reason.marked)", bundle: .module))
+        return RefString(LocalizedStringResource("rebase.onto.toast.ownCommits", defaultValue: "Rebased only \(RefLabel.branch(branch))'s own \(commits(base.moving).marked), \(reason.marked)", bundle: .module))
     }
 
     private static func commits(_ count: Int) -> RefString { RefString(LocalizedStringResource("common.commitCount", defaultValue: "\(count) commits", bundle: .module)) }
 
     static func without(_ reason: RebaseBase.Reason) -> RefString {
         switch reason {
-        case .branch(let name): RefString(LocalizedStringResource("rebase.onto.withoutBranch", defaultValue: "without \(RefName.branch(name))", bundle: .module))
-        case .squashed(let commit): RefString(LocalizedStringResource("rebase.onto.withoutSquashed", defaultValue: "without those squashed in \(RefName.commit(commit))", bundle: .module))
-        case .forkPoint(let ref): RefString(LocalizedStringResource("rebase.onto.withoutForkPoint", defaultValue: "without the old ones from \(RefName.branch(ref))", bundle: .module))
+        case .branch(let name): RefString(LocalizedStringResource("rebase.onto.withoutBranch", defaultValue: "without \(RefLabel.branch(name))", bundle: .module))
+        case .squashed(let commit): RefString(LocalizedStringResource("rebase.onto.withoutSquashed", defaultValue: "without those squashed in \(RefLabel.commit(commit))", bundle: .module))
+        case .forkPoint(let ref): RefString(LocalizedStringResource("rebase.onto.withoutForkPoint", defaultValue: "without the old ones from \(RefLabel.branch(ref))", bundle: .module))
         }
     }
 
     /// main for a row with a branch or tag, else nil for "this commit". Local branches come first, then remote branches, then tags.
     func placeName(of commit: Commit) -> RefString? {
         let refs = viewModel.refsByCommit[commit.id] ?? []
-        if let local = branch(at: commit, local: true) { return RefString(marked: RefName.branch(local)) }
-        if let remote = branch(at: commit, local: false) { return RefString(marked: RefName.remoteBranch(remote)) }
-        if let tag = refs.first(where: { $0.kind == .tag })?.name { return RefString(marked: RefName.tag(tag)) }
+        if let local = branch(at: commit, local: true) { return RefString(marked: RefLabel.branch(local)) }
+        if let remote = branch(at: commit, local: false) { return RefString(marked: RefLabel.remoteBranch(remote)) }
+        if let tag = refs.first(where: { $0.kind == .tag })?.name { return RefString(marked: RefLabel.tag(tag)) }
         return nil
     }
 
     /// The same name for a commit known only by its ID, such as a merge's parent.
-    func placeName(ofCommit id: String) -> RefString? {
+    func placeName(ofCommit id: ObjectID) -> RefString? {
         guard let row = viewModel.rowIndex(of: id) else { return nil }
         return placeName(of: viewModel.commits[row])
     }
@@ -116,7 +116,7 @@ final class RebaseOntoUseCase {
 
     /// The one-click form. A base found without doubt moves only the branch's own commits (`--onto`), and a toast names what stayed behind; an ambiguous base, or none better than the merge base, runs a plain `git rebase <target>`.
     /// A merge in the range or a fast-forward also goes to plain `git rebase`.
-    private func rebase(_ branch: String, onto target: String, targetRef: String?, detection: RebaseBaseDetection) async {
+    private func rebase(_ branch: String, onto target: ObjectID, targetRef: String?, detection: RebaseBaseDetection) async {
         let repository = viewModel.repository
         let upstream = viewModel.status?.branch.upstream
         guard case .detected(let base) = detection else {
@@ -132,7 +132,7 @@ final class RebaseOntoUseCase {
             interactive.start(plan, note: CommitActions.note(InteractiveRebaseUseCase.command(plan), hint), finished: toast)
         } catch {
             let hint = CommitActions.publishedHint(await repository.publishedCommitCount(rewrittenBy: base.commit), upstream: upstream)
-            runPlainRebase(CommitActions.note("git rebase --onto \(target.prefix(RefString.shortSHA)) \(base.commit.prefix(RefString.shortSHA))", hint)) { repository in try await Signposts.measure("rebase", branch) { try await repository.rebase(onto: target, from: base.commit, branch: branch) } }
+            runPlainRebase(CommitActions.note("git rebase --onto \(target.short) \(base.commit.short)", hint)) { repository in try await Signposts.measure("rebase", branch) { try await repository.rebase(onto: target, from: base.commit, branch: branch) } }
         }
     }
 }

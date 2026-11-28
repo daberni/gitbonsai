@@ -104,7 +104,7 @@ final class ActionForm: NSObject, NSTextViewDelegate {
         var text = Dictionary(uniqueKeysWithValues: fields.map { ($0.key, $0.field.stringValue) })
         if let messageView { text[Self.messageKey] = messageView.string }
         for choice in choices { text[choice.key] = choice.values[max(choice.popup.indexOfSelectedItem, 0)] }
-        for (key, picker, _) in pickers { text[key] = picker.selection?.revision ?? "" }
+        for (key, picker, _) in pickers { text[key] = picker.selection?.revision.rawValue ?? "" }
         return Values(text: text, isChecked: checkbox?.state == .on)
     }
 

@@ -7,7 +7,7 @@ final class RemoteTagTests: XCTestCase {
         let remote: FixtureRepo
         let local: FixtureRepo
         let other: FixtureRepo
-        let base: String
+        let base: ObjectID
         var bare: String { remote.path + "/bare.git" }
 
         func remove() { [remote, local, other].forEach { $0.remove() } }
@@ -61,15 +61,15 @@ final class RemoteTagTests: XCTestCase {
         XCTAssertEqual(states["pushed-annotated"], .same, "an annotated tag compares by its tag object, not by the peeled entry")
         XCTAssertEqual(states["local-only"], .localOnly)
 
-        let annotatedHere = try local.git("rev-parse", "refs/tags/kind")
-        let annotatedThere = try other.git("rev-parse", "refs/tags/kind")
+        let annotatedHere = try local.objectID("refs/tags/kind")
+        let annotatedThere = try other.objectID("refs/tags/kind")
         XCTAssertEqual(states["kind"], .differs(local: TagTarget(objectID: annotatedHere, commitID: setup.base), remote: TagTarget(objectID: annotatedThere, commitID: setup.base)))
 
         XCTAssertEqual(states["moved-here"], .differs(local: TagTarget(objectID: second, commitID: second), remote: TagTarget(objectID: setup.base, commitID: setup.base)))
         guard case .differs(let movedLocal, let movedRemote) = states["moved-there"] else { return XCTFail("moved-there: \(String(describing: states["moved-there"]))") }
         XCTAssertEqual(movedLocal.commitID, setup.base)
         XCTAssertEqual(movedRemote.commitID, second, "the remote's annotated tag is peeled to its commit")
-        XCTAssertEqual(movedRemote.objectID, try other.git("rev-parse", "refs/tags/moved-there"))
+        XCTAssertEqual(movedRemote.objectID, try other.objectID("refs/tags/moved-there"))
 
         guard case .remoteOnly(let remoteOnly) = states["remote-only"] else { return XCTFail("remote-only: \(String(describing: states["remote-only"]))") }
         XCTAssertEqual(remoteOnly.commitID, second)
@@ -79,7 +79,7 @@ final class RemoteTagTests: XCTestCase {
     func testATagOfATreeIsNotTakenForOneOnlyOnTheRemote() async throws {
         let setup = try setUpRemote()
         defer { setup.remove() }
-        let tree = try setup.local.git("rev-parse", "HEAD^{tree}")
+        let tree = try setup.local.objectID("HEAD^{tree}")
         try setup.local.git("tag", "tree-tag", tree)
         try setup.local.git("push", "-q", "origin", "refs/tags/tree-tag")
 
@@ -100,7 +100,7 @@ final class RemoteTagTests: XCTestCase {
         try await repo.fetchTag("wanted", from: "origin")
         XCTAssertEqual(try setup.local.git("tag"), "wanted")
         XCTAssertEqual(try setup.local.git("cat-file", "-t", "wanted"), "tag")
-        XCTAssertEqual(try setup.local.git("rev-parse", "wanted^{commit}"), second)
+        XCTAssertEqual(try setup.local.objectID("wanted^{commit}"), second)
         let states = try await states(of: repo, against: "origin")
         XCTAssertEqual(states["wanted"], .same)
     }
@@ -118,7 +118,7 @@ final class RemoteTagTests: XCTestCase {
             try await setup.local.repository.fetchTag("v1", from: "origin")
             XCTFail("fetching over a differing tag must fail")
         } catch is GitError {}
-        XCTAssertEqual(try setup.local.git("rev-parse", "v1"), setup.base)
+        XCTAssertEqual(try setup.local.objectID("v1"), setup.base)
     }
 
     func testAMissingRemoteFailsInsteadOfReportingStates() async throws {

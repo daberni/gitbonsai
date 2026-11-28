@@ -5,7 +5,7 @@ public enum DiffSource: Sendable, Hashable {
     /// A commit against its first parent, or against nothing for a root commit.
     case commit(Commit)
     /// Two revisions, such as two selected commits or a merge base and a commit: `git diff <base> <target>`.
-    case revisions(base: String, target: String)
+    case revisions(base: ObjectID, target: ObjectID)
     /// Working tree against the index.
     case unstaged
     /// Index against HEAD.
@@ -13,9 +13,9 @@ public enum DiffSource: Sendable, Hashable {
     /// A file git does not track yet, shown as entirely added.
     case untracked
     /// A commit without parents read as entirely added, such as the commit that holds a stash's untracked files: `git diff-tree --root <commit>`.
-    case added(commit: String)
+    case added(commit: ObjectID)
     /// A commit against the working tree, staged and unstaged changes together: `git diff <base>`. An untracked file reads as entirely added.
-    case workingTree(base: String)
+    case workingTree(base: ObjectID)
 }
 
 extension Repository {
@@ -36,20 +36,20 @@ extension Repository {
         switch source {
         case .commit(let commit):
             if let parent = commit.parents.first {
-                result = try await runner.run(["diff"] + diffOptions + [parent, commit.id, "--"] + paths)
+                result = try await runner.run(["diff"] + diffOptions + [parent.rawValue, commit.id.rawValue, "--"] + paths)
             } else {
-                result = try await runner.run(["diff-tree", "-r", "--root", "--no-commit-id"] + diffOptions + [commit.id, "--"] + paths)
+                result = try await runner.run(["diff-tree", "-r", "--root", "--no-commit-id"] + diffOptions + [commit.id.rawValue, "--"] + paths)
             }
         case .revisions(let base, let target):
-            result = try await runner.run(["diff"] + diffOptions + [base, target, "--"] + paths)
+            result = try await runner.run(["diff"] + diffOptions + [base.rawValue, target.rawValue, "--"] + paths)
         case .added(let commit):
-            result = try await runner.run(["diff-tree", "-r", "--root", "--no-commit-id"] + diffOptions + [commit, "--"] + paths)
+            result = try await runner.run(["diff-tree", "-r", "--root", "--no-commit-id"] + diffOptions + [commit.rawValue, "--"] + paths)
         case .unstaged:
             result = try await runner.runRefreshingIndex(["diff"] + diffOptions + ["--"] + paths)
         case .staged:
             result = try await runner.run(["diff", "--cached"] + diffOptions + ["--"] + paths)
         case .workingTree(let base):
-            result = try await runner.runRefreshingIndex(["diff"] + diffOptions + [base, "--"] + paths)
+            result = try await runner.runRefreshingIndex(["diff"] + diffOptions + [base.rawValue, "--"] + paths)
             // `git diff <base>` leaves untracked files out.
             if result.stdout.isEmpty { return try await diff(of: path, in: .untracked, fullFile: fullFile, whitespace: whitespace, words: words) }
         case .untracked:

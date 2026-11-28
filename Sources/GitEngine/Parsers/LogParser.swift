@@ -49,8 +49,8 @@ public struct LogParser: Sendable {
         var body = string(9)
         while body.hasSuffix("\n") { body.removeLast() }
         return Commit(
-            id: id,
-            parents: parents,
+            id: ObjectID(id),
+            parents: parents.map { ObjectID($0) },
             authorName: string(2),
             authorEmail: string(3),
             authorDate: authorDate,

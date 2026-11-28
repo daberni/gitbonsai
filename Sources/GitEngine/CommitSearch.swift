@@ -30,13 +30,13 @@ public struct CommitSearch: Sendable, Equatable {
     }
 
     /// Whether the query is a prefix of `id`, long enough to count as one.
-    public func matchesSHA(_ id: String) -> Bool {
+    public func matchesSHA(_ id: ObjectID) -> Bool {
         guard let shaPrefix else { return false }
-        return id.hasPrefix(shaPrefix)
+        return id.rawValue.hasPrefix(shaPrefix)
     }
 
     /// Positions in `commits` within `range` that match, in ascending order.
-    public func matchingIndices(in commits: [Commit], range: Range<Int>, refNames: [String: [String]]) -> [Int] {
+    public func matchingIndices(in commits: [Commit], range: Range<Int>, refNames: [ObjectID: [String]]) -> [Int] {
         var result: [Int] = []
         for index in range where matches(commits[index], refNames: refNames[commits[index].id] ?? []) {
             result.append(index)

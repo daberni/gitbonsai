@@ -19,7 +19,7 @@ final class SidebarTests: XCTestCase {
             name = String(fullName.dropFirst("refs/tags/".count))
             kind = .tag
         }
-        return Ref(fullName: fullName, name: name, kind: kind, target: "c0ffee", isHead: head, upstream: nil, ahead: ahead, behind: nil)
+        return Ref(fullName: RefName(fullName), name: name, kind: kind, target: "c0ffee", isHead: head, upstream: nil, ahead: ahead, behind: nil)
     }
 
     private func ids(_ nodes: [SidebarNode]) -> [String] { nodes.map(\.id) }
@@ -56,7 +56,7 @@ final class SidebarTests: XCTestCase {
         XCTAssertTrue(outline.isCollapsed("remote:big"), "later remotes start collapsed")
 
         var small = SidebarOutline()
-        _ = small.nodes(from: SidebarContent(refs: many.map { ref($0.fullName.replacingOccurrences(of: "/big/", with: "/origin/")) }, remotes: ["origin"]))
+        _ = small.nodes(from: SidebarContent(refs: many.map { ref($0.fullName.rawValue.replacingOccurrences(of: "/big/", with: "/origin/")) }, remotes: ["origin"]))
         XCTAssertTrue(small.isCollapsed("remote:origin"), "even origin starts collapsed with more branches than the limit")
 
         outline.setCollapsed("remote:big", false)
@@ -154,7 +154,7 @@ final class SidebarTests: XCTestCase {
     func testSpaceShowsTheBranchAndReturnChecksItOut() async throws {
         let (fixture, sidebar, window) = try await sidebar()
         defer { window.close() }
-        var shown: [String] = []
+        var shown: [ObjectID] = []
         var checkedOut: [CheckoutTarget] = []
         sidebar.onSelectCommit = { shown.append($0) }
         sidebar.onCheckout = { target, _ in checkedOut.append(target) }
@@ -204,7 +204,7 @@ final class SidebarTests: XCTestCase {
     func testASelectionChangeOutsideAKeyEventShowsTheBranch() async throws {
         let (fixture, sidebar, window) = try await sidebar()
         defer { window.close() }
-        var shown: [String] = []
+        var shown: [ObjectID] = []
         sidebar.onSelectCommit = { shown.append($0) }
         sidebar.outlineView.selectRowIndexes([try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two"))], byExtendingSelection: false)
         XCTAssertEqual(shown, [try XCTUnwrap(fixture.model.headSHA)])
@@ -215,7 +215,7 @@ final class SidebarTests: XCTestCase {
         let (fixture, sidebar, window) = try await sidebar()
         defer { window.close() }
         sidebar.outlineView.selectRowIndexes([try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two"))], byExtendingSelection: false)
-        var shown: [String] = []
+        var shown: [ObjectID] = []
         sidebar.onSelectCommit = { shown.append($0) }
         sidebar.reload(from: fixture.model)
         XCTAssertEqual(sidebar.outlineView.selectedRow, try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two")))

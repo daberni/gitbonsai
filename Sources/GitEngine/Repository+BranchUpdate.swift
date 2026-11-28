@@ -34,17 +34,17 @@ extension Repository {
     /// A fast-forward when possible; otherwise the commits are joined the way a pull in `mode` joins them, local changes carried with `--autostash`.
     /// Never resets. A merge or rebase that stops on conflicts stays for resolving, as a pull's does, and is thrown so that `stoppedOnConflict` holds.
     public func updateCurrentBranch(to remoteBranch: String, mode: PullMode) async throws -> BranchUpdateResult {
-        let target = try await commitID(of: remoteBranch)
+        let target = try await commitID(of: Revision(remoteBranch))
         // A remote branch moved back to an older state: the commits above it were the remote's, not the branch's own, so a rebase in `git pull --rebase` style follows it there. Merge and fast-forward-only leave the branch, as their pulls do.
         let head = try await branchHeadSHA()
         if head == target { return BranchUpdateResult(outcome: .upToDate, commandLine: nil) }
         var rewound = false
-        if await isAncestor(target, of: head) {
+        if await isAncestor(target.revision, of: head.revision) {
             let own = mode == .rebase ? try? await commitsKeptByRebase(onto: remoteBranch) : nil
             guard own == 0 else { return BranchUpdateResult(outcome: .upToDate, commandLine: nil) }
             rewound = true
         }
-        let canFastForward = rewound ? false : await isAncestor(head, of: target)
+        let canFastForward = rewound ? false : await isAncestor(head.revision, of: target.revision)
         let arguments: [String]
         let outcome: BranchUpdateOutcome
         if canFastForward {
@@ -71,9 +71,9 @@ extension Repository {
     /// How the checked-out branch stands against `remoteBranch` before an update.
     /// Own commits are those a rebase in `git pull --rebase` style would keep: commits the remote branch already had (by its reflog, `--fork-point`) and copies of its commits (same patch) do not count, so a branch whose commits all came from a rewritten remote branch has none.
     public func updatePreview(to remoteBranch: String) async throws -> BranchUpdatePreview {
-        let target = try await commitID(of: remoteBranch)
+        let target = try await commitID(of: Revision(remoteBranch))
         if try await branchHeadSHA() == target { return .same }
-        if await isAncestor(target, of: "HEAD") { return .older }
+        if await isAncestor(target.revision, of: .head) { return .older }
         return .newer(ownCommits: try await commitsKeptByRebase(onto: remoteBranch))
     }
 
@@ -89,11 +89,7 @@ extension Repository {
         _ = try await runner.runWrite(["reset", "--keep", remoteBranch])
     }
 
-    private func branchHeadSHA() async throws -> String {
+    private func branchHeadSHA() async throws -> ObjectID {
         try await commitID(of: "HEAD")
-    }
-
-    private func isAncestor(_ ancestor: String, of descendant: String) async -> Bool {
-        (try? await runner.run(["merge-base", "--is-ancestor", ancestor, descendant])) != nil
     }
 }

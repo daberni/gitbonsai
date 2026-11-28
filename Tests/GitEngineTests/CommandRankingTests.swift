@@ -108,7 +108,7 @@ final class CommandRulesTests: XCTestCase {
 
     func testFastForwardOnlyToADescendantOfTheBranch() {
         // a ← b ← c on one line, d forked from a.
-        let reachableFromC: Set<String> = ["c", "b", "a"]
+        let reachableFromC: Set<ObjectID> = ["c", "b", "a"]
         XCTAssertNil(CommandRules.fastForward(branchHead: "a", target: "c", reachableFromTarget: reachableFromC))
         XCTAssertEqual(CommandRules.fastForward(branchHead: "c", target: "c", reachableFromTarget: reachableFromC), .upToDate)
         XCTAssertEqual(CommandRules.fastForward(branchHead: "d", target: "c", reachableFromTarget: reachableFromC), .notFastForward)
@@ -122,7 +122,7 @@ final class CommandRulesTests: XCTestCase {
 
     func testFastForwardToHeadOnlyForAnotherBranchBehindHead() {
         // a ← b ← c (HEAD on main), d forked from a.
-        let reachableFromHead: Set<String> = ["c", "b", "a"]
+        let reachableFromHead: Set<ObjectID> = ["c", "b", "a"]
         XCTAssertNil(CommandRules.fastForwardToHead(branch: "old", currentBranch: "main", branchHead: "a", head: "c", reachableFromHead: reachableFromHead))
         XCTAssertEqual(CommandRules.fastForwardToHead(branch: "main", currentBranch: "main", branchHead: "c", head: "c", reachableFromHead: reachableFromHead), .upToDate)
         XCTAssertEqual(CommandRules.fastForwardToHead(branch: "same", currentBranch: "main", branchHead: "c", head: "c", reachableFromHead: reachableFromHead), .upToDate)

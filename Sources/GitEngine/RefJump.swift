@@ -37,7 +37,7 @@ public enum RefJump {
         /// What the row shows and the query is matched against: branch or tag name, worktree folder, `stash@{n}`.
         public let name: String
         /// The commit the ref points at; nil for a worktree without a commit.
-        public let commit: String?
+        public let commit: ObjectID?
         /// Also searched, never highlighted: the worktree's branch, the stash's message.
         public let detail: String?
 
@@ -51,7 +51,7 @@ public enum RefJump {
             }
         }
 
-        public init(kind: Kind, name: String, commit: String?, detail: String? = nil) {
+        public init(kind: Kind, name: String, commit: ObjectID?, detail: String? = nil) {
             self.kind = kind
             self.name = name
             self.commit = commit
@@ -77,7 +77,7 @@ public enum RefJump {
             }
         }
         for (worktree, isCurrent) in worktrees where !worktree.isBare && !worktree.isPrunable {
-            result.append(Target(kind: .worktree(path: worktree.path, isCurrent: isCurrent), name: (worktree.path as NSString).lastPathComponent, commit: worktree.headSHA, detail: worktree.branch.map(Self.shortBranch)))
+            result.append(Target(kind: .worktree(path: worktree.path, isCurrent: isCurrent), name: (worktree.path as NSString).lastPathComponent, commit: worktree.headSHA, detail: worktree.branch?.shortName))
         }
         for stash in stashes {
             result.append(Target(kind: .stash, name: stash.selector, commit: stash.commitID, detail: stash.message))
@@ -89,11 +89,6 @@ public enum RefJump {
             if ha != hb { return ha }
             return a.offset < b.offset
         }.map(\.element)
-    }
-
-    /// `git worktree list` names the branch in full.
-    private static func shortBranch(_ name: String) -> String {
-        name.hasPrefix("refs/heads/") ? String(name.dropFirst("refs/heads/".count)) : name
     }
 
     /// A name typed out in full, or its last path segment ("login" for `feature/login`), beats any fuzzy hit.
@@ -142,7 +137,7 @@ public enum RefJump {
         var members: [String: [Match]] = [:]
         for match in matches {
             let key = match.target.kind == .stash ? nil : match.target.commit
-            let id = key.map { "commit:" + $0 } ?? "target:" + match.target.id
+            let id = key.map { "commit:" + $0.rawValue } ?? "target:" + match.target.id
             if members[id] == nil { order.append(id) }
             members[id, default: []].append(match)
         }

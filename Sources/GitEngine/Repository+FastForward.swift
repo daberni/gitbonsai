@@ -24,14 +24,14 @@ extension Repository {
     /// Moves the checked-out branch forward to `revision` (a branch, tag, remote branch or full SHA) with `git merge --ff-only`.
     /// A target the branch already contains, or one it has diverged from, is refused before anything runs.
     /// Local changes always come along (`--autostash`), as with pull; when they conflict on their way back, the result says so.
-    public func fastForwardCurrentBranch(to revision: String) async throws -> FastForwardResult {
+    public func fastForwardCurrentBranch(to revision: Revision) async throws -> FastForwardResult {
         guard let fullName = await currentBranchRef() else { throw FastForwardError.detachedHead }
-        let branch = String(fullName.dropFirst("refs/heads/".count))
+        let branch = fullName.shortName
         let before = try await branchHead(branch)
         let target = try await commitID(of: revision)
-        guard before != target, (try? await runner.run(["merge-base", "--is-ancestor", target, before])) == nil else { throw FastForwardError.upToDate(branch: branch) }
-        guard (try? await runner.run(["merge-base", "--is-ancestor", before, target])) != nil else { throw FastForwardError.notFastForward(branch: branch) }
-        let arguments = ["merge", "--ff-only", "--autostash", revision]
+        guard before != target, await !isAncestor(target.revision, of: before.revision) else { throw FastForwardError.upToDate(branch: branch) }
+        guard await isAncestor(before.revision, of: target.revision) else { throw FastForwardError.notFastForward(branch: branch) }
+        let arguments = ["merge", "--ff-only", "--autostash", revision.rawValue]
         let result = try await runner.runWrite(arguments)
         let after = try await branchHead(branch)
         let count = try await runner.run(["rev-list", "--count", "\(before)..\(after)"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -45,8 +45,8 @@ extension Repository {
         if case .current = place { throw FastForwardError.isCurrentBranch(branch: branch) }
         let head = try await commitID(of: "HEAD")
         let before = try await branchHead(branch)
-        guard before != head, (try? await runner.run(["merge-base", "--is-ancestor", head, before])) == nil else { throw FastForwardError.upToDate(branch: branch) }
-        guard (try? await runner.run(["merge-base", "--is-ancestor", before, head])) != nil else { throw FastForwardError.notFastForward(branch: branch) }
+        guard before != head, await !isAncestor(head.revision, of: before.revision) else { throw FastForwardError.upToDate(branch: branch) }
+        guard await isAncestor(before.revision, of: head.revision) else { throw FastForwardError.notFastForward(branch: branch) }
         let commandLine: String
         switch place {
         case .current, .ref:
@@ -54,7 +54,7 @@ extension Repository {
             _ = try await runner.runWrite(arguments)
             commandLine = "git " + arguments.joined(separator: " ")
         case .worktree(let path):
-            let arguments = ["merge", "--ff-only", head]
+            let arguments = ["merge", "--ff-only", head.rawValue]
             _ = try await Repository(path: path, gitPath: runner.gitPath).runner.runWrite(arguments)
             commandLine = "git -C \(path) " + arguments.joined(separator: " ")
         }

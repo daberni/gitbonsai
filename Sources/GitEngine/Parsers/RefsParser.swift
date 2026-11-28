@@ -21,10 +21,10 @@ public enum RefsParser {
             if kind == .tag, type != "commit" { continue }
             let (ahead, behind) = parseTrack(fields[6])
             refs.append(Ref(
-                fullName: fullName,
+                fullName: RefName(fullName),
                 name: name,
                 kind: kind,
-                target: peeled.isEmpty ? fields[2] : peeled,
+                target: ObjectID(peeled.isEmpty ? fields[2] : peeled),
                 isHead: fields[4] == "*",
                 upstream: fields[5].isEmpty ? nil : fields[5],
                 ahead: ahead,

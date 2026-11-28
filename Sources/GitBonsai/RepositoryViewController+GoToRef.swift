@@ -26,7 +26,7 @@ extension RepositoryViewController {
     private func checkOut(_ target: RefJump.Target) {
         switch target.kind {
         case .localBranch:
-            checkoutUseCase.perform(.localBranch(target.name), worktreePath: viewModel.branchesInOtherWorktrees["refs/heads/" + target.name]?.path)
+            checkoutUseCase.perform(.localBranch(target.name), worktreePath: viewModel.branchesInOtherWorktrees[.localBranch(target.name)]?.path)
         case .remoteBranch(let remote):
             checkoutUseCase.perform(.remoteBranch(remote: remote, branch: String(target.name.dropFirst(remote.count + 1))), worktreePath: nil)
         case .tag:
@@ -39,7 +39,7 @@ extension RepositoryViewController {
     }
 
     /// The colour of the commit's strand in the history, so the pill looks as it does there; muted for a commit not loaded yet.
-    private func strand(of commit: String?) -> NSColor {
+    private func strand(of commit: ObjectID?) -> NSColor {
         guard let row = commit.flatMap(viewModel.rowIndex(of:)) else { return Theme.inkMuted }
         return Theme.strand(viewModel.rows[row].color)
     }
@@ -67,7 +67,7 @@ extension RepositoryViewController {
 
     /// Short SHA, then what else names the ref: the worktree's branch, the stash's message.
     private static func context(of target: RefJump.Target) -> String? {
-        let sha = target.commit.map { String($0.prefix(RefString.shortSHA)) }
+        let sha = target.commit?.short
         let parts = [sha, target.detail].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }

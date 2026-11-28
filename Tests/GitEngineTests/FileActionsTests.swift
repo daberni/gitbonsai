@@ -2,7 +2,7 @@ import XCTest
 @testable import GitEngine
 
 final class FileActionsTests: XCTestCase {
-    private func commit(_ id: String, in fixture: FixtureRepo) async throws -> Commit {
+    private func commit(_ id: ObjectID, in fixture: FixtureRepo) async throws -> Commit {
         let commits = try await fixture.repository.collectLog()
         return try XCTUnwrap(commits.first { $0.id == id })
     }
@@ -66,7 +66,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.commit("add", file: "gone.txt", contents: "last words\n")
         try fixture.git("rm", "-q", "gone.txt")
         try fixture.git("commit", "-q", "-m", "delete")
-        let deletion = try await commit(try fixture.git("rev-parse", "HEAD"), in: fixture)
+        let deletion = try await commit(try fixture.objectID("HEAD"), in: fixture)
         let repo = fixture.repository
 
         let revision = try await repo.restoreRevision(for: "gone.txt", of: deletion)
@@ -81,7 +81,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.commit("add", file: "before.txt", contents: "content\n")
         try fixture.git("mv", "before.txt", "after.txt")
         try fixture.git("commit", "-q", "-m", "rename")
-        let rename = try await commit(try fixture.git("rev-parse", "HEAD"), in: fixture)
+        let rename = try await commit(try fixture.objectID("HEAD"), in: fixture)
         try fixture.write("after.txt", "edited\n")
         let repo = fixture.repository
 
@@ -104,7 +104,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.git("rm", "-q", "gone.txt")
         try fixture.git("add", "-A")
         try fixture.git("commit", "-q", "-m", "change")
-        let change = try await commit(try fixture.git("rev-parse", "HEAD"), in: fixture)
+        let change = try await commit(try fixture.objectID("HEAD"), in: fixture)
         try fixture.commit("later", file: "über/naïve.txt", contents: "three\n")
         try fixture.write("other.txt", "local\n")
         let repo = fixture.repository
@@ -131,7 +131,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.write("kept.txt", "b\n")
         try fixture.git("add", "-A")
         try fixture.git("commit", "-q", "-m", "change")
-        let change = try await commit(try fixture.git("rev-parse", "HEAD"), in: fixture)
+        let change = try await commit(try fixture.objectID("HEAD"), in: fixture)
         // A later edit elsewhere in the file does not stop the revert.
         try fixture.write("ünï.txt", "uno\n2\n3\n4\n5\n6\n7\nzwei\n")
         let repo = fixture.repository
@@ -152,7 +152,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.commit("add", file: "a.txt", contents: "one\n")
         try fixture.write("a.txt", "two\n")
         try fixture.git("commit", "-q", "-am", "change")
-        let change = try await commit(try fixture.git("rev-parse", "HEAD"), in: fixture)
+        let change = try await commit(try fixture.objectID("HEAD"), in: fixture)
         try fixture.git("config", "diff.noprefix", "true")
         try fixture.git("config", "diff.external", "false")
         try fixture.git("config", "diff.upper.textconv", "tr a-z A-Z")
@@ -172,7 +172,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.write("a.txt", "two\n")
         try fixture.write("b.txt", "two\n")
         try fixture.git("commit", "-q", "-am", "change")
-        let change = try await commit(try fixture.git("rev-parse", "HEAD"), in: fixture)
+        let change = try await commit(try fixture.objectID("HEAD"), in: fixture)
         try fixture.write("b.txt", "three\n")
         let repo = fixture.repository
 

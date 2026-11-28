@@ -28,8 +28,8 @@ final class PullPushTests: XCTestCase {
         return Setup(remote: remote, local: local, other: other)
     }
 
-    private func remoteHead(_ setup: Setup, _ branch: String = "main") throws -> String {
-        try setup.remote.git("--git-dir", setup.bare, "rev-parse", branch)
+    private func remoteHead(_ setup: Setup, _ branch: String = "main") throws -> ObjectID {
+        ObjectID(try setup.remote.git("--git-dir", setup.bare, "rev-parse", branch))
     }
 
     func testFastForwardOnlyRefusesDivergedBranchesAndLeavesThemAlone() async throws {
@@ -45,7 +45,7 @@ final class PullPushTests: XCTestCase {
         } catch let error as GitError {
             XCTAssertEqual(error.kind, .divergedPull, error.stderr)
         }
-        XCTAssertEqual(try setup.local.git("rev-parse", "HEAD"), mine)
+        XCTAssertEqual(try setup.local.objectID("HEAD"), mine)
         let progress = await setup.local.repository.operationInProgress()
         XCTAssertNil(progress)
     }
@@ -57,7 +57,7 @@ final class PullPushTests: XCTestCase {
         try setup.other.git("push", "-q", "origin", "main")
 
         try await setup.local.repository.pull(PullVariant(mode: .fastForwardOnly))
-        XCTAssertEqual(try setup.local.git("rev-parse", "HEAD"), try remoteHead(setup))
+        XCTAssertEqual(try setup.local.objectID("HEAD"), try remoteHead(setup))
     }
 
     func testRebasePullReplaysLocalCommitsOnTopOfTheUpstream() async throws {
@@ -69,7 +69,7 @@ final class PullPushTests: XCTestCase {
 
         try await setup.local.repository.pull(PullVariant(mode: .rebase))
         XCTAssertEqual(try setup.local.git("log", "--format=%s", "-3"), "mine\ntheirs\nbase")
-        XCTAssertEqual(try setup.local.git("rev-parse", "HEAD^"), try remoteHead(setup))
+        XCTAssertEqual(try setup.local.objectID("HEAD^"), try remoteHead(setup))
         XCTAssertEqual(try setup.local.git("rev-list", "--merges", "--count", "HEAD"), "0")
     }
 
@@ -259,7 +259,7 @@ final class PullPushTests: XCTestCase {
         // Once fetched, the lease names the remote's current commit and the push overwrites it.
         try await repo.fetch(.allRemotes)
         try await repo.push(force)
-        XCTAssertEqual(try remoteHead(setup), try setup.local.git("rev-parse", "HEAD"))
+        XCTAssertEqual(try remoteHead(setup), try setup.local.objectID("HEAD"))
     }
 
     func testPushTagsSendsLocalTags() async throws {

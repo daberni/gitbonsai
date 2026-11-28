@@ -1,4 +1,5 @@
 import Foundation
+import GitEngine
 
 /// How the history table gets from the rows it shows to the rows of a refresh, matched by commit ID, so that it changes only what changed.
 public struct HistoryRowDiff: Equatable, Sendable {
@@ -17,7 +18,7 @@ public struct HistoryRowDiff: Equatable, Sendable {
 
     /// Nil when rows that stay changed their order: then removals and insertions cannot express it and the whole table has to be reloaded. Linear in the number of rows.
     public static func between(_ old: [GraphRow], _ new: [GraphRow]) -> HistoryRowDiff? {
-        var newIndexByID: [String: Int] = [:]
+        var newIndexByID: [ObjectID: Int] = [:]
         newIndexByID.reserveCapacity(new.count)
         for (index, row) in new.enumerated() { newIndexByID[row.commitID] = index }
         var removed = IndexSet()

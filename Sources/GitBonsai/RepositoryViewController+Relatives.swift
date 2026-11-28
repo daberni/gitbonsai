@@ -42,7 +42,7 @@ extension RepositoryViewController {
         let spec = Self.spec(relation)
         guard let found, found.count > 1 else {
             let target = found?.first?.id
-            return Command(spec, context: target.map { String($0.prefix(RefString.shortSHA)) }, blocker: blocker) { [weak self] in if let target { self?.show(target) } }
+            return Command(spec, context: target?.short, blocker: blocker) { [weak self] in if let target { self?.show(target) } }
         }
         let placeholder: LocalizedStringResource
         if relation == .parent { placeholder = LocalizedStringResource("command.goToParent.placeholder", defaultValue: "Search Parents", bundle: .module) } else { placeholder = LocalizedStringResource("command.goToChild.placeholder", defaultValue: "Search Children", bundle: .module) }
@@ -66,16 +66,16 @@ extension RepositoryViewController {
     private func relativeEntries(_ relatives: [CommitRelatives.Relative], relation: Relation) -> [Command] {
         relatives.map { relative in
             let commit = viewModel.rowIndex(of: relative.id).map { viewModel.commits[$0] }
-            var parts = [String(relative.id.prefix(RefString.shortSHA))]
+            var parts = [relative.id.short]
             if relation == .parent, relative.isFirstParent { parts.append(String(localized: "command.goToParent.firstParent", defaultValue: "first parent", bundle: .module, comment: "Marks the parent a merge was made on in the Go to Parent list.")) }
             parts += (viewModel.refsByCommit[relative.id] ?? []).filter { switch $0.kind { case .localBranch, .remoteBranch: true; default: false } }.map(\.name)
-            let title = commit?.subject ?? String(relative.id.prefix(RefString.shortSHA))
+            let title = commit?.subject ?? relative.id.short
             return Command(id: "relative.\(relative.id)", title: .verbatim(title), glyph: .symbol(relation == .parent ? "arrow.down.circle" : "arrow.up.circle"), context: parts.joined(separator: " · ")) { [weak self] in self?.show(relative.id) }
         }
     }
 
     /// The whole history streams in; a commit not loaded yet is selected once the load finished.
-    private func show(_ id: String) {
+    private func show(_ id: ObjectID) {
         if viewModel.rowIndex(of: id) != nil || !viewModel.isLoading { return history.navigate(to: id) }
         let load = viewModel.loadTask
         Task { [weak self] in

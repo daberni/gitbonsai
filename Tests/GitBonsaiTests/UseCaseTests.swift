@@ -23,7 +23,7 @@ final class UseCaseTests: XCTestCase {
         (try? fixture.repo.git("rev-parse", "--verify", "-q", "refs/heads/\(name)")) != nil
     }
 
-    private func headSHA() throws -> String { try fixture.repo.git("rev-parse", "HEAD") }
+    private func headSHA() throws -> ObjectID { try fixture.repo.objectID("HEAD") }
 
     /// Lets an answered action run what it started; nothing it runs may happen after this.
     private func settle() async throws { try await Task.sleep(for: .milliseconds(500)) }

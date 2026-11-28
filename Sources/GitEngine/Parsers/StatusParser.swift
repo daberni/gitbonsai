@@ -52,7 +52,7 @@ public enum StatusParser {
                 throw ParseError(line: line)
             }
         }
-        let branchStatus = BranchStatus(headSHA: headSHA, branch: branch, upstream: upstream, ahead: ahead, behind: behind)
+        let branchStatus = BranchStatus(headSHA: headSHA.map { ObjectID($0) }, branch: branch, upstream: upstream, ahead: ahead, behind: behind)
         return RepositoryStatus(branch: branchStatus, entries: entries)
     }
 

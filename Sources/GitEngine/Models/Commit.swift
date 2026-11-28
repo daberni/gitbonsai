@@ -2,8 +2,8 @@ import Foundation
 
 /// One commit as read from `git log`. `id` and `parents` are full SHAs: 40 hex characters, 64 in a SHA-256 repository.
 public struct Commit: Sendable, Hashable, Identifiable {
-    public let id: String
-    public let parents: [String]
+    public let id: ObjectID
+    public let parents: [ObjectID]
     public let authorName: String
     public let authorEmail: String
     public let authorDate: Date
@@ -16,8 +16,8 @@ public struct Commit: Sendable, Hashable, Identifiable {
     public let trailers: [CommitTrailer]
 
     public init(
-        id: String,
-        parents: [String],
+        id: ObjectID,
+        parents: [ObjectID],
         authorName: String,
         authorEmail: String,
         authorDate: Date,
@@ -44,5 +44,5 @@ public struct Commit: Sendable, Hashable, Identifiable {
     public var coAuthors: [CommitTrailer] { trailers.filter(\.isCoAuthor) }
 
     public var isMerge: Bool { parents.count > 1 }
-    public var shortID: String { String(id.prefix(7)) }
+    public var shortID: String { id.short }
 }

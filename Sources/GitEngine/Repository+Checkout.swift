@@ -7,14 +7,14 @@ public enum CheckoutTarget: Sendable, Hashable {
     /// Switch to local `branch` and fast-forward it to `to`; fails rather than merging when it cannot fast-forward.
     case fastForward(branch: String, to: String)
     /// Detached HEAD at a commit.
-    case commit(String)
+    case commit(ObjectID)
 
     /// How the target reads in a stash message and the command log: the branch name or the short SHA.
     public var label: String {
         switch self {
         case .localBranch(let name), .fastForward(let name, _): name
         case .remoteBranch(let remote, let branch): "\(remote)/\(branch)"
-        case .commit(let sha): String(sha.prefix(7))
+        case .commit(let sha): sha.short
         }
     }
 }
@@ -62,15 +62,15 @@ extension Repository {
         case .fastForward(let branch, let upstream):
             // The branch moves first, as a ref only, and the working tree switches once: a refused fast-forward leaves everything where it was, with no switch back that could fail.
             // A SHA as the fetch source: a short name like `origin/topic` matches no ref on `.`, and git then reads the refspec as a deletion of the branch.
-            let target = try await commitID(of: upstream)
+            let target = try await commitID(of: Revision(upstream))
             if await isCurrentBranch(branch) {
-                _ = try await runner.runWrite(["merge", "--ff-only", target])
+                _ = try await runner.runWrite(["merge", "--ff-only", target.rawValue])
             } else {
                 _ = try await runner.runWrite(["fetch", "--no-write-fetch-head", ".", "\(target):refs/heads/\(branch)"])
                 _ = try await runner.runWrite(["switch", branch])
             }
         case .commit(let sha):
-            _ = try await runner.runWrite(["switch", "--detach", sha])
+            _ = try await runner.runWrite(["switch", "--detach", sha.rawValue])
         }
     }
 

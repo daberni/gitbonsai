@@ -1,4 +1,5 @@
 import AppKit
+import GitEngine
 
 /// One entry of a context menu as data: what it says, whether and why it is disabled, and what it runs or opens. `MenuAdapter` turns entries into `NSMenuItem`s; tests read them directly.
 struct MenuEntry {
@@ -189,8 +190,8 @@ enum MenuAdapter {
 
 /// "Copy <SHA>", copying the full SHA.
 extension MenuEntry {
-    @MainActor static func copySHA(_ sha: String, to pasteboard: Pasteboard) -> MenuEntry {
-        MenuEntry(LocalizedStringResource("commit.menu.copySHA", defaultValue: "Copy \(RefName.commit(sha))", bundle: .module)) { pasteboard.copy(sha) }
+    @MainActor static func copySHA(_ sha: ObjectID, to pasteboard: Pasteboard) -> MenuEntry {
+        MenuEntry(LocalizedStringResource("commit.menu.copySHA", defaultValue: "Copy \(RefLabel.commit(sha))", bundle: .module)) { pasteboard.copy(sha.rawValue) }
     }
 }
 

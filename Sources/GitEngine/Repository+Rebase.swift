@@ -29,13 +29,13 @@ public struct OperationProgress: Sendable, Equatable {
     /// The branch being rebased, without `refs/heads/`; nil for a detached rebase and for cherry-pick and revert.
     public let branch: String?
     /// The commit a rebase replays onto.
-    public let onto: String?
+    public let onto: ObjectID?
     /// The commit a cherry-pick or revert stopped at, or the commit a merge brings in.
-    public let commit: String?
+    public let commit: ObjectID?
     /// Why an interactive rebase waits; nil for the other operations.
     public let stop: RebaseStop?
 
-    public init(kind: Kind, step: Int?, total: Int?, branch: String?, onto: String?, commit: String?, stop: RebaseStop? = nil) {
+    public init(kind: Kind, step: Int?, total: Int?, branch: String?, onto: ObjectID?, commit: ObjectID?, stop: RebaseStop? = nil) {
         self.kind = kind
         self.step = step
         self.total = total
@@ -79,13 +79,13 @@ extension Repository {
     /// Commits that become empty on the new base, because their changes are already there, are dropped and counted.
     /// Local changes always come along (`--autostash`); git applies them once the rebase ends, also after it stopped and was continued.
     @discardableResult
-    public func rebase(onto newBase: String, from oldBase: String, branch: String) async throws -> OperationReport {
-        let result = try await runner.runWrite(["rebase", "--empty=drop", "--autostash", "--onto", newBase, oldBase, branch])
+    public func rebase(onto newBase: ObjectID, from oldBase: ObjectID, branch: String) async throws -> OperationReport {
+        let result = try await runner.runWrite(["rebase", "--empty=drop", "--autostash", "--onto", newBase.rawValue, oldBase.rawValue, branch])
         return OperationReport(output: result.stderr + result.stdoutString)
     }
 
     /// The number of commits in `base..tip`, which a rebase from `base` moves.
-    public func commitCount(from base: String, to tip: String) async throws -> Int {
+    public func commitCount(from base: Revision, to tip: Revision) async throws -> Int {
         let result = try await runner.run(["rev-list", "--count", "\(base)..\(tip)"])
         return Int(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
     }
@@ -155,12 +155,12 @@ extension Repository {
             let head = read(directory, "head-name")
             let branch = head.flatMap { $0.hasPrefix("refs/heads/") ? String($0.dropFirst("refs/heads/".count)) : nil }
             let stop = name == "rebase-merge" ? RebaseStop.read(done: read(directory, "done"), amendMarkerExists: directory.map { FileManager.default.fileExists(atPath: $0 + "/amend") } ?? false) : nil
-            return OperationProgress(kind: .rebase, step: read(directory, stepFile).flatMap(Int.init), total: read(directory, totalFile).flatMap(Int.init), branch: branch, onto: read(directory, "onto"), commit: nil, stop: stop)
+            return OperationProgress(kind: .rebase, step: read(directory, stepFile).flatMap(Int.init), total: read(directory, totalFile).flatMap(Int.init), branch: branch, onto: read(directory, "onto").map { ObjectID($0) }, commit: nil, stop: stop)
         }
         for (name, kind) in [("CHERRY_PICK_HEAD", OperationProgress.Kind.cherryPick), ("REVERT_HEAD", .revert), ("MERGE_HEAD", .merge)] where exists(name) {
             // MERGE_HEAD lists one commit per line, several for an octopus merge; the first names it.
             let commit = location[name].flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }?.split(separator: "\n").first.map { $0.trimmingCharacters(in: .whitespaces) }
-            return OperationProgress(kind: kind, step: nil, total: nil, branch: nil, onto: nil, commit: commit)
+            return OperationProgress(kind: kind, step: nil, total: nil, branch: nil, onto: nil, commit: commit.map { ObjectID($0) })
         }
         return nil
     }

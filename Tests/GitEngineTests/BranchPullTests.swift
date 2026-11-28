@@ -14,7 +14,7 @@ final class BranchPullTests: XCTestCase {
 
         /// A new commit on the remote's feature branch, pushed from `other`.
         @discardableResult
-        func advanceRemoteFeature(_ message: String = "theirs") throws -> String {
+        func advanceRemoteFeature(_ message: String = "theirs") throws -> ObjectID {
             try other.git("switch", "-q", "feature")
             let sha = try other.commit(message, file: "\(message).txt")
             try other.git("push", "-q", "origin", "feature")
@@ -43,16 +43,16 @@ final class BranchPullTests: XCTestCase {
     func testFastForwardsABranchThatIsCheckedOutNowhere() async throws {
         let setup = try makeSetup()
         defer { setup.remove() }
-        let head = try setup.local.git("rev-parse", "HEAD")
+        let head = try setup.local.objectID("HEAD")
         let theirs = try setup.advanceRemoteFeature()
 
         let result = try await setup.local.repository.fastForwardBranch("feature")
 
         XCTAssertEqual(result.place, .ref)
         XCTAssertEqual(result.outcome, .fastForwarded(commits: 1))
-        XCTAssertEqual(try setup.local.git("rev-parse", "refs/heads/feature"), theirs)
-        XCTAssertEqual(try setup.local.git("rev-parse", "refs/remotes/origin/feature"), theirs, "the fetch updates the remote-tracking branch too")
-        XCTAssertEqual(try setup.local.git("rev-parse", "HEAD"), head)
+        XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), theirs)
+        XCTAssertEqual(try setup.local.objectID("refs/remotes/origin/feature"), theirs, "the fetch updates the remote-tracking branch too")
+        XCTAssertEqual(try setup.local.objectID("HEAD"), head)
         XCTAssertEqual(try setup.local.git("symbolic-ref", "--short", "HEAD"), "main")
     }
 
@@ -71,7 +71,7 @@ final class BranchPullTests: XCTestCase {
         XCTAssertEqual(result.outcome, .fastForwarded(commits: 1))
         XCTAssertTrue(result.commandLine.contains("pull --no-rebase --ff-only"), result.commandLine)
         // The worktree's files moved with the branch, which a bare ref update would not do.
-        XCTAssertEqual(try FixtureRepo(existing: URL(fileURLWithPath: worktree)).git("rev-parse", "HEAD"), theirs)
+        XCTAssertEqual(try FixtureRepo(existing: URL(fileURLWithPath: worktree)).objectID("HEAD"), theirs)
         XCTAssertTrue(FileManager.default.fileExists(atPath: worktree + "/theirs.txt"))
         XCTAssertEqual(try setup.local.git("status", "--porcelain", "--untracked-files=no"), "")
     }
@@ -109,7 +109,7 @@ final class BranchPullTests: XCTestCase {
         let result = try await setup.local.repository.fastForwardBranch("feature")
 
         XCTAssertEqual(result.outcome, .diverged(ahead: 1, behind: 2))
-        XCTAssertEqual(try setup.local.git("rev-parse", "refs/heads/feature"), mine)
+        XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), mine)
         XCTAssertEqual(try setup.local.git("rev-list", "--merges", "--count", "refs/heads/feature"), "0")
     }
 
@@ -125,23 +125,23 @@ final class BranchPullTests: XCTestCase {
         let result = try await setup.local.repository.fastForwardBranch("feature")
 
         XCTAssertEqual(result.outcome, .diverged(ahead: 1, behind: 1))
-        XCTAssertEqual(try setup.local.git("rev-parse", "refs/heads/feature"), mine)
+        XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), mine)
     }
 
     func testABranchWithNothingNewIsUpToDateAlsoWhenItIsAhead() async throws {
         let setup = try makeSetup()
         defer { setup.remove() }
-        let before = try setup.local.git("rev-parse", "refs/heads/feature")
+        let before = try setup.local.objectID("refs/heads/feature")
         let unchanged = try await setup.local.repository.fastForwardBranch("feature")
         XCTAssertEqual(unchanged.outcome, .upToDate(ahead: 0))
-        XCTAssertEqual(try setup.local.git("rev-parse", "refs/heads/feature"), before)
+        XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), before)
 
         try setup.local.git("switch", "-q", "feature")
         let mine = try setup.local.commit("mine", file: "mine.txt")
         try setup.local.git("switch", "-q", "main")
         let ahead = try await setup.local.repository.fastForwardBranch("feature")
         XCTAssertEqual(ahead.outcome, .upToDate(ahead: 1))
-        XCTAssertEqual(try setup.local.git("rev-parse", "refs/heads/feature"), mine, "a branch ahead of its upstream must not be rewound")
+        XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), mine, "a branch ahead of its upstream must not be rewound")
     }
 
     func testABranchWithoutUpstreamIsRefused() async throws {
@@ -191,9 +191,9 @@ final class BranchPullTests: XCTestCase {
             try await setup.local.repository.resetBranchToUpstream("feature", expecting: theirs)
             XCTFail("a stale expected position must refuse the reset")
         } catch is GitError {}
-        XCTAssertEqual(try setup.local.git("rev-parse", "refs/heads/feature"), mine)
+        XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), mine)
 
         try await setup.local.repository.resetBranchToUpstream("feature", expecting: mine)
-        XCTAssertEqual(try setup.local.git("rev-parse", "refs/heads/feature"), theirs)
+        XCTAssertEqual(try setup.local.objectID("refs/heads/feature"), theirs)
     }
 }

@@ -23,7 +23,7 @@ extension Repository {
             guard fields.count == 3 else { continue }
             let name = fields[0]
             guard !name.isEmpty else { continue }
-            targets[name] = TagTarget(objectID: fields[1], commitID: fields[2].isEmpty ? fields[1] : fields[2])
+            targets[name] = TagTarget(objectID: ObjectID(fields[1]), commitID: ObjectID(fields[2].isEmpty ? fields[1] : fields[2]))
         }
         return targets
     }
@@ -44,7 +44,7 @@ extension Repository {
             }
         }
         return objects.reduce(into: [:]) { targets, entry in
-            targets[entry.key] = TagTarget(objectID: entry.value, commitID: peeled[entry.key] ?? entry.value)
+            targets[entry.key] = TagTarget(objectID: ObjectID(entry.value), commitID: ObjectID(peeled[entry.key] ?? entry.value))
         }
     }
 

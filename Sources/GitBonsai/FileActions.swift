@@ -156,7 +156,7 @@ final class FileActions {
                 if try await repository.hasLocalChanges(at: paths) {
                     let alert = NSAlert()
                     alert.alertStyle = .warning
-                    let names = RefString(marked: paths.map(RefName.path).joined(separator: "\n") + "\n← " + RefName.commit(revision))
+                    let names = RefString(marked: paths.map(RefLabel.path).joined(separator: "\n") + "\n← " + RefLabel.commit(revision))
                     if paths.count == 1 {
                         alert.setConfirmation(LocalizedStringResource("files.restore.title", defaultValue: "Restore File?", bundle: .module), names: names)
                     } else {
@@ -166,7 +166,7 @@ final class FileActions {
                     guard await prompter.confirm(alert) else { return }
                 }
                 try await repository.restore(paths, of: commit)
-                await viewModel.refresh(note: "git restore --source=\(revision.prefix(RefString.shortSHA))")
+                await viewModel.refresh(note: "git restore --source=\(revision.short)")
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.file.notRestored", defaultValue: "Couldn’t Restore File", bundle: .module))
                 await viewModel.refresh(note: nil)

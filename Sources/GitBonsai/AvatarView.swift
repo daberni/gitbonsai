@@ -6,7 +6,7 @@ final class AvatarView: NSView {
     /// Whose picture to show, as the avatar store looks it up.
     struct Source {
         let email: String
-        let commit: String
+        let commit: ObjectID
         let repository: Repository
         let store: AvatarStore
     }
@@ -38,7 +38,7 @@ final class AvatarView: NSView {
         let circle = NSBezierPath(ovalIn: bounds.insetBy(dx: Theme.Stroke.strand / 2, dy: Theme.Stroke.strand / 2))
         Theme.surface2.setFill(); circle.fill()
         if let context = NSGraphicsContext.current?.cgContext {
-            if let image = source.store.image(email: source.email, commit: source.commit, in: source.repository) {
+            if let image = source.store.image(email: source.email, commit: source.commit.rawValue, in: source.repository) {
                 AvatarDrawing.draw(image, in: bounds, ring: Theme.Stroke.strand, context: context)
             } else {
                 AvatarFallbackDrawing.draw(email: source.email, initials: initials, style: source.store.fallbackStyle, font: Theme.initials, in: bounds, ring: Theme.Stroke.strand, context: context)

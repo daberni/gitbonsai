@@ -162,7 +162,7 @@ final class ConflictActions {
         Task {
             do {
                 let commits = try await repository.conflictCommits(touching: paths)
-                let details = commits.map { "\($0.id.prefix(RefString.shortSHA))  \($0.subject)  (\($0.author))" }.joined(separator: "\n")
+                let details = commits.map { "\($0.id.short)  \($0.subject)  (\($0.author))" }.joined(separator: "\n")
                 prompter.showSheet(title: LocalizedStringResource("conflict.log.title", defaultValue: "Commits behind the Conflict", bundle: .module), summary: LocalizedStringResource("conflict.log.summary", defaultValue: "\(commits.count) commits of both sides touch the conflicted files (git log --merge).", bundle: .module), details: details.isEmpty ? nil : details, actions: [])
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.conflict.logFailed", defaultValue: "Commits not listed", bundle: .module))

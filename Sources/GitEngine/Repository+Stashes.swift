@@ -13,7 +13,7 @@ extension Repository {
             guard fields.count >= 4 else { return nil }
             let selector = fields[0].trimmingCharacters(in: .whitespacesAndNewlines)
             let seconds = TimeInterval(fields[3].trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
-            return Stash(selector: selector, commitID: fields[1], message: fields[2].trimmingCharacters(in: .newlines), date: Date(timeIntervalSince1970: seconds))
+            return Stash(selector: selector, commitID: ObjectID(fields[1]), message: fields[2].trimmingCharacters(in: .newlines), date: Date(timeIntervalSince1970: seconds))
         }
     }
 
@@ -92,7 +92,7 @@ extension Repository {
             popOutput = (error as? GitError)?.stderr ?? String(describing: error)
         }
         let original = error as? GitError
-        let note = "error: \(reason); they stay in the stash \"\(stash.text)\" (\(stash.commitID.prefix(7)))."
+        let note = "error: \(reason); they stay in the stash \"\(stash.text)\" (\(stash.commitID.short))."
         let details = [note, original?.stderr ?? String(describing: error), popOutput].filter { !$0.isEmpty }.joined(separator: "\n")
         return GitError(arguments: original?.arguments ?? ["stash", "pop"], exitCode: original?.exitCode ?? 1, stderr: details)
     }
@@ -136,7 +136,7 @@ extension Repository {
     private func currentSelector(of stash: Stash) async throws -> String {
         let current = try await stashes()
         guard let match = current.first(where: { $0.commitID == stash.commitID }) else {
-            throw GitError(arguments: ["stash", "list"], exitCode: 1, stderr: "\(stash.selector) (\(stash.commitID.prefix(7))) is no longer in the stash list.")
+            throw GitError(arguments: ["stash", "list"], exitCode: 1, stderr: "\(stash.selector) (\(stash.commitID.short)) is no longer in the stash list.")
         }
         return match.selector
     }

@@ -7,7 +7,7 @@ import XCTest
 final class ConflictFeedbackTests: XCTestCase {
     private var repo: FixtureRepo!
     private var tab: TabFixture!
-    private var base = ""
+    private var base: ObjectID = ""
 
     /// `main` and `side` both change a.txt and b.txt from a common base; HEAD is on `main`.
     override func setUp() async throws {
@@ -32,7 +32,7 @@ final class ConflictFeedbackTests: XCTestCase {
     private var runner: ActionRunner { ActionRunner(context: tab.model, prompter: tab.prompter) }
 
     private func commit(_ ref: String) async throws -> Commit {
-        let sha = try repo.git("rev-parse", ref)
+        let sha = try repo.objectID(ref)
         return try XCTUnwrap(tab.model.commits.first { $0.id == sha })
     }
 
@@ -62,7 +62,7 @@ final class ConflictFeedbackTests: XCTestCase {
 
     func testRevertStopToastsWithCount() async throws {
         // Reverting the base against main's changes conflicts in both files.
-        let first = try await commit(base)
+        let first = try await commit(base.rawValue)
         await runner.perform(failure: "Revert failed", conflict: .operation(.revert), note: "git revert") { try await $0.revert(first) }
         try await assertStopped("Revert stopped on conflicts in 2 files", kind: .revert)
     }
@@ -97,7 +97,7 @@ final class ConflictFeedbackTests: XCTestCase {
     /// Each kind shows its count in the banner, a rebase also its step.
     func testBannerCountsEveryKind() async throws {
         let side = try await commit("side")
-        let first = try await commit(base)
+        let first = try await commit(base.rawValue)
         let runs: [(String, @Sendable (Repository) async throws -> Void)] = [
             ("Merge of", { try await $0.merge("side") }),
             ("Rebase of main onto", { [base] in _ = try await $0.rebase(onto: "side", from: base, branch: "main") }),

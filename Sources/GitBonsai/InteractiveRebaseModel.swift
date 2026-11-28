@@ -20,7 +20,7 @@ final class InteractiveRebaseModel {
     /// The range was replaced: the rows are new.
     var onReload: (() -> Void)?
 
-    init(branch: String, range: RebaseRange, base: RebaseCommit, target: RebaseCommit, targetName: RefString, branches: [String: [String]], published: Int, hasLocalChanges: Bool) {
+    init(branch: String, range: RebaseRange, base: RebaseCommit, target: RebaseCommit, targetName: RefString, branches: [ObjectID: [RefName]], published: Int, hasLocalChanges: Bool) {
         self.branch = branch
         self.targetCommit = target
         self.targetName = targetName
@@ -35,7 +35,7 @@ final class InteractiveRebaseModel {
     }
 
     /// Starts over from another old base; the options stay as chosen.
-    func replace(range: RebaseRange, base: RebaseCommit, branches: [String: [String]], published: Int) {
+    func replace(range: RebaseRange, base: RebaseCommit, branches: [ObjectID: [RefName]], published: Int) {
         var plan = RebasePlan(range: range, branches: branches)
         plan.autostash = self.plan.autostash
         if !branches.isEmpty, !self.plan.branches.isEmpty { plan.updateRefs = self.plan.updateRefs }
@@ -149,7 +149,7 @@ final class InteractiveRebaseModel {
     /// Branches other than the current one at the step's commit, without `refs/heads/`.
     func branches(at index: Int) -> [String] {
         guard let id = plan.steps[index].commit?.id else { return [] }
-        return (plan.branches[id] ?? []).map { $0.hasPrefix("refs/heads/") ? String($0.dropFirst("refs/heads/".count)) : $0 }
+        return (plan.branches[id] ?? []).map(\.shortName)
     }
 
     var isUnchanged: Bool { plan.isUnchanged(from: original) }
@@ -157,8 +157,8 @@ final class InteractiveRebaseModel {
     /// Why the plan cannot start, in the sheet's words.
     var problemText: RefString? {
         switch plan.problem {
-        case let .nothingToFoldInto(commit)?: RefString(LocalizedStringResource("rebase.error.cannotFold", defaultValue: "\(RefName.commit(commit.id)) can’t fold into the commit below: no commit stays below it.", bundle: .module))
-        case let .emptyMessage(commit)?: RefString(LocalizedStringResource("rebase.error.emptyMessage", defaultValue: "The commit from \(RefName.commit(commit.id)) needs a message.", bundle: .module))
+        case let .nothingToFoldInto(commit)?: RefString(LocalizedStringResource("rebase.error.cannotFold", defaultValue: "\(RefLabel.commit(commit.id)) can’t fold into the commit below: no commit stays below it.", bundle: .module))
+        case let .emptyMessage(commit)?: RefString(LocalizedStringResource("rebase.error.emptyMessage", defaultValue: "The commit from \(RefLabel.commit(commit.id)) needs a message.", bundle: .module))
         case nil: nil
         }
     }

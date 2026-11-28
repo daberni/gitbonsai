@@ -2,16 +2,16 @@ import Foundation
 
 /// One entry of `git stash list`. `commitID` is the stash commit whose first parent is the commit the stash was taken on.
 public struct Stash: Sendable, Hashable, Identifiable {
-    public var id: String { commitID }
+    public var id: ObjectID { commitID }
     /// `stash@{0}`, `stash@{1}`, …; shifts whenever a newer stash is pushed or dropped.
     public let selector: String
-    public let commitID: String
+    public let commitID: ObjectID
     /// The reflog subject as git writes it: `On main: message` or `WIP on main: abc1234 subject`.
     public let message: String
     /// When the stash was made.
     public let date: Date
 
-    public init(selector: String, commitID: String, message: String, date: Date) {
+    public init(selector: String, commitID: ObjectID, message: String, date: Date) {
         self.selector = selector
         self.commitID = commitID
         self.message = message
@@ -44,9 +44,9 @@ public struct StashChanges: Sendable, Equatable {
     /// Files git did not track, kept by `git stash -u` or `-a` in a commit of their own.
     public let untracked: [ChangedFile]
     /// That commit, nil for a stash made without untracked files.
-    public let untrackedCommit: String?
+    public let untrackedCommit: ObjectID?
 
-    public init(staged: [ChangedFile], unstaged: [ChangedFile], untracked: [ChangedFile], untrackedCommit: String?) {
+    public init(staged: [ChangedFile], unstaged: [ChangedFile], untracked: [ChangedFile], untrackedCommit: ObjectID?) {
         self.staged = staged
         self.unstaged = unstaged
         self.untracked = untracked

@@ -168,7 +168,7 @@ final class RemoteSheet: NSViewController {
             return show(nil)
         }
         if existing.contains(candidate) {
-            return show(RefString(LocalizedStringResource("sidebar.remote.form.exists", defaultValue: "A remote \(RefName.remote(candidate)) already exists.", bundle: .module)))
+            return show(RefString(LocalizedStringResource("sidebar.remote.form.exists", defaultValue: "A remote \(RefLabel.remote(candidate)) already exists.", bundle: .module)))
         }
         updateState()
         Task {

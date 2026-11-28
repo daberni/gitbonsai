@@ -3,7 +3,7 @@ import Foundation
 /// What a selection of several commits compares, decided from the commits alone except for the merge base of a pair.
 public enum CommitComparison: Sendable, Hashable {
     /// Two commits: `git diff <older> <newer>`. `mergeBase` is set when the older one is not an ancestor of the newer one, that is when they sit on different branches; `git diff <older>...<newer>` then compares from there.
-    case pair(older: Commit, newer: Commit, mergeBase: String?)
+    case pair(older: Commit, newer: Commit, mergeBase: ObjectID?)
     /// More than two commits that follow one another on one first-parent line, oldest last: one combined diff `git diff <oldest>^ <newest>`, like a squash.
     case run([Commit])
     /// More than two commits with others between them: each one on its own, newest first, as `git show` lists them.
@@ -15,7 +15,7 @@ extension Repository {
     public func comparison(of commits: [Commit]) async -> CommitComparison {
         precondition(commits.count >= 2, "A comparison needs at least two commits")
         if commits.count == 2 {
-            let base = await mergeBase(commits[0].id, commits[1].id)
+            let base = await mergeBase(commits[0].id.revision, commits[1].id.revision)
             // An ancestor is the older side, so the diff never runs backwards; commits on different branches go by committer date, then by the history's order.
             let firstIsOlder = base == commits[0].id || (base != commits[1].id && commits[0].committerDate < commits[1].committerDate)
             let (older, newer) = firstIsOlder ? (commits[0], commits[1]) : (commits[1], commits[0])
@@ -43,7 +43,7 @@ extension Repository {
     }
 
     /// Where the combined diff of a run starts: the oldest commit's first parent, or the empty tree for a root commit.
-    public func base(before commit: Commit) async throws -> String {
+    public func base(before commit: Commit) async throws -> ObjectID {
         if let parent = commit.parents.first { return parent }
         return try await emptyTree()
     }

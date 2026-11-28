@@ -19,7 +19,7 @@ final class MenuBuilderTests: XCTestCase {
         fixture.remove()
     }
 
-    private func short(_ sha: String) -> String { String(sha.prefix(7)) }
+    private func short(_ sha: ObjectID) -> String { String(sha.rawValue.prefix(7)) }
 
     func testSidebarBranchMenuFollowsTheGroupOrder() throws {
         let menu = tab.menus.menu(for: .branch(try tab.ref("feature")), in: .sidebar)

@@ -3,9 +3,9 @@ import GitEngine
 import GraphLayout
 
 final class HistoryRowDiffTests: XCTestCase {
-    private func commit(_ id: String, parents: [String] = []) -> Commit {
+    private func commit(_ id: ObjectID, parents: [ObjectID] = []) -> Commit {
         let date = Date(timeIntervalSince1970: 0)
-        return Commit(id: id, parents: parents, authorName: "a", authorEmail: "a@x", authorDate: date, committerName: "c", committerEmail: "c@x", committerDate: date, subject: id, body: "")
+        return Commit(id: id, parents: parents, authorName: "a", authorEmail: "a@x", authorDate: date, committerName: "c", committerEmail: "c@x", committerDate: date, subject: id.rawValue, body: "")
     }
 
     /// Main M3–M1 with a feature branch F2–F1 off M1; HEAD is M3. Topological order: F2, M3, F1, M2, M1.
@@ -14,7 +14,7 @@ final class HistoryRowDiffTests: XCTestCase {
     }
 
     /// Lays commits out as the history does: HEAD pinned, stashes as side strands with their base parent only.
-    private func rows(_ commits: [Commit], head: String = "M3", stashes: Set<String> = []) -> [GraphRow] {
+    private func rows(_ commits: [Commit], head: ObjectID = "M3", stashes: Set<ObjectID> = []) -> [GraphRow] {
         var layout = GraphLayout(pinned: head)
         return commits.map { layout.append($0, isSideStrand: stashes.contains($0.id)) }
     }

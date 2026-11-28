@@ -19,13 +19,13 @@ extension FastForwardUseCase: CommandProvider {
             }
             // One walk for all targets: a target that descends from HEAD reaches it.
             let blocker = CommandRules.fastForward(branchHead: head, target: ref.target, reachableFromTarget: descendants.contains(ref.target) ? [head] : [])
-            return Command(id: ref.fullName, title: .verbatim(ref.name), glyph: .glyph(glyph), blocker: blocker) { [weak self] in self?.fastForward(to: .ref(ref)) }
+            return Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(glyph), blocker: blocker) { [weak self] in self?.fastForward(to: .ref(ref)) }
         }
     }
 
     /// The loaded commits whose history contains `head`. The history is in topological order, so walking it from the oldest commit sees every parent before its children.
-    private func descendants(of head: String) -> Set<String> {
-        var result: Set<String> = [head]
+    private func descendants(of head: ObjectID) -> Set<ObjectID> {
+        var result: Set<ObjectID> = [head]
         for commit in viewModel.commits.reversed() where commit.parents.contains(where: result.contains) {
             result.insert(commit.id)
         }

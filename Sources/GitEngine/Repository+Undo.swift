@@ -9,13 +9,13 @@ public struct UndoPoint: Sendable, Equatable {
 
     public struct State: Sendable, Equatable {
         /// HEAD's branch as a full ref name, nil when detached.
-        public var branch: String?
-        public var head: String?
-        /// The watched refs that exist, by full name.
-        public var refs: [String: String]
+        public var branch: RefName?
+        public var head: ObjectID?
+        /// The watched refs that exist.
+        public var refs: [RefName: ObjectID]
     }
 
-    public let watched: [String]
+    public let watched: [RefName]
     public let before: State
     public var after: State?
     public let headRestore: HeadRestore
@@ -25,7 +25,7 @@ public struct UndoPoint: Sendable, Equatable {
         guard let after else { return "" }
         var commands: [String] = []
         if before.branch != after.branch {
-            commands.append(before.branch.map { "git switch \(Self.short($0))" } ?? "git switch --detach")
+            commands.append(before.branch.map { "git switch \($0.shortName)" } ?? "git switch --detach")
         } else if before.head != after.head {
             commands.append("git reset --\(headRestore.rawValue)")
         }
@@ -34,14 +34,13 @@ public struct UndoPoint: Sendable, Equatable {
     }
 
     /// The branch HEAD stayed on goes back with the reset; after a switch, the branch left behind is an ordinary ref again.
-    func isHeadBranch(_ ref: String) -> Bool { before.branch == after?.branch && ref == before.branch }
+    func isHeadBranch(_ ref: RefName) -> Bool { before.branch == after?.branch && ref == before.branch }
 
-    static func short(_ ref: String) -> String { ref.hasPrefix("refs/heads/") ? String(ref.dropFirst("refs/heads/".count)) : ref }
 }
 
 extension Repository {
     /// Records HEAD and `refs` (full names) before a local operation; `finishUndoPoint` records them after it.
-    public func undoPoint(watching refs: [String], headRestore: UndoPoint.HeadRestore = .keep) async -> UndoPoint {
+    public func undoPoint(watching refs: [RefName], headRestore: UndoPoint.HeadRestore = .keep) async -> UndoPoint {
         UndoPoint(watched: refs, before: await undoState(refs), after: nil, headRestore: headRestore)
     }
 
@@ -71,18 +70,18 @@ extension Repository {
         try await moveBack(changed.filter { $0 != left }, before: before, after: after)
         if before.branch != after.branch {
             if let branch = before.branch {
-                _ = try await runner.runWrite(["switch", "--no-guess", UndoPoint.short(branch)])
+                _ = try await runner.runWrite(["switch", "--no-guess", branch.shortName])
             } else if let head = before.head {
-                _ = try await runner.runWrite(["switch", "--detach", head])
+                _ = try await runner.runWrite(["switch", "--detach", head.rawValue])
             }
         } else if before.head != after.head, let head = before.head {
-            _ = try await runner.runWrite(["reset", "--\(point.headRestore.rawValue)", head])
+            _ = try await runner.runWrite(["reset", "--\(point.headRestore.rawValue)", head.rawValue])
         }
         try await moveBack(changed.filter { $0 == left }, before: before, after: after)
     }
 
     /// One `update-ref` transaction that puts `refs` back, each only if it is still where the operation left it.
-    private func moveBack(_ refs: [String], before: UndoPoint.State, after: UndoPoint.State) async throws {
+    private func moveBack(_ refs: [RefName], before: UndoPoint.State, after: UndoPoint.State) async throws {
         let moves = refs.map { ref -> String in
             switch (before.refs[ref], after.refs[ref]) {
             case (let old?, let new?): "update \(ref) \(old) \(new)\n"
@@ -96,17 +95,17 @@ extension Repository {
     }
 
     /// The object a ref points at, unpeeled: an annotated tag comes back as the tag object itself.
-    private func resolveRef(_ ref: String) async -> String? {
-        guard let result = try? await runner.run(["rev-parse", "--verify", "--quiet", "--end-of-options", ref]) else { return nil }
+    private func resolveRef(_ ref: RefName) async -> ObjectID? {
+        guard let result = try? await runner.run(["rev-parse", "--verify", "--quiet", "--end-of-options", ref.rawValue]) else { return nil }
         let id = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return id.isEmpty ? nil : id
+        return id.isEmpty ? nil : ObjectID(id)
     }
 
-    private func undoState(_ refs: [String]) async -> UndoPoint.State {
-        var resolved: [String: String] = [:]
+    private func undoState(_ refs: [RefName]) async -> UndoPoint.State {
+        var resolved: [RefName: ObjectID] = [:]
         for ref in refs {
             if let id = await resolveRef(ref) { resolved[ref] = id }
         }
-        return UndoPoint.State(branch: await currentBranchRef(), head: await resolveCommit("HEAD"), refs: resolved)
+        return UndoPoint.State(branch: await currentBranchRef(), head: await resolveCommit(.head), refs: resolved)
     }
 }

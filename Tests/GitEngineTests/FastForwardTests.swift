@@ -4,7 +4,7 @@ import XCTest
 /// Fast-forwarding the checked-out branch to another ref or commit.
 final class FastForwardTests: XCTestCase {
     /// main at `base`, `dev` two commits ahead of it; main checked out.
-    private func makeRepo() throws -> (repo: FixtureRepo, base: String, dev: String) {
+    private func makeRepo() throws -> (repo: FixtureRepo, base: ObjectID, dev: ObjectID) {
         let repo = try FixtureRepo()
         let base = try repo.commit("base")
         try repo.git("switch", "-q", "-c", "dev")
@@ -23,7 +23,7 @@ final class FastForwardTests: XCTestCase {
         XCTAssertEqual(result.branch, "main")
         XCTAssertEqual(result.commits, 2)
         XCTAssertEqual(result.commandLine, "git merge --ff-only --autostash dev")
-        XCTAssertEqual(try repo.git("rev-parse", "HEAD"), dev)
+        XCTAssertEqual(try repo.objectID("HEAD"), dev)
         XCTAssertTrue(FileManager.default.fileExists(atPath: repo.path + "/two.txt"))
     }
 
@@ -38,7 +38,7 @@ final class FastForwardTests: XCTestCase {
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .notFastForward(branch: "main"))
         }
-        XCTAssertEqual(try repo.git("rev-parse", "HEAD"), own)
+        XCTAssertEqual(try repo.objectID("HEAD"), own)
         XCTAssertNotEqual(own, base)
     }
 
@@ -48,12 +48,12 @@ final class FastForwardTests: XCTestCase {
         try repo.git("switch", "-q", "dev")
 
         do {
-            _ = try await repo.repository.fastForwardCurrentBranch(to: base)
+            _ = try await repo.repository.fastForwardCurrentBranch(to: base.revision)
             XCTFail("expected a refusal")
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .upToDate(branch: "dev"))
         }
-        XCTAssertEqual(try repo.git("rev-parse", "dev"), dev)
+        XCTAssertEqual(try repo.objectID("dev"), dev)
     }
 
     func testFastForwardsToARemoteBranch() async throws {
@@ -68,7 +68,7 @@ final class FastForwardTests: XCTestCase {
         let result = try await local.repository.fastForwardCurrentBranch(to: "refs/remotes/origin/dev")
 
         XCTAssertEqual(result.commandLine, "git merge --ff-only --autostash refs/remotes/origin/dev")
-        XCTAssertEqual(try local.git("rev-parse", "HEAD"), dev)
+        XCTAssertEqual(try local.objectID("HEAD"), dev)
     }
 
     func testRefusesADetachedHead() async throws {
@@ -82,6 +82,6 @@ final class FastForwardTests: XCTestCase {
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .detachedHead)
         }
-        XCTAssertEqual(try repo.git("rev-parse", "HEAD"), base)
+        XCTAssertEqual(try repo.objectID("HEAD"), base)
     }
 }

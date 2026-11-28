@@ -5,10 +5,10 @@ import Foundation
 struct MenuFixtureRepo {
     let repo: FixtureRepo
     let origin: FixtureRepo
-    let root: String
-    let tagged: String
-    let head: String
-    let feature: String
+    let root: ObjectID
+    let tagged: ObjectID
+    let head: ObjectID
+    let feature: ObjectID
     let worktreePath: String
 
     init() throws {

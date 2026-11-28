@@ -8,7 +8,7 @@ final class SquashUseCase {
     private let prompter: any Prompting
     private let interactiveRebase: InteractiveRebaseUseCase
     /// The commits selected in the history, in any order.
-    var selectedCommitIDs: (() -> [String])?
+    var selectedCommitIDs: (() -> [ObjectID])?
     /// The merge, rebase, cherry-pick or revert git is in the middle of; squashing waits for it.
     var operation: (() -> OperationProgress.Kind?)?
     /// Beyond this many commits below HEAD the rule does not walk the history.
@@ -29,7 +29,7 @@ final class SquashUseCase {
         return .action(Self.title, disabledBecause: blocker(for: selected)?.reason.text) { [weak self] in self?.squash(selected) }
     }
 
-    func blocker(for selected: [String]) -> CommandBlocker? {
+    func blocker(for selected: [ObjectID]) -> CommandBlocker? {
         CommandRules.squash(commandState, selected: Set(selected), line: firstParentLine())
     }
 
@@ -38,8 +38,8 @@ final class SquashUseCase {
     }
 
     /// HEAD and its first parents as far as the history is loaded, newest first.
-    private func firstParentLine() -> [(id: String, parentCount: Int)] {
-        var line: [(id: String, parentCount: Int)] = []
+    private func firstParentLine() -> [(id: ObjectID, parentCount: Int)] {
+        var line: [(id: ObjectID, parentCount: Int)] = []
         var next = viewModel.headSHA
         while let id = next, line.count < Self.maximumDistance, let row = viewModel.rowIndex(of: id) {
             let commit = viewModel.commits[row]
@@ -50,7 +50,7 @@ final class SquashUseCase {
     }
 
     /// Plans the squash, asks for the message and runs it. Uncommitted changes are stashed for it and brought back.
-    func squash(_ selected: [String]) {
+    func squash(_ selected: [ObjectID]) {
         let repository = viewModel.repository
         let hasLocalChanges = viewModel.status?.entries.contains { !$0.isUntracked && !$0.isIgnored } ?? false
         Task {

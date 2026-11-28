@@ -6,13 +6,13 @@ extension Repository {
     /// Writes the files as they are in `commit` into the working tree; the index stays as it is.
     /// A file the commit deleted comes back in the version before the deletion, from the first parent, so the paths go out in one call per source revision.
     public func restore(_ paths: [String], of commit: Commit) async throws {
-        var bySource: [(revision: String, paths: [String])] = []
+        var bySource: [(object: ObjectID, paths: [String])] = []
         for path in paths {
-            let revision = try await restoreRevision(for: path, of: commit)
-            if let index = bySource.firstIndex(where: { $0.revision == revision }) { bySource[index].paths.append(path) } else { bySource.append((revision, [path])) }
+            let object = try await restoreRevision(for: path, of: commit)
+            if let index = bySource.firstIndex(where: { $0.object == object }) { bySource[index].paths.append(path) } else { bySource.append((object, [path])) }
         }
         for group in bySource {
-            _ = try await runner.runWrite(["restore", "--source=\(group.revision)", "--worktree", "--"] + group.paths)
+            _ = try await runner.runWrite(["restore", "--source=\(group.object)", "--worktree", "--"] + group.paths)
         }
     }
 
@@ -20,17 +20,16 @@ extension Repository {
     /// Renamed files name their old path too, so the rename itself is undone. Nothing is written when any part of the patch does not apply.
     public func revertChanges(of commit: Commit, paths: [String]) async throws {
         guard !paths.isEmpty else { return }
-        let base: String
-        if let parent = commit.parents.first { base = parent } else { base = try await emptyTree() }
+        let base = try await self.base(before: commit)
         var options = MachineDiff(.patch)
         options.binary = true
-        let patch = try await runner.run(["diff"] + options.arguments + [base, commit.id, "--"] + paths).stdout
+        let patch = try await runner.run(["diff"] + options.arguments + [base.rawValue, commit.id.rawValue, "--"] + paths).stdout
         guard !patch.isEmpty else { return }
         _ = try await runner.runWrite(["apply", "--reverse", "--whitespace=nowarn", "-"], stdin: patch)
     }
 
     /// The commit whose version of `path` a restore writes: the commit itself, or its first parent when the file does not exist in it.
-    public func restoreRevision(for path: String, of commit: Commit) async throws -> String {
+    public func restoreRevision(for path: String, of commit: Commit) async throws -> ObjectID {
         if await exists(path, in: commit.id) { return commit.id }
         guard let parent = commit.parents.first, await exists(path, in: parent) else {
             throw GitError(arguments: ["restore", "--source=\(commit.id)", "--", path], exitCode: 1, stderr: "\(path) exists neither in \(commit.shortID) nor in its parent.")
@@ -45,8 +44,8 @@ extension Repository {
         return !result.stdout.isEmpty
     }
 
-    private func exists(_ path: String, in revision: String) async -> Bool {
-        (try? await runner.run(["cat-file", "-e", "\(revision):\(path)"])) != nil
+    private func exists(_ path: String, in object: ObjectID) async -> Bool {
+        (try? await runner.run(["cat-file", "-e", "\(object.rawValue):\(path)"])) != nil
     }
 
     // MARK: External diff tool
@@ -66,29 +65,28 @@ extension Repository {
         let arguments: [String]
         switch source {
         case .commit(let commit):
-            let base: String
-            if let parent = commit.parents.first { base = parent } else { base = try await emptyTree() }
-            arguments = ["difftool", "--no-prompt", "-M", base, commit.id, "--"] + paths
+            let base = try await self.base(before: commit)
+            arguments = ["difftool", "--no-prompt", "-M", base.rawValue, commit.id.rawValue, "--"] + paths
         case .revisions(let base, let target):
-            arguments = ["difftool", "--no-prompt", "-M", base, target, "--"] + paths
+            arguments = ["difftool", "--no-prompt", "-M", base.rawValue, target.rawValue, "--"] + paths
         case .unstaged:
             arguments = ["difftool", "--no-prompt", "--"] + paths
         case .workingTree(let base):
-            arguments = ["difftool", "--no-prompt", "-M", base, "--"] + paths
+            arguments = ["difftool", "--no-prompt", "-M", base.rawValue, "--"] + paths
         case .staged:
             arguments = ["difftool", "--no-prompt", "--cached", "-M", "--"] + paths
         case .untracked:
             arguments = ["difftool", "--no-prompt", "--no-index", "--", "/dev/null", path]
         case .added(let commit):
-            arguments = ["difftool", "--no-prompt", try await emptyTree(), commit, "--"] + paths
+            arguments = ["difftool", "--no-prompt", try await emptyTree().rawValue, commit.rawValue, "--"] + paths
         }
         // `--no-index` exits with 1 when the files differ, like `git diff`.
         _ = try await runner.run(arguments, accepting: source == .untracked ? [0, 1] : [0])
     }
 
     /// The tree of a root commit's missing parent, in the repository's hash format.
-    func emptyTree() async throws -> String {
-        try await runner.run(["hash-object", "-t", "tree", "/dev/null"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+    func emptyTree() async throws -> ObjectID {
+        ObjectID(try await runner.run(["hash-object", "-t", "tree", "/dev/null"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }
 

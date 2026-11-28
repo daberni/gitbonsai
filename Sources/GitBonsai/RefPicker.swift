@@ -133,7 +133,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
         // Any revision git understands can be typed, such as a SHA or HEAD~2; a name the list already shows needs no lookup.
         guard !text.isEmpty, catalog.item(titled: text) == nil else { return }
         Task {
-            let commit = await repository.commitSummary(text)
+            let commit = await repository.commitSummary(Revision(text))
             guard current == lookup, let commit else { return }
             resolved = commit
             reload(keepingSelection: false)

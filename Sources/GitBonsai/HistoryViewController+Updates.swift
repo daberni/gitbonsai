@@ -88,7 +88,7 @@ extension HistoryViewController {
     // MARK: Keeping the selection
 
     /// Keeps `old` selected as `new` across the next rebuild or reload, for a rewrite that replaced it.
-    func followRewrite(of old: String, to new: String) {
+    func followRewrite(of old: ObjectID, to new: ObjectID) {
         rewrittenCommits[old] = new
     }
 

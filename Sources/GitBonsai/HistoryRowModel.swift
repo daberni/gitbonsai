@@ -35,7 +35,7 @@ enum HistoryRowModel {
             subject: subject,
             wipCounts: wipCounts,
             isSearchMiss: !isMatch,
-            avatar: kind == .commit ? avatars.image(email: commit.authorEmail, commit: commit.id, in: viewModel.repository) : nil,
+            avatar: kind == .commit ? avatars.image(email: commit.authorEmail, commit: commit.id.rawValue, in: viewModel.repository) : nil,
             avatarFallback: avatars.fallbackStyle,
             highlights: isMatch ? highlights(of: search.search, subject: subject, commit: commit) : GraphRowView.Highlights(),
             columns: columns
@@ -51,7 +51,7 @@ enum HistoryRowModel {
 
     /// A local branch and its same-named remote branches share one label. The first glyph says where the branch stands: checked out here, checked out in another worktree, or just local.
     /// A detached HEAD has no branch to carry that mark, so the commit gets a "HEAD" label of its own in front of its other labels.
-    static func pills(for refs: [Ref], branchesElsewhere elsewhere: [String: Worktree], detachedHead: Bool) -> [PillModel] {
+    static func pills(for refs: [Ref], branchesElsewhere elsewhere: [RefName: Worktree], detachedHead: Bool) -> [PillModel] {
         var order: [String] = []
         var local: [String: Ref] = [:]
         var remoteCount: [String: Int] = [:]

@@ -47,12 +47,12 @@ struct UndoOffer: Equatable {
 
 /// Which refs a local operation may move besides HEAD, and how HEAD's branch goes back.
 struct UndoScope {
-    var refs: [String] = []
+    var refs: [RefName] = []
     var headRestore: UndoPoint.HeadRestore = .keep
 
     static let head = UndoScope()
 
-    static func branch(_ name: String) -> UndoScope { UndoScope(refs: ["refs/heads/\(name)"]) }
+    static func branch(_ name: String) -> UndoScope { UndoScope(refs: [.localBranch(name)]) }
 
     static func reset(_ mode: ResetMode) -> UndoScope {
         let restore: UndoPoint.HeadRestore = switch mode {
@@ -143,7 +143,7 @@ final class UndoHistory {
         case .point(let offer):
             button.toolTip = String(localized: "history.undo.toolTip", defaultValue: "Undoes \(offer.operation) (\(offer.commandLine))", bundle: .module, comment: "Tooltip of the status line's Undo; the arguments are git commands.")
         case .rebase(let undo):
-            let sha = String(undo.before.prefix(RefString.shortSHA))
+            let sha = undo.before.short
             button.toolTip = String(localized: "rebase.undo.toolTip", defaultValue: "Resets \(undo.shortBranch ?? "HEAD") to where it was before the rebase (ORIG_HEAD \(sha))", bundle: .module)
         case nil:
             button.toolTip = nil

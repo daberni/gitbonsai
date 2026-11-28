@@ -126,8 +126,8 @@ final class RefSelectionTests: XCTestCase {
 
     /// Tags of a tree or a blob are no commits; as history tips they were never loaded and made every refresh read the whole log again.
     func testTagsOfTreesAndBlobsAreLeftOutOfRefsTagsAndTheRefreshPlan() async throws {
-        let tree = try fixture.git("rev-parse", "HEAD^{tree}")
-        let blob = try fixture.git("rev-parse", "HEAD:file.txt")
+        let tree = try fixture.objectID("HEAD^{tree}")
+        let blob = try fixture.objectID("HEAD:file.txt")
         try fixture.git("tag", "light-tree", tree)
         try fixture.git("tag", "-a", "annotated-blob", "-m", "blob", blob)
         try fixture.git("tag", "release")
@@ -149,7 +149,7 @@ final class SHA256Tests: XCTestCase {
         defer { fixture.remove() }
         let first = try fixture.commit("one")
         let second = try fixture.commit("two")
-        XCTAssertEqual(second.count, 64)
+        XCTAssertEqual(second.rawValue.count, 64)
         let repository = fixture.repository
 
         let commits = try await repository.collectLog()
@@ -157,6 +157,6 @@ final class SHA256Tests: XCTestCase {
         XCTAssertEqual(commits.first?.parents, [first])
         let refs = try await repository.refs()
         XCTAssertEqual(refs.first { $0.kind == .localBranch }?.target, second)
-        XCTAssertTrue(RefCatalog.looksLikeSHA(second))
+        XCTAssertTrue(RefCatalog.looksLikeSHA(second.rawValue))
     }
 }

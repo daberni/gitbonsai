@@ -20,7 +20,7 @@ final class GraphViewModel {
         /// The action may have moved HEAD, such as a reset, pull, rebase or undo: `current` when HEAD is on another commit afterwards, else `keepSelection`.
         case followHead
         /// The action moved HEAD away from `from`, such as a pull: a selection on that commit moves to the new HEAD, any other selection stays. `from` is read before git runs, since a refresh from the file watcher can take in the new HEAD first.
-        case followSelectedHead(from: String?)
+        case followSelectedHead(from: ObjectID?)
     }
 
     static let wipID = HistoryRows.wipID
@@ -31,9 +31,9 @@ final class GraphViewModel {
     var kinds: [RowKind] { history.kinds }
     // Only real changes count, so a reconcile that read the same state leaves the sidebar alone.
     var refs: [Ref] = [] { didSet { if refs != oldValue { sidebarChanges += 1 } } }
-    var refsByCommit: [String: [Ref]] = [:]
+    var refsByCommit: [ObjectID: [Ref]] = [:]
     var stashes: [Stash] = [] { didSet { if stashes != oldValue { sidebarChanges += 1 } } }
-    var stashesByCommit: [String: Stash] = [:]
+    var stashesByCommit: [ObjectID: Stash] = [:]
     var worktrees: [WorktreeInfo] = [] {
         didSet {
             guard worktrees != oldValue else { return }
@@ -89,12 +89,12 @@ final class GraphViewModel {
     /// Rebound when the tab moves to another worktree of the same repository.
     private(set) var repository: Repository
     /// The commit the current layout keeps the leftmost lane for.
-    var layoutHead: String?
+    var layoutHead: ObjectID?
     var loadTask: Task<Void, Never>?
     var loadDuration = ""
     /// Counted live, because a refresh can drop commits and lay them out again.
     var loadedSummary: String { [String(localized: "common.commitCount", defaultValue: "\(history.commitCount) commits", bundle: .module), String(localized: "history.status.lanes", defaultValue: "\(maxLaneCount) lanes", bundle: .module, comment: "Status line: lanes of the commit graph"), String(localized: "history.status.stashes", defaultValue: "\(stashes.count) stashes", bundle: .module), String(localized: "history.status.loadedIn", defaultValue: "loaded in \(loadDuration)", bundle: .module, comment: "Status line: how long reading the history took, e.g. 26 ms")].joined(separator: " · ") }
-    var reachableFromHead: Set<String> = []
+    var reachableFromHead: Set<ObjectID> = []
     private var sidebarChanges = 0
     /// Counts the loads and refreshes that read the whole repository; what depends on more than the view model's state, such as remotes, upstream or a running operation, is read again only when it changes.
     var readRevision = 0
@@ -106,7 +106,7 @@ final class GraphViewModel {
     /// Counts full reloads; a refresh that began before one drops its rows.
     var loadGeneration = 0
     /// The history starting points the loaded commits were last checked against; nil until a refresh checked them after a load.
-    var checkedTips: Set<String>?
+    var checkedTips: Set<ObjectID>?
     /// The order the loaded history is in; a different choice in the settings reads it again.
     private(set) var historyOrder: HistoryOrder
     private let observers = NotificationObservers()
@@ -142,14 +142,14 @@ final class GraphViewModel {
         reload()
     }
 
-    var headSHA: String? { status?.branch.headSHA }
+    var headSHA: ObjectID? { status?.branch.headSHA }
     var currentBranch: String? { status?.branch.branch }
 
     /// Full ref names of branches checked out in a worktree other than this window's. Kept, since every history row asks while it draws and resolving paths costs file system calls.
-    private(set) var branchesInOtherWorktrees: [String: Worktree] = [:]
+    private(set) var branchesInOtherWorktrees: [RefName: Worktree] = [:]
 
     private func updateBranchesInOtherWorktrees() {
-        var result: [String: Worktree] = [:]
+        var result: [RefName: Worktree] = [:]
         for info in worktrees {
             guard let branch = info.worktree.branch, !isCurrent(info.worktree) else { continue }
             result[branch] = info.worktree
@@ -169,11 +169,11 @@ final class GraphViewModel {
         URL(fileURLWithPath: worktree.path).resolvingSymlinksInPath().path == URL(fileURLWithPath: repository.path).resolvingSymlinksInPath().path
     }
 
-    func rowIndex(of commitID: String) -> Int? {
+    func rowIndex(of commitID: ObjectID) -> Int? {
         history.rowIndex(of: commitID)
     }
 
-    func isReachableFromHead(_ commitID: String) -> Bool {
+    func isReachableFromHead(_ commitID: ObjectID) -> Bool {
         reachableFromHead.isEmpty || reachableFromHead.contains(commitID)
     }
 

@@ -19,8 +19,8 @@ public enum WorktreeParser {
             guard let currentPath = path else { return }
             worktrees.append(Worktree(
                 path: currentPath,
-                headSHA: head,
-                branch: branch,
+                headSHA: head.map { ObjectID($0) },
+                branch: branch.map { RefName($0) },
                 isMain: worktrees.isEmpty,
                 isBare: bare,
                 isDetached: detached,

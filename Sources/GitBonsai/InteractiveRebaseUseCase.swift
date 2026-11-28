@@ -81,7 +81,7 @@ final class InteractiveRebaseUseCase {
 
 
     /// HEAD and its first parents down to `target`, both included; nil when `target` is not on that line within reach of the loaded history.
-    private func firstParentLine(to target: String) -> [Commit]? {
+    private func firstParentLine(to target: ObjectID) -> [Commit]? {
         guard var id = viewModel.headSHA else { return nil }
         var line: [Commit] = []
         while line.count < Self.maximumDistance, let row = viewModel.rowIndex(of: id) {
@@ -107,13 +107,13 @@ final class InteractiveRebaseUseCase {
             defer { isOpening = false }
             do {
                 let range = try await repository.rebaseRange(onto: target.id, detection: detection)
-                guard let base = await repository.rebaseCommit(range.base), let targetCommit = await repository.rebaseCommit(target.id) else { throw RebasePlanError.baseNotInHistory }
+                guard let base = await repository.rebaseCommit(range.base.revision), let targetCommit = await repository.rebaseCommit(target.id.revision) else { throw RebasePlanError.baseNotInHistory }
                 let branches = await repository.stackedBranches(in: range.commits)
                 let published = await repository.publishedCommitCount(rewrittenBy: range.base)
                 let model = InteractiveRebaseModel(branch: branch, range: range, base: base, target: targetCommit, targetName: targetName, branches: branches, published: published, hasLocalChanges: hasLocalChanges)
                 let suggestions = await Self.suggestions(of: detection, range: range, target: target.id, targetName: targetName, in: repository)
                 let tips = ((try? await repository.refTips()) ?? []).filter { !($0.kind == .localBranch && $0.name == branch) }
-                let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(RefName.commit(targetCommit.id)) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(tips: tips, current: suggestions.items), repository: repository, note: Self.note(for: detection, range: range))
+                let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(RefLabel.commit(targetCommit.id)) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(tips: tips, current: suggestions.items), repository: repository, note: Self.note(for: detection, range: range))
                 // The sheet owns the picker and goes away when it closes, which ends this reference to the controller.
                 picker.changeBase = { [weak model] revision in
                     guard let model else { return nil }
@@ -136,13 +136,13 @@ final class InteractiveRebaseUseCase {
 
     /// "git rebase -i 1a2b3c4" in place, "git rebase -i --onto 4d5e6f7 1a2b3c4" otherwise.
     static func command(_ plan: RebasePlan) -> String {
-        plan.onto.map { "git rebase -i --onto \($0.prefix(RefString.shortSHA)) \(plan.base.prefix(RefString.shortSHA))" } ?? "git rebase -i \(plan.base.prefix(RefString.shortSHA))"
+        plan.onto.map { "git rebase -i --onto \($0.short) \(plan.base.short)" } ?? "git rebase -i \(plan.base.short)"
     }
 
     /// Loads the range from another old base into the open sheet; returns why it cannot.
-    private func changeBase(of model: InteractiveRebaseModel, to revision: String, onto target: String) async -> String? {
+    private func changeBase(of model: InteractiveRebaseModel, to revision: Revision, onto target: ObjectID) async -> String? {
         let repository = viewModel.repository
-        guard let base = await repository.rebaseCommit(revision) else { return String(localized: "rebase.base.notACommit", defaultValue: "“\(revision)” is not a commit", bundle: .module) }
+        guard let base = await repository.rebaseCommit(revision) else { return String(localized: "rebase.base.notACommit", defaultValue: "“\(revision.rawValue)” is not a commit", bundle: .module) }
         do {
             let range = try await repository.rebaseRange(from: base.id, onto: target)
             let branches = await repository.stackedBranches(in: range.commits)
@@ -157,7 +157,7 @@ final class InteractiveRebaseUseCase {
     }
 
     /// The bases the picker suggests: the detected ones described by why they were found, then the merge base; `initial` is the base the range starts from, listed among them.
-    private static func suggestions(of detection: RebaseBaseDetection, range: RebaseRange, target: String, targetName: RefString, in repository: Repository) async -> (items: [RefCatalog.Item], initial: RefCatalog.Item) {
+    private static func suggestions(of detection: RebaseBaseDetection, range: RebaseRange, target: ObjectID, targetName: RefString, in repository: Repository) async -> (items: [RefCatalog.Item], initial: RefCatalog.Item) {
         var items: [RefCatalog.Item] = []
         if !range.isInPlace {
             let bases: [RebaseBase] = switch detection {
@@ -166,14 +166,14 @@ final class InteractiveRebaseUseCase {
             case .plain: []
             }
             for base in bases {
-                if let commit = await repository.commitSummary(base.commit) { items.append(.commit(commit, note: RebaseOntoUseCase.without(base.reason).plain)) }
+                if let commit = await repository.commitSummary(base.commit.revision) { items.append(.commit(commit, note: RebaseOntoUseCase.without(base.reason).plain)) }
             }
-            if let mergeBase = await repository.mergeBase(target, "HEAD"), !items.contains(where: { $0.revision == mergeBase }), let commit = await repository.commitSummary(mergeBase) {
+            if let mergeBase = await repository.mergeBase(target.revision, .head), !items.contains(where: { $0.revision == mergeBase.revision }), let commit = await repository.commitSummary(mergeBase.revision) {
                 items.append(.commit(commit, note: String(localized: "rebase.base.mergeBase", defaultValue: "merge base", bundle: .module, comment: "Why the base picker offers a commit: it is the merge base.")))
             }
         }
-        if let initial = items.first(where: { $0.revision == range.base }) { return (items, initial) }
-        let commit = await repository.commitSummary(range.base) ?? CommitSummary(sha: range.base, date: Date(), subject: "")
+        if let initial = items.first(where: { $0.revision == range.base.revision }) { return (items, initial) }
+        let commit = await repository.commitSummary(range.base.revision) ?? CommitSummary(sha: range.base, date: Date(), subject: "")
         let initial = RefCatalog.Item.commit(commit, note: range.isInPlace ? targetName.plain : nil)
         return ([initial] + items, initial)
     }
@@ -258,7 +258,7 @@ final class InteractiveRebaseUseCase {
         switch error {
         case .baseNotInHistory: String(localized: "rebase.error.baseNotInHistory", defaultValue: "The commit is not in the history of the current branch.", bundle: .module)
         case let .mergeInRange(commits):
-            String(localized: "rebase.error.mergeBringsIn", defaultValue: "A merge between the commit and HEAD brings in commits the target does not have, which flattening it would replay: \(commits.map { "\($0.id.prefix(RefString.shortSHA)) “\($0.subject)”" }.joined(separator: ", ")).", bundle: .module, comment: "The placeholder lists the commits as short SHA and subject.")
+            String(localized: "rebase.error.mergeBringsIn", defaultValue: "A merge between the commit and HEAD brings in commits the target does not have, which flattening it would replay: \(commits.map { "\($0.id.short) “\($0.subject)”" }.joined(separator: ", ")).", bundle: .module, comment: "The placeholder lists the commits as short SHA and subject.")
         case .nothingToRebase: String(localized: "rebase.error.nothingToRebase", defaultValue: "Nothing lies above this commit that could be rewritten.", bundle: .module)
         case .notOnCurrentBranch: String(localized: "rebase.error.notOnCurrentBranch", defaultValue: "The commit is not on the line of the current branch.", bundle: .module)
         case .rootCommit: String(localized: "rebase.error.rootCommit", defaultValue: "The repository’s first commit has no parent the rebase could start from.", bundle: .module)

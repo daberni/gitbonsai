@@ -22,7 +22,7 @@ extension Repository {
         var binary: Set<String> = []
         for (path, stages) in try await conflictStages() {
             guard let ours = stages.ours, let theirs = stages.theirs else { continue }
-            let numstat = try await runner.run(["diff"] + MachineDiff(.numstat).arguments + [ours.oid, theirs.oid]).stdoutString
+            let numstat = try await runner.run(["diff"] + MachineDiff(.numstat).arguments + [ours.oid.rawValue, theirs.oid.rawValue]).stdoutString
             if numstat.hasPrefix("-\t-\t") { binary.insert(path) }
         }
         return binary
@@ -76,10 +76,10 @@ extension Repository {
     }
 
     /// The blob's content, or nil when it is too large to merge as text.
-    private func blob(_ oid: String) async throws -> Data? {
-        let size = try await runner.run(["cat-file", "-s", oid]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func blob(_ oid: ObjectID) async throws -> Data? {
+        let size = try await runner.run(["cat-file", "-s", oid.rawValue]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let bytes = Int(size), bytes <= Self.conflictTextLimit else { return nil }
-        return try await runner.run(["cat-file", "blob", oid]).stdout
+        return try await runner.run(["cat-file", "blob", oid.rawValue]).stdout
     }
 
     private static func encoding(of sides: [Data]) -> MergeDocument.Encoding {
@@ -161,7 +161,7 @@ extension Repository {
         return result.stdoutString.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\0", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
             guard parts.count == 3 else { return nil }
-            return ConflictCommit(id: parts[0], author: parts[1], subject: parts[2])
+            return ConflictCommit(id: ObjectID(parts[0]), author: parts[1], subject: parts[2])
         }
     }
 
@@ -202,7 +202,7 @@ extension Repository {
 
 /// One commit of `git log --merge`.
 public struct ConflictCommit: Sendable, Equatable {
-    public let id: String
+    public let id: ObjectID
     public let author: String
     public let subject: String
 }

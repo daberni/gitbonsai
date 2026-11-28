@@ -122,7 +122,7 @@ final class BranchActionsTests: XCTestCase {
 
         try await fixture.repository.merge("feature")
 
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD"), tip)
+        XCTAssertEqual(try fixture.objectID("HEAD"), tip)
     }
 
     func testMergeConflictStopsAndIsReported() async throws {

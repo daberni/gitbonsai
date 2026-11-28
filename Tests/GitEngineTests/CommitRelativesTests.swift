@@ -5,7 +5,7 @@ import XCTest
 final class CommitRelativesTests: XCTestCase {
     private func commit(_ id: String, _ parents: [String]) -> Commit {
         let date = Date(timeIntervalSince1970: 0)
-        return Commit(id: id, parents: parents, authorName: "", authorEmail: "", authorDate: date, committerName: "", committerEmail: "", committerDate: date, subject: id, body: "", trailers: [])
+        return Commit(id: ObjectID(id), parents: parents.map { ObjectID($0) }, authorName: "", authorEmail: "", authorDate: date, committerName: "", committerEmail: "", committerDate: date, subject: id, body: "", trailers: [])
     }
 
     func testOctopusParentsMarkTheFirst() {

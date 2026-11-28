@@ -33,7 +33,7 @@ public enum InteractiveRebaseOutcome: Sendable, Equatable {
 /// Where a reword left the commit, or why it has not finished.
 public enum RewordOutcome: Sendable, Equatable {
     /// The commit with its new message.
-    case rewritten(String)
+    case rewritten(ObjectID)
     /// git stopped while replaying the commits above it; `output` is what git said.
     case stopped(OperationProgress, output: String)
 }
@@ -55,13 +55,13 @@ extension RebasePlan {
 
 extension Repository {
     /// The commits `base..HEAD`, oldest first, which an interactive rebase from `base` replays. Refuses a base outside HEAD's history and a range with merges that bring in commits the base lacks.
-    public func rebaseCommits(after base: String) async throws -> [RebaseCommit] {
+    public func rebaseCommits(after base: ObjectID) async throws -> [RebaseCommit] {
         try await inPlaceRange(after: base).commits
     }
 
     /// The first-parent line `base..HEAD` without its merges, and how many merges it drops. A merge whose other parents only bring in what `base` already has (the target pulled in earlier) is flattened like `git rebase -i` does; any other merge is refused with the commits it brings in.
-    private func inPlaceRange(after base: String) async throws -> (commits: [RebaseCommit], merges: Int) {
-        guard (try? await runner.run(["merge-base", "--is-ancestor", base, "HEAD"])) != nil else { throw RebasePlanError.baseNotInHistory }
+    private func inPlaceRange(after base: ObjectID) async throws -> (commits: [RebaseCommit], merges: Int) {
+        guard await isAncestor(base.revision, of: .head) else { throw RebasePlanError.baseNotInHistory }
         let format = "--format=%H%x1f%P%x1f%s%x1f%B%x1e"
         let line = Self.parseRebaseCommits(try await runner.run(["log", "--reverse", "--first-parent", format, "\(base)..HEAD"]).stdout)
         let merges = line.filter { $0.parents.count > 1 }
@@ -79,7 +79,7 @@ extension Repository {
 
     /// The commits an interactive rebase of the current branch onto `target` replays, from `base` on. With `base == target` it is the in-place rebase of `rebaseCommits(after:)`;
     /// otherwise `base` need not be an ancestor of HEAD (a branch whose commits stay behind, say), merges are flattened, and commits whose changes the target already has are marked by `git cherry`.
-    public func rebaseRange(from base: String, onto target: String) async throws -> RebaseRange {
+    public func rebaseRange(from base: ObjectID, onto target: ObjectID) async throws -> RebaseRange {
         guard base != target else {
             let range = try await inPlaceRange(after: base)
             return RebaseRange(base: base, target: target, commits: range.commits, alreadyOnTarget: [], flattenedMerges: range.merges)
@@ -90,55 +90,56 @@ extension Repository {
         if commits.isEmpty { throw RebasePlanError.nothingToRebase }
         let merges = try await runner.run(["rev-list", "--count", "--merges", "\(base)..HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         // `git cherry <upstream> <head> <limit>` marks with "-" each commit of limit..head whose patch-id the upstream has.
-        let cherry = (try? await runner.run(["cherry", target, "HEAD", base]))?.stdoutString ?? ""
-        let applied = Set(cherry.split(separator: "\n").filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) })
+        let cherry = (try? await runner.run(["cherry", target.rawValue, "HEAD", base.rawValue]))?.stdoutString ?? ""
+        let applied = Set(cherry.split(separator: "\n").filter { $0.hasPrefix("- ") }.map { ObjectID(String($0.dropFirst(2))) })
         return RebaseRange(base: base, target: target, commits: commits, alreadyOnTarget: applied, flattenedMerges: Int(merges) ?? 0)
     }
 
     /// One commit with its message, as the rebase sheet shows its base and target; nil when `revision` names none.
-    public func rebaseCommit(_ revision: String) async -> RebaseCommit? {
-        guard let sha = await resolveCommit(revision), let result = try? await runner.run(["log", "-1", "--format=%H%x1f%P%x1f%s%x1f%B%x1e", sha]) else { return nil }
+    public func rebaseCommit(_ revision: Revision) async -> RebaseCommit? {
+        guard let sha = await resolveCommit(revision), let result = try? await runner.run(["log", "-1", "--format=%H%x1f%P%x1f%s%x1f%B%x1e", sha.rawValue]) else { return nil }
         return Self.parseRebaseCommits(result.stdout).first
     }
 
     /// The best common ancestor of two commits, or nil when they share none.
-    public func mergeBase(_ first: String, _ second: String) async -> String? {
-        guard let result = try? await runner.run(["merge-base", first, second]) else { return nil }
+    public func mergeBase(_ first: Revision, _ second: Revision) async -> ObjectID? {
+        guard let result = try? await runner.run(["merge-base", first.rawValue, second.rawValue]) else { return nil }
         let sha = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return sha.isEmpty ? nil : sha
+        return sha.isEmpty ? nil : ObjectID(sha)
     }
 
     /// Whether `commit` is HEAD or one of its ancestors, which makes a rebase onto it an in-place rebase.
-    public func isAncestorOfHead(_ commit: String) async -> Bool {
-        (try? await runner.run(["merge-base", "--is-ancestor", commit, "HEAD"])) != nil
+    public func isAncestorOfHead(_ commit: ObjectID) async -> Bool {
+        await isAncestor(commit.revision, of: .head)
     }
 
     static func parseRebaseCommits(_ data: Data) -> [RebaseCommit] {
         FieldRecords.parse(data, limit: 4).compactMap { fields in
             guard fields.count == 4, !fields[0].isEmpty else { return nil }
             let message = fields[3].trimmingCharacters(in: .whitespacesAndNewlines)
-            return RebaseCommit(id: fields[0], parents: fields[1].split(separator: " ").map(String.init), subject: fields[2], message: message)
+            return RebaseCommit(id: ObjectID(fields[0]), parents: fields[1].split(separator: " ").map { ObjectID(String($0)) }, subject: fields[2], message: message)
         }
     }
 
     /// Local branches other than the current one that point at one of `commits`, by commit. Branches checked out in a worktree are left out: git refuses to move them.
-    public func stackedBranches(in commits: [RebaseCommit]) async -> [String: [String]] {
+    public func stackedBranches(in commits: [RebaseCommit]) async -> [ObjectID: [RefName]] {
         let ids = Set(commits.map(\.id))
         guard let result = try? await runner.run(["for-each-ref", "--format=%(objectname)%00%(refname)%00%(worktreepath)", "refs/heads"]) else { return [:] }
-        var branches: [String: [String]] = [:]
+        var branches: [ObjectID: [RefName]] = [:]
         for line in result.stdoutString.split(separator: "\n") {
             let fields = line.split(separator: "\0", omittingEmptySubsequences: false)
-            guard fields.count == 3, ids.contains(String(fields[0])), fields[2].isEmpty else { continue }
-            branches[String(fields[0]), default: []].append(String(fields[1]))
+            let commit = ObjectID(String(fields[0]))
+            guard fields.count == 3, ids.contains(commit), fields[2].isEmpty else { continue }
+            branches[commit, default: []].append(RefName(String(fields[1])))
         }
         return branches
     }
 
     /// The plan of a one-step change: the range starts right below the commits it touches, so nothing else is rewritten more than needed. Stacked branches move along.
-    public func singleStepPlan(_ step: RebaseSingleStep, commit: String) async throws -> RebasePlan {
-        let below = step == .moveDown ? "\(commit)^^" : "\(commit)^"
+    public func singleStepPlan(_ step: RebaseSingleStep, commit: ObjectID) async throws -> RebasePlan {
+        let below: Revision = step == .moveDown ? "\(commit)^^" : "\(commit)^"
         guard let base = await resolveCommit(below) else {
-            throw await resolveCommit(commit) == nil ? RebasePlanError.notOnCurrentBranch : RebasePlanError.rootCommit
+            throw await resolveCommit(commit.revision) == nil ? RebasePlanError.notOnCurrentBranch : RebasePlanError.rootCommit
         }
         let commits: [RebaseCommit]
         do {
@@ -187,12 +188,12 @@ extension Repository {
     }
 
     /// Rewrites only HEAD's message and leaves `ORIG_HEAD` and an undo record as a finished rebase does; returns the new HEAD.
-    private func amendHeadMessage(_ message: String) async throws -> String {
-        let before = try await runner.run(["rev-parse", "HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func amendHeadMessage(_ message: String) async throws -> ObjectID {
+        let before = try await commitID(of: .head)
         let branch = await currentBranchRef()
         _ = try await runner.runWrite(["commit", "--amend", "--only", "--cleanup=whitespace", "-F", "-"], stdin: Data(message.utf8))
         guard let after = await resolveCommit("HEAD") else { throw RebasePlanError.nothingToRebase }
-        _ = try await runner.runWrite(["update-ref", "ORIG_HEAD", before])
+        _ = try await runner.runWrite(["update-ref", "ORIG_HEAD", before.rawValue])
         try await rebaseSession().finish(with: RebaseUndo(branch: branch, before: before, after: after, stacked: []))
         return after
     }
@@ -200,7 +201,7 @@ extension Repository {
     /// Runs `git rebase --interactive` with the todo list and messages of `plan`. git stopping at an `edit`, a conflict or a failed `exec` is no error: the rebase stays in progress and the banner takes over.
     public func startInteractiveRebase(_ plan: RebasePlan) async throws -> InteractiveRebaseOutcome {
         if let problem = plan.problem { throw RebasePlanError.invalidPlan(problem) }
-        let head = try await runner.run(["rev-parse", "HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let head = try await commitID(of: .head)
         let branch = await currentBranchRef()
         let stacked = plan.updateRefs ? plan.branches.flatMap { sha, refs in refs.map { RebaseUndo.Move(ref: $0, before: sha, after: nil) } }.sorted { $0.ref < $1.ref } : []
         let session = try await rebaseSession()
@@ -209,8 +210,8 @@ extension Repository {
             "rebase", "--interactive", "--no-autosquash", "--empty=drop",
             plan.updateRefs ? "--update-refs" : "--no-update-refs",
             plan.autostash ? "--autostash" : "--no-autostash",
-        ] + (plan.onto.map { ["--onto", $0] } ?? []) + [
-            "--end-of-options", plan.base,
+        ] + (plan.onto.map { ["--onto", $0.rawValue] } ?? []) + [
+            "--end-of-options", plan.base.rawValue,
         ]
         do {
             let result = try await runner.runWrite(arguments, environment: session.environment)
@@ -236,7 +237,7 @@ extension Repository {
         }
         undo.after = head
         for index in undo.stacked.indices {
-            undo.stacked[index].after = await resolveCommit(undo.stacked[index].ref)
+            undo.stacked[index].after = await resolveCommit(undo.stacked[index].ref.revision)
         }
         session.finish(with: undo)
         return undo
@@ -268,13 +269,13 @@ extension Repository {
         // Stacked branches go back first, only those still where the rebase put them; the record is removed once the branch is back too.
         var moves: [String] = []
         for move in undo.stacked {
-            guard let after = move.after, await resolveCommit(move.ref) == after else { continue }
+            guard let after = move.after, await resolveCommit(move.ref.revision) == after else { continue }
             moves.append("update \(move.ref) \(move.before) \(after)\n")
         }
         if !moves.isEmpty {
             _ = try await runner.runWrite(["update-ref", "--stdin"], stdin: Data(("start\n" + moves.joined() + "commit\n").utf8))
         }
-        _ = try await runner.runWrite(["reset", "--keep", undo.before])
+        _ = try await runner.runWrite(["reset", "--keep", undo.before.rawValue])
         if let session = try? await rebaseSession(), !session.exists { session.remove() }
     }
 

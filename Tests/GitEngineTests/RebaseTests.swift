@@ -3,7 +3,7 @@ import XCTest
 
 final class RebaseTests: XCTestCase {
     /// main: base - m1 (touches shared.txt); parent: base - p1; stacked: p1 - s1 - s2 (s2 touches shared.txt when `clash`).
-    private func stackedFixture(clash: Bool) throws -> (fixture: FixtureRepo, base: String, main: String, parent: String) {
+    private func stackedFixture(clash: Bool) throws -> (fixture: FixtureRepo, base: ObjectID, main: ObjectID, parent: ObjectID) {
         let fixture = try FixtureRepo()
         let base = try fixture.commit("base", file: "shared.txt", contents: "base\n")
         try fixture.git("switch", "-q", "-c", "parent")
@@ -26,13 +26,13 @@ final class RebaseTests: XCTestCase {
         defer { fixture.remove() }
         let repo = fixture.repository
 
-        let moving = try await repo.commitCount(from: parent, to: "stacked")
+        let moving = try await repo.commitCount(from: parent.revision, to: "stacked")
         XCTAssertEqual(moving, 2)
         try await repo.rebase(onto: main, from: parent, branch: "stacked")
 
         XCTAssertEqual(try subjects(fixture, "main..stacked"), ["s2", "s1"], "p1 stays behind, only s1 and s2 move")
-        XCTAssertEqual(try fixture.git("rev-parse", "stacked~2"), main)
-        XCTAssertEqual(try fixture.git("rev-parse", "parent"), parent, "the old base branch is untouched")
+        XCTAssertEqual(try fixture.objectID("stacked~2"), main)
+        XCTAssertEqual(try fixture.objectID("parent"), parent, "the old base branch is untouched")
         let progress = await repo.operationInProgress()
         XCTAssertNil(progress)
     }
@@ -49,8 +49,8 @@ final class RebaseTests: XCTestCase {
             XCTAssertTrue(error.stoppedOnConflict, error.stderr)
         }
         let progress = await repo.operationInProgress()
-        let s2 = try fixture.git("rev-parse", "stacked")
-        XCTAssertEqual(progress, OperationProgress(kind: .rebase, step: 2, total: 2, branch: "stacked", onto: main, commit: nil, stop: .conflict(commit: s2, subject: "s2")))
+        let s2 = try fixture.objectID("stacked")
+        XCTAssertEqual(progress, OperationProgress(kind: .rebase, step: 2, total: 2, branch: "stacked", onto: main, commit: nil, stop: .conflict(commit: s2.rawValue, subject: "s2")))
         let status = try await repo.status()
         XCTAssertEqual(status.conflicted.map(\.path), ["shared.txt"])
 
@@ -68,11 +68,11 @@ final class RebaseTests: XCTestCase {
         let (fixture, _, main, parent) = try stackedFixture(clash: true)
         defer { fixture.remove() }
         let repo = fixture.repository
-        let before = try fixture.git("rev-parse", "stacked")
+        let before = try fixture.objectID("stacked")
 
         try? await repo.rebase(onto: main, from: parent, branch: "stacked")
         try await repo.abortOperation(.rebase)
-        XCTAssertEqual(try fixture.git("rev-parse", "stacked"), before)
+        XCTAssertEqual(try fixture.objectID("stacked"), before)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "stacked")
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "")
         let aborted = await repo.operationInProgress()
@@ -99,7 +99,7 @@ final class RebaseTests: XCTestCase {
         XCTAssertEqual(picking, OperationProgress(kind: .cherryPick, step: nil, total: nil, branch: nil, onto: nil, commit: picked))
         try await repo.abortOperation(.cherryPick)
 
-        let reverted = try fixture.git("rev-parse", "HEAD~1")
+        let reverted = try fixture.objectID("HEAD~1")
         try? await repo.revert(try XCTUnwrap(commits.first { $0.id == reverted }))
         let reverting = await repo.operationInProgress()
         XCTAssertEqual(reverting?.kind, .revert)
@@ -118,7 +118,7 @@ final class RebaseTests: XCTestCase {
         try fixture.git("worktree", "add", "-q", linked, "stacked")
         let repo = Repository(path: linked)
 
-        _ = try? await repo.runner.runWrite(["-c", "rebase.updateRefs=false", "rebase", "--apply", "--onto", main, parent, "stacked"])
+        _ = try? await repo.runner.runWrite(["-c", "rebase.updateRefs=false", "rebase", "--apply", "--onto", main.rawValue, parent.rawValue, "stacked"])
         let progress = await repo.operationInProgress()
         XCTAssertEqual(progress?.kind, .rebase)
         XCTAssertEqual(progress?.step, 2)
@@ -136,7 +136,7 @@ final class RebaseTests: XCTestCase {
         let repo = fixture.repository
 
         let byTag = await repo.resolveCommit("v1")
-        let byPrefix = await repo.resolveCommit(String(head.prefix(7)))
+        let byPrefix = await repo.resolveCommit(Revision(head.short))
         let unknown = await repo.resolveCommit("nope")
         let option = await repo.resolveCommit("--all")
         XCTAssertEqual(byTag, head, "an annotated tag is peeled to its commit")
@@ -148,7 +148,7 @@ final class RebaseTests: XCTestCase {
     // MARK: Already applied, empty steps and failures
 
     /// feature: x, y, f, w after the base; main has x cherry-picked and its own change of f.
-    private func partlyAppliedFixture() throws -> (fixture: FixtureRepo, base: String) {
+    private func partlyAppliedFixture() throws -> (fixture: FixtureRepo, base: ObjectID) {
         let fixture = try FixtureRepo()
         let base = try fixture.commit("Initial commit", file: "f", contents: "base\n")
         try fixture.git("switch", "-q", "-c", "feature")
@@ -174,7 +174,7 @@ final class RebaseTests: XCTestCase {
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict)
             XCTAssertEqual(OperationReport(output: error.stderr).alreadyApplied, 1, error.stderr)
-            XCTAssertEqual(error.kind, .couldNotApply(commit: String(try fixture.git("rev-parse", "feature~1").prefix(7)), subject: "Change f on feature"))
+            XCTAssertEqual(error.kind, .couldNotApply(commit: try fixture.objectID("feature~1").short, subject: "Change f on feature"))
         }
         // Resolved in favour of the new base: nothing is left of this step.
         try fixture.git("checkout", "HEAD", "--", "f")
@@ -193,7 +193,7 @@ final class RebaseTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         let repo = fixture.repository
         let commits = try await repo.collectLog()
-        let head = try fixture.git("rev-parse", "HEAD")
+        let head = try fixture.objectID("HEAD")
 
         try? await repo.cherryPick(try XCTUnwrap(commits.first { $0.subject == "Change f on feature" }))
         let picking = await repo.operationInProgress()
@@ -203,12 +203,12 @@ final class RebaseTests: XCTestCase {
         XCTAssertTrue(report.skippedEmptyStep)
         let after = await repo.operationInProgress()
         XCTAssertNil(after, "continuing did not stop at git's empty cherry-pick")
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD"), head)
+        XCTAssertEqual(try fixture.objectID("HEAD"), head)
 
         let version = await repo.gitVersion()
         guard let version, version >= Repository.cherryPickEmptyDrop else { return }
         try await repo.cherryPick(try XCTUnwrap(commits.first { $0.subject == "Add x" && $0.parents.first != head }))
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD"), head, "x is already on main and is dropped instead of stopping")
+        XCTAssertEqual(try fixture.objectID("HEAD"), head, "x is already on main and is dropped instead of stopping")
         let none = await repo.operationInProgress()
         XCTAssertNil(none)
     }

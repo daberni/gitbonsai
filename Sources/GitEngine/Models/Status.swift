@@ -51,14 +51,14 @@ public struct StatusEntry: Sendable, Hashable, Identifiable {
 
 public struct BranchStatus: Sendable, Hashable {
     /// Nil on an unborn branch (fresh repository).
-    public let headSHA: String?
+    public let headSHA: ObjectID?
     /// Nil when HEAD is detached.
     public let branch: String?
     public let upstream: String?
     public let ahead: Int
     public let behind: Int
 
-    public init(headSHA: String?, branch: String?, upstream: String?, ahead: Int, behind: Int) {
+    public init(headSHA: ObjectID?, branch: String?, upstream: String?, ahead: Int, behind: Int) {
         self.headSHA = headSHA
         self.branch = branch
         self.upstream = upstream

@@ -8,7 +8,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
     }
 
     /// main: base - m1; parent: base - p1 - p2; stacked: p2 - s1 - s2, checked out.
-    private func stackedFixture() throws -> (fixture: FixtureRepo, main: String, parent: String) {
+    private func stackedFixture() throws -> (fixture: FixtureRepo, main: ObjectID, parent: ObjectID) {
         let fixture = try FixtureRepo()
         try fixture.commit("base")
         try fixture.git("switch", "-q", "-c", "parent")
@@ -25,7 +25,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
 
     /// Detects, plans with s1 reworded and runs; returns the range for its checks.
     @discardableResult
-    private func rebaseInteractively(_ fixture: FixtureRepo, branch: String = "stacked", onto target: String, targetRef: String?) async throws -> RebaseRange {
+    private func rebaseInteractively(_ fixture: FixtureRepo, branch: String = "stacked", onto target: ObjectID, targetRef: String?) async throws -> RebaseRange {
         let repo = fixture.repository
         let detection = await repo.detectRebaseBase(of: branch, onto: target, targetRef: targetRef)
         let range = try await repo.rebaseRange(onto: target, detection: detection)
@@ -68,7 +68,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         try fixture.git("merge", "-q", "--squash", "parent")
         try fixture.git("commit", "-q", "-m", "squashed parent")
-        let squash = try fixture.git("rev-parse", "HEAD")
+        let squash = try fixture.objectID("HEAD")
         try fixture.git("branch", "-q", "-D", "parent")
         try fixture.git("switch", "-q", "stacked")
 
@@ -93,7 +93,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
         try upstream.write("t1.txt", "rewritten\n")
         try upstream.git("commit", "-q", "-a", "--amend", "-m", "t1 rewritten")
         try fixture.git("fetch", "-q", "origin")
-        let rewritten = try fixture.git("rev-parse", "origin/main")
+        let rewritten = try fixture.objectID("origin/main")
 
         let range = try await rebaseInteractively(fixture, branch: "work", onto: rewritten, targetRef: "origin/main")
 

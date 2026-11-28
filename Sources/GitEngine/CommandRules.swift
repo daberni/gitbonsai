@@ -4,7 +4,7 @@ import Foundation
 public struct RepositoryCommandState: Sendable, Equatable {
     /// Nil when HEAD is detached.
     public var branch: String?
-    public var headSHA: String?
+    public var headSHA: ObjectID?
     public var upstream: String?
     public var remotes: [String]
     public var stagedCount: Int
@@ -16,7 +16,7 @@ public struct RepositoryCommandState: Sendable, Equatable {
     public var stashCount: Int
     public var operation: OperationProgress.Kind?
 
-    public init(branch: String? = nil, headSHA: String? = nil, upstream: String? = nil, remotes: [String] = [], stagedCount: Int = 0, unstagedCount: Int = 0, trackedChangeCount: Int = 0, conflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil) {
+    public init(branch: String? = nil, headSHA: ObjectID? = nil, upstream: String? = nil, remotes: [String] = [], stagedCount: Int = 0, unstagedCount: Int = 0, trackedChangeCount: Int = 0, conflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil) {
         self.branch = branch
         self.headSHA = headSHA
         self.upstream = upstream
@@ -204,13 +204,13 @@ public enum CommandRules {
 
     /// Fast-forwarding a branch at `branchHead` to `target` is offered only when the branch is a strict ancestor of the target.
     /// `reachableFromTarget` holds the commits the target's history reaches; a branch outside it has commits of its own, or the history is not loaded that far.
-    public static func fastForward(branchHead: String, target: String, reachableFromTarget: Set<String>) -> CommandBlocker? {
+    public static func fastForward(branchHead: ObjectID, target: ObjectID, reachableFromTarget: Set<ObjectID>) -> CommandBlocker? {
         if branchHead == target { return .upToDate }
         return reachableFromTarget.contains(branchHead) ? nil : .notFastForward
     }
 
     /// Fast-forwarding another local branch to HEAD is offered only for a branch that is not HEAD's and is a strict ancestor of HEAD.
-    public static func fastForwardToHead(branch: String, currentBranch: String?, branchHead: String, head: String?, reachableFromHead: Set<String>) -> CommandBlocker? {
+    public static func fastForwardToHead(branch: String, currentBranch: String?, branchHead: ObjectID, head: ObjectID?, reachableFromHead: Set<ObjectID>) -> CommandBlocker? {
         guard let currentBranch else { return .detachedHead }
         guard let head else { return .noCommits }
         if branch == currentBranch { return .upToDate }
@@ -250,7 +250,7 @@ public enum CommandRules {
     }
 
     /// Comparing the selected commit with the working directory, whose history row exists only while there are changes. `selectedCommit` is nil when no single commit is selected.
-    public static func compareWithWorkingDirectory(_ state: RepositoryCommandState, selectedCommit: String?) -> CommandBlocker? {
+    public static func compareWithWorkingDirectory(_ state: RepositoryCommandState, selectedCommit: ObjectID?) -> CommandBlocker? {
         guard selectedCommit != nil else { return .noCommitSelected }
         return state.hasChanges ? nil : .noChanges
     }
@@ -260,7 +260,7 @@ public enum CommandRules {
     }
 
     /// Squashing the selected commits. `line` is HEAD's first-parent line as far as it is loaded, newest first, with each commit's parent count.
-    public static func squash(_ state: RepositoryCommandState, selected: Set<String>, line: [(id: String, parentCount: Int)]) -> CommandBlocker? {
+    public static func squash(_ state: RepositoryCommandState, selected: Set<ObjectID>, line: [(id: ObjectID, parentCount: Int)]) -> CommandBlocker? {
         if state.branch == nil { return .detachedHead }
         if let operation = state.operation { return .operationInProgress(operation) }
         guard selected.count >= 2 else { return .tooFewCommits }

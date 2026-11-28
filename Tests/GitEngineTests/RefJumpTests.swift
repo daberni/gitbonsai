@@ -10,11 +10,11 @@ final class RefJumpTests: XCTestCase {
         case .tag: "refs/tags/"
         default: "refs/"
         }
-        return Ref(fullName: prefix + name, name: name, kind: kind, target: "sha-" + name, isHead: head, upstream: nil, ahead: nil, behind: nil)
+        return Ref(fullName: RefName(prefix + name), name: name, kind: kind, target: ObjectID("sha-" + name), isHead: head, upstream: nil, ahead: nil, behind: nil)
     }
 
     private func worktree(_ path: String, branch: String?, prunable: Bool = false) -> Worktree {
-        Worktree(path: path, headSHA: "sha-wt", branch: branch, isMain: false, isBare: false, isDetached: branch == nil, isLocked: false, lockReason: nil, isPrunable: prunable)
+        Worktree(path: path, headSHA: "sha-wt", branch: branch.map { RefName($0) }, isMain: false, isBare: false, isDetached: branch == nil, isLocked: false, lockReason: nil, isPrunable: prunable)
     }
 
     private func names(_ matches: [RefJump.Match]) -> [String] { matches.map(\.target.name) }
@@ -67,7 +67,7 @@ final class RefJumpTests: XCTestCase {
         XCTAssertEqual(Set(targets.map(\.id)).count, 2)
     }
 
-    private func target(_ kind: RefJump.Kind, _ name: String, _ commit: String?) -> RefJump.Target {
+    private func target(_ kind: RefJump.Kind, _ name: String, _ commit: ObjectID?) -> RefJump.Target {
         RefJump.Target(kind: kind, name: name, commit: commit)
     }
 

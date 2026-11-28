@@ -190,7 +190,7 @@ final class SidebarCellView: NSView {
         } else if let branch = worktree.branchName {
             detail = branch
         } else {
-            let sha = String((worktree.headSHA ?? "").prefix(RefString.shortSHA))
+            let sha = worktree.headSHA?.short ?? ""
             detail = String(localized: "sidebar.worktree.detached", defaultValue: "detached @ \(sha)", bundle: .module, comment: "A worktree on a detached HEAD at a short SHA.")
         }
         if let branch = info.status?.branch, branch.upstream != nil {

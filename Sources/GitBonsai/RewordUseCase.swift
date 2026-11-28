@@ -15,7 +15,7 @@ final class RewordUseCase {
     private var plan: RebasePlan?
     private var hint: RefString?
     /// The commit was rewritten as `new`; the history keeps it selected across the reload that follows.
-    var onRewritten: ((_ old: String, _ new: String) -> Void)?
+    var onRewritten: ((_ old: ObjectID, _ new: ObjectID) -> Void)?
     /// The editor closed, saved or cancelled; after saving the refresh is done and the panel shows whatever is selected now.
     var onClosed: (() -> Void)?
 
@@ -77,10 +77,10 @@ final class RewordUseCase {
     static func note(_ plan: RebasePlan, published: Int, upstream: String?, hasStaged: Bool) -> RefString {
         var parts: [LocalizedStringResource] = [LocalizedStringResource("commit.reword.rewrites", defaultValue: "Rewrites \(plan.steps.count) commits", bundle: .module)]
         if published > 0 {
-            parts.append(upstream.map { LocalizedStringResource("commit.reword.alreadyOnRemote", defaultValue: "\(published) already on \(RefName.remoteBranch($0))", bundle: .module) } ?? LocalizedStringResource("commit.reword.alreadyOnUpstream", defaultValue: "\(published) already on the upstream", bundle: .module))
+            parts.append(upstream.map { LocalizedStringResource("commit.reword.alreadyOnRemote", defaultValue: "\(published) already on \(RefLabel.remoteBranch($0))", bundle: .module) } ?? LocalizedStringResource("commit.reword.alreadyOnUpstream", defaultValue: "\(published) already on the upstream", bundle: .module))
         }
-        let moving = plan.branches.values.flatMap { $0 }.map { $0.replacingOccurrences(of: "refs/heads/", with: "") }.sorted()
-        if !moving.isEmpty { parts.append(LocalizedStringResource("commit.reword.alsoMoves", defaultValue: "also moves \(moving.map(RefName.branch).joined(separator: ", "))", bundle: .module)) }
+        let moving = plan.branches.values.flatMap { $0 }.map(\.shortName).sorted()
+        if !moving.isEmpty { parts.append(LocalizedStringResource("commit.reword.alsoMoves", defaultValue: "also moves \(moving.map(RefLabel.branch).joined(separator: ", "))", bundle: .module)) }
         if plan.rewordsHeadAlone, hasStaged { parts.append(LocalizedStringResource("commit.reword.stagedStayOut", defaultValue: "staged changes stay out (--only)", bundle: .module)) }
         if plan.autostash { parts.append(LocalizedStringResource("commit.reword.autostash", defaultValue: "local changes are set aside (--autostash)", bundle: .module)) }
         return RefString(marked: parts.map(\.marked).joined(separator: " · "))

@@ -69,7 +69,7 @@ extension DetailView {
     // MARK: Parts
 
     /// The SHA beside the panel's title and the parent links at the right of its title line, so the parent link sits in one place for commits, merges, stashes and the working directory, whose parent is HEAD.
-    func addMeta(commit: (id: String, shortID: String)?, parents: [String]) {
+    func addMeta(commit: (id: ObjectID, shortID: String)?, parents: [ObjectID]) {
         guard let row = titleRow?.lead, let parentRow = titleRow?.parents else { return }
         if let title = row.arrangedSubviews.first { row.setCustomSpacing(Theme.Space.m, after: title) }
         func keep(_ view: NSView, in row: NSStackView) {
@@ -78,7 +78,7 @@ extension DetailView {
             row.addArrangedSubview(view)
         }
         if let commit {
-            copySHA = (full: commit.id, short: commit.shortID)
+            copySHA = (full: commit.id.rawValue, short: commit.shortID)
             let copy = LinkButton(target: self, action: #selector(copyCommitSHA(_:)))
             copy.attributedTitle = NSAttributedString(string: commit.shortID, attributes: [.font: Theme.monoSmall, .foregroundColor: Theme.ink])
             copy.imagePosition = .imageTrailing
@@ -100,7 +100,7 @@ extension DetailView {
         for (index, parent) in parents.enumerated() {
             let link = LinkButton(target: self, action: #selector(openParent(_:)))
             link.tag = index
-            link.attributedTitle = NSAttributedString(string: String(parent.prefix(RefString.shortSHA)), attributes: [.font: Theme.monoSmall, .foregroundColor: Theme.moss, .underlineStyle: NSUnderlineStyle.single.rawValue])
+            link.attributedTitle = NSAttributedString(string: parent.short, attributes: [.font: Theme.monoSmall, .foregroundColor: Theme.moss, .underlineStyle: NSUnderlineStyle.single.rawValue])
             link.toolTip = String(localized: "detail.meta.parentToolTip", defaultValue: "Jump to the parent commit in the graph", bundle: .module)
             keep(link, in: parentRow)
             parentLinks.append(link)

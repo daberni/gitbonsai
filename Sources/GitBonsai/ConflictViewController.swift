@@ -185,7 +185,7 @@ final class ConflictViewController: NSObject {
     }
 
     private static func key(for conflict: Conflict) -> String {
-        [conflict.path, conflict.stages.ours?.oid, conflict.stages.theirs?.oid].map { $0 ?? "-" }.joined(separator: "\0")
+        [conflict.path, conflict.stages.ours?.oid.rawValue, conflict.stages.theirs?.oid.rawValue].map { $0 ?? "-" }.joined(separator: "\0")
     }
 
     /// A file opens at its top left, whatever the previous one was scrolled to.

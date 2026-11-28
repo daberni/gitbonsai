@@ -108,7 +108,7 @@ final class HistoryRefreshTests: XCTestCase {
         try repo.commit("base")
         try repo.write("file.txt", "changed\n")
         try repo.git("stash", "push", "-q")
-        let stash = try repo.git("rev-parse", "stash@{0}")
+        let stash = try repo.objectID("stash@{0}")
         let loaded = try await loadHistory()
         XCTAssertTrue(loaded.contains { $0.id == stash })
         try repo.git("stash", "drop", "-q")

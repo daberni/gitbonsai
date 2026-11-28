@@ -59,7 +59,7 @@ final class RepositoryViewController: NSObject {
     }
     var shownStatus: RepositoryStatus?
     /// The commits the detail panel shows, in history order; a different set is a navigation.
-    var shownSelection: [String]?
+    var shownSelection: [ObjectID]?
     /// The detail panel's content while several commits are selected.
     var comparison: ComparisonDetail?
     let toolbar = RepositoryToolbar()

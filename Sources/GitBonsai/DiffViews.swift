@@ -134,11 +134,11 @@ final class DiffHeaderView: BarView {
         title.toolTip = change.description
         switch selection.source {
         case .commit: badge.text = nil
-        case .revisions(let base, let target): badge.text = "\(base.prefix(RefString.shortSHA)) → \(target.prefix(RefString.shortSHA))"
+        case .revisions(let base, let target): badge.text = "\(base.short) → \(target.short)"
         case .unstaged: badge.text = String(localized: "files.state.unstaged", defaultValue: "unstaged", bundle: .module, comment: "Badge on a diff of unstaged changes")
         case .staged: badge.text = String(localized: "files.state.staged", defaultValue: "staged", bundle: .module, comment: "Badge on a diff of staged changes")
         case .untracked, .added: badge.text = String(localized: "files.state.untracked", defaultValue: "untracked", bundle: .module, comment: "Note on a file row: a file git does not track yet")
-        case .workingTree(let base): badge.text = String(localized: "diff.badge.toWorkingDirectory", defaultValue: "\(String(base.prefix(RefString.shortSHA))) → Working Directory", bundle: .module, comment: "Badge on a diff of a commit against the working directory; the argument is the commit's short SHA.")
+        case .workingTree(let base): badge.text = String(localized: "diff.badge.toWorkingDirectory", defaultValue: "\(base.short) → Working Directory", bundle: .module, comment: "Badge on a diff of a commit against the working directory; the argument is the commit's short SHA.")
         }
         stat.attributedStringValue = diff.map { FileRowView.statText($0.stat) } ?? NSAttributedString()
         // Binary files and files without changes have nothing to show in full.

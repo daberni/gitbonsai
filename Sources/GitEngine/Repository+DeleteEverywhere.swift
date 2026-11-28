@@ -10,7 +10,7 @@ public struct BranchDeletion: Sendable, Equatable {
 
     public struct Target: Sendable, Equatable, Hashable {
         public let place: Place
-        public let commit: String
+        public let commit: ObjectID
         /// The ref has commits that no ref outside this deletion contains; afterwards only the reflog reaches them.
         public let isUnmerged: Bool
 
@@ -42,10 +42,10 @@ extension Repository {
     public func branchDeletion(of name: String) async throws -> BranchDeletion {
         let local = try await runner.run(["for-each-ref", "--format=%(objectname)%00%(upstream:remotename)%00%(upstream:remoteref)", "refs/heads/\(name)"]).stdoutString.trimmingCharacters(in: .newlines)
         let remoteNames = try await runner.run(["remote"]).stdoutString.split(separator: "\n").map(String.init)
-        var places: [(BranchDeletion.Place, String)] = []
+        var places: [(BranchDeletion.Place, ObjectID)] = []
         if !local.isEmpty {
             let fields = local.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
-            places.append((.local(name), fields[0]))
+            places.append((.local(name), ObjectID(fields[0])))
             if fields.count == 3, !fields[1].isEmpty, fields[2].hasPrefix("refs/heads/") {
                 let upstream = String(fields[2].dropFirst("refs/heads/".count))
                 if let sha = await resolveCommit("refs/remotes/\(fields[1])/\(upstream)") { places.append((.remote(fields[1], branch: upstream), sha)) }
@@ -62,7 +62,7 @@ extension Repository {
         exclusion += ["--remotes", "--tags", "HEAD"]
         var targets: [BranchDeletion.Target] = []
         for (place, sha) in places {
-            let count = try await runner.run(["rev-list", "--count", sha, "--not"] + exclusion).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+            let count = try await runner.run(["rev-list", "--count", sha.rawValue, "--not"] + exclusion).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
             targets.append(BranchDeletion.Target(place: place, commit: sha, isUnmerged: (Int(count) ?? 0) > 0))
         }
         return BranchDeletion(branch: name, targets: targets)

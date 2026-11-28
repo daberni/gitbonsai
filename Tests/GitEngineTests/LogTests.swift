@@ -10,7 +10,7 @@ final class LogTests: XCTestCase {
         try fixture.write("file.txt", "second\n")
         try fixture.git("add", "-A")
         try fixture.git("commit", "-q", "-m", "Füge Ünïcode hinzu 🌳", "-m", "First paragraph.\n\nSecond paragraph after a blank line.\nThird line.")
-        let second = try fixture.git("rev-parse", "HEAD")
+        let second = try fixture.objectID("HEAD")
 
         let commits = try await fixture.repository.collectLog()
 
@@ -39,9 +39,9 @@ final class LogTests: XCTestCase {
         let c = try fixture.commit("c", file: "c.txt")
         try fixture.git("checkout", "-q", "main")
         try fixture.git("merge", "-q", "--no-ff", "-m", "merge a", "a")
-        let merge = try fixture.git("rev-parse", "HEAD")
+        let merge = try fixture.objectID("HEAD")
         try fixture.git("merge", "-q", "--no-ff", "-m", "octopus", "b", "c")
-        let octopus = try fixture.git("rev-parse", "HEAD")
+        let octopus = try fixture.objectID("HEAD")
 
         let commits = try await fixture.repository.collectLog()
         let byID = Dictionary(uniqueKeysWithValues: commits.map { ($0.id, $0) })
@@ -68,7 +68,7 @@ final class LogTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: worktree) }
         try fixture.git("worktree", "add", "-q", "--detach", worktree)
         try fixture.git("-C", worktree, "commit", "-q", "--allow-empty", "-m", "Only in the worktree")
-        let detached = try fixture.git("-C", worktree, "rev-parse", "HEAD")
+        let detached = ObjectID(try fixture.git("-C", worktree, "rev-parse", "HEAD"))
         try fixture.git("commit", "-q", "--allow-empty", "-m", "Tool snapshot")
         try fixture.git("update-ref", "refs/codex/snapshots/one", "HEAD")
         try fixture.git("reset", "-q", "--hard", base)

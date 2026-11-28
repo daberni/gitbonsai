@@ -37,7 +37,7 @@ public enum BranchPullError: Error, Sendable, Equatable {
 extension Repository {
     /// Where `branch` would be pulled, from the worktrees that have it checked out.
     public func pullPlace(of branch: String) async throws -> BranchPullPlace {
-        let fullName = "refs/heads/\(branch)"
+        let fullName = RefName.localBranch(branch)
         let worktrees = try await worktrees()
         guard let owner = worktrees.first(where: { $0.branch == fullName }) else { return .ref }
         let here = try await Repository.location(containing: path, gitPath: runner.gitPath).root
@@ -73,13 +73,13 @@ extension Repository {
 
     /// Moves a local branch that is checked out nowhere onto its upstream, dropping the commits only it has.
     /// The update is guarded by the branch's current position, so a branch that moved meanwhile is left alone.
-    public func resetBranchToUpstream(_ branch: String, expecting oldSHA: String) async throws {
+    public func resetBranchToUpstream(_ branch: String, expecting oldSHA: ObjectID) async throws {
         let target = try await commitID(of: "\(branch)@{upstream}")
-        _ = try await runner.runWrite(["update-ref", "-m", "reset: moving to \(branch)@{upstream}", "refs/heads/\(branch)", target, oldSHA])
+        _ = try await runner.runWrite(["update-ref", "-m", "reset: moving to \(branch)@{upstream}", "refs/heads/\(branch)", target.rawValue, oldSHA.rawValue])
     }
 
     /// The commit a local branch points at.
-    public func branchHead(_ branch: String) async throws -> String {
+    public func branchHead(_ branch: String) async throws -> ObjectID {
         try await commitID(of: "refs/heads/\(branch)")
     }
 

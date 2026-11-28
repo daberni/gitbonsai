@@ -66,7 +66,7 @@ extension RepositoryViewController: CommandProvider {
             Command(.switchWorktree, context: current, disabledReason: others.isEmpty ? LocalizedStringResource("command.switchWorktree.noOther", defaultValue: "No other worktree", bundle: .module) : nil, action: .choose(placeholder: LocalizedStringResource("command.switchWorktree.searchPlaceholder", defaultValue: "Search worktrees", bundle: .module)) { [weak self] in
                 others.map { worktree in
                     let folder = (worktree.path as NSString).lastPathComponent
-                    return Command(id: worktree.path, title: .verbatim(folder), glyph: .glyph(worktree.isMain ? .bonsaiMain : .bonsaiLinked), context: worktree.branch ?? String(localized: "common.detachedHead", defaultValue: "Detached HEAD", bundle: .module)) { self?.onSwitchWorktree?(worktree.path) }
+                    return Command(id: worktree.path, title: .verbatim(folder), glyph: .glyph(worktree.isMain ? .bonsaiMain : .bonsaiLinked), context: worktree.branch?.rawValue ?? String(localized: "common.detachedHead", defaultValue: "Detached HEAD", bundle: .module)) { self?.onSwitchWorktree?(worktree.path) }
                 }
             }),
             Command(.search) { [weak self] in
@@ -127,8 +127,8 @@ extension RepositoryViewController: CommandProvider {
             Command(.copyBranch, context: state.branch, blocker: CommandRules.copyBranchName(state)) {
                 if let branch = state.branch { pasteboard.copy(branch) }
             },
-            Command(.copyHead, context: state.headSHA.map { String($0.prefix(RefString.shortSHA)) }, blocker: CommandRules.copyHead(state)) {
-                if let sha = state.headSHA { pasteboard.copy(sha) }
+            Command(.copyHead, context: state.headSHA?.short, blocker: CommandRules.copyHead(state)) {
+                if let sha = state.headSHA { pasteboard.copy(sha.rawValue) }
             },
         ]
     }

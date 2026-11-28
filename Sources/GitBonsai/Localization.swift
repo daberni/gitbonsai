@@ -1,15 +1,18 @@
 import Foundation
+import GitEngine
 
-/// Marks names inside localized UI copy: `"Rebase \(RefName.branch(name)) onto \(RefName.branch(onto))"`.
+/// Marks names inside localized UI copy: `"Rebase \(RefLabel.branch(name)) onto \(RefLabel.branch(onto))"`.
 /// A marked name is an ordinary `%@` argument for the String Catalog, so a translation may move it; `RefString` finds the mark again and draws the name as a pill.
 /// Marked text belongs in a `LocalizedStringResource` that is shown through `RefString`; in a plain `String(localized:)` the marks would show up as stray characters.
-enum RefName {
+enum RefLabel {
     static func branch(_ name: String) -> String { mark(name, .branch) }
     static func remoteBranch(_ name: String) -> String { mark(name, .remoteBranch) }
     static func remote(_ name: String) -> String { mark(name, .remote) }
     static func tag(_ name: String) -> String { mark(name, .tag) }
     /// A commit is always named by its short SHA.
-    static func commit(_ id: String) -> String { mark(String(id.prefix(RefString.shortSHA)), .commit) }
+    static func commit(_ id: ObjectID) -> String { mark(id.short, .commit) }
+    /// A commit git named abbreviated in its own output, such as a todo line or a "could not apply" message.
+    static func abbreviatedCommit(_ name: String) -> String { mark(String(name.prefix(RefString.shortSHA)), .commit) }
     static func path(_ path: String) -> String { mark(path, .path) }
     static func worktree(_ name: String) -> String { mark(name, .worktree) }
     static func stash(_ name: String) -> String { mark(name, .stash) }

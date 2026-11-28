@@ -34,7 +34,7 @@ final class CreateBranchUseCase {
             defer { isOpen = false }
             let tips = (try? await repository.refTips()) ?? []
             let headBranch = viewModel.refs.first { $0.kind == .localBranch && $0.isHead }?.name
-            let headCommit = await repository.commitSummary("HEAD")
+            let headCommit = await repository.commitSummary(.head)
             var current: [RefCatalog.Item] = headCommit.map { [.head(branch: headBranch, commit: $0)] } ?? []
             var picked: RefCatalog.Item?
             if case .commit(let commit) = start {
@@ -47,7 +47,7 @@ final class CreateBranchUseCase {
             let checkedOut = Set(viewModel.worktrees.compactMap(\.worktree.branchName))
             let free = existing.subtracting(checkedOut)
             // A new worktree starts on the first branch it can check out as it is, otherwise on HEAD with a new branch.
-            let firstFree = catalog.groups(matching: "").lazy.flatMap(\.matches).map(\.item).first { if case .localBranch = $0.kind { free.contains($0.revision) } else { false } }
+            let firstFree = catalog.groups(matching: "").lazy.flatMap(\.matches).map(\.item).first { if case .localBranch = $0.kind { free.contains($0.revision.rawValue) } else { false } }
             let picker = RefPicker(repository: repository)
             picker.setCatalog(catalog, selection: worktree ? firstFree ?? current.first : picked ?? current.first)
             let purpose: NewBranchViewController.Purpose = worktree ? .worktree(freeBranches: free) : .branch
@@ -69,9 +69,9 @@ final class CreateBranchUseCase {
         case .checkout:
             await runner.perform(failure: LocalizedStringResource("failure.branch.notCreated", defaultValue: "Branch not created", bundle: .module), note: "git switch -c") { try await $0.createBranch(name, at: start, checkout: true) }
         case .worktree(let path) where name.isEmpty:
-            await runner.perform(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.addWorktree(at: path, branch: start) }
+            await runner.perform(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.addWorktree(at: path, branch: start.rawValue) }
         case .worktree(let path):
-            await runner.perform(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add -b") { try await $0.addWorktree(at: path, commit: start, newBranch: name) }
+            await runner.perform(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add -b") { try await $0.addWorktree(at: path, revision: start, newBranch: name) }
         }
     }
 }

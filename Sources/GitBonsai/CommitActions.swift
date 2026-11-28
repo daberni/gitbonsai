@@ -59,12 +59,12 @@ final class CommitActions {
 
     /// Create Branch…, Create Tag… and Create annotated Tag… at the commit.
     private func createEntries(for commit: Commit) -> [MenuEntry] {
-        createEntries(newBranch: { [weak self] in self?.onNewBranch?(.commit(commit)) }, tag: { [weak self] annotated in self?.createTag(at: commit.id, named: RefName.commit(commit.id), subject: commit.subject, annotated: annotated) })
+        createEntries(newBranch: { [weak self] in self?.onNewBranch?(.commit(commit)) }, tag: { [weak self] annotated in self?.createTag(at: commit.id.revision, named: RefLabel.commit(commit.id), subject: commit.subject, annotated: annotated) })
     }
 
     /// The same entries for the sidebar's branch menus, starting at the ref itself: `git branch <new> <ref>`, `git tag <name> <ref>`.
     func createEntries(at ref: Ref) -> [MenuEntry] {
-        createEntries(newBranch: { [weak self] in self?.onNewBranch?(.ref(ref.name)) }, tag: { [weak self] annotated in self?.createTag(at: ref.name, named: RefMenus.pillName(of: ref), subject: nil, annotated: annotated) })
+        createEntries(newBranch: { [weak self] in self?.onNewBranch?(.ref(ref.name)) }, tag: { [weak self] annotated in self?.createTag(at: Revision(ref.name), named: RefMenus.pillName(of: ref), subject: nil, annotated: annotated) })
     }
 
     private func createEntries(newBranch: @escaping @MainActor () -> Void, tag: @escaping @MainActor (_ annotated: Bool) -> Void) -> [MenuEntry] {
@@ -83,12 +83,12 @@ final class CommitActions {
         let inBranch = viewModel.isReachableFromHead(commit.id)
         items += rebaseOnto.entries(branch: branch, commit: commit)
         if !inBranch {
-            items.append(MenuEntry(LocalizedStringResource("commit.menu.cherryPick", defaultValue: "Cherry-Pick onto \(RefName.branch(branch))", bundle: .module)) { [weak self] in self?.cherryPick(commit) }.movingHead)
+            items.append(MenuEntry(LocalizedStringResource("commit.menu.cherryPick", defaultValue: "Cherry-Pick onto \(RefLabel.branch(branch))", bundle: .module)) { [weak self] in self?.cherryPick(commit) }.movingHead)
         }
         if !isHead {
             let modes: [(ResetMode, LocalizedStringResource)] = [(.soft, LocalizedStringResource("commit.menu.resetSoft", defaultValue: "Soft – keep changes staged", bundle: .module)), (.mixed, LocalizedStringResource("commit.menu.resetMixed", defaultValue: "Mixed – keep changes in working directory", bundle: .module)), (.hard, LocalizedStringResource("commit.menu.resetHard", defaultValue: "Hard – discard changes…", bundle: .module))]
             let entries = modes.map { mode, title in MenuEntry(title) { [weak self] in self?.reset(branch, to: commit, mode: mode) } }
-            items.append(MenuEntry(LocalizedStringResource("commit.menu.reset", defaultValue: "Reset \(RefName.branch(branch)) to here", bundle: .module), submenu: [entries]).movingHead)
+            items.append(MenuEntry(LocalizedStringResource("commit.menu.reset", defaultValue: "Reset \(RefLabel.branch(branch)) to here", bundle: .module), submenu: [entries]).movingHead)
         }
         if inBranch {
             items.append(MenuEntry(LocalizedStringResource("commit.menu.revert", defaultValue: "Revert Commit", bundle: .module)) { [weak self] in self?.revert(commit) }.movingHead)
@@ -99,14 +99,14 @@ final class CommitActions {
     // MARK: Actions
 
     private func createWorktree(from commit: Commit) {
-        let form = ActionForm(title: LocalizedStringResource("commit.createWorktree.title", defaultValue: "Create Worktree from \(RefName.commit(commit.id))", bundle: .module), info: LocalizedStringResource("commit.createWorktree.info", defaultValue: "Without a branch name it stays detached.", bundle: .module), confirm: LocalizedStringResource("common.create", defaultValue: "Create", bundle: .module))
+        let form = ActionForm(title: LocalizedStringResource("commit.createWorktree.title", defaultValue: "Create Worktree from \(RefLabel.commit(commit.id))", bundle: .module), info: LocalizedStringResource("commit.createWorktree.info", defaultValue: "Without a branch name it stays detached.", bundle: .module), confirm: LocalizedStringResource("common.create", defaultValue: "Create", bundle: .module))
         form.addFolderField(key: "path", label: LocalizedStringResource("common.folder", defaultValue: "Folder", bundle: .module), value: defaultWorktreePath(for: commit))
         form.addField(key: "branch", label: LocalizedStringResource("commit.createWorktree.branch", defaultValue: "New branch (optional)", bundle: .module), required: false)
         Task {
             guard let values = await prompter.ask(form), let folder = values.value("path") else { return }
             let path = (folder as NSString).expandingTildeInPath
             let branch = values.value("branch")
-            run(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.addWorktree(at: path, commit: commit.id, newBranch: branch) }
+            run(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.addWorktree(at: path, revision: commit.id.revision, newBranch: branch) }
         }
     }
 
@@ -127,7 +127,7 @@ final class CommitActions {
             if mode == .hard, trackedChanges {
                 let alert = NSAlert()
                 alert.alertStyle = .warning
-                alert.setConfirmation(LocalizedStringResource("commit.reset.title", defaultValue: "Reset Branch and discard Changes?", bundle: .module), names: RefString(marked: RefName.branch(branch) + " → " + RefName.commit(commit.id)), info: hint ?? RefString(verbatim: ""))
+                alert.setConfirmation(LocalizedStringResource("commit.reset.title", defaultValue: "Reset Branch and discard Changes?", bundle: .module), names: RefString(marked: RefLabel.branch(branch) + " → " + RefLabel.commit(commit.id)), info: hint ?? RefString(verbatim: ""))
                 alert.addButton(withTitle: String(localized: "common.reset", defaultValue: "Reset", bundle: .module, comment: "Button that resets a branch."))
                 alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
                 alert.buttons.first?.hasDestructiveAction = true
@@ -150,7 +150,7 @@ final class CommitActions {
     }
 
     /// `revision` is a commit or a ref; `name` is how the form shows it, `subject` the commit's subject when known.
-    private func createTag(at revision: String, named name: String, subject: String?, annotated: Bool) {
+    private func createTag(at revision: Revision, named name: String, subject: String?, annotated: Bool) {
         let title: LocalizedStringResource = annotated ? LocalizedStringResource("commit.createTag.annotatedTitle", defaultValue: "Create annotated Tag at \(name)", bundle: .module) : LocalizedStringResource("commit.createTag.title", defaultValue: "Create Tag at \(name)", bundle: .module)
         let form = ActionForm(title: title, info: subject.map { .verbatim($0) }, confirm: LocalizedStringResource("common.create", defaultValue: "Create", bundle: .module))
         form.addField(key: "name", label: LocalizedStringResource("common.name", defaultValue: "Name", bundle: .module), placeholder: "v1.0")
@@ -213,14 +213,14 @@ final class CommitActions {
     }
 
     /// "3 commits are already on origin/feature; push afterwards only with --force-with-lease", or nil when nothing rewritten from `commit` on is published.
-    func publishedHint(rewrittenBy commit: String) async -> RefString? {
+    func publishedHint(rewrittenBy commit: ObjectID) async -> RefString? {
         Self.publishedHint(await viewModel.repository.publishedCommitCount(rewrittenBy: commit), upstream: viewModel.status?.branch.upstream)
     }
 
     static func publishedHint(_ count: Int, upstream: String?) -> RefString? {
         guard count > 0 else { return nil }
         guard let upstream else { return RefString(LocalizedStringResource("commit.rewrite.alreadyOnUpstream", defaultValue: "\(count) commits are already on the upstream; push afterwards only with --force-with-lease", bundle: .module)) }
-        return RefString(LocalizedStringResource("commit.rewrite.alreadyOnRemote", defaultValue: "\(count) commits are already on \(RefName.remoteBranch(upstream)); push afterwards only with --force-with-lease", bundle: .module))
+        return RefString(LocalizedStringResource("commit.rewrite.alreadyOnRemote", defaultValue: "\(count) commits are already on \(RefLabel.remoteBranch(upstream)); push afterwards only with --force-with-lease", bundle: .module))
     }
 
     /// The status line's note: the command, and the hint when there is one.
@@ -232,14 +232,14 @@ final class CommitActions {
     private func defaultWorktreePath(for commit: Commit) -> String {
         let main = viewModel.worktrees.first { $0.worktree.isMain }?.worktree.path ?? viewModel.repository.path
         let parent = (main as NSString).deletingLastPathComponent
-        return (parent as NSString).appendingPathComponent("\(viewModel.repositoryName)-\(commit.id.prefix(RefString.shortSHA))")
+        return (parent as NSString).appendingPathComponent("\(viewModel.repositoryName)-\(commit.id.short)")
     }
 
     private static func patchName(for commit: Commit) -> String {
         let allowed = CharacterSet.alphanumerics
         let words = commit.subject.lowercased().unicodeScalars.split { !allowed.contains($0) }.map { String(String.UnicodeScalarView($0)) }
         let slug = words.joined(separator: "-").prefix(52)
-        return slug.isEmpty ? "\(commit.id.prefix(RefString.shortSHA)).patch" : "\(commit.id.prefix(RefString.shortSHA))-\(slug).patch"
+        return slug.isEmpty ? "\(commit.id.short).patch" : "\(commit.id.short)-\(slug).patch"
     }
 }
 

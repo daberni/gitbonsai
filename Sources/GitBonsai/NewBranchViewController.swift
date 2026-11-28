@@ -159,7 +159,7 @@ final class NewBranchViewController: NSViewController {
 
     /// The local branch a worktree checks out as it is: the picked one, when no worktree has it and no new name is given.
     private var reusedBranch: String? {
-        guard case .worktree(let free) = purpose, name.isEmpty, case .localBranch = picker.selection?.kind, let branch = picker.selection?.revision, free.contains(branch) else { return nil }
+        guard case .worktree(let free) = purpose, name.isEmpty, case .localBranch = picker.selection?.kind, let branch = picker.selection?.revision.rawValue, free.contains(branch) else { return nil }
         return branch
     }
 
@@ -180,7 +180,7 @@ final class NewBranchViewController: NSViewController {
             return
         }
         if existingBranches.contains(candidate) {
-            show(RefString(LocalizedStringResource("branch.new.exists", defaultValue: "A branch \(RefName.branch(candidate)) already exists.", bundle: .module)), in: nameMessage, input: nameInput)
+            show(RefString(LocalizedStringResource("branch.new.exists", defaultValue: "A branch \(RefLabel.branch(candidate)) already exists.", bundle: .module)), in: nameMessage, input: nameInput)
             return
         }
         Task {

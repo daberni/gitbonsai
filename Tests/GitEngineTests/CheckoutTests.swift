@@ -30,11 +30,11 @@ final class CheckoutTests: XCTestCase {
         XCTAssertEqual(try currentBranch(fixture), "main")
 
         try await repo.checkout(.remoteBranch(remote: "origin", branch: "feature/login"), stashMessage: "carried by the test")
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD"), localTip, "the existing local branch must be reused, not reset to the remote tip")
+        XCTAssertEqual(try fixture.objectID("HEAD"), localTip, "the existing local branch must be reused, not reset to the remote tip")
 
         try await repo.checkout(.commit(remoteTip), stashMessage: "carried by the test")
         XCTAssertEqual(try currentBranch(fixture), "HEAD")
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD"), remoteTip)
+        XCTAssertEqual(try fixture.objectID("HEAD"), remoteTip)
     }
 
     private func contents(_ fixture: FixtureRepo, _ path: String) throws -> String {
@@ -126,7 +126,7 @@ final class CheckoutTests: XCTestCase {
     }
 
     /// `topic` and the commit it should fast-forward to have both moved on, so `merge --ff-only` refuses after the switch.
-    private func divergedTopic(_ fixture: FixtureRepo) throws -> String {
+    private func divergedTopic(_ fixture: FixtureRepo) throws -> ObjectID {
         try fixture.commit("base", file: "shared.txt", contents: "base\n")
         try fixture.git("switch", "-q", "-c", "topic")
         try fixture.commit("topic only", file: "topic.txt")
@@ -144,7 +144,7 @@ final class CheckoutTests: XCTestCase {
         try fixture.write("untracked.txt", "new\n")
 
         do {
-            try await fixture.repository.checkout(.fastForward(branch: "topic", to: target), stashMessage: "carried by the test")
+            try await fixture.repository.checkout(.fastForward(branch: "topic", to: target.rawValue), stashMessage: "carried by the test")
             XCTFail("a fast-forward of diverged branches succeeded")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("Not possible to fast-forward") || error.stderr.contains("fast-forward"), error.stderr)
@@ -179,18 +179,18 @@ final class CheckoutTests: XCTestCase {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
         let target = try divergedTopic(fixture)
-        let topic = try fixture.git("rev-parse", "topic")
+        let topic = try fixture.objectID("topic")
         let hook = fixture.url.appendingPathComponent(".git/hooks/post-checkout")
         try "#!/bin/sh\n[ \"$3\" = 1 ] && touch .git/switched\nexit 0\n".write(to: hook, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hook.path)
         try fixture.write("shared.txt", "edited\n")
 
         do {
-            try await fixture.repository.checkout(.fastForward(branch: "topic", to: target), stashMessage: "carried by the test")
+            try await fixture.repository.checkout(.fastForward(branch: "topic", to: target.rawValue), stashMessage: "carried by the test")
             XCTFail("a fast-forward of diverged branches succeeded")
         } catch is GitError {}
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.url.appendingPathComponent(".git/switched").path), "no branch switch ran")
-        XCTAssertEqual(try fixture.git("rev-parse", "topic"), topic)
+        XCTAssertEqual(try fixture.objectID("topic"), topic)
         XCTAssertEqual(try currentBranch(fixture), "main")
         XCTAssertEqual(try contents(fixture, "shared.txt"), "edited\n")
         XCTAssertEqual(try fixture.git("stash", "list"), "")
@@ -205,10 +205,10 @@ final class CheckoutTests: XCTestCase {
         try fixture.git("switch", "-q", "-c", "work")
         try fixture.write("untracked.txt", "new\n")
 
-        try await fixture.repository.checkout(.fastForward(branch: "topic", to: ahead), stashMessage: "carried by the test")
+        try await fixture.repository.checkout(.fastForward(branch: "topic", to: ahead.rawValue), stashMessage: "carried by the test")
 
         XCTAssertEqual(try currentBranch(fixture), "topic")
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD"), ahead)
+        XCTAssertEqual(try fixture.objectID("HEAD"), ahead)
         XCTAssertEqual(try contents(fixture, "untracked.txt"), "new\n")
         XCTAssertEqual(try fixture.git("stash", "list"), "")
     }
@@ -221,9 +221,9 @@ final class CheckoutTests: XCTestCase {
         let ahead = try fixture.commit("ahead", file: "ahead.txt")
         try fixture.git("switch", "-q", "main")
 
-        try await fixture.repository.checkout(.fastForward(branch: "main", to: ahead), stashMessage: "carried by the test")
+        try await fixture.repository.checkout(.fastForward(branch: "main", to: ahead.rawValue), stashMessage: "carried by the test")
 
         XCTAssertEqual(try currentBranch(fixture), "main")
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD"), ahead)
+        XCTAssertEqual(try fixture.objectID("HEAD"), ahead)
     }
 }

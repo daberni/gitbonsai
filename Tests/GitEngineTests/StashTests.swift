@@ -190,12 +190,12 @@ final class StashTests: XCTestCase {
         let repo = fixture.repository
 
         do {
-            _ = try await repo.runner.runWrite(["cherry-pick", pick])
+            _ = try await repo.runner.runWrite(["cherry-pick", pick.rawValue])
             XCTFail("git refuses to cherry-pick over the dirty file")
         } catch let error as GitError {
             XCTAssertEqual(error.kind, .localChangesInTheWay(["file.txt"]))
         }
-        let conflicted = try await repo.withLocalChangesStashed(message: "vor Cherry-pick") { _ = try await repo.runner.runWrite(["cherry-pick", pick]) }
+        let conflicted = try await repo.withLocalChangesStashed(message: "vor Cherry-pick") { _ = try await repo.runner.runWrite(["cherry-pick", pick.rawValue]) }
 
         XCTAssertFalse(conflicted)
         XCTAssertEqual(try read(fixture, "file.txt"), "A\nb\nC\n")
@@ -214,7 +214,7 @@ final class StashTests: XCTestCase {
         try fixture.write("file.txt", "mine\n")
         let repo = fixture.repository
 
-        let conflicted = try await repo.withLocalChangesStashed(message: "vor Cherry-pick") { _ = try await repo.runner.runWrite(["cherry-pick", pick]) }
+        let conflicted = try await repo.withLocalChangesStashed(message: "vor Cherry-pick") { _ = try await repo.runner.runWrite(["cherry-pick", pick.rawValue]) }
 
         XCTAssertTrue(conflicted)
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "UU file.txt")
@@ -341,7 +341,7 @@ final class StashTests: XCTestCase {
 
         try await repo.createBranch("idea", from: stash)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "idea")
-        XCTAssertEqual(try fixture.git("rev-parse", "HEAD"), base)
+        XCTAssertEqual(try fixture.objectID("HEAD"), base)
         XCTAssertEqual(try read(fixture, "file.txt"), "stashed\n")
         XCTAssertTrue(exists(fixture, "new.txt"))
         let remaining = try await repo.stashes()
@@ -350,7 +350,7 @@ final class StashTests: XCTestCase {
 
     /// Another worktree or session may push a stash right after ours: the new entry with our message is ours, whichever is newest.
     func testTheNewStashIsTheOneWithOurMessage() {
-        func entry(_ id: String, _ message: String) -> Stash { Stash(selector: "stash@{0}", commitID: id, message: message, date: Date()) }
+        func entry(_ id: String, _ message: String) -> Stash { Stash(selector: "stash@{0}", commitID: ObjectID(id), message: message, date: Date()) }
         let before = [entry("old", "On main: mine")]
         let after = [entry("theirs", "On work: other"), entry("ours", "On main: mine"), entry("old", "On main: mine")]
         XCTAssertEqual(Repository.newStash(in: after, before: before, message: "mine")?.commitID, "ours")

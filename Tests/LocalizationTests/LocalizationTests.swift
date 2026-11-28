@@ -116,7 +116,7 @@ final class LocalizationTests: XCTestCase {
             #"let text = "\(count) Dateien geändert""#,
             #"let title = String(localized: "toolbar.fetch.title", defaultValue: "Fetch")"#,
             #"let title = String(localized: "toolbar.fetch.title", bundle: .module)"#,
-            #"let title = String(localized: "branch.menu.checkout", defaultValue: "Check out \(RefName.branch(name))", bundle: .module)"#,
+            #"let title = String(localized: "branch.menu.checkout", defaultValue: "Check out \(RefLabel.branch(name))", bundle: .module)"#,
             #"ActionMenuItem(LocalizedStringResource("branch.menu.rename", defaultValue: "Rename…"))"#,
             #"keywords: ["checkout", "auschecken"],"#,
         ]
@@ -242,7 +242,7 @@ enum ExtractedKeys {
 /// A pragmatic scan of the app's string literals for text that bypasses the catalog. It flags
 /// - any literal that looks German (umlauts, ß or common German words), wherever it is, since the code is written in English;
 /// - an English-looking literal (a capital letter, then letters) handed straight to an AppKit text sink such as `title =`, `stringValue =`, `toolTip =`, `labelWithString:` or `withTitle:`;
-/// - `String(localized:)` without `defaultValue:` or `bundle:` (it would look in the empty main bundle), or with `RefName` marks (they need `RefString`); `LocalizedStringResource(` without `bundle:`.
+/// - `String(localized:)` without `defaultValue:` or `bundle:` (it would look in the empty main bundle), or with `RefLabel` marks (they need `RefString`); `LocalizedStringResource(` without `bundle:`.
 /// It cannot see: English text passed to a `String` parameter of the app's own types, text built in variables before it reaches a sink, literals split over lines, or German without the listed signals.
 /// Lines of `print` and `FileHandle.standardError` and everything after `//` are skipped; harness files may report in any language, but their comparisons with titles still face the sink rule.
 enum LiteralScanner {
@@ -282,7 +282,7 @@ enum LiteralScanner {
         if line.contains("String(localized: \""), !line.contains("bundle:") { result.append("String(localized:) without bundle: .module") }
         if line.contains("String(localized: \""), !line.contains("defaultValue:") { result.append("String(localized:) without defaultValue:") }
         if line.contains("LocalizedStringResource(\""), !line.contains("bundle:") { result.append("LocalizedStringResource without bundle: .module") }
-        if line.contains("String(localized:") && line.contains("RefName.") { result.append("RefName marks inside String(localized:); use RefString") }
+        if line.contains("String(localized:") && line.contains("RefLabel.") { result.append("RefLabel marks inside String(localized:); use RefString") }
         for (literal, prefix) in literals(in: line) {
             if allowed.contains(literal) { continue }
             let localized = prefix.contains("String(localized:") || prefix.contains("LocalizedStringResource(")

@@ -16,12 +16,12 @@ extension CheckoutUseCase: CommandProvider {
             case .localBranch:
                 let worktree = elsewhere[ref.fullName]
                 let context = worktree.map { String(localized: "checkout.command.inWorktree", defaultValue: "in worktree \(($0.path as NSString).lastPathComponent)", bundle: .module, comment: "Where a branch in the checkout list is checked out.") }
-                commands.append(Command(id: ref.fullName, title: .verbatim(ref.name), glyph: .glyph(ref.isHead ? .check : .laptop), context: context, disabledReason: ref.isHead ? LocalizedStringResource("checkout.command.checkedOut", defaultValue: "Checked out", bundle: .module) : nil) { [weak self] in
+                commands.append(Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(ref.isHead ? .check : .laptop), context: context, disabledReason: ref.isHead ? LocalizedStringResource("checkout.command.checkedOut", defaultValue: "Checked out", bundle: .module) : nil) { [weak self] in
                     self?.perform(.localBranch(ref.name), worktreePath: worktree?.path)
                 })
             case .remoteBranch(let remote) where !ref.name.hasSuffix("/HEAD"):
                 let branch = String(ref.name.dropFirst(remote.count + 1))
-                commands.append(Command(id: ref.fullName, title: .verbatim(ref.name), glyph: .glyph(.cloud), context: remote) { [weak self] in
+                commands.append(Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(.cloud), context: remote) { [weak self] in
                     self?.perform(.remoteBranch(remote: remote, branch: branch), worktreePath: nil)
                 })
             default:

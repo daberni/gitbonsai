@@ -3,9 +3,9 @@ import GitEngine
 @testable import GraphLayout
 
 final class GraphLayoutTests: XCTestCase {
-    private func commit(_ id: String, parents: [String] = []) -> Commit {
+    private func commit(_ id: ObjectID, parents: [ObjectID] = []) -> Commit {
         let date = Date(timeIntervalSince1970: 0)
-        return Commit(id: id, parents: parents, authorName: "a", authorEmail: "a@x", authorDate: date, committerName: "c", committerEmail: "c@x", committerDate: date, subject: id, body: "")
+        return Commit(id: id, parents: parents, authorName: "a", authorEmail: "a@x", authorDate: date, committerName: "c", committerEmail: "c@x", committerDate: date, subject: id.rawValue, body: "")
     }
 
     private func layout(_ commits: [Commit]) -> GraphLayout {
@@ -176,7 +176,7 @@ final class GraphLayoutTests: XCTestCase {
         commits.reserveCapacity(count)
         func add(_ branch: String, _ parents: [String], _ index: Int) {
             let id = "c\(index)"
-            commits.append(commit(id, parents: parents))
+            commits.append(commit(ObjectID(id), parents: parents.map { ObjectID($0) }))
             heads[branch] = id
         }
         add("main", [], 0)

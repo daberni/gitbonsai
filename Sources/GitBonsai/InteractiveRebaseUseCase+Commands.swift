@@ -19,12 +19,12 @@ extension InteractiveRebaseUseCase: CommandProvider {
             default: return nil
             }
             guard let row = viewModel.rowIndex(of: ref.target) else {
-                return Command(id: ref.fullName, title: .verbatim(ref.name), glyph: .glyph(glyph), disabledReason: LocalizedStringResource("rebase.command.notLoaded", defaultValue: "Not in the loaded history", bundle: .module)) {}
+                return Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(glyph), disabledReason: LocalizedStringResource("rebase.command.notLoaded", defaultValue: "Not in the loaded history", bundle: .module)) {}
             }
             let commit = viewModel.commits[row]
             let inPlace = viewModel.isReachableFromHead(commit.id)
             let reason = inPlace ? inPlaceReason(for: commit) : nil
-            return Command(id: ref.fullName, title: .verbatim(ref.name), glyph: .glyph(glyph), context: String(commit.id.prefix(RefString.shortSHA)), disabledReason: reason.map { .verbatim($0) }) { [weak self] in
+            return Command(id: ref.fullName.rawValue, title: .verbatim(ref.name), glyph: .glyph(glyph), context: commit.id.short, disabledReason: reason.map { .verbatim($0) }) { [weak self] in
                 self?.openSheet(branch: branch, onto: commit, ref: ref, inPlace: inPlace)
             }
         }
@@ -32,9 +32,9 @@ extension InteractiveRebaseUseCase: CommandProvider {
 
     private func openSheet(branch: String, onto commit: Commit, ref: Ref, inPlace: Bool) {
         let name = switch ref.kind {
-        case .localBranch: RefName.branch(ref.name)
-        case .tag: RefName.tag(ref.name)
-        default: RefName.remoteBranch(ref.name)
+        case .localBranch: RefLabel.branch(ref.name)
+        case .tag: RefLabel.tag(ref.name)
+        default: RefLabel.remoteBranch(ref.name)
         }
         let place = RefString(marked: name)
         guard !inPlace else { return openSheet(branch: branch, onto: commit, targetName: place, detection: .plain(moving: 0)) }

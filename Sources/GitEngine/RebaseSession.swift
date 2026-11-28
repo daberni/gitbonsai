@@ -117,11 +117,11 @@ struct RebaseSession {
 /// Where a finished interactive rebase started, so that it can be undone: the branch and the stacked branches it moved, each with its place before and after.
 public struct RebaseUndo: Sendable, Equatable, Codable {
     public struct Move: Sendable, Equatable, Codable {
-        public let ref: String
-        public let before: String
-        public var after: String?
+        public let ref: RefName
+        public let before: ObjectID
+        public var after: ObjectID?
 
-        public init(ref: String, before: String, after: String?) {
+        public init(ref: RefName, before: ObjectID, after: ObjectID?) {
             self.ref = ref
             self.before = before
             self.after = after
@@ -129,19 +129,19 @@ public struct RebaseUndo: Sendable, Equatable, Codable {
     }
 
     /// The current branch as a full ref name, or nil for a detached HEAD.
-    public let branch: String?
-    public let before: String
+    public let branch: RefName?
+    public let before: ObjectID
     /// HEAD once the rebase has finished; nil while it still runs.
-    public var after: String?
+    public var after: ObjectID?
     /// Other branches `--update-refs` was asked to move.
     public var stacked: [Move]
 
-    public init(branch: String?, before: String, after: String?, stacked: [Move]) {
+    public init(branch: RefName?, before: ObjectID, after: ObjectID?, stacked: [Move]) {
         self.branch = branch
         self.before = before
         self.after = after
         self.stacked = stacked
     }
 
-    public var shortBranch: String? { branch.map { $0.hasPrefix("refs/heads/") ? String($0.dropFirst("refs/heads/".count)) : $0 } }
+    public var shortBranch: String? { branch?.shortName }
 }

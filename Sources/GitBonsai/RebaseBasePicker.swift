@@ -10,10 +10,10 @@ final class RebaseBasePicker {
     let view: NSStackView
     let picker: RefPicker
     private let status = NSTextField(labelWithString: "")
-    private var current: String
+    private var current: Revision
     private var check = 0
     /// Loads the range from the base `revision` names; returns why it cannot, or nil when the sheet now shows it.
-    var changeBase: ((String) async -> String?)?
+    var changeBase: ((Revision) async -> String?)?
 
     /// `base` is chosen first; `catalog` lists it with the other candidates under its current section.
     init(base: RefCatalog.Item, target: RefString, catalog: RefCatalog, repository: Repository, note: String?) {
@@ -59,7 +59,7 @@ final class RebaseBasePicker {
         status.textColor = isProblem ? Theme.persimmon : Theme.inkMuted
     }
 
-    private func baseChosen(_ revision: String) async {
+    private func baseChosen(_ revision: Revision) async {
         check += 1
         let edit = check
         guard revision != current else { return }

@@ -72,7 +72,7 @@ struct TagRows {
     private static func row(_ tag: Tag, states: [(remote: String, state: TagSyncState)], labelled: Bool) -> PanelRow {
         let notes = (tag.isAnnotated ? [String(localized: "tag.row.annotated", defaultValue: "Annotated tag", bundle: .module)] : []) + states.map { describe($0.state, of: tag.name, on: $0.remote) }
         let differs = states.contains { if case .differs = $0.state { true } else { false } }
-        var row = PanelRow(id: tag.name, glyph: .tag, title: tag.name, marker: tag.isAnnotated ? "◆" : nil, tooltip: notes.isEmpty ? nil : notes.joined(separator: "\n"), detail: tag.subject, date: tag.date, sha: String(tag.commitID.prefix(RefString.shortSHA)), searchText: tag.subject)
+        var row = PanelRow(id: tag.name, glyph: .tag, title: tag.name, marker: tag.isAnnotated ? "◆" : nil, tooltip: notes.isEmpty ? nil : notes.joined(separator: "\n"), detail: tag.subject, date: tag.date, sha: tag.commitID.short, searchText: tag.subject)
         row.badges = states.map { badge(for: $0.state, remote: $0.remote, labelled: labelled) }
         row.isHighlighted = differs
         return row
@@ -84,7 +84,7 @@ struct TagRows {
         let isAnnotated = target.map { $0.objectID != $0.commitID } ?? false
         let remotes = having.map(\.remote).joined(separator: ", ")
         let detail = String(localized: "tag.status.onlyRemote", defaultValue: "Only on \(remotes), not fetched yet", bundle: .module, comment: "A tag only on the listed remotes.")
-        var row = PanelRow(id: name, glyph: .tag, title: name, marker: isAnnotated ? "◆" : nil, tooltip: states.map { describe($0.state, of: name, on: $0.remote) }.joined(separator: "\n"), detail: detail, date: nil, sha: String((target?.commitID ?? "").prefix(RefString.shortSHA)), searchText: detail)
+        var row = PanelRow(id: name, glyph: .tag, title: name, marker: isAnnotated ? "◆" : nil, tooltip: states.map { describe($0.state, of: name, on: $0.remote) }.joined(separator: "\n"), detail: detail, date: nil, sha: target?.commitID.short ?? "", searchText: detail)
         row.badges = states.map { badge(for: $0.state, remote: $0.remote, labelled: labelled) }
         row.isDimmed = true
         return row
@@ -106,12 +106,12 @@ struct TagRows {
         case .localOnly:
             return String(localized: "tag.status.onlyLocal", defaultValue: "Only local, not on \(remote)", bundle: .module)
         case .remoteOnly(let target):
-            let commit = String(target.commitID.prefix(RefString.shortSHA))
+            let commit = target.commitID.short
             return String(localized: "tag.status.onlyRemoteCommit", defaultValue: "Only on \(remote) (\(commit)), not fetched yet", bundle: .module)
         case .differs(let local, let other):
-            let here = String(local.commitID.prefix(RefString.shortSHA))
+            let here = local.commitID.short
             guard local.commitID == other.commitID else {
-                let there = String(other.commitID.prefix(RefString.shortSHA))
+                let there = other.commitID.short
                 return String(localized: "tag.status.differentCommits", defaultValue: "Differs from \(remote): \(here) here, \(there) there", bundle: .module)
             }
             // Same commit, so the tags differ in kind, or both are annotated with different tag objects.

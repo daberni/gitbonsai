@@ -49,7 +49,7 @@ enum Fixtures {
 
     private static func commit(_ id: String, parents: [String] = [], subject: String, body: String = "", author: String = "a", email: String = "a@x") -> Commit {
         let date = Date(timeIntervalSince1970: 0)
-        return Commit(id: id, parents: parents, authorName: author, authorEmail: email, authorDate: date, committerName: author, committerEmail: email, committerDate: date, subject: subject, body: body)
+        return Commit(id: ObjectID(id), parents: parents.map { ObjectID($0) }, authorName: author, authorEmail: email, authorDate: date, committerName: author, committerEmail: email, committerDate: date, subject: subject, body: body)
     }
 
     /// Commits with subjects, bodies and authors like a real history, for the search.

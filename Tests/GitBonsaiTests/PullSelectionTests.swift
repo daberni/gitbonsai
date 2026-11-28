@@ -43,7 +43,7 @@ final class PullSelectionTests: XCTestCase {
         await fixture.model.refresh(note: nil)
         XCTAssertEqual(controller.history.selectedID, before, "a refresh of its own keeps the selection")
         await fixture.model.refresh(note: nil, focus: .followSelectedHead(from: before))
-        XCTAssertEqual(controller.history.selectedID, try clone.git(["rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines))
+        XCTAssertEqual(controller.history.selectedID, try clone.objectID("HEAD"))
     }
 
     private func makeClone(name: String) throws -> (FixtureRepo, FixtureRepo) {
@@ -64,13 +64,13 @@ final class PullSelectionTests: XCTestCase {
         defer { window.close() }
         fixture.model.load()
         try await waitUntil { !fixture.model.isLoading && fixture.model.history.commitCount > 0 }
-        let selected = try repo.git(["rev-parse", selectingHead ? "HEAD" : "HEAD~1"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let selected = try repo.objectID(selectingHead ? "HEAD" : "HEAD~1")
         controller.history.navigate(to: selected)
         try await waitUntil { controller.history.selectedID == selected }
 
         let pulled = await controller.pullUseCase.performPull(PullVariant(mode: mode))
         XCTAssertTrue(pulled, "\(mode)", file: file, line: line)
-        let head = try repo.git(["rev-parse", "HEAD"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        let head = try repo.objectID("HEAD")
         XCTAssertNotEqual(head, selected, "\(mode)", file: file, line: line)
         XCTAssertEqual(controller.history.selectedID, selectingHead ? head : selected, "\(mode)", file: file, line: line)
     }

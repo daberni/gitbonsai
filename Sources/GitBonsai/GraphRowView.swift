@@ -306,7 +306,7 @@ final class GraphRowView: NSView {
         }
         cell(model.commit.authorName, in: layout.author, attributes: muted, highlights: model.highlights.author)
         let shaHighlight = model.highlights.shaPrefix > 0 ? [NSRange(location: 0, length: model.highlights.shaPrefix)] : []
-        cell(String(model.commit.id.prefix(RefString.shortSHA)), in: layout.sha, attributes: [.font: Theme.monoSmall, .foregroundColor: Theme.inkMuted], highlights: shaHighlight)
+        cell(model.commit.id.short, in: layout.sha, attributes: [.font: Theme.monoSmall, .foregroundColor: Theme.inkMuted], highlights: shaHighlight)
         cell(DateText.relative(model.commit.authorDate), in: layout.date, attributes: muted, rightAligned: true)
     }
 }
