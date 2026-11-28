@@ -221,7 +221,7 @@ final class PullUseCase {
     /// Runs without asking again: the status line offers Undo, which brings the local commits back. The reset refuses if the branch moved meanwhile.
     private func reset(_ branch: Ref, to upstream: Ref) async {
         let repository = viewModel.repository
-        guard let head = try? await repository.branchHead(branch) else { return }
+        guard let head = try? await repository.commit(of: branch.revision) else { return }
         do {
             try await viewModel.withUndoPoint(scope: .branch(branch), operation: "git update-ref \(branch)") { try await repository.updateBranch(branch, to: Revision("\(branch.shortName)@{upstream}"), expecting: head) }
             let done = String(localized: "branch.reset.done", defaultValue: "\(branch.shortName) reset to \(upstream.shortName)", bundle: .module)

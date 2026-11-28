@@ -31,7 +31,7 @@ public enum RebaseBaseDetection: Sendable, Equatable {
     case plain(moving: Int)
 }
 
-extension Worktree {
+extension Repository {
     /// Own commits beyond this many are not searched for a squash merge; each one costs a `git diff`.
     static let squashSearchLimit = 50
     /// Target commits beyond this many are not searched for a squash merge.
@@ -51,23 +51,9 @@ extension Worktree {
         return plain
     }
 
-    /// What a rebase of the current branch onto `target` replays. A target in HEAD's history is the in-place rebase from there; otherwise the range starts at the detected base,
-    /// the first of tied candidates, or the merge base when nothing better was found.
-    public func rebaseRange(onto target: ObjectName, detection: RebaseBaseDetection) async throws -> RebaseRange {
-        if await isAncestorOfHead(target) { return try await rebaseRange(from: target, onto: target) }
-        let detected: ObjectName? = switch detection {
-        case .detected(let base): base.commit
-        case .tie(let bases): bases.first?.commit
-        case .plain: nil
-        }
-        let mergeBase = await mergeBase(target.revision, .head)
-        guard let base = detected ?? mergeBase else { throw RebasePlanError.baseNotInHistory }
-        return try await rebaseRange(from: base, onto: target)
-    }
-
     /// Rule 1. Candidates are own commits below the tip that some other local branch points at or pointed at; the one leaving the fewest commits to move wins.
     private func stackedBases(of branch: String, ownCommits: Set<String>) async -> RebaseBaseDetection? {
-        guard let tip = await resolveCommit(Revision(branch))?.rawValue else { return nil }
+        guard let tip = (try? await commit(of: Revision(branch)))?.rawValue else { return nil }
         var names: [String: [String]] = [:]
         for (commit, name) in await branchTips() where name != branch && commit != tip && ownCommits.contains(commit) {
             if !(names[commit]?.contains(name) ?? false) { names[commit, default: []].append(name) }
@@ -145,5 +131,19 @@ extension Worktree {
 
     private func revList(_ arguments: [String]) async throws -> [String] {
         try await runner.run(["rev-list"] + arguments).stdoutString.split(separator: "\n").map(String.init)
+    }
+
+    /// Local branches that point at one of `commits`, by commit. Branches checked out in a worktree are left out: git refuses to move them.
+    public func stackedBranches(in commits: [RebaseCommit]) async -> [ObjectName: [Ref]] {
+        let ids = Set(commits.map(\.id))
+        guard let result = try? await runner.run(["for-each-ref", "--format=%(objectname)%00%(refname)%00%(worktreepath)", "refs/heads"]) else { return [:] }
+        var branches: [ObjectName: [Ref]] = [:]
+        for line in result.stdoutString.split(separator: "\n") {
+            let fields = line.split(separator: "\0", omittingEmptySubsequences: false)
+            let commit = ObjectName(String(fields[0]))
+            guard fields.count == 3, ids.contains(commit), fields[2].isEmpty else { continue }
+            branches[commit, default: []].append(Ref(parsed: String(fields[1])))
+        }
+        return branches
     }
 }

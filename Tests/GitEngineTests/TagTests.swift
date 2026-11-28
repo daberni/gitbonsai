@@ -65,7 +65,7 @@ final class TagTests: XCTestCase {
         try fixture.git("tag", "-a", "v1", "-m", "one", commit)
         try fixture.git("remote", "add", "origin", remote.path)
         let repo = fixture.worktree
-        let remotes = try await repo.repository.remotes()
+        let remotes = try await repo.repository.remotes().map(\.name)
         XCTAssertEqual(remotes, ["origin"])
 
         try await repo.repository.push(.tag(.tag("v1"), remote: "origin", force: false))

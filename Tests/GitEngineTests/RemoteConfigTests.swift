@@ -22,24 +22,24 @@ final class RemoteConfigTests: XCTestCase {
         let repo = local.worktree
 
         try await repo.repository.addRemote("upstream", url: bare)
-        let added = try await repo.repository.remotes()
+        let added = try await repo.repository.remotes().map(\.name)
         XCTAssertEqual(added, ["upstream"])
         XCTAssertEqual(try remoteRefs(local), [], "adding fetches nothing")
         try await repo.repository.fetch(.remote("upstream", prune: false))
         try local.git("branch", "--set-upstream-to=upstream/main", "main")
 
         try await repo.repository.renameRemote("upstream", to: "team/ü")
-        let renamed = try await repo.repository.remotes()
+        let renamed = try await repo.repository.remotes().map(\.name)
         XCTAssertEqual(renamed, ["team/ü"])
         XCTAssertEqual(try remoteRefs(local), ["team/ü/HEAD", "team/ü/main"])
         XCTAssertEqual(try local.git("config", "branch.main.remote"), "team/ü", "the upstream follows the rename")
 
         try await repo.repository.setRemoteURL("team/ü", url: "https://example.invalid/other.git")
-        let urls = try await repo.repository.remoteURLs()
-        XCTAssertEqual(urls.remotes, [RemoteURLs.Remote(name: "team/ü", url: "https://example.invalid/other.git")])
+        let remotes = try await repo.repository.remotes()
+        XCTAssertEqual(remotes, [Remote(name: "team/ü", url: "https://example.invalid/other.git")])
 
         try await repo.repository.removeRemote("team/ü")
-        let removed = try await repo.repository.remotes()
+        let removed = try await repo.repository.remotes().map(\.name)
         XCTAssertEqual(removed, [])
         XCTAssertEqual(try remoteRefs(local), [], "its remote-tracking branches go with it")
     }

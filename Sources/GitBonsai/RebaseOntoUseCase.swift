@@ -38,7 +38,7 @@ final class RebaseOntoUseCase {
         }
         let worktree = viewModel.worktree
         let targetRef = branchRef(at: commit)
-        let detection = Task.detached { await worktree.detectRebaseBase(of: branch, onto: commit.id, targetRef: targetRef) }
+        let detection = Task.detached { await worktree.repository.detectRebaseBase(of: branch, onto: commit.id, targetRef: targetRef) }
         let title: LocalizedStringResource = if let place { LocalizedStringResource("rebase.onto.title", defaultValue: "Rebase \(name) onto \(place.marked)", bundle: .module) } else { LocalizedStringResource("rebase.onto.titleHere", defaultValue: "Rebase \(name) onto this Commit", bundle: .module) }
         let oneClick = MenuEntry(title) { [weak self] in
             Task { await self?.rebase(branch, onto: commit.id, targetRef: targetRef, detection: detection.value) }
@@ -109,7 +109,7 @@ final class RebaseOntoUseCase {
         guard let target = viewModel.commit(of: ref) else { return }
         let targetRef = ref
         Task {
-            let detection = await worktree.detectRebaseBase(of: branch, onto: target, targetRef: targetRef)
+            let detection = await worktree.repository.detectRebaseBase(of: branch, onto: target, targetRef: targetRef)
             await rebase(branch, onto: target, targetRef: targetRef, detection: detection)
         }
     }
@@ -126,7 +126,7 @@ final class RebaseOntoUseCase {
         let toast = Self.leftOutToast(branch: branch, base: base, target: targetRef)
         do {
             let range = try await worktree.rebaseRange(onto: target, detection: detection)
-            var plan = RebasePlan(range: range, branches: await worktree.stackedBranches(in: range.commits))
+            var plan = RebasePlan(range: range, branches: await worktree.repository.stackedBranches(in: range.commits))
             plan.autostash = true
             let hint = CommitActions.publishedHint(await worktree.publishedCommitCount(rewrittenBy: range.base), upstream: upstream)
             interactive.start(plan, note: CommitActions.note(InteractiveRebaseUseCase.command(plan), hint), finished: toast)

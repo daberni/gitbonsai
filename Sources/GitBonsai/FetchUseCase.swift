@@ -20,7 +20,7 @@ final class FetchUseCase {
     func refreshRemotes() {
         let repository = viewModel.repository
         Task {
-            guard let list = try? await repository.remotes(), list != remotes else { return }
+            guard let list = try? await repository.remotes().map(\.name), list != remotes else { return }
             remotes = list
             onRemotesChanged?()
         }

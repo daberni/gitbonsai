@@ -241,7 +241,7 @@ final class InteractiveRebaseTests: XCTestCase {
         try fixture.git("worktree", "add", "-q", linked, "elsewhere")
         let repo = fixture.worktree
         let commits = try await repo.rebaseCommits(after: base)
-        let branches = await repo.stackedBranches(in: commits)
+        let branches = await repo.repository.stackedBranches(in: commits)
         XCTAssertEqual(branches, [commits[1].id: ["refs/heads/stacked"]], "main is current and elsewhere is checked out in a worktree")
         var plan = RebasePlan(base: base, commits: commits, branches: branches)
         XCTAssertTrue(plan.updateRefs)
@@ -272,7 +272,7 @@ final class InteractiveRebaseTests: XCTestCase {
         try fixture.git("branch", "stacked", "HEAD~2")
         let repo = fixture.worktree
         let commits = try await repo.rebaseCommits(after: base)
-        var plan = RebasePlan(base: base, commits: commits, branches: await repo.stackedBranches(in: commits))
+        var plan = RebasePlan(base: base, commits: commits, branches: await repo.repository.stackedBranches(in: commits))
         plan.steps[0].action = .reword
         plan.messages[commits[0].id] = "a2"
         _ = try await repo.startInteractiveRebase(plan)

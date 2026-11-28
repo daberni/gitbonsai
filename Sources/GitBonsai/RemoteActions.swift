@@ -30,7 +30,7 @@ final class RemoteActions {
     func showAdd() {
         guard sheet == nil, let parent = prompter.window else { return }
         Task {
-            let existing = Set((try? await repository.remotes()) ?? [])
+            let existing = Set((try? await repository.remotes().map(\.name)) ?? [])
             let sheet = RemoteSheet(mode: .add, repository: repository, existing: existing)
             self.sheet = sheet
             let request = await sheet.run(on: parent)
@@ -46,9 +46,9 @@ final class RemoteActions {
     func showEdit(_ remote: RemoteName) {
         guard sheet == nil, let parent = prompter.window else { return }
         Task {
-            let urls = try? await repository.remoteURLs()
-            let url = urls?.remotes.first { $0.name == remote }?.url ?? ""
-            let existing = Set((try? await repository.remotes()) ?? [])
+            let remotes = (try? await repository.remotes()) ?? []
+            let url = remotes.first { $0.name == remote }?.url ?? ""
+            let existing = Set(remotes.map(\.name))
             let sheet = RemoteSheet(mode: .edit(name: remote, url: url), repository: repository, existing: existing)
             self.sheet = sheet
             let request = await sheet.run(on: parent)

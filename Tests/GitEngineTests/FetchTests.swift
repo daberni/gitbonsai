@@ -39,7 +39,7 @@ final class FetchTests: XCTestCase {
         try remote.git("--git-dir", remote.path + "/bare.git", "tag", "v1", "main")
         let repo = clone.worktree
 
-        let remotes = try await repo.repository.remotes()
+        let remotes = try await repo.repository.remotes().map(\.name)
         XCTAssertEqual(remotes, ["origin", "second"])
         try await repo.repository.fetch(.remote("origin", prune: false))
         XCTAssertFalse(try remoteBranches(clone).contains { $0.hasPrefix("second/") })

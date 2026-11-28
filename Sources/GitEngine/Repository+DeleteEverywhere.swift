@@ -42,7 +42,7 @@ extension Repository {
     public func branchDeletion(of branch: Ref) async throws -> BranchDeletion {
         let name = branch.shortName
         let local = try await runner.run(["for-each-ref", "--format=%(objectname)%00%(upstream:remotename)%00%(upstream:remoteref)", branch.rawValue]).stdoutString.trimmingCharacters(in: .newlines)
-        let remoteNames = try await remotes()
+        let remoteNames = try await remotes().map(\.name)
         var places: [(BranchDeletion.Place, ObjectName)] = []
         if !local.isEmpty {
             let fields = local.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
@@ -50,11 +50,11 @@ extension Repository {
             if fields.count == 3, !fields[1].isEmpty, fields[2].hasPrefix("refs/heads/") {
                 let remote = RemoteName(fields[1])
                 let upstream = Ref(parsed: fields[2])
-                if let sha = await resolveCommit(Ref.remoteBranch(upstream.shortName, on: remote).revision) { places.append((.remote(remote, branch: upstream), sha)) }
+                if let sha = try? await commit(of: Ref.remoteBranch(upstream.shortName, on: remote).revision) { places.append((.remote(remote, branch: upstream), sha)) }
             }
         }
         for remote in remoteNames where !places.contains(where: { $0.0 == .remote(remote, branch: branch) }) {
-            if let sha = await resolveCommit(Ref.remoteBranch(name, on: remote).revision) { places.append((.remote(remote, branch: branch), sha)) }
+            if let sha = try? await commit(of: Ref.remoteBranch(name, on: remote).revision) { places.append((.remote(remote, branch: branch), sha)) }
         }
         // Commits count as merged when another head reaches them.
         var exclusion: [String] = []

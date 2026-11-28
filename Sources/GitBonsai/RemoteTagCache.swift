@@ -27,7 +27,7 @@ final class RemoteTagCache {
     /// Asks every remote whose answer is missing or stale. Returns at once; answers arrive through `onChange`.
     func refresh(repository: Repository, remotes: [RemoteName]) async {
         let stale = await isStale(repository: repository, remotes: remotes)
-        let current = Dictionary(((try? await repository.remoteURLs())?.remotes ?? []).map { ($0.name, $0.url) }) { first, _ in first }
+        let current = Dictionary(((try? await repository.remotes()) ?? []).compactMap { remote in remote.url.map { (remote.name, $0) } }) { first, _ in first }
         let moved = urls.contains { name, url in current[name].map { $0 != url } ?? false }
         if self.repository !== repository || moved || !Set(lookups.keys).union(pending).isSubset(of: remotes) { reset() }
         self.repository = repository

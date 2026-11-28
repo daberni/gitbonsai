@@ -109,7 +109,7 @@ final class InteractiveRebaseUseCase {
             do {
                 let range = try await worktree.rebaseRange(onto: target.id, detection: detection)
                 guard let base = await worktree.rebaseCommit(range.base.revision), let targetCommit = await worktree.rebaseCommit(target.id.revision) else { throw RebasePlanError.baseNotInHistory }
-                let branches = await worktree.stackedBranches(in: range.commits)
+                let branches = await worktree.repository.stackedBranches(in: range.commits)
                 let published = await worktree.publishedCommitCount(rewrittenBy: range.base)
                 let model = InteractiveRebaseModel(branch: branch, range: range, base: base, target: targetCommit, targetName: targetName, branches: branches, published: published, hasLocalChanges: hasLocalChanges)
                 let suggestions = await Self.suggestions(of: detection, range: range, target: target.id, targetName: targetName, in: worktree)
@@ -146,7 +146,7 @@ final class InteractiveRebaseUseCase {
         guard let base = await worktree.rebaseCommit(revision) else { return String(localized: "rebase.base.notACommit", defaultValue: "“\(revision.rawValue)” is not a commit", bundle: .module) }
         do {
             let range = try await worktree.rebaseRange(from: base.id, onto: target)
-            let branches = await worktree.stackedBranches(in: range.commits)
+            let branches = await worktree.repository.stackedBranches(in: range.commits)
             let published = await worktree.publishedCommitCount(rewrittenBy: range.base)
             model.replace(range: range, base: base, branches: branches, published: published)
             return range.isInPlace ? Self.inPlaceNote : nil

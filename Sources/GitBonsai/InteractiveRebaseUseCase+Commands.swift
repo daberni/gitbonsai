@@ -34,7 +34,7 @@ extension InteractiveRebaseUseCase: CommandProvider {
         let worktree = viewModel.worktree
         let targetRef = ref.kind == .tag ? nil : ref
         Task {
-            let detection = await worktree.detectRebaseBase(of: branch, onto: commit.id, targetRef: targetRef)
+            let detection = await worktree.repository.detectRebaseBase(of: branch, onto: commit.id, targetRef: targetRef)
             openSheet(branch: branch, onto: commit, targetName: place, detection: detection)
         }
     }

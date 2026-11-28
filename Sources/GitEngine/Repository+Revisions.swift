@@ -8,8 +8,8 @@ protocol GitScope: Sendable {
 extension Repository: GitScope {}
 
 extension Repository {
-    /// The full SHA of the commit `revision` names, or nil when it names none. For revisions a user typed: one that starts with a dash is never read as an option.
-    public func resolveCommit(_ revision: Revision) async -> ObjectName? { await resolvedCommit(revision) }
+    /// The object name of the commit `revision` names, peeled through tags; throws git's error when it names none. A revision a user typed that starts with a dash is never read as an option.
+    public func commit(of revision: Revision) async throws -> ObjectName { try await peeledCommit(revision) }
     /// The best common ancestor of two commits, or nil when they share none.
     public func mergeBase(_ first: Revision, _ second: Revision) async -> ObjectName? { await mergeBaseOf(first, second) }
     /// The number of commits in `base..tip`, which a rebase from `base` moves.
@@ -18,15 +18,12 @@ extension Repository {
 
 /// Reading single values: the commit a revision names and a config value.
 extension GitScope {
-    /// The full SHA of the commit `revision` names; throws git's error when it names none.
-    func commitID(of revision: Revision) async throws -> ObjectName {
-        ObjectName(try await runner.run(["rev-parse", "--verify", "\(revision)^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-
-    func resolvedCommit(_ revision: Revision) async -> ObjectName? {
-        guard !revision.rawValue.isEmpty, !revision.rawValue.hasPrefix("-"), let result = try? await runner.run(["rev-parse", "--verify", "--quiet", "--end-of-options", "\(revision)^{commit}"]) else { return nil }
-        let sha = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return sha.isEmpty ? nil : ObjectName(sha)
+    /// The object name of the commit `revision` names, peeled through tags: `git rev-parse --verify <revision>^{commit}`. Throws git's error when it names none.
+    /// `--end-of-options` and the refusal of a leading dash keep a revision a user typed from being read as an option.
+    func peeledCommit(_ revision: Revision) async throws -> ObjectName {
+        let arguments = ["rev-parse", "--verify", "--end-of-options", "\(revision)^{commit}"]
+        guard !revision.rawValue.isEmpty, !revision.rawValue.hasPrefix("-") else { throw GitError(arguments: arguments, exitCode: 128, stderr: "fatal: not a revision: \(revision)") }
+        return ObjectName(try await runner.run(arguments).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     /// Whether `ancestor` is `descendant` or one of its ancestors.

@@ -13,7 +13,7 @@ extension Worktree {
             if distance > oldest?.distance ?? -1 { oldest = (id, distance) }
         }
         guard let oldest else { throw RebasePlanError.tooFewCommits }
-        guard let base = await resolveCommit("\(oldest.id)^") else { throw RebasePlanError.rootCommit }
+        guard let base = try? await commit(of: "\(oldest.id)^") else { throw RebasePlanError.rootCommit }
         let range: RebaseRange
         do {
             range = try await rebaseRange(from: base, onto: base)
@@ -26,7 +26,7 @@ extension Worktree {
         let positions = range.commits.indices.filter { selected.contains(range.commits[$0].id) }
         guard positions.count == selected.count else { throw RebasePlanError.notOnCurrentBranch }
         guard positions == Array(0..<selected.count) else { throw RebasePlanError.notConsecutive }
-        var plan = RebasePlan(base: base, commits: range.commits, branches: await stackedBranches(in: range.commits))
+        var plan = RebasePlan(base: base, commits: range.commits, branches: await repository.stackedBranches(in: range.commits))
         for index in positions.dropFirst() { plan.steps[index].action = .squash }
         plan.messages[range.commits[0].id] = Self.squashMessage(Array(range.commits.prefix(selected.count)))
         return plan

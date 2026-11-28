@@ -26,7 +26,7 @@ final class RebaseBaseTests: XCTestCase {
         let (fixture, main, parent) = try stackedFixture()
         defer { fixture.remove() }
 
-        let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("stacked"), onto: main, targetRef: .localBranch("main"))
+        let detection = await fixture.worktree.repository.detectRebaseBase(of: .localBranch("stacked"), onto: main, targetRef: .localBranch("main"))
 
         XCTAssertEqual(detection, .detected(RebaseBase(commit: parent, reason: .branch(.localBranch("parent")), moving: 2)))
     }
@@ -39,7 +39,7 @@ final class RebaseBaseTests: XCTestCase {
         let amended = try fixture.objectName("HEAD")
         try fixture.git("switch", "-q", "stacked")
 
-        let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("stacked"), onto: amended, targetRef: .localBranch("parent"))
+        let detection = await fixture.worktree.repository.detectRebaseBase(of: .localBranch("stacked"), onto: amended, targetRef: .localBranch("parent"))
 
         XCTAssertEqual(detection, .detected(RebaseBase(commit: parent, reason: .branch(.localBranch("parent")), moving: 2)))
         try await fixture.worktree.rebase(onto: amended, upstream: parent, branch: .localBranch("stacked"))
@@ -56,7 +56,7 @@ final class RebaseBaseTests: XCTestCase {
         try fixture.git("branch", "-q", "-D", "parent")
         try fixture.git("switch", "-q", "stacked")
 
-        let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("stacked"), onto: squash, targetRef: .localBranch("main"))
+        let detection = await fixture.worktree.repository.detectRebaseBase(of: .localBranch("stacked"), onto: squash, targetRef: .localBranch("main"))
 
         XCTAssertEqual(detection, .detected(RebaseBase(commit: parent, reason: .squashed(into: squash), moving: 2)))
         try await fixture.worktree.rebase(onto: squash, upstream: parent, branch: .localBranch("stacked"))
@@ -74,7 +74,7 @@ final class RebaseBaseTests: XCTestCase {
         try fixture.git("branch", "-q", "-D", "parent")
         try fixture.git("switch", "-q", "stacked")
 
-        let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("stacked"), onto: squash, targetRef: .localBranch("main"))
+        let detection = await fixture.worktree.repository.detectRebaseBase(of: .localBranch("stacked"), onto: squash, targetRef: .localBranch("main"))
 
         XCTAssertEqual(detection, .detected(RebaseBase(commit: parent, reason: .squashed(into: squash), moving: 2)))
     }
@@ -91,7 +91,7 @@ final class RebaseBaseTests: XCTestCase {
         try fixture.git("branch", "-q", "-D", "parent")
         try fixture.git("switch", "-q", "stacked")
 
-        let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("stacked"), onto: squash, targetRef: .localBranch("main"))
+        let detection = await fixture.worktree.repository.detectRebaseBase(of: .localBranch("stacked"), onto: squash, targetRef: .localBranch("main"))
 
         XCTAssertEqual(detection, .detected(RebaseBase(commit: parent, reason: .squashed(into: squash), moving: 2)))
     }
@@ -114,7 +114,7 @@ final class RebaseBaseTests: XCTestCase {
         try fixture.git("fetch", "-q", "origin")
         let rewritten = try fixture.objectName("origin/main")
 
-        let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("work"), onto: rewritten, targetRef: .remoteBranch("main", on: "origin"))
+        let detection = await fixture.worktree.repository.detectRebaseBase(of: .localBranch("work"), onto: rewritten, targetRef: .remoteBranch("main", on: "origin"))
 
         XCTAssertEqual(detection, .detected(RebaseBase(commit: old, reason: .forkPoint(.remoteBranch("main", on: "origin")), moving: 2)))
         try await fixture.worktree.rebase(onto: rewritten, upstream: old, branch: .localBranch("work"))
@@ -132,7 +132,7 @@ final class RebaseBaseTests: XCTestCase {
         let main = try fixture.commit("m1", file: "m1.txt")
         try fixture.git("switch", "-q", "work")
 
-        let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("work"), onto: main, targetRef: .localBranch("main"))
+        let detection = await fixture.worktree.repository.detectRebaseBase(of: .localBranch("work"), onto: main, targetRef: .localBranch("main"))
 
         XCTAssertEqual(detection, .plain(moving: 2))
     }
@@ -153,7 +153,7 @@ final class RebaseBaseTests: XCTestCase {
         let main = try fixture.commit("m1", file: "m1.txt")
         try fixture.git("switch", "-q", "work")
 
-        let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("work"), onto: main, targetRef: .localBranch("main"))
+        let detection = await fixture.worktree.repository.detectRebaseBase(of: .localBranch("work"), onto: main, targetRef: .localBranch("main"))
 
         let expected = [RebaseBase(commit: x, reason: .branch(.localBranch("x")), moving: 3), RebaseBase(commit: y, reason: .branch(.localBranch("y")), moving: 3)].sorted { $0.commit < $1.commit }
         XCTAssertEqual(detection, .tie(expected))

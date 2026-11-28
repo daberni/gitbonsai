@@ -47,7 +47,7 @@ final class UpstreamStatus {
         return Task {
             async let upstream: Upstream? = if let branch { await repository.upstream(of: branch) } else { nil }
             async let mode = repository.defaultPullMode()
-            async let remotes = (try? repository.remotes()) ?? []
+            async let remotes = (try? repository.remotes().map(\.name)) ?? []
             let state = await (upstream, mode, remotes)
             guard current == generation else { return }
             self.branch = branch

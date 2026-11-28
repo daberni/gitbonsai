@@ -135,10 +135,10 @@ final class RebaseTests: XCTestCase {
         try fixture.git("tag", "-a", "v1", "-m", "v1")
         let repo = fixture.worktree
 
-        let byTag = await repo.resolveCommit("v1")
-        let byPrefix = await repo.resolveCommit(Revision(head.short))
-        let unknown = await repo.resolveCommit("nope")
-        let option = await repo.resolveCommit("--all")
+        let byTag = try? await repo.commit(of: "v1")
+        let byPrefix = try? await repo.commit(of: Revision(head.short))
+        let unknown = try? await repo.commit(of: "nope")
+        let option = try? await repo.commit(of: "--all")
         XCTAssertEqual(byTag, head, "an annotated tag is peeled to its commit")
         XCTAssertEqual(byPrefix, head)
         XCTAssertNil(unknown)

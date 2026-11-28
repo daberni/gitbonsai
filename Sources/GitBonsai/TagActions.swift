@@ -65,7 +65,7 @@ final class TagActions {
         let repository = viewModel.repository
         Task {
             guard popover.isShown else {
-                remotes = (try? await repository.remotes()) ?? remotes
+                remotes = (try? await repository.remotes().map(\.name)) ?? remotes
                 return
             }
             await reload()
@@ -76,7 +76,7 @@ final class TagActions {
     func reload() async {
         let repository = viewModel.repository
         async let loadedTags = try? repository.refListing().tags.sorted { $0.date > $1.date }
-        async let loadedRemotes = try? repository.remotes()
+        async let loadedRemotes = try? repository.remotes().map(\.name)
         async let loadedTargets = try? repository.localTagTargets()
         tags = await loadedTags ?? []
         remotes = await loadedRemotes ?? []

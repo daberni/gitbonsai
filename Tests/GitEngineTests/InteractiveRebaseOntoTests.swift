@@ -27,7 +27,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
     @discardableResult
     private func rebaseInteractively(_ fixture: FixtureRepo, branch: String = "stacked", onto target: ObjectName, targetRef: Ref?) async throws -> RebaseRange {
         let repo = fixture.worktree
-        let detection = await repo.detectRebaseBase(of: .localBranch(branch), onto: target, targetRef: targetRef)
+        let detection = await repo.repository.detectRebaseBase(of: .localBranch(branch), onto: target, targetRef: targetRef)
         let range = try await repo.rebaseRange(onto: target, detection: detection)
         var plan = RebasePlan(range: range)
         if let first = plan.steps.firstIndex(where: { $0.commit?.subject == "s1" || $0.commit?.subject == "w1" }), let id = plan.steps[first].commit?.id {

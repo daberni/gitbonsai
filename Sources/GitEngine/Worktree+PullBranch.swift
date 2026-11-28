@@ -71,7 +71,7 @@ extension Worktree {
     /// Fetches and integrates the current branch's upstream, as `git pull` does. A conflict leaves git's merge or rebase in progress and is thrown so that `stoppedOnConflict` holds.
     @discardableResult
     public func pull(_ variant: PullVariant) async throws -> BranchUpdate {
-        let before = try? await commitID(of: .head)
+        let before = try? await commit(of: .head)
         let result: GitCommandResult
         do {
             result = try await runner.runWrite(variant.arguments, environment: ["GIT_EDITOR": "true"])
@@ -86,8 +86,8 @@ extension Worktree {
     /// A fast-forward when possible; otherwise the commits are integrated the way a pull in `mode` does it, local changes carried with `--autostash`. `.fastForwardOnly` leaves diverged branches alone.
     /// Never resets. A merge or rebase that stops on conflicts stays for resolving, as a pull's does, and is thrown so that `stoppedOnConflict` holds.
     public func integrate(_ revision: Revision, mode: PullMode) async throws -> BranchUpdate {
-        let target = try await commitID(of: revision)
-        let head = try await commitID(of: .head)
+        let target = try await commit(of: revision)
+        let head = try await commit(of: .head)
         if head == target { return BranchUpdate(outcome: .upToDate(ahead: 0), commandLine: nil) }
         // A remote branch moved back to an older state: the commits above it were the remote's, not the branch's own, so a rebase in `git pull --rebase` style follows it there. Merge and fast-forward-only leave the branch, as their pulls do.
         var rewound = false
@@ -124,10 +124,10 @@ extension Worktree {
 
     /// What a pull did, read from where HEAD was before it and is now.
     private func outcome(from before: ObjectName?) async -> BranchUpdateOutcome {
-        guard let before, let after = try? await commitID(of: .head), after != before else { return .upToDate(ahead: 0) }
+        guard let before, let after = try? await commit(of: .head), after != before else { return .upToDate(ahead: 0) }
         guard await isAncestor(before.revision, of: after.revision) else { return .integrated(.rebase) }
-        let firstParent = try? await commitID(of: Revision("\(after)^1"))
-        let isMerge = (try? await commitID(of: Revision("\(after)^2"))) != nil && firstParent == before
+        let firstParent = try? await commit(of: Revision("\(after)^1"))
+        let isMerge = (try? await commit(of: Revision("\(after)^2"))) != nil && firstParent == before
         if isMerge { return .integrated(.merge) }
         return .fastForwarded(commits: (try? await countCommits(from: before.revision, to: after.revision)) ?? 0)
     }
@@ -135,8 +135,8 @@ extension Worktree {
     /// How the checked-out branch stands against `remoteBranch` before an update.
     /// Own commits are those a rebase in `git pull --rebase` style would keep: commits the remote branch already had (by its reflog, `--fork-point`) and copies of its commits (same patch) do not count, so a branch whose commits all came from a rewritten remote branch has none.
     public func updatePreview(to remoteBranch: Ref) async throws -> BranchUpdatePreview {
-        let target = try await commitID(of: remoteBranch.revision)
-        if try await commitID(of: .head) == target { return .same }
+        let target = try await commit(of: remoteBranch.revision)
+        if try await commit(of: .head) == target { return .same }
         if await isAncestor(target.revision, of: .head) { return .older }
         return .newer(ownCommits: try await commitsKeptByRebase(onto: remoteBranch.revision))
     }

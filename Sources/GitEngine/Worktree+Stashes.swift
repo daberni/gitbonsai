@@ -65,8 +65,8 @@ extension Worktree {
     public func undoStash(_ created: NewStash) async throws {
         let stash = created.stash
         guard try await repository.stashEntries().first?.commitID == stash.commitID else { throw StashUndoError.notNewest }
-        let base = try await commitID(of: "\(stash.commitID)^1")
-        let head = try await commitID(of: "HEAD")
+        let base = try await commit(of: "\(stash.commitID)^1")
+        let head = try await commit(of: "HEAD")
         guard base == head else { throw StashUndoError.headMoved }
         guard try await workingTreeState() == created.remaining else { throw StashUndoError.workingTreeChanged }
         _ = try await runner.runWrite(["stash", "pop", "--index", "stash@{0}"])

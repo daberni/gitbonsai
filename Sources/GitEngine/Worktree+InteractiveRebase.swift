@@ -97,7 +97,7 @@ extension Worktree {
 
     /// One commit with its message, as the rebase sheet shows its base and target; nil when `revision` names none.
     public func rebaseCommit(_ revision: Revision) async -> RebaseCommit? {
-        guard let sha = await resolveCommit(revision), let result = try? await runner.run(["log", "-1", "--format=%H%x1f%P%x1f%s%x1f%B%x1e", sha.rawValue]) else { return nil }
+        guard let sha = try? await commit(of: revision), let result = try? await runner.run(["log", "-1", "--format=%H%x1f%P%x1f%s%x1f%B%x1e", sha.rawValue]) else { return nil }
         return Self.parseRebaseCommits(result.stdout).first
     }
 
@@ -115,25 +115,26 @@ extension Worktree {
         }
     }
 
-    /// Local branches other than the current one that point at one of `commits`, by commit. Branches checked out in a worktree are left out: git refuses to move them.
-    public func stackedBranches(in commits: [RebaseCommit]) async -> [ObjectName: [Ref]] {
-        let ids = Set(commits.map(\.id))
-        guard let result = try? await runner.run(["for-each-ref", "--format=%(objectname)%00%(refname)%00%(worktreepath)", "refs/heads"]) else { return [:] }
-        var branches: [ObjectName: [Ref]] = [:]
-        for line in result.stdoutString.split(separator: "\n") {
-            let fields = line.split(separator: "\0", omittingEmptySubsequences: false)
-            let commit = ObjectName(String(fields[0]))
-            guard fields.count == 3, ids.contains(commit), fields[2].isEmpty else { continue }
-            branches[commit, default: []].append(Ref(parsed: String(fields[1])))
+    /// What a rebase of the current branch onto `target` replays. A target in HEAD's history is the in-place rebase from there; otherwise the range starts at the detected base,
+    /// the first of tied candidates, or the merge base when nothing better was found.
+    public func rebaseRange(onto target: ObjectName, detection: RebaseBaseDetection) async throws -> RebaseRange {
+        if await isAncestorOfHead(target) { return try await rebaseRange(from: target, onto: target) }
+        let detected: ObjectName? = switch detection {
+        case .detected(let base): base.commit
+        case .tie(let bases): bases.first?.commit
+        case .plain: nil
         }
-        return branches
+        let mergeBase = await mergeBase(target.revision, .head)
+        guard let base = detected ?? mergeBase else { throw RebasePlanError.baseNotInHistory }
+        return try await rebaseRange(from: base, onto: target)
     }
+
 
     /// The plan of a one-step change: the range starts right below the commits it touches, so nothing else is rewritten more than needed. Stacked branches move along.
     public func singleStepPlan(_ step: RebaseSingleStep, commit: ObjectName) async throws -> RebasePlan {
         let below: Revision = step == .moveDown ? "\(commit)^^" : "\(commit)^"
-        guard let base = await resolveCommit(below) else {
-            throw await resolveCommit(commit.revision) == nil ? RebasePlanError.notOnCurrentBranch : RebasePlanError.rootCommit
+        guard let base = try? await self.commit(of: below) else {
+            throw (try? await self.commit(of: commit.revision)) == nil ? RebasePlanError.notOnCurrentBranch : RebasePlanError.rootCommit
         }
         let commits: [RebaseCommit]
         do {
@@ -143,7 +144,7 @@ extension Worktree {
         }
         let position = step == .moveDown ? 1 : 0
         guard commits.indices.contains(position), commits[position].id == commit else { throw RebasePlanError.notOnCurrentBranch }
-        var plan = RebasePlan(base: base, commits: commits, branches: await stackedBranches(in: commits))
+        var plan = RebasePlan(base: base, commits: commits, branches: await repository.stackedBranches(in: commits))
         switch step {
         case let .reword(message):
             plan.steps[0].action = .reword
@@ -176,17 +177,17 @@ extension Worktree {
         case .finished:
             // Nothing above it was dropped, so the commit is as many first parents below HEAD as there are steps above it.
             let position = plan.steps.count - 1
-            guard let sha = await resolveCommit(position == 0 ? "HEAD" : "HEAD~\(position)") else { throw RebasePlanError.notOnCurrentBranch }
+            guard let sha = try? await self.commit(of: position == 0 ? "HEAD" : "HEAD~\(position)") else { throw RebasePlanError.notOnCurrentBranch }
             return .rewritten(sha)
         }
     }
 
     /// Rewrites only HEAD's message and leaves `ORIG_HEAD` and an undo record as a finished rebase does; returns the new HEAD.
     private func amendHeadMessage(_ message: String) async throws -> ObjectName {
-        let before = try await commitID(of: .head)
+        let before = try await commit(of: .head)
         let branch = await currentBranchRef()
         _ = try await runner.runWrite(["commit", "--amend", "--only", "--cleanup=whitespace", "-F", "-"], stdin: Data(message.utf8))
-        guard let after = await resolveCommit("HEAD") else { throw RebasePlanError.nothingToRebase }
+        guard let after = try? await commit(of: "HEAD") else { throw RebasePlanError.nothingToRebase }
         _ = try await runner.runWrite(["update-ref", "ORIG_HEAD", before.rawValue])
         try await rebaseSession().finish(with: RebaseUndo(branch: branch, before: before, after: after, stacked: []))
         return after
@@ -195,7 +196,7 @@ extension Worktree {
     /// Runs `git rebase --interactive` with the todo list and messages of `plan`. git stopping at an `edit`, a conflict or a failed `exec` is no error: the rebase stays in progress and the banner takes over.
     public func startInteractiveRebase(_ plan: RebasePlan) async throws -> InteractiveRebaseOutcome {
         if let problem = plan.problem { throw RebasePlanError.invalidPlan(problem) }
-        let head = try await commitID(of: .head)
+        let head = try await commit(of: .head)
         let branch = await currentBranchRef()
         let stacked = plan.updateRefs ? plan.branches.flatMap { sha, refs in refs.map { RebaseUndo.Move(ref: $0, before: sha, after: nil) } }.sorted { $0.ref < $1.ref } : []
         let session = try await rebaseSession()
@@ -225,13 +226,13 @@ extension Worktree {
     public func finishedInteractiveRebase() async -> RebaseUndo? {
         guard let session = try? await rebaseSession(), session.exists else { return nil }
         guard !FileManager.default.fileExists(atPath: session.rebaseDirectory.path) else { return nil }
-        guard var undo = session.readState(), let head = await resolveCommit("HEAD"), head != undo.before else {
+        guard var undo = session.readState(), let head = try? await commit(of: "HEAD"), head != undo.before else {
             session.remove()
             return nil
         }
         undo.after = head
         for index in undo.stacked.indices {
-            undo.stacked[index].after = await resolveCommit(undo.stacked[index].ref.revision)
+            undo.stacked[index].after = try? await commit(of: undo.stacked[index].ref.revision)
         }
         session.finish(with: undo)
         return undo
@@ -252,8 +253,8 @@ extension Worktree {
         guard let after = undo.after, await operationInProgress() == nil else { return false }
         let branch = await currentBranchRef()
         guard branch == undo.branch else { return false }
-        let head = await resolveCommit("HEAD")
-        let original = await resolveCommit("ORIG_HEAD")
+        let head = try? await commit(of: "HEAD")
+        let original = try? await commit(of: "ORIG_HEAD")
         return head == after && original == undo.before
     }
 
@@ -263,7 +264,7 @@ extension Worktree {
         // Stacked branches go back first, only those still where the rebase put them; the record is removed once the branch is back too.
         var moves: [String] = []
         for move in undo.stacked {
-            guard let after = move.after, await resolveCommit(move.ref.revision) == after else { continue }
+            guard let after = move.after, (try? await commit(of: move.ref.revision)) == after else { continue }
             moves.append("update \(move.ref) \(move.before) \(after)\n")
         }
         if !moves.isEmpty {
