@@ -64,12 +64,13 @@ extension RepositoryViewController {
         history.pillMenuItems = { [weak self] id, ref in MenuAdapter.items(self?.menuBuilder.pillMenu(for: id, ref: ref) ?? []) }
 
         detail.onNavigate = { [weak self] sha in self?.history.navigate(to: sha) }
-        detail.onSelectFiles = { [weak self] files in self?.showDiff(files) }
-        detail.onStage = { [weak self] paths in self?.staging.stage(paths) }
-        detail.onUnstage = { [weak self] paths in self?.staging.unstage(paths) }
-        detail.onDiscard = { [weak self] files in self?.staging.discard(files) }
+        detail.files.onSelectFiles = { [weak self] files in self?.showDiff(files) }
+        detail.files.onStage = { [weak self] paths in self?.staging.stage(paths) }
+        detail.files.onUnstage = { [weak self] paths in self?.staging.unstage(paths) }
+        detail.files.onDiscard = { [weak self] files in self?.staging.discard(files) }
         detail.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }
-        detail.fileMenuItems = { [weak self] files in MenuAdapter.items(self?.menuBuilder.fileMenu(for: files) ?? []) }
+        detail.files.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }
+        detail.files.fileMenuItems = { [weak self] files in MenuAdapter.items(self?.menuBuilder.fileMenu(for: files) ?? []) }
         detail.messageAccess = { [weak self] commit in self?.commitActions.interactiveRebase.rewordAccess(for: commit) }
         detail.onEditMessage = { [weak self] in self?.editSelectedCommitMessage() }
         commitActions.interactiveRebase.onReword = { [weak self] commit in self?.editMessage(of: commit) }
@@ -88,7 +89,7 @@ extension RepositoryViewController {
         stackedDiff.onClose = { [weak self] in self?.showGraph() }
         stackedDiff.onFilesGone = { [weak self] gone in
             guard let self else { return }
-            detail.selectedFiles.removeAll { gone.contains($0) }
+            detail.files.selectedFiles.removeAll { gone.contains($0) }
         }
         wireConflicts()
         operationBanner.onAmend = { [weak self] in self?.amendAtEditStop() }

@@ -5,37 +5,20 @@ import GitEngine
 final class DetailView: NSView {
     private typealias M = Theme.Detail
     var onNavigate: ((String) -> Void)?
-    /// The chosen files changed; the history pane shows their diffs, or the graph again when none is left.
-    var onSelectFiles: (([FileSelection]) -> Void)?
-    var onStage: (([String]) -> Void)?
-    var onUnstage: (([String]) -> Void)?
-    /// The menu of the Conflicts section's "Resolve all": every open conflict at once.
-    var resolveAllMenu: (() -> NSMenu)?
-    /// Discard the unstaged changes of files, or delete them when they are untracked.
-    var onDiscard: (([FileSelection]) -> Void)?
-    /// "Discard all": the trash in the working directory's title, or the Unstaged header's link.
+    /// "Discard all": the trash in the working directory's title.
     var onDiscardAll: ((StagingUseCase.DiscardScope) -> Void)?
-    /// The entries of the context menu for the files it acts on.
-    var fileMenuItems: (([FileRowView.Model]) -> [NSMenuItem])?
     /// Whether the shown commit's message can be edited; nil offers nothing, for commits off the current branch's line.
     var messageAccess: ((Commit) -> InteractiveRebaseUseCase.RewordAccess?)?
     /// The pencil or a double click on the subject asks to edit the shown commit's message.
     var onEditMessage: (() -> Void)?
-    /// Kept across redraws of the same commit or working directory, cleared otherwise.
-    var selectedFiles: [FileSelection] = [] { didSet { fileList?.selection = selectedFiles } }
+    /// The file sections below the header, their list and their loading.
+    let files = DetailFilesController()
 
     private let stack = NSStackView()
-    var loadTask: Task<Void, Never>?
-    var loadingNoteTask: Task<Void, Never>?
     var parentTargets: [String] = []
     var copySHA = (full: "", short: "")
     var copyButton: NSButton?
     var parentLinks: [NSButton] = []
-    var fileList: FileListView?
-    /// The file section of the commit shown last. The next commit keeps it on screen until its own files and stats are known and replace both at once.
-    var commitFiles: (commitID: String, header: NSTextField, list: FileListView)?
-    /// When the shown file list stopped matching the selection; quick stepping through the history does not push the loading note further out.
-    var filesOutdatedSince = ContinuousClock.now
     private var isShowingWorkingDirectory = false
     /// The shown commit's subject and body labels, which the message editor takes the place of.
     var message: (commitID: String, views: [NSView])?
@@ -80,10 +63,7 @@ final class DetailView: NSView {
         message = nil
         messageEditor = nil
         subjectLabel = nil
-        loadTask?.cancel()
-        loadingNoteTask?.cancel()
-        commitFiles = nil
-        fileList = nil
+        files.reset()
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let header = label("", font: Theme.label, color: Theme.inkMuted)
         header.attributedStringValue = NSAttributedString(string: title.uppercased(with: AppLanguage.locale), attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
@@ -118,6 +98,10 @@ final class DetailView: NSView {
     }
 
     func label(_ string: String, font: NSFont, color: NSColor, wraps: Bool = false) -> NSTextField {
+        Self.makeLabel(string, font: font, color: color, wraps: wraps)
+    }
+
+    static func makeLabel(_ string: String, font: NSFont, color: NSColor, wraps: Bool = false) -> NSTextField {
         let field = wraps ? NSTextField(wrappingLabelWithString: string) : NSTextField(labelWithString: string)
         field.font = font
         field.textColor = color
@@ -245,10 +229,10 @@ final class DetailView: NSView {
     /// The file list appears with its line counts; shown again for a changed status, the panel stays and the list is replaced once the new counts are known, in one step.
     func showWorkingDirectory(status: RepositoryStatus, repository: Repository) {
         let head = status.branch.headSHA
-        let isUpdate = isShowingWorkingDirectory && fileList != nil && parentTargets == (head.map { [$0] } ?? [])
+        let isUpdate = isShowingWorkingDirectory && files.list != nil && parentTargets == (head.map { [$0] } ?? [])
         let list: FileListView
-        if isUpdate, let fileList {
-            list = fileList
+        if isUpdate, let shown = files.list {
+            list = shown
         } else {
             reset(title: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"))
             addDiscardAllButton()
@@ -256,72 +240,11 @@ final class DetailView: NSView {
             addMeta(commit: nil, parents: head.map { [$0] } ?? [])
             list = makeFileList()
         }
-        let unstaged = status.unstaged
-        let staged = status.staged
-        func sections(unstagedStats: [String: DiffStat], stagedStats: [String: DiffStat]) -> [FileListView.Section] {
-            let unstagedRows = unstaged.map { entry in
-                entry.isUntracked
-                    ? FileRowView.Model(selection: FileSelection(path: entry.path, originalPath: nil, source: .untracked), letter: "?", color: Theme.inkMuted, stat: nil, note: String(localized: "files.state.untracked", defaultValue: "untracked", bundle: .module, comment: "Note on a file row: a file git does not track yet"), actions: [.stage, .discard], state: nil)
-                    : FileRowView.Model(selection: FileSelection(path: entry.path, originalPath: nil, source: .unstaged), letter: String(entry.worktreeState.rawValue), color: entry.worktreeState.tint, stat: unstagedStats[entry.path], note: nil, actions: [.stage, .discard], state: entry.worktreeState)
-            }
-            let stagedRows = staged.map { entry in
-                FileRowView.Model(selection: FileSelection(path: entry.path, originalPath: entry.originalPath, source: .staged), letter: String(entry.indexState.rawValue), color: entry.indexState.tint, stat: stagedStats[entry.path], note: nil, actions: [.unstage], state: entry.indexState)
-            }
-            var result = [
-                FileListView.Section(title: String(localized: "detail.files.unstaged", defaultValue: "Unstaged  \(unstaged.count)", bundle: .module, comment: "File list section header with its count"), rows: unstagedRows, actions: unstaged.isEmpty ? [] : [
-                    .init(title: String(localized: "detail.files.discardAll", defaultValue: "Discard all…", bundle: .module, comment: "Link in the Unstaged section header"), isDestructive: true) { [weak self] in self?.onDiscardAll?(.unstaged) },
-                    .init(title: String(localized: "detail.files.stageAll", defaultValue: "Stage all", bundle: .module, comment: "Link in the Unstaged section header")) { [weak self] in self?.onStage?(unstaged.map(\.path)) },
-                ]),
-                FileListView.Section(title: String(localized: "detail.files.staged", defaultValue: "Staged  \(staged.count)", bundle: .module, comment: "File list section header with its count"), rows: stagedRows, actions: staged.isEmpty ? [] : [.init(title: String(localized: "detail.files.unstageAll", defaultValue: "Unstage all", bundle: .module, comment: "Link in the Staged section header")) { [weak self] in self?.onUnstage?(staged.map(\.path)) }]),
-            ]
-            if status.hasConflicts {
-                let conflictRows = status.conflicted.map { FileRowView.Model(selection: FileSelection(path: $0.path, originalPath: nil, source: .unstaged), letter: "U", color: Theme.persimmon, stat: nil, note: String(localized: "files.state.conflict", defaultValue: "conflict", bundle: .module, comment: "Note on a file row: the file has unresolved conflicts"), state: .unmerged) }
-                result.append(FileListView.Section(title: String(localized: "detail.files.conflicts", defaultValue: "Conflicts  \(conflictRows.count)", bundle: .module, comment: "File list section header with its count"), rows: conflictRows, actions: [.init(title: String(localized: "detail.files.resolveAll", defaultValue: "Resolve all", bundle: .module, comment: "Link in the Conflicts section header; opens a menu that resolves every open conflict at once."), menu: { [weak self] in self?.resolveAllMenu?() ?? NSMenu() })]))
-            }
-            return result
-        }
-        loadTask?.cancel()
-        loadTask = Task {
-            let counting = Task {
-                async let unstagedStats = repository.workingStats(staged: false)
-                async let stagedStats = repository.workingStats(staged: true)
-                return ((try? await unstagedStats) ?? [:], (try? await stagedStats) ?? [:])
-            }
-            // Names and counts appear together; only when counting takes longer do the names show first, so a huge change set is not left blank.
-            let namesFirst: Task<Void, Never>? = isUpdate ? nil : Task {
-                try? await Task.sleep(for: Self.countWait)
-                guard !Task.isCancelled else { return }
-                list.show(sections(unstagedStats: [:], stagedStats: [:]))
-            }
-            let counted = await withTaskCancellationHandler { await counting.value } onCancel: {
-                counting.cancel()
-                namesFirst?.cancel()
-            }
-            namesFirst?.cancel()
-            guard !Task.isCancelled else { return }
-            list.show(sections(unstagedStats: counted.0, stagedStats: counted.1))
-        }
+        files.loadWorkingDirectory(status: status, repository: repository, into: list, isUpdate: isUpdate)
     }
 
-    /// How long a newly shown file list waits for its line counts before it shows the names alone.
-    private static let countWait = Duration.milliseconds(150)
-
     func makeFileList() -> FileListView {
-        let list = FileListView()
-        list.selection = selectedFiles
-        list.onSelect = { [weak self] files in
-            self?.selectedFiles = files
-            self?.onSelectFiles?(files)
-        }
-        list.onAction = { [weak self] files, action in
-            switch action {
-            case .stage: self?.onStage?(files.map(\.path))
-            case .unstage: self?.onUnstage?(files.map(\.path))
-            case .discard: self?.onDiscard?(files)
-            }
-        }
-        list.menuItems = { [weak self] models in self?.fileMenuItems?(models) ?? [] }
-        fileList = list
+        let list = files.makeList()
         add(list)
         return list
     }

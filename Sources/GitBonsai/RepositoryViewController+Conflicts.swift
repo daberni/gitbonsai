@@ -31,12 +31,12 @@ extension RepositoryViewController {
         guard let next = remaining.first else {
             conflicts.close()
             historyPane.show(history.view)
-            detail.selectedFiles = []
+            detail.files.selectedFiles = []
             view.window?.makeFirstResponder(history.tableView)
             return
         }
         let selection = FileSelection(path: next, originalPath: nil, source: .unstaged)
-        detail.selectedFiles = [selection]
+        detail.files.selectedFiles = [selection]
         showConflict(next)
     }
 
@@ -45,13 +45,13 @@ extension RepositoryViewController {
         conflicts.onResolved = { [weak self] path in self?.conflictResolved(path) }
         conflictActions.sides = { [weak self] in self?.conflictSides() ?? ConflictSides(ours: "HEAD", theirs: "MERGE_HEAD") }
         conflictActions.onOpen = { [weak self] path in
-            self?.detail.selectedFiles = [FileSelection(path: path, originalPath: nil, source: .unstaged)]
+            self?.detail.files.selectedFiles = [FileSelection(path: path, originalPath: nil, source: .unstaged)]
             self?.showConflict(path)
         }
         conflictActions.onChange = { [weak self] in
             self?.reloadDiffs()
             self?.refreshWorkingDirectoryCounts()
         }
-        detail.resolveAllMenu = { [weak self] in MenuAdapter.menu(self?.conflictActions.resolveAllGroups() ?? []) }
+        detail.files.resolveAllMenu = { [weak self] in MenuAdapter.menu(self?.conflictActions.resolveAllGroups() ?? []) }
     }
 }
