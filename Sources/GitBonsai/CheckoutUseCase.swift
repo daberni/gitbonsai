@@ -26,9 +26,7 @@ final class CheckoutUseCase: NSObject {
     }
 
     /// What a double click or the context menu offers on a history row: its branches first, the bare commit last.
-    func choices(forRow index: Int) -> [Choice] {
-        guard viewModel.kinds.indices.contains(index), viewModel.kinds[index] == .commit || viewModel.kinds[index] == .merge else { return [] }
-        let commit = viewModel.commits[index]
+    func choices(for commit: Commit) -> [Choice] {
         var choices = BranchCheckout.choices(at: commit.id, refs: viewModel.refs).map(choice(for:))
         if commit.id != viewModel.headSHA || viewModel.currentBranch != nil {
             choices.append(Choice(title: RefString(LocalizedStringResource("checkout.choice.commit", defaultValue: "Checkout Commit \(RefName.commit(commit.id)) (Detached HEAD)", bundle: .module)), target: .commit(commit.id), worktreePath: nil))
@@ -67,20 +65,21 @@ final class CheckoutUseCase: NSObject {
 
     /// A double click checks out the branch at the row. A row without a branch does nothing: a detached HEAD should be asked for, not happen by accident.
     /// A double click on a branch pill checks out that branch rather than the row's first; one on a tag or other non-branch pill does nothing, since it names no branch.
-    func activate(row index: Int, pill: PillRef? = nil) {
+    func activate(commit id: String, pill: PillRef? = nil) {
         switch pill {
         case nil, .branch?: break
         case .tag?, .detachedHead?, .other?: return
         }
-        let choices = choices(forRow: index)
+        guard let row = viewModel.rowIndex(of: id), viewModel.kinds[row] == .commit || viewModel.kinds[row] == .merge else { return }
+        let choices = choices(for: viewModel.commits[row])
         let onPill = choices.first { choice in pill.map { $0 == .branch(choice.target.branchName ?? "") } ?? false }
-        guard let choice = onPill ?? choices.first, choice.target != .commit(viewModel.commits[index].id) else { return }
+        guard let choice = onPill ?? choices.first, choice.target != .commit(id) else { return }
         perform(choice)
     }
 
     /// "Checkout Commit 1a2b3c4 (Detached HEAD)", the checkout that leads the commit section of the history menus; nil where HEAD already is that commit, detached.
-    func detachedEntry(forRow index: Int) -> MenuEntry? {
-        guard let choice = choices(forRow: index).last, case .commit = choice.target else { return nil }
+    func detachedEntry(for commit: Commit) -> MenuEntry? {
+        guard let choice = choices(for: commit).last, case .commit = choice.target else { return nil }
         return MenuEntry(choice.title) { [weak self] in self?.perform(choice) }
     }
 

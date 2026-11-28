@@ -45,12 +45,12 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     /// The selection changed; empty when nothing is selected.
     var onSelect: ((IndexSet) -> Void)?
-    /// Double click on a row, while no other rows are selected, with the ref pill it hit, in the row or in its expanded labels.
-    var onActivate: ((Int, PillRef?) -> Void)?
+    /// Double click on a row, while no other rows are selected, with the ref pill it hit, in the row or in its expanded labels. Rows are passed on by their commit ID, so the receiver never meets a row a reload moved.
+    var onActivate: ((_ commitID: String, PillRef?) -> Void)?
     /// Items for the context menu of a row.
-    var menuItems: ((Int) -> [NSMenuItem])?
+    var menuItems: ((_ commitID: String) -> [NSMenuItem])?
     /// Items for the context menu of one ref pill of a row, in the row and in its expanded labels.
-    var pillMenuItems: ((Int, PillRef) -> [NSMenuItem])?
+    var pillMenuItems: ((_ commitID: String, PillRef) -> [NSMenuItem])?
 
     let viewModel: GraphViewModel
     private let header = HistoryHeaderView()
@@ -70,9 +70,9 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
         super.init()
         tableView.onCancel = { [weak self] in self?.cancel() ?? false }
         refOverlay.select = { [weak self] row in self?.select(row: row, scroll: false) }
-        refOverlay.activate = { [weak self] row, pill in self?.onActivate?(row, pill) }
-        refOverlay.menuItems = { [weak self] row in self?.menuItems?(row) ?? [] }
-        refOverlay.pillMenuItems = { [weak self] row, ref in self?.pillMenuItems?(row, ref) ?? [] }
+        refOverlay.activate = { [weak self] row, pill in self?.activate(row: row, pill: pill) }
+        refOverlay.menuItems = { [weak self] row in self?.menuItems(row: row) ?? [] }
+        refOverlay.pillMenuItems = { [weak self] row, ref in self?.commitID(at: row).flatMap { id in self?.pillMenuItems?(id, ref) } ?? [] }
         columnsController.onChange = { [weak self] in self?.reloadAvailableRows() }
         tableView.onModifiedClick = { [weak self] row, flags in self?.extendSelection(to: row, flags: flags) ?? false }
         search.onChange = { [weak self] in
@@ -232,13 +232,27 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
         let index = tableView.clickedRow >= 0 ? tableView.clickedRow : selectedRow
         guard index >= 0, selectedRows.count <= 1 else { return }
         let point = NSApp.currentEvent.map { tableView.convert($0.locationInWindow, from: nil) }
-        onActivate?(index, point.flatMap(refOverlay.pill(at:)))
+        activate(row: index, pill: point.flatMap(refOverlay.pill(at:)))
+    }
+
+    private func activate(row: Int, pill: PillRef?) {
+        guard let id = commitID(at: row) else { return }
+        onActivate?(id, pill)
+    }
+
+    private func menuItems(row: Int) -> [NSMenuItem] {
+        commitID(at: row).flatMap { menuItems?($0) } ?? []
+    }
+
+    /// The commit, stash or working directory a row shows.
+    private func commitID(at row: Int) -> String? {
+        viewModel.commits.indices.contains(row) ? viewModel.commits[row].id : nil
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         guard tableView.menuRow >= 0 else { return }
-        menuItems?(tableView.menuRow).forEach(menu.addItem)
+        menuItems(row: tableView.menuRow).forEach(menu.addItem)
     }
 
     // MARK: Table

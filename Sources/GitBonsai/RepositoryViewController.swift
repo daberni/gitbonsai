@@ -130,11 +130,6 @@ final class RepositoryViewController: NSObject {
         reconciler.onReconciled = { [weak self] in self?.reconciled() }
         lifecycle.start(autoFetch: autoFetch, reconciler: reconciler)
         lifecycle.watch(root: viewModel.repository.path)
-        viewModel.onWorktreeReplaced = { [weak self] path in
-            guard let self else { return }
-            context.lifecycle.watch(root: path)
-            onWorktreeReplaced?()
-        }
     }
 
     /// The tab became the one its window shows.
@@ -193,27 +188,51 @@ final class RepositoryViewController: NSObject {
     // MARK: Binding
 
     private func bind() {
-        viewModel.onRowsAppended = { [weak self] range in self?.history.rowsAppended(range) }
-        // A checkout or worktree switch moves the working tree on purpose: even the same row selected again is a navigation.
-        viewModel.onReset = { [weak self] focus in
-            if focus == .current { self?.shownSelection = nil }
-            self?.history.rowsReset(focus: focus)
-        }
-        viewModel.onRowsShifted = { [weak self] in self?.history.rowsShifted() }
-        viewModel.onRowsRebuilt = { [weak self] diff, focus in
-            if focus == .current { self?.shownSelection = nil }
-            self?.history.rowsRebuilt(diff, focus: focus)
-        }
-        viewModel.onMetadataChanged = { [weak self] in self?.metadataChanged() }
-        viewModel.onStatusChanged = { [weak self] text in self?.statusLabel.stringValue = text }
+        viewModel.onChange = { [weak self] change in self?.route(change) }
     }
 
-    private func metadataChanged() {
+    private func route(_ change: GraphViewModel.Change) {
+        switch change {
+        case .rowsAppended(let range):
+            history.rowsAppended(range)
+        case .rowsShifted:
+            history.rowsShifted()
+        // A checkout or worktree switch moves the working tree on purpose: even the same row selected again is a navigation.
+        case .reset(let focus):
+            if focus == .current { shownSelection = nil }
+            history.rowsReset(focus: focus)
+        case .rowsRebuilt(let diff, let focus):
+            if focus == .current { shownSelection = nil }
+            history.rowsRebuilt(diff, focus: focus)
+        case .refsRead:
+            sidebarContentChanged()
+            showFetchState()
+            tagActions.viewModelChanged()
+        case .worktreesRead, .sidebarReady:
+            sidebarContentChanged()
+        case .repositoryRead:
+            repositoryRead()
+        case .statusLine(let text):
+            statusLabel.stringValue = text
+        case .fetchActivity:
+            showFetchState()
+        case .worktreeReplaced(let path):
+            context.lifecycle.watch(root: path)
+            onWorktreeReplaced?()
+        }
+    }
+
+    /// Refs or worktrees arrived on their own: the sidebar and the pills on the visible rows follow.
+    private func sidebarContentChanged() {
         if let revision = viewModel.sidebarRevision, revision != shownSidebarRevision {
             shownSidebarRevision = revision
             sidebar.reload(from: viewModel)
         }
         history.metadataChanged()
+    }
+
+    private func repositoryRead() {
+        sidebarContentChanged()
         commitUseCase.update(status: viewModel.status)
         if viewModel.status != shownStatus {
             conflictActions.update()

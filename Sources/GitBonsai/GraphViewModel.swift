@@ -48,28 +48,43 @@ final class GraphViewModel {
     /// The last local operation the status line's Undo can take back.
     var undoOffer: UndoOffer?
     private(set) var isFetching = false {
-        didSet { if isFetching != oldValue { onFetchActivityChanged?() } }
+        didSet { if isFetching != oldValue { onChange?(.fetchActivity) } }
     }
     /// git's first line from the last fetch while it failed; nil once a fetch succeeded.
     private(set) var lastFetchFailure: String?
-    /// A fetch started or ended, also one started by the auto fetch.
-    var onFetchActivityChanged: (() -> Void)?
     /// The fetch, pull or push running in this tab.
     let remoteActivity = RemoteActivity()
     var statusLine = StatusLine(summary: String(localized: "history.status.loading", defaultValue: "Loading…", bundle: .module))
     var isLoading = false
     var maxLaneCount = 1
 
-    var onRowsAppended: ((_ range: Range<Int>) -> Void)?
-    /// Refs, reachability, worktrees or status changed: visible rows and the sidebar need a redraw.
-    var onMetadataChanged: (() -> Void)?
-    var onStatusChanged: ((String) -> Void)?
-    /// All rows were dropped before a reload; the table has to forget them and, once the reload finished, show the focus.
-    var onReset: ((Focus) -> Void)?
-    /// The working directory row appeared while commits were still streaming in.
-    var onRowsShifted: (() -> Void)?
-    /// A refresh swapped in new rows at once: the difference to the rows shown before, nil when rows that stayed changed their order.
-    var onRowsRebuilt: ((HistoryRowDiff?, Focus) -> Void)?
+    /// What changed, in the order it happened; the tab routes each change to the parts that show it.
+    enum Change {
+        /// A batch of the streamed history arrived at the end.
+        case rowsAppended(Range<Int>)
+        /// The working directory row appeared while commits were still streaming in.
+        case rowsShifted
+        /// All rows were dropped before a reload; the table has to forget them and, once the reload finished, show the focus.
+        case reset(Focus)
+        /// A refresh swapped in new rows at once: the difference to the rows shown before, nil when rows that stayed changed their order.
+        case rowsRebuilt(HistoryRowDiff?, Focus)
+        /// The refs were read while the history was still loading.
+        case refsRead
+        /// The worktree list or the worktrees' change counters were read.
+        case worktreesRead
+        /// The first load knows refs and worktrees, so the sidebar can be built.
+        case sidebarReady
+        /// A load or a refresh read the whole repository: status, refs, stashes, worktrees and what HEAD reaches.
+        case repositoryRead
+        case statusLine(String)
+        /// A fetch started or ended, also one started by the auto fetch.
+        case fetchActivity
+        /// The shown worktree was removed outside the app and the tab moved to another one; the path is the new working tree.
+        case worktreeReplaced(String)
+    }
+
+    /// The one observer of the changes, the tab's view controller.
+    var onChange: ((Change) -> Void)?
 
     /// Rebound when the tab moves to another worktree of the same repository.
     private(set) var repository: Repository
@@ -108,8 +123,6 @@ final class GraphViewModel {
 
     /// Shared by every worktree, so git still runs there after the shown worktree was removed.
     let commonDirectory: String
-    /// The shown worktree was removed outside the app and the tab moved to another one; the path is the new working tree.
-    var onWorktreeReplaced: ((String) -> Void)?
 
     private let settings: AppSettings
 
@@ -216,7 +229,7 @@ final class GraphViewModel {
         let removed = (shown as NSString).lastPathComponent
         let shownNow = (replacement as NSString).lastPathComponent
         setNote(String(localized: "history.status.worktreeRemoved", defaultValue: "Worktree \(removed) was removed; showing \(shownNow)", bundle: .module, comment: "Status line after the shown worktree was removed outside the app: removed folder, folder shown now"))
-        onWorktreeReplaced?(replacement)
+        onChange?(.worktreeReplaced(replacement))
     }
 
     /// Runs one fetch variant; the status line names the command and its duration. Returns git's error so the caller can show its message.

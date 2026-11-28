@@ -9,8 +9,8 @@ enum MenuSubject {
     case worktree(WorktreeInfo, isCurrent: Bool)
     case stash(String)
     case remote(String)
-    /// A commit of the history, by its row.
-    case commit(row: Int)
+    /// A commit of the history.
+    case commit(String)
 }
 
 /// The toolbar's split buttons that open a menu.
@@ -79,26 +79,26 @@ final class MenuBuilder {
         case .worktree(let info, let isCurrent): worktrees.groups(for: info, isCurrent: isCurrent)
         case .remote(let name): remotes.groups(for: name)
         case .stash(let id): stashMenu(id, in: context)
-        case .commit(let row): context == .sidebar ? [] : historyMenu(row: row)
+        case .commit(let id): context == .sidebar ? [] : historyMenu(id)
         }
     }
 
     /// The menu of a history row: a stash row gets the stash menu, the working directory's row "Discard all Changes…", a commit row its refs and the commit section.
-    func rowMenu(forRow index: Int) -> [[MenuEntry]] {
-        if let stash = stashID(at: index) { return menu(for: .stash(stash), in: .historyRow(refs: [])) }
-        if viewModel.kinds.indices.contains(index), viewModel.kinds[index] == .wip {
+    func rowMenu(for id: String) -> [[MenuEntry]] {
+        if kind(of: id) == .stash { return menu(for: .stash(id), in: .historyRow(refs: [])) }
+        if kind(of: id) == .wip {
             var discard = MenuEntry(LocalizedStringResource("detail.workingDirectory.discardAll", defaultValue: "Discard all Changes…", bundle: .module, comment: "Tooltip of the trash in the working directory's title")) { [weak self] in self?.staging.discardAll(.everything) }
             discard.toolTip = "git restore --source=HEAD --staged --worktree -- :/"
             return [[discard]]
         }
-        guard let commit = commit(at: index) else { return [] }
-        return menu(for: .commit(row: index), in: .historyRow(refs: pills(of: commit).map(\.ref)))
+        guard let commit = commit(id) else { return [] }
+        return menu(for: .commit(id), in: .historyRow(refs: pills(of: commit).map(\.ref)))
     }
 
     /// The menu of one ref pill of a history row: the pill's ref section zipped with the commit section.
-    func pillMenu(forRow index: Int, ref: PillRef) -> [[MenuEntry]] {
-        guard let commit = commit(at: index) else { return [] }
-        return guardingHead(combined(refSections(ref, commit: commit), commit: commit, index: index, pills: pills(of: commit).map(\.ref), subject: ref))
+    func pillMenu(for id: String, ref: PillRef) -> [[MenuEntry]] {
+        guard let commit = commit(id) else { return [] }
+        return guardingHead(combined(refSections(ref, commit: commit), commit: commit, pills: pills(of: commit).map(\.ref), subject: ref))
     }
 
     /// The sidebar's branch menus add the create group of the branch's commit, as its pill in the history has it.
@@ -111,19 +111,19 @@ final class MenuBuilder {
         return sections.groups
     }
 
-    private func historyMenu(row index: Int) -> [[MenuEntry]] {
-        guard let commit = commit(at: index) else { return [] }
+    private func historyMenu(_ id: String) -> [[MenuEntry]] {
+        guard let commit = commit(id) else { return [] }
         let all = pills(of: commit).map(\.ref)
         let subjects = all.filter { !refSections($0, commit: commit).isEmpty }
         if subjects.count == 1, case .branch = subjects[0] {
-            return combined(refSections(subjects[0], commit: commit), commit: commit, index: index, pills: all, subject: subjects[0])
+            return combined(refSections(subjects[0], commit: commit), commit: commit, pills: all, subject: subjects[0])
         }
         let leading = MenuSections(refs: subjects.map { MenuEntry(Self.title(of: $0), submenu: refSections($0, commit: commit).groups) })
-        return (leading + commitSections(commit, index: index, pills: all, subject: nil)).groups
+        return (leading + commitSections(commit, pills: all, subject: nil)).groups
     }
 
-    private func combined(_ ref: MenuSections, commit: Commit, index: Int, pills: [PillRef], subject: PillRef) -> [[MenuEntry]] {
-        (ref + commitSections(commit, index: index, pills: pills, subject: subject)).groups
+    private func combined(_ ref: MenuSections, commit: Commit, pills: [PillRef], subject: PillRef) -> [[MenuEntry]] {
+        (ref + commitSections(commit, pills: pills, subject: subject)).groups
     }
 
     /// The same in the Stashes list and on the history's stash row.
@@ -196,7 +196,7 @@ final class MenuBuilder {
 
     /// The fast-forward to the commit itself only shows where no branch pill already offers it by name.
     /// Create Worktree… preselects the menu's local branch (`subject`) when it can have a worktree; otherwise it starts from the commit.
-    private func commitSections(_ commit: Commit, index: Int, pills: [PillRef], subject: PillRef?) -> MenuSections {
+    private func commitSections(_ commit: Commit, pills: [PillRef], subject: PillRef?) -> MenuSections {
         let named = pills.contains { if case .branch = $0 { true } else { false } }
         let moveHere = named ? nil : fastForward.entry(to: .commit(commit.id))?.movingHead
         var worktreeForBranch: (() -> Void)?
@@ -204,21 +204,21 @@ final class MenuBuilder {
             worktreeForBranch = { [weak branches] in branches?.createWorktree(for: name) }
         }
         var sections = commitActions.sections(for: commit, moveHere: moveHere, worktreeForBranch: worktreeForBranch)
-        if let detached = checkout.detachedEntry(forRow: index) { sections.goThere.append(detached.movingHead) }
+        if let detached = checkout.detachedEntry(for: commit) { sections.goThere.append(detached.movingHead) }
         if let squash = commitActions.squash.entry(for: commit) { sections.change.append(squash.movingHead) }
         return sections
     }
 
     // MARK: Parts
 
-    private func commit(at index: Int) -> Commit? {
-        guard viewModel.kinds.indices.contains(index), viewModel.kinds[index] == .commit || viewModel.kinds[index] == .merge else { return nil }
-        return viewModel.commits[index]
+    /// The loaded commit with this ID, nil for a stash, the working directory or a commit no longer in the history.
+    private func commit(_ id: String) -> Commit? {
+        guard let row = viewModel.rowIndex(of: id), viewModel.kinds[row] == .commit || viewModel.kinds[row] == .merge else { return nil }
+        return viewModel.commits[row]
     }
 
-    private func stashID(at index: Int) -> String? {
-        guard viewModel.kinds.indices.contains(index), viewModel.kinds[index] == .stash else { return nil }
-        return viewModel.commits[index].id
+    private func kind(of id: String) -> GraphViewModel.RowKind? {
+        viewModel.rowIndex(of: id).map { viewModel.kinds[$0] }
     }
 
     private func pills(of commit: Commit) -> [PillModel] {

@@ -250,7 +250,7 @@ final class SnapshotTests: XCTestCase {
         let repo = try repository()
         for (name, look) in Self.looks {
             let (fixture, _, window) = try await tab(in: repo, appearance: look)
-            try XCTUnwrap(fixture.menus.rowMenu(forRow: 0).entry("Create Tag…")).run()
+            try XCTUnwrap(fixture.menus.rowMenu(for: fixture.model.commits[0].id).entry("Create Tag…")).run()
             try await waitUntil { fixture.prompter.lastForm != nil }
             let form = try XCTUnwrap(fixture.prompter.lastForm)
             form.fill(["name": "v0.2"])

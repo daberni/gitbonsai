@@ -21,7 +21,6 @@ extension RepositoryViewController {
             toolbar.showUpstream(pullBlocked: upstreamStatus.pullBlocked, pushBlocked: upstreamStatus.pushBlocked, upstream: upstreamStatus.upstream, lacksUpstream: upstreamStatus.lacksUpstream)
             showFetchState()
         }
-        viewModel.onFetchActivityChanged = { [weak self] in self?.showFetchState() }
         viewModel.remoteActivity.onChange = { [weak self] in
             guard let self else { return }
             toolbar.showRemoteActivity(viewModel.remoteActivity.running)
@@ -53,16 +52,16 @@ extension RepositoryViewController {
         toolbar.onBranch = { [weak self] in self?.createBranch.show() }
 
         history.onSelect = { [weak self] row in self?.selectionChanged(to: row) }
-        history.onActivate = { [weak self] row, pill in self?.checkoutUseCase.activate(row: row, pill: pill) }
+        history.onActivate = { [weak self] id, pill in self?.checkoutUseCase.activate(commit: id, pill: pill) }
         menuBuilder.operation = { [weak self] in self?.operationBanner.progress?.kind }
         commitActions.squash.operation = { [weak self] in self?.operationBanner.progress?.kind }
-        history.menuItems = { [weak self] row in MenuAdapter.items(self?.menuBuilder.rowMenu(forRow: row) ?? []) }
+        history.menuItems = { [weak self] id in MenuAdapter.items(self?.menuBuilder.rowMenu(for: id) ?? []) }
         commitActions.squash.selectedCommitIDs = { [weak self] in
             guard let self else { return [] }
             return history.selectedRows.filter { self.viewModel.commits.indices.contains($0) && (self.viewModel.kinds[$0] == .commit || self.viewModel.kinds[$0] == .merge) }.map { self.viewModel.commits[$0].id }
         }
         history.tableView.onRelative = { [weak self] parent in self?.goToRelative(parent ? .parent : .child) }
-        history.pillMenuItems = { [weak self] row, ref in MenuAdapter.items(self?.menuBuilder.pillMenu(forRow: row, ref: ref) ?? []) }
+        history.pillMenuItems = { [weak self] id, ref in MenuAdapter.items(self?.menuBuilder.pillMenu(for: id, ref: ref) ?? []) }
 
         detail.onNavigate = { [weak self] sha in self?.history.navigate(to: sha) }
         detail.onSelectFiles = { [weak self] files in self?.showDiff(files) }

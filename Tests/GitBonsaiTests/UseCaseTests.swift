@@ -62,7 +62,7 @@ final class UseCaseTests: XCTestCase {
     func testHardResetOverChangesAsksAndDoesNothingOnNo() async throws {
         try fixture.repo.write("three.txt", "uncommitted\n")
         await tab.model.refresh(note: nil)
-        let menu = tab.menus.rowMenu(forRow: try tab.row(of: fixture.root))
+        let menu = tab.menus.rowMenu(for: fixture.root)
         try XCTUnwrap(menu.entry("Hard – discard changes…")).run()
         try await waitUntil { !self.tab.prompter.asked.isEmpty }
         try await settle()
@@ -75,7 +75,7 @@ final class UseCaseTests: XCTestCase {
         try fixture.repo.write("three.txt", "uncommitted\n")
         await tab.model.refresh(note: nil)
         tab.prompter.confirmations = [true]
-        let menu = tab.menus.rowMenu(forRow: try tab.row(of: fixture.root))
+        let menu = tab.menus.rowMenu(for: fixture.root)
         try XCTUnwrap(menu.entry("Hard – discard changes…")).run()
         try await waitUntil { (try? self.headSHA()) == self.fixture.root && self.tab.model.undoOffer != nil }
         XCTAssertEqual(tab.model.undoOffer?.operation, "git reset --hard · 2 commits are already on origin/main; push afterwards only with --force-with-lease")
@@ -83,7 +83,7 @@ final class UseCaseTests: XCTestCase {
 
     /// A soft reset loses nothing, so it runs at once; the status line offers to undo it and names the published commits it rewrites.
     func testSoftResetRunsWithoutAskingAndCanBeUndone() async throws {
-        let menu = tab.menus.rowMenu(forRow: try tab.row(of: fixture.tagged))
+        let menu = tab.menus.rowMenu(for: fixture.tagged)
         try XCTUnwrap(menu.entry("Soft – keep changes staged")).run()
         try await waitUntil { (try? self.headSHA()) == self.fixture.tagged && self.tab.model.undoOffer != nil }
         XCTAssertEqual(tab.prompter.asked, [])

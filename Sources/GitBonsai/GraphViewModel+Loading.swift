@@ -14,7 +14,7 @@ extension GraphViewModel {
         checkedTips = nil
         reachableFromHead = []
         maxLaneCount = 1
-        onReset?(focus)
+        onChange?(.reset(focus))
         load()
     }
 
@@ -62,7 +62,7 @@ extension GraphViewModel {
             computeReachability()
             isLoading = false
             readRevision += 1
-            onMetadataChanged?()
+            onChange?(.repositoryRead)
             publishStatus()
             // Once per tab and after the first load, so it never competes with it; the next load streams from the graph.
             if !hasCheckedCommitGraph {
@@ -193,8 +193,8 @@ extension GraphViewModel {
         case .followHead: head == headBefore ? .keepSelection : .current
         default: requested
         }
-        onRowsRebuilt?(rowDiff(layoutDiff, from: shown, to: next), focus)
-        onMetadataChanged?()
+        onChange?(.rowsRebuilt(rowDiff(layoutDiff, from: shown, to: next), focus))
+        onChange?(.repositoryRead)
         setSummary(loadedSummary + " · " + String(localized: "history.status.view", defaultValue: "view \(elapsed(since: start))", bundle: .module, comment: "Status line: how long updating the history view took, e.g. view 3 ms"))
         // The other worktrees' change counters are slow to gather and nothing waits for them.
         Task { await loadWorktreeStatuses() }
@@ -258,18 +258,18 @@ extension GraphViewModel {
         let outcome = await LogLoader.stream(running, onBatch: { batch in
             let range = history.append(batch.commits, rows: batch.rows, kinds: batch.kinds)
             maxLaneCount = batch.maxLaneCount
-            onRowsAppended?(range)
+            onChange?(.rowsAppended(range))
             if !opened, history.commitCount >= LogLoader.firstScreenful {
                 opened = true
                 opening.end("\(LogLoader.firstScreenful) rows")
             }
             // HEAD arrived in this batch: the new first row shifts every row that is already on screen.
-            if history.wipRow == nil, insertWipRow(into: &history, status: status) { onRowsShifted?() }
+            if history.wipRow == nil, insertWipRow(into: &history, status: status) { onChange?(.rowsShifted) }
         }, onProgress: {
             setSummary(String(localized: "common.commitCount", defaultValue: "\(commits.count) commits", bundle: .module) + " · " + elapsed(since: start))
         })
         // Without any commit no batch arrived to put the working directory row on.
-        if history.wipRow == nil, outcome.isFinished, insertWipRow(into: &history, status: status) { onRowsShifted?() }
+        if history.wipRow == nil, outcome.isFinished, insertWipRow(into: &history, status: status) { onChange?(.rowsShifted) }
         switch outcome {
         case .finished:
             loadDuration = elapsed(since: start)
@@ -296,7 +296,7 @@ extension GraphViewModel {
     private func loadRefs() async {
         do {
             (refs, refsByCommit) = try await RefLoader.refs(of: repository)
-            onMetadataChanged?()
+            onChange?(.refsRead)
         } catch {
             setSummary(String(localized: "history.status.refsFailed", defaultValue: "Reading refs failed: \(String(describing: error))", bundle: .module))
         }
@@ -318,7 +318,7 @@ extension GraphViewModel {
         _ = await (refsTask, worktreesTask)
         if Task.isCancelled { return }
         hasSidebarContent = true
-        onMetadataChanged?()
+        onChange?(.sidebarReady)
     }
 
     private func loadWorktrees() async {
@@ -329,7 +329,7 @@ extension GraphViewModel {
     private func loadWorktreeList() async {
         guard let list = await WorktreeLoader.list(of: repository, keeping: worktrees) else { return }
         worktrees = list
-        onMetadataChanged?()
+        onChange?(.worktreesRead)
     }
 
     private func loadWorktreeStatuses() async {
@@ -337,7 +337,7 @@ extension GraphViewModel {
         // A switch that happened meanwhile brought its own list; these counters belong to the old one.
         guard infos.map(\.worktree) == worktrees.map(\.worktree) else { return }
         worktrees = infos
-        onMetadataChanged?()
+        onChange?(.worktreesRead)
     }
 
     private func setSummary(_ summary: String) {
@@ -351,7 +351,7 @@ extension GraphViewModel {
     }
 
     private func publishStatus() {
-        onStatusChanged?(statusLine.text)
+        onChange?(.statusLine(statusLine.text))
     }
 
     func elapsed(since start: ContinuousClock.Instant) -> String {

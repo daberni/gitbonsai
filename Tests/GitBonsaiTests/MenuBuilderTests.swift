@@ -55,8 +55,7 @@ final class MenuBuilderTests: XCTestCase {
 
     /// On a pill the commit section offers Copy SHA, Create Worktree… and the rebase onto the commit, so the branch's section leaves them out.
     func testPillMenuZipsTheBranchWithItsCommitWithoutDuplicates() throws {
-        let row = try tab.row(of: fixture.feature)
-        let menu = tab.menus.pillMenu(forRow: row, ref: .branch("feature"))
+        let menu = tab.menus.pillMenu(for: fixture.feature, ref: .branch("feature"))
         let titles = menu.joined().map(\.plainTitle)
         XCTAssertEqual(titles.filter { $0 == "Copy \(short(fixture.feature))" }.count, 1)
         XCTAssertEqual(titles.filter { $0 == "Create Worktree…" }.count, 1)
@@ -68,10 +67,8 @@ final class MenuBuilderTests: XCTestCase {
 
     /// The row menu of a commit with one branch pill equals that pill's menu; with several branch pills each leads as a submenu.
     func testRowMenuLeadsWithASubmenuPerBranchWhenSeveralSitOnTheCommit() throws {
-        let single = try tab.row(of: fixture.feature)
-        XCTAssertEqual(tab.menus.rowMenu(forRow: single).outline, tab.menus.pillMenu(forRow: single, ref: .branch("feature")).outline)
-        let shared = try tab.row(of: fixture.head)
-        let leading = try XCTUnwrap(tab.menus.rowMenu(forRow: shared).first)
+        XCTAssertEqual(tab.menus.rowMenu(for: fixture.feature).outline, tab.menus.pillMenu(for: fixture.feature, ref: .branch("feature")).outline)
+        let leading = try XCTUnwrap(tab.menus.rowMenu(for: fixture.head).first)
         XCTAssertEqual(leading.map(\.plainTitle), ["main", "other"])
         XCTAssertNotNil(leading[1].submenu?.entry("Switch to Worktree wt"))
     }
@@ -79,10 +76,9 @@ final class MenuBuilderTests: XCTestCase {
     /// Stash menus follow the shared group order, the same in the Stashes list and on the history's stash row.
     func testStashMenusFollowTheGroupOrder() throws {
         let stash = try XCTUnwrap(tab.model.stashes.first).commitID
-        let row = try XCTUnwrap(tab.model.kinds.firstIndex(of: .stash))
         let expected = [["Show Diff"], ["Apply Stash", "Pop Stash"], ["Drop Stash…"], ["Create Branch…"], ["Copy \(short(stash))"]]
         XCTAssertEqual(tab.menus.menu(for: .stash(stash), in: .sidebar).outline, expected)
-        XCTAssertEqual(tab.menus.rowMenu(forRow: row).outline, expected)
+        XCTAssertEqual(tab.menus.rowMenu(for: stash).outline, expected)
     }
 
     /// The Tags list leads with the jump and checks out detached; on a pill the commit's own checkout covers that. origin lacks the tag, so it is offered a push and no delete.
@@ -90,7 +86,7 @@ final class MenuBuilderTests: XCTestCase {
         try await waitUntil { self.tab.tags.isSettled && !self.tab.tags.rows.remoteOffers("v1", remotes: ["origin"]).allSatisfy(\.canDelete) }
         let list = tab.menus.menu(for: .tag("v1"), in: .sidebar)
         XCTAssertEqual(list.outline, [["Jump to Commit", "Checkout (Detached HEAD)"], ["Push v1 to origin"], ["Delete v1"], ["Copy v1"]])
-        let pill = tab.menus.pillMenu(forRow: try tab.row(of: fixture.tagged), ref: .tag("v1"))
+        let pill = tab.menus.pillMenu(for: fixture.tagged, ref: .tag("v1"))
         XCTAssertNil(pill.entry("Checkout (Detached HEAD)"))
         XCTAssertNotNil(pill.entry("Checkout Commit \(short(fixture.tagged)) (Detached HEAD)"))
         XCTAssertEqual(pill.outline.last, ["Copy v1", "Copy \(short(fixture.tagged))", "Save Patch…"])
@@ -98,10 +94,10 @@ final class MenuBuilderTests: XCTestCase {
 
     /// Moves of a commit say why they cannot run instead of disappearing.
     func testRewriteEntriesSayWhyTheyAreDisabled() throws {
-        let head = tab.menus.rowMenu(forRow: try tab.row(of: fixture.head))
+        let head = tab.menus.rowMenu(for: fixture.head)
         XCTAssertEqual(head.entry("Move up")?.disabledReason, "Already the topmost commit")
         XCTAssertTrue(head.entry("Move down")?.isEnabled ?? false)
-        let root = tab.menus.rowMenu(forRow: try tab.row(of: fixture.root))
+        let root = tab.menus.rowMenu(for: fixture.root)
         XCTAssertEqual(root.entry("Drop Commit")?.disabledReason, "The repository’s first commit has no parent")
         XCTAssertEqual(root.entry("Move down")?.disabledReason, "The repository’s first commit has no parent")
     }
@@ -134,7 +130,7 @@ final class MenuBuilderTests: XCTestCase {
         for title in ["Push feature", "Create Branch…", "Copy feature", "Rename…"] {
             XCTAssertEqual(branch.entry(title)?.isEnabled, true, title)
         }
-        let row = tab.menus.rowMenu(forRow: try tab.row(of: fixture.tagged))
+        let row = tab.menus.rowMenu(for: fixture.tagged)
         XCTAssertEqual(row.entry("Reset main to here")?.disabledReason, "Rebase in progress")
         XCTAssertEqual(row.entry("Revert Commit")?.disabledReason, "Rebase in progress")
         XCTAssertEqual(row.entry("Edit Message")?.disabledReason, "Rebase in progress")

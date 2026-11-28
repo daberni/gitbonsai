@@ -32,7 +32,7 @@ final class RebaseOntoMenuTests: XCTestCase {
         defer { tab.context.lifecycle.close() }
         try await tab.load()
 
-        let menu = tab.menus.rowMenu(forRow: try tab.row(of: main))
+        let menu = tab.menus.rowMenu(for: main)
         try XCTUnwrap(menu.entry("Rebase stacked onto main")).run()
 
         try await waitUntil { (try? self.subjects(fixture, "main..stacked")) == ["s2", "s1"] }
@@ -75,7 +75,7 @@ final class RebaseOntoMenuTests: XCTestCase {
         defer { tab.context.lifecycle.close() }
         try await tab.load()
 
-        let menu = tab.menus.rowMenu(forRow: try tab.row(of: main))
+        let menu = tab.menus.rowMenu(for: main)
         try XCTUnwrap(menu.entry("Rebase work onto main")).run()
 
         try await waitUntil { (try? self.subjects(fixture, "main..work").sorted()) == ["w1", "x1", "y1"] }
