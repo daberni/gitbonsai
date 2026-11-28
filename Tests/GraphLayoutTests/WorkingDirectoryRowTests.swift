@@ -3,7 +3,7 @@ import GitEngine
 import GraphLayout
 
 final class WorkingDirectoryRowTests: XCTestCase {
-    private func commit(_ id: ObjectID, parents: [ObjectID] = []) -> Commit {
+    private func commit(_ id: ObjectName, parents: [ObjectName] = []) -> Commit {
         let date = Date(timeIntervalSince1970: 0)
         return Commit(id: id, parents: parents, authorName: "a", authorEmail: "a@x", authorDate: date, committerName: "c", committerEmail: "c@x", committerDate: date, subject: id.rawValue, body: "")
     }
@@ -13,13 +13,13 @@ final class WorkingDirectoryRowTests: XCTestCase {
         [commit("F", parents: ["A"]), commit("M", parents: ["B"]), commit("B", parents: ["A"]), commit("A")]
     }
 
-    private func rows(pinned head: ObjectID?) -> [GraphRow] {
+    private func rows(pinned head: ObjectName?) -> [GraphRow] {
         var layout = GraphLayout(pinned: head)
         return history.map { layout.append($0) }
     }
 
     func testRowFollowsHeadIntoItsLaneWithAStrandThroughTheRowsAbove() {
-        for head: ObjectID in ["F", "B"] {
+        for head: ObjectName in ["F", "B"] {
             let original = rows(pinned: head)
             var rows = original
             let headIndex = rows.firstIndex { $0.commitID == head }!
@@ -47,7 +47,7 @@ final class WorkingDirectoryRowTests: XCTestCase {
     }
 
     func testRemovingRestoresTheLaidOutRows() {
-        for head: ObjectID in ["F", "M", "B", "A"] {
+        for head: ObjectName in ["F", "M", "B", "A"] {
             let original = rows(pinned: head)
             var rows = original
             let wip = WorkingDirectoryRow.insert(id: "WIP", into: &rows, headIndex: original.firstIndex { $0.commitID == head }!)

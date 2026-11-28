@@ -9,9 +9,9 @@ extension Repository: GitScope {}
 
 extension Repository {
     /// The full SHA of the commit `revision` names, or nil when it names none. For revisions a user typed: one that starts with a dash is never read as an option.
-    public func resolveCommit(_ revision: Revision) async -> ObjectID? { await resolvedCommit(revision) }
+    public func resolveCommit(_ revision: Revision) async -> ObjectName? { await resolvedCommit(revision) }
     /// The best common ancestor of two commits, or nil when they share none.
-    public func mergeBase(_ first: Revision, _ second: Revision) async -> ObjectID? { await mergeBaseOf(first, second) }
+    public func mergeBase(_ first: Revision, _ second: Revision) async -> ObjectName? { await mergeBaseOf(first, second) }
     /// The number of commits in `base..tip`, which a rebase from `base` moves.
     public func commitCount(from base: Revision, to tip: Revision) async throws -> Int { try await countCommits(from: base, to: tip) }
 }
@@ -19,14 +19,14 @@ extension Repository {
 /// Reading single values: the commit a revision names and a config value.
 extension GitScope {
     /// The full SHA of the commit `revision` names; throws git's error when it names none.
-    func commitID(of revision: Revision) async throws -> ObjectID {
-        ObjectID(try await runner.run(["rev-parse", "--verify", "\(revision)^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
+    func commitID(of revision: Revision) async throws -> ObjectName {
+        ObjectName(try await runner.run(["rev-parse", "--verify", "\(revision)^{commit}"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    func resolvedCommit(_ revision: Revision) async -> ObjectID? {
+    func resolvedCommit(_ revision: Revision) async -> ObjectName? {
         guard !revision.rawValue.isEmpty, !revision.rawValue.hasPrefix("-"), let result = try? await runner.run(["rev-parse", "--verify", "--quiet", "--end-of-options", "\(revision)^{commit}"]) else { return nil }
         let sha = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return sha.isEmpty ? nil : ObjectID(sha)
+        return sha.isEmpty ? nil : ObjectName(sha)
     }
 
     /// Whether `ancestor` is `descendant` or one of its ancestors.
@@ -43,10 +43,10 @@ extension GitScope {
     }
 
     /// The best common ancestor of two commits, or nil when they share none.
-    func mergeBaseOf(_ first: Revision, _ second: Revision) async -> ObjectID? {
+    func mergeBaseOf(_ first: Revision, _ second: Revision) async -> ObjectName? {
         guard let result = try? await runner.run(["merge-base", first.rawValue, second.rawValue]) else { return nil }
         let sha = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return sha.isEmpty ? nil : ObjectID(sha)
+        return sha.isEmpty ? nil : ObjectName(sha)
     }
 
     /// The number of commits in `base..tip`, which a rebase from `base` moves.
@@ -56,8 +56,8 @@ extension GitScope {
     }
 
     /// The tree of a root commit's missing parent, in the repository's hash format.
-    func emptyTree() async throws -> ObjectID {
-        ObjectID(try await runner.run(["hash-object", "-t", "tree", "/dev/null"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
+    func emptyTree() async throws -> ObjectName {
+        ObjectName(try await runner.run(["hash-object", "-t", "tree", "/dev/null"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }
 

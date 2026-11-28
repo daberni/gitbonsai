@@ -8,7 +8,7 @@ public enum CheckoutTarget: Sendable, Hashable {
     /// Switch to local `branch` and fast-forward it to `to`, a remote-tracking branch; fails rather than merging when it cannot fast-forward.
     case fastForward(branch: RefName, to: RefName)
     /// Detached HEAD at a commit.
-    case commit(ObjectID)
+    case commit(ObjectName)
 
     /// How the target reads in a stash message and the command log: the branch name or the short SHA.
     public var label: String {
@@ -79,7 +79,7 @@ extension Worktree {
 
     /// Stashes tracked and untracked changes under `message`; nil when there was nothing to stash.
     /// The status ignores submodules: git cannot stash a dirty submodule and would exit successfully without a stash.
-    private func stashLocalChanges(message: String) async throws -> Stash? {
+    private func stashLocalChanges(message: String) async throws -> StashEntry? {
         let status = try await runner.run(["status", "--porcelain", "-z", "--untracked-files=normal", "--ignore-submodules=all"])
         guard !status.stdout.isEmpty else { return nil }
         return try await stash(message: message, scope: .includingUntracked)?.stash

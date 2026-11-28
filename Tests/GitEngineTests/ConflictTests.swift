@@ -282,7 +282,7 @@ final class ConflictTests: XCTestCase {
 
         let commits = try await fixture.worktree.conflictCommits(touching: ["f.txt"])
 
-        XCTAssertEqual(Set(commits.map(\.id)), Set([try fixture.objectID("HEAD"), try fixture.objectID("MERGE_HEAD")]))
+        XCTAssertEqual(Set(commits.map(\.id)), Set([try fixture.objectName("HEAD"), try fixture.objectName("MERGE_HEAD")]))
     }
 
     // MARK: Renames

@@ -20,7 +20,7 @@ final class GraphViewModel {
         /// The action may have moved HEAD, such as a reset, pull, rebase or undo: `current` when HEAD is on another commit afterwards, else `keepSelection`.
         case followHead
         /// The action moved HEAD away from `from`, such as a pull: a selection on that commit moves to the new HEAD, any other selection stays. `from` is read before git runs, since a refresh from the file watcher can take in the new HEAD first.
-        case followSelectedHead(from: ObjectID?)
+        case followSelectedHead(from: ObjectName?)
     }
 
     static let wipID = HistoryRows.wipID
@@ -31,9 +31,9 @@ final class GraphViewModel {
     var kinds: [RowKind] { history.kinds }
     // Only real changes count, so a reconcile that read the same state leaves the sidebar alone.
     var refs: [Ref] = [] { didSet { if refs != oldValue { sidebarChanges += 1 } } }
-    var refsByCommit: [ObjectID: [Ref]] = [:]
-    var stashes: [Stash] = [] { didSet { if stashes != oldValue { sidebarChanges += 1 } } }
-    var stashesByCommit: [ObjectID: Stash] = [:]
+    var refsByCommit: [ObjectName: [Ref]] = [:]
+    var stashes: [StashEntry] = [] { didSet { if stashes != oldValue { sidebarChanges += 1 } } }
+    var stashesByCommit: [ObjectName: StashEntry] = [:]
     var worktrees: [WorktreeInfo] = [] {
         didSet {
             guard worktrees != oldValue else { return }
@@ -91,12 +91,12 @@ final class GraphViewModel {
     /// The working tree the tab shows; rebound when the tab moves to another worktree of the same repository.
     private(set) var worktree: Worktree
     /// The commit the current layout keeps the leftmost lane for.
-    var layoutHead: ObjectID?
+    var layoutHead: ObjectName?
     var loadTask: Task<Void, Never>?
     var loadDuration = ""
     /// Counted live, because a refresh can drop commits and lay them out again.
     var loadedSummary: String { [String(localized: "common.commitCount", defaultValue: "\(history.commitCount) commits", bundle: .module), String(localized: "history.status.lanes", defaultValue: "\(maxLaneCount) lanes", bundle: .module, comment: "Status line: lanes of the commit graph"), String(localized: "history.status.stashes", defaultValue: "\(stashes.count) stashes", bundle: .module), String(localized: "history.status.loadedIn", defaultValue: "loaded in \(loadDuration)", bundle: .module, comment: "Status line: how long reading the history took, e.g. 26 ms")].joined(separator: " · ") }
-    var reachableFromHead: Set<ObjectID> = []
+    var reachableFromHead: Set<ObjectName> = []
     private var sidebarChanges = 0
     /// Counts the loads and refreshes that read the whole repository; what depends on more than the view model's state, such as remotes, upstream or a running operation, is read again only when it changes.
     var readRevision = 0
@@ -108,7 +108,7 @@ final class GraphViewModel {
     /// Counts full reloads; a refresh that began before one drops its rows.
     var loadGeneration = 0
     /// The history starting points the loaded commits were last checked against; nil until a refresh checked them after a load.
-    var checkedTips: Set<ObjectID>?
+    var checkedTips: Set<ObjectName>?
     /// The order the loaded history is in; a different choice in the settings reads it again.
     private(set) var historyOrder: HistoryOrder
     private let observers = NotificationObservers()
@@ -144,7 +144,7 @@ final class GraphViewModel {
         reload()
     }
 
-    var headSHA: ObjectID? { status?.branch.headSHA }
+    var headSHA: ObjectName? { status?.branch.headSHA }
     var currentBranch: RefName? { status?.branch.branch }
 
     /// Full ref names of branches checked out in a worktree other than this window's. Kept, since every history row asks while it draws and resolving paths costs file system calls.
@@ -171,11 +171,11 @@ final class GraphViewModel {
         URL(fileURLWithPath: worktree.path).resolvingSymlinksInPath().path == URL(fileURLWithPath: self.worktree.path).resolvingSymlinksInPath().path
     }
 
-    func rowIndex(of commitID: ObjectID) -> Int? {
+    func rowIndex(of commitID: ObjectName) -> Int? {
         history.rowIndex(of: commitID)
     }
 
-    func isReachableFromHead(_ commitID: ObjectID) -> Bool {
+    func isReachableFromHead(_ commitID: ObjectName) -> Bool {
         reachableFromHead.isEmpty || reachableFromHead.contains(commitID)
     }
 

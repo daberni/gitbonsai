@@ -7,7 +7,7 @@ import XCTest
 final class CarryFeedbackTests: XCTestCase {
     private var repo: FixtureRepo!
     private var tab: TabFixture!
-    private var dev: ObjectID = ""
+    private var dev: ObjectName = ""
 
     /// main at base; `dev` one commit ahead, changing shared.txt.
     override func setUp() async throws {
@@ -33,7 +33,7 @@ final class CarryFeedbackTests: XCTestCase {
         useCase.fastForward(to: .commit(dev))
         try await waitUntil { tab.prompter.toasts.count == 1 }
 
-        XCTAssertEqual(try repo.objectID("HEAD"), dev)
+        XCTAssertEqual(try repo.objectName("HEAD"), dev)
         XCTAssertEqual(tab.prompter.reports, [])
         XCTAssertTrue(FileManager.default.fileExists(atPath: repo.path + "/notes.txt"))
     }
@@ -48,7 +48,7 @@ final class CarryFeedbackTests: XCTestCase {
 
         XCTAssertEqual(tab.prompter.toasts, ["Local changes came back with conflicts in 1 file; the stash “autostash” stays"])
         XCTAssertEqual(tab.prompter.reports, [])
-        XCTAssertEqual(try repo.objectID("HEAD"), dev)
+        XCTAssertEqual(try repo.objectName("HEAD"), dev)
     }
 
     func testStashedRetryThatConflictsToastsWithCountAndShowsConflicts() async throws {
@@ -62,6 +62,6 @@ final class CarryFeedbackTests: XCTestCase {
 
         XCTAssertEqual(tab.prompter.toasts, ["Local changes came back with conflicts in 1 file; the stash “GitBonsai: before git merge --ff-only” stays"])
         XCTAssertEqual(tab.prompter.reports, [])
-        XCTAssertEqual(try repo.objectID("HEAD"), dev)
+        XCTAssertEqual(try repo.objectName("HEAD"), dev)
     }
 }

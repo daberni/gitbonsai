@@ -24,7 +24,7 @@ public enum RefsParser {
                 fullName: RefName(fullName),
                 name: name,
                 kind: kind,
-                target: ObjectID(peeled.isEmpty ? fields[2] : peeled),
+                target: ObjectName(peeled.isEmpty ? fields[2] : peeled),
                 isHead: fields[4] == "*",
                 upstream: fields[5].isEmpty ? nil : RefName(fields[5]),
                 ahead: ahead,

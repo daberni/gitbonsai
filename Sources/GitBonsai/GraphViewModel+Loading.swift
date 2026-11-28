@@ -213,7 +213,7 @@ extension GraphViewModel {
     }
 
     /// Reads the whole log into rows of their own while the table keeps showing the current ones. Nil when the log could not be read to its end.
-    private func readHistory(head: ObjectID?, stashesByCommit: [ObjectID: Stash]) async -> (HistoryRows, Int)? {
+    private func readHistory(head: ObjectName?, stashesByCommit: [ObjectName: StashEntry]) async -> (HistoryRows, Int)? {
         let start = ContinuousClock.now
         let loader = LogLoader(worktree: worktree, stashesByCommit: stashesByCommit, head: head, order: historyOrder)
         var read = HistoryRows()
@@ -248,7 +248,7 @@ extension GraphViewModel {
     /// What `load` reads off the main actor before the history arrives: status and stashes, and the log already streaming from them.
     struct Prelude: Sendable {
         let status: RepositoryStatus?
-        let stashes: (stashes: [Stash], byCommit: [ObjectID: Stash])?
+        let stashes: (stashes: [StashEntry], byCommit: [ObjectName: StashEntry])?
         let log: LogLoader.Running
     }
 

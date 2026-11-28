@@ -27,7 +27,7 @@ extension Repository {
             let type = isAnnotated ? fields[6] : fields[1]
             guard !fields[0].isEmpty, !commitID.isEmpty, type == "commit" else { return nil }
             let seconds = TimeInterval(fields[4]) ?? 0
-            return Tag(ref: .tag(fields[0]), commitID: ObjectID(commitID), isAnnotated: isAnnotated, date: Date(timeIntervalSince1970: seconds), subject: fields[5])
+            return Tag(ref: .tag(fields[0]), commitID: ObjectName(commitID), isAnnotated: isAnnotated, date: Date(timeIntervalSince1970: seconds), subject: fields[5])
         }
     }
 

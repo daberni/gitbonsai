@@ -6,14 +6,14 @@ public struct Worktree: Sendable, Identifiable {
     /// What the worktree has checked out.
     public enum Head: Sendable, Hashable {
         /// A branch, at `commit`; nil while the branch has no commit yet.
-        case branch(RefName, at: ObjectID?)
-        case detached(ObjectID)
+        case branch(RefName, at: ObjectName?)
+        case detached(ObjectName)
 
         public var branch: RefName? {
             if case .branch(let branch, _) = self { branch } else { nil }
         }
 
-        public var commit: ObjectID? {
+        public var commit: ObjectName? {
             switch self {
             case .branch(_, let commit): commit
             case .detached(let commit): commit
@@ -55,7 +55,7 @@ public struct Worktree: Sendable, Identifiable {
         runner = repository.runner(for: path)
     }
 
-    public var headSHA: ObjectID? { head?.commit }
+    public var headSHA: ObjectName? { head?.commit }
     public var branch: RefName? { head?.branch }
     public var isDetached: Bool { if case .detached = head { true } else { false } }
     public var branchName: String? { branch?.branchName }

@@ -7,7 +7,7 @@ import XCTest
 final class ConflictFeedbackTests: XCTestCase {
     private var repo: FixtureRepo!
     private var tab: TabFixture!
-    private var base: ObjectID = ""
+    private var base: ObjectName = ""
 
     /// `main` and `side` both change a.txt and b.txt from a common base; HEAD is on `main`.
     override func setUp() async throws {
@@ -32,7 +32,7 @@ final class ConflictFeedbackTests: XCTestCase {
     private var runner: ActionRunner { ActionRunner(context: tab.model, prompter: tab.prompter) }
 
     private func commit(_ ref: String) async throws -> Commit {
-        let sha = try repo.objectID(ref)
+        let sha = try repo.objectName(ref)
         return try XCTUnwrap(tab.model.commits.first { $0.id == sha })
     }
 

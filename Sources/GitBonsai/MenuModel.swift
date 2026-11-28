@@ -190,7 +190,7 @@ enum MenuAdapter {
 
 /// "Copy <SHA>", copying the full SHA.
 extension MenuEntry {
-    @MainActor static func copySHA(_ sha: ObjectID, to pasteboard: Pasteboard) -> MenuEntry {
+    @MainActor static func copySHA(_ sha: ObjectName, to pasteboard: Pasteboard) -> MenuEntry {
         MenuEntry(LocalizedStringResource("commit.menu.copySHA", defaultValue: "Copy \(sha.pill)", bundle: .module)) { pasteboard.copy(sha.rawValue) }
     }
 }

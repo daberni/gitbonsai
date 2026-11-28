@@ -14,9 +14,9 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     /// Several rows when commits are compared (⌘-click, ⇧-click); never the working directory among them.
     var selectedRows = IndexSet()
     /// The commit of the selected row. Rows are rebuilt before the table hears of it, so the index alone no longer names the commit then.
-    var selectedID: ObjectID?
+    var selectedID: ObjectName?
     /// The commits of the other selected rows, kept by ID for the same reason.
-    var otherSelectedIDs: [ObjectID] = []
+    var otherSelectedIDs: [ObjectName] = []
     /// While the table takes in new rows, its passing selections are no choice of the user's.
     var isApplyingRows = false
     private var multiSelection = HistoryMultiSelection()
@@ -24,8 +24,8 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     private var isExtendingRange = false
     /// The selected commit, the others selected with it, and how far its row sat below the top of the visible area.
     struct Anchor {
-        let id: ObjectID
-        let others: [ObjectID]
+        let id: ObjectName
+        let others: [ObjectName]
         let offset: CGFloat
         /// The history was scrolled to its very top: it stays there, so rows added above show and the selection moves down instead.
         let pinnedToTop: Bool
@@ -34,7 +34,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     /// What a reload shows once it finished: the anchor to restore, or nil for the current row.
     var focusAfterReload: Anchor?
     /// Commits a rewrite replaced, by their old ID: the selection follows them to their new rows once the history is read again.
-    var rewrittenCommits: [ObjectID: ObjectID] = [:]
+    var rewrittenCommits: [ObjectName: ObjectName] = [:]
     /// A reload asked to select HEAD once it finished.
     /// A reload asked to bring the current row into view once it finished, since the action moved HEAD.
     var currentAfterReload = false
@@ -46,11 +46,11 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     /// The selection changed; empty when nothing is selected.
     var onSelect: ((IndexSet) -> Void)?
     /// Double click on a row, while no other rows are selected, with the ref pill it hit, in the row or in its expanded labels. Rows are passed on by their commit ID, so the receiver never meets a row a reload moved.
-    var onActivate: ((_ commitID: ObjectID, PillRef?) -> Void)?
+    var onActivate: ((_ commitID: ObjectName, PillRef?) -> Void)?
     /// Items for the context menu of a row.
-    var menuItems: ((_ commitID: ObjectID) -> [NSMenuItem])?
+    var menuItems: ((_ commitID: ObjectName) -> [NSMenuItem])?
     /// Items for the context menu of one ref pill of a row, in the row and in its expanded labels.
-    var pillMenuItems: ((_ commitID: ObjectID, PillRef) -> [NSMenuItem])?
+    var pillMenuItems: ((_ commitID: ObjectName, PillRef) -> [NSMenuItem])?
 
     let viewModel: GraphViewModel
     private let header = HistoryHeaderView()
@@ -147,7 +147,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     // MARK: Selection and navigation
 
-    func navigate(to sha: ObjectID) {
+    func navigate(to sha: ObjectName) {
         guard let index = viewModel.rowIndex(of: sha) else { NSSound.beep(); return }
         search.userSelected()
         select(row: index, scroll: true)
@@ -245,7 +245,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     /// The commit, stash or working directory a row shows.
-    private func commitID(at row: Int) -> ObjectID? {
+    private func commitID(at row: Int) -> ObjectName? {
         viewModel.commits.indices.contains(row) ? viewModel.commits[row].id : nil
     }
 

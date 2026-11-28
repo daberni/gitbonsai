@@ -86,7 +86,7 @@ final class HistoryOrderTests: XCTestCase {
 
     /// A stash dropped between reading the refs and reading the order names a commit that may be gone.
     func testAStashCommitThatIsGoneLeavesTheRestOfTheOrder() async throws {
-        let missing = ObjectID(String(repeating: "1", count: 40))
+        let missing = ObjectName(String(repeating: "1", count: 40))
         let ids = try await repo.worktree.historyOrder(.date, stashCommits: [missing])
         let commits = try await history(.date)
         XCTAssertEqual(ids.count, commits.count)

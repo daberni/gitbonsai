@@ -2,7 +2,7 @@ import Foundation
 
 /// The full name of an object, in gitglossary(7) words its object name: 40 hex characters, 64 in a SHA-256 repository.
 /// A type of its own, so that an object name, a ref name and a revision expression cannot stand in for each other.
-public struct ObjectID: RawRepresentable, Hashable, Comparable, Sendable, Codable, CustomStringConvertible {
+public struct ObjectName: RawRepresentable, Hashable, Comparable, Sendable, Codable, CustomStringConvertible {
     public let rawValue: String
 
     /// Takes git's output as it is; git only prints full object names where the engine reads them.
@@ -19,7 +19,7 @@ public struct ObjectID: RawRepresentable, Hashable, Comparable, Sendable, Codabl
 
     public var description: String { rawValue }
 
-    public static func < (lhs: ObjectID, rhs: ObjectID) -> Bool { lhs.rawValue < rhs.rawValue }
+    public static func < (lhs: ObjectName, rhs: ObjectName) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
 /// A ref by its full name (`refs/heads/main`, `refs/remotes/origin/main`, `refs/tags/v1`, `refs/stash`), in gitglossary(7) words a refname.
@@ -62,7 +62,7 @@ public struct RefName: RawRepresentable, Hashable, Comparable, Sendable, Codable
     public static func < (lhs: RefName, rhs: RefName) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
-extension ObjectID {
+extension ObjectName {
     /// The object as a revision, for an operation that also accepts refs and expressions.
     public var revision: Revision { Revision(rawValue: rawValue) }
 }

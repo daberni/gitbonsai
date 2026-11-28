@@ -126,8 +126,8 @@ final class RefSelectionTests: XCTestCase {
 
     /// Tags of a tree or a blob are no commits; as history tips they were never loaded and made every refresh read the whole log again.
     func testTagsOfTreesAndBlobsAreLeftOutOfRefsTagsAndTheRefreshPlan() async throws {
-        let tree = try fixture.objectID("HEAD^{tree}")
-        let blob = try fixture.objectID("HEAD:file.txt")
+        let tree = try fixture.objectName("HEAD^{tree}")
+        let blob = try fixture.objectName("HEAD:file.txt")
         try fixture.git("tag", "light-tree", tree)
         try fixture.git("tag", "-a", "annotated-blob", "-m", "blob", blob)
         try fixture.git("tag", "release")

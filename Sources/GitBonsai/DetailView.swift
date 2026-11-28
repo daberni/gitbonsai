@@ -4,7 +4,7 @@ import GitEngine
 /// The right panel. It has no tabs: it follows the selection in the history (a commit, or the working directory).
 final class DetailView: NSView {
     private typealias M = Theme.Detail
-    var onNavigate: ((ObjectID) -> Void)?
+    var onNavigate: ((ObjectName) -> Void)?
     /// "Discard all": the trash in the working directory's title.
     var onDiscardAll: ((StagingUseCase.DiscardScope) -> Void)?
     /// Whether the shown commit's message can be edited; nil offers nothing, for commits off the current branch's line.
@@ -15,13 +15,13 @@ final class DetailView: NSView {
     let files = DetailFilesController()
 
     private let stack = NSStackView()
-    var parentTargets: [ObjectID] = []
+    var parentTargets: [ObjectName] = []
     var copySHA = (full: "", short: "")
     var copyButton: NSButton?
     var parentLinks: [NSButton] = []
     private var isShowingWorkingDirectory = false
     /// The shown commit's subject and body labels, which the message editor takes the place of.
-    var message: (commitID: ObjectID, views: [NSView])?
+    var message: (commitID: ObjectName, views: [NSView])?
     private(set) var messageEditor: CommitMessageEditor?
     var subjectLabel: NSTextField?
     /// The title line: the title with the SHA (or the working directory's trash) at the left, the parent links at its right end, in the same place for every row.
@@ -203,7 +203,7 @@ final class DetailView: NSView {
     }
 
     /// Puts the editor where the subject and body of `commitID` are; false when another commit is shown.
-    func beginEditingMessage(of commitID: ObjectID, with editor: CommitMessageEditor) -> Bool {
+    func beginEditingMessage(of commitID: ObjectName, with editor: CommitMessageEditor) -> Bool {
         guard messageEditor == nil, let message, message.commitID == commitID, let first = message.views.first, let index = stack.arrangedSubviews.firstIndex(of: first) else { return false }
         message.views.forEach { $0.removeFromSuperview() }
         stack.insertArrangedSubview(editor, at: index)

@@ -4,7 +4,7 @@ import XCTest
 /// Fast-forwarding the checked-out branch to another ref or commit.
 final class FastForwardTests: XCTestCase {
     /// main at `base`, `dev` two commits ahead of it; main checked out.
-    private func makeRepo() throws -> (repo: FixtureRepo, base: ObjectID, dev: ObjectID) {
+    private func makeRepo() throws -> (repo: FixtureRepo, base: ObjectName, dev: ObjectName) {
         let repo = try FixtureRepo()
         let base = try repo.commit("base")
         try repo.git("switch", "-q", "-c", "dev")
@@ -23,7 +23,7 @@ final class FastForwardTests: XCTestCase {
         XCTAssertEqual(result.branch, .localBranch("main"))
         XCTAssertEqual(result.commits, 2)
         XCTAssertEqual(result.commandLine, "git merge --ff-only --autostash dev")
-        XCTAssertEqual(try repo.objectID("HEAD"), dev)
+        XCTAssertEqual(try repo.objectName("HEAD"), dev)
         XCTAssertTrue(FileManager.default.fileExists(atPath: repo.path + "/two.txt"))
     }
 
@@ -38,7 +38,7 @@ final class FastForwardTests: XCTestCase {
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .notFastForward(branch: .localBranch("main")))
         }
-        XCTAssertEqual(try repo.objectID("HEAD"), own)
+        XCTAssertEqual(try repo.objectName("HEAD"), own)
         XCTAssertNotEqual(own, base)
     }
 
@@ -53,7 +53,7 @@ final class FastForwardTests: XCTestCase {
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .upToDate(branch: .localBranch("dev")))
         }
-        XCTAssertEqual(try repo.objectID("dev"), dev)
+        XCTAssertEqual(try repo.objectName("dev"), dev)
     }
 
     func testFastForwardsToARemoteBranch() async throws {
@@ -68,7 +68,7 @@ final class FastForwardTests: XCTestCase {
         let result = try await local.worktree.fastForwardCurrentBranch(to: "refs/remotes/origin/dev")
 
         XCTAssertEqual(result.commandLine, "git merge --ff-only --autostash refs/remotes/origin/dev")
-        XCTAssertEqual(try local.objectID("HEAD"), dev)
+        XCTAssertEqual(try local.objectName("HEAD"), dev)
     }
 
     func testRefusesADetachedHead() async throws {
@@ -82,6 +82,6 @@ final class FastForwardTests: XCTestCase {
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .detachedHead)
         }
-        XCTAssertEqual(try repo.objectID("HEAD"), base)
+        XCTAssertEqual(try repo.objectName("HEAD"), base)
     }
 }

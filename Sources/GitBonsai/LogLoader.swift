@@ -30,9 +30,9 @@ struct LogLoader: Sendable {
     static let firstScreenful = 300
 
     let worktree: Worktree
-    let stashesByCommit: [ObjectID: Stash]
+    let stashesByCommit: [ObjectName: StashEntry]
     /// The commit whose strand keeps the leftmost lane.
-    let head: ObjectID?
+    let head: ObjectName?
     let order: HistoryOrder
 
     /// A log that streams and lays out on its own; `stream(_:onBatch:onProgress:)` hands its batches over. Cancelling `producer` stops git.
@@ -78,7 +78,7 @@ struct LogLoader: Sendable {
 
     private func produce(into continuation: AsyncStream<Event>.Continuation) async -> Outcome {
         var layout = GraphLayout(pinned: head)
-        var hiddenCommitIDs: Set<ObjectID> = []
+        var hiddenCommitIDs: Set<ObjectName> = []
         var pending: [Commit] = []
         var pendingRows: [GraphRow] = []
         var pendingKinds: [GraphViewModel.RowKind] = []
@@ -127,7 +127,7 @@ struct LogLoader: Sendable {
     }
 
     /// Lays loaded commits out again around a new HEAD, off the main thread. Nothing is read from git.
-    static func relayout(_ commits: [Commit], head: ObjectID?, stashesByCommit: [ObjectID: Stash]) async -> (rows: [GraphRow], maxLaneCount: Int) {
+    static func relayout(_ commits: [Commit], head: ObjectName?, stashesByCommit: [ObjectName: StashEntry]) async -> (rows: [GraphRow], maxLaneCount: Int) {
         let input = commits.map { (commit: layoutCommit(for: $0, stashesByCommit: stashesByCommit), isStash: stashesByCommit[$0.id] != nil) }
         return await Task.detached {
             var layout = GraphLayout(pinned: head)
@@ -137,7 +137,7 @@ struct LogLoader: Sendable {
     }
 
     /// A stash commit keeps only its base parent in the graph: the index and untracked helper commits would otherwise appear as a merge with two invisible strands.
-    private static func layoutCommit(for commit: Commit, stashesByCommit: [ObjectID: Stash]) -> Commit {
+    private static func layoutCommit(for commit: Commit, stashesByCommit: [ObjectName: StashEntry]) -> Commit {
         guard stashesByCommit[commit.id] != nil, commit.parents.count > 1 else { return commit }
         return Commit(id: commit.id, parents: [commit.parents[0]], authorName: commit.authorName, authorEmail: commit.authorEmail, authorDate: commit.authorDate, committerName: commit.committerName, committerEmail: commit.committerEmail, committerDate: commit.committerDate, subject: commit.subject, body: commit.body, trailers: commit.trailers)
     }

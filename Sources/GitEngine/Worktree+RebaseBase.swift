@@ -6,17 +6,17 @@ public struct RebaseBase: Sendable, Equatable {
         /// The commit is, or per its reflog was, the tip of this other local branch: the branch is stacked on it.
         case branch(RefName)
         /// The branch's commits up to here add up to this commit of the target, which squash-merged them.
-        case squashed(into: ObjectID)
+        case squashed(into: ObjectName)
         /// The target ref named here pointed at the commit before it was rewritten (`git merge-base --fork-point`).
         case forkPoint(RefName)
     }
 
-    public let commit: ObjectID
+    public let commit: ObjectName
     public let reason: Reason
     /// Commits in `commit..branch`, which the rebase moves.
     public let moving: Int
 
-    public init(commit: ObjectID, reason: Reason, moving: Int) {
+    public init(commit: ObjectName, reason: Reason, moving: Int) {
         self.commit = commit
         self.reason = reason
         self.moving = moving
@@ -39,7 +39,7 @@ extension Worktree {
 
     /// Finds where the own work of `branch` starts relative to `target`, trying in order: the nearest commit that is or was the tip of another local branch,
     /// the longest run of the branch's oldest commits that a target commit squash-merged, and the fork point of `targetRef` (a branch name with a reflog).
-    public func detectRebaseBase(of branchRef: RefName, onto target: ObjectID, targetRef: RefName?) async -> RebaseBaseDetection {
+    public func detectRebaseBase(of branchRef: RefName, onto target: ObjectName, targetRef: RefName?) async -> RebaseBaseDetection {
         let branch = branchRef.shortName
         let own = (try? await revList(["^\(target)", branch])) ?? []
         let plain = RebaseBaseDetection.plain(moving: own.count)
@@ -53,9 +53,9 @@ extension Worktree {
 
     /// What a rebase of the current branch onto `target` replays. A target in HEAD's history is the in-place rebase from there; otherwise the range starts at the detected base,
     /// the first of tied candidates, or the merge base when nothing better was found.
-    public func rebaseRange(onto target: ObjectID, detection: RebaseBaseDetection) async throws -> RebaseRange {
+    public func rebaseRange(onto target: ObjectName, detection: RebaseBaseDetection) async throws -> RebaseRange {
         if await isAncestorOfHead(target) { return try await rebaseRange(from: target, onto: target) }
-        let detected: ObjectID? = switch detection {
+        let detected: ObjectName? = switch detection {
         case .detected(let base): base.commit
         case .tie(let bases): bases.first?.commit
         case .plain: nil
@@ -75,7 +75,7 @@ extension Worktree {
         var bases: [RebaseBase] = []
         for (commit, branches) in names {
             guard let moving = try? await commitCount(from: Revision(commit), to: Revision(branch)) else { continue }
-            bases.append(RebaseBase(commit: ObjectID(commit), reason: .branch(.localBranch(branches[0])), moving: moving))
+            bases.append(RebaseBase(commit: ObjectName(commit), reason: .branch(.localBranch(branches[0])), moving: moving))
         }
         guard let nearest = bases.map(\.moving).min() else { return nil }
         let winners = bases.filter { $0.moving == nearest }.sorted { $0.commit < $1.commit }
@@ -103,7 +103,7 @@ extension Worktree {
     }
 
     /// Rule 2. The parent branch started at the merge base, so a run always starts with the oldest own commit; the longest run whose combined diff has the patch-id of a target commit wins.
-    private func squashedBase(of branch: String, onto target: ObjectID) async -> RebaseBase? {
+    private func squashedBase(of branch: String, onto target: ObjectName) async -> RebaseBase? {
         guard let mergeBase = try? await runner.run(["merge-base", target.rawValue, branch]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines), !mergeBase.isEmpty else { return nil }
         let line = Array(((try? await revList(["--first-parent", "--reverse", "^\(target)", branch])) ?? []).prefix(Self.squashSearchLimit))
         // The whole branch would leave nothing to move.
@@ -121,7 +121,7 @@ extension Worktree {
         let squashCommits = Dictionary(targetIDs.map { ($0.patchID, $0.commit) }) { first, _ in first }
         for commit in runs.reversed() {
             guard let id = runIDs.first(where: { $0.commit == commit })?.patchID, let squash = squashCommits[id], let moving = try? await commitCount(from: Revision(commit), to: Revision(branch)) else { continue }
-            return RebaseBase(commit: ObjectID(commit), reason: .squashed(into: ObjectID(squash)), moving: moving)
+            return RebaseBase(commit: ObjectName(commit), reason: .squashed(into: ObjectName(squash)), moving: moving)
         }
         return nil
     }
@@ -136,11 +136,11 @@ extension Worktree {
     }
 
     /// Rule 3. Only a fork point other than the merge base says more than a plain rebase.
-    private func forkPointBase(of branch: String, onto target: ObjectID, targetRef: RefName, ownCommits: Set<String>) async -> RebaseBase? {
+    private func forkPointBase(of branch: String, onto target: ObjectName, targetRef: RefName, ownCommits: Set<String>) async -> RebaseBase? {
         guard let result = try? await runner.run(["merge-base", "--fork-point", targetRef.shortName, branch], accepting: [0, 1]) else { return nil }
         let forkPoint = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ownCommits.contains(forkPoint), let moving = try? await commitCount(from: Revision(forkPoint), to: Revision(branch)), moving > 0 else { return nil }
-        return RebaseBase(commit: ObjectID(forkPoint), reason: .forkPoint(targetRef), moving: moving)
+        return RebaseBase(commit: ObjectName(forkPoint), reason: .forkPoint(targetRef), moving: moving)
     }
 
     private func revList(_ arguments: [String]) async throws -> [String] {

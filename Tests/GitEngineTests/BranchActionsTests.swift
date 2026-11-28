@@ -144,7 +144,7 @@ final class BranchActionsTests: XCTestCase {
 
         try await fixture.worktree.merge("feature")
 
-        XCTAssertEqual(try fixture.objectID("HEAD"), tip)
+        XCTAssertEqual(try fixture.objectName("HEAD"), tip)
     }
 
     func testMergeConflictStopsAndIsReported() async throws {

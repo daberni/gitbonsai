@@ -6,7 +6,7 @@ final class AvatarView: NSView {
     /// Whose picture to show, as the avatar store looks it up.
     struct Source {
         let email: String
-        let commit: ObjectID
+        let commit: ObjectName
         let repository: Repository
         let store: AvatarStore
     }

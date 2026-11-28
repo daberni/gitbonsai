@@ -11,7 +11,7 @@ enum ConflictParser {
             let fields = line[..<tab].split(separator: " ")
             guard fields.count == 3, let stage = Int(fields[2]) else { continue }
             let path = String(line[line.index(after: tab)...])
-            let blob = ConflictBlob(mode: String(fields[0]), oid: ObjectID(String(fields[1])))
+            let blob = ConflictBlob(mode: String(fields[0]), oid: ObjectName(String(fields[1])))
             var stages = result[path] ?? ConflictStages()
             switch stage {
             case 1: stages.base = blob

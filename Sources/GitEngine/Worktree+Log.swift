@@ -32,11 +32,11 @@ extension Worktree {
         return MergeToolRuns.hidingTemporaryFiles(in: try StatusParser.parse(result.stdout), repositoryPath: path)
     }
     /// The IDs of the history in the order the history's `git log` lists them, for the stash commits it adds. Cheaper than the log: no message is read.
-    public func historyOrder(_ order: HistoryOrder, stashCommits: [ObjectID]) async throws -> [ObjectID] {
+    public func historyOrder(_ order: HistoryOrder, stashCommits: [ObjectName]) async throws -> [ObjectName] {
         var options = LogOptions()
         options.order = order
         options.stashCommits = stashCommits
         let result = try await runner.run(options.revListArguments(includingHead: await revisionExists("HEAD")))
-        return result.stdoutString.split(separator: "\n").map { ObjectID(String($0)) }
+        return result.stdoutString.split(separator: "\n").map { ObjectName(String($0)) }
     }
 }

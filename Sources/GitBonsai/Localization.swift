@@ -52,7 +52,7 @@ extension Ref: PillConvertible {
     var pill: Pill { fullName.pill }
 }
 
-extension ObjectID: PillConvertible {
+extension ObjectName: PillConvertible {
     /// A commit is always named by its short SHA.
     var pill: Pill { Pill(text: short, kind: .commit) }
 }
@@ -65,7 +65,7 @@ extension Worktree: PillConvertible {
     var pill: Pill { .worktree((path as NSString).lastPathComponent) }
 }
 
-extension Stash: PillConvertible {
+extension StashEntry: PillConvertible {
     var pill: Pill { .stash(selector) }
 }
 

@@ -81,7 +81,7 @@ final class RefPickerTests: XCTestCase {
 
     // MARK: Catalog
 
-    private func summary(_ sha: ObjectID, _ subject: String = "", daysAgo: Double = 0) -> CommitSummary {
+    private func summary(_ sha: ObjectName, _ subject: String = "", daysAgo: Double = 0) -> CommitSummary {
         CommitSummary(sha: sha, date: Date(timeIntervalSince1970: 1_700_000_000 - daysAgo * 86_400), subject: subject)
     }
 

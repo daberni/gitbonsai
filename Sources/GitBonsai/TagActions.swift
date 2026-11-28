@@ -6,7 +6,7 @@ import GitEngine
 @MainActor
 final class TagActions {
     /// Selects a commit in the history.
-    var onNavigate: ((ObjectID) -> Void)?
+    var onNavigate: ((ObjectName) -> Void)?
     /// Checks a commit out through the tab's checkout flow, which deals with local changes.
     var onCheckout: ((CheckoutTarget) -> Void)?
     private let prompter: any Prompting
@@ -117,7 +117,7 @@ final class TagActions {
 
     /// The actions on a local tag at `commit`, shared by the list and the tag's pill in the history. Push and Delete on a remote follow what each remote has; see `TagRows.remoteOffers`.
     /// `checkout` false leaves the checkout to a menu that offers the commit's own.
-    func localTagSections(_ name: RefName, commit: ObjectID, checkout: Bool = true) -> MenuSections {
+    func localTagSections(_ name: RefName, commit: ObjectName, checkout: Bool = true) -> MenuSections {
         var sections = MenuSections()
         let offers = rows.remoteOffers(name, remotes: remotes)
         if checkout { sections.goThere = [MenuEntry(LocalizedStringResource("tag.menu.checkoutDetached", defaultValue: "Checkout (Detached HEAD)", bundle: .module)) { [weak self] in self?.checkout(commit: commit) }.movingHead] }
@@ -147,7 +147,7 @@ final class TagActions {
         checkout(commit: tag.commitID)
     }
 
-    private func checkout(commit: ObjectID) {
+    private func checkout(commit: ObjectName) {
         popover.close()
         onCheckout?(.commit(commit))
     }

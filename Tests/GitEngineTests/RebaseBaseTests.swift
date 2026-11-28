@@ -7,7 +7,7 @@ final class RebaseBaseTests: XCTestCase {
     }
 
     /// main: base - m1; parent: base - p1 - p2; stacked: p2 - s1 - s2.
-    private func stackedFixture() throws -> (fixture: FixtureRepo, main: ObjectID, parent: ObjectID) {
+    private func stackedFixture() throws -> (fixture: FixtureRepo, main: ObjectName, parent: ObjectName) {
         let fixture = try FixtureRepo()
         try fixture.commit("base")
         try fixture.git("switch", "-q", "-c", "parent")
@@ -36,7 +36,7 @@ final class RebaseBaseTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.git("switch", "-q", "parent")
         try fixture.git("commit", "-q", "--amend", "-m", "p2 amended")
-        let amended = try fixture.objectID("HEAD")
+        let amended = try fixture.objectName("HEAD")
         try fixture.git("switch", "-q", "stacked")
 
         let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("stacked"), onto: amended, targetRef: .localBranch("parent"))
@@ -52,7 +52,7 @@ final class RebaseBaseTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         try fixture.git("merge", "-q", "--squash", "parent")
         try fixture.git("commit", "-q", "-m", "squashed parent")
-        let squash = try fixture.objectID("HEAD")
+        let squash = try fixture.objectName("HEAD")
         try fixture.git("branch", "-q", "-D", "parent")
         try fixture.git("switch", "-q", "stacked")
 
@@ -70,7 +70,7 @@ final class RebaseBaseTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         try fixture.git("merge", "-q", "--squash", "parent")
         try fixture.git("commit", "-q", "-m", "squashed parent")
-        let squash = try fixture.objectID("HEAD")
+        let squash = try fixture.objectName("HEAD")
         try fixture.git("branch", "-q", "-D", "parent")
         try fixture.git("switch", "-q", "stacked")
 
@@ -87,7 +87,7 @@ final class RebaseBaseTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         try fixture.git("merge", "-q", "--squash", "parent")
         try fixture.git("commit", "-q", "-m", "squashed parent")
-        let squash = try fixture.objectID("HEAD")
+        let squash = try fixture.objectName("HEAD")
         try fixture.git("branch", "-q", "-D", "parent")
         try fixture.git("switch", "-q", "stacked")
 
@@ -112,7 +112,7 @@ final class RebaseBaseTests: XCTestCase {
         try upstream.write("t1.txt", "rewritten\n")
         try upstream.git("commit", "-q", "-a", "--amend", "-m", "t1 rewritten")
         try fixture.git("fetch", "-q", "origin")
-        let rewritten = try fixture.objectID("origin/main")
+        let rewritten = try fixture.objectName("origin/main")
 
         let detection = await fixture.worktree.detectRebaseBase(of: .localBranch("work"), onto: rewritten, targetRef: .remoteBranch("origin/main"))
 

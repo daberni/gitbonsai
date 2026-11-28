@@ -83,15 +83,15 @@ public enum RebaseTodoLine: Sendable, Equatable {
 
 /// What an interactive rebase of the current branch replays: the commits after `base`, oldest first, onto `target`.
 public struct RebaseRange: Sendable, Equatable {
-    public let base: ObjectID
-    public let target: ObjectID
+    public let base: ObjectName
+    public let target: ObjectName
     public let commits: [RebaseCommit]
     /// Commits whose changes the target already has, by patch-id.
-    public let alreadyOnTarget: Set<ObjectID>
+    public let alreadyOnTarget: Set<ObjectName>
     /// Merges between base and HEAD that the rebase leaves out, replaying only their commits.
     public let flattenedMerges: Int
 
-    public init(base: ObjectID, target: ObjectID, commits: [RebaseCommit], alreadyOnTarget: Set<ObjectID>, flattenedMerges: Int = 0) {
+    public init(base: ObjectName, target: ObjectName, commits: [RebaseCommit], alreadyOnTarget: Set<ObjectName>, flattenedMerges: Int = 0) {
         self.base = base
         self.target = target
         self.commits = commits
@@ -104,13 +104,13 @@ public struct RebaseRange: Sendable, Equatable {
 
 /// A commit between the base and HEAD that an interactive rebase replays.
 public struct RebaseCommit: Sendable, Equatable, Identifiable {
-    public let id: ObjectID
-    public let parents: [ObjectID]
+    public let id: ObjectName
+    public let parents: [ObjectName]
     public let subject: String
     /// The full message as git stores it, subject included.
     public let message: String
 
-    public init(id: ObjectID, parents: [ObjectID], subject: String, message: String) {
+    public init(id: ObjectName, parents: [ObjectName], subject: String, message: String) {
         self.id = id
         self.parents = parents
         self.subject = subject
@@ -166,19 +166,19 @@ public enum RebasePlanProblem: Sendable, Equatable {
 
 /// The todo list the app writes for `git rebase --interactive [--onto <onto>] <base>`, oldest commit first, with the messages it supplies. Lists show it newest on top through `step(atRow:)`.
 public struct RebasePlan: Sendable, Equatable {
-    public var base: ObjectID
+    public var base: ObjectName
     /// The commit the steps are replayed onto; nil replays them onto `base` itself, in place.
-    public var onto: ObjectID?
+    public var onto: ObjectName?
     public var steps: [RebaseStep]
     /// Messages chosen for the resulting commits, keyed by the SHA of the commit that keeps its place. Without an entry a reword keeps the original message and a squash joins the messages.
-    public var messages: [ObjectID: String]
+    public var messages: [ObjectName: String]
     /// Branches other than the current one that point into the range, by commit; they move along when `updateRefs` is on.
-    public var branches: [ObjectID: [RefName]]
+    public var branches: [ObjectName: [RefName]]
     public var updateRefs: Bool
     /// Stashes uncommitted changes before the rebase and brings them back afterwards (`--autostash`).
     public var autostash: Bool
 
-    public init(base: ObjectID, onto: ObjectID? = nil, steps: [RebaseStep], messages: [ObjectID: String] = [:], branches: [ObjectID: [RefName]] = [:], updateRefs: Bool = false, autostash: Bool = false) {
+    public init(base: ObjectName, onto: ObjectName? = nil, steps: [RebaseStep], messages: [ObjectName: String] = [:], branches: [ObjectName: [RefName]] = [:], updateRefs: Bool = false, autostash: Bool = false) {
         self.base = base
         self.onto = onto
         self.steps = steps
@@ -189,12 +189,12 @@ public struct RebasePlan: Sendable, Equatable {
     }
 
     /// Picks every commit in its current order.
-    public init(base: ObjectID, commits: [RebaseCommit], branches: [ObjectID: [RefName]] = [:]) {
+    public init(base: ObjectName, commits: [RebaseCommit], branches: [ObjectName: [RefName]] = [:]) {
         self.init(base: base, steps: commits.map { RebaseStep(.pick, $0) }, branches: branches, updateRefs: !branches.isEmpty)
     }
 
     /// Picks every commit of the range; commits whose changes are already on the target start as drops.
-    public init(range: RebaseRange, branches: [ObjectID: [RefName]] = [:]) {
+    public init(range: RebaseRange, branches: [ObjectName: [RefName]] = [:]) {
         let steps = range.commits.map { RebaseStep(range.alreadyOnTarget.contains($0.id) ? .drop : .pick, $0) }
         self.init(base: range.base, onto: range.isInPlace ? nil : range.target, steps: steps, branches: branches, updateRefs: !branches.isEmpty)
     }

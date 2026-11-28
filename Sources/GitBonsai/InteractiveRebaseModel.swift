@@ -20,7 +20,7 @@ final class InteractiveRebaseModel {
     /// The range was replaced: the rows are new.
     var onReload: (() -> Void)?
 
-    init(branch: RefName, range: RebaseRange, base: RebaseCommit, target: RebaseCommit, targetName: RefString, branches: [ObjectID: [RefName]], published: Int, hasLocalChanges: Bool) {
+    init(branch: RefName, range: RebaseRange, base: RebaseCommit, target: RebaseCommit, targetName: RefString, branches: [ObjectName: [RefName]], published: Int, hasLocalChanges: Bool) {
         self.branch = branch
         self.targetCommit = target
         self.targetName = targetName
@@ -35,7 +35,7 @@ final class InteractiveRebaseModel {
     }
 
     /// Starts over from another old base; the options stay as chosen.
-    func replace(range: RebaseRange, base: RebaseCommit, branches: [ObjectID: [RefName]], published: Int) {
+    func replace(range: RebaseRange, base: RebaseCommit, branches: [ObjectName: [RefName]], published: Int) {
         var plan = RebasePlan(range: range, branches: branches)
         plan.autostash = self.plan.autostash
         if !branches.isEmpty, !self.plan.branches.isEmpty { plan.updateRefs = self.plan.updateRefs }

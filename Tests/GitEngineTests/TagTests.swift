@@ -15,7 +15,7 @@ final class TagTests: XCTestCase {
         try fixture.git(["-c", "user.name=Fixture", "tag", "-a", "v1.0", "-m", "Release 1.0\n\nNotes", second.rawValue])
         try fixture.git("tag", "-a", "nested", "-m", "points at a tag", "v1.0")
         // A tag of a blob has no commit to show.
-        let blob = try fixture.objectID("HEAD:file.txt")
+        let blob = try fixture.objectName("HEAD:file.txt")
         try fixture.git("tag", "blob-tag", blob)
         let repo = fixture.worktree
         try await repo.repository.createTag(.tag("later"), at: first.revision, message: "Later")
@@ -45,7 +45,7 @@ final class TagTests: XCTestCase {
         try await repo.repository.deleteTag(.tag("gone"))
         XCTAssertFalse(tagExists(fixture, "gone"))
         XCTAssertTrue(tagExists(fixture, "kept"))
-        XCTAssertEqual(try fixture.objectID("HEAD"), commit)
+        XCTAssertEqual(try fixture.objectName("HEAD"), commit)
 
         do {
             try await repo.repository.deleteTag(.tag("gone"))
@@ -69,7 +69,7 @@ final class TagTests: XCTestCase {
         XCTAssertEqual(remotes, ["origin"])
 
         try await repo.repository.pushTag(.tag("v1"), to: "origin")
-        XCTAssertEqual(try remote.objectID("v1^{commit}"), commit)
+        XCTAssertEqual(try remote.objectName("v1^{commit}"), commit)
         XCTAssertEqual(try remote.git("cat-file", "-t", "v1"), "tag", "the annotated tag object travels, not only the commit")
         XCTAssertFalse((try? remote.git("rev-parse", "-q", "--verify", "refs/heads/main")) != nil, "only the tag is pushed")
 

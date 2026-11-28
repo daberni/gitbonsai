@@ -3,9 +3,9 @@ import XCTest
 
 final class CompareTests: XCTestCase {
     /// main: root → a → b → c → merge(feature); feature branches off at a with f1 → f2.
-    private func makeRepository() throws -> (FixtureRepo, [String: ObjectID]) {
+    private func makeRepository() throws -> (FixtureRepo, [String: ObjectName]) {
         let fixture = try FixtureRepo()
-        var ids: [String: ObjectID] = [:]
+        var ids: [String: ObjectName] = [:]
         ids["root"] = try fixture.commit("root", file: "base.txt")
         ids["a"] = try fixture.commit("a", file: "a.txt")
         try fixture.git("switch", "-q", "-c", "feature")
@@ -15,11 +15,11 @@ final class CompareTests: XCTestCase {
         ids["b"] = try fixture.commit("b", file: "b.txt")
         ids["c"] = try fixture.commit("c", file: "a.txt", contents: "changed a\n")
         try fixture.git("merge", "-q", "--no-ff", "-m", "merge feature", "feature")
-        ids["merge"] = try fixture.objectID("HEAD")
+        ids["merge"] = try fixture.objectName("HEAD")
         return (fixture, ids)
     }
 
-    private func commits(_ repo: Worktree, _ ids: [String: ObjectID], _ names: [String]) async throws -> [Commit] {
+    private func commits(_ repo: Worktree, _ ids: [String: ObjectName], _ names: [String]) async throws -> [Commit] {
         let all = try await repo.collectLog()
         return try names.map { name in try XCTUnwrap(all.first { $0.id == ids[name] }, name) }
     }

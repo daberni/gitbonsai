@@ -6,12 +6,12 @@ extension Worktree {
     /// Stashes the changes `scope` names and returns the new stash with the working tree it left, or nil when there was nothing to stash. Without a message git writes its `WIP on …` subject.
     @discardableResult
     public func stash(message: String?, scope: StashScope) async throws -> NewStash? {
-        let before = try await repository.stashes()
+        let before = try await repository.stashEntries()
         let message = message?.isEmpty == false ? message : nil
         var arguments = ["stash", "push"] + scope.arguments
         if let message { arguments += ["-m", message] }
         _ = try await runner.runWrite(arguments)
-        guard let created = Repository.newStash(in: try await repository.stashes(), before: before, message: message) else { return nil }
+        guard let created = Repository.newStash(in: try await repository.stashEntries(), before: before, message: message) else { return nil }
         return NewStash(stash: created, remaining: try await workingTreeState())
     }
 
@@ -32,7 +32,7 @@ extension Worktree {
     /// Anything else could mix the stash into newer work, so it throws `StashUndoError` and leaves everything as it is.
     public func undoStash(_ created: NewStash) async throws {
         let stash = created.stash
-        guard try await repository.stashes().first?.commitID == stash.commitID else { throw StashUndoError.notNewest }
+        guard try await repository.stashEntries().first?.commitID == stash.commitID else { throw StashUndoError.notNewest }
         let base = try await commitID(of: "\(stash.commitID)^1")
         let head = try await commitID(of: "HEAD")
         guard base == head else { throw StashUndoError.headMoved }
@@ -58,7 +58,7 @@ extension Worktree {
 
     /// Puts a stash back after the operation it was made for failed, and returns the error to throw: `error` itself once the changes are back,
     /// otherwise a `GitError` that leads with the stash keeping them and ends with the operation's own message.
-    func putBack(_ stash: Stash, after error: Error) async -> Error {
+    func putBack(_ stash: StashEntry, after error: Error) async -> Error {
         let reason: String
         var popOutput = ""
         do {
@@ -75,7 +75,7 @@ extension Worktree {
     }
 
     /// Pops a stash, with its index unless `index` is false; true when that conflicted, which git answers by keeping the stash.
-    func popBack(_ stash: Stash, index: Bool = true) async throws -> Bool {
+    func popBack(_ stash: StashEntry, index: Bool = true) async throws -> Bool {
         do {
             _ = try await runner.runWrite(["stash", "pop"] + (index ? ["--index"] : []) + [try await repository.currentSelector(of: stash)])
             return false
@@ -90,18 +90,18 @@ extension Worktree {
     }
 
     /// Applies a stash and keeps it. On a conflict git leaves the conflicted files in the working tree and the error says so.
-    public func applyStash(_ stash: Stash) async throws {
+    public func applyStash(_ stash: StashEntry) async throws {
         _ = try await runner.runWrite(["stash", "apply", try await repository.currentSelector(of: stash)])
     }
 
     /// Applies a stash and drops it. On a conflict git keeps the stash and leaves the conflicted files in the working tree.
-    public func popStash(_ stash: Stash) async throws {
+    public func popStash(_ stash: StashEntry) async throws {
         _ = try await runner.runWrite(["stash", "pop", try await repository.currentSelector(of: stash)])
     }
 
 
     /// Creates `branch` at the commit the stash was made on, checks it out, applies the stash there and drops it.
-    public func createBranch(_ branch: RefName, from stash: Stash) async throws {
+    public func createBranch(_ branch: RefName, from stash: StashEntry) async throws {
         _ = try await runner.runWrite(["stash", "branch", branch.shortName, try await repository.currentSelector(of: stash)])
     }
 

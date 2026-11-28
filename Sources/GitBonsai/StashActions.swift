@@ -5,9 +5,9 @@ import GitEngine
 @MainActor
 final class StashActions {
     /// Selects a commit in the history.
-    var onNavigate: ((ObjectID) -> Void)?
+    var onNavigate: ((ObjectName) -> Void)?
     /// Shows a stash's changes: the stash selected in the history with the diff of its first file.
-    var onShowDiff: ((Stash) -> Void)?
+    var onShowDiff: ((StashEntry) -> Void)?
     private let prompter: any Prompting
     let popover: PanelPopover
     private let viewModel: GraphViewModel
@@ -19,14 +19,14 @@ final class StashActions {
         runner = context.runner
         popover = PanelPopover(list: PanelListView(title: LocalizedStringResource("stash.panel.title", defaultValue: "Stashes", bundle: .module), empty: LocalizedStringResource("stash.panel.empty", defaultValue: "No stashes", bundle: .module), noMatch: LocalizedStringResource("stash.panel.noMatch", defaultValue: "No matching stashes", bundle: .module), filterPlaceholder: LocalizedStringResource("stash.panel.filter", defaultValue: "Filter stashes", bundle: .module)))
         let list = popover.list
-        list.onSelect = { [weak self] id in self?.onNavigate?(ObjectID(id)) }
-        list.onActivate = { [weak self] id in self?.showDiff(ObjectID(id)) }
+        list.onSelect = { [weak self] id in self?.onNavigate?(ObjectName(id)) }
+        list.onActivate = { [weak self] id in self?.showDiff(ObjectName(id)) }
         list.actions = [
-            PanelAction(LocalizedStringResource("stash.action.showDiff", defaultValue: "Show Diff", bundle: .module)) { [weak self] id in self?.showDiff(ObjectID(id)) },
-            PanelAction(LocalizedStringResource("stash.action.apply", defaultValue: "Apply Stash", bundle: .module)) { [weak self] id in self?.apply(ObjectID(id)) },
-            PanelAction(LocalizedStringResource("stash.action.pop", defaultValue: "Pop Stash", bundle: .module)) { [weak self] id in self?.pop(ObjectID(id)) },
-            PanelAction(LocalizedStringResource("commit.menu.createBranch", defaultValue: "Create Branch…", bundle: .module)) { [weak self] id in self?.createBranch(ObjectID(id)) },
-            PanelAction(LocalizedStringResource("stash.action.drop", defaultValue: "Drop Stash…", bundle: .module), isDestructive: true) { [weak self] id in self?.drop(ObjectID(id)) },
+            PanelAction(LocalizedStringResource("stash.action.showDiff", defaultValue: "Show Diff", bundle: .module)) { [weak self] id in self?.showDiff(ObjectName(id)) },
+            PanelAction(LocalizedStringResource("stash.action.apply", defaultValue: "Apply Stash", bundle: .module)) { [weak self] id in self?.apply(ObjectName(id)) },
+            PanelAction(LocalizedStringResource("stash.action.pop", defaultValue: "Pop Stash", bundle: .module)) { [weak self] id in self?.pop(ObjectName(id)) },
+            PanelAction(LocalizedStringResource("commit.menu.createBranch", defaultValue: "Create Branch…", bundle: .module)) { [weak self] id in self?.createBranch(ObjectName(id)) },
+            PanelAction(LocalizedStringResource("stash.action.drop", defaultValue: "Drop Stash…", bundle: .module), isDestructive: true) { [weak self] id in self?.drop(ObjectName(id)) },
         ]
     }
 
@@ -46,17 +46,17 @@ final class StashActions {
         popover.fitContent()
     }
 
-    private static func row(_ stash: Stash) -> PanelRow {
+    private static func row(_ stash: StashEntry) -> PanelRow {
         let detail = [stash.selector, stash.branch ?? String(localized: "common.detachedHead", defaultValue: "Detached HEAD", bundle: .module)].joined(separator: " · ")
         return PanelRow(id: stash.commitID.rawValue, glyph: .stashBowl, title: stash.text, marker: nil, tooltip: nil, detail: detail, date: stash.date, sha: stash.commitID.short, searchText: stash.message)
     }
 
-    private func stash(_ id: ObjectID) -> Stash? { viewModel.stashes.first { $0.commitID == id } }
+    private func stash(_ id: ObjectName) -> StashEntry? { viewModel.stashes.first { $0.commitID == id } }
 
     // MARK: Menu
 
     /// A stash's menu in the shared group order: go there (show) | integrate (apply, pop) | remove (drop) | create (branch).
-    func groups(for id: ObjectID) -> (show: [MenuEntry], takeBack: [MenuEntry], drop: [MenuEntry], create: [MenuEntry]) {
+    func groups(for id: ObjectName) -> (show: [MenuEntry], takeBack: [MenuEntry], drop: [MenuEntry], create: [MenuEntry]) {
         let show = [MenuEntry(LocalizedStringResource("stash.action.showDiff", defaultValue: "Show Diff", bundle: .module)) { [weak self] in self?.showDiff(id) }]
         let takeBack = [
             MenuEntry(LocalizedStringResource("stash.action.apply", defaultValue: "Apply Stash", bundle: .module)) { [weak self] in self?.apply(id) }.movingHead,
@@ -158,23 +158,23 @@ final class StashActions {
 
     // MARK: Actions
 
-    private func showDiff(_ id: ObjectID) {
+    private func showDiff(_ id: ObjectName) {
         guard let stash = stash(id) else { return }
         popover.close()
         onShowDiff?(stash)
     }
 
-    func apply(_ id: ObjectID) {
+    func apply(_ id: ObjectName) {
         guard let stash = stash(id) else { return }
         runner.run(failure: LocalizedStringResource("failure.stash.notApplied", defaultValue: "Stash not applied", bundle: .module), conflict: .stashApply, note: "git stash apply \(stash.selector)", focus: .current) { try await $0.applyStash(stash) }
     }
 
-    func pop(_ id: ObjectID) {
+    func pop(_ id: ObjectName) {
         guard let stash = stash(id) else { return }
         runner.run(failure: LocalizedStringResource("failure.stash.notApplied", defaultValue: "Stash not applied", bundle: .module), conflict: .stashPop, note: "git stash pop \(stash.selector)", focus: .current) { try await $0.popStash(stash) }
     }
 
-    func drop(_ id: ObjectID) {
+    func drop(_ id: ObjectName) {
         guard let stash = stash(id) else { return }
         Task {
             guard await runner.confirm(LocalizedStringResource("stash.drop.title", defaultValue: "Drop Stash?", bundle: .module), names: RefString(marked: stash.pill.marked + " " + stash.text), button: LocalizedStringResource("stash.drop.confirm", defaultValue: "Drop", bundle: .module, comment: "Button that deletes a stash.")) else { return }
@@ -182,7 +182,7 @@ final class StashActions {
         }
     }
 
-    func createBranch(_ id: ObjectID) {
+    func createBranch(_ id: ObjectName) {
         guard let stash = stash(id) else { return }
         let form = ActionForm(title: LocalizedStringResource("stash.createBranch.title", defaultValue: "Create Branch from \(stash.pill)", bundle: .module), confirm: LocalizedStringResource("common.create", defaultValue: "Create", bundle: .module))
         form.addField(key: "name", label: LocalizedStringResource("common.name", defaultValue: "Name", bundle: .module, comment: "Label of a branch name field."), placeholder: "feature/…")

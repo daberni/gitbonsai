@@ -16,8 +16,8 @@ final class CommitSearchViewModel {
     private(set) var search: CommitSearch?
     private let viewModel: GraphViewModel
     /// Matching commits in history order, and the same as a set for the per-row lookup while drawing.
-    private var orderedMatches: [ObjectID] = []
-    private var matchSet: Set<ObjectID> = []
+    private var orderedMatches: [ObjectName] = []
+    private var matchSet: Set<ObjectName> = []
     /// Commits before this position in `viewModel.commits` have been matched against the current query.
     private var scannedUpTo = 0
     /// A rescan keeps the old matches on screen until its first chunk replaces them, so typing does not blank the history.
@@ -127,7 +127,7 @@ final class CommitSearchViewModel {
         }
     }
 
-    private func accept(_ ids: [ObjectID], scannedTo end: Int) {
+    private func accept(_ ids: [ObjectName], scannedTo end: Int) {
         scannedUpTo = end
         if replaceOnNextChunk {
             replaceOnNextChunk = false

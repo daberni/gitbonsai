@@ -118,7 +118,7 @@ final class OperationBannerController {
     }
 
     /// The branch, remote branch or tag at a commit, or its short SHA; `limit` shortens the name as `describe` does.
-    func name(of sha: ObjectID, limit: Int? = nil) -> RefString {
+    func name(of sha: ObjectName, limit: Int? = nil) -> RefString {
         // origin/HEAD only repeats the branch it points at.
         let refs = viewModel.refs.filter { $0.target == sha && !$0.name.hasSuffix("/HEAD") }
         let order: (Ref) -> Int = { ref in

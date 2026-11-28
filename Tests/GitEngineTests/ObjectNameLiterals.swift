@@ -1,7 +1,7 @@
 import GitEngine
 
 // Tests name objects, refs and remotes by literal.
-extension ObjectID: ExpressibleByStringLiteral {
+extension ObjectName: ExpressibleByStringLiteral {
     public init(stringLiteral value: String) {
         self.init(value)
     }

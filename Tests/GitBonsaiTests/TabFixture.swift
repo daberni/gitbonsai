@@ -113,7 +113,7 @@ final class TabFixture {
         try await waitUntil { self.fetch.remotes == remotes }
     }
 
-    func row(of sha: ObjectID) throws -> Int {
+    func row(of sha: ObjectName) throws -> Int {
         try XCTUnwrap(model.rowIndex(of: sha), "no row for \(sha)")
     }
 

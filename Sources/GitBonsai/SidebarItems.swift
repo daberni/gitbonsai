@@ -105,7 +105,7 @@ struct SidebarContent {
     var currentWorktree: String?
     var changes: Int
     var stashes: Int
-    var headSHA: ObjectID?
+    var headSHA: ObjectName?
     var branchesInOtherWorktrees: [RefName: Worktree] = [:]
     /// The configured remotes; one without fetched branches still gets its header.
     var remotes: [RemoteName]
@@ -122,7 +122,7 @@ struct SidebarContent {
         self.remotes = remotes
     }
 
-    init(refs: [Ref], worktrees: [WorktreeInfo] = [], currentWorktree: String? = nil, changes: Int = 0, stashes: Int = 0, headSHA: ObjectID? = nil, remotes: [RemoteName] = []) {
+    init(refs: [Ref], worktrees: [WorktreeInfo] = [], currentWorktree: String? = nil, changes: Int = 0, stashes: Int = 0, headSHA: ObjectName? = nil, remotes: [RemoteName] = []) {
         self.refs = refs
         self.worktrees = worktrees
         self.currentWorktree = currentWorktree

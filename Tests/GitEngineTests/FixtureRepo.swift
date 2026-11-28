@@ -73,25 +73,25 @@ final class FixtureRepo {
 
     /// Writes a file, stages it and commits. Returns the new commit SHA.
     @discardableResult
-    func commit(_ message: String, file: String = "file.txt", contents: String? = nil) throws -> ObjectID {
+    func commit(_ message: String, file: String = "file.txt", contents: String? = nil) throws -> ObjectName {
         try write(file, contents ?? "\(message)\n")
         try git("add", "-A")
         try git("commit", "-q", "-m", message)
-        return try objectID("HEAD")
+        return try objectName("HEAD")
     }
 
     /// A commit with author and committer date `date` (ISO 8601), for tests that depend on git's date order.
     @discardableResult
-    func commit(_ message: String, date: String) throws -> ObjectID {
+    func commit(_ message: String, date: String) throws -> ObjectName {
         try write("file.txt", "\(message)\n")
         try git("add", "-A")
         try git(["commit", "-q", "-m", message], date: date)
-        return try objectID("HEAD")
+        return try objectName("HEAD")
     }
 
     /// The full object name `revision` resolves to.
-    func objectID(_ revision: String) throws -> ObjectID {
-        ObjectID(try git("rev-parse", revision))
+    func objectName(_ revision: String) throws -> ObjectName {
+        ObjectName(try git("rev-parse", revision))
     }
 
     struct FixtureError: Error, CustomStringConvertible {
@@ -138,6 +138,6 @@ enum TestGitEnvironment {
 /// What a fixture passes to git as one argument.
 protocol FixtureArgument: CustomStringConvertible {}
 extension String: FixtureArgument {}
-extension ObjectID: FixtureArgument {}
+extension ObjectName: FixtureArgument {}
 extension RefName: FixtureArgument {}
 extension Revision: FixtureArgument {}

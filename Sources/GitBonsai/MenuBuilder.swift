@@ -7,10 +7,10 @@ enum MenuSubject {
     case branch(Ref)
     case tag(RefName)
     case worktree(WorktreeInfo, isCurrent: Bool)
-    case stash(ObjectID)
+    case stash(ObjectName)
     case remote(RemoteName)
     /// A commit of the history.
-    case commit(ObjectID)
+    case commit(ObjectName)
 }
 
 /// The toolbar's split buttons that open a menu.
@@ -84,7 +84,7 @@ final class MenuBuilder {
     }
 
     /// The menu of a history row: a stash row gets the stash menu, the working directory's row "Discard all Changes…", a commit row its refs and the commit section.
-    func rowMenu(for id: ObjectID) -> [[MenuEntry]] {
+    func rowMenu(for id: ObjectName) -> [[MenuEntry]] {
         if kind(of: id) == .stash { return menu(for: .stash(id), in: .historyRow(refs: [])) }
         if kind(of: id) == .wip {
             var discard = MenuEntry(LocalizedStringResource("detail.workingDirectory.discardAll", defaultValue: "Discard all Changes…", bundle: .module, comment: "Tooltip of the trash in the working directory's title")) { [weak self] in self?.staging.discardAll(.everything) }
@@ -96,7 +96,7 @@ final class MenuBuilder {
     }
 
     /// The menu of one ref pill of a history row: the pill's ref section zipped with the commit section.
-    func pillMenu(for id: ObjectID, ref: PillRef) -> [[MenuEntry]] {
+    func pillMenu(for id: ObjectName, ref: PillRef) -> [[MenuEntry]] {
         guard let commit = commit(id) else { return [] }
         return guardingHead(combined(refSections(ref, commit: commit), commit: commit, pills: pills(of: commit).map(\.ref), subject: ref))
     }
@@ -111,7 +111,7 @@ final class MenuBuilder {
         return sections.groups
     }
 
-    private func historyMenu(_ id: ObjectID) -> [[MenuEntry]] {
+    private func historyMenu(_ id: ObjectName) -> [[MenuEntry]] {
         guard let commit = commit(id) else { return [] }
         let all = pills(of: commit).map(\.ref)
         let subjects = all.filter { !refSections($0, commit: commit).isEmpty }
@@ -127,7 +127,7 @@ final class MenuBuilder {
     }
 
     /// The same in the Stashes list and on the history's stash row.
-    private func stashMenu(_ id: ObjectID, in context: MenuContext) -> [[MenuEntry]] {
+    private func stashMenu(_ id: ObjectName, in context: MenuContext) -> [[MenuEntry]] {
         let groups = stashes.groups(for: id)
         return [groups.show, groups.takeBack, groups.drop, groups.create, [MenuEntry.copySHA(id, to: pasteboard)]]
     }
@@ -212,12 +212,12 @@ final class MenuBuilder {
     // MARK: Parts
 
     /// The loaded commit with this ID, nil for a stash, the working directory or a commit no longer in the history.
-    private func commit(_ id: ObjectID) -> Commit? {
+    private func commit(_ id: ObjectName) -> Commit? {
         guard let row = viewModel.rowIndex(of: id), viewModel.kinds[row] == .commit || viewModel.kinds[row] == .merge else { return nil }
         return viewModel.commits[row]
     }
 
-    private func kind(of id: ObjectID) -> GraphViewModel.RowKind? {
+    private func kind(of id: ObjectName) -> GraphViewModel.RowKind? {
         viewModel.rowIndex(of: id).map { viewModel.kinds[$0] }
     }
 

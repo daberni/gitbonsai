@@ -10,9 +10,9 @@ public struct UndoPoint: Sendable, Equatable {
     public struct State: Sendable, Equatable {
         /// HEAD's branch as a full ref name, nil when detached.
         public var branch: RefName?
-        public var head: ObjectID?
+        public var head: ObjectName?
         /// The watched refs that exist.
-        public var refs: [RefName: ObjectID]
+        public var refs: [RefName: ObjectName]
     }
 
     public let watched: [RefName]
@@ -95,14 +95,14 @@ extension Worktree {
     }
 
     /// The object a ref points at, unpeeled: an annotated tag comes back as the tag object itself.
-    private func resolveRef(_ ref: RefName) async -> ObjectID? {
+    private func resolveRef(_ ref: RefName) async -> ObjectName? {
         guard let result = try? await runner.run(["rev-parse", "--verify", "--quiet", "--end-of-options", ref.rawValue]) else { return nil }
         let id = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return id.isEmpty ? nil : ObjectID(id)
+        return id.isEmpty ? nil : ObjectName(id)
     }
 
     private func undoState(_ refs: [RefName]) async -> UndoPoint.State {
-        var resolved: [RefName: ObjectID] = [:]
+        var resolved: [RefName: ObjectName] = [:]
         for ref in refs {
             if let id = await resolveRef(ref) { resolved[ref] = id }
         }

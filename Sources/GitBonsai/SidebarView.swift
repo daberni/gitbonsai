@@ -6,7 +6,7 @@ import GitEngine
 final class SidebarView: NSView {
     private typealias M = Theme.Sidebar
 
-    var onSelectCommit: ((ObjectID) -> Void)?
+    var onSelectCommit: ((ObjectName) -> Void)?
     /// Double click on a branch. `worktreePath` is set when the branch is checked out in another worktree.
     var onCheckout: ((CheckoutTarget, _ worktreePath: String?) -> Void)?
     /// Double click on a worktree other than the one shown.
@@ -202,7 +202,7 @@ final class SidebarView: NSView {
             } else if node.isExpandable {
                 toggle(node)
             } else {
-                onSelectCommit?(ObjectID(target))
+                onSelectCommit?(ObjectName(target))
             }
         }
     }
@@ -363,7 +363,7 @@ extension SidebarView: NSOutlineViewDelegate {
         case .worktree(let info, _):
             if let head = info.worktree.headSHA { onSelectCommit?(head) }
         case .row(let row):
-            if let target = row.target.map({ ObjectID($0) }), row.ref != nil || target == GraphViewModel.wipID || target == model?.headSHA, !node.isExpandable { onSelectCommit?(target) }
+            if let target = row.target.map({ ObjectName($0) }), row.ref != nil || target == GraphViewModel.wipID || target == model?.headSHA, !node.isExpandable { onSelectCommit?(target) }
         case .header:
             break
         }

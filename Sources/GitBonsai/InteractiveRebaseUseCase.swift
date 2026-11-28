@@ -81,7 +81,7 @@ final class InteractiveRebaseUseCase {
 
 
     /// HEAD and its first parents down to `target`, both included; nil when `target` is not on that line within reach of the loaded history.
-    private func firstParentLine(to target: ObjectID) -> [Commit]? {
+    private func firstParentLine(to target: ObjectName) -> [Commit]? {
         guard var id = viewModel.headSHA else { return nil }
         var line: [Commit] = []
         while line.count < Self.maximumDistance, let row = viewModel.rowIndex(of: id) {
@@ -141,7 +141,7 @@ final class InteractiveRebaseUseCase {
     }
 
     /// Loads the range from another old base into the open sheet; returns why it cannot.
-    private func changeBase(of model: InteractiveRebaseModel, to revision: Revision, onto target: ObjectID) async -> String? {
+    private func changeBase(of model: InteractiveRebaseModel, to revision: Revision, onto target: ObjectName) async -> String? {
         let worktree = viewModel.worktree
         guard let base = await worktree.rebaseCommit(revision) else { return String(localized: "rebase.base.notACommit", defaultValue: "“\(revision.rawValue)” is not a commit", bundle: .module) }
         do {
@@ -158,7 +158,7 @@ final class InteractiveRebaseUseCase {
     }
 
     /// The bases the picker suggests: the detected ones described by why they were found, then the merge base; `initial` is the base the range starts from, listed among them.
-    private static func suggestions(of detection: RebaseBaseDetection, range: RebaseRange, target: ObjectID, targetName: RefString, in worktree: Worktree) async -> (items: [RefCatalog.Item], initial: RefCatalog.Item) {
+    private static func suggestions(of detection: RebaseBaseDetection, range: RebaseRange, target: ObjectName, targetName: RefString, in worktree: Worktree) async -> (items: [RefCatalog.Item], initial: RefCatalog.Item) {
         var items: [RefCatalog.Item] = []
         if !range.isInPlace {
             let bases: [RebaseBase] = switch detection {

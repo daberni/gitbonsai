@@ -39,7 +39,7 @@ extension RepositoryViewController {
     }
 
     /// The colour of the commit's strand in the history, so the pill looks as it does there; muted for a commit not loaded yet.
-    private func strand(of commit: ObjectID?) -> NSColor {
+    private func strand(of commit: ObjectName?) -> NSColor {
         guard let row = commit.flatMap(viewModel.rowIndex(of:)) else { return Theme.inkMuted }
         return Theme.strand(viewModel.rows[row].color)
     }

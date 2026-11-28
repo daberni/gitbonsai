@@ -35,8 +35,8 @@ public struct GraphEdge: Sendable, Hashable {
 
 /// Layout result for one commit. Rows are produced in the same order commits are appended.
 public struct GraphRow: Sendable, Hashable, Identifiable {
-    public var id: ObjectID { commitID }
-    public let commitID: ObjectID
+    public var id: ObjectName { commitID }
+    public let commitID: ObjectName
     public let lane: Lane
     public let color: Int
     public let isMerge: Bool
@@ -45,7 +45,7 @@ public struct GraphRow: Sendable, Hashable, Identifiable {
     /// Number of lane slots the row needs for drawing: the larger of the occupied slots entering and leaving the row.
     public let laneCount: Int
 
-    public init(commitID: ObjectID, lane: Lane, color: Int, isMerge: Bool, edges: [GraphEdge], laneCount: Int) {
+    public init(commitID: ObjectName, lane: Lane, color: Int, isMerge: Bool, edges: [GraphEdge], laneCount: Int) {
         self.commitID = commitID
         self.lane = lane
         self.color = color
@@ -64,24 +64,24 @@ public struct GraphLayout: Sendable {
     public private(set) var maxLaneCount: Int = 0
 
     private struct ActiveLane {
-        var expected: ObjectID
+        var expected: ObjectName
         var color: Int
     }
 
     /// Lane slots between the last row and the next one; nil slots are free for reuse.
     private var lanes: [ActiveLane?] = []
     /// Lane indices waiting for a given parent SHA, removed as soon as that commit arrives.
-    private var lanesExpecting: [ObjectID: [Lane]] = [:]
-    private var rowIndexByCommitID: [ObjectID: Int] = [:]
+    private var lanesExpecting: [ObjectName: [Lane]] = [:]
+    private var rowIndexByCommitID: [ObjectName: Int] = [:]
     private var nextColor = 0
     /// The pinned commit while the leftmost lane is still only held free for it and nothing has drawn into that lane yet.
-    private var reservedFor: ObjectID?
+    private var reservedFor: ObjectName?
 
     public init() {}
 
     /// Keeps the leftmost lane for `pinned`, the checked-out commit: it and its first-parent ancestors always sit in lane 0, in the first strand color.
     /// Above the pinned commit the lane stays empty; children of the pinned commit join it from their own lanes.
-    public init(pinned: ObjectID?) {
+    public init(pinned: ObjectName?) {
         guard let pinned else { return }
         lanes = [ActiveLane(expected: pinned, color: 0)]
         lanesExpecting[pinned] = [0]
@@ -90,7 +90,7 @@ public struct GraphLayout: Sendable {
     }
 
     /// Row of an already appended commit, for selection and scrolling.
-    public func row(for commitID: ObjectID) -> GraphRow? {
+    public func row(for commitID: ObjectName) -> GraphRow? {
         rowIndexByCommitID[commitID].map { rows[$0] }
     }
 
@@ -137,7 +137,7 @@ public struct GraphLayout: Sendable {
             edges.append(GraphEdge(fromLane: index, toLane: index, kind: .passThrough, color: active.color))
         }
 
-        var parents: [ObjectID] = []
+        var parents: [ObjectName] = []
         for parent in commit.parents where !parents.contains(parent) {
             parents.append(parent)
         }

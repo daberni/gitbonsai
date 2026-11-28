@@ -11,7 +11,7 @@ final class StatusTests: XCTestCase {
         try fixture.write("both.txt", "both\n")
         try fixture.git("add", "-A")
         try fixture.git("commit", "-q", "-m", "more")
-        let head2 = try fixture.objectID("HEAD")
+        let head2 = try fixture.objectName("HEAD")
         _ = head
 
         try fixture.write("staged.txt", "new\n")

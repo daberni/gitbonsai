@@ -10,7 +10,7 @@ final class RebaseOntoMenuTests: XCTestCase {
     }
 
     /// main: base - m1; parent: base - p1 - p2; stacked: p2 - s1 - s2, checked out.
-    private func stackedFixture() throws -> (fixture: FixtureRepo, main: ObjectID) {
+    private func stackedFixture() throws -> (fixture: FixtureRepo, main: ObjectName) {
         let fixture = try FixtureRepo()
         try fixture.commit("base")
         try fixture.git("switch", "-q", "-c", "parent")

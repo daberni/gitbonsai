@@ -2,10 +2,10 @@ import Foundation
 
 /// What a tag ref points at: its own object, and the commit behind it. For a lightweight tag both are the commit; an annotated tag points at a tag object.
 public struct TagTarget: Sendable, Hashable {
-    public let objectID: ObjectID
-    public let commitID: ObjectID
+    public let objectID: ObjectName
+    public let commitID: ObjectName
 
-    public init(objectID: ObjectID, commitID: ObjectID) {
+    public init(objectID: ObjectName, commitID: ObjectName) {
         self.objectID = objectID
         self.commitID = commitID
     }

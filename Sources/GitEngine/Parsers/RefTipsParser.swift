@@ -22,7 +22,7 @@ public enum RefTipsParser {
             case .remoteBranch: if name.hasSuffix("/HEAD") { continue }
             case .stash, .other: continue
             }
-            let commit = CommitSummary(sha: ObjectID(sha), date: Date(timeIntervalSince1970: seconds), subject: isPeeled ? fields[6] : fields[3])
+            let commit = CommitSummary(sha: ObjectName(sha), date: Date(timeIntervalSince1970: seconds), subject: isPeeled ? fields[6] : fields[3])
             tips.append(RefTip(fullName: RefName(fields[0]), name: name, kind: kind, commit: commit))
         }
         return tips

@@ -25,6 +25,6 @@ extension GitScope {
         guard let result = try? await runner.run(["log", "-1", "--format=%H%x1f%ct%x1f%s", "--end-of-options", "\(revision)^{commit}", "--"]) else { return nil }
         let fields = result.stdoutString.trimmingCharacters(in: .newlines).split(separator: "\u{1f}", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
         guard fields.count == 3, let seconds = TimeInterval(fields[1]) else { return nil }
-        return CommitSummary(sha: ObjectID(fields[0]), date: Date(timeIntervalSince1970: seconds), subject: fields[2])
+        return CommitSummary(sha: ObjectName(fields[0]), date: Date(timeIntervalSince1970: seconds), subject: fields[2])
     }
 }

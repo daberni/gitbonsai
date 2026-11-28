@@ -4,7 +4,7 @@ import XCTest
 /// Moving another local branch forward to HEAD without checking it out.
 final class FastForwardToHeadTests: XCTestCase {
     /// main has base ← second checked out; `behind` stays at base.
-    private func makeRepo() throws -> (repo: FixtureRepo, base: ObjectID, head: ObjectID) {
+    private func makeRepo() throws -> (repo: FixtureRepo, base: ObjectName, head: ObjectName) {
         let repo = try FixtureRepo()
         let base = try repo.commit("base")
         try repo.git("branch", "behind")
@@ -21,7 +21,7 @@ final class FastForwardToHeadTests: XCTestCase {
         XCTAssertEqual(place, .ref)
         XCTAssertEqual(result.commits, 1)
         XCTAssertEqual(result.commandLine, "git fetch --no-write-fetch-head . HEAD:refs/heads/behind")
-        XCTAssertEqual(try repo.objectID("refs/heads/behind"), head)
+        XCTAssertEqual(try repo.objectName("refs/heads/behind"), head)
         XCTAssertEqual(try repo.git("symbolic-ref", "--short", "HEAD"), "main")
     }
 
@@ -36,7 +36,7 @@ final class FastForwardToHeadTests: XCTestCase {
 
         guard case .worktree = place else { return XCTFail("expected the worktree, got \(place)") }
         XCTAssertEqual(result.commits, 1)
-        XCTAssertEqual(try FixtureRepo(existing: URL(fileURLWithPath: worktree)).objectID("HEAD"), head)
+        XCTAssertEqual(try FixtureRepo(existing: URL(fileURLWithPath: worktree)).objectName("HEAD"), head)
         // The worktree's files moved with the branch, which a bare ref update would not do.
         XCTAssertTrue(FileManager.default.fileExists(atPath: worktree + "/second.txt"))
     }
@@ -54,7 +54,7 @@ final class FastForwardToHeadTests: XCTestCase {
         } catch let error as FastForwardError {
             XCTAssertEqual(error, .notFastForward(branch: .localBranch("behind")))
         }
-        XCTAssertEqual(try repo.objectID("refs/heads/behind"), own)
+        XCTAssertEqual(try repo.objectName("refs/heads/behind"), own)
         XCTAssertNotEqual(own, base)
 
         do {

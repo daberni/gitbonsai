@@ -7,10 +7,10 @@ public enum HistoryRefresh: Equatable, Sendable {
     /// A tip is a commit that was never loaded, such as a new commit: only the log can supply it.
     case reload
     /// Every tip is loaded. The listed commits are reached by no tip anymore and leave the history.
-    case keep(dropping: Set<ObjectID>)
+    case keep(dropping: Set<ObjectName>)
 
     /// The commits the history starts from: the refs `git log --branches --remotes --tags` names, HEAD and the stash commits.
-    public static func tips(refs: [Ref], head: ObjectID?, stashCommits: some Sequence<ObjectID>) -> Set<ObjectID> {
+    public static func tips(refs: [Ref], head: ObjectName?, stashCommits: some Sequence<ObjectName>) -> Set<ObjectName> {
         var tips = Set(stashCommits)
         if let head { tips.insert(head) }
         for ref in refs {
@@ -24,16 +24,16 @@ public enum HistoryRefresh: Equatable, Sendable {
 
     /// Where each of `ids` goes in git's `order`, as a permutation: the commit that comes `n`-th is `ids[result[n]]`. IDs git does not list keep their relative order at the end.
     /// Git's topological order depends on the whole set of commits, so commits that leave the history can move the ones that stay; the loaded order is then put in line with a fresh `rev-list`.
-    public static func positions(of ids: [ObjectID], as order: [ObjectID]) -> [Int] {
-        var rank: [ObjectID: Int] = [:]
+    public static func positions(of ids: [ObjectName], as order: [ObjectName]) -> [Int] {
+        var rank: [ObjectName: Int] = [:]
         rank.reserveCapacity(order.count)
         for (index, id) in order.enumerated() where rank[id] == nil { rank[id] = index }
         return ids.indices.sorted { (rank[ids[$0]] ?? Int.max, $0) < (rank[ids[$1]] ?? Int.max, $1) }
     }
 
     /// Walks parents over the loaded commits only, so nothing is read from git. Linear in the history size.
-    public static func plan(loaded commits: [Commit], tips: Set<ObjectID>) -> HistoryRefresh {
-        var parentsByID: [ObjectID: [ObjectID]] = [:]
+    public static func plan(loaded commits: [Commit], tips: Set<ObjectName>) -> HistoryRefresh {
+        var parentsByID: [ObjectName: [ObjectName]] = [:]
         parentsByID.reserveCapacity(commits.count)
         for commit in commits { parentsByID[commit.id] = commit.parents }
         guard tips.allSatisfy({ parentsByID[$0] != nil }) else { return .reload }

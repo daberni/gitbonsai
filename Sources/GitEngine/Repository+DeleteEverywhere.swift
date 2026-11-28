@@ -10,7 +10,7 @@ public struct BranchDeletion: Sendable, Equatable {
 
     public struct Target: Sendable, Equatable, Hashable {
         public let place: Place
-        public let commit: ObjectID
+        public let commit: ObjectName
         /// The ref has commits that no ref outside this deletion contains; afterwards only the reflog reaches them.
         public let isUnmerged: Bool
 
@@ -43,10 +43,10 @@ extension Repository {
         let name = branch.shortName
         let local = try await runner.run(["for-each-ref", "--format=%(objectname)%00%(upstream:remotename)%00%(upstream:remoteref)", branch.rawValue]).stdoutString.trimmingCharacters(in: .newlines)
         let remoteNames = try await remotes()
-        var places: [(BranchDeletion.Place, ObjectID)] = []
+        var places: [(BranchDeletion.Place, ObjectName)] = []
         if !local.isEmpty {
             let fields = local.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
-            places.append((.local(branch), ObjectID(fields[0])))
+            places.append((.local(branch), ObjectName(fields[0])))
             if fields.count == 3, !fields[1].isEmpty, fields[2].hasPrefix("refs/heads/") {
                 let remote = RemoteName(fields[1])
                 let upstream = RefName(fields[2])

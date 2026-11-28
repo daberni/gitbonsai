@@ -3,9 +3,9 @@ import Foundation
 extension Worktree {
     /// The plan that squashes `commits`, consecutive commits on HEAD's first-parent line, into the oldest of them: it is picked, the others squash into it in their order, everything above is picked again.
     /// git keeps the author of the oldest commit; the message starts as `squashMessage(_:)` and the caller may replace it in `messages`. Stacked branches move along.
-    public func squashPlan(_ commits: [ObjectID]) async throws -> RebasePlan {
+    public func squashPlan(_ commits: [ObjectName]) async throws -> RebasePlan {
         guard Set(commits).count >= 2 else { throw RebasePlanError.tooFewCommits }
-        var oldest: (id: ObjectID, distance: Int)?
+        var oldest: (id: ObjectName, distance: Int)?
         for id in commits {
             guard await isAncestorOfHead(id) else { throw RebasePlanError.notOnCurrentBranch }
             let count = try await runner.run(["rev-list", "--count", "--first-parent", "\(id)..HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -69,7 +69,7 @@ extension DetailView {
     // MARK: Parts
 
     /// The SHA beside the panel's title and the parent links at the right of its title line, so the parent link sits in one place for commits, merges, stashes and the working directory, whose parent is HEAD.
-    func addMeta(commit: (id: ObjectID, shortID: String)?, parents: [ObjectID]) {
+    func addMeta(commit: (id: ObjectName, shortID: String)?, parents: [ObjectName]) {
         guard let row = titleRow?.lead, let parentRow = titleRow?.parents else { return }
         if let title = row.arrangedSubviews.first { row.setCustomSpacing(Theme.Space.m, after: title) }
         func keep(_ view: NSView, in row: NSStackView) {

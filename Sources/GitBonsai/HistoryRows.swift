@@ -4,13 +4,13 @@ import GraphLayout
 
 /// The history table's content: commits, their graph rows and row kinds side by side, with the working directory row on top while there are uncommitted changes.
 struct HistoryRows {
-    static let wipID = ObjectID("WIP")
+    static let wipID = ObjectName("WIP")
 
     private(set) var commits: [Commit] = []
     private(set) var rows: [GraphRow] = []
     private(set) var kinds: [GraphViewModel.RowKind] = []
     /// Position among the real commits. The working directory row is not counted, so these stay valid when that row moves.
-    private var commitIndexByID: [ObjectID: Int] = [:]
+    private var commitIndexByID: [ObjectName: Int] = [:]
     private(set) var workingDirectory: WorkingDirectoryRow?
 
     /// Where the working directory row sits in the row arrays.
@@ -19,7 +19,7 @@ struct HistoryRows {
     /// The real commits, without the working directory row.
     var commitCount: Int { commits.count - (wipRow == nil ? 0 : 1) }
 
-    func rowIndex(of commitID: ObjectID) -> Int? {
+    func rowIndex(of commitID: ObjectName) -> Int? {
         if commitID == Self.wipID { return wipRow }
         guard let index = commitIndexByID[commitID] else { return nil }
         if let wipRow, index >= wipRow { return index + 1 }
@@ -38,7 +38,7 @@ struct HistoryRows {
     }
 
     /// Drops commits that left the history; their rows have to be laid out again afterwards. Only valid without the working directory row.
-    mutating func remove(_ commitIDs: Set<ObjectID>) {
+    mutating func remove(_ commitIDs: Set<ObjectName>) {
         let kept = commits.indices.filter { !commitIDs.contains(commits[$0].id) }
         commits = kept.map { commits[$0] }
         rows = kept.map { rows[$0] }
@@ -47,7 +47,7 @@ struct HistoryRows {
     }
 
     /// Puts the commits into git's `order`; their rows have to be laid out again afterwards. Only valid without the working directory row.
-    mutating func reorder(as order: [ObjectID]) {
+    mutating func reorder(as order: [ObjectName]) {
         let positions = HistoryRefresh.positions(of: commits.map(\.id), as: order)
         commits = positions.map { commits[$0] }
         rows = positions.map { rows[$0] }
@@ -62,7 +62,7 @@ struct HistoryRows {
 
     /// Puts the working directory row on top when HEAD is loaded, or right away when HEAD is a branch without commits (`head` nil). Returns whether it is there afterwards.
     @discardableResult
-    mutating func insertWorkingDirectoryRow(head: ObjectID?) -> Bool {
+    mutating func insertWorkingDirectoryRow(head: ObjectName?) -> Bool {
         guard workingDirectory == nil else { return true }
         if let head {
             guard let index = commitIndexByID[head], index < rows.count else { return false }
@@ -85,11 +85,11 @@ struct HistoryRows {
     }
 
     /// Walks parents from HEAD over the loaded commits. Linear in the history size.
-    func reachable(from head: ObjectID) -> Set<ObjectID> {
-        var parentsByID: [ObjectID: [ObjectID]] = [:]
+    func reachable(from head: ObjectName) -> Set<ObjectName> {
+        var parentsByID: [ObjectName: [ObjectName]] = [:]
         parentsByID.reserveCapacity(commits.count)
         for commit in commits { parentsByID[commit.id] = commit.parents }
-        var seen: Set<ObjectID> = [head, Self.wipID]
+        var seen: Set<ObjectName> = [head, Self.wipID]
         var stack = [head]
         while let id = stack.popLast() {
             for parent in parentsByID[id] ?? [] where seen.insert(parent).inserted { stack.append(parent) }

@@ -154,7 +154,7 @@ final class SidebarTests: XCTestCase {
     func testSpaceShowsTheBranchAndReturnChecksItOut() async throws {
         let (fixture, sidebar, window) = try await sidebar()
         defer { window.close() }
-        var shown: [ObjectID] = []
+        var shown: [ObjectName] = []
         var checkedOut: [CheckoutTarget] = []
         sidebar.onSelectCommit = { shown.append($0) }
         sidebar.onCheckout = { target, _ in checkedOut.append(target) }
@@ -204,7 +204,7 @@ final class SidebarTests: XCTestCase {
     func testASelectionChangeOutsideAKeyEventShowsTheBranch() async throws {
         let (fixture, sidebar, window) = try await sidebar()
         defer { window.close() }
-        var shown: [ObjectID] = []
+        var shown: [ObjectName] = []
         sidebar.onSelectCommit = { shown.append($0) }
         sidebar.outlineView.selectRowIndexes([try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two"))], byExtendingSelection: false)
         XCTAssertEqual(shown, [try XCTUnwrap(fixture.model.headSHA)])
@@ -215,7 +215,7 @@ final class SidebarTests: XCTestCase {
         let (fixture, sidebar, window) = try await sidebar()
         defer { window.close() }
         sidebar.outlineView.selectRowIndexes([try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two"))], byExtendingSelection: false)
-        var shown: [ObjectID] = []
+        var shown: [ObjectName] = []
         sidebar.onSelectCommit = { shown.append($0) }
         sidebar.reload(from: fixture.model)
         XCTAssertEqual(sidebar.outlineView.selectedRow, try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two")))

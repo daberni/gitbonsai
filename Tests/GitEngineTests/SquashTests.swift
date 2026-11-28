@@ -3,7 +3,7 @@ import XCTest
 
 final class SquashTests: XCTestCase {
     /// main: base - a - b - c - d, each commit adding its own file.
-    private func linearFixture() throws -> (fixture: FixtureRepo, ids: [String: ObjectID]) {
+    private func linearFixture() throws -> (fixture: FixtureRepo, ids: [String: ObjectName]) {
         let fixture = try FixtureRepo(name: "squash")
         var ids = ["base": try fixture.commit("base", file: "base.txt")]
         for name in ["a", "b", "c", "d"] { ids[name] = try fixture.commit(name, file: "\(name).txt") }
@@ -14,7 +14,7 @@ final class SquashTests: XCTestCase {
         try fixture.git("log", "--reverse", "--format=%s", range).split(separator: "\n").map(String.init)
     }
 
-    private func squash(_ repo: Worktree, _ commits: [ObjectID], message: String? = nil) async throws {
+    private func squash(_ repo: Worktree, _ commits: [ObjectName], message: String? = nil) async throws {
         var plan = try await repo.squashPlan(commits)
         if let message, let head = plan.steps.first?.commit?.id { plan.messages[head] = message }
         let outcome = try await repo.startInteractiveRebase(plan)
@@ -50,7 +50,7 @@ final class SquashTests: XCTestCase {
         let tip = try fixture.commit("z", file: "z.txt")
         let repo = fixture.worktree
 
-        try await squash(repo, [tip, try fixture.objectID("HEAD~1"), try fixture.objectID("HEAD~2")], message: "xyz\n\n# kept")
+        try await squash(repo, [tip, try fixture.objectName("HEAD~1"), try fixture.objectName("HEAD~2")], message: "xyz\n\n# kept")
 
         XCTAssertEqual(try subjects(fixture, "\(base)..main"), ["xyz"])
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%B", "main").trimmingCharacters(in: .whitespacesAndNewlines), "xyz\n\n# kept")
@@ -91,12 +91,12 @@ final class SquashTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         await assertRefused(repo, [side, ids["d"]!], .notOnCurrentBranch)
         try fixture.git("merge", "-q", "--no-edit", "side")
-        let merge = try fixture.objectID("HEAD")
+        let merge = try fixture.objectName("HEAD")
         await assertRefused(repo, [ids["d"]!, merge], .containsMerge)
         await assertRefused(repo, [ids["c"]!, ids["d"]!], .containsMerge, "a merge above would be flattened")
     }
 
-    private func assertRefused(_ repo: Worktree, _ commits: [ObjectID], _ expected: RebasePlanError, _ message: String = "", line: UInt = #line) async {
+    private func assertRefused(_ repo: Worktree, _ commits: [ObjectName], _ expected: RebasePlanError, _ message: String = "", line: UInt = #line) async {
         do {
             _ = try await repo.squashPlan(commits)
             XCTFail("expected \(expected) \(message)", line: line)
@@ -107,7 +107,7 @@ final class SquashTests: XCTestCase {
 
     func testCommandRule() {
         let state = RepositoryCommandState(branch: .localBranch("main"), headSHA: "d")
-        let line: [(id: ObjectID, parentCount: Int)] = [("d", 1), ("m", 2), ("c", 1), ("b", 1), ("a", 0)]
+        let line: [(id: ObjectName, parentCount: Int)] = [("d", 1), ("m", 2), ("c", 1), ("b", 1), ("a", 0)]
         XCTAssertNil(CommandRules.squash(state, selected: ["c", "b"], line: Array(line.dropFirst(2))))
         XCTAssertEqual(CommandRules.squash(state, selected: ["c", "b"], line: line), .mergeAbove)
         XCTAssertEqual(CommandRules.squash(state, selected: ["d", "m"], line: line), .containsMerge)

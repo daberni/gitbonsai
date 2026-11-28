@@ -7,7 +7,7 @@ import GitEngine
 final class FastForwardUseCase {
     enum Target {
         case ref(Ref)
-        case commit(ObjectID)
+        case commit(ObjectName)
     }
 
     let viewModel: GraphViewModel
@@ -39,13 +39,13 @@ final class FastForwardUseCase {
     }
 
     /// Whether the checked-out branch is a strict ancestor of `sha`; merging or rebasing onto it would only fast-forward then.
-    func canFastForwardCurrent(to sha: ObjectID) -> Bool {
+    func canFastForwardCurrent(to sha: ObjectName) -> Bool {
         guard viewModel.currentBranch != nil, let head = viewModel.headSHA else { return false }
         return CommandRules.fastForward(branchHead: head, target: sha, reachableFromTarget: reachable(from: sha)) == nil
     }
 
     /// One menu asks for the same target several times; the walk is linear in the loaded history, so its result is kept until the history changes.
-    private func reachable(from sha: ObjectID) -> Set<ObjectID> {
+    private func reachable(from sha: ObjectName) -> Set<ObjectName> {
         let key = ReachableKey(target: sha, commits: viewModel.history.commitCount, refresh: viewModel.appliedRefresh, generation: viewModel.loadGeneration)
         if let cached = reachableCache, cached.key == key { return cached.set }
         let set = viewModel.history.reachable(from: sha)
@@ -54,13 +54,13 @@ final class FastForwardUseCase {
     }
 
     private struct ReachableKey: Equatable {
-        let target: ObjectID
+        let target: ObjectName
         let commits: Int
         let refresh: Int
         let generation: Int
     }
 
-    private var reachableCache: (key: ReachableKey, set: Set<ObjectID>)?
+    private var reachableCache: (key: ReachableKey, set: Set<ObjectName>)?
 
     // MARK: Running
 
@@ -133,7 +133,7 @@ final class FastForwardUseCase {
 
     // MARK: Targets
 
-    static func sha(of target: Target) -> ObjectID {
+    static func sha(of target: Target) -> ObjectName {
         switch target {
         case .ref(let ref): ref.target
         case .commit(let id): id

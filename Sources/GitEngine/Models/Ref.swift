@@ -15,14 +15,14 @@ public struct Ref: Sendable, Hashable, Identifiable {
     public let name: String
     public let kind: RefKind
     /// SHA of the commit the ref points to (peeled for annotated tags).
-    public let target: ObjectID
+    public let target: ObjectName
     public let isHead: Bool
     /// The branch it pulls from, usually a remote-tracking branch.
     public let upstream: RefName?
     public let ahead: Int?
     public let behind: Int?
 
-    public init(fullName: RefName, name: String, kind: RefKind, target: ObjectID, isHead: Bool, upstream: RefName?, ahead: Int?, behind: Int?) {
+    public init(fullName: RefName, name: String, kind: RefKind, target: ObjectName, isHead: Bool, upstream: RefName?, ahead: Int?, behind: Int?) {
         self.fullName = fullName
         self.name = name
         self.kind = kind

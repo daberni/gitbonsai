@@ -18,7 +18,7 @@ public struct HistoryRowDiff: Equatable, Sendable {
 
     /// Nil when rows that stay changed their order: then removals and insertions cannot express it and the whole table has to be reloaded. Linear in the number of rows.
     public static func between(_ old: [GraphRow], _ new: [GraphRow]) -> HistoryRowDiff? {
-        var newIndexByID: [ObjectID: Int] = [:]
+        var newIndexByID: [ObjectName: Int] = [:]
         newIndexByID.reserveCapacity(new.count)
         for (index, row) in new.enumerated() { newIndexByID[row.commitID] = index }
         var removed = IndexSet()

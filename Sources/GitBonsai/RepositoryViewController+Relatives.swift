@@ -75,7 +75,7 @@ extension RepositoryViewController {
     }
 
     /// The whole history streams in; a commit not loaded yet is selected once the load finished.
-    private func show(_ id: ObjectID) {
+    private func show(_ id: ObjectName) {
         if viewModel.rowIndex(of: id) != nil || !viewModel.isLoading { return history.navigate(to: id) }
         let load = viewModel.loadTask
         Task { [weak self] in

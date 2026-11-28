@@ -5,7 +5,7 @@ import XCTest
 final class CommitSearchJumpTests: XCTestCase {
     private func commit(_ id: String, subject: String) -> Commit {
         let date = Date(timeIntervalSince1970: 0)
-        return Commit(id: ObjectID(id), parents: [], authorName: "Ada", authorEmail: "ada@example.com", authorDate: date, committerName: "Ada", committerEmail: "ada@example.com", committerDate: date, subject: subject, body: "")
+        return Commit(id: ObjectName(id), parents: [], authorName: "Ada", authorEmail: "ada@example.com", authorDate: date, committerName: "Ada", committerEmail: "ada@example.com", committerDate: date, subject: subject, body: "")
     }
 
     func testJumpsToTheTopmostMatchOnce() throws {

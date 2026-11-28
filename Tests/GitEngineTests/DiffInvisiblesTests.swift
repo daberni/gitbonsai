@@ -59,7 +59,7 @@ final class DiffInvisiblesTests: XCTestCase {
         let diff = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "win.txt", in: .unstaged))
         XCTAssertEqual(diff.hunks.flatMap(\.lines).filter { $0.kind == .added }.map(\.text), ["zwei"])
         try await fixture.worktree.stage(diff.hunks[0], of: diff)
-        XCTAssertEqual(try fixture.objectID(":win.txt"), ObjectID(try fixture.git("hash-object", "win.txt")), "the index holds the working tree's bytes, CRs included")
+        XCTAssertEqual(try fixture.objectName(":win.txt"), ObjectName(try fixture.git("hash-object", "win.txt")), "the index holds the working tree's bytes, CRs included")
     }
 
     func testWholeFileConvertedToCRLFIsOneConversion() async throws {

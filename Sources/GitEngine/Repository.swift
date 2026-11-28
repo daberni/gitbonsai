@@ -25,7 +25,7 @@ public struct LogOptions: Sendable, Hashable {
     public var limit: Int? = nil
     public var order: HistoryOrder = .date
     /// Stash commits shown as rows of their own; the stash ref alone would only reach the newest.
-    public var stashCommits: [ObjectID] = []
+    public var stashCommits: [ObjectName] = []
 
     public init() {}
 
@@ -164,12 +164,12 @@ public final class Repository: Sendable {
     }
 
     /// Files that differ between two revisions, with their line counts.
-    public func changedFiles(from base: ObjectID, to target: ObjectID) async throws -> [ChangedFile] {
+    public func changedFiles(from base: ObjectName, to target: ObjectName) async throws -> [ChangedFile] {
         try await changedFiles(command: ["diff"], revisions: [base, target])
     }
 
     /// Names from `--name-status` with the line counts of `--numstat`, both from the same diff command; missing counts leave `stat` nil.
-    private func changedFiles(command: [String], revisions: [ObjectID]) async throws -> [ChangedFile] {
+    private func changedFiles(command: [String], revisions: [ObjectName]) async throws -> [ChangedFile] {
         var nameOptions = Self.countOptions
         nameOptions.output = .nameStatus
         async let names = runner.run(command + nameOptions.arguments + revisions.map(\.rawValue))

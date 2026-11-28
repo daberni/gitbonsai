@@ -5,7 +5,7 @@ import XCTest
 final class BranchCheckoutTests: XCTestCase {
     private var remote: URL!
     private var fixture: FixtureRepo!
-    private var base: ObjectID = ""
+    private var base: ObjectName = ""
 
     /// A bare remote with `main` and `feature`; the clone tracks `main` and works on `work`, so `main` is not HEAD.
     override func setUpWithError() throws {
@@ -30,7 +30,7 @@ final class BranchCheckoutTests: XCTestCase {
 
     /// Moves `branch` on the remote one commit ahead and fetches it.
     @discardableResult
-    private func advanceRemote(_ branch: String) throws -> ObjectID {
+    private func advanceRemote(_ branch: String) throws -> ObjectName {
         let other = try FixtureRepo(name: "other")
         defer { other.remove() }
         try other.git("remote", "add", "origin", remote.path)
@@ -42,7 +42,7 @@ final class BranchCheckoutTests: XCTestCase {
         return tip
     }
 
-    private func choices(at commit: ObjectID) async throws -> [BranchCheckout] {
+    private func choices(at commit: ObjectName) async throws -> [BranchCheckout] {
         BranchCheckout.choices(at: commit, refs: try await Worktree(opening: fixture.path).repository.refs())
     }
 
@@ -111,6 +111,6 @@ final class BranchCheckoutTests: XCTestCase {
         let tip = try advanceRemote("main")
         try await Worktree(opening: fixture.path).checkout(.fastForward(branch: .localBranch("main"), to: .remoteBranch("origin/main")), stashMessage: "carried by the test")
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
-        XCTAssertEqual(try fixture.objectID("HEAD"), tip)
+        XCTAssertEqual(try fixture.objectName("HEAD"), tip)
     }
 }

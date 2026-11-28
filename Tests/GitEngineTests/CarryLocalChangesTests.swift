@@ -4,7 +4,7 @@ import XCTest
 /// Uncommitted changes always come along through a fast-forward or rebase (`--autostash`), as with pull; a conflict on their way back keeps the stash.
 final class CarryLocalChangesTests: XCTestCase {
     /// main at `base` with shared.txt; `dev` two commits ahead, adding one.txt and changing the first line of shared.txt; main checked out.
-    private func makeRepo() throws -> (repo: FixtureRepo, base: ObjectID, dev: ObjectID) {
+    private func makeRepo() throws -> (repo: FixtureRepo, base: ObjectName, dev: ObjectName) {
         let repo = try FixtureRepo()
         try repo.write("shared.txt", "base\n\n\n\nend\n")
         let base = try repo.commit("base")
@@ -30,7 +30,7 @@ final class CarryLocalChangesTests: XCTestCase {
 
         XCTAssertEqual(result.commandLine, "git merge --ff-only --autostash dev")
         XCTAssertFalse(result.localChangesConflicted)
-        XCTAssertEqual(try repo.objectID("HEAD"), dev)
+        XCTAssertEqual(try repo.objectName("HEAD"), dev)
         XCTAssertEqual(try contents(repo, "file.txt"), "local edit\n")
         XCTAssertEqual(try contents(repo, "untracked.txt"), "new\n")
         // git's autostash brings staged changes back unstaged; nothing is left in the stash list.
@@ -47,7 +47,7 @@ final class CarryLocalChangesTests: XCTestCase {
         let result = try await repo.worktree.fastForwardCurrentBranch(to: "dev")
 
         XCTAssertFalse(result.localChangesConflicted)
-        XCTAssertEqual(try repo.objectID("HEAD"), dev)
+        XCTAssertEqual(try repo.objectName("HEAD"), dev)
         XCTAssertEqual(try contents(repo, "shared.txt"), "dev\n\n\n\nlocal end\n")
     }
 
@@ -60,7 +60,7 @@ final class CarryLocalChangesTests: XCTestCase {
         let result = try await repo.worktree.fastForwardCurrentBranch(to: "dev")
 
         XCTAssertTrue(result.localChangesConflicted)
-        XCTAssertEqual(try repo.objectID("HEAD"), dev)
+        XCTAssertEqual(try repo.objectName("HEAD"), dev)
         XCTAssertTrue(try repo.git("stash", "list").contains("autostash"))
         XCTAssertTrue(try contents(repo, "shared.txt").contains("<<<<<<<"))
     }
@@ -77,7 +77,7 @@ final class CarryLocalChangesTests: XCTestCase {
         } catch let error as GitError {
             XCTAssertEqual(error.kind, .localChangesInTheWay(["one.txt"]))
         }
-        XCTAssertEqual(try repo.objectID("HEAD"), base)
+        XCTAssertEqual(try repo.objectName("HEAD"), base)
         XCTAssertEqual(try contents(repo, "one.txt"), "mine\n")
     }
 
@@ -91,7 +91,7 @@ final class CarryLocalChangesTests: XCTestCase {
         let report = try await repo.worktree.rebaseCurrentBranch(onto: "dev")
 
         XCTAssertFalse(report.localChangesConflicted)
-        XCTAssertEqual(try repo.objectID("HEAD~1"), dev)
+        XCTAssertEqual(try repo.objectName("HEAD~1"), dev)
         XCTAssertEqual(try contents(repo, "file.txt"), "local edit\n")
         XCTAssertEqual(try contents(repo, "untracked.txt"), "new\n")
         XCTAssertEqual(try repo.git("stash", "list"), "")

@@ -24,8 +24,8 @@ extension FastForwardUseCase: CommandProvider {
     }
 
     /// The loaded commits whose history contains `head`. The history is in topological order, so walking it from the oldest commit sees every parent before its children.
-    private func descendants(of head: ObjectID) -> Set<ObjectID> {
-        var result: Set<ObjectID> = [head]
+    private func descendants(of head: ObjectName) -> Set<ObjectName> {
+        var result: Set<ObjectName> = [head]
         for commit in viewModel.commits.reversed() where commit.parents.contains(where: result.contains) {
             result.insert(commit.id)
         }

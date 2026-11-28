@@ -23,7 +23,7 @@ final class StashSelectionTests: XCTestCase {
         for (name, run) in [("apply", controller.stashActions.apply), ("pop", controller.stashActions.pop)] {
             // The applied changes go away again so the pop does not collide with them.
             if name == "pop" { _ = try repo.git(["clean", "-fdq"]) }
-            controller.history.navigate(to: try repo.objectID("HEAD~3"))
+            controller.history.navigate(to: try repo.objectName("HEAD~3"))
             let stash = try XCTUnwrap(fixture.model.stashes.first)
             run(stash.commitID)
             try await waitUntil { controller.history.selectedID == GraphViewModel.wipID }

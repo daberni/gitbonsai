@@ -3,9 +3,9 @@ import Foundation
 /// One side of an unmerged path in the index: stage 1 (base), 2 (ours) or 3 (theirs).
 public struct ConflictBlob: Sendable, Hashable {
     public let mode: String
-    public let oid: ObjectID
+    public let oid: ObjectName
 
-    public init(mode: String, oid: ObjectID) {
+    public init(mode: String, oid: ObjectName) {
         self.mode = mode
         self.oid = oid
     }

@@ -89,7 +89,7 @@ extension Worktree {
         _ = try await runner.runWrite(["reset", "--keep", remoteBranch.shortName])
     }
 
-    private func branchHeadSHA() async throws -> ObjectID {
+    private func branchHeadSHA() async throws -> ObjectName {
         try await commitID(of: "HEAD")
     }
 }

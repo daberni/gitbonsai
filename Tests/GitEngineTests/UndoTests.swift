@@ -4,8 +4,8 @@ import XCTest
 
 final class UndoTests: XCTestCase {
     private var fixture: FixtureRepo!
-    private var first: ObjectID = ""
-    private var second: ObjectID = ""
+    private var first: ObjectName = ""
+    private var second: ObjectName = ""
 
     override func setUpWithError() throws {
         fixture = try FixtureRepo()
@@ -17,7 +17,7 @@ final class UndoTests: XCTestCase {
         fixture.remove()
     }
 
-    private func sha(_ revision: String) -> ObjectID? { (try? fixture.git("rev-parse", "--verify", "-q", revision)).map { ObjectID($0) } }
+    private func sha(_ revision: String) -> ObjectName? { (try? fixture.git("rev-parse", "--verify", "-q", revision)).map { ObjectName($0) } }
 
     func testUndoMixedResetRestoresBranchAndIndex() async throws {
         let worktree = fixture.worktree

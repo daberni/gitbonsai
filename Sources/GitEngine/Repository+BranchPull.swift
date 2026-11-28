@@ -37,13 +37,13 @@ public enum BranchPullError: Error, Sendable, Equatable {
 extension Repository {
     /// Moves a local branch that is checked out nowhere onto its upstream, dropping the commits only it has.
     /// The update is guarded by the branch's current position, so a branch that moved meanwhile is left alone.
-    public func resetBranchToUpstream(_ branch: RefName, expecting oldSHA: ObjectID) async throws {
+    public func resetBranchToUpstream(_ branch: RefName, expecting oldSHA: ObjectName) async throws {
         let target = try await commitID(of: "\(branch.shortName)@{upstream}")
         _ = try await runner.runWrite(["update-ref", "-m", "reset: moving to \(branch.shortName)@{upstream}", branch.rawValue, target.rawValue, oldSHA.rawValue])
     }
 
     /// The commit a local branch points at.
-    public func branchHead(_ branch: RefName) async throws -> ObjectID {
+    public func branchHead(_ branch: RefName) async throws -> ObjectName {
         try await commitID(of: branch.revision)
     }
 }

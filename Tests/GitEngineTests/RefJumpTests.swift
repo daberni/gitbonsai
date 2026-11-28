@@ -10,7 +10,7 @@ final class RefJumpTests: XCTestCase {
         case .tag: "refs/tags/"
         default: "refs/"
         }
-        return Ref(fullName: RefName(prefix + name), name: name, kind: kind, target: ObjectID("sha-" + name), isHead: head, upstream: nil, ahead: nil, behind: nil)
+        return Ref(fullName: RefName(prefix + name), name: name, kind: kind, target: ObjectName("sha-" + name), isHead: head, upstream: nil, ahead: nil, behind: nil)
     }
 
     private func worktree(_ path: String, branch: String?, prunable: Bool = false) -> Worktree {
@@ -24,7 +24,7 @@ final class RefJumpTests: XCTestCase {
         RefJump.targets(
             refs: [ref("maintenance", .localBranch), ref("feature/login", .localBranch), ref("main", .localBranch, head: true), ref("origin/main", .remoteBranch(remote: "origin")), ref("origin/HEAD", .remoteBranch(remote: "origin")), ref("v1.0", .tag), ref("login-old", .tag)],
             worktrees: [(worktree("/work/app", branch: "refs/heads/main"), true), (worktree("/work/app-login", branch: "refs/heads/feature/login"), false), (worktree("/work/gone", branch: nil, prunable: true), false)],
-            stashes: [Stash(selector: "stash@{0}", commitID: "sha-stash", message: "On main: half-done login form", date: Date())]
+            stashes: [StashEntry(selector: "stash@{0}", commitID: "sha-stash", message: "On main: half-done login form", date: Date())]
         )
     }
 
@@ -68,7 +68,7 @@ final class RefJumpTests: XCTestCase {
         XCTAssertEqual(Set(targets.map(\.id)).count, 2)
     }
 
-    private func target(_ kind: RefJump.Kind, _ name: String, _ commit: ObjectID?) -> RefJump.Target {
+    private func target(_ kind: RefJump.Kind, _ name: String, _ commit: ObjectName?) -> RefJump.Target {
         RefJump.Target(kind: kind, name: name, commit: commit)
     }
 

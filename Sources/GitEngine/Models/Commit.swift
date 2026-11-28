@@ -2,8 +2,8 @@ import Foundation
 
 /// One commit as read from `git log`. `id` and `parents` are full SHAs: 40 hex characters, 64 in a SHA-256 repository.
 public struct Commit: Sendable, Hashable, Identifiable {
-    public let id: ObjectID
-    public let parents: [ObjectID]
+    public let id: ObjectName
+    public let parents: [ObjectName]
     public let authorName: String
     public let authorEmail: String
     public let authorDate: Date
@@ -16,8 +16,8 @@ public struct Commit: Sendable, Hashable, Identifiable {
     public let trailers: [CommitTrailer]
 
     public init(
-        id: ObjectID,
-        parents: [ObjectID],
+        id: ObjectName,
+        parents: [ObjectName],
         authorName: String,
         authorEmail: String,
         authorDate: Date,

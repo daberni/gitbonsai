@@ -32,7 +32,7 @@ final class DetailFilesController {
     private var filesOutdatedSince = ContinuousClock.now
 
     struct CommitSection {
-        let commitID: ObjectID
+        let commitID: ObjectName
         let header: NSTextField
         let list: FileListView
     }
@@ -122,7 +122,7 @@ final class DetailFilesController {
     // MARK: Commit
 
     /// The header and list for `commitID`: those of the commit shown before, marked stale, or new ones. The caller places them.
-    func commitSection(for commitID: ObjectID, replacing previous: CommitSection?) -> CommitSection {
+    func commitSection(for commitID: ObjectName, replacing previous: CommitSection?) -> CommitSection {
         let section: CommitSection
         if let previous {
             section = CommitSection(commitID: commitID, header: previous.header, list: previous.list)

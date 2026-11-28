@@ -66,7 +66,7 @@ final class BackgroundFetchSelectionTests: XCTestCase {
         _ = try repo.git(["push", "-q", "origin", "HEAD:gone"])
         _ = try repo.git(["fetch", "-q", "origin"])
         _ = try repo.git(["checkout", "-q", "main"])
-        let only = try repo.objectID("origin/gone")
+        let only = try repo.objectName("origin/gone")
 
         let fixture = TabFixture(repo)
         let controller = RepositoryViewController(context: fixture.context)

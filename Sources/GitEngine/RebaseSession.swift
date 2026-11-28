@@ -118,10 +118,10 @@ struct RebaseSession {
 public struct RebaseUndo: Sendable, Equatable, Codable {
     public struct Move: Sendable, Equatable, Codable {
         public let ref: RefName
-        public let before: ObjectID
-        public var after: ObjectID?
+        public let before: ObjectName
+        public var after: ObjectName?
 
-        public init(ref: RefName, before: ObjectID, after: ObjectID?) {
+        public init(ref: RefName, before: ObjectName, after: ObjectName?) {
             self.ref = ref
             self.before = before
             self.after = after
@@ -130,13 +130,13 @@ public struct RebaseUndo: Sendable, Equatable, Codable {
 
     /// The current branch as a full ref name, or nil for a detached HEAD.
     public let branch: RefName?
-    public let before: ObjectID
+    public let before: ObjectName
     /// HEAD once the rebase has finished; nil while it still runs.
-    public var after: ObjectID?
+    public var after: ObjectName?
     /// Other branches `--update-refs` was asked to move.
     public var stacked: [Move]
 
-    public init(branch: RefName?, before: ObjectID, after: ObjectID?, stacked: [Move]) {
+    public init(branch: RefName?, before: ObjectName, after: ObjectName?, stacked: [Move]) {
         self.branch = branch
         self.before = before
         self.after = after

@@ -12,7 +12,7 @@ public struct WorkingDirectoryRow: Sendable {
     private let rowsAboveHead: [GraphRow]
 
     /// Puts a row with `id` on top of `rows`, where HEAD is the row at `headIndex`.
-    public static func insert(id: ObjectID, into rows: inout [GraphRow], headIndex: Int) -> WorkingDirectoryRow {
+    public static func insert(id: ObjectName, into rows: inout [GraphRow], headIndex: Int) -> WorkingDirectoryRow {
         let head = rows[headIndex]
         let lane = head.lane
         let original = Array(rows[0..<headIndex])
@@ -27,7 +27,7 @@ public struct WorkingDirectoryRow: Sendable {
     }
 
     /// Puts a row with `id` on top of `rows` while HEAD names a branch without commits: the row stands alone, without a strand, above whatever other branches show.
-    public static func insertOnUnbornHead(id: ObjectID, into rows: inout [GraphRow]) -> WorkingDirectoryRow {
+    public static func insertOnUnbornHead(id: ObjectName, into rows: inout [GraphRow]) -> WorkingDirectoryRow {
         rows.insert(GraphRow(commitID: id, lane: 0, color: 0, isMerge: false, edges: [], laneCount: 1), at: 0)
         return WorkingDirectoryRow(lane: 0, headRow: 0, rowsAboveHead: [])
     }

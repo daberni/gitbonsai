@@ -44,7 +44,7 @@ extension RepositoryViewController {
         stashActions.onShowDiff = { [weak self] stash in self?.showStash(stash) }
         sidebar.menuItems = { [weak self] subject in MenuAdapter.items(self?.menuBuilder.menu(for: subject.menuSubject, in: .sidebar) ?? []) }
         tagActions.popover.list.menuItems = { [weak self] name in MenuAdapter.items(self?.menuBuilder.menu(for: .tag(.tag(name)), in: .sidebar) ?? []) }
-        stashActions.popover.list.menuItems = { [weak self] id in MenuAdapter.items(self?.menuBuilder.menu(for: .stash(ObjectID(id)), in: .sidebar) ?? []) }
+        stashActions.popover.list.menuItems = { [weak self] id in MenuAdapter.items(self?.menuBuilder.menu(for: .stash(ObjectName(id)), in: .sidebar) ?? []) }
         worktreeActions.onSwitchWorktree = { [weak self] path in self?.onSwitchWorktree?(path) }
         sidebar.onNewBranch = { [weak self] in self?.createBranch.show() }
         sidebar.onNewWorktree = { [weak self] in self?.createBranch.show(worktree: true) }

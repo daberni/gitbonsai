@@ -37,7 +37,7 @@ public enum RefJump {
         /// What the row shows and the query is matched against: branch or tag name, worktree folder, `stash@{n}`.
         public let name: String
         /// The commit the ref points at; nil for a worktree without a commit.
-        public let commit: ObjectID?
+        public let commit: ObjectName?
         /// Also searched, never highlighted: the worktree's branch, the stash's message.
         public let detail: String?
 
@@ -61,7 +61,7 @@ public enum RefJump {
             }
         }
 
-        public init(kind: Kind, name: String, commit: ObjectID?, detail: String? = nil) {
+        public init(kind: Kind, name: String, commit: ObjectName?, detail: String? = nil) {
             self.kind = kind
             self.name = name
             self.commit = commit
@@ -76,7 +76,7 @@ public enum RefJump {
     }
 
     /// Branches, worktrees, remote branches without their `HEAD` alias, tags and stashes; the checked-out branch first among the local ones.
-    public static func targets(refs: [Ref], worktrees: [(worktree: Worktree, isCurrent: Bool)], stashes: [Stash]) -> [Target] {
+    public static func targets(refs: [Ref], worktrees: [(worktree: Worktree, isCurrent: Bool)], stashes: [StashEntry]) -> [Target] {
         var result: [Target] = []
         for ref in refs {
             switch ref.kind {

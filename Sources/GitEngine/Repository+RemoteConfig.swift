@@ -63,7 +63,7 @@ extension Repository {
         return result.stdoutString.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
             guard parts.count == 3 else { return nil }
-            return RemovedRemote.Ref(name: RefName(parts[0]), id: ObjectID(parts[1]), symref: parts[2].isEmpty ? nil : RefName(parts[2]))
+            return RemovedRemote.Ref(name: RefName(parts[0]), id: ObjectName(parts[1]), symref: parts[2].isEmpty ? nil : RefName(parts[2]))
         }
     }
 
@@ -100,7 +100,7 @@ public struct RemovedRemote: Sendable, Equatable {
     /// A remote-tracking branch; `symref` is the target of a symbolic one such as `refs/remotes/origin/HEAD`.
     public struct Ref: Sendable, Equatable {
         public let name: RefName
-        public let id: ObjectID
+        public let id: ObjectName
         public let symref: RefName?
     }
 

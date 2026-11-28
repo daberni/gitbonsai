@@ -7,7 +7,7 @@ public struct NoConflict: Error, Sendable, Equatable {
 
 /// One commit of `git log --merge`.
 public struct ConflictCommit: Sendable, Equatable {
-    public let id: ObjectID
+    public let id: ObjectName
     public let author: String
     public let subject: String
 }
@@ -110,7 +110,7 @@ extension Worktree {
     }
 
     /// The blob's content, or nil when it is too large to merge as text.
-    private func blob(_ oid: ObjectID) async throws -> Data? {
+    private func blob(_ oid: ObjectName) async throws -> Data? {
         let size = try await runner.run(["cat-file", "-s", oid.rawValue]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let bytes = Int(size), bytes <= Self.conflictTextLimit else { return nil }
         return try await runner.run(["cat-file", "blob", oid.rawValue]).stdout
@@ -195,7 +195,7 @@ extension Worktree {
         return result.stdoutString.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\0", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
             guard parts.count == 3 else { return nil }
-            return ConflictCommit(id: ObjectID(parts[0]), author: parts[1], subject: parts[2])
+            return ConflictCommit(id: ObjectName(parts[0]), author: parts[1], subject: parts[2])
         }
     }
 

@@ -4,7 +4,7 @@ import XCTest
 /// A commit compared with the working tree: staged and unstaged changes together, renames detected, untracked files listed as added.
 final class WorkingTreeCompareTests: XCTestCase {
     /// `first` has keep.txt, move.txt and staged.txt; `second` changes keep.txt. HEAD is `second`; the comparison runs against `first`.
-    private func makeRepo() throws -> (repo: FixtureRepo, first: ObjectID) {
+    private func makeRepo() throws -> (repo: FixtureRepo, first: ObjectName) {
         let repo = try FixtureRepo()
         try repo.write("move.txt", "one\ntwo\nthree\nfour\nfive\n")
         try repo.write("staged.txt", "base\n")

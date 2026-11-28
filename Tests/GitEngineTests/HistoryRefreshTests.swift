@@ -18,7 +18,7 @@ final class HistoryRefreshTests: XCTestCase {
     private func loadHistory(_ order: HistoryOrder = .date) async throws -> [Commit] {
         var options = LogOptions()
         options.order = order
-        let stashes = try await repo.worktree.repository.stashes().map(\.commitID)
+        let stashes = try await repo.worktree.repository.stashEntries().map(\.commitID)
         options.stashCommits = stashes
         let commits = try await repo.worktree.collectLog(options)
         let helpers = Set(commits.filter { stashes.contains($0.id) }.flatMap { $0.parents.dropFirst() })
@@ -29,7 +29,7 @@ final class HistoryRefreshTests: XCTestCase {
         let worktree = repo.worktree
         let refs = try await worktree.repository.refs()
         let head = try await worktree.status().branch.headSHA
-        let stashes = try await worktree.repository.stashes().map(\.commitID)
+        let stashes = try await worktree.repository.stashEntries().map(\.commitID)
         return HistoryRefresh.plan(loaded: loaded, tips: HistoryRefresh.tips(refs: refs, head: head, stashCommits: stashes))
     }
 
@@ -108,7 +108,7 @@ final class HistoryRefreshTests: XCTestCase {
         try repo.commit("base")
         try repo.write("file.txt", "changed\n")
         try repo.git("stash", "push", "-q")
-        let stash = try repo.objectID("stash@{0}")
+        let stash = try repo.objectName("stash@{0}")
         let loaded = try await loadHistory()
         XCTAssertTrue(loaded.contains { $0.id == stash })
         try repo.git("stash", "drop", "-q")

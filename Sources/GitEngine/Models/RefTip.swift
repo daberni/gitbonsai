@@ -2,11 +2,11 @@ import Foundation
 
 /// A commit as a ref picker shows it: its SHA, when it was committed and its subject.
 public struct CommitSummary: Sendable, Hashable {
-    public let sha: ObjectID
+    public let sha: ObjectName
     public let date: Date
     public let subject: String
 
-    public init(sha: ObjectID, date: Date, subject: String) {
+    public init(sha: ObjectName, date: Date, subject: String) {
         self.sha = sha
         self.date = date
         self.subject = subject

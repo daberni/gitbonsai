@@ -35,7 +35,7 @@ public struct BranchCheckout: Sendable, Hashable {
 
     /// The branches a history row at `commit` offers, each local branch once: the local branches at the commit first, then for each remote branch at it the local branch that tracks it (or has its name), or a new tracking branch.
     /// `refs` are all refs of the repository, so that counterparts elsewhere in the history are found.
-    public static func choices(at commit: ObjectID, refs: [Ref]) -> [BranchCheckout] {
+    public static func choices(at commit: ObjectName, refs: [Ref]) -> [BranchCheckout] {
         let locals = refs.filter { $0.kind == .localBranch }
         var choices: [BranchCheckout] = []
         func add(_ choice: BranchCheckout?) {

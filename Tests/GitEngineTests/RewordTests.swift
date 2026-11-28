@@ -17,8 +17,8 @@ final class RewordTests: XCTestCase {
         let fixture = try fixture()
         defer { fixture.remove() }
         let repo = fixture.worktree
-        let before = try fixture.objectID("HEAD")
-        let tree = try fixture.objectID("HEAD^{tree}")
+        let before = try fixture.objectName("HEAD")
+        let tree = try fixture.objectName("HEAD^{tree}")
         try fixture.write("staged.txt", "staged\n")
         try fixture.git("add", "staged.txt")
         try fixture.write("c.txt", "changed, not staged\n")
@@ -28,11 +28,11 @@ final class RewordTests: XCTestCase {
         let message = "Größe prüfen – 日本語 ✓\n\n# keine Kommentarzeile\nZweite Zeile 🌱"
         let outcome = try await repo.reword(plan, message: message)
 
-        let after = try fixture.objectID("HEAD")
+        let after = try fixture.objectName("HEAD")
         XCTAssertEqual(outcome, .rewritten(after))
         XCTAssertNotEqual(after, before)
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%B"), message)
-        XCTAssertEqual(try fixture.objectID("HEAD^{tree}"), tree, "the staged file stays out of the commit")
+        XCTAssertEqual(try fixture.objectName("HEAD^{tree}"), tree, "the staged file stays out of the commit")
         XCTAssertEqual(try status(fixture), " M c.txt\nA  staged.txt")
 
         let lastUndo = await repo.lastRebaseUndo()
@@ -40,7 +40,7 @@ final class RewordTests: XCTestCase {
         XCTAssertEqual(undo.before, before)
         XCTAssertEqual(undo.after, after)
         try await repo.undoRebase(undo)
-        XCTAssertEqual(try fixture.objectID("HEAD"), before)
+        XCTAssertEqual(try fixture.objectName("HEAD"), before)
         // `git reset --keep` keeps the files but not what was staged: the new file is untracked again.
         XCTAssertEqual(try status(fixture), " M c.txt\n?? staged.txt")
     }
@@ -49,23 +49,23 @@ final class RewordTests: XCTestCase {
         let fixture = try fixture()
         defer { fixture.remove() }
         let repo = fixture.worktree
-        let head = try fixture.objectID("HEAD")
+        let head = try fixture.objectName("HEAD")
         try fixture.git("branch", "stacked")
 
         let plan = try await repo.singleStepPlan(.reword(""), commit: head)
         XCTAssertFalse(plan.rewordsHeadAlone, "an amend would leave stacked on the old commit")
         let outcome = try await repo.reword(plan, message: "c reworded")
 
-        let after = try fixture.objectID("HEAD")
+        let after = try fixture.objectName("HEAD")
         XCTAssertEqual(outcome, .rewritten(after))
-        XCTAssertEqual(try fixture.objectID("stacked"), after)
+        XCTAssertEqual(try fixture.objectName("stacked"), after)
     }
 
     func testOlderCommitIsRewordedAndFoundBelowTheReplayedOnes() async throws {
         let fixture = try fixture()
         defer { fixture.remove() }
         let repo = fixture.worktree
-        let a = try fixture.objectID("HEAD~2")
+        let a = try fixture.objectName("HEAD~2")
         try fixture.write("staged.txt", "staged\n")
         try fixture.git("add", "staged.txt")
         try fixture.write("c.txt", "changed, not staged\n")
@@ -76,7 +76,7 @@ final class RewordTests: XCTestCase {
         plan.autostash = true
         let outcome = try await repo.reword(plan, message: "a – überarbeitet\n\nmit Text")
 
-        let rewritten = try fixture.objectID("HEAD~2")
+        let rewritten = try fixture.objectName("HEAD~2")
         XCTAssertEqual(outcome, .rewritten(rewritten))
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%B", rewritten), "a – überarbeitet\n\nmit Text")
         XCTAssertEqual(try fixture.git("log", "--reverse", "--format=%s", "HEAD~3..HEAD"), "a – überarbeitet\nb\nc")

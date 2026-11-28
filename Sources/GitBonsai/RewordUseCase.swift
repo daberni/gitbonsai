@@ -15,7 +15,7 @@ final class RewordUseCase {
     private var plan: RebasePlan?
     private var hint: RefString?
     /// The commit was rewritten as `new`; the history keeps it selected across the reload that follows.
-    var onRewritten: ((_ old: ObjectID, _ new: ObjectID) -> Void)?
+    var onRewritten: ((_ old: ObjectName, _ new: ObjectName) -> Void)?
     /// The editor closed, saved or cancelled; after saving the refresh is done and the panel shows whatever is selected now.
     var onClosed: (() -> Void)?
 

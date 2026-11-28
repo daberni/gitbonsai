@@ -15,7 +15,7 @@ public struct CommitSearchJump: Sendable, Equatable {
     }
 
     /// The commit to select for the next chunk of matches in history order. Nil once the choice is made or while nothing matched yet.
-    public mutating func target(among matches: [ObjectID]) -> ObjectID? {
+    public mutating func target(among matches: [ObjectName]) -> ObjectName? {
         guard isPending, let first = matches.first else { return nil }
         isPending = false
         return first

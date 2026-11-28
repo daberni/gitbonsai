@@ -13,7 +13,7 @@ final class RebaseOntoUseCase {
     private let interactive: InteractiveRebaseUseCase
     private let runPlainRebase: Runner
     /// Detections of earlier menus by branch, HEAD and target: an open menu keeps its shape, so a result that would change it shows from the next open on.
-    private var detections: [ObjectID: RebaseBaseDetection] = [:]
+    private var detections: [ObjectName: RebaseBaseDetection] = [:]
 
     init(viewModel: GraphViewModel, interactive: InteractiveRebaseUseCase, runPlainRebase: @escaping Runner) {
         self.viewModel = viewModel
@@ -85,7 +85,7 @@ final class RebaseOntoUseCase {
     }
 
     /// The same name for a commit known only by its ID, such as a merge's parent.
-    func placeName(ofCommit id: ObjectID) -> RefString? {
+    func placeName(ofCommit id: ObjectName) -> RefString? {
         guard let row = viewModel.rowIndex(of: id) else { return nil }
         return placeName(of: viewModel.commits[row])
     }
@@ -116,7 +116,7 @@ final class RebaseOntoUseCase {
 
     /// The one-click form. A base found without doubt moves only the branch's own commits (`--onto`), and a toast names what stayed behind; an ambiguous base, or none better than the merge base, runs a plain `git rebase <target>`.
     /// A merge in the range or a fast-forward also goes to plain `git rebase`.
-    private func rebase(_ branch: RefName, onto target: ObjectID, targetRef: RefName?, detection: RebaseBaseDetection) async {
+    private func rebase(_ branch: RefName, onto target: ObjectName, targetRef: RefName?, detection: RebaseBaseDetection) async {
         let worktree = viewModel.worktree
         let upstream = viewModel.status?.branch.upstream
         guard case .detected(let base) = detection else {

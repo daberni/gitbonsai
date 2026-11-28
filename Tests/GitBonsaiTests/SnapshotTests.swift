@@ -433,7 +433,7 @@ final class SnapshotTests: XCTestCase {
     /// A merge names both parents in the title line beside its SHA.
     func testMergeDetails() async throws {
         let repo = try repository()
-        let merge = try repo.objectID("main")
+        let merge = try repo.objectName("main")
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
             controller.history.select(row: try fixture.row(of: merge), scroll: true)

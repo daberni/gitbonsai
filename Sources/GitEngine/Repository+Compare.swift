@@ -3,7 +3,7 @@ import Foundation
 /// What a selection of several commits compares, decided from the commits alone except for the merge base of a pair.
 public enum CommitComparison: Sendable, Hashable {
     /// Two commits: `git diff <older> <newer>`. `mergeBase` is set when the older one is not an ancestor of the newer one, that is when they sit on different branches; `git diff <older>...<newer>` then compares from there.
-    case pair(older: Commit, newer: Commit, mergeBase: ObjectID?)
+    case pair(older: Commit, newer: Commit, mergeBase: ObjectName?)
     /// More than two commits that follow one another on one first-parent line, oldest last: one combined diff `git diff <oldest>^ <newest>`, like a squash.
     case run([Commit])
     /// More than two commits with others between them: each one on its own, newest first, as `git show` lists them.
@@ -43,7 +43,7 @@ extension Repository {
     }
 
     /// Where the combined diff of a run starts: the oldest commit's first parent, or the empty tree for a root commit.
-    public func base(before commit: Commit) async throws -> ObjectID {
+    public func base(before commit: Commit) async throws -> ObjectName {
         if let parent = commit.parents.first { return parent }
         return try await emptyTree()
     }

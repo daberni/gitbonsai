@@ -2,8 +2,8 @@ import XCTest
 @testable import GitEngine
 
 final class StashTests: XCTestCase {
-    private func newest(_ repo: Worktree) async throws -> Stash {
-        let stashes = try await repo.repository.stashes()
+    private func newest(_ repo: Worktree) async throws -> StashEntry {
+        let stashes = try await repo.repository.stashEntries()
         return try XCTUnwrap(stashes.first)
     }
 
@@ -55,7 +55,7 @@ final class StashTests: XCTestCase {
 
         try await repo.stash(message: "half done", scope: .includingUntracked)
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "", "tracked and untracked changes are both stashed")
-        let stashes = try await repo.repository.stashes()
+        let stashes = try await repo.repository.stashEntries()
         XCTAssertEqual(stashes.count, 1)
         XCTAssertEqual(stashes[0].selector, "stash@{0}")
         XCTAssertEqual(stashes[0].message, "On main: half done")
@@ -65,7 +65,7 @@ final class StashTests: XCTestCase {
         try await repo.popStash(stashes[0])
         XCTAssertEqual(try read(fixture, "file.txt"), "changed\n")
         XCTAssertEqual(try read(fixture, "new.txt"), "untracked\n")
-        let afterPop = try await repo.repository.stashes()
+        let afterPop = try await repo.repository.stashEntries()
         XCTAssertTrue(afterPop.isEmpty)
     }
 
@@ -295,7 +295,7 @@ final class StashTests: XCTestCase {
             XCTAssertTrue(error.stoppedOnConflict, error.stderr)
             XCTAssertTrue(error.stderr.contains("file.txt"), error.stderr)
         }
-        let kept = try await repo.repository.stashes()
+        let kept = try await repo.repository.stashEntries()
         XCTAssertEqual(kept.map(\.commitID), [stash.commitID], "git keeps a stash whose pop conflicted")
         XCTAssertEqual(try fixture.git("status", "--porcelain"), "UU file.txt", "the conflict stays in the working tree")
     }
@@ -317,14 +317,14 @@ final class StashTests: XCTestCase {
         try fixture.git("checkout", "--", "file.txt")
 
         try await repo.repository.dropStash(first)
-        let remaining = try await repo.repository.stashes()
+        let remaining = try await repo.repository.stashEntries()
         XCTAssertEqual(remaining.map(\.text), ["second"])
 
         do {
             try await repo.repository.dropStash(first)
             XCTFail("a stash that is gone must not drop whatever took its number")
         } catch is GitError {}
-        let unchanged = try await repo.repository.stashes()
+        let unchanged = try await repo.repository.stashEntries()
         XCTAssertEqual(unchanged.map(\.text), ["second"])
     }
 
@@ -341,16 +341,16 @@ final class StashTests: XCTestCase {
 
         try await repo.createBranch(.localBranch("idea"), from: stash)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "idea")
-        XCTAssertEqual(try fixture.objectID("HEAD"), base)
+        XCTAssertEqual(try fixture.objectName("HEAD"), base)
         XCTAssertEqual(try read(fixture, "file.txt"), "stashed\n")
         XCTAssertTrue(exists(fixture, "new.txt"))
-        let remaining = try await repo.repository.stashes()
+        let remaining = try await repo.repository.stashEntries()
         XCTAssertTrue(remaining.isEmpty)
     }
 
     /// Another worktree or session may push a stash right after ours: the new entry with our message is ours, whichever is newest.
     func testTheNewStashIsTheOneWithOurMessage() {
-        func entry(_ id: String, _ message: String) -> Stash { Stash(selector: "stash@{0}", commitID: ObjectID(id), message: message, date: Date()) }
+        func entry(_ id: String, _ message: String) -> StashEntry { StashEntry(selector: "stash@{0}", commitID: ObjectName(id), message: message, date: Date()) }
         let before = [entry("old", "On main: mine")]
         let after = [entry("theirs", "On work: other"), entry("ours", "On main: mine"), entry("old", "On main: mine")]
         XCTAssertEqual(Repository.newStash(in: after, before: before, message: "mine")?.commitID, "ours")

@@ -65,7 +65,7 @@ extension RepositoryViewController {
     }
 
     /// Selects the stash in the history, so the detail panel lists its files, and opens the first one's diff, unless the selection moved on while its files were read.
-    func showStash(_ stash: Stash) {
+    func showStash(_ stash: StashEntry) {
         history.navigate(to: stash.commitID)
         guard let row = viewModel.rowIndex(of: stash.commitID) else { return }
         let commit = viewModel.commits[row]

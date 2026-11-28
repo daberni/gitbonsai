@@ -2,7 +2,7 @@ import XCTest
 @testable import GitEngine
 
 final class CommitActionsTests: XCTestCase {
-    private func commit(_ id: ObjectID, in fixture: FixtureRepo) async throws -> Commit {
+    private func commit(_ id: ObjectName, in fixture: FixtureRepo) async throws -> Commit {
         let commits = try await fixture.worktree.collectLog()
         return try XCTUnwrap(commits.first { $0.id == id })
     }
@@ -25,12 +25,12 @@ final class CommitActionsTests: XCTestCase {
         let repo = fixture.worktree
 
         try await repo.createBranch(.localBranch("kept"), at: first.revision, checkout: false)
-        XCTAssertEqual(try fixture.objectID("kept"), first)
+        XCTAssertEqual(try fixture.objectName("kept"), first)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
 
         try await repo.createBranch(.localBranch("feature"), at: first.revision, checkout: true)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "feature")
-        XCTAssertEqual(try fixture.objectID("HEAD"), first)
+        XCTAssertEqual(try fixture.objectName("HEAD"), first)
 
         do {
             try await repo.createBranch(.localBranch("kept"), at: first.revision, checkout: false)
@@ -49,7 +49,7 @@ final class CommitActionsTests: XCTestCase {
 
         try fixture.write("file.txt", "dirty\n")
         try await repo.resetCurrentBranch(to: base, mode: .soft)
-        XCTAssertEqual(try fixture.objectID("HEAD"), base)
+        XCTAssertEqual(try fixture.objectName("HEAD"), base)
         XCTAssertEqual(try fixture.git("diff", "--cached", "--name-only"), "file.txt", "soft keeps the reset commit's change staged")
         XCTAssertEqual(try read(fixture, "file.txt"), "dirty\n")
 
@@ -74,7 +74,7 @@ final class CommitActionsTests: XCTestCase {
         let repo = fixture.worktree
 
         try await repo.rebaseCurrentBranch(onto: clean)
-        XCTAssertEqual(try fixture.objectID("HEAD~1"), clean)
+        XCTAssertEqual(try fixture.objectName("HEAD~1"), clean)
 
         try fixture.git("switch", "-q", "main")
         let clash = try fixture.commit("main clash", file: "shared.txt", contents: "main\n")
@@ -151,7 +151,7 @@ final class CommitActionsTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         try fixture.commit("main", file: "main.txt")
         try fixture.git("merge", "-q", "--no-ff", "--no-edit", "side")
-        let merge = try fixture.objectID("HEAD")
+        let merge = try fixture.objectName("HEAD")
         try fixture.git("switch", "-q", "target")
 
         try await fixture.worktree.cherryPick(try await commit(merge, in: fixture))
@@ -168,7 +168,7 @@ final class CommitActionsTests: XCTestCase {
         try fixture.git("switch", "-q", "main")
         try fixture.commit("main", file: "main.txt")
         try fixture.git("merge", "-q", "--no-ff", "--no-edit", "side")
-        let merge = try await commit(try fixture.objectID("HEAD"), in: fixture)
+        let merge = try await commit(try fixture.objectName("HEAD"), in: fixture)
 
         try await fixture.worktree.revert(merge)
 
@@ -227,7 +227,7 @@ final class CommitActionsTests: XCTestCase {
         XCTAssertEqual(try fixture.git("cat-file", "-t", "v1"), "commit")
         try await repo.repository.createTag(.tag("v1.1"), at: first.revision, message: "Release 1.1\n\n# keeps hash lines")
         XCTAssertEqual(try fixture.git("cat-file", "-t", "v1.1"), "tag")
-        XCTAssertEqual(try fixture.objectID("v1.1^{commit}"), first)
+        XCTAssertEqual(try fixture.objectName("v1.1^{commit}"), first)
         XCTAssertTrue(try fixture.git("tag", "-l", "--format=%(contents)", "v1.1").contains("Release 1.1"))
 
         do {

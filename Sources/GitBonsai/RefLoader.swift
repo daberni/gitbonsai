@@ -3,15 +3,15 @@ import GitEngine
 
 /// Reads refs, stashes and the time of the last fetch, keyed the way the history looks them up.
 enum RefLoader {
-    static func refs(of repository: Repository) async throws -> (refs: [Ref], byCommit: [ObjectID: [Ref]]) {
+    static func refs(of repository: Repository) async throws -> (refs: [Ref], byCommit: [ObjectName: [Ref]]) {
         let loaded = try await repository.refs()
-        var grouped: [ObjectID: [Ref]] = [:]
+        var grouped: [ObjectName: [Ref]] = [:]
         for ref in loaded { grouped[ref.target, default: []].append(ref) }
         return (loaded, grouped)
     }
 
-    static func stashes(of repository: Repository) async -> (stashes: [Stash], byCommit: [ObjectID: Stash])? {
-        guard let loaded = try? await repository.stashes() else { return nil }
+    static func stashes(of repository: Repository) async -> (stashes: [StashEntry], byCommit: [ObjectName: StashEntry])? {
+        guard let loaded = try? await repository.stashEntries() else { return nil }
         return (loaded, Dictionary(loaded.map { ($0.commitID, $0) }, uniquingKeysWith: { first, _ in first }))
     }
 
