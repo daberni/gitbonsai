@@ -2,7 +2,7 @@ import XCTest
 @testable import GitEngine
 
 /// Bringing a checked-out branch up to the remote branch picked in the history: fast-forward, a join in the pull mode, or an aborted attempt that leaves everything as it was.
-final class PullBranchTests: XCTestCase {
+final class IntegrateTests: XCTestCase {
     private var fixture: FixtureRepo!
     private var worktree: String?
 
@@ -45,9 +45,9 @@ final class PullBranchTests: XCTestCase {
         try linked.git("reset", "-q", "--hard", "HEAD~1")
         try linked.write("dirty.txt", "carried\n")
 
-        let result = try await Worktree(opening: linked.path).pull(from: .remoteBranch("topic", on: "origin"), mode: .fastForwardOnly)
+        let result = try await Worktree(opening: linked.path).integrate(Ref.remoteBranch("topic", on: "origin").revision, mode: .fastForwardOnly)
 
-        XCTAssertEqual(result.outcome, .fastForwarded)
+        guard case .fastForwarded = result.outcome else { return XCTFail("\(result.outcome)") }
         XCTAssertEqual(try linked.objectName("HEAD"), remoteTip)
         XCTAssertEqual(try String(contentsOfFile: linked.path + "/dirty.txt", encoding: .utf8), "carried\n")
     }
@@ -56,9 +56,9 @@ final class PullBranchTests: XCTestCase {
         let remoteTip = try advanceRemote(file: "remote.txt", contents: "remote\n")
         let (linked, _) = try topicInWorktree(file: "local.txt", contents: "local\n")
 
-        let result = try await Worktree(opening: linked.path).pull(from: .remoteBranch("topic", on: "origin"), mode: .rebase)
+        let result = try await Worktree(opening: linked.path).integrate(Ref.remoteBranch("topic", on: "origin").revision, mode: .rebase)
 
-        XCTAssertEqual(result.outcome, .joined(mode: .rebase))
+        XCTAssertEqual(result.outcome, .integrated(.rebase))
         XCTAssertEqual(try linked.objectName("HEAD~1"), remoteTip)
         XCTAssertEqual(try linked.git("rev-parse", "--abbrev-ref", "HEAD"), "topic")
     }
@@ -67,9 +67,9 @@ final class PullBranchTests: XCTestCase {
         let remoteTip = try advanceRemote(file: "remote.txt", contents: "remote\n")
         let (linked, localTip) = try topicInWorktree(file: "local.txt", contents: "local\n")
 
-        let result = try await Worktree(opening: linked.path).pull(from: .remoteBranch("topic", on: "origin"), mode: .merge)
+        let result = try await Worktree(opening: linked.path).integrate(Ref.remoteBranch("topic", on: "origin").revision, mode: .merge)
 
-        XCTAssertEqual(result.outcome, .joined(mode: .merge))
+        XCTAssertEqual(result.outcome, .integrated(.merge))
         XCTAssertEqual(try linked.objectName("HEAD^1"), localTip)
         XCTAssertEqual(try linked.objectName("HEAD^2"), remoteTip)
     }
@@ -78,9 +78,9 @@ final class PullBranchTests: XCTestCase {
         try advanceRemote(file: "remote.txt", contents: "remote\n")
         let (linked, localTip) = try topicInWorktree(file: "local.txt", contents: "local\n")
 
-        let result = try await Worktree(opening: linked.path).pull(from: .remoteBranch("topic", on: "origin"), mode: .fastForwardOnly)
+        let result = try await Worktree(opening: linked.path).integrate(Ref.remoteBranch("topic", on: "origin").revision, mode: .fastForwardOnly)
 
-        XCTAssertEqual(result.outcome, .notUpdatedDiverged)
+        guard case .diverged = result.outcome else { return XCTFail("\(result.outcome)") }
         XCTAssertEqual(try linked.objectName("HEAD"), localTip)
     }
 
@@ -97,9 +97,9 @@ final class PullBranchTests: XCTestCase {
         try fixture.git("update-ref", "refs/remotes/origin/topic", rewritten)
         try fixture.git("switch", "-q", "main")
 
-        let result = try await Worktree(opening: linked.path).pull(from: .remoteBranch("topic", on: "origin"), mode: .rebase)
+        let result = try await Worktree(opening: linked.path).integrate(Ref.remoteBranch("topic", on: "origin").revision, mode: .rebase)
 
-        XCTAssertEqual(result.outcome, .joined(mode: .rebase))
+        XCTAssertEqual(result.outcome, .integrated(.rebase))
         XCTAssertEqual(try linked.objectName("HEAD~1"), rewritten)
         XCTAssertEqual(try linked.git("log", "-1", "--format=%s"), "own")
     }
@@ -111,7 +111,7 @@ final class PullBranchTests: XCTestCase {
         let worktree = Worktree(opening: linked.path)
 
         do {
-            _ = try await worktree.pull(from: .remoteBranch("topic", on: "origin"), mode: .rebase)
+            _ = try await worktree.integrate(Ref.remoteBranch("topic", on: "origin").revision, mode: .rebase)
             XCTFail("the rebase should stop")
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict)
@@ -126,7 +126,7 @@ final class PullBranchTests: XCTestCase {
         let worktree = Worktree(opening: linked.path)
 
         do {
-            _ = try await worktree.pull(from: .remoteBranch("topic", on: "origin"), mode: .merge)
+            _ = try await worktree.integrate(Ref.remoteBranch("topic", on: "origin").revision, mode: .merge)
             XCTFail("the merge should stop")
         } catch let error as GitError {
             XCTAssertTrue(error.stoppedOnConflict)
@@ -194,11 +194,11 @@ final class PullBranchTests: XCTestCase {
         let preview = try await worktree.updatePreview(to: .remoteBranch("topic", on: "origin"))
         XCTAssertEqual(preview, .older)
 
-        let merged = try await worktree.pull(from: .remoteBranch("topic", on: "origin"), mode: .merge)
-        XCTAssertEqual(merged.outcome, .upToDate)
+        let merged = try await worktree.integrate(Ref.remoteBranch("topic", on: "origin").revision, mode: .merge)
+        guard case .upToDate = merged.outcome else { return XCTFail("\(merged.outcome)") }
 
-        let rebased = try await worktree.pull(from: .remoteBranch("topic", on: "origin"), mode: .rebase)
-        XCTAssertEqual(rebased.outcome, .joined(mode: .rebase))
+        let rebased = try await worktree.integrate(Ref.remoteBranch("topic", on: "origin").revision, mode: .rebase)
+        XCTAssertEqual(rebased.outcome, .integrated(.rebase))
         XCTAssertEqual(try linked.objectName("HEAD"), older)
     }
 

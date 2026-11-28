@@ -57,7 +57,7 @@ final class CarryFeedbackTests: XCTestCase {
         let runner = ActionRunner(context: tab.model, prompter: tab.prompter)
         let dev = dev
 
-        runner.stashAndRetry(failure: "not fast-forwarded", conflict: nil, note: "git merge --ff-only", undo: .head, then: nil) { _ = try await $0.fastForwardCurrentBranch(to: dev.revision) }.run()
+        runner.stashAndRetry(failure: "not fast-forwarded", conflict: nil, note: "git merge --ff-only", undo: .head, then: nil) { _ = try await $0.integrate(dev.revision, mode: .fastForwardOnly) }.run()
         try await waitUntil { tab.prompter.conflictsShown == 1 }
 
         XCTAssertEqual(tab.prompter.toasts, ["Local changes came back with conflicts in 1 file; the stash “GitBonsai: before git merge --ff-only” stays"])

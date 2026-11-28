@@ -1,40 +1,53 @@
 import Foundation
 
-/// Where fast-forwarding a local branch to its upstream has to happen.
-public enum BranchFastForwardPlace: Sendable, Equatable {
-    /// The branch is checked out in this working tree: the normal pull with its variants.
-    case current
-    /// The branch is checked out in another worktree, which git refuses to update from here; the pull runs inside it.
-    case worktree(Worktree)
-    /// Checked out nowhere: only the ref moves.
-    case ref
-}
-
-/// What fast-forwarding a branch that may not be checked out did.
-public enum BranchFastForwardOutcome: Sendable, Equatable {
-    case fastForwarded(commits: Int)
-    /// Nothing to take; `ahead` local commits are not on the upstream yet.
-    case upToDate(ahead: Int)
-    /// Both sides have new commits. Nothing was changed.
-    case diverged(ahead: Int, behind: Int)
-}
-
-public struct BranchFastForwardResult: Sendable, Equatable {
-    public let place: BranchFastForwardPlace
-    public let outcome: BranchFastForwardOutcome
-    /// The command as the user would type it, for the status line.
-    public let commandLine: String
-    /// The pull in another worktree carried its local changes, and applying them again conflicted there; the stash stays.
-    public var localChangesConflicted = false
-}
-
-public enum BranchFastForwardError: Error, Sendable, Equatable {
+/// A branch fast-forward that cannot start.
+public enum FastForwardError: Error, Sendable, Equatable {
+    /// The branch has no upstream to fast-forward to.
     case noUpstream(branch: Ref)
-    /// The checked-out branch takes the normal pull, which knows the user's chosen variant.
-    case isCurrentBranch(branch: Ref)
 }
 
 extension Repository {
+    /// Fast-forwards `branch`, checked out in no worktree, to `revision` with `git fetch . <commit>:<branch>`: only the ref moves, and git refuses anything but a fast-forward.
+    public func fastForward(_ branch: Ref, to revision: Revision) async throws -> BranchUpdate {
+        // A SHA as the fetch source: a short name like `origin/topic` matches no ref on `.`, and git then reads the refspec as a deletion of the branch.
+        let target = try await commitID(of: revision)
+        return try await fastForward(branch, to: target, with: ["fetch", "--no-write-fetch-head", ".", "\(target):\(branch)"])
+    }
+
+    /// Fetches the upstream of `branch`, checked out in no worktree, and fast-forwards the branch to it in one command: `git fetch <remote> <upstream>:<branch>`.
+    public func fastForwardToUpstream(_ branch: Ref) async throws -> BranchUpdate {
+        guard let upstream = await upstream(of: branch) else { throw FastForwardError.noUpstream(branch: branch) }
+        return try await fastForward(branch, to: nil, with: ["fetch", "--no-write-fetch-head", upstream.remote.rawValue, "\(upstream.branch):\(branch)"])
+    }
+
+    /// Runs one ref-only fast-forward and tells moved, up to date and diverged apart; `target` is known before a local one and read after a fetch.
+    private func fastForward(_ branch: Ref, to target: ObjectName?, with arguments: [String]) async throws -> BranchUpdate {
+        let commandLine = "git " + arguments.joined(separator: " ")
+        let before = try await commitID(of: branch.revision)
+        do {
+            _ = try await runner.runWrite(arguments)
+        } catch let error as GitError where error.kind == .rejectedNonFastForward {
+            let other = try await otherSide(of: branch, target)
+            let ahead = try await countCommits(from: other.revision, to: before.revision)
+            let behind = try await countCommits(from: before.revision, to: other.revision)
+            // git also refuses to move a branch back to an older state: with nothing new on the other side the branch is up to date.
+            return BranchUpdate(outcome: behind == 0 ? .upToDate(ahead: ahead) : .diverged(ahead: ahead, behind: behind), commandLine: commandLine)
+        }
+        let after = try await commitID(of: branch.revision)
+        guard after != before else {
+            var ahead = 0
+            if let other = try? await otherSide(of: branch, target) { ahead = (try? await countCommits(from: other.revision, to: before.revision)) ?? 0 }
+            return BranchUpdate(outcome: .upToDate(ahead: ahead), commandLine: commandLine)
+        }
+        return BranchUpdate(outcome: .fastForwarded(commits: try await countCommits(from: before.revision, to: after.revision)), commandLine: commandLine)
+    }
+
+    /// The commit the branch was fast-forwarded towards: `target`, or after a fetch its upstream.
+    private func otherSide(of branch: Ref, _ target: ObjectName?) async throws -> ObjectName {
+        if let target { return target }
+        return try await commitID(of: Revision("\(branch.shortName)@{upstream}"))
+    }
+
     /// Moves a local branch that is checked out nowhere onto its upstream, dropping the commits only it has.
     /// The update is guarded by the branch's current position, so a branch that moved meanwhile is left alone.
     public func resetBranchToUpstream(_ branch: Ref, expecting oldSHA: ObjectName) async throws {
@@ -45,63 +58,5 @@ extension Repository {
     /// The commit a local branch points at.
     public func branchHead(_ branch: Ref) async throws -> ObjectName {
         try await commitID(of: branch.revision)
-    }
-}
-
-extension Repository {
-    /// Where fast-forwarding `branch` has to happen, seen from `worktree`: there, in another worktree that has it checked out, or on the ref alone.
-    public func fastForwardPlace(of branch: Ref, from worktree: Worktree) async throws -> BranchFastForwardPlace {
-        let worktrees = try await worktrees()
-        guard let owner = worktrees.first(where: { $0.branch == branch }) else { return .ref }
-        let here = try await Repository.location(containing: worktree.path, gitPath: runner.gitPath).root
-        return RealPath.of(owner.path) == RealPath.of(here) ? .current : .worktree(owner)
-    }
-
-    /// Fast-forwards a local branch that is not checked out in `worktree` to its upstream, fetching first.
-    /// A branch checked out nowhere is updated with `git fetch <remote> refs/heads/<upstream>:refs/heads/<branch>`: one command that fetches, refuses anything but a fast-forward and moves the ref atomically.
-    /// A branch checked out in another worktree is pulled there with `--ff-only`, through that working tree's own write queue.
-    /// Diverged branches are left alone; the result carries the counts so the caller can offer a way out.
-    public func fastForward(_ branch: Ref, from worktree: Worktree) async throws -> BranchFastForwardResult {
-        guard let upstream = await upstream(of: branch) else { throw BranchFastForwardError.noUpstream(branch: branch) }
-        let place = try await fastForwardPlace(of: branch, from: worktree)
-        switch place {
-        case .current:
-            throw BranchFastForwardError.isCurrentBranch(branch: branch)
-        case .ref:
-            let arguments = ["fetch", "--no-write-fetch-head", upstream.remote.rawValue, "\(upstream.branch):\(branch)"]
-            return try await pull(branch, place: place, commandLine: "git " + arguments.joined(separator: " ")) {
-                _ = try await runner.runWrite(arguments)
-            }
-        case .worktree(let owner):
-            let arguments = PullVariant(mode: .fastForwardOnly).arguments
-            var conflicted = false
-            var result = try await pull(branch, place: place, commandLine: "git -C \(owner.path) " + arguments.joined(separator: " ")) {
-                conflicted = PullResult.parse(try await owner.runner.runWrite(arguments, environment: ["GIT_EDITOR": "true"])).localChangesConflicted
-            }
-            result.localChangesConflicted = conflicted
-            return result
-        }
-    }
-
-    /// Runs one fast-forward attempt and tells moved, up to date and diverged apart from the branch's positions before and after.
-    private func pull(_ branch: Ref, place: BranchFastForwardPlace, commandLine: String, _ operation: () async throws -> Void) async throws -> BranchFastForwardResult {
-        let before = try await branchHead(branch)
-        do {
-            try await operation()
-        } catch let error as GitError where error.kind == .rejectedNonFastForward || error.kind == .divergedPull {
-            // The attempt fetched, so the counts come from the updated remote-tracking branch.
-            let counts = await upstream(of: branch)
-            let ahead = counts?.ahead ?? 0
-            let behind = counts?.behind ?? 0
-            let outcome: BranchFastForwardOutcome = behind == 0 ? .upToDate(ahead: ahead) : .diverged(ahead: ahead, behind: behind)
-            return BranchFastForwardResult(place: place, outcome: outcome, commandLine: commandLine)
-        }
-        let after = try await branchHead(branch)
-        guard after != before else {
-            let ahead = await upstream(of: branch)?.ahead ?? 0
-            return BranchFastForwardResult(place: place, outcome: .upToDate(ahead: ahead), commandLine: commandLine)
-        }
-        let count = try await runner.run(["rev-list", "--count", "\(before)..\(after)"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return BranchFastForwardResult(place: place, outcome: .fastForwarded(commits: Int(count) ?? 0), commandLine: commandLine)
     }
 }

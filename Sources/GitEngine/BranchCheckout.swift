@@ -5,7 +5,7 @@ public struct BranchCheckout: Sendable, Hashable {
     public enum Kind: Sendable, Hashable {
         /// Switch to the existing local branch.
         case local
-        /// The local branch follows `from` and is behind it only; check it out and fast-forward it there.
+        /// The local branch follows `from` and is behind it only; it is fast-forwarded there, as a ref before the checkout when it is not checked out.
         case fastForward(from: Ref)
         /// The local branch and `from`, the remote branch it follows, both have commits of their own; `localCommits` are those only the local branch has.
         /// It is checked out and then brought up to `from` the way a pull joins them; it is never reset there.
@@ -27,8 +27,7 @@ public struct BranchCheckout: Sendable, Hashable {
 
     public var target: CheckoutTarget {
         switch kind {
-        case .local, .diverged, .ahead: .localBranch(branch)
-        case .fastForward(let upstream): .fastForward(branch: branch, to: upstream)
+        case .local, .diverged, .ahead, .fastForward: .localBranch(branch)
         case .createTracking(let remote): .remoteBranch(remote: remote, branch: branch)
         }
     }

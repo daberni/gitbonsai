@@ -71,28 +71,15 @@ final class FastForwardUseCase {
         let worktree = viewModel.worktree
         let revision = Self.revision(of: target)
         let targetName = Self.name(of: target)
+        let command = "git merge --ff-only \(revision)"
         Task {
             do {
-                let result = try await viewModel.withUndoPoint(scope: .head, operation: "git merge --ff-only \(revision)") { try await worktree.fastForwardCurrentBranch(to: revision) }
-                let summary = RefString(LocalizedStringResource("branch.fastForward.done", defaultValue: "Fast-forwarded \(branch.pill) by \(result.commits) commits to \(targetName.marked)", bundle: .module))
-                await viewModel.refresh(note: summary.plain + " · " + result.commandLine, focus: .followHead)
-                if result.localChangesConflicted {
-                    await prompter.reportConflictingReturn(of: Self.autostash, in: worktree)
-                } else {
-                    prompter.toast(summary)
-                }
-            } catch let error as FastForwardError {
-                await viewModel.refresh(note: nil, focus: .followHead)
-                let reason: LocalizedStringResource? = switch error {
-                case .notFastForward: LocalizedStringResource("branch.fastForward.diverged", defaultValue: "\(branch.pill) has commits that \(targetName.marked) does not have. Merge or rebase instead.", bundle: .module)
-                case .upToDate: LocalizedStringResource("branch.fastForward.upToDate", defaultValue: "\(branch.pill) already contains \(targetName.marked).", bundle: .module)
-                case .detachedHead, .isCurrentBranch: nil
-                }
-                prompter.report(error, title: Self.failure(branch), summary: reason)
+                let result = try await viewModel.withUndoPoint(scope: .head, operation: command) { try await worktree.integrate(revision, mode: .fastForwardOnly) }
+                await finish(result, branch: branch, targetName: targetName, focus: .followHead)
             } catch {
                 await viewModel.refresh(note: nil, focus: .followHead)
                 let runner = ActionRunner(context: viewModel, prompter: prompter)
-                let retry = GitFailureText.isBlockedByLocalChanges(error) ? [runner.stashAndRetry(failure: Self.failure(branch), conflict: nil, note: "git merge --ff-only \(revision)", undo: .head, then: nil) { _ = try await $0.fastForwardCurrentBranch(to: revision) }] : []
+                let retry = GitFailureText.isBlockedByLocalChanges(error) ? [runner.stashAndRetry(failure: Self.failure(branch), conflict: nil, note: command, undo: .head, then: nil) { _ = try await $0.integrate(revision, mode: .fastForwardOnly) }] : []
                 prompter.report(error, title: Self.failure(branch), actions: retry)
             }
         }
@@ -101,30 +88,51 @@ final class FastForwardUseCase {
     /// The name git gives the stash of `--autostash`, which stays when the changes conflict on their way back.
     static let autostash = "autostash"
 
+    /// Moves `branch` forward to HEAD without checking it out: as a ref when no worktree has it checked out, otherwise in its worktree, so its files move with it.
     /// A branch checked out nowhere can be put back from the status line; one checked out in another worktree is not, because Undo would move its ref without its files.
     func fastForwardToHead(_ branch: Ref, current: Ref) {
-        let worktree = viewModel.worktree
-        let inWorktree = viewModel.branchesInOtherWorktrees[branch] != nil
+        guard let head = viewModel.headSHA else { return }
+        let repository = viewModel.repository
         let current = RefString(marked: current.pill.marked)
         Task {
             do {
-                let (result, _) = try await viewModel.withUndoPoint(scope: inWorktree ? nil : .branch(branch), operation: "git fetch . HEAD:\(branch)") { try await worktree.fastForwardBranchToHead(branch) }
-                let summary = RefString(LocalizedStringResource("branch.fastForward.done", defaultValue: "Fast-forwarded \(branch.pill) by \(result.commits) commits to \(current.marked)", bundle: .module))
-                await viewModel.refresh(note: summary.plain + " · " + result.commandLine, focus: .keepSelection)
-                prompter.toast(summary)
-            } catch let error as FastForwardError {
-                await viewModel.refresh(note: nil, focus: .keepSelection)
-                let reason: LocalizedStringResource? = switch error {
-                case .notFastForward: LocalizedStringResource("branch.fastForward.diverged", defaultValue: "\(branch.pill) has commits that \(current.marked) does not have. Merge or rebase instead.", bundle: .module)
-                case .upToDate: LocalizedStringResource("branch.fastForward.upToDate", defaultValue: "\(branch.pill) already contains \(current.marked).", bundle: .module)
-                case .detachedHead, .isCurrentBranch: nil
+                let owner = try await repository.worktree(checkingOut: branch)
+                let result = if let owner {
+                    try await owner.integrate(head.revision, mode: .fastForwardOnly)
+                } else {
+                    try await viewModel.withUndoPoint(scope: .branch(branch), operation: "git fetch . HEAD:\(branch)") { try await repository.fastForward(branch, to: head.revision) }
                 }
-                prompter.report(error, title: Self.failure(branch), summary: reason)
+                await finish(result, branch: branch, targetName: current, focus: .keepSelection)
             } catch {
                 await viewModel.refresh(note: nil, focus: .keepSelection)
                 prompter.report(error, title: Self.failure(branch))
             }
         }
+    }
+
+    /// Tells what the fast-forward did: a toast when it moved, the reason when it could not.
+    private func finish(_ result: BranchUpdate, branch: Ref, targetName: RefString, focus: GraphViewModel.Focus) async {
+        let reason: LocalizedStringResource
+        switch result.outcome {
+        case .fastForwarded(let commits):
+            let summary = RefString(LocalizedStringResource("branch.fastForward.done", defaultValue: "Fast-forwarded \(branch.pill) by \(commits) commits to \(targetName.marked)", bundle: .module))
+            await viewModel.refresh(note: [summary.plain, result.commandLine].compactMap { $0 }.joined(separator: " · "), focus: focus)
+            if result.localChangesConflicted {
+                await prompter.reportConflictingReturn(of: Self.autostash, in: viewModel.worktree)
+            } else {
+                prompter.toast(summary)
+            }
+            return
+        case .integrated:
+            await viewModel.refresh(note: result.commandLine, focus: focus)
+            return
+        case .upToDate:
+            reason = LocalizedStringResource("branch.fastForward.upToDate", defaultValue: "\(branch.pill) already contains \(targetName.marked).", bundle: .module)
+        case .diverged:
+            reason = LocalizedStringResource("branch.fastForward.diverged", defaultValue: "\(branch.pill) has commits that \(targetName.marked) does not have. Merge or rebase instead.", bundle: .module)
+        }
+        await viewModel.refresh(note: nil, focus: focus)
+        prompter.showSheet(title: Self.failure(branch), summary: reason, details: nil, actions: [])
     }
 
     private static func failure(_ branch: Ref) -> LocalizedStringResource {

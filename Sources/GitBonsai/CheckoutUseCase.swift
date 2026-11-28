@@ -11,6 +11,8 @@ final class CheckoutUseCase: NSObject {
         let worktreePath: String?
         /// Set for a local branch behind the remote branch it follows that cannot simply be fast-forwarded on the way: once checked out it is brought up to this remote branch the way Pull joins them.
         var update: Ref? = nil
+        /// Set for a local branch checked out nowhere and only behind the remote branch it follows: the branch moves there as a ref first, so the working tree switches once and a refused fast-forward leaves everything as it was.
+        var fastForwardTo: Ref? = nil
     }
 
     /// A worktree was chosen instead of a checkout.
@@ -43,7 +45,11 @@ final class CheckoutUseCase: NSObject {
             return Choice(title: RefString(LocalizedStringResource("checkout.choice.switchWorktreeAndUpdate", defaultValue: "Switch to Worktree \(worktree.pill) and update \(checkout.branch.pill) to \(upstream.pill)", bundle: .module)), target: .localBranch(checkout.branch), worktreePath: worktree.path, update: upstream)
         }
         var choice = Choice(title: title(of: checkout), target: checkout.target, worktreePath: nil)
-        if case .fastForward = checkout.kind {} else { choice.update = checkout.kind.upstream }
+        if case .fastForward(let upstream) = checkout.kind, checkout.branch != viewModel.currentBranch {
+            choice.fastForwardTo = upstream
+        } else {
+            choice.update = checkout.kind.upstream
+        }
         return choice
     }
 
@@ -104,6 +110,7 @@ final class CheckoutUseCase: NSObject {
     }
 
     private func perform(_ choice: Choice) {
+        if let upstream = choice.fastForwardTo, let branch = choice.target.branch { return fastForwardAndCheckout(branch, to: upstream) }
         guard let upstream = choice.update, let branch = choice.target.branch else { return go(to: choice.target, worktreePath: choice.worktreePath) }
         if let path = choice.worktreePath {
             onSwitchWorktree?(path)
@@ -116,6 +123,22 @@ final class CheckoutUseCase: NSObject {
                 guard await checkoutReportingFailure(choice.target) else { return }
             }
             await update(branch, to: upstream, in: viewModel.worktree, shownPath: nil)
+        }
+    }
+
+    private func fastForwardAndCheckout(_ branch: Ref, to upstream: Ref) {
+        let repository = viewModel.repository
+        let command = "git fetch . \(upstream.shortName):\(branch.shortName)"
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                _ = try await viewModel.withUndoPoint(scope: .branch(branch), operation: command) { try await repository.fastForward(branch, to: upstream.revision) }
+            } catch {
+                await viewModel.refresh(note: nil)
+                let title = LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(branch.pill) not updated to \(upstream.pill)", bundle: .module)
+                return prompter.report(error, title: title)
+            }
+            _ = await checkoutReportingFailure(.localBranch(branch))
         }
     }
 
@@ -140,15 +163,15 @@ final class CheckoutUseCase: NSObject {
         let inThisTab = viewModel.worktree.path == worktree.path
         let shown = shownPath.flatMap { inThisTab ? viewModel.worktreeShownNote(path: $0) : nil }
         do {
-            let operation = { try await worktree.pull(from: upstream, mode: mode) }
+            let operation = { try await worktree.integrate(upstream.revision, mode: mode) }
             let result = inThisTab ? try await viewModel.withUndoPoint(scope: .branch(branch), operation: "git \(mode == .rebase ? "rebase" : "merge")", operation) : try await operation()
             let command = result.commandLine.map { "\($0) \(viewModel.elapsed(since: start))" }
             let conflicted = result.localChangesConflicted ? PullUseCase.conflictedChanges : nil
             await viewModel.refresh(note: [shown, command, conflicted].compactMap { $0 }.joined(separator: " · ").nilIfEmpty, focus: .followHead)
             if result.localChangesConflicted { prompter.toast(RefString(LocalizedStringResource("pull.toast.doneWithConflicts", defaultValue: "Pull done, local changes brought back with conflicts, stash “autostash” stays", bundle: .module)), action: prompter.showConflictsAction) }
             switch result.outcome {
-            case .upToDate, .fastForwarded, .joined: break
-            case .notUpdatedDiverged:
+            case .upToDate, .fastForwarded, .integrated: break
+            case .diverged:
                 await informNotUpdated(branch, upstream, in: worktree, reason: LocalizedStringResource("checkout.update.fastForwardOnly", defaultValue: "Both have commits of their own, and Pull is set to fast-forward only (git config pull.ff, pull.rebase). Pull with Merge or Rebase to join them.", bundle: .module))
             }
         } catch {
@@ -282,7 +305,7 @@ private extension CheckoutTarget {
     /// The local branch a checkout lands on; nil for a detached HEAD.
     var branch: Ref? {
         switch self {
-        case .localBranch(let branch), .fastForward(let branch, _), .remoteBranch(_, let branch): branch
+        case .localBranch(let branch), .remoteBranch(_, let branch): branch
         case .commit: nil
         }
     }

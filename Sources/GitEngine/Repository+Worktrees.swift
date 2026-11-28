@@ -1,6 +1,11 @@
 import Foundation
 
 extension Repository {
+    /// The worktree that has `branch` checked out, nil when none has. git moves a checked-out branch only together with its working tree, so the caller pulls or integrates there instead of moving the ref.
+    public func worktree(checkingOut branch: Ref) async throws -> Worktree? {
+        try await worktrees().first { $0.branch == branch && !$0.isPrunable }
+    }
+
     /// Adds a worktree at `path` with `commit` checked out: on a new branch when `newBranch` is given, detached otherwise.
     public func addWorktree(at path: String, revision: Revision, newBranch: Ref?) async throws {
         let branchArguments = newBranch.map { ["-b", $0.shortName] } ?? ["--detach"]

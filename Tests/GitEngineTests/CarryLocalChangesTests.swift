@@ -26,7 +26,7 @@ final class CarryLocalChangesTests: XCTestCase {
         try repo.git("add", "file.txt")
         try repo.write("untracked.txt", "new\n")
 
-        let result = try await repo.worktree.fastForwardCurrentBranch(to: "dev")
+        let result = try await repo.worktree.integrate("dev", mode: .fastForwardOnly)
 
         XCTAssertEqual(result.commandLine, "git merge --ff-only --autostash dev")
         XCTAssertFalse(result.localChangesConflicted)
@@ -44,7 +44,7 @@ final class CarryLocalChangesTests: XCTestCase {
         defer { repo.remove() }
         try repo.write("shared.txt", "base\n\n\n\nlocal end\n")
 
-        let result = try await repo.worktree.fastForwardCurrentBranch(to: "dev")
+        let result = try await repo.worktree.integrate("dev", mode: .fastForwardOnly)
 
         XCTAssertFalse(result.localChangesConflicted)
         XCTAssertEqual(try repo.objectName("HEAD"), dev)
@@ -57,7 +57,7 @@ final class CarryLocalChangesTests: XCTestCase {
         defer { repo.remove() }
         try repo.write("shared.txt", "local\n\n\n\nend\n")
 
-        let result = try await repo.worktree.fastForwardCurrentBranch(to: "dev")
+        let result = try await repo.worktree.integrate("dev", mode: .fastForwardOnly)
 
         XCTAssertTrue(result.localChangesConflicted)
         XCTAssertEqual(try repo.objectName("HEAD"), dev)
@@ -72,7 +72,7 @@ final class CarryLocalChangesTests: XCTestCase {
         try repo.write("one.txt", "mine\n")
 
         do {
-            _ = try await repo.worktree.fastForwardCurrentBranch(to: "dev")
+            _ = try await repo.worktree.integrate("dev", mode: .fastForwardOnly)
             XCTFail("expected git's refusal")
         } catch let error as GitError {
             XCTAssertEqual(error.kind, .localChangesInTheWay(["one.txt"]))

@@ -65,11 +65,11 @@ struct UndoScope {
 }
 
 extension CheckoutTarget {
-    /// A checkout moves HEAD; one that creates, fast-forwards or resets a branch moves that branch too.
+    /// A checkout moves HEAD; one that creates a branch moves that branch too.
     var undoScope: UndoScope {
         switch self {
         case .localBranch, .commit: .head
-        case .remoteBranch(_, let branch), .fastForward(let branch, _): .branch(branch)
+        case .remoteBranch(_, let branch): .branch(branch)
         }
     }
 }

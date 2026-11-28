@@ -110,7 +110,9 @@ final class BranchCheckoutTests: XCTestCase {
 
     func testFastForwardSwitchesAndMovesTheBranch() async throws {
         let tip = try advanceRemote("main")
-        try await Worktree(opening: fixture.path).checkout(.fastForward(branch: .localBranch("main"), to: .remoteBranch("main", on: "origin")), stashMessage: "carried by the test")
+        let worktree = Worktree(opening: fixture.path)
+        _ = try await worktree.repository.fastForward(.localBranch("main"), to: Ref.remoteBranch("main", on: "origin").revision)
+        try await worktree.checkout(.localBranch(.localBranch("main")), stashMessage: "carried by the test")
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
         XCTAssertEqual(try fixture.objectName("HEAD"), tip)
     }
