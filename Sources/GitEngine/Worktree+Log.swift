@@ -31,11 +31,12 @@ extension Worktree {
         let result = try await runner.run(["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all"])
         return MergeToolRuns.hidingTemporaryFiles(in: try StatusParser.parse(result.stdout), repositoryPath: path)
     }
-    /// The IDs of the history in the order the history's `git log` lists them, for the stash commits it adds. Cheaper than the log: no message is read.
-    public func historyOrder(_ order: HistoryOrder, stashCommits: [ObjectName]) async throws -> [ObjectName] {
+    /// The IDs of the history in the order the history's `git log` lists them, for the stash commits and worktree HEADs it adds. Cheaper than the log: no message is read.
+    public func historyOrder(_ order: HistoryOrder, stashCommits: [ObjectName], worktreeHeads: [ObjectName]) async throws -> [ObjectName] {
         var options = LogOptions()
         options.order = order
         options.stashCommits = stashCommits
+        options.worktreeHeads = worktreeHeads
         let result = try await runner.run(options.revListArguments(includingHead: await revisionExists("HEAD")))
         return result.stdoutString.split(separator: "\n").map { ObjectName(String($0)) }
     }
@@ -60,14 +61,25 @@ public enum HistoryOrder: String, Sendable, Hashable, CaseIterable {
 }
 
 public struct LogOptions: Sendable, Hashable {
-    /// The history is branches, remote branches, tags and this worktree's HEAD.
-    /// Other namespaces stay out: tools keep snapshots and backups under their own refs (`refs/codex/…`), and other worktrees' HEADs are theirs.
+    /// The history is branches, remote branches, tags, this worktree's HEAD and the detached HEADs of the other worktrees.
+    /// Other namespaces stay out: tools keep snapshots and backups under their own refs (`refs/codex/…`).
     public var limit: Int? = nil
     public var order: HistoryOrder = .date
     /// Stash commits shown as rows of their own; the stash ref alone would only reach the newest.
     public var stashCommits: [ObjectName] = []
+    /// Detached HEADs of other worktrees: no ref names them, so the log would miss commits only they reach.
+    public var worktreeHeads: [ObjectName] = []
 
     public init() {}
+
+    /// The detached HEADs among `worktrees`, sorted and without repeats; this worktree's own may be among them, since HEAD is named anyway.
+    public static func detachedHeads(of worktrees: [Worktree]) -> [ObjectName] {
+        let heads = worktrees.compactMap { worktree -> ObjectName? in
+            guard !worktree.isPrunable, case .detached(let commit)? = worktree.head else { return nil }
+            return commit
+        }
+        return Set(heads).sorted()
+    }
 
     static let historyRefs = ["--branches", "--remotes", "--tags"]
 
@@ -86,6 +98,7 @@ public struct LogOptions: Sendable, Hashable {
         var args = [order.argument, "--ignore-missing"] + Self.historyRefs + (includingHead ? ["HEAD"] : [])
         if let limit { args.append("-n\(limit)") }
         args.append(contentsOf: stashCommits.map(\.rawValue))
+        args.append(contentsOf: worktreeHeads.map(\.rawValue))
         args.append("--")
         return args
     }

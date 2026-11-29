@@ -12,6 +12,8 @@ enum PillRef: Hashable {
     case branch(String)
     case tag(String)
     case detachedHead
+    /// Another worktree's detached HEAD, by the worktree's path.
+    case worktree(String)
     case other(String)
 }
 

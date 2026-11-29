@@ -159,3 +159,28 @@ final class LogTests: XCTestCase {
         return data
     }
 }
+
+final class WorktreeHeadLogTests: XCTestCase {
+    /// A commit made on another worktree's detached HEAD is named by no ref; the history reaches it only through that HEAD.
+    func testLogReachesDetachedHeadOfAnotherWorktree() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        let base = try fixture.commit("base")
+        let linkedPath = fixture.url.appendingPathComponent("wt-detached").path
+        try fixture.git("worktree", "add", "-q", "--detach", linkedPath, base)
+        let linked = FixtureRepo(existing: URL(fileURLWithPath: linkedPath))
+        try linked.git("commit", "-q", "--allow-empty", "-m", "only on the detached worktree")
+        let detachedCommit = try linked.objectName("HEAD")
+
+        let without = try await fixture.worktree.collectLog()
+        XCTAssertFalse(without.contains { $0.id == detachedCommit })
+
+        var options = LogOptions()
+        options.worktreeHeads = LogOptions.detachedHeads(of: try await fixture.worktree.repository.worktrees())
+        XCTAssertEqual(options.worktreeHeads, [detachedCommit])
+        let with = try await fixture.worktree.collectLog(options)
+        XCTAssertEqual(with.map(\.subject), ["only on the detached worktree", "base"])
+        let order = try await fixture.worktree.historyOrder(.date, stashCommits: [], worktreeHeads: options.worktreeHeads)
+        XCTAssertEqual(order, with.map(\.id))
+    }
+}

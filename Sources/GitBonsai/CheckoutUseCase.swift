@@ -69,10 +69,13 @@ final class CheckoutUseCase: NSObject {
     }
 
     /// A double click checks out the branch at the row. A row without a branch does nothing: a detached HEAD should be asked for, not happen by accident.
-    /// A double click on a branch pill checks out that branch rather than the row's first; one on a tag or other non-branch pill does nothing, since it names no branch.
+    /// A double click on a branch pill checks out that branch rather than the row's first; one on another worktree's pill switches to that worktree; one on a tag or other non-branch pill does nothing, since it names no branch.
     func activate(commit id: ObjectName, pill: PillRef? = nil) {
         switch pill {
         case nil, .branch?: break
+        case .worktree(let path)?:
+            if let worktree = viewModel.listedWorktree(at: path) { _ = onSwitchWorktree?(worktree) }
+            return
         case .tag?, .detachedHead?, .other?: return
         }
         guard let row = viewModel.rowIndex(of: id), viewModel.kinds[row] == .commit || viewModel.kinds[row] == .merge else { return }

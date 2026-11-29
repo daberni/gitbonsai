@@ -29,7 +29,7 @@ enum HistoryRowModel {
             previousKind: index > 0 ? viewModel.kinds[index - 1] : nil,
             wipLaneAbove: viewModel.wipStrand.flatMap { index >= 1 && index <= $0.headRow ? $0.lane : nil },
             wipLaneBelow: viewModel.wipStrand.flatMap { index < $0.headRow ? $0.lane : nil },
-            pills: pills(for: refs, in: viewModel.refs, checkedOut: viewModel.currentBranch, in: viewModel.listedWorktree, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: isDetachedHead),
+            pills: pills(for: refs, in: viewModel.refs, checkedOut: viewModel.currentBranch, in: viewModel.listedWorktree, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: isDetachedHead, detachedWorktrees: kind == .wip ? [] : viewModel.detachedWorktreesByCommit[commit.id] ?? []),
             isHead: isDetachedHead || refs.contains { viewModel.isCheckedOut($0) },
             dimmed: kind != .stash && !viewModel.isReachableFromHead(commit.id),
             isSelected: isSelected,
@@ -51,8 +51,8 @@ enum HistoryRowModel {
     }
 
     /// A local branch and its same-named remote branches share one label. The first glyph says where the branch stands: checked out in a worktree (its bonsai, after a check for this tab's own) or just local.
-    /// A detached HEAD has no branch to carry that mark, so the commit gets a "HEAD" label of its own in front of its other labels.
-    static func pills(for refs: [Ref], in listing: RefListing, checkedOut: Ref?, in current: Worktree?, branchesElsewhere elsewhere: [Ref: Worktree], detachedHead: Bool) -> [PillModel] {
+    /// A detached HEAD has no branch to carry that mark, so the commit gets a "HEAD" label of its own in front of its other labels; another worktree's detached HEAD gets a label with that worktree's folder name and bonsai.
+    static func pills(for refs: [Ref], in listing: RefListing, checkedOut: Ref?, in current: Worktree?, branchesElsewhere elsewhere: [Ref: Worktree], detachedHead: Bool, detachedWorktrees: [Worktree]) -> [PillModel] {
         var order: [String] = []
         var local: [String: Ref] = [:]
         var remoteCount: [String: Int] = [:]
@@ -81,6 +81,7 @@ enum HistoryRowModel {
         }
         // The pill list is drawn right to left, so the most important label comes first.
         let head = detachedHead ? [PillModel(name: "HEAD", glyphs: [.check, current.map(Glyph.worktree) ?? .localBranch], isHead: true, ref: .detachedHead)] : []
-        return head + branches.sorted { $0.isHead && !$1.isHead } + others
+        let worktrees = detachedWorktrees.map { PillModel(name: ($0.path as NSString).lastPathComponent, glyphs: [Glyph.worktree($0)], isHead: false, ref: .worktree($0.path)) }
+        return head + branches.sorted { $0.isHead && !$1.isHead } + worktrees + others
     }
 }

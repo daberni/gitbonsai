@@ -2,16 +2,17 @@ import GitEngine
 
 /// What an in-place refresh does with the commits already loaded once a write moved refs, HEAD or stashes.
 ///
-/// The history is everything reachable from its tips: branches, remote branches, tags, HEAD and the stash commits, as `git log` is asked for it.
+/// The history is everything reachable from its tips: branches, remote branches, tags, HEAD, the stash commits and other worktrees' detached HEADs, as `git log` is asked for it.
 public enum HistoryRefresh: Equatable, Sendable {
     /// A tip is a commit that was never loaded, such as a new commit: only the log can supply it.
     case reload
     /// Every tip is loaded. The listed commits are reached by no tip anymore and leave the history.
     case keep(dropping: Set<ObjectName>)
 
-    /// The commits the history starts from: the refs `git log --branches --remotes --tags` names, HEAD and the stash commits.
-    public static func tips(refs: RefListing, head: ObjectName?, stashCommits: some Sequence<ObjectName>) -> Set<ObjectName> {
+    /// The commits the history starts from: the refs `git log --branches --remotes --tags` names, HEAD, the stash commits and other worktrees' detached HEADs.
+    public static func tips(refs: RefListing, head: ObjectName?, stashCommits: some Sequence<ObjectName>, worktreeHeads: some Sequence<ObjectName>) -> Set<ObjectName> {
         var tips = Set(stashCommits)
+        tips.formUnion(worktreeHeads)
         if let head { tips.insert(head) }
         tips.formUnion(refs.commits.map(\.commit))
         return tips

@@ -32,9 +32,11 @@ extension GraphViewModel {
         let prelude = Task.detached { () -> Prelude in
             async let status = try? read.status()
             async let stashes = RefLoader.stashes(of: read.repository)
-            let (readStatus, readStashes) = await (status, stashes)
-            let log = LogLoader(worktree: read, stashesByCommit: readStashes?.byCommit ?? [:], head: readStatus?.head?.commit, order: order).start()
-            return Prelude(status: readStatus, stashes: readStashes, log: log)
+            async let worktrees = try? read.repository.worktrees()
+            let (readStatus, readStashes, readWorktrees) = await (status, stashes, worktrees)
+            let worktreeHeads = LogOptions.detachedHeads(of: readWorktrees ?? [])
+            let log = LogLoader(worktree: read, stashesByCommit: readStashes?.byCommit ?? [:], head: readStatus?.head?.commit, worktreeHeads: worktreeHeads, order: order).start()
+            return Prelude(status: readStatus, stashes: readStashes, worktreeHeads: worktreeHeads, log: log)
         }
         loadTask = Task { [weak self] in
             let started = await prelude.value
@@ -48,11 +50,13 @@ extension GraphViewModel {
             } else if worktree.path == read.path {
                 status = started.status
                 if let readStashes = started.stashes { (stashes, stashesByCommit) = readStashes }
+                logWorktreeHeads = started.worktreeHeads
                 log = started.log
             } else {
                 started.log.producer.cancel()
                 status = try? await worktree.status()
                 await loadStashes()
+                logWorktreeHeads = LogOptions.detachedHeads(of: (try? await repository.worktrees()) ?? [])
             }
             layoutHead = headSHA
             async let sidebarTask: Void = loadSidebarContent()
@@ -135,23 +139,24 @@ extension GraphViewModel {
         next.removeWorkingDirectoryRow()
         var laneCount = maxLaneCount
         let head = newStatus?.head?.commit
+        let worktreeHeads = readWorktrees.map { LogOptions.detachedHeads(of: $0.map(\.worktree)) } ?? logWorktreeHeads
         // A new commit, stash or a worktree HEAD that no branch contains is not loaded and needs the log.
-        let tips = HistoryRefresh.tips(refs: newRefs, head: head, stashCommits: newStashesByCommit.keys)
+        let tips = HistoryRefresh.tips(refs: newRefs, head: head, stashCommits: newStashesByCommit.keys, worktreeHeads: worktreeHeads)
         // With the same starting points and HEAD, the loaded commits, their layout and what HEAD reaches stay as they are; on a large history the walks cost hundreds of milliseconds.
         let historyMoved = tips != checkedTips || head != layoutHead
         if historyMoved {
             let loaded = next.commits
             switch await Task.detached(operation: { HistoryRefresh.plan(loaded: loaded, tips: tips) }).value {
             case .reload:
-                guard let streamed = await readHistory(head: head, stashesByCommit: newStashesByCommit, ticket: ticket, generation: generation) else { return }
+                guard let streamed = await readHistory(head: head, stashesByCommit: newStashesByCommit, worktreeHeads: worktreeHeads, ticket: ticket, generation: generation) else { return }
                 (next, laneCount) = streamed
             case .keep(let dropping):
                 if !dropping.isEmpty {
                     next.remove(dropping)
                     // The rest can move in git's order once commits left it, so git names the order again; without it the whole log is read.
-                    if let order = try? await worktree.historyOrder(historyOrder, stashCommits: newStashesByCommit.keys.sorted()) {
+                    if let order = try? await worktree.historyOrder(historyOrder, stashCommits: newStashesByCommit.keys.sorted(), worktreeHeads: worktreeHeads) {
                         next.reorder(as: order)
-                    } else if let streamed = await readHistory(head: head, stashesByCommit: newStashesByCommit, ticket: ticket, generation: generation) {
+                    } else if let streamed = await readHistory(head: head, stashesByCommit: newStashesByCommit, worktreeHeads: worktreeHeads, ticket: ticket, generation: generation) {
                         (next, laneCount) = streamed
                     } else {
                         return
@@ -186,6 +191,7 @@ extension GraphViewModel {
         if historyMoved {
             checkedTips = tips
             layoutHead = head
+            logWorktreeHeads = worktreeHeads
         }
         let shown = history
         history = next
@@ -214,9 +220,9 @@ extension GraphViewModel {
     }
 
     /// Reads the whole log into rows of their own while the table keeps showing the current ones. Nil when the log could not be read to its end; the failure is shown only while the refresh of `ticket` and `generation` still owns the history.
-    private func readHistory(head: ObjectName?, stashesByCommit: [ObjectName: StashEntry], ticket: Int, generation: Int) async -> (HistoryRows, Int)? {
+    private func readHistory(head: ObjectName?, stashesByCommit: [ObjectName: StashEntry], worktreeHeads: [ObjectName], ticket: Int, generation: Int) async -> (HistoryRows, Int)? {
         let start = ContinuousClock.now
-        let loader = LogLoader(worktree: worktree, stashesByCommit: stashesByCommit, head: head, order: historyOrder)
+        let loader = LogLoader(worktree: worktree, stashesByCommit: stashesByCommit, head: head, worktreeHeads: worktreeHeads, order: historyOrder)
         var read = HistoryRows()
         var laneCount = 1
         let outcome = await loader.stream(onBatch: { batch in
@@ -251,6 +257,7 @@ extension GraphViewModel {
     struct Prelude: Sendable {
         let status: RepositoryStatus?
         let stashes: (stashes: [StashEntry], byCommit: [ObjectName: StashEntry])?
+        let worktreeHeads: [ObjectName]
         let log: LogLoader.Running
     }
 
@@ -259,7 +266,7 @@ extension GraphViewModel {
         let start = ContinuousClock.now
         var opened = false
         defer { if !opened { opening.end("whole history") } }
-        let running = started ?? LogLoader(worktree: worktree, stashesByCommit: stashesByCommit, head: layoutHead, order: historyOrder).start()
+        let running = started ?? LogLoader(worktree: worktree, stashesByCommit: stashesByCommit, head: layoutHead, worktreeHeads: logWorktreeHeads, order: historyOrder).start()
         let generation = loadGeneration
         let outcome = await LogLoader.stream(running, onBatch: { batch in
             // A reload started meanwhile owns the emptied history; batches of this log would append to it.

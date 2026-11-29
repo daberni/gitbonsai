@@ -33,6 +33,8 @@ struct LogLoader: Sendable {
     let stashesByCommit: [ObjectName: StashEntry]
     /// The commit whose strand keeps the leftmost lane.
     let head: ObjectName?
+    /// Detached HEADs of the repository's worktrees, which no ref names.
+    let worktreeHeads: [ObjectName]
     let order: HistoryOrder
 
     /// A log that streams and lays out on its own; `stream(_:onBatch:onProgress:)` hands its batches over. Cancelling `producer` stops git.
@@ -96,6 +98,7 @@ struct LogLoader: Sendable {
             var options = LogOptions()
             options.order = order
             options.stashCommits = stashesByCommit.keys.sorted()
+            options.worktreeHeads = worktreeHeads
             var firstCommit = ContinuousClock.now
             for try await commit in worktree.log(options) {
                 if Task.isCancelled { return .cancelled }

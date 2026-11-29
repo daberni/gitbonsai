@@ -124,7 +124,7 @@ final class RefSelectionTests: XCTestCase {
         let tags = try await repository.refListing().tags
         XCTAssertEqual(tags.map(\.name), ["release"])
         let commits = try await worktree.collectLog()
-        let tips = HistoryRefresh.tips(refs: refs, head: commits.first?.id, stashCommits: [])
+        let tips = HistoryRefresh.tips(refs: refs, head: commits.first?.id, stashCommits: [], worktreeHeads: [])
         XCTAssertEqual(HistoryRefresh.plan(loaded: commits, tips: tips), .keep(dropping: []))
     }
 }

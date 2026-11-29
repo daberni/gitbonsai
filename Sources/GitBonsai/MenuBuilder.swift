@@ -186,6 +186,10 @@ final class MenuBuilder {
         case .detachedHead:
             // HEAD is the commit itself; the commit section has everything it offers.
             return MenuSections()
+        case .worktree(let path):
+            var sections = MenuSections()
+            if let worktree = viewModel.listedWorktree(at: path) { sections.goThere.append(worktrees.switchEntry(to: worktree).movingHead) }
+            return sections
         case .other(let name):
             return MenuSections(copy: [MenuEntry(LocalizedStringResource("branch.menu.copyName", defaultValue: "Copy \(name)", bundle: .module)) { [pasteboard] in pasteboard.copy(name) }])
         }
@@ -219,7 +223,7 @@ final class MenuBuilder {
     }
 
     private func pills(of commit: Commit) -> [PillModel] {
-        HistoryRowModel.pills(for: viewModel.refsByCommit[commit.id] ?? [], in: viewModel.refs, checkedOut: viewModel.currentBranch, in: viewModel.listedWorktree, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: viewModel.currentBranch == nil && viewModel.headSHA == commit.id)
+        HistoryRowModel.pills(for: viewModel.refsByCommit[commit.id] ?? [], in: viewModel.refs, checkedOut: viewModel.currentBranch, in: viewModel.listedWorktree, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: viewModel.currentBranch == nil && viewModel.headSHA == commit.id, detachedWorktrees: viewModel.detachedWorktreesByCommit[commit.id] ?? [])
     }
 
     private static func title(of ref: PillRef) -> RefString {
@@ -227,6 +231,7 @@ final class MenuBuilder {
         case .branch(let name): RefString(marked: Ref.localBranch(name).pill.marked)
         case .tag(let name): RefString(marked: Ref.tag(name).pill.marked)
         case .detachedHead: RefString(verbatim: "HEAD")
+        case .worktree(let path): RefString(marked: Pill.worktree((path as NSString).lastPathComponent).marked)
         case .other(let name): RefString(verbatim: name)
         }
     }

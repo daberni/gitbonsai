@@ -11,7 +11,7 @@ final class HistoryPillTests: XCTestCase {
 
     private func glyphs(_ branch: String, checkedOut: String?, current: Worktree?, elsewhere: [Ref: Worktree] = [:], detached: Bool = false) -> [Glyph] {
         let listing = RefListing(branches: [Branch(ref: .localBranch(branch), commit: ObjectName("sha-" + branch))])
-        let pills = HistoryRowModel.pills(for: [.localBranch(branch)], in: listing, checkedOut: checkedOut.map { .localBranch($0) }, in: current, branchesElsewhere: elsewhere, detachedHead: detached)
+        let pills = HistoryRowModel.pills(for: [.localBranch(branch)], in: listing, checkedOut: checkedOut.map { .localBranch($0) }, in: current, branchesElsewhere: elsewhere, detachedHead: detached, detachedWorktrees: [])
         return pills.first?.glyphs ?? []
     }
 

@@ -71,7 +71,7 @@ final class HistoryOrderTests: XCTestCase {
     func testRevListNamesTheSameOrderAsTheLog() async throws {
         for order in HistoryOrder.allCases {
             let log = try await history(order).map(\.id)
-            let revList = try await repo.worktree.historyOrder(order, stashCommits: [])
+            let revList = try await repo.worktree.historyOrder(order, stashCommits: [], worktreeHeads: [])
             XCTAssertEqual(revList, log, "\(order)")
         }
     }
@@ -80,14 +80,14 @@ final class HistoryOrderTests: XCTestCase {
         try repo.commit("head file", file: "HEAD")
         let commits = try await history(.date)
         XCTAssertTrue(commits.contains { $0.subject == "head file" })
-        let ids = try await repo.worktree.historyOrder(.date, stashCommits: [])
+        let ids = try await repo.worktree.historyOrder(.date, stashCommits: [], worktreeHeads: [])
         XCTAssertEqual(ids.count, commits.count)
     }
 
     /// A stash dropped between reading the refs and reading the order names a commit that may be gone.
     func testAStashCommitThatIsGoneLeavesTheRestOfTheOrder() async throws {
         let missing = ObjectName(String(repeating: "1", count: 40))
-        let ids = try await repo.worktree.historyOrder(.date, stashCommits: [missing])
+        let ids = try await repo.worktree.historyOrder(.date, stashCommits: [missing], worktreeHeads: [])
         let commits = try await history(.date)
         XCTAssertEqual(ids.count, commits.count)
     }

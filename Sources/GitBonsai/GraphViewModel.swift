@@ -113,6 +113,8 @@ final class GraphViewModel {
     let writes: WriteQueue
     /// The history starting points the loaded commits were last checked against; nil until a refresh checked them after a load.
     var checkedTips: Set<ObjectName>?
+    /// The worktrees' detached HEADs the loaded history starts from besides refs, HEAD and stashes.
+    var logWorktreeHeads: [ObjectName] = []
     /// The order the loaded history is in; a different choice in the settings reads it again.
     private(set) var historyOrder: HistoryOrder
     private let observers = NotificationObservers()
@@ -165,14 +167,22 @@ final class GraphViewModel {
     /// This tab's worktree as the worktree list reads it, which knows whether it is the main one; nil before the first listing.
     private(set) var listedWorktree: Worktree?
 
+    /// Worktrees other than this window's with a detached HEAD, by that commit; their pills mark commits no ref names.
+    private(set) var detachedWorktreesByCommit: [ObjectName: [Worktree]] = [:]
+
     private func updateBranchesInOtherWorktrees() {
         var result: [Ref: Worktree] = [:]
         listedWorktree = worktrees.first { isCurrent($0.worktree) }?.worktree
-        for info in worktrees {
-            guard let branch = info.worktree.branch, !isCurrent(info.worktree) else { continue }
-            result[branch] = info.worktree
+        var detached: [ObjectName: [Worktree]] = [:]
+        for info in worktrees where !isCurrent(info.worktree) {
+            switch info.worktree.head {
+            case .branch(let branch, _)?: result[branch] = info.worktree
+            case .detached(let commit)? where !info.worktree.isPrunable: detached[commit, default: []].append(info.worktree)
+            default: break
+            }
         }
         branchesInOtherWorktrees = result
+        detachedWorktreesByCommit = detached
     }
 
     enum CheckoutOutcome {

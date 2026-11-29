@@ -17,6 +17,11 @@ final class WorktreeActions {
         settings = context.settings
     }
 
+    /// "Switch to Worktree <folder>", the entry of another worktree's pill in the history, as a branch checked out there offers it.
+    func switchEntry(to worktree: Worktree) -> MenuEntry {
+        MenuEntry(LocalizedStringResource("worktree.action.switchTo", defaultValue: "Switch to Worktree \(worktree.pill)", bundle: .module)) { [weak self] in self?.onSwitchWorktree?(worktree) }
+    }
+
     /// In the shared group order: go there (switch, Finder, terminal) | remove | change (lock).
     /// The worktree shown in this tab is not removed from here, the tab would lose its folder: its Remove stays disabled. The main worktree cannot be locked or removed.
     /// A worktree whose folder is gone offers only Remove, which drops git's record of it.

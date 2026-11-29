@@ -30,7 +30,7 @@ final class HistoryRefreshTests: XCTestCase {
         let refs = try await worktree.repository.refListing()
         let head = try await worktree.status().head?.commit
         let stashes = try await worktree.repository.stashEntries().map(\.commitID)
-        return HistoryRefresh.plan(loaded: loaded, tips: HistoryRefresh.tips(refs: refs, head: head, stashCommits: stashes))
+        return HistoryRefresh.plan(loaded: loaded, tips: HistoryRefresh.tips(refs: refs, head: head, stashCommits: stashes, worktreeHeads: []))
     }
 
     /// Main A–B–M with branch x off A and branch d off B, d dated before x. In branches-together order, with d, B waits for d and git lists M X D B A; without it git lists M B X A.
@@ -55,7 +55,7 @@ final class HistoryRefreshTests: XCTestCase {
         XCTAssertEqual(fresh.map(\.subject), ["M", "B", "X", "A"])
         XCTAssertNotEqual(kept.map(\.id), fresh.map(\.id), "the kept order is no longer git's")
 
-        let order = try await repo.worktree.historyOrder(.branchesTogether, stashCommits: [])
+        let order = try await repo.worktree.historyOrder(.branchesTogether, stashCommits: [], worktreeHeads: [])
         let reordered = HistoryRefresh.positions(of: kept.map(\.id), as: order).map { kept[$0] }
         XCTAssertEqual(reordered.map(\.id), fresh.map(\.id))
         XCTAssertEqual(reordered.firstIndex { $0.id == b }, 1)

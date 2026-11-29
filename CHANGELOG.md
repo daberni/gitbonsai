@@ -34,6 +34,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Fixed
 
+- A linked worktree with a detached HEAD shows in the history with its worktree pill, including commits made there that no branch contains, and follows that HEAD when it moves, instead of appearing only once the tab switched to it. A double click on the pill or its "Switch to Worktree" entry switches the tab to that worktree.
 - Checking out a remote branch whose local branch is checked out in a worktree that another tab already shows now updates it in that tab, so its reset or join can be undone there; before, it ran from the first tab without any Undo.
 - Editing a commit message starts from the message exactly as it is stored: a subject that runs over several lines no longer comes back joined into one.
 - A double click into a diff hunk, the whole file or the merge window selects the word under the pointer and a triple click the line, also right after another click or with text already selected; dragging on extends by words or lines.
