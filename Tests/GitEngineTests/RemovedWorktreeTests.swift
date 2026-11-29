@@ -1,3 +1,4 @@
+import System
 import Foundation
 import XCTest
 @testable import GitEngine
@@ -26,7 +27,7 @@ final class RemovedWorktreeTests: XCTestCase {
             let after = try await worktree.diff(of: "a.txt", in: .commit(commit))
             XCTFail("A diff read in a removed worktree must fail, not return \(String(describing: after))")
         } catch let error as MissingWorkingDirectory {
-            XCTAssertEqual(error.path, worktreePath)
+            XCTAssertEqual(error.path, FilePath(worktreePath))
         }
     }
 
@@ -43,6 +44,6 @@ final class RemovedWorktreeTests: XCTestCase {
 
         try fixture.git("worktree", "remove", worktreePath)
         let replacement = await shown.repository.replacement(for: shown)
-        XCTAssertEqual(replacement.map { URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path }, fixture.url.resolvingSymlinksInPath().path)
+        XCTAssertEqual(replacement.map { URL(fileURLWithPath: $0.path.string).resolvingSymlinksInPath().path }, fixture.url.resolvingSymlinksInPath().path)
     }
 }

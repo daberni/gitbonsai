@@ -78,7 +78,7 @@ final class SidebarTests: XCTestCase {
         _ = try repo.git("branch", "feature/two")
         let fixture = TabFixture(repo)
         fixture.model.load()
-        try await waitUntil { fixture.model.sidebarRevision != nil && !fixture.model.isLoading }
+        try await waitUntil { fixture.model.snapshot != nil && !fixture.model.isLoading }
         let sidebar = SidebarView(sessions: fixture.context.app.sessions)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 260, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

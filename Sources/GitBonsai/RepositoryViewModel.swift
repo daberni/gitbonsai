@@ -1,12 +1,13 @@
+import System
 import Foundation
 import GitEngine
 import GraphLayout
 
-/// Owns everything one repository window shows: the streamed commit list with its layout, refs, stashes, worktrees and the working directory status.
+/// The state of one repository tab, which `RepositoryViewController` shows: the streamed history with its layout, and the snapshot of refs, stashes, worktrees and status that the history, the sidebar, the toolbar and the menus read.
 ///
-/// It coordinates the parts: `LogLoader` streams the history into `HistoryRows`, `RefLoader` and `WorktreeLoader` read the rest.
+/// `LogLoader` streams the history into `HistoryRows`; every read of the rest builds a new `RepositorySnapshot`.
 @MainActor
-final class GraphViewModel {
+final class RepositoryViewModel {
     enum RowKind: Sendable { case commit, merge, stash, wip }
 
     /// Which row the history shows once a refresh rebuilt its rows.
@@ -29,19 +30,18 @@ final class GraphViewModel {
     var commits: [Commit] { history.commits }
     var rows: [GraphRow] { history.rows }
     var kinds: [RowKind] { history.kinds }
-    // Only real changes count, so a reconcile that read the same state leaves the sidebar alone.
-    var refs = RefListing() { didSet { if refs != oldValue { sidebarChanges += 1 } } }
-    var refsByCommit: [ObjectName: [Ref]] = [:]
-    var stashes: [StashEntry] = [] { didSet { if stashes != oldValue { sidebarChanges += 1 } } }
-    var stashesByCommit: [ObjectName: StashEntry] = [:]
-    var worktrees: [WorktreeInfo] = [] {
-        didSet {
-            guard worktrees != oldValue else { return }
-            sidebarChanges += 1
-            updateBranchesInOtherWorktrees()
-        }
-    }
-    var status: RepositoryStatus? { didSet { if status != oldValue { sidebarChanges += 1 } } }
+    /// Refs, stashes and worktrees of the repository; every read swaps it as a whole, together with `status` and `worktree`. Nil until the first read; the members below answer as for an empty repository until then.
+    private(set) var snapshot: RepositorySnapshot?
+    /// The status of `worktree`, read together with the snapshot.
+    private(set) var status: RepositoryStatus?
+    var refs: RefListing { snapshot?.refs ?? RefListing() }
+    var stashes: [StashEntry] { snapshot?.stashes ?? [] }
+    var refsByCommit: [ObjectName: [Ref]] { snapshot?.refsByCommit ?? [:] }
+    var stashesByCommit: [ObjectName: StashEntry] { snapshot?.stashesByCommit ?? [:] }
+    /// Every listed worktree with its counters, in git's order.
+    var worktrees: [WorktreeInfo] { snapshot?.worktrees ?? [] }
+    /// The worktree each branch is checked out in, this tab's own included.
+    var worktreesByBranch: [Ref: Worktree] { snapshot?.worktreesByBranch ?? [:] }
     /// The folder of the repository's main worktree, whichever worktree the tab shows.
     let repositoryName: String
     var lastFetch: Date?
@@ -68,19 +68,15 @@ final class GraphViewModel {
         case reset(Focus)
         /// A refresh swapped in new rows at once: the difference to the rows shown before, nil when rows that stayed changed their order.
         case rowsRebuilt(HistoryRowDiff?, Focus)
-        /// The refs were read while the history was still loading.
-        case refsRead
-        /// The worktree list or the worktrees' change counters were read.
-        case worktreesRead
-        /// The first load knows refs and worktrees, so the sidebar can be built.
-        case sidebarReady
+        /// A read brought a snapshot of refs, stashes, worktrees and status that differs from the shown one, or the tab shows another worktree.
+        case snapshotChanged
         /// A load or a refresh read the whole repository: status, refs, stashes, worktrees and what HEAD reaches.
         case repositoryRead
         case statusLine(String)
         /// A fetch started or ended, also one started by the auto fetch.
         case fetchActivity
         /// The shown worktree was removed outside the app and the tab moved to another one; the path is the new working tree.
-        case worktreeReplaced(String)
+        case worktreeReplaced(FilePath)
     }
 
     /// The one observer of the changes, the tab's view controller.
@@ -88,7 +84,7 @@ final class GraphViewModel {
 
     /// Everything the repository's worktrees share: refs, remotes, stashes, config.
     let repository: Repository
-    /// The working tree the tab shows; rebound when the tab moves to another worktree of the same repository.
+    /// The worktree the tab shows, as the last read listed it; rebound when the tab moves to another worktree of the same repository.
     private(set) var worktree: Worktree
     /// The commit the current layout keeps the leftmost lane for.
     var layoutHead: ObjectName?
@@ -97,16 +93,8 @@ final class GraphViewModel {
     /// Counted live, because a refresh can drop commits and lay them out again.
     var loadedSummary: String { [String(localized: "common.commitCount", defaultValue: "\(history.commitCount) commits", bundle: .module), String(localized: "history.status.lanes", defaultValue: "\(maxLaneCount) lanes", bundle: .module, comment: "Status line: lanes of the commit graph"), String(localized: "history.status.stashes", defaultValue: "\(stashes.count) stashes", bundle: .module), String(localized: "history.status.loadedIn", defaultValue: "loaded in \(loadDuration)", bundle: .module, comment: "Status line: how long reading the history took, e.g. 26 ms")].joined(separator: " · ") }
     var reachableFromHead: Set<ObjectName> = []
-    private var sidebarChanges = 0
-    /// Counts the loads and refreshes that read the whole repository; what depends on more than the view model's state, such as remotes, upstream or a running operation, is read again only when it changes.
-    var readRevision = 0
-    var hasSidebarContent = false
-    var inPlaceRefreshes = 0
-    /// Counts the in-place refreshes started and the newest one applied, so that one which read the repository earlier never replaces the rows of a later one.
-    var startedRefreshes = 0
-    var appliedRefresh = 0
-    /// Counts full reloads; a refresh that began before one drops its rows.
-    var loadGeneration = 0
+    /// The in-place refresh under way; a newer one cancels it, so only the latest read applies.
+    var runningRefresh: RunningRefresh?
     /// The gathering of the other worktrees' change counters still running; a newer one replaces it, so older counters never land after newer ones.
     var worktreeStatusTask: Task<Void, Never>?
     /// The tab's writes, one at a time; `write` queues each.
@@ -121,16 +109,13 @@ final class GraphViewModel {
     /// Whether this tab already asked git to write a missing commit-graph file.
     var hasCheckedCommitGraph = false
 
-    /// Changes whenever something the sidebar shows changed. Nil until the first load knows the refs, the worktrees and their counters, so the sidebar is built once with all of them.
-    var sidebarRevision: Int? { hasSidebarContent ? sidebarChanges : nil }
-
     /// The lane of the strand between the working directory row and HEAD, and HEAD's row.
     var wipStrand: (lane: Lane, headRow: Int)? { history.workingDirectory.map { ($0.lane, $0.headRow) } }
     /// The row that stands for where the working tree is: its uncommitted changes if there are any, otherwise HEAD.
     var currentRow: Int? { history.wipRow ?? headSHA.flatMap { rowIndex(of: $0) } }
 
     /// Shared by every worktree, so git still runs there after the shown worktree was removed.
-    var commonDirectory: String { repository.commonDirectory }
+    var commonDirectory: FilePath { repository.commonDirectory }
 
     private let settings: AppSettings
 
@@ -162,27 +147,14 @@ final class GraphViewModel {
     /// The commit `ref` points to, peeled for a tag; nil for a ref the last read did not list.
     func commit(of ref: Ref) -> ObjectName? { refs.commit(of: ref) }
 
-    /// Full ref names of branches checked out in a worktree other than this window's. Kept, since every history row asks while it draws and resolving paths costs file system calls.
-    private(set) var branchesInOtherWorktrees: [Ref: Worktree] = [:]
-    /// This tab's worktree as the worktree list reads it, which knows whether it is the main one; nil before the first listing.
-    private(set) var listedWorktree: Worktree?
-
-    /// Worktrees other than this window's with a detached HEAD, by that commit; their pills mark commits no ref names.
-    private(set) var detachedWorktreesByCommit: [ObjectName: [Worktree]] = [:]
-
-    private func updateBranchesInOtherWorktrees() {
-        var result: [Ref: Worktree] = [:]
-        listedWorktree = worktrees.first { isCurrent($0.worktree) }?.worktree
-        var detached: [ObjectName: [Worktree]] = [:]
-        for info in worktrees where !isCurrent(info.worktree) {
-            switch info.worktree.head {
-            case .branch(let branch, _)?: result[branch] = info.worktree
-            case .detached(let commit)? where !info.worktree.isPrunable: detached[commit, default: []].append(info.worktree)
-            default: break
-            }
-        }
-        branchesInOtherWorktrees = result
-        detachedWorktreesByCommit = detached
+    /// Swaps in a new read; the history, the sidebar and the menus all look up from it. `worktree` becomes the entry the read lists for its folder, with its current HEAD. Only a read that differs counts as a change.
+    func apply(_ read: RepositorySnapshot, status: RepositoryStatus?) {
+        let listed = read.worktree(at: worktree.path)?.worktree ?? worktree
+        guard read != snapshot || status != self.status || listed != worktree else { return }
+        snapshot = read
+        self.status = status
+        worktree = listed
+        onChange?(.snapshotChanged)
     }
 
     enum CheckoutOutcome {
@@ -193,9 +165,16 @@ final class GraphViewModel {
     }
 
     /// The working tree this tab shows, as opposed to the repository's other worktrees.
-    func isCurrent(_ worktree: Worktree) -> Bool {
-        URL(fileURLWithPath: worktree.path).resolvingSymlinksInPath().path == URL(fileURLWithPath: self.worktree.path).resolvingSymlinksInPath().path
-    }
+    func isCurrent(_ worktree: Worktree) -> Bool { worktree.path == self.worktree.path }
+
+    /// The worktree that has `branch` checked out, this tab's own included.
+    func worktree(checkingOut branch: Ref) -> Worktree? { worktreesByBranch[branch] }
+
+    /// The listed worktree at `path`, as the sidebar and the menus name it.
+    func worktree(at path: FilePath) -> WorktreeInfo? { snapshot?.worktree(at: path) }
+
+    /// The worktrees whose HEAD is detached at `commit`, this tab's own included.
+    func detachedWorktrees(at commit: ObjectName) -> [Worktree] { snapshot?.detachedWorktrees[commit] ?? [] }
 
     func rowIndex(of commitID: ObjectName) -> Int? {
         history.rowIndex(of: commitID)
@@ -209,7 +188,8 @@ final class GraphViewModel {
     func close() {
         observers.removeAll()
         loadTask?.cancel()
-        loadGeneration += 1
+        runningRefresh?.task.cancel()
+        worktreeStatusTask?.cancel()
     }
 
     // MARK: Actions
@@ -238,18 +218,13 @@ final class GraphViewModel {
     /// Shows another worktree of the same repository in place.
     func switchWorktree(to worktree: Worktree) {
         self.worktree = worktree
-        updateBranchesInOtherWorktrees()
+        onChange?(.snapshotChanged)
         Task { await refresh(note: worktreeShownNote(path: worktree.path), focus: .current) }
     }
 
-    /// The listed worktree at `path`, as the sidebar and the menus name it.
-    func listedWorktree(at path: String) -> Worktree? {
-        worktrees.first { $0.worktree.path == path }?.worktree
-    }
-
     /// The status line after the tab moved to another worktree, so a switch is never silent.
-    func worktreeShownNote(path: String) -> String {
-        let folder = (path as NSString).lastPathComponent
+    func worktreeShownNote(path: FilePath) -> String {
+        let folder = path.name
         return String(localized: "history.status.worktreeShown", defaultValue: "Showing worktree \(folder)", bundle: .module, comment: "Status line after the tab switched to another worktree; the argument is its folder name.")
     }
 
@@ -258,9 +233,9 @@ final class GraphViewModel {
         let shown = worktree.path
         guard let replacement = await repository.replacement(for: worktree), worktree.path == shown else { return }
         worktree = replacement
-        updateBranchesInOtherWorktrees()
-        let removed = (shown as NSString).lastPathComponent
-        let shownNow = (replacement.path as NSString).lastPathComponent
+        onChange?(.snapshotChanged)
+        let removed = shown.name
+        let shownNow = replacement.path.name
         setNote(String(localized: "history.status.worktreeRemoved", defaultValue: "Worktree \(removed) was removed; showing \(shownNow)", bundle: .module, comment: "Status line after the shown worktree was removed outside the app: removed folder, folder shown now"))
         onChange?(.worktreeReplaced(replacement.path))
     }
@@ -309,4 +284,4 @@ final class GraphViewModel {
 }
 
 /// `ActionRunner` refreshes the tab and records undo through the view model.
-extension GraphViewModel: ActionContext {}
+extension RepositoryViewModel: ActionContext {}

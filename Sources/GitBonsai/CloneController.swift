@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -6,7 +7,7 @@ import GitEngine
 @MainActor
 final class CloneController {
     /// Called with the new working tree after a successful clone.
-    var onCloned: ((String) -> Void)?
+    var onCloned: ((FilePath) -> Void)?
     /// Called whenever the sheet has closed, cloned or not.
     var onClose: (() -> Void)?
 
@@ -48,12 +49,12 @@ final class CloneController {
 
     // MARK: Form
 
-    private var destinationBase: String {
-        settings.repositoryFolders.first ?? FileManager.default.homeDirectoryForCurrentUser.path
+    private var destinationBase: FilePath {
+        settings.repositoryFolders.first ?? FilePath(FileManager.default.homeDirectoryForCurrentUser.path)
     }
 
     private var url: String { sheet?.urlField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
-    private var destination: String { ((sheet?.destinationField.stringValue ?? "").trimmingCharacters(in: .whitespaces) as NSString).expandingTildeInPath }
+    private var destination: FilePath { FilePath(expandingTilde: (sheet?.destinationField.stringValue ?? "").trimmingCharacters(in: .whitespaces)) }
 
     /// Follows the URL with the destination and checks the folder after every change.
     private func update() {
@@ -61,7 +62,7 @@ final class CloneController {
         let current = sheet.destinationField.stringValue
         if current.isEmpty || current == suggestedDestination {
             let name = CloneSource.repositoryName(of: url) ?? ""
-            let suggestion = name.isEmpty ? "" : ((destinationBase as NSString).appendingPathComponent(name) as NSString).abbreviatingWithTildeInPath
+            let suggestion = name.isEmpty ? "" : destinationBase.appending(name).abbreviated
             sheet.destinationField.stringValue = suggestion
             suggestedDestination = suggestion
         }
@@ -99,7 +100,7 @@ final class CloneController {
 
     @objc private func chooseDestination(_ sender: Any?) {
         guard let sheet else { return }
-        let current = URL(fileURLWithPath: destination.isEmpty ? destinationBase : destination)
+        let current = URL(fileURLWithPath: (destination.isEmpty ? destinationBase : destination).string)
         let title = String(localized: "clone.destination.panelTitle", defaultValue: "Clone Destination", bundle: .module)
         SheetSupport.chooseFolder(title: title, directory: current.deletingLastPathComponent(), name: current.lastPathComponent, on: sheet.window) { [weak self] url in
             sheet.destinationField.stringValue = (url.path as NSString).abbreviatingWithTildeInPath
@@ -116,7 +117,7 @@ final class CloneController {
         let options = options
         let gitPath = settings.gitExecutable
         sheet.showRunning(true)
-        trace.note("clone", (["git", "clone", "--progress"] + options.arguments + ["--", url, destination]).joined(separator: " "))
+        trace.note("clone", (["git", "clone", "--progress"] + options.arguments + ["--", url, destination.string]).joined(separator: " "))
         clone = Task { [weak self] in
             do {
                 try await Signposts.measure("clone", url) {
@@ -131,7 +132,7 @@ final class CloneController {
         }
     }
 
-    private func finish(_ result: Result<String, Error>) {
+    private func finish(_ result: Result<FilePath, Error>) {
         clone = nil
         switch result {
         case .success(let path):
@@ -139,7 +140,7 @@ final class CloneController {
             close()
             onCloned?(path)
         case .failure(let error) where error is CancellationError:
-            trace.note("clone", "cancelled, folder left behind: \(FileManager.default.fileExists(atPath: destination))")
+            trace.note("clone", "cancelled, folder left behind: \(FileManager.default.fileExists(atPath: destination.string))")
             close()
         case .failure(let error):
             trace.note("clone", "failed: \(GitFailureText.summary(of: error).plain)")

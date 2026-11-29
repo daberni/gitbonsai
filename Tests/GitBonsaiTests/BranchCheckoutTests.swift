@@ -1,3 +1,4 @@
+import System
 import XCTest
 import GitEngine
 @testable import GitBonsai
@@ -44,7 +45,7 @@ final class BranchCheckoutTests: XCTestCase {
     }
 
     private func choices(at commit: ObjectName) async throws -> [BranchCheckout] {
-        let worktree = try await Worktree.open(containing: fixture.path)
+        let worktree = try await Worktree.open(containing: FilePath(fixture.path))
         return BranchCheckout.choices(at: commit, refs: try await worktree.repository.refListing(), checkedOut: try await worktree.status().head?.branch)
     }
 
@@ -111,7 +112,7 @@ final class BranchCheckoutTests: XCTestCase {
 
     func testFastForwardSwitchesAndMovesTheBranch() async throws {
         let tip = try advanceRemote("main")
-        let worktree = try await Worktree.open(containing: fixture.path)
+        let worktree = try await Worktree.open(containing: FilePath(fixture.path))
         _ = try await worktree.repository.fastForward(.localBranch("main"), to: Ref.remoteBranch("main", on: "origin").revision)
         try await worktree.checkout(.localBranch(.localBranch("main")), stashMessage: "carried by the test")
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")

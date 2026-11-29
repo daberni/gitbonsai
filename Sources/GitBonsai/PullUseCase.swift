@@ -6,7 +6,7 @@ import GitEngine
 final class PullUseCase {
     let prompter: any Prompting
     let status: UpstreamStatus
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     /// Moves the tab to another worktree, like a double click on it in the sidebar.
     var onSwitchWorktree: ((Worktree) -> Void)?
 
@@ -71,7 +71,7 @@ final class PullUseCase {
 
     private func pullAndRefresh(_ variant: PullVariant) async -> Bool {
         let worktree = viewModel.worktree
-        let focus = GraphViewModel.Focus.followSelectedHead(from: viewModel.headSHA)
+        let focus = RepositoryViewModel.Focus.followSelectedHead(from: viewModel.headSHA)
         let unknownUpstream = String(localized: "pull.diverged.upstreamName", defaultValue: "Upstream", bundle: .module, comment: "Stands for the upstream branch when its name is unknown.")
         let upstreamName = upstream?.trackingBranch.pill ?? Pill(text: unknownUpstream, kind: .remoteBranch)
         do {
@@ -188,7 +188,7 @@ final class PullUseCase {
         let counts = RefString(LocalizedStringResource("branch.pull.divergedInfo", defaultValue: "Local has \(Self.newCommits(ahead)), the upstream \(Self.newCommits(behind)).", bundle: .module))
         let cancel = String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module)
         if let worktree = owner {
-            let folder = (worktree.path as NSString).lastPathComponent
+            let folder = worktree.path.name
             alert.setConfirmation(title, names: names, info: RefString(LocalizedStringResource("branch.pull.divergedInWorktree", defaultValue: "Pull in its worktree \(worktree.pill).", bundle: .module)))
             alert.addButton(withTitle: String(localized: "worktree.action.switchTo", defaultValue: "Switch to Worktree \(folder)", bundle: .module))
             alert.addButton(withTitle: cancel)

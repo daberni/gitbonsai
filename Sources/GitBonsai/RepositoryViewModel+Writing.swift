@@ -1,7 +1,7 @@
 import Foundation
 import GitEngine
 
-extension GraphViewModel {
+extension RepositoryViewModel {
     /// Every write of the tab runs through here, queued behind the tab's other writes in `writes`.
     /// With `undo`, the status line offers to undo the write when it moved HEAD or a ref of that scope; `operation` is the git command it names.
     func write<T>(undo scope: UndoScope? = nil, operation: String, _ body: () async throws -> T) async throws -> T {

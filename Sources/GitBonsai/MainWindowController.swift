@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -171,7 +172,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         return true
     }
 
-    var recentRepositories: [String] { store.recentRepositories }
+    var recentRepositories: [FilePath] { store.recentRepositories }
 
     // MARK: Command bar
 

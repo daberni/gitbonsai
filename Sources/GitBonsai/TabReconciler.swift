@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -14,11 +15,9 @@ final class TabReconciler {
 
     /// Activation, the window becoming key and a tab switch arrive within a few milliseconds; this long a pause lets them meet.
     private static let gatherDelay: Duration = .milliseconds(30)
-    /// How long to wait for another refresh to end before trying again.
-    private static let retryDelay: Duration = .milliseconds(150)
 
     private let name: String
-    private let refresh: () async -> GraphViewModel.Reconciliation
+    private let refresh: () async -> RepositoryViewModel.Reconciliation
     private let isVisible: () -> Bool
     /// Called after every run that reconciled the tab.
     var onReconciled: (() -> Void)?
@@ -30,7 +29,7 @@ final class TabReconciler {
     /// Counts the watchers started, so a scope that is read after the tab moved on is dropped.
     private var watchGeneration = 0
 
-    init(name: String, refresh: @escaping () async -> GraphViewModel.Reconciliation, isVisible: @escaping () -> Bool, trace: TraceSink) {
+    init(name: String, refresh: @escaping () async -> RepositoryViewModel.Reconciliation, isVisible: @escaping () -> Bool, trace: TraceSink) {
         self.trace = trace
         self.name = name
         self.refresh = refresh
@@ -46,7 +45,7 @@ final class TabReconciler {
     }
 
     /// Watches the working tree at `root` and the repository's git directories; replaces the watcher of a worktree the tab showed before.
-    func watch(root: String, commonDirectory: String, gitPath: String) {
+    func watch(root: FilePath, commonDirectory: FilePath, gitPath: FilePath) {
         stopWatching()
         let generation = watchGeneration
         Task { [weak self] in
@@ -57,7 +56,7 @@ final class TabReconciler {
             }
             watcher.start()
             self.watcher = watcher
-            trace.note("watcher", "\(name): " + "watching \(scope.watchedPaths.joined(separator: ", "))")
+            trace.note("watcher", "\(name): " + "watching \(scope.watchedPaths.map(\.string).joined(separator: ", "))")
         }
     }
 
@@ -124,14 +123,7 @@ final class TabReconciler {
         let outcome = await refresh()
         traceReturn(gathered, outcome: "\(outcome)", since: start)
         if outcome == .done { onReconciled?() }
-        let again = coalescer.finish()
-        if outcome == .refreshing {
-            // The other refresh may have read the repository before the change; this run is owed.
-            triggers += gathered
-            if !again { _ = coalescer.request() }
-            schedule(after: Self.retryDelay)
-        } else if again {
-            schedule()
-        }
+        // A file change during the read may have come after it; that change is owed a run of its own.
+        if coalescer.finish() { schedule() }
     }
 }

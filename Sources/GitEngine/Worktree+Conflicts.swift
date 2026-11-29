@@ -1,4 +1,5 @@
 import Foundation
+import System
 import Synchronization
 
 /// The path is not unmerged (any more): resolved, here or elsewhere. Other failures to read a conflict are `GitError`s.
@@ -148,7 +149,7 @@ extension Worktree {
         guard let data = encoding.encode(text) else {
             throw GitError(arguments: ["add", "--", path], exitCode: 1, stderr: "The result cannot be written in the file's encoding.")
         }
-        let file = URL(fileURLWithPath: self.path).appendingPathComponent(path)
+        let file = URL(fileURLWithPath: self.path.string).appendingPathComponent(path)
         WriteActivity.began(self.path)
         defer { WriteActivity.ended(self.path) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -246,7 +247,7 @@ extension Worktree {
     /// git names them `<name>_BASE_<pid><.ext>` (also `_LOCAL_`, `_REMOTE_`, `_BACKUP_`), where pid is that of the git-mergetool script; it runs in the process group of the git the app started, which tells this run's files from leftovers of others. With `mergetool.writeToTemp` they go to a temporary folder and nothing needs hiding.
     enum MergeToolRuns {
         struct Run: Hashable {
-            let repositoryPath: String
+            let repositoryPath: FilePath
             let file: String
         }
 
@@ -260,7 +261,7 @@ extension Worktree {
             _ = groups.withLock { $0.removeValue(forKey: run) }
         }
 
-        static func hidingTemporaryFiles(in status: RepositoryStatus, repositoryPath: String) -> RepositoryStatus {
+        static func hidingTemporaryFiles(in status: RepositoryStatus, repositoryPath: FilePath) -> RepositoryStatus {
             let running = groups.withLock { $0.filter { $0.key.repositoryPath == repositoryPath } }
             guard !running.isEmpty else { return status }
             let entries = status.entries.filter { entry in

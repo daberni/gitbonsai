@@ -1,3 +1,4 @@
+import System
 import AppKit
 import XCTest
 import GitEngine
@@ -493,14 +494,14 @@ final class SnapshotTests: XCTestCase {
     func testNewBranchSheet() async throws {
         let repo = try repository()
         for (name, look) in Self.looks {
-            let repository = Repository(commonDirectory: repo.path + "/.git")
-            let worktree = Worktree(path: repo.path, head: nil, isMain: true, repository: repository)
+            let repository = Repository(commonDirectory: FilePath(repo.path + "/.git"))
+            let worktree = Worktree(path: FilePath(repo.path), head: nil, isMain: true, repository: repository)
             let refs = try await repository.refListing()
             let head = await worktree.commitSummary(.head)
             let current: [RefCatalog.Item] = head.map { [.head(branch: .localBranch("main"), commit: $0)] } ?? []
             let picker = RefPicker(worktree: worktree)
             picker.setCatalog(RefCatalog(refs: refs, current: current), selection: current.first)
-            let form = NewBranchViewController(repository: repository, existingBranches: ["main", "feature/leaves"], picker: picker) { "/tmp/\($0)" }
+            let form = NewBranchViewController(repository: repository, existingBranches: ["main", "feature/leaves"], picker: picker) { FilePath("/tmp/\($0)") }
             let sheet = NewBranchSheet(form: form)
             sheet.window.appearance = NSAppearance(named: look)
             form.nameInput.stringValue = "feature/roots"
@@ -536,7 +537,7 @@ final class SnapshotTests: XCTestCase {
             // No repository folders: the default would list the machine's own repositories.
             fixture.context.settings.repositoryFolders = []
             let welcome = WelcomeView(settings: fixture.context.settings, discovery: fixture.context.app.discovery)
-            welcome.recents = [repo.path]
+            welcome.recents = [FilePath(repo.path)]
             let window = Snapshot.window(for: welcome, size: Self.size, appearance: look)
             welcome.refresh()
             try await settle()

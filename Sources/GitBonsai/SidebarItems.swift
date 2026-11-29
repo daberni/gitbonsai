@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -56,7 +57,7 @@ struct SidebarRow {
     /// What a click selects or opens: a commit, a panel or a folder.
     var target: String?
     /// The worktree that has this branch checked out, if another one.
-    var linkedWorktree: String?
+    var linkedWorktree: FilePath?
     /// What a double click checks out.
     var checkout: CheckoutTarget?
     /// Set on branch rows; their context menu acts on it.
@@ -104,28 +105,29 @@ struct SidebarContent {
     /// The branch the tab's worktree has checked out.
     var checkedOut: Ref?
     var worktrees: [WorktreeInfo]
-    var currentWorktree: String?
+    var currentWorktree: FilePath?
     var changes: Int
     var stashes: Int
     var headSHA: ObjectName?
-    var branchesInOtherWorktrees: [Ref: Worktree] = [:]
+    /// The worktree each branch is checked out in, this tab's own included.
+    var worktreesByBranch: [Ref: Worktree] = [:]
     /// The configured remotes; one without fetched branches still gets its header.
     var remotes: [Remote]
 
     @MainActor
-    init(model: GraphViewModel, remotes: [Remote]) {
+    init(model: RepositoryViewModel, remotes: [Remote]) {
         refs = model.refs
         checkedOut = model.currentBranch
         worktrees = model.worktrees
-        currentWorktree = model.worktrees.first { model.isCurrent($0.worktree) }?.worktree.path
+        currentWorktree = model.worktree.path
         changes = model.status?.entries.count ?? 0
         stashes = model.stashes.count
         headSHA = model.headSHA
-        branchesInOtherWorktrees = model.branchesInOtherWorktrees
+        worktreesByBranch = model.worktreesByBranch
         self.remotes = remotes
     }
 
-    init(refs: RefListing, checkedOut: Ref? = nil, worktrees: [WorktreeInfo] = [], currentWorktree: String? = nil, changes: Int = 0, stashes: Int = 0, headSHA: ObjectName? = nil, remotes: [Remote] = []) {
+    init(refs: RefListing, checkedOut: Ref? = nil, worktrees: [WorktreeInfo] = [], currentWorktree: FilePath? = nil, changes: Int = 0, stashes: Int = 0, headSHA: ObjectName? = nil, remotes: [Remote] = []) {
         self.refs = refs
         self.checkedOut = checkedOut
         self.worktrees = worktrees
@@ -170,8 +172,8 @@ struct SidebarOutline {
         /// Branches grouped into folders by their first path segment; folders and branches sorted together by name.
         func branches(_ refs: [Ref], display: (Ref) -> String, section key: String) -> [SidebarNode] {
             func leaf(_ name: String, _ ref: Ref, indent: CGFloat) -> SidebarNode {
-                let linked = content.branchesInOtherWorktrees[ref]
                 let isHead = ref == content.checkedOut
+                let linked = isHead ? nil : content.worktreesByBranch[ref]
                 let branch = content.refs.branch(ref)
                 let slot: Glyph? = isHead ? .check : linked.map(Glyph.worktree)
                 let checkout: CheckoutTarget? = if ref.kind == .branch { .localBranch(ref) } else if let remote = content.refs.remoteTrackingBranch(ref) { .remoteBranch(remote: remote.remote, branch: remote.branchOnRemote) } else { nil }
@@ -193,7 +195,7 @@ struct SidebarOutline {
         let worktrees = content.worktrees.map { info in
             var info = info
             info.branch = info.worktree.branch.flatMap(content.refs.branch)
-            return SidebarNode(.worktree(info, isCurrent: info.worktree.path == content.currentWorktree), id: "worktree:" + info.worktree.path)
+            return SidebarNode(.worktree(info, isCurrent: info.worktree.path == content.currentWorktree), id: "worktree:" + info.worktree.path.string)
         }
         result.append(section("worktrees", title: String(localized: "sidebar.section.worktrees", defaultValue: "Worktrees", bundle: .module, comment: "Sidebar section."), count: content.worktrees.count, icon: .bonsaiMain, plus: true, children: worktrees))
 
@@ -202,7 +204,7 @@ struct SidebarOutline {
 
         let locals = content.refs.branches.map(\.ref)
         // The uncommitted changes of this worktree; a click selects their row in the history, or HEAD when there are none.
-        let workingDirectory = SidebarNode(.row(SidebarRow(text: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"), value: "\(content.changes)", icon: .pencil, target: (content.changes > 0 ? GraphViewModel.wipID : content.headSHA)?.rawValue)), id: "workingDirectory")
+        let workingDirectory = SidebarNode(.row(SidebarRow(text: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"), value: "\(content.changes)", icon: .pencil, target: (content.changes > 0 ? RepositoryViewModel.wipID : content.headSHA)?.rawValue)), id: "workingDirectory")
         let stashes = SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.stashes", defaultValue: "Stashes", bundle: .module, comment: "Sidebar row that opens the stash list."), value: "\(content.stashes)", icon: .stashBowl, slot: .chevronRight, target: SidebarPanel.stashes.target)), id: SidebarPanel.stashes.target)
         result.append(section("local", title: String(localized: "sidebar.section.local", defaultValue: "Local", bundle: .module, comment: "Sidebar section of local branches."), count: locals.count, icon: .laptop, plus: true, children: [workingDirectory, stashes] + branches(locals, display: { $0.shortName }, section: "local")))
 
@@ -229,7 +231,7 @@ struct SidebarOutline {
             (section, display) = (SidebarItem.remotePrefix + remote.name, String(target.name.dropFirst(remote.name.count + 1)))
         case .worktree(let path, _):
             setCollapsed("worktrees", false)
-            return "worktree:" + path
+            return "worktree:" + path.string
         case .tag, .stash:
             return nil
         }

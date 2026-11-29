@@ -1,3 +1,4 @@
+import System
 import XCTest
 import GitEngine
 @testable import GitBonsai
@@ -17,7 +18,7 @@ final class DiffLineTextTests: XCTestCase {
     }
 
     private func headDiff(_ fixture: FixtureRepo, _ path: String) async throws -> FileDiff {
-        let worktree = try await Worktree.open(containing: fixture.path)
+        let worktree = try await Worktree.open(containing: FilePath(fixture.path))
         var options = LogOptions()
         options.limit = 1
         var head: Commit?

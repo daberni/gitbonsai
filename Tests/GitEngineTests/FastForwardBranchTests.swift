@@ -65,7 +65,7 @@ final class FastForwardBranchTests: XCTestCase {
 
         let found = try await setup.local.worktree.repository.worktree(checkingOut: .localBranch("feature"))
         let owner = try XCTUnwrap(found)
-        XCTAssertEqual(URL(fileURLWithPath: owner.path).resolvingSymlinksInPath().path, URL(fileURLWithPath: worktree).resolvingSymlinksInPath().path)
+        XCTAssertEqual(URL(fileURLWithPath: owner.path.string).resolvingSymlinksInPath().path, URL(fileURLWithPath: worktree).resolvingSymlinksInPath().path)
         let result = try await owner.pull(PullVariant(mode: .fastForwardOnly))
 
         XCTAssertEqual(result.outcome, .fastForwarded(commits: 1))
@@ -171,8 +171,8 @@ final class FastForwardBranchTests: XCTestCase {
 
         let main = try await repository.worktree(checkingOut: .localBranch("main"))
         let feature = try await repository.worktree(checkingOut: .localBranch("feature"))
-        XCTAssertEqual(main.map { URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path }, URL(fileURLWithPath: setup.local.path).resolvingSymlinksInPath().path)
-        XCTAssertEqual(feature.map { URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path }, URL(fileURLWithPath: worktree).resolvingSymlinksInPath().path)
+        XCTAssertEqual(main.map { URL(fileURLWithPath: $0.path.string).resolvingSymlinksInPath().path }, URL(fileURLWithPath: setup.local.path).resolvingSymlinksInPath().path)
+        XCTAssertEqual(feature.map { URL(fileURLWithPath: $0.path.string).resolvingSymlinksInPath().path }, URL(fileURLWithPath: worktree).resolvingSymlinksInPath().path)
         let loose = try await repository.worktree(checkingOut: .localBranch("loose"))
         XCTAssertNil(loose)
     }

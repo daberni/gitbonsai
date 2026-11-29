@@ -9,13 +9,13 @@ final class RebaseOntoUseCase {
     /// Runs a rebase git cannot take as a todo list (a merge in the range, a fast-forward), with the status line's note.
     typealias Runner = (_ note: String, _ operation: @escaping @Sendable (Worktree) async throws -> OperationReport?) -> Void
 
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private let interactive: InteractiveRebaseUseCase
     private let runPlainRebase: Runner
     /// Detections of earlier menus by branch, HEAD and target: an open menu keeps its shape, so a result that would change it shows from the next open on.
     private var detections: [ObjectName: RebaseBaseDetection] = [:]
 
-    init(viewModel: GraphViewModel, interactive: InteractiveRebaseUseCase, runPlainRebase: @escaping Runner) {
+    init(viewModel: RepositoryViewModel, interactive: InteractiveRebaseUseCase, runPlainRebase: @escaping Runner) {
         self.viewModel = viewModel
         self.interactive = interactive
         self.runPlainRebase = runPlainRebase

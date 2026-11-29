@@ -6,7 +6,7 @@ import GitEngine
 @MainActor
 final class OperationBannerController {
     let view = OperationBannerView()
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private let prompter: any Prompting
     private(set) var progress: OperationProgress?
     /// Each update starts a new read; only the latest one may change the banner.

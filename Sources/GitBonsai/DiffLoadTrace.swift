@@ -1,3 +1,4 @@
+import System
 import Foundation
 import GitEngine
 import os
@@ -13,11 +14,11 @@ struct DiffLoadTrace {
 
     let path: String
     let source: String
-    let repository: String
+    let repository: FilePath
     /// Begins when the trace records `.started` and ends with the outcome.
     private let interval = Signposts.begin("diff.load")
 
-    init(selection: FileSelection, repository: String) {
+    init(selection: FileSelection, repository: FilePath) {
         path = selection.path
         self.repository = repository
         switch selection.source {
@@ -31,7 +32,7 @@ struct DiffLoadTrace {
         }
     }
 
-    var line: String { "\(source) \(path) in \(repository)" }
+    var line: String { "\(source) \(path) in \(repository.string)" }
 
     /// Writes the phase to the unified log, which stores it lazily.
     @MainActor

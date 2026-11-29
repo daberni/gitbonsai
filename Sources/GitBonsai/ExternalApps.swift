@@ -1,3 +1,4 @@
+import System
 import AppKit
 import UniformTypeIdentifiers
 
@@ -128,7 +129,7 @@ enum ExternalApps {
     }
 
     /// The editor for a repository. This is the one place to ask; a per-repository choice (`gitbonsai.editor` in git config) would be looked up here first.
-    static func editor(forRepository path: String?, settings: AppSettings) -> Choice? {
+    static func editor(forRepository path: FilePath?, settings: AppSettings) -> Choice? {
         preferred(.editor, settings: settings)
     }
 

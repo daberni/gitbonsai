@@ -126,7 +126,7 @@ final class MenuBuilderTests: XCTestCase {
         let path = fixture.repo.url.deletingLastPathComponent().appendingPathComponent("detached").path
         try fixture.repo.git("worktree", "add", "-q", "--detach", path, fixture.tagged)
         await tab.model.refresh(note: nil)
-        let listed = try XCTUnwrap(tab.model.worktrees.first { $0.worktree.path.hasSuffix("/detached") }).worktree.path
+        let listed = try XCTUnwrap(tab.model.worktrees.first { $0.worktree.path.lastComponent?.string == "detached" }).worktree.path
         let menu = tab.menus.pillMenu(for: fixture.tagged, ref: .worktree(listed))
         XCTAssertEqual(Array(menu.outline.first?.prefix(3) ?? []), ["Switch to Worktree detached", "Show in Finder", "Open in Terminal"])
         let removeGroup = try XCTUnwrap(menu.outline.first { $0.contains("Remove Worktree…") })

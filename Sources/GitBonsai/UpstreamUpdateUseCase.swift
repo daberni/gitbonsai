@@ -1,15 +1,16 @@
+import System
 import AppKit
 import GitEngine
 
 /// Bringing a branch up to the remote branch it was checked out from, the way Pull joins them, or dropping its own commits. A checkout runs it once the branch is checked out in the tab it belongs to.
 @MainActor
 struct UpstreamUpdateUseCase {
-    let viewModel: GraphViewModel
+    let viewModel: RepositoryViewModel
     let prompter: any Prompting
 
     /// Brings `branch`, checked out in this tab's worktree, up to `upstream` like Pull does, in the user's pull mode. With commits of its own the user first chooses between joining and resetting; a join that stops on conflicts goes on in the conflict view, as a pull's does.
-    /// `shownPath` is set when the tab has just moved to that worktree, which the status line then names.
-    func update(_ branch: Ref, to upstream: Ref, shownPath: String?) async {
+    /// `worktreePath` is set when the tab has just moved to that worktree, which the status line then names.
+    func update(_ branch: Ref, to upstream: Ref, worktreePath: FilePath?) async {
         let worktree = viewModel.worktree
         let mode = await worktree.repository.defaultPullMode()
         let preview = try? await worktree.updatePreview(to: upstream)
@@ -26,7 +27,7 @@ struct UpstreamUpdateUseCase {
             }
         }
         let start = ContinuousClock.now
-        let shown = shownPath.map(viewModel.worktreeShownNote(path:))
+        let shown = worktreePath.map(viewModel.worktreeShownNote(path:))
         do {
             let result = try await viewModel.write(undo: .branch(branch), operation: "git \(mode == .rebase ? "rebase" : "merge")") { try await worktree.integrate(upstream.revision, mode: mode) }
             let command = result.commandLine.map { "\($0) \(viewModel.elapsed(since: start))" }

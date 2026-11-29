@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -9,8 +10,28 @@ final class RepositoryDiscoveryStore {
 
     /// One scanned folder and what lies in it.
     struct Folder: Codable, Equatable {
-        let path: String
+        let path: FilePath
         let repositories: [DiscoveredRepository]
+
+        init(path: FilePath, repositories: [DiscoveredRepository]) {
+            self.path = path
+            self.repositories = repositories
+        }
+
+        private enum CodingKeys: String, CodingKey { case path, repositories }
+
+        /// The path is stored as its plain string, the format the cached scans already have.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            path = FilePath(try container.decode(String.self, forKey: .path))
+            repositories = try container.decode([DiscoveredRepository].self, forKey: .repositories)
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(path.string, forKey: .path)
+            try container.encode(repositories, forKey: .repositories)
+        }
     }
 
     private(set) var folders: [Folder] = []
@@ -18,7 +39,7 @@ final class RepositoryDiscoveryStore {
     private(set) var hasScanned = false
     private var scan: Task<Void, Never>?
     private var scanAgain = false
-    private var scannedFolders: [String] = []
+    private var scannedFolders: [FilePath] = []
     private var scanWaiters: [@MainActor () -> Void] = []
 
     private let settings: AppSettings
@@ -47,7 +68,7 @@ final class RepositoryDiscoveryStore {
         let depth = RepositoryDiscovery.defaultDepth
         scan = Task { [weak self] in
             let started = ContinuousClock.now
-            let interval = Signposts.begin("discovery", paths.joined(separator: ", "))
+            let interval = Signposts.begin("discovery", paths.map(\.string).joined(separator: ", "))
             defer { interval.end() }
             let result = await Task.detached(priority: .utility) {
                 await withTaskGroup(of: (Int, Folder).self) { group in
@@ -68,7 +89,7 @@ final class RepositoryDiscoveryStore {
         let changed = result != folders || !hasScanned
         folders = result
         hasScanned = true
-        let counts = result.map { "\(($0.path as NSString).abbreviatingWithTildeInPath): \($0.repositories.count) repositories, \($0.repositories.map(\.worktrees.count).reduce(0, +)) linked worktrees" }
+        let counts = result.map { "\($0.path.abbreviated): \($0.repositories.count) repositories, \($0.repositories.map(\.worktrees.count).reduce(0, +)) linked worktrees" }
         trace.note("discovery", "discovery scan took \(duration): \(counts.joined(separator: "; "))")
         if changed {
             saveCache()

@@ -1,9 +1,10 @@
 import Foundation
+import System
 
 /// A repository found on disk, with the linked worktrees that belong to it.
 public struct DiscoveredRepository: Sendable, Codable, Hashable {
     /// The working tree, which is the folder that holds `.git`.
-    public let path: String
+    public let path: FilePath
     /// The checked-out branch, or the abbreviated commit of a detached HEAD; nil when HEAD could not be read.
     public var branch: String?
     /// True for a linked worktree or submodule whose repository lies outside the scanned folders, so it stands on its own.
@@ -11,11 +12,30 @@ public struct DiscoveredRepository: Sendable, Codable, Hashable {
     /// The linked worktrees of the repository, each a folder with its branch and `isLinked` set.
     public var worktrees: [DiscoveredRepository]
 
-    public init(path: String, branch: String?, isLinked: Bool = false, worktrees: [DiscoveredRepository] = []) {
+    public init(path: FilePath, branch: String?, isLinked: Bool = false, worktrees: [DiscoveredRepository] = []) {
         self.path = path
         self.branch = branch
         self.isLinked = isLinked
         self.worktrees = worktrees
+    }
+
+    private enum CodingKeys: String, CodingKey { case path, branch, isLinked, worktrees }
+
+    /// The path is stored as its plain string, the format the stored scan results already have.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        path = FilePath(try container.decode(String.self, forKey: .path))
+        branch = try container.decodeIfPresent(String.self, forKey: .branch)
+        isLinked = try container.decode(Bool.self, forKey: .isLinked)
+        worktrees = try container.decode([DiscoveredRepository].self, forKey: .worktrees)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(path.string, forKey: .path)
+        try container.encodeIfPresent(branch, forKey: .branch)
+        try container.encode(isLinked, forKey: .isLinked)
+        try container.encode(worktrees, forKey: .worktrees)
     }
 }
 
@@ -28,15 +48,15 @@ public enum RepositoryDiscovery {
 
     /// Repositories below `root`, sorted by path. `depth` counts folder levels below `root`; `root` itself may be a repository.
     /// Paths come with links resolved, the way git records worktrees, so they compare equal to the paths git reports.
-    public static func scan(_ root: String, depth: Int = defaultDepth) -> [DiscoveredRepository] {
+    public static func scan(_ root: FilePath, depth: Int = defaultDepth) -> [DiscoveredRepository] {
         var found: [Found] = []
-        visit(RealPath.of(root), level: 0, depth: depth, into: &found)
+        visit(RealPath.of(root).string, level: 0, depth: depth, into: &found)
         return assemble(found)
     }
 
     /// What HEAD points to in the working tree at `path`, read the way git stores it: the branch name of `ref: refs/heads/…`, or the abbreviated commit.
-    public static func branch(ofWorkingTree path: String) -> String? {
-        guard let gitDirectory = gitDirectory(ofWorkingTree: path) else { return nil }
+    public static func branch(ofWorkingTree path: FilePath) -> String? {
+        guard let gitDirectory = gitDirectory(ofWorkingTree: path.string) else { return nil }
         return branch(inGitDirectory: gitDirectory)
     }
 
@@ -109,15 +129,15 @@ public enum RepositoryDiscovery {
     /// Linked worktrees go under their main repository, which lists every worktree it knows of, also those outside the scanned folder. A linked worktree or submodule whose repository was not found stays on its own.
     private static func assemble(_ found: [Found]) -> [DiscoveredRepository] {
         let mains = found.filter { !$0.isLinked }
-        let mainDirectories = Set(mains.map { RealPath.of($0.gitDirectory) })
+        let mainDirectories = Set(mains.map { RealPath.of(FilePath($0.gitDirectory)) })
         var repositories = mains.map { main in
-            DiscoveredRepository(path: main.path, branch: branch(inGitDirectory: main.gitDirectory), worktrees: linkedWorktrees(of: main.gitDirectory))
+            DiscoveredRepository(path: FilePath(main.path), branch: branch(inGitDirectory: main.gitDirectory), worktrees: linkedWorktrees(of: main.gitDirectory))
         }
         for linked in found where linked.isLinked {
-            guard !mainDirectories.contains(RealPath.of(commonDirectory(of: linked.gitDirectory))) else { continue }
-            repositories.append(DiscoveredRepository(path: linked.path, branch: branch(inGitDirectory: linked.gitDirectory), isLinked: true))
+            guard !mainDirectories.contains(RealPath.of(FilePath(commonDirectory(of: linked.gitDirectory)))) else { continue }
+            repositories.append(DiscoveredRepository(path: FilePath(linked.path), branch: branch(inGitDirectory: linked.gitDirectory), isLinked: true))
         }
-        return repositories.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        return repositories.sorted { $0.path.string.localizedStandardCompare($1.path.string) == .orderedAscending }
     }
 
     /// `<git dir>/worktrees/<name>/gitdir` names the `.git` file of each linked worktree; a worktree whose folder is gone is left out.
@@ -129,9 +149,9 @@ public enum RepositoryDiscovery {
             guard let marker = firstLine(of: entry + "/gitdir") else { return nil }
             let path = URL(fileURLWithPath: marker).deletingLastPathComponent().path
             guard FileManager.default.fileExists(atPath: path) else { return nil }
-            return DiscoveredRepository(path: path, branch: branch(inGitDirectory: entry), isLinked: true)
+            return DiscoveredRepository(path: FilePath(path), branch: branch(inGitDirectory: entry), isLinked: true)
         }
-        return worktrees.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        return worktrees.sorted { $0.path.string.localizedStandardCompare($1.path.string) == .orderedAscending }
     }
 
     // MARK: Reading git's files

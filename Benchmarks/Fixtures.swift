@@ -1,3 +1,4 @@
+import System
 import Foundation
 import GitEngine
 
@@ -14,7 +15,7 @@ enum Fixtures {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         log("Generating \(url.path) …")
         try run(packageRoot.appendingPathComponent("scripts/make-synthetic-repo.sh"), [url.path, String(commits), String(branches)])
-        guard await Repository(commonDirectory: url.appendingPathComponent(".git").path).writeCommitGraphIfMissing() else { throw FixtureError("could not write the commit-graph of \(url.path)") }
+        guard await Repository(commonDirectory: FilePath(url.appendingPathComponent(".git").path)).writeCommitGraphIfMissing() else { throw FixtureError("could not write the commit-graph of \(url.path)") }
         FileManager.default.createFile(atPath: ready.path, contents: Data())
         return url
     }

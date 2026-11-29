@@ -6,7 +6,7 @@ import GitEngine
 final class CommitUseCase {
     let form = CommitFormView()
 
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private var stagedCount = 0
     /// Staged, unstaged and untracked files, for commit all.
     private var changeCount = 0

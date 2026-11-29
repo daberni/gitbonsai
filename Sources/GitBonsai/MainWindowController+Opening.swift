@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -6,7 +7,7 @@ extension MainWindowController {
     // MARK: Opening
 
     /// Opens the launch arguments, or else the tabs of the last session, or else an empty tab; `folders` opened from Finder at launch join the session and the last one becomes active.
-    func openInitialTabs(arguments: [String], folders: [String] = []) {
+    func openInitialTabs(arguments: [FilePath], folders: [FilePath] = []) {
         let paths = (arguments.isEmpty ? store.openTabs : arguments) + folders
         let active = folders.isEmpty ? (arguments.isEmpty ? store.activeTab : 0) : paths.count - 1
         Task {
@@ -18,13 +19,13 @@ extension MainWindowController {
         }
     }
 
-    func open(paths: [String], activate index: Int) {
+    func open(paths: [FilePath], activate index: Int) {
         Task { reportNotARepository(await open(paths, activate: index)) }
     }
 
     /// Opens each folder as a tab, in order, and returns the folders that lie in no repository. A folder inside a repository opens that repository; one that is already open is not opened twice.
     /// All folders are resolved before the first tab is added, so the tab row changes once.
-    private func open(_ paths: [String], activate index: Int) async -> [String] {
+    private func open(_ paths: [FilePath], activate index: Int) async -> [FilePath] {
         let worktrees = await opener.worktrees(containing: paths)
         let opened = worktrees.compactMap { $0 }.map { showRepository(at: $0) }
         if !opened.isEmpty { activate(opened[min(max(index, 0), opened.count - 1)]) }
@@ -32,7 +33,7 @@ extension MainWindowController {
     }
 
     /// Adds the repository as a tab behind the others and keeps the active tab, so the empty tab can open several repositories in a row.
-    func openInBackground(_ path: String) {
+    func openInBackground(_ path: FilePath) {
         Task {
             guard let worktree = await opener.worktrees(containing: [path]).first ?? nil else { return reportNotARepository([path]) }
             _ = showRepository(at: worktree, replacingEmptyTab: false)
@@ -54,7 +55,7 @@ extension MainWindowController {
         }
     }
 
-    private func reportNotARepository(_ paths: [String]) {
+    private func reportNotARepository(_ paths: [FilePath]) {
         guard let window else { return }
         for path in paths { opener.reportNotARepository(path, on: window) }
     }
@@ -68,7 +69,7 @@ extension MainWindowController {
     }
 
     private func makeTab(for worktree: Worktree) -> WindowTab {
-        let model = GraphViewModel(worktree: worktree, settings: context.settings)
+        let model = RepositoryViewModel(worktree: worktree, settings: context.settings)
         let controller = RepositoryViewController(context: RepositoryContext(app: context, model: model, commandBar: commandBar))
         controller.panelWidths = panelWidths
         let tab = WindowTab(repository: controller)

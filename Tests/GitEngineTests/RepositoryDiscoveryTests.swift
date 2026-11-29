@@ -1,3 +1,4 @@
+import System
 import Foundation
 import XCTest
 @testable import GitEngine
@@ -27,7 +28,7 @@ final class RepositoryDiscoveryTests: XCTestCase {
 
     private func relativePaths(_ repositories: [DiscoveredRepository]) -> [String] {
         let prefix = canonical(root.path) + "/"
-        return repositories.map { $0.path.hasPrefix(prefix) ? String($0.path.dropFirst(prefix.count)) : $0.path }
+        return repositories.map { $0.path.string.hasPrefix(prefix) ? String($0.path.string.dropFirst(prefix.count)) : $0.path.string }
     }
 
     func testFindsRepositoriesAndSkipsDependencyAndHiddenFolders() throws {
@@ -37,7 +38,7 @@ final class RepositoryDiscoveryTests: XCTestCase {
             try repository(skipped)
         }
 
-        let found = RepositoryDiscovery.scan(root.path)
+        let found = RepositoryDiscovery.scan(FilePath(root.path))
 
         XCTAssertEqual(relativePaths(found), ["alpha", "group/beta"])
         XCTAssertEqual(found.map(\.branch), ["main", "main"])
@@ -49,7 +50,7 @@ final class RepositoryDiscoveryTests: XCTestCase {
         let library = try repository("library", in: outside)
         try parent.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", library.path, "modules/library")
 
-        let found = RepositoryDiscovery.scan(root.path)
+        let found = RepositoryDiscovery.scan(FilePath(root.path))
 
         XCTAssertEqual(relativePaths(found), ["parent"])
         XCTAssertEqual(found.first?.worktrees, [])
@@ -63,11 +64,11 @@ final class RepositoryDiscoveryTests: XCTestCase {
         try main.git("worktree", "add", "-q", "--detach", elsewhere)
         let head = try main.git("rev-parse", "--short=7", "HEAD")
 
-        let found = RepositoryDiscovery.scan(root.path)
+        let found = RepositoryDiscovery.scan(FilePath(root.path))
 
         XCTAssertEqual(relativePaths(found), ["main"])
         let worktrees = try XCTUnwrap(found.first?.worktrees)
-        XCTAssertEqual(worktrees.map { canonical($0.path) }, [canonical(elsewhere), canonical(inside)].sorted { $0.localizedStandardCompare($1) == .orderedAscending })
+        XCTAssertEqual(worktrees.map { canonical($0.path.string) }, [canonical(elsewhere), canonical(inside)].sorted { $0.localizedStandardCompare($1) == .orderedAscending })
         XCTAssertEqual(Set(worktrees.compactMap(\.branch)), ["feature", head])
     }
 
@@ -76,7 +77,7 @@ final class RepositoryDiscoveryTests: XCTestCase {
         let worktree = root.appendingPathComponent("project-review").path
         try main.git("worktree", "add", "-q", "-b", "review", worktree)
 
-        let found = RepositoryDiscovery.scan(root.path)
+        let found = RepositoryDiscovery.scan(FilePath(root.path))
 
         XCTAssertEqual(relativePaths(found), ["project-review"])
         XCTAssertEqual(found.first?.isLinked, true)
@@ -87,21 +88,21 @@ final class RepositoryDiscoveryTests: XCTestCase {
         try repository("a/b/c/d/e/at-six")
         try repository("a/b/c/d/e/f/at-seven")
 
-        XCTAssertEqual(relativePaths(RepositoryDiscovery.scan(root.path)), ["a/b/c/d/e/at-six"])
-        XCTAssertEqual(relativePaths(RepositoryDiscovery.scan(root.path, depth: 7)), ["a/b/c/d/e/at-six", "a/b/c/d/e/f/at-seven"])
+        XCTAssertEqual(relativePaths(RepositoryDiscovery.scan(FilePath(root.path))), ["a/b/c/d/e/at-six"])
+        XCTAssertEqual(relativePaths(RepositoryDiscovery.scan(FilePath(root.path), depth: 7)), ["a/b/c/d/e/at-six", "a/b/c/d/e/f/at-seven"])
     }
 
     func testRootThatIsARepositoryIsFound() throws {
         let fixture = try repository("")
         try fixture.git("checkout", "-q", "-b", "topic")
 
-        let found = RepositoryDiscovery.scan(fixture.path)
+        let found = RepositoryDiscovery.scan(FilePath(fixture.path))
 
         XCTAssertEqual(found.map(\.branch), ["topic"])
     }
 
     private func canonical(_ path: String) -> String {
-        RealPath.of(path)
+        RealPath.of(FilePath(path)).string
     }
 }
 

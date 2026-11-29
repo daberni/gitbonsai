@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -8,7 +9,7 @@ final class SidebarView: NSView {
 
     var onSelectCommit: ((ObjectName) -> Void)?
     /// Double click on a branch. `worktreePath` is set when the branch is checked out in another worktree.
-    var onCheckout: ((CheckoutTarget, _ worktreePath: String?) -> Void)?
+    var onCheckout: ((CheckoutTarget, _ worktreePath: FilePath?) -> Void)?
     /// Double click on a worktree other than the one shown.
     var onSwitchWorktree: ((Worktree) -> Void)?
     /// The Tags or Stashes row was clicked; `anchor` is the row's rectangle in `outlineView`, which a popover follows while the sidebar scrolls.
@@ -28,10 +29,10 @@ final class SidebarView: NSView {
     private(set) var roots: [SidebarNode] = []
     private(set) var outline = SidebarOutline()
     /// The repository whose collapsed sections `outline` holds; another one restores its own.
-    private var outlinePath: String?
+    private var outlinePath: FilePath?
     /// Remembers which groups are open, per repository.
     private let sessions: SessionStore
-    private(set) weak var model: GraphViewModel?
+    private(set) weak var model: RepositoryViewModel?
     /// Set while `reload` and `reveal` restore the selection, which the history must not follow.
     private(set) var isRestoring = false
     private lazy var pointer: ListHover = {
@@ -103,7 +104,7 @@ final class SidebarView: NSView {
 
     // MARK: Loading
 
-    func reload(from model: GraphViewModel) {
+    func reload(from model: RepositoryViewModel) {
         self.model = model
         let path = model.worktree.path
         if path != outlinePath {
@@ -268,8 +269,8 @@ final class SidebarView: NSView {
         pointer.point.map { outlineView.row(at: $0) } ?? -1
     }
 
-    /// The worktree path linked to the hovered row: a branch checked out elsewhere, or the worktree row itself.
-    var hoveredWorktreePath: String? {
+    /// The worktree path linked to the hovered row: the worktree a branch is checked out in, or the worktree row itself.
+    var hoveredWorktreePath: FilePath? {
         switch node(atRow: hoveredRow)?.item {
         case .row(let row): row.linkedWorktree
         case .worktree(let info, let isCurrent): isCurrent ? nil : info.worktree.path

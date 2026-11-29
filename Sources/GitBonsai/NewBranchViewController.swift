@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -32,14 +33,14 @@ final class NewBranchViewController: NSViewController {
     private let repository: Repository
     let purpose: Purpose
     private let existingBranches: Set<String>
-    private let defaultPath: (String) -> String
+    private let defaultPath: (String) -> FilePath
     /// Once the folder was edited by hand it no longer follows the name.
     private var pathEdited = false
     /// Each edit of the name starts a new check; only the latest one may update the form.
     private var check = 0
     private(set) var isNameValid = false
 
-    init(repository: Repository, purpose: Purpose = .branch, existingBranches: Set<String>, picker: RefPicker, defaultPath: @escaping (String) -> String) {
+    init(repository: Repository, purpose: Purpose = .branch, existingBranches: Set<String>, picker: RefPicker, defaultPath: @escaping (String) -> FilePath) {
         self.repository = repository
         self.purpose = purpose
         self.existingBranches = existingBranches
@@ -166,7 +167,7 @@ final class NewBranchViewController: NSViewController {
     private func followDefaultPath() {
         guard !pathEdited else { return }
         let suffix = name.isEmpty ? reusedBranch ?? "" : name
-        pathInput.stringValue = suffix.isEmpty ? "" : (defaultPath(suffix) as NSString).abbreviatingWithTildeInPath
+        pathInput.stringValue = suffix.isEmpty ? "" : defaultPath(suffix).abbreviated
     }
 
     private func nameChanged() {
@@ -194,7 +195,7 @@ final class NewBranchViewController: NSViewController {
 
     /// Why the worktree folder cannot be used, or nil.
     private var pathProblem: String? {
-        let path = (pathInput.stringValue as NSString).expandingTildeInPath
+        let path = FilePath(expandingTilde: pathInput.stringValue)
         guard !path.isEmpty else { return nil }
         switch FolderDestination.at(path) {
         case .missing, .emptyFolder: return nil
@@ -238,9 +239,9 @@ final class NewBranchViewController: NSViewController {
     @objc private func choosePath(_ sender: Any?) {
         guard let window = view.window else { return }
         let title = String(localized: "branch.new.folderPanelTitle", defaultValue: "Worktree Folder", bundle: .module)
-        let current = (pathInput.stringValue as NSString).expandingTildeInPath
-        let directory = URL(fileURLWithPath: (current as NSString).deletingLastPathComponent)
-        SheetSupport.chooseFolder(title: title, directory: directory, name: (current as NSString).lastPathComponent, on: window) { [weak self] url in
+        let current = FilePath(expandingTilde: pathInput.stringValue)
+        let directory = URL(fileURLWithPath: current.removingLastComponent().string)
+        SheetSupport.chooseFolder(title: title, directory: directory, name: current.name, on: window) { [weak self] url in
             guard let self else { return }
             pathInput.stringValue = url.path
             pathEdited = true
@@ -272,7 +273,7 @@ final class NewBranchViewController: NSViewController {
 
     func confirm() {
         guard createButton.isEnabled, let start = picker.selection?.revision else { return }
-        let path = (pathInput.stringValue as NSString).expandingTildeInPath
+        let path = FilePath(expandingTilde: pathInput.stringValue)
         let follow: NewBranchRequest.Follow = worktreeBox.isOn ? .worktree(path) : checkoutBox.isOn ? .checkout : .stay
         // An empty name takes the picked local branch as it is; `CreateBranchUseCase` checks it out instead of creating one.
         onFinish?(NewBranchRequest(name: reusedBranch == nil ? name : "", start: start, follow: follow))

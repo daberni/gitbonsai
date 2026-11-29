@@ -1,3 +1,4 @@
+import System
 import AppKit
 
 @MainActor
@@ -7,7 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private lazy var settingsWindow = SettingsWindowController(settings: context.settings)
     private var mainMenu: MainMenu?
     /// Folders from Finder or `open -a` that arrive before the window exists; launch opens them after the saved session.
-    private var pendingFolders: [String] = []
+    private var pendingFolders: [FilePath] = []
 
     init(context: AppContext) {
         self.context = context
@@ -36,18 +37,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         mainMenu = menu
         let controller = MainWindowController(context: context, openSettings: { [unowned self] section in settingsWindow.show(section) })
         windowController = controller
-        controller.openInitialTabs(arguments: Self.folderArguments(CommandLine.arguments), folders: pendingFolders)
+        controller.openInitialTabs(arguments: Self.folderArguments(CommandLine.arguments).map { FilePath($0) }, folders: pendingFolders)
         pendingFolders = []
     }
 
     /// Folders dropped on the Dock icon, opened from Finder or with `open -a GitBonsai <folder>`; a folder outside any repository gets the same alert as the Open panel.
     func application(_ application: NSApplication, open urls: [URL]) {
-        let paths = urls.filter(\.isFileURL).map(\.path)
+        let paths = urls.filter(\.isFileURL).map { FilePath($0.path) }
         guard !paths.isEmpty else { return }
         guard let windowController else {
             // AppKit also hands over the launch arguments as files to open; those already open as arguments.
             let arguments = Set(Self.folderArguments(CommandLine.arguments).map { URL(fileURLWithPath: $0).standardizedFileURL.path })
-            return pendingFolders.append(contentsOf: paths.filter { !arguments.contains(URL(fileURLWithPath: $0).standardizedFileURL.path) })
+            return pendingFolders.append(contentsOf: paths.filter { !arguments.contains(URL(fileURLWithPath: $0.string).standardizedFileURL.path) })
         }
         windowController.open(paths: paths, activate: paths.count - 1)
         windowController.showWindow(nil)
@@ -83,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func openRecent(_ sender: NSMenuItem) {
         guard let path = sender.representedObject as? String, let windowController else { return }
         windowController.showWindow(nil)
-        windowController.open(paths: [path], activate: 0)
+        windowController.open(paths: [FilePath(path)], activate: 0)
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {

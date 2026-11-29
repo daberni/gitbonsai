@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -7,14 +8,14 @@ final class BranchActions {
     private let runner: ActionRunner
     private let prompter: any Prompting
     private let pasteboard: Pasteboard
-    private let checkout: (CheckoutTarget, _ worktreePath: String?) -> Void
+    private let checkout: (CheckoutTarget, _ worktreePath: FilePath?) -> Void
     private let pullUseCase: PullUseCase
     private let pushUseCase: PushUseCase
     private let fastForward: FastForwardUseCase
     private let rebaseOnto: RebaseOntoUseCase
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
 
-    init(context: RepositoryContext, pull: PullUseCase, push: PushUseCase, fastForward: FastForwardUseCase, rebaseOnto: RebaseOntoUseCase, checkout: @escaping (CheckoutTarget, _ worktreePath: String?) -> Void) {
+    init(context: RepositoryContext, pull: PullUseCase, push: PushUseCase, fastForward: FastForwardUseCase, rebaseOnto: RebaseOntoUseCase, checkout: @escaping (CheckoutTarget, _ worktreePath: FilePath?) -> Void) {
         viewModel = context.model
         runner = context.runner
         prompter = context.prompter
@@ -42,7 +43,8 @@ final class BranchActions {
     /// Entries that would act on the branch itself through HEAD, or move the current branch onto itself, are left out for the checked-out branch.
     private func localSections(_ ref: Ref, inHistory: Bool) -> MenuSections {
         let name = ref
-        let worktree = viewModel.branchesInOtherWorktrees[ref]
+        let checkedOutIn = viewModel.worktree(checkingOut: ref)
+        let worktree = checkedOutIn != viewModel.worktree ? checkedOutIn : nil
         var sections = MenuSections()
         sections.integrate = [viewModel.commit(of: ref).flatMap { fastForward.entry(to: .ref(ref, at: $0)) }?.movingHead, fastForward.toHeadEntry(for: ref)].compactMap { $0 }
         if !viewModel.isCheckedOut(ref) {
@@ -91,7 +93,7 @@ final class BranchActions {
         var sections = MenuSections()
         // Beside its local branch on the same commit, the local branch's own Checkout covers it.
         if local.map({ !viewModel.isCheckedOut($0) }) ?? true, !counterpart {
-            let worktree = local.flatMap { viewModel.branchesInOtherWorktrees[$0] }
+            let worktree = local.flatMap { viewModel.worktree(checkingOut: $0) }
             let target: CheckoutTarget = local == nil ? .remoteBranch(remote: remote, branch: branch) : .localBranch(branch)
             sections.goThere = [MenuEntry(LocalizedStringResource("checkout.action.branch", defaultValue: "Checkout \(branch.pill)", bundle: .module)) { [weak self] in self?.checkout(target, worktree?.path) }.movingHead]
         }
@@ -106,7 +108,7 @@ final class BranchActions {
 
     /// A local branch checked out nowhere can get a worktree of its own.
     func canCreateWorktree(for ref: Ref) -> Bool {
-        ref.kind == .branch && !viewModel.isCheckedOut(ref) && viewModel.branchesInOtherWorktrees[ref] == nil
+        ref.kind == .branch && !viewModel.isCheckedOut(ref) && viewModel.worktree(checkingOut: ref) == nil
     }
 
     /// A remote-tracking branch exists for the branch's upstream or under its name on any remote, as `branchDeletion(of:)` collects them; an upstream that is gone does not count.
@@ -164,10 +166,10 @@ final class BranchActions {
 
     func createWorktree(for name: Ref) {
         let form = ActionForm(title: LocalizedStringResource("branch.createWorktree.title", defaultValue: "Create Worktree for \(name.pill)", bundle: .module), confirm: LocalizedStringResource("common.create", defaultValue: "Create", bundle: .module))
-        form.addFolderField(key: "path", label: LocalizedStringResource("common.folder", defaultValue: "Folder", bundle: .module), value: viewModel.defaultWorktreePath(suffix: name.shortName))
+        form.addFolderField(key: "path", label: LocalizedStringResource("common.folder", defaultValue: "Folder", bundle: .module), value: viewModel.repository.mainWorktreePath.suffixed(name.shortName).string)
         Task {
             guard let values = await prompter.ask(form), let folder = values.value("path") else { return }
-            let path = (folder as NSString).expandingTildeInPath
+            let path = FilePath(expandingTilde: folder)
             await runner.perform(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.repository.addWorktree(at: path, branch: name) }
         }
     }

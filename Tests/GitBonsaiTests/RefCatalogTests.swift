@@ -1,3 +1,4 @@
+import System
 import Foundation
 import GitEngine
 import XCTest
@@ -8,7 +9,7 @@ final class RefCatalogTests: XCTestCase {
         CommitSummary(id: sha, date: Date(timeIntervalSince1970: 1_700_000_000 - daysAgo * 86_400), subject: subject)
     }
 
-    private let loginWorktree = Worktree(path: "/wt/login", head: .branch("refs/heads/feature/login", at: "bbbb2222"), isMain: false, repository: Repository(commonDirectory: "/nonexistent"))
+    private let loginWorktree = Worktree(path: "/wt/login", head: .branch("refs/heads/feature/login", at: "bbbb2222"), isMain: false, repository: Repository(commonDirectory: FilePath("/nonexistent")))
 
     private func catalog() -> RefCatalog {
         let summaries: [Ref: CommitSummary] = [
@@ -25,7 +26,7 @@ final class RefCatalogTests: XCTestCase {
             tags: [Tag(ref: "refs/tags/v1", object: "dddd4444", commit: "dddd4444", isAnnotated: false, date: Date(), subject: ""), Tag(ref: "refs/tags/v2", object: "eeee5555", commit: "eeee5555", isAnnotated: false, date: Date(), subject: "")],
             commitSummaries: summaries
         )
-        return RefCatalog(refs: refs, current: [.head(branch: .localBranch("main"), commit: summary("aaaa1111")), .commit(summary("ffff6666", "Fix login"))], elsewhere: ["refs/heads/feature/login": loginWorktree])
+        return RefCatalog(refs: refs, current: [.head(branch: .localBranch("main"), commit: summary("aaaa1111")), .commit(summary("ffff6666", "Fix login"))], worktreesByBranch: ["refs/heads/feature/login": loginWorktree])
     }
 
     func testCatalogOrdersSectionsAndMarksTheCheckedOutBranch() {

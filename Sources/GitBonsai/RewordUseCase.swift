@@ -14,7 +14,7 @@ protocol MessageEditingHost: AnyObject {
 /// Saving rewords through `Repository.reword`: HEAD alone by `git commit --amend --only`, anything else by the one-step interactive rebase. Undo stays in the status line.
 @MainActor
 final class RewordUseCase {
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private let prompter: any Prompting
     private let access: (Commit) -> InteractiveRebaseUseCase.RewordAccess?
     private weak var host: MessageEditingHost?

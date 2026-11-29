@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 import XCTest
@@ -11,7 +12,7 @@ final class TabLifecycleTests: XCTestCase {
         let settings = AppSettings(persistence: Persistence(defaults: UserDefaults(suiteName: suite)!))
         UserDefaults().removePersistentDomain(forName: suite)
         let path = FileManager.default.temporaryDirectory.path
-        return TabLifecycle(viewModel: GraphViewModel(worktree: Worktree(path: path, head: nil, isMain: true, repository: Repository(commonDirectory: path + "/.git")), settings: settings))
+        return TabLifecycle(viewModel: RepositoryViewModel(worktree: Worktree(path: FilePath(path), head: nil, isMain: true, repository: Repository(commonDirectory: FilePath(path + "/.git"))), settings: settings))
     }
 
     func testClosingAnswersAWaitingQuestionWithoutWindow() async {

@@ -34,7 +34,7 @@ extension Worktree {
 
     /// The lines of an untracked text file, all added; nil for binary content, as `--numstat` reports it, and for files too large to read just for a count.
     private func addedLineCount(of relativePath: String) -> DiffStat? {
-        let url = URL(fileURLWithPath: path).appendingPathComponent(relativePath)
+        let url = URL(fileURLWithPath: path.string).appendingPathComponent(relativePath)
         guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber, size.intValue <= Self.untrackedCountLimit else { return nil }
         guard let data = try? Data(contentsOf: url), !data.contains(0) else { return nil }
         let newlines = data.reduce(0) { $1 == UInt8(ascii: "\n") ? $0 + 1 : $0 }

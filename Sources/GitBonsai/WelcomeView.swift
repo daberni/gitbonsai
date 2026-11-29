@@ -1,11 +1,12 @@
+import System
 import AppKit
 
 /// What a tab shows before it has a repository: a search over the recently used repositories and those found in the repository folders, and the way to open another folder.
 final class WelcomeView: NSView, NSSearchFieldDelegate {
-    var recents: [String] = [] { didSet { if recents != oldValue { rebuild() } } }
+    var recents: [FilePath] = [] { didSet { if recents != oldValue { rebuild() } } }
     /// Repositories already open in a tab; their rows are marked.
-    var openPaths: Set<String> = [] { didSet { if openPaths != oldValue { rebuild() } } }
-    var onOpenPath: ((_ path: String, _ background: Bool) -> Void)?
+    var openPaths: Set<FilePath> = [] { didSet { if openPaths != oldValue { rebuild() } } }
+    var onOpenPath: ((_ path: FilePath, _ background: Bool) -> Void)?
     var onChooseFolder: (() -> Void)?
     var onClone: (() -> Void)?
     var onOpenSettings: (() -> Void)?
@@ -139,7 +140,7 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
 
 /// Hosts the active tab's content and accepts a folder dropped anywhere on it.
 final class TabContentView: ContainerView {
-    var onDropFolders: (([String]) -> Void)?
+    var onDropFolders: (([FilePath]) -> Void)?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -160,7 +161,7 @@ final class TabContentView: ContainerView {
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let paths = folders(in: sender)
         guard !paths.isEmpty else { return false }
-        onDropFolders?(paths)
+        onDropFolders?(paths.map { FilePath($0) })
         return true
     }
 }

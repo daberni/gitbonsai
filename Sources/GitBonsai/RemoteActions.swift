@@ -6,7 +6,7 @@ import GitEngine
 final class RemoteActions {
     private let runner: ActionRunner
     private let prompter: any Prompting
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private var repository: Repository { viewModel.repository }
     /// The sheet while it is open.
     private(set) var sheet: RemoteSheet?

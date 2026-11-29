@@ -3,7 +3,7 @@ import GitEngine
 /// The checked-out branch's upstream, the configured pull default and the remotes, read again on every change of the tab, so pull and push menus are built without waiting for git.
 @MainActor
 final class UpstreamStatus {
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private(set) var branch: Ref?
     /// The checked-out branch as last read, with its upstream and the counts against it.
     private(set) var branchState: Branch?
@@ -15,7 +15,7 @@ final class UpstreamStatus {
     /// Each refresh starts a new read; only the latest one may change the state.
     private var generation = 0
 
-    init(model: GraphViewModel) {
+    init(model: RepositoryViewModel) {
         viewModel = model
     }
 

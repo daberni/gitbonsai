@@ -1,3 +1,4 @@
+import System
 import GitEngine
 import SwiftUI
 
@@ -5,7 +6,7 @@ import SwiftUI
 struct GitSettingsPane: View {
     private enum Status {
         case checking
-        case found(GitVersion, path: String)
+        case found(GitVersion, path: FilePath)
         case tooOld(GitVersion)
         case notGit
         case notExecutable(String)
@@ -56,7 +57,7 @@ struct GitSettingsPane: View {
             text = url.path
             commit()
         }
-        .fileDialogDefaultDirectory(URL(fileURLWithPath: (model.gitExecutable as NSString).deletingLastPathComponent))
+        .fileDialogDefaultDirectory(URL(fileURLWithPath: model.gitExecutable.removingLastComponent().string))
         .fileDialogConfirmationLabel(Text(LocalizedStringResource("settings.git.panelPrompt", defaultValue: "Select", bundle: .module, comment: "The open panel's confirm button for the git program.")))
     }
 
@@ -68,7 +69,7 @@ struct GitSettingsPane: View {
             Text(LocalizedStringResource("settings.git.checking", defaultValue: "Checking git…", bundle: .module)).font(.themeCaption).foregroundStyle(.inkMuted)
         case .found(let version, let path):
             let found = version.description
-            Text(LocalizedStringResource("settings.git.found", defaultValue: "git \(found) at \(path)", bundle: .module, comment: "The git version and the path of the git program.")).font(.themeCaption).foregroundStyle(.inkMuted)
+            Text(LocalizedStringResource("settings.git.found", defaultValue: "git \(found) at \(path.string)", bundle: .module, comment: "The git version and the path of the git program.")).font(.themeCaption).foregroundStyle(.inkMuted)
         case .tooOld(let version):
             let found = version.description
             let minimum = "\(GitVersion.minimumSupported.major).\(GitVersion.minimumSupported.minor)"

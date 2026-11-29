@@ -3,13 +3,14 @@ import GitEngine
 import GraphLayout
 
 /// Reading the history, refs, stashes, worktrees and status, in full and as refreshes in place.
-extension GraphViewModel {
+extension RepositoryViewModel {
     // MARK: Loading
 
-    /// Drops everything that was loaded and reads the repository again.
+    /// Drops everything that was loaded and reads the repository again. Cancelling the running load stops its log, whose batches would otherwise append to the emptied history.
     func reload(focus: Focus = .keepSelection) {
         loadTask?.cancel()
-        loadGeneration += 1
+        runningRefresh?.task.cancel()
+        runningRefresh = nil
         history = HistoryRows()
         checkedTips = nil
         reachableFromHead = []
@@ -24,79 +25,77 @@ extension GraphViewModel {
         loadTask?.cancel()
         isLoading = true
         let path = worktree.path
-        let load = Signposts.begin("history.load", path)
-        let opening = Signposts.begin("repository.open", path)
+        let load = Signposts.begin("history.load", path.string)
+        let opening = Signposts.begin("repository.open", path.string)
         // The log waits for HEAD and the stashes. Reading them and starting the log off the main actor lets git and the layout run while the window is still being built.
         let read = worktree
         let order = historyOrder
-        let prelude = Task.detached { () -> Prelude in
-            async let status = try? read.status()
-            async let stashes = RefLoader.stashes(of: read.repository)
-            async let worktrees = try? read.repository.worktrees()
-            let (readStatus, readStashes, readWorktrees) = await (status, stashes, worktrees)
-            let worktreeHeads = LogOptions.detachedHeads(of: readWorktrees ?? [])
-            let log = LogLoader(worktree: read, stashesByCommit: readStashes?.byCommit ?? [:], head: readStatus?.head?.commit, worktreeHeads: worktreeHeads, order: order).start()
-            return Prelude(status: readStatus, stashes: readStashes, worktreeHeads: worktreeHeads, log: log)
+        let prelude = Task.detached { () -> (Prelude, LogLoader.Running) in
+            let prelude = await Prelude.read(read)
+            let log = LogLoader(worktree: read, stashesByCommit: RefLoader.byCommit(prelude.stashes ?? []), head: prelude.status?.head?.commit, worktreeHeads: prelude.worktreeHeads, order: order).start()
+            return (prelude, log)
         }
         loadTask = Task { [weak self] in
-            let started = await prelude.value
-            guard let self else { started.log.producer.cancel(); return }
+            let (readPrelude, readLog) = await prelude.value
+            guard let self else { readLog.producer.cancel(); return }
             defer { load.end(Task.isCancelled ? "cancelled" : "finished") }
             await replaceRemovedWorktree()
-            var log: LogLoader.Running?
             if Task.isCancelled {
-                started.log.producer.cancel()
+                readLog.producer.cancel()
                 return
-            } else if worktree.path == read.path {
-                status = started.status
-                if let readStashes = started.stashes { (stashes, stashesByCommit) = readStashes }
-                logWorktreeHeads = started.worktreeHeads
-                log = started.log
-            } else {
-                started.log.producer.cancel()
-                status = try? await worktree.status()
-                await loadStashes()
-                logWorktreeHeads = LogOptions.detachedHeads(of: (try? await repository.worktrees()) ?? [])
             }
-            layoutHead = headSHA
-            async let sidebarTask: Void = loadSidebarContent()
+            let isSameWorktree = worktree.path == read.path
+            if !isSameWorktree { readLog.producer.cancel() }
+            let started = isSameWorktree ? readPrelude : await Prelude.read(worktree)
+            let log = isSameWorktree ? readLog : nil
+            let head = started.status?.head?.commit
+            layoutHead = head
+            logWorktreeHeads = started.worktreeHeads
+            let running = log ?? LogLoader(worktree: worktree, stashesByCommit: RefLoader.byCommit(started.stashes ?? []), head: head, worktreeHeads: started.worktreeHeads, order: historyOrder).start()
+            async let snapshotTask: Void = completeSnapshot(started)
             async let fetchTask: Void = loadLastFetch()
-            await streamLog(log, opening: opening)
-            _ = await (sidebarTask, fetchTask)
+            let outcome = await streamLog(running, status: started.status, opening: opening)
+            _ = await (snapshotTask, fetchTask)
             // A reload that started meanwhile owns the state now.
             if Task.isCancelled { return }
             computeReachability()
             isLoading = false
-            readRevision += 1
             onChange?(.repositoryRead)
-            publishStatus()
+            // The summary counts the snapshot's stashes, which may arrive after the log ended.
+            if outcome.isFinished { setSummary(loadedSummary) } else { publishStatus() }
             // Once per tab and after the first load, so it never competes with it; the next load streams from the graph.
             if !hasCheckedCommitGraph {
                 hasCheckedCommitGraph = true
                 let repository = repository
-                Task.detached(priority: .background) { await Signposts.measure("commitGraph.write", repository.commonDirectory) { await repository.writeCommitGraphIfMissing() } }
+                Task.detached(priority: .background) { await Signposts.measure("commitGraph.write", repository.commonDirectory.string) { await repository.writeCommitGraphIfMissing() } }
             }
         }
+    }
+
+    /// Adds the refs to what the prelude read and swaps the result in as the first snapshot, without waiting for the log; the worktrees' counters follow into it.
+    private func completeSnapshot(_ prelude: Prelude) async {
+        let refs = await Result { try await repository.refListing() }
+        if Task.isCancelled { return }
+        let worktrees = prelude.worktrees.map { WorktreeInfo(worktree: $0, status: nil) }
+        apply(RepositorySnapshot(refs: (try? refs.get()) ?? RefListing(), stashes: prelude.stashes ?? [], worktrees: worktrees), status: prelude.status)
+        if case .failure(let error) = refs { showRefsFailure(String(describing: error)) }
+        worktreeStatusTask?.cancel()
+        await loadWorktreeStatuses()
     }
 
     enum Reconciliation {
         /// The first load or a reload is under way and reads everything anyway.
         case loading
-        /// Another in-place refresh is under way; it may have read the repository before the change that asked for this one.
-        case refreshing
         case done
     }
 
     /// `opening` ends once the first screenful of rows is laid out, or with the load when the history is shorter.
-    private func streamLog(_ started: LogLoader.Running?, opening: Signposts.Interval) async {
+    @discardableResult
+    private func streamLog(_ running: LogLoader.Running, status: RepositoryStatus?, opening: Signposts.Interval) async -> LogLoader.Outcome {
         let start = ContinuousClock.now
         var opened = false
         defer { if !opened { opening.end("whole history") } }
-        let running = started ?? LogLoader(worktree: worktree, stashesByCommit: stashesByCommit, head: layoutHead, worktreeHeads: logWorktreeHeads, order: historyOrder).start()
-        let generation = loadGeneration
         let outcome = await LogLoader.stream(running, onBatch: { batch in
-            // A reload started meanwhile owns the emptied history; batches of this log would append to it.
-            guard generation == loadGeneration else { return }
             let range = history.append(batch.commits, rows: batch.rows, kinds: batch.kinds)
             maxLaneCount = batch.maxLaneCount
             onChange?(.rowsAppended(range))
@@ -120,6 +119,7 @@ extension GraphViewModel {
         case .failed(let error):
             setSummary(String(localized: "history.status.logFailed", defaultValue: "git log failed: \(String(describing: error))", bundle: .module))
         }
+        return outcome
     }
 
     /// Uncommitted changes always show as the first row, also on a branch that has no commit yet.
@@ -154,5 +154,20 @@ extension GraphViewModel {
         let measurement = milliseconds < 1000 ? Measurement(value: milliseconds.rounded(), unit: UnitDuration.milliseconds) : Measurement(value: milliseconds / 1000, unit: UnitDuration.seconds)
         let digits = milliseconds < 1000 ? 0 : 2
         return measurement.formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(digits)).locale(AppLanguage.locale)).locale(AppLanguage.locale))
+    }
+
+    /// What `load` reads off the main actor before the history arrives: what the log starts from.
+    struct Prelude: Sendable {
+        let status: RepositoryStatus?
+        let stashes: [StashEntry]?
+        let worktrees: [Worktree]
+        var worktreeHeads: [ObjectName] { LogOptions.detachedHeads(of: worktrees) }
+
+        static func read(_ worktree: Worktree) async -> Prelude {
+            async let status = try? worktree.status()
+            async let stashes = RefLoader.stashes(of: worktree.repository)
+            async let worktrees = try? worktree.repository.worktrees()
+            return await Prelude(status: status, stashes: stashes, worktrees: worktrees ?? [])
+        }
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import System
 
 /// One working tree of a repository with its own HEAD and index, as `git worktree list` names it. Commands that read or change HEAD, the index or the files run on a worktree; everything all worktrees share runs on its `repository`.
 /// The listed state (`head`, the flags) is what the last listing read; operations always ask git afresh. A worktree opened by path before any listing has none of it.
@@ -29,8 +30,8 @@ public struct Worktree: Sendable, Identifiable {
         }
     }
 
-    public var id: String { path }
-    public let path: String
+    public var id: FilePath { path }
+    public let path: FilePath
     /// Nil for a bare repository's entry and for a worktree opened by path that was never listed.
     public let head: Head?
     public let isMain: Bool
@@ -43,7 +44,7 @@ public struct Worktree: Sendable, Identifiable {
     /// Runs git inside this working tree; shared with every other value of the same path.
     let runner: GitRunner
 
-    public init(path: String, head: Head?, isMain: Bool, isBare: Bool = false, isLocked: Bool = false, lockReason: String? = nil, isPrunable: Bool = false, repository: Repository) {
+    public init(path: FilePath, head: Head?, isMain: Bool, isBare: Bool = false, isLocked: Bool = false, lockReason: String? = nil, isPrunable: Bool = false, repository: Repository) {
         self.path = path
         self.head = head
         self.isMain = isMain
@@ -57,17 +58,17 @@ public struct Worktree: Sendable, Identifiable {
 
     /// The worktree that contains `path`, which may be any folder inside it, with the repository it belongs to: `git rev-parse --show-toplevel --git-common-dir`. Throws `GitError` when the folder is not inside a repository.
     /// It knows nothing of the worktree list yet: `head` is nil and `isMain` false until a listing reads them.
-    public static func open(containing path: String, gitPath: String = GitRunner.defaultGitPath()) async throws -> Worktree {
+    public static func open(containing path: FilePath, gitPath: FilePath = GitRunner.defaultGitPath()) async throws -> Worktree {
         let arguments = ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"]
         let result = try await GitRunner(repositoryPath: path, gitPath: gitPath).run(arguments)
         guard let (root, commonDirectory) = parseLocation(result.stdout) else { throw GitError(arguments: arguments, exitCode: 0, stderr: "unexpected output: \(result.stdoutString)") }
         return Worktree(path: root, head: nil, isMain: false, repository: Repository(commonDirectory: commonDirectory, gitPath: gitPath))
     }
 
-    static func parseLocation(_ data: Data) -> (root: String, commonDirectory: String)? {
+    static func parseLocation(_ data: Data) -> (root: FilePath, commonDirectory: FilePath)? {
         let lines = String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
         guard lines.count >= 2, !lines[0].isEmpty, !lines[1].isEmpty else { return nil }
-        return (String(lines[0]), String(lines[1]))
+        return (FilePath(String(lines[0])), FilePath(String(lines[1])))
     }
 
     public var headSHA: ObjectName? { head?.commit }
@@ -76,7 +77,7 @@ public struct Worktree: Sendable, Identifiable {
     public var branchName: String? { branch?.branchName }
 
     /// The git binary it runs.
-    public var gitPath: String { runner.gitPath }
+    public var gitPath: FilePath { runner.gitPath }
 
     /// The git calls run in this worktree, newest last.
     public var commandLog: [GitCommandLogEntry] {

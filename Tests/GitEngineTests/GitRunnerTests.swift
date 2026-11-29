@@ -1,3 +1,4 @@
+import System
 import Foundation
 import XCTest
 @testable import GitEngine
@@ -7,7 +8,7 @@ final class GitRunnerTests: XCTestCase {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
         try fixture.commit("one")
-        let runner = GitRunner(repositoryPath: fixture.path)
+        let runner = GitRunner(repositoryPath: FilePath(fixture.path))
 
         let result = try await runner.run(["rev-parse", "HEAD"])
         XCTAssertEqual(result.stdoutString.count, 41)
@@ -27,7 +28,7 @@ final class GitRunnerTests: XCTestCase {
     func testStreamFailureSurfacesGitError() async throws {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
-        let runner = GitRunner(repositoryPath: fixture.path)
+        let runner = GitRunner(repositoryPath: FilePath(fixture.path))
 
         do {
             for try await _ in runner.stream(["log", "nope"]) {}
@@ -41,7 +42,7 @@ final class GitRunnerTests: XCTestCase {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
         try fixture.commit("one")
-        let runner = GitRunner(repositoryPath: fixture.path)
+        let runner = GitRunner(repositoryPath: FilePath(fixture.path))
 
         // `cat-file --batch` blocks on stdin forever, so git only exits if cancellation terminates it.
         let consumer = Task {
@@ -57,7 +58,7 @@ final class GitRunnerTests: XCTestCase {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
         try fixture.commit("one")
-        let runner = GitRunner(repositoryPath: fixture.path)
+        let runner = GitRunner(repositoryPath: FilePath(fixture.path))
 
         let hashed = try await runner.runWrite(["hash-object", "-w", "--stdin"], stdin: Data("payload\n".utf8))
         let sha = hashed.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -115,7 +116,7 @@ final class GitEnvironmentTests: XCTestCase {
         defer { fixture.remove() }
         let large = String(repeating: "x", count: GitRunner.commandLogOutputLimit * 4) + "\n"
         try fixture.commit("large", file: "large.txt", contents: large)
-        let runner = GitRunner(repositoryPath: fixture.path)
+        let runner = GitRunner(repositoryPath: FilePath(fixture.path))
 
         let result = try await runner.run(["show", "HEAD:large.txt"])
         XCTAssertEqual(result.stdout.count, large.utf8.count)

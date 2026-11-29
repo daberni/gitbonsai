@@ -12,7 +12,7 @@ final class TagActions {
     private let prompter: any Prompting
     private let pasteboard: Pasteboard
     let popover: PanelPopover
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private let runner: ActionRunner
     private let remoteTags = RemoteTagCache()
     private(set) var tags: [Tag] = []

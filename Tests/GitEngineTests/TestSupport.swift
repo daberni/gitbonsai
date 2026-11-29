@@ -1,3 +1,4 @@
+import System
 import Foundation
 import XCTest
 @testable import GitEngine
@@ -14,7 +15,7 @@ extension Worktree {
     /// The worktree at `path` with its repository, found through `git rev-parse --git-common-dir`.
     init(opening path: String) {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: GitRunner.defaultGitPath())
+        process.executableURL = URL(fileURLWithPath: GitRunner.defaultGitPath().string)
         process.environment = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("GIT_") }
         process.arguments = ["-C", path, "rev-parse", "--path-format=absolute", "--git-common-dir"]
         let pipe = Pipe()
@@ -22,7 +23,7 @@ extension Worktree {
         try! process.run()
         process.waitUntilExit()
         let commonDirectory = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-        self = Worktree(path: path, head: nil, isMain: false, repository: Repository(commonDirectory: commonDirectory))
+        self = Worktree(path: FilePath(path), head: nil, isMain: false, repository: Repository(commonDirectory: FilePath(commonDirectory)))
     }
 }
 

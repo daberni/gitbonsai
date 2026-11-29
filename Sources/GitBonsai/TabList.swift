@@ -1,3 +1,4 @@
+import System
 import AppKit
 
 /// One tab of the window: a repository or, until one is chosen, the welcome view.
@@ -39,11 +40,11 @@ struct TabList {
         tabs.firstIndex { $0 === tab }
     }
 
-    func index(showing repositoryPath: String) -> Int? {
+    func index(showing repositoryPath: FilePath) -> Int? {
         tabs.firstIndex { $0.repository?.repositoryPath == repositoryPath }
     }
 
-    var repositoryPaths: Set<String> { Set(tabs.compactMap { $0.repository?.repositoryPath }) }
+    var repositoryPaths: Set<FilePath> { Set(tabs.compactMap { $0.repository?.repositoryPath }) }
 
     var welcomeIndex: Int? { tabs.firstIndex { $0.welcome != nil } }
 
@@ -94,12 +95,12 @@ struct TabList {
 
     var barItems: [TabBarView.Item] {
         tabs.map { tab in
-            TabBarView.Item(title: tab.title, toolTip: tab.repository.map { ($0.repositoryPath as NSString).abbreviatingWithTildeInPath })
+            TabBarView.Item(title: tab.title, toolTip: tab.repository.map { $0.repositoryPath.abbreviated })
         }
     }
 
     /// The repositories to restore next launch and the active one among them; welcome tabs are not saved.
-    var session: (paths: [String], active: Int) {
+    var session: (paths: [FilePath], active: Int) {
         let repositoryIndices = tabs.indices.filter { tabs[$0].repository != nil }
         let paths = repositoryIndices.compactMap { tabs[$0].repository?.repositoryPath }
         return (paths, repositoryIndices.firstIndex(of: activeIndex) ?? 0)

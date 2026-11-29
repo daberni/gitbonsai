@@ -1,3 +1,4 @@
+import System
 import XCTest
 @testable import GitEngine
 
@@ -25,7 +26,7 @@ final class WatchScopeTests: XCTestCase {
 
     func testRefsStashAndOwnStateCount() {
         for path in ["/r/.git/HEAD", "/r/.git/index", "/r/.git/refs/heads/main", "/r/.git/packed-refs", "/r/.git/FETCH_HEAD", "/r/.git/logs/refs/stash", "/r/.git/rebase-merge/msgnum", "/r/.git/MERGE_HEAD", "/r/.git/config"] {
-            XCTAssertTrue(main.isRelevant(path), path)
+            XCTAssertTrue(main.isRelevant(FilePath(path)), path)
         }
     }
 
@@ -115,7 +116,7 @@ final class RepositoryWatcherTests: XCTestCase {
 
     private func scope(of fixture: FixtureRepo) async throws -> WatchScope {
         let common = try fixture.git("rev-parse", "--path-format=absolute", "--git-common-dir")
-        return try await WatchScope.of(root: fixture.path, commonDirectory: common)
+        return try await WatchScope.of(root: FilePath(fixture.path), commonDirectory: FilePath(common))
     }
 
     /// Starts a watcher and returns once it reported a probe file, so the setup's own writes are behind it.
@@ -138,7 +139,7 @@ final class RepositoryWatcherTests: XCTestCase {
             try Data("\(attempt)\n".utf8).write(to: fixture.url.appendingPathComponent(name))
             while let burst = await counter.wait(for: next, timeout: 1) {
                 next += 1
-                if burst.firstPath.hasSuffix(name) { return burst }
+                if burst.firstPath.string.hasSuffix(name) { return burst }
             }
         }
         throw XCTSkip("the watcher never reported a probe file")
@@ -166,7 +167,7 @@ final class RepositoryWatcherTests: XCTestCase {
         try fixture.write("tracked.txt", "edited\n")
         let burst = await counter.wait(for: 0)
         // The atomic write reports its temporary file next to it first.
-        XCTAssertTrue(burst?.firstPath.contains("/tracked.txt") == true, burst?.firstPath ?? "no burst")
+        XCTAssertTrue(burst?.firstPath.string.contains("/tracked.txt") == true, burst?.firstPath.string ?? "no burst")
         try await assertNothingElse(counter)
     }
 
@@ -221,7 +222,7 @@ final class RepositoryWatcherTests: XCTestCase {
         defer { watcher.stop() }
         try fixture.git("remote", "add", "upstream", "https://example.com/repo.git")
         let burst = await counter.wait(for: 0)
-        XCTAssertTrue(burst?.firstPath.contains("config") == true, burst?.firstPath ?? "no burst")
+        XCTAssertTrue(burst?.firstPath.string.contains("config") == true, burst?.firstPath.string ?? "no burst")
     }
 
     func testACommitInALinkedWorktreeReachesTheMainWorktreesWatcher() async throws {

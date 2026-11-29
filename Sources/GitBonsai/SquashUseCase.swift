@@ -4,7 +4,7 @@ import GitEngine
 /// Squashes the selected commits into one: the multi-selection's menu entry and command, the sheet with the combined message, and the run through the interactive rebase so commits above are replayed and Undo works.
 @MainActor
 final class SquashUseCase {
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private let prompter: any Prompting
     private let interactiveRebase: InteractiveRebaseUseCase
     /// The commits selected in the history, in any order.

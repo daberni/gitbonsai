@@ -1,3 +1,4 @@
+import System
 import AppKit
 
 struct PillModel: Hashable {
@@ -13,7 +14,7 @@ enum PillRef: Hashable {
     case tag(String)
     case detachedHead
     /// Another worktree's detached HEAD, by the worktree's path.
-    case worktree(String)
+    case worktree(FilePath)
     case other(String)
 }
 

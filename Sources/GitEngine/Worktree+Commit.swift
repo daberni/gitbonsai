@@ -1,4 +1,5 @@
 import Foundation
+import System
 
 extension Worktree {
     /// Commits the index with `message`, or rewrites the last commit with `amend`.
@@ -29,7 +30,7 @@ extension Worktree {
         guard let result = try? await runner.run(["config", "--path", "commit.template"]) else { return nil }
         let path = result.stdoutString.trimmingCharacters(in: .newlines)
         guard !path.isEmpty else { return nil }
-        let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path, relativeTo: URL(fileURLWithPath: self.path, isDirectory: true))
+        let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : URL(fileURLWithPath: path, relativeTo: URL(fileURLWithPath: self.path.string, isDirectory: true))
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         let lines = text.components(separatedBy: "\n").filter { !$0.hasPrefix("#") }
         let template = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)

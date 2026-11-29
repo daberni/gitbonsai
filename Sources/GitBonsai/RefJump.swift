@@ -1,3 +1,4 @@
+import System
 import Foundation
 import GitEngine
 import GraphLayout
@@ -8,7 +9,7 @@ enum RefJump {
         case localBranch(isHead: Bool)
         case remoteBranch(remote: Remote)
         case tag
-        case worktree(path: String, isCurrent: Bool)
+        case worktree(path: FilePath, isCurrent: Bool)
         case stash
 
         /// Order of the kinds in the empty list and among equally good matches: what one jumps to most often first.
@@ -58,7 +59,7 @@ enum RefJump {
             case .localBranch: "refs/heads/" + name
             case .remoteBranch: "refs/remotes/" + name
             case .tag: "refs/tags/" + name
-            case .worktree(let path, _): "worktree:" + path
+            case .worktree(let path, _): "worktree:" + path.string
             case .stash: "stash:" + name
             }
         }
@@ -85,7 +86,7 @@ enum RefJump {
         }
         result += refs.tags.map { Target(kind: .tag, name: $0.name, commit: $0.commit) }
         for (worktree, isCurrent) in worktrees where !worktree.isBare && !worktree.isPrunable {
-            result.append(Target(kind: .worktree(path: worktree.path, isCurrent: isCurrent), name: (worktree.path as NSString).lastPathComponent, commit: worktree.headSHA, detail: worktree.branch?.shortName))
+            result.append(Target(kind: .worktree(path: worktree.path, isCurrent: isCurrent), name: worktree.path.name, commit: worktree.headSHA, detail: worktree.branch?.shortName))
         }
         for stash in stashes {
             result.append(Target(kind: .stash, name: stash.selector, commit: stash.commitID, detail: stash.message))

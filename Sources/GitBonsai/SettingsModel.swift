@@ -1,3 +1,4 @@
+import System
 import AppKit
 import Avatars
 import GitEngine
@@ -23,13 +24,14 @@ final class SettingsModel {
         return value()
     }
 
+    /// The chosen git binary as the user typed it; empty finds one on its own.
     var gitPath: String {
-        get { read { settings.gitPath ?? "" } }
-        set { settings.gitPath = newValue }
+        get { read { settings.gitPath?.string ?? "" } }
+        set { settings.gitPath = newValue.isEmpty ? nil : FilePath(newValue) }
     }
 
     /// The binary the chosen path resolves to, which version checks and merge tool lookups run.
-    var gitExecutable: String {
+    var gitExecutable: FilePath {
         read { settings.gitExecutable }
     }
 
@@ -73,7 +75,7 @@ final class SettingsModel {
         set { settings.licensee = newValue }
     }
 
-    var repositoryFolders: [String] {
+    var repositoryFolders: [FilePath] {
         get { read { settings.repositoryFolders } }
         set { settings.repositoryFolders = newValue }
     }

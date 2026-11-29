@@ -19,7 +19,7 @@ final class WorktreeTests: XCTestCase {
         XCTAssertEqual(worktrees.count, 3)
         let main = worktrees[0]
         XCTAssertTrue(main.isMain)
-        XCTAssertEqual(URL(fileURLWithPath: main.path).standardizedFileURL.resolvingSymlinksInPath(), fixture.url.standardizedFileURL.resolvingSymlinksInPath())
+        XCTAssertEqual(URL(fileURLWithPath: main.path.string).standardizedFileURL.resolvingSymlinksInPath(), fixture.url.standardizedFileURL.resolvingSymlinksInPath())
         XCTAssertEqual(main.headSHA, second)
         XCTAssertEqual(main.branch, "refs/heads/main")
         XCTAssertEqual(main.branchName, "main")

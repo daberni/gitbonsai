@@ -1,3 +1,4 @@
+import System
 import Foundation
 import XCTest
 @testable import GitEngine
@@ -19,15 +20,15 @@ final class GitPathTests: XCTestCase {
         try "#!/bin/sh\necho \"$@\" >> '\(logFile)'\nexec '\(realGit)' \"$@\"\n".write(toFile: wrapper, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: wrapper)
 
-        let worktree = try await Worktree.open(containing: fixture.path, gitPath: GitRunner.defaultGitPath(preferring: wrapper))
+        let worktree = try await Worktree.open(containing: FilePath(fixture.path), gitPath: GitRunner.defaultGitPath(preferring: FilePath(wrapper)))
         let repository = worktree.repository
-        XCTAssertEqual(repository.runner.gitPath, wrapper)
+        XCTAssertEqual(repository.runner.gitPath, FilePath(wrapper))
         _ = try await repository.runner.run(["rev-parse", "HEAD"])
 
         let calls = try String(contentsOfFile: logFile, encoding: .utf8)
         XCTAssertTrue(calls.contains("rev-parse HEAD"), calls)
 
-        XCTAssertEqual(GitRunner.defaultGitPath(preferring: ""), GitRunner.automaticGitPath())
+        XCTAssertEqual(GitRunner.defaultGitPath(preferring: FilePath("")), FilePath(GitRunner.automaticGitPath()))
     }
 
     func testVersionOutputParsing() {

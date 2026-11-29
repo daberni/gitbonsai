@@ -12,7 +12,7 @@ extension FastForwardUseCase: CommandProvider {
         let descendants = descendants(of: head)
         return viewModel.refs.commits.compactMap { ref, target -> Command? in
             let glyph: Glyph
-            if ref.kind == .branch, ref != current { glyph = .localBranch(checkedOutIn: viewModel.branchesInOtherWorktrees[ref]) }
+            if ref.kind == .branch, ref != current { glyph = .localBranch(checkedOutIn: viewModel.worktree(checkingOut: ref)) }
             else if ref.kind == .remoteTrackingBranch, !ref.shortName.hasSuffix("/HEAD") { glyph = .cloud }
             else { return nil }
             // One walk for all targets: a target that descends from HEAD reaches it.

@@ -6,7 +6,7 @@ import GitEngine
 final class CreateBranchUseCase {
     private let runner: ActionRunner
     private let prompter: any Prompting
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     /// The sheet while it is open.
     private(set) var sheet: NewBranchSheet?
     /// From the click until the sheet closes, including the reads before it appears, so a second click does not open a second sheet.
@@ -41,7 +41,7 @@ final class CreateBranchUseCase {
                 picked = .commit(CommitSummary(id: commit.id, date: commit.committerDate, subject: commit.subject))
                 current.append(picked!)
             }
-            let catalog = RefCatalog(refs: refs, current: current, elsewhere: viewModel.branchesInOtherWorktrees)
+            let catalog = RefCatalog(refs: refs, current: current, worktreesByBranch: viewModel.worktreesByBranch)
             if case .ref(let name) = start { picked = catalog.item(titled: name) }
             let existing = Set(refs.branches.map(\.name))
             let checkedOut = Set(viewModel.worktrees.compactMap(\.worktree.branchName))
@@ -51,7 +51,7 @@ final class CreateBranchUseCase {
             let picker = RefPicker(worktree: viewModel.worktree)
             picker.setCatalog(catalog, selection: worktree ? firstFree ?? current.first : picked ?? current.first)
             let purpose: NewBranchViewController.Purpose = worktree ? .worktree(freeBranches: free) : .branch
-            let form = NewBranchViewController(repository: repository, purpose: purpose, existingBranches: existing, picker: picker) { [viewModel] name in viewModel.defaultWorktreePath(suffix: name) }
+            let form = NewBranchViewController(repository: repository, purpose: purpose, existingBranches: existing, picker: picker) { [repository] name in repository.mainWorktreePath.suffixed(name) }
             let sheet = NewBranchSheet(form: form)
             self.sheet = sheet
             let request = await sheet.run(on: parent)

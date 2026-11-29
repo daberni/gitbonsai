@@ -5,7 +5,7 @@ import GitEngine
 /// The sides are named by the branch or commit they come from, never "ours" and "theirs". Binary files are offered whole sides and deletion only.
 @MainActor
 final class ConflictActions {
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private let prompter: any Prompting
     /// The names of the two sides for the operation that stopped.
     var sides: () -> ConflictSides = { ConflictSides(ours: "HEAD", theirs: "MERGE_HEAD") }

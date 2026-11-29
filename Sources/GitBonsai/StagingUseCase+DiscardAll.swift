@@ -30,7 +30,7 @@ extension StagingUseCase {
         discard.keyEquivalent = ""
         let cancel = alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
         cancel.keyEquivalent = "\r"
-        let root = URL(fileURLWithPath: viewModel.worktree.path)
+        let root = URL(fileURLWithPath: viewModel.worktree.path.string)
         prompter.confirmDiscard(alert) { [weak self] in
             guard let self else { return }
             let trash = alert.suppressionButton?.state == .on ? untracked.map { root.appendingPathComponent($0) } : []

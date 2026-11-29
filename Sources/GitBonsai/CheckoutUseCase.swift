@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -8,7 +9,7 @@ final class CheckoutUseCase {
         let title: RefString
         let target: CheckoutTarget
         /// Set when the branch is checked out in another worktree; going there is the checkout.
-        let worktreePath: String?
+        let worktreePath: FilePath?
         /// Set for a local branch behind the remote branch it follows that cannot simply be fast-forwarded on the way: once checked out it is brought up to this remote branch the way Pull joins them.
         var update: Ref? = nil
         /// Set for a local branch checked out nowhere and only behind the remote branch it follows: the branch moves there as a ref first, so the working tree switches once and a refused fast-forward leaves everything as it was.
@@ -17,7 +18,7 @@ final class CheckoutUseCase {
 
     /// A worktree was chosen instead of a checkout; returns the checkout of the tab that shows it now, which runs what follows there.
     var onSwitchWorktree: ((Worktree) -> CheckoutUseCase?)?
-    let viewModel: GraphViewModel
+    let viewModel: RepositoryViewModel
     /// Gives the window that questions and errors are shown on.
     let prompter: any Prompting
     /// Brings a checked-out branch up to its remote branch.
@@ -40,7 +41,7 @@ final class CheckoutUseCase {
 
     private func choice(for checkout: BranchCheckout) -> Choice {
         // A branch checked out in another worktree can only be reached by going there; behind its remote branch, it is updated there.
-        if let worktree = viewModel.branchesInOtherWorktrees[checkout.branch] {
+        if let worktree = viewModel.worktree(checkingOut: checkout.branch), worktree != viewModel.worktree {
             guard let upstream = checkout.kind.upstream else {
                 return Choice(title: RefString(LocalizedStringResource("checkout.choice.switchWorktree", defaultValue: "Switch to Worktree \(worktree.pill) (\(checkout.branch.pill))", bundle: .module)), target: .localBranch(checkout.branch), worktreePath: worktree.path)
             }
@@ -76,7 +77,7 @@ final class CheckoutUseCase {
         switch pill {
         case nil, .branch?: break
         case .worktree(let path)?:
-            if let worktree = viewModel.listedWorktree(at: path) { _ = onSwitchWorktree?(worktree) }
+            if let worktree = viewModel.worktree(at: path)?.worktree { _ = onSwitchWorktree?(worktree) }
             return
         case .tag?, .detachedHead?, .other?: return
         }
@@ -94,14 +95,14 @@ final class CheckoutUseCase {
     }
 
     /// Branches from the sidebar come in here too. A remote branch is taken the way its history pill is: to its local branch, brought up to it.
-    func perform(_ target: CheckoutTarget, worktreePath: String?) {
+    func perform(_ target: CheckoutTarget, worktreePath: FilePath?) {
         if case .remoteBranch(let remote, let branch) = target, let choice = remoteChoice(remote: remote, branch: branch) { return perform(choice) }
         go(to: target, worktreePath: worktreePath)
     }
 
     /// A choice already resolved from a remote branch ends here; creating a tracking branch keeps `.remoteBranch` as its target and must not be resolved again.
-    private func go(to target: CheckoutTarget, worktreePath: String?) {
-        if let worktree = worktreePath.flatMap(viewModel.listedWorktree(at:)) { _ = onSwitchWorktree?(worktree) } else { checkout(target) }
+    private func go(to target: CheckoutTarget, worktreePath: FilePath?) {
+        if let worktree = worktreePath.flatMap({ viewModel.worktree(at: $0)?.worktree }) { _ = onSwitchWorktree?(worktree) } else { checkout(target) }
     }
 
     /// `branch` as the remote names it, which is the name of the local branch too.
@@ -118,9 +119,9 @@ final class CheckoutUseCase {
         if let upstream = choice.fastForwardTo, let branch = choice.target.branch { return fastForwardAndCheckout(branch, to: upstream) }
         guard let upstream = choice.update, let branch = choice.target.branch else { return go(to: choice.target, worktreePath: choice.worktreePath) }
         // The update runs in the tab that shows the worktree, so its Undo and its write gate are that tab's.
-        if let path = choice.worktreePath, let worktree = viewModel.listedWorktree(at: path) {
+        if let path = choice.worktreePath, let worktree = viewModel.worktree(at: path)?.worktree {
             guard let shown = onSwitchWorktree?(worktree) else { return }
-            Task { await shown.upstreamUpdate.update(branch, to: upstream, shownPath: path) }
+            Task { await shown.upstreamUpdate.update(branch, to: upstream, worktreePath: path) }
             return
         }
         Task { [weak self] in
@@ -128,7 +129,7 @@ final class CheckoutUseCase {
             if branch != viewModel.currentBranch {
                 guard await checkoutReportingFailure(choice.target) else { return }
             }
-            await upstreamUpdate.update(branch, to: upstream, shownPath: nil)
+            await upstreamUpdate.update(branch, to: upstream, worktreePath: nil)
         }
     }
 

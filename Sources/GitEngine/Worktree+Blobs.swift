@@ -1,4 +1,5 @@
 import Foundation
+import System
 
 /// Where one side of a file change is stored: a blob named by the revision `<rev>:<path>` (`:<path>` for the index), or the file in the working tree.
 public enum BlobLocation: Sendable, Hashable {
@@ -92,6 +93,6 @@ extension Worktree {
     }
 
     private func workingTreeURL(_ relativePath: String) -> URL {
-        URL(fileURLWithPath: path).appendingPathComponent(relativePath)
+        URL(fileURLWithPath: path.string).appendingPathComponent(relativePath)
     }
 }

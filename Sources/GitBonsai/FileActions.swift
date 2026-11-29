@@ -10,7 +10,7 @@ final class FileActions {
     private let pasteboard: Pasteboard
     /// The working tree changed outside of git's index operations; open diffs need to read it again.
     var onChange: (() -> Void)?
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private let staging: StagingUseCase
     private let conflicts: ConflictActions
 
@@ -193,7 +193,7 @@ final class FileActions {
     // MARK: Parts
 
     private func url(of selection: FileSelection) -> URL {
-        URL(fileURLWithPath: viewModel.worktree.path).appendingPathComponent(selection.path)
+        URL(fileURLWithPath: viewModel.worktree.path.string).appendingPathComponent(selection.path)
     }
 
     /// The destructive button is never the default, so Return cancels.

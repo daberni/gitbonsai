@@ -43,7 +43,7 @@ final class FixtureRepo {
     func git(_ arguments: [String], date: String? = nil) throws -> String {
         let process = Process()
         // The git the engine runs, with the environment it gives git, so fixtures and engine agree on formats and configuration.
-        process.executableURL = URL(fileURLWithPath: TestGitEnvironment.gitPath)
+        process.executableURL = URL(fileURLWithPath: TestGitEnvironment.gitPath.string)
         process.arguments = arguments
         process.currentDirectoryURL = url
         let fixedDate = date ?? "2024-01-01T12:00:00+0000"

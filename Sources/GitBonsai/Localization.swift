@@ -62,7 +62,7 @@ extension Remote: PillConvertible {
 }
 
 extension Worktree: PillConvertible {
-    var pill: Pill { .worktree((path as NSString).lastPathComponent, isMain: isMain) }
+    var pill: Pill { .worktree(path.name, isMain: isMain) }
 }
 
 extension StashEntry: PillConvertible {

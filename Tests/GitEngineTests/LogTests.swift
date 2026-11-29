@@ -161,7 +161,7 @@ final class LogTests: XCTestCase {
 
     private func runRaw(_ arguments: [String], in fixture: FixtureRepo) throws -> Data {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: GitRunner.defaultGitPath())
+        process.executableURL = URL(fileURLWithPath: GitRunner.defaultGitPath().string)
         process.arguments = arguments
         process.currentDirectoryURL = fixture.url
         let pipe = Pipe()

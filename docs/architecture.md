@@ -47,15 +47,15 @@ Dependencies are passed by initializer, never looked up: there is no shared inst
 |---|---|---|
 | `main.swift` (composition root) | `AppContext`: `Persistence` (the defaults domain), `AppSettings`, `Pasteboard`, `AvatarStore` (cache folder and network transport), `TraceSink` (`os.Logger`), `SessionStore`, `RepositoryDiscoveryStore` | `AppDelegate` |
 | `AppDelegate` | `SettingsWindowController` (on first use) | `MainWindowController` gets a closure that opens it |
-| `MainWindowController` | `CommandBarController`, `CloneController`, `WelcomeView`; per repository tab its `GraphViewModel` and one `RepositoryContext` around it | `RepositoryViewController(context:)` |
-| `RepositoryContext` | the tab's `GraphViewModel` (`model`), `TabLifecycle`, `Toast`, one `Prompting` implementation (`ActionPrompter`), one `ActionRunner`; the `Repository` and the `Worktree` the tab shows | every controller, use case and action group of the tab, by `init(context:)` |
+| `MainWindowController` | `CommandBarController`, `CloneController`, `WelcomeView`; per repository tab its `RepositoryViewModel` and one `RepositoryContext` around it | `RepositoryViewController(context:)` |
+| `RepositoryContext` | the tab's `RepositoryViewModel` (`model`), `TabLifecycle`, `Toast`, one `Prompting` implementation (`ActionPrompter`), one `ActionRunner`; the `Repository` and the `Worktree` the tab shows | every controller, use case and action group of the tab, by `init(context:)` |
 
 - `Prompting` is the tab's one way to ask and tell: forms, confirmations, save locations, failure reports, toasts and the way to the conflicts. A question of a tab in the background waits until the tab is shown again.
-- The context carries the tab's state, the view model, beside its services. `ActionRunner` still sees only `ActionContext`, what one action runs in: the repository, the tab's write gate (`write(undo:operation:_:)`) and the refresh. `GraphViewModel` provides it.
-- Every write of a tab runs through `GraphViewModel.write`, queued in the tab's `WriteQueue`: one at a time, so two writes never race for git's index lock or record each other's undo point; one started meanwhile waits its turn. The same operation already waiting is not queued twice, and a waiting write can be cancelled; both end with `CancellationError`, which `Prompting` does not report. With an undo scope `write` records the undo point the status line offers. A write in a worktree another tab shows runs in that tab, whose queue and Undo it then uses.
+- The context carries the tab's state, the view model, beside its services. `ActionRunner` still sees only `ActionContext`, what one action runs in: the repository, the tab's write gate (`write(undo:operation:_:)`) and the refresh. `RepositoryViewModel` provides it.
+- Every write of a tab runs through `RepositoryViewModel.write`, queued in the tab's `WriteQueue`: one at a time, so two writes never race for git's index lock or record each other's undo point; one started meanwhile waits its turn. The same operation already waiting is not queued twice, and a waiting write can be cancelled; both end with `CancellationError`, which `Prompting` does not report. With an undo scope `write` records the undo point the status line offers. A write in a worktree another tab shows runs in that tab, whose queue and Undo it then uses.
 - `ActionRunner` is the usual way an action writes: through the gate, then a refresh, and a failure reported with git's message; it offers to stash and retry when local changes block a command, and `performOrForce` asks before overriding a refusal git allows to override (an unmerged branch, a worktree with changes). A use case whose write returns more than success or failure (a pull, an update after a checkout, a commit, an interactive rebase) calls `write` itself and tells the user its own way.
 - `TabLifecycle` owns visibility and the end of a tab: it holds the file watcher's `TabReconciler` and the `AutoFetchScheduler`, and `close()` stops both, the view model's loading and observers, and answers every waiting question with no window.
-- Names say what a type owns. `…Controller` (and `…ViewController`, `…WindowController`) owns views or windows. `…UseCase` runs one git operation with the questions it asks (`FastForwardUseCase`, `PullUseCase`, `PushUseCase`, `CheckoutUseCase`). `…Actions` runs the actions of one menu subject (`BranchActions`, `CommitActions`, `FileActions`, `WorktreeActions`, `RemoteActions`, `TagActions`, `StashActions`). `…ViewModel` holds state that views show (`GraphViewModel`, `CommitSearchViewModel`); a plain noun holds shared state (`UpstreamStatus`, `UndoHistory`).
+- Names say what a type owns. `…Controller` (and `…ViewController`, `…WindowController`) owns views or windows. `…UseCase` runs one git operation with the questions it asks (`FastForwardUseCase`, `PullUseCase`, `PushUseCase`, `CheckoutUseCase`). `…Actions` runs the actions of one menu subject (`BranchActions`, `CommitActions`, `FileActions`, `WorktreeActions`, `RemoteActions`, `TagActions`, `StashActions`). `…ViewModel` holds state that views show (`RepositoryViewModel`, `CommitSearchViewModel`); a plain noun holds shared state (`UpstreamStatus`, `UndoHistory`).
 - Menus are data. Each subject's actions return their entries (`MenuEntry`: title, disabled reason, checkmark, ⌥ alternate, action or submenu) in the shared groups of `MenuSections`; `MenuBuilder` assembles every sidebar, list and history menu from them by `MenuSubject` (branch, tag, worktree, stash, remote, commit) and `MenuContext` (`.sidebar`, `.historyPill`, `.historyRow(refs:)`), as well as the toolbar's split-button menus (`ToolbarMenu`), the file lists' menu and the diff options, and `MenuAdapter` makes the `NSMenuItem`s. `MainMenu.groups(for:commands:order:)` gives the menu bar's sections as entries too, whose commands it routes to its target. Tests read the data without a window.
 
 ## 2. GitRunner
@@ -112,7 +112,7 @@ Hunk staging sends the file header and one hunk to `git apply --cached [--revers
 ## 5. History pipeline
 
 ```
-git log (stream) ─▶ LogParser.feed ─▶ GraphLayout ─▶ LogLoader batches ─▶ GraphViewModel (main actor)
+git log (stream) ─▶ LogParser.feed ─▶ GraphLayout ─▶ LogLoader batches ─▶ RepositoryViewModel (main actor)
                                                                                   │
                                                                NSTableView (virtualized, HistoryViewController)
                                                                                   │
@@ -137,7 +137,7 @@ There is no on-disk cache: every open streams the history from git.
 | `Repository` | `Sendable` facade | Runs what all worktrees share (refs, remotes, stashes, config, fetch, push) in the common directory, where `HEAD` names no worktree's checkout |
 | `Worktree` | `Sendable` value | Runs what needs a working tree (HEAD, index, files: status, log, commit, checkout, rebase, stage) on that worktree's runner; its `repository` is shared |
 | `RepositoryWatcher` | own dispatch queue | FSEvents and bursts |
-| `GraphViewModel` and controllers | `@MainActor` | Loaded history, status, refs and worktrees of a tab; the controllers own one interaction each |
+| `RepositoryViewModel` and controllers | `@MainActor` | Loaded history, status, refs and worktrees of a tab; the controllers own one interaction each |
 | Views | main actor | AppKit |
 
 Operations are `Task`s; streams are cancelled when a tab closes or switches worktree.

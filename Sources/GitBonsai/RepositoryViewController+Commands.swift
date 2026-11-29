@@ -60,13 +60,13 @@ extension RepositoryViewController: CommandProvider {
     // MARK: Worktrees and search
 
     func worktreeCommands(_ state: RepositoryCommandState) -> [Command] {
-        let others = viewModel.worktrees.map(\.worktree).filter { !viewModel.isCurrent($0) && !$0.isBare && !$0.isPrunable }
-        let current = (repositoryPath as NSString).lastPathComponent
+        let others = viewModel.worktrees.map(\.worktree).filter { $0 != viewModel.worktree && !$0.isBare && !$0.isPrunable }
+        let current = repositoryPath.name
         return [
             Command(.switchWorktree, context: current, disabledReason: others.isEmpty ? LocalizedStringResource("command.switchWorktree.noOther", defaultValue: "No other worktree", bundle: .module) : nil, action: .choose(placeholder: LocalizedStringResource("command.switchWorktree.searchPlaceholder", defaultValue: "Search worktrees", bundle: .module)) { [weak self] in
                 others.map { worktree in
-                    let folder = (worktree.path as NSString).lastPathComponent
-                    return Command(id: worktree.path, title: .verbatim(folder), glyph: .glyph(.worktree(worktree)), context: worktree.branch?.rawValue ?? String(localized: "common.detachedHead", defaultValue: "Detached HEAD", bundle: .module)) { _ = self?.onSwitchWorktree?(worktree) }
+                    let folder = worktree.path.name
+                    return Command(id: worktree.path.string, title: .verbatim(folder), glyph: .glyph(.worktree(worktree)), context: worktree.branch?.rawValue ?? String(localized: "common.detachedHead", defaultValue: "Detached HEAD", bundle: .module)) { _ = self?.onSwitchWorktree?(worktree) }
                 }
             }),
             Command(.search) { [weak self] in
@@ -79,8 +79,8 @@ extension RepositoryViewController: CommandProvider {
     // MARK: Elsewhere
 
     func openCommands() -> [Command] {
-        let folder = URL(fileURLWithPath: repositoryPath, isDirectory: true)
-        let name = (repositoryPath as NSString).lastPathComponent
+        let folder = URL(fileURLWithPath: repositoryPath.string, isDirectory: true)
+        let name = repositoryPath.name
         let settings = context.settings
         let terminal = ExternalApps.terminal(settings: settings)
         let editor = ExternalApps.editor(forRepository: repositoryPath, settings: settings)

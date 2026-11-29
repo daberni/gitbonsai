@@ -5,7 +5,7 @@ import GraphLayout
 /// Turns one row of the view model into what a history row draws.
 @MainActor
 enum HistoryRowModel {
-    static func make(row index: Int, in viewModel: GraphViewModel, avatars: AvatarStore, isSelected: Bool, columns: HistoryColumns, search: CommitSearchViewModel) -> GraphRowView.Model {
+    static func make(row index: Int, in viewModel: RepositoryViewModel, avatars: AvatarStore, isSelected: Bool, columns: HistoryColumns, search: CommitSearchViewModel) -> GraphRowView.Model {
         let commit = viewModel.commits[index]
         let kind = viewModel.kinds[index]
         let refs = viewModel.refsByCommit[commit.id] ?? []
@@ -29,7 +29,7 @@ enum HistoryRowModel {
             previousKind: index > 0 ? viewModel.kinds[index - 1] : nil,
             wipLaneAbove: viewModel.wipStrand.flatMap { index >= 1 && index <= $0.headRow ? $0.lane : nil },
             wipLaneBelow: viewModel.wipStrand.flatMap { index < $0.headRow ? $0.lane : nil },
-            pills: pills(for: refs, in: viewModel.refs, checkedOut: viewModel.currentBranch, in: viewModel.listedWorktree, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: isDetachedHead, detachedWorktrees: kind == .wip ? [] : viewModel.detachedWorktreesByCommit[commit.id] ?? []),
+            pills: pills(for: refs, in: viewModel.refs, checkedOut: viewModel.currentBranch, snapshot: viewModel.snapshot, current: viewModel.worktree, at: kind == .wip ? nil : commit.id, detachedHead: isDetachedHead),
             isHead: isDetachedHead || refs.contains { viewModel.isCheckedOut($0) },
             dimmed: kind != .stash && !viewModel.isReachableFromHead(commit.id),
             isSelected: isSelected,
@@ -52,7 +52,8 @@ enum HistoryRowModel {
 
     /// A local branch and its same-named remote branches share one label. The first glyph says where the branch stands: checked out in a worktree (its bonsai, after a check for this tab's own) or just local.
     /// A detached HEAD has no branch to carry that mark, so the commit gets a "HEAD" label of its own in front of its other labels; another worktree's detached HEAD gets a label with that worktree's folder name and bonsai.
-    static func pills(for refs: [Ref], in listing: RefListing, checkedOut: Ref?, in current: Worktree?, branchesElsewhere elsewhere: [Ref: Worktree], detachedHead: Bool, detachedWorktrees: [Worktree]) -> [PillModel] {
+    /// `commit` is nil for the working directory row, which carries no other worktree's HEAD.
+    static func pills(for refs: [Ref], in listing: RefListing, checkedOut: Ref?, snapshot: RepositorySnapshot?, current: Worktree?, at commit: ObjectName?, detachedHead: Bool) -> [PillModel] {
         var order: [String] = []
         var local: [String: Ref] = [:]
         var remoteCount: [String: Int] = [:]
@@ -74,14 +75,14 @@ enum HistoryRowModel {
             var glyphs: [Glyph] = []
             if let ref = local[name] {
                 if ref == checkedOut { glyphs += [.check, .localBranch(checkedOutIn: current)] }
-                else { glyphs.append(.localBranch(checkedOutIn: elsewhere[ref])) }
+                else { glyphs.append(.localBranch(checkedOutIn: snapshot?.worktreesByBranch[ref])) }
             }
             glyphs += Array(repeating: Glyph.cloud, count: remoteCount[name] ?? 0)
             return PillModel(name: name, glyphs: glyphs, isHead: local[name] != nil && local[name] == checkedOut, ref: .branch(name))
         }
         // The pill list is drawn right to left, so the most important label comes first.
         let head = detachedHead ? [PillModel(name: "HEAD", glyphs: [.check, current.map(Glyph.worktree) ?? .localBranch], isHead: true, ref: .detachedHead)] : []
-        let worktrees = detachedWorktrees.map { PillModel(name: ($0.path as NSString).lastPathComponent, glyphs: [Glyph.worktree($0)], isHead: false, ref: .worktree($0.path)) }
-        return head + branches.sorted { $0.isHead && !$1.isHead } + worktrees + others
+        let detachedWorktrees = (commit.flatMap { snapshot?.detachedWorktrees[$0] } ?? []).filter { $0.path != current?.path }.map { PillModel(name: $0.path.name, glyphs: [Glyph.worktree($0)], isHead: false, ref: .worktree($0.path)) }
+        return head + branches.sorted { $0.isHead && !$1.isHead } + detachedWorktrees + others
     }
 }

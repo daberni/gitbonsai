@@ -1,3 +1,4 @@
+import System
 import XCTest
 @testable import GitEngine
 
@@ -253,18 +254,18 @@ final class CommitActionsTests: XCTestCase {
             try? FileManager.default.removeItem(atPath: branched)
         }
 
-        try await repo.repository.addWorktree(at: detached, revision: first.revision, newBranch: nil)
+        try await repo.repository.addWorktree(at: FilePath(detached), revision: first.revision, newBranch: nil)
         let detachedRepo = Worktree(opening: detached)
         let detachedStatus = try await detachedRepo.status()
         XCTAssertNil(detachedStatus.head?.branch)
         XCTAssertEqual(detachedStatus.head?.commit, first)
 
-        try await repo.repository.addWorktree(at: branched, revision: first.revision, newBranch: .localBranch("spike"))
+        try await repo.repository.addWorktree(at: FilePath(branched), revision: first.revision, newBranch: .localBranch("spike"))
         let branchedStatus = try await Worktree(opening: branched).status()
         XCTAssertEqual(branchedStatus.head?.branch, .localBranch("spike"))
 
         do {
-            try await repo.repository.addWorktree(at: fixture.url.appendingPathExtension("again").path, revision: first.revision, newBranch: .localBranch("spike"))
+            try await repo.repository.addWorktree(at: FilePath(fixture.url.appendingPathExtension("again").path), revision: first.revision, newBranch: .localBranch("spike"))
             XCTFail("an existing branch name must be refused")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("already exists"), error.stderr)

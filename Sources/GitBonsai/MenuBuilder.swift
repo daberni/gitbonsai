@@ -25,7 +25,7 @@ enum ToolbarMenu {
 /// The commit section alone offers Copy SHA; ref sections add only Copy name.
 @MainActor
 final class MenuBuilder {
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private let pasteboard: Pasteboard
     private let checkout: CheckoutUseCase
     private let commitActions: CommitActions
@@ -77,7 +77,7 @@ final class MenuBuilder {
         switch subject {
         case .branch(let ref): branchMenu(ref, in: context)
         case .tag(let name): context == .sidebar ? tags.groups(for: name) : []
-        case .worktree(let info, let isCurrent): worktrees.groups(for: info, isCurrent: isCurrent)
+        case .worktree(let info, let isCurrent): worktrees.sections(for: info, isShown: isCurrent, in: .sidebar).groups
         case .remote(let name): remotes.groups(for: name)
         case .stash(let id): stashMenu(id, in: context)
         case .commit(let id): context == .sidebar ? [] : historyMenu(id)
@@ -188,10 +188,8 @@ final class MenuBuilder {
             // HEAD is the commit itself; the commit section has everything it offers.
             return MenuSections()
         case .worktree(let path):
-            guard let info = viewModel.worktrees.first(where: { $0.worktree.path == path }) else { return MenuSections() }
-            var sections = worktrees.sections(for: info, isCurrent: isShown(info), switching: false, naming: true)
-            if !info.worktree.isPrunable { sections.goThere.insert(worktrees.switchEntry(to: info.worktree).movingHead, at: 0) }
-            return sections
+            guard let info = viewModel.worktree(at: path) else { return MenuSections() }
+            return worktrees.sections(for: info, isShown: info.worktree == viewModel.worktree, in: .historyPill)
         case .other(let name):
             return MenuSections(copy: [MenuEntry(LocalizedStringResource("branch.menu.copyName", defaultValue: "Copy \(name)", bundle: .module)) { [pasteboard] in pasteboard.copy(name) }])
         }
@@ -199,13 +197,9 @@ final class MenuBuilder {
 
     /// A branch checked out in another worktree leads with that worktree's menu as a submenu titled with its pill; the branch's own section already switches there.
     private func worktreeSubmenu(of local: Ref?) -> [MenuEntry] {
-        guard let local, let worktree = viewModel.branchesInOtherWorktrees[local], let info = viewModel.worktrees.first(where: { $0.worktree.path == worktree.path }) else { return [] }
-        let sections = worktrees.sections(for: info, isCurrent: isShown(info), switching: false)
-        return [MenuEntry(RefString(marked: Pill.worktree((worktree.path as NSString).lastPathComponent).marked), submenu: [sections.goThere, sections.remove, sections.change])]
-    }
-
-    private func isShown(_ info: WorktreeInfo) -> Bool {
-        info.worktree.path == viewModel.listedWorktree?.path
+        guard let local, let worktree = viewModel.worktree(checkingOut: local), worktree != viewModel.worktree, let info = viewModel.worktree(at: worktree.path) else { return [] }
+        let sections = worktrees.sections(for: info, isShown: false, in: .branchSubmenu)
+        return [MenuEntry(RefString(marked: Pill.worktree(worktree.path.name).marked), submenu: sections.groups)]
     }
 
     /// The fast-forward to the commit itself only shows where no branch pill already offers it by name.
@@ -231,12 +225,12 @@ final class MenuBuilder {
         return viewModel.commits[row]
     }
 
-    private func kind(of id: ObjectName) -> GraphViewModel.RowKind? {
+    private func kind(of id: ObjectName) -> RepositoryViewModel.RowKind? {
         viewModel.rowIndex(of: id).map { viewModel.kinds[$0] }
     }
 
     private func pills(of commit: Commit) -> [PillModel] {
-        HistoryRowModel.pills(for: viewModel.refsByCommit[commit.id] ?? [], in: viewModel.refs, checkedOut: viewModel.currentBranch, in: viewModel.listedWorktree, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: viewModel.currentBranch == nil && viewModel.headSHA == commit.id, detachedWorktrees: viewModel.detachedWorktreesByCommit[commit.id] ?? [])
+        HistoryRowModel.pills(for: viewModel.refsByCommit[commit.id] ?? [], in: viewModel.refs, checkedOut: viewModel.currentBranch, snapshot: viewModel.snapshot, current: viewModel.worktree, at: commit.id, detachedHead: viewModel.currentBranch == nil && viewModel.headSHA == commit.id)
     }
 
     private static func title(of ref: PillRef) -> RefString {
@@ -244,7 +238,7 @@ final class MenuBuilder {
         case .branch(let name): RefString(marked: Ref.localBranch(name).pill.marked)
         case .tag(let name): RefString(marked: Ref.tag(name).pill.marked)
         case .detachedHead: RefString(verbatim: "HEAD")
-        case .worktree(let path): RefString(marked: Pill.worktree((path as NSString).lastPathComponent).marked)
+        case .worktree(let path): RefString(marked: Pill.worktree(path.name).marked)
         case .other(let name): RefString(verbatim: name)
         }
     }

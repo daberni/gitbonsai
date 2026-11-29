@@ -1,4 +1,5 @@
 import Foundation
+import System
 
 /// Parses `git worktree list --porcelain -z`.
 enum WorktreeParser {
@@ -20,7 +21,7 @@ enum WorktreeParser {
             // An unborn branch lists the null object as its HEAD.
             let commit = head.flatMap { $0.allSatisfy { $0 == "0" } ? nil : ObjectName($0) }
             let state: Worktree.Head? = if let branch { .branch(Ref(parsed: branch), at: commit) } else if detached, let commit { .detached(commit) } else { nil }
-            worktrees.append(Worktree(path: currentPath, head: state, isMain: worktrees.isEmpty, isBare: bare, isLocked: locked, lockReason: lockReason, isPrunable: prunable, repository: repository))
+            worktrees.append(Worktree(path: FilePath(currentPath), head: state, isMain: worktrees.isEmpty, isBare: bare, isLocked: locked, lockReason: lockReason, isPrunable: prunable, repository: repository))
             path = nil
             head = nil
             branch = nil

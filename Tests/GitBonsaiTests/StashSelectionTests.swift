@@ -26,8 +26,8 @@ final class StashSelectionTests: XCTestCase {
             controller.history.navigate(to: try repo.objectName("HEAD~3"))
             let stash = try XCTUnwrap(fixture.model.stashes.first)
             run(stash.commitID)
-            try await waitUntil { controller.history.selectedID == GraphViewModel.wipID }
-            XCTAssertEqual(controller.history.selectedID, GraphViewModel.wipID, name)
+            try await waitUntil { controller.history.selectedID == RepositoryViewModel.wipID }
+            XCTAssertEqual(controller.history.selectedID, RepositoryViewModel.wipID, name)
         }
         XCTAssertTrue(fixture.model.stashes.isEmpty, "the pop removed the stash")
     }

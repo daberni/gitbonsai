@@ -1,5 +1,6 @@
 import CoreServices
 import Foundation
+import System
 
 /// Watches one working tree and its git directories with FSEvents and reports changes the `WatchScope` counts, once per burst.
 ///
@@ -8,7 +9,7 @@ import Foundation
 public final class RepositoryWatcher: @unchecked Sendable {
     public struct Burst: Sendable {
         public let events: Int
-        public let firstPath: String
+        public let firstPath: FilePath
     }
 
     public let scope: WatchScope
@@ -23,7 +24,7 @@ public final class RepositoryWatcher: @unchecked Sendable {
     private var burstStart: Date?
     private var burstLast = Date.distantPast
     private var burstEvents = 0
-    private var burstFirstPath = ""
+    private var burstFirstPath = FilePath()
     /// Every event of the burst was the index, which the app's own reads may rewrite.
     private var burstOnlyIndex = true
     private var timer: DispatchSourceTimer?
@@ -50,7 +51,7 @@ public final class RepositoryWatcher: @unchecked Sendable {
             let box = Unmanaged.passRetained(WeakWatcher(self))
             var context = FSEventStreamContext(version: 0, info: box.toOpaque(), retain: nil, release: nil, copyDescription: nil)
             let flags = FSEventStreamCreateFlags(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot)
-            guard let created = FSEventStreamCreate(nil, Self.callback, &context, scope.watchedPaths as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.05, flags) else {
+            guard let created = FSEventStreamCreate(nil, Self.callback, &context, scope.watchedPaths.map(\.string) as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.05, flags) else {
                 box.release()
                 return
             }
@@ -78,9 +79,9 @@ public final class RepositoryWatcher: @unchecked Sendable {
 
     private static let callback: FSEventStreamCallback = { _, info, count, paths, flags, _ in
         guard let info, let watcher = Unmanaged<WeakWatcher>.fromOpaque(info).takeUnretainedValue().watcher else { return }
-        let list = Unmanaged<CFArray>.fromOpaque(paths).takeUnretainedValue() as? [String] ?? []
+        let list = (Unmanaged<CFArray>.fromOpaque(paths).takeUnretainedValue() as? [String] ?? []).map { FilePath($0) }
         let rescan = FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagRootChanged)
-        var relevant: [String] = []
+        var relevant: [FilePath] = []
         var onlyIndex = true
         for index in 0..<count where index < list.count {
             let mustScan = flags[index] & rescan != 0
@@ -92,7 +93,7 @@ public final class RepositoryWatcher: @unchecked Sendable {
     }
 
     /// Runs on `queue`.
-    private func received(_ paths: [String], onlyIndex: Bool) {
+    private func received(_ paths: [FilePath], onlyIndex: Bool) {
         guard stream != nil, let first = paths.first else { return }
         let now = Date()
         if burstStart == nil {

@@ -34,7 +34,7 @@ extension CheckoutTarget {
 @MainActor
 final class UndoHistory {
     let button = NSButton(title: String(localized: "history.undo.button", defaultValue: "Undo", bundle: .module, comment: "Status line button that undoes the last local operation."), target: nil, action: nil)
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private let runner: ActionRunner
     private var pending: UndoOffer?
     /// Each update starts a new check; only the latest one may change the button.

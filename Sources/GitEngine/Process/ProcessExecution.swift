@@ -1,4 +1,5 @@
 import Foundation
+import System
 
 struct ProcessOutcome: Sendable {
     let exitCode: Int32
@@ -29,11 +30,11 @@ final class ProcessExecution: @unchecked Sendable {
     /// How long a stopped git gets to clean up its lock files before the group is killed.
     static let killDelay: TimeInterval = 2
 
-    init(gitPath: String, arguments: [String], environment: [String: String], directory: String, stdin: Data?) {
-        self.executable = gitPath
+    init(gitPath: FilePath, arguments: [String], environment: [String: String], directory: FilePath, stdin: Data?) {
+        self.executable = gitPath.string
         self.arguments = arguments
         self.environment = Self.environment(inherited: ProcessInfo.processInfo.environment, overrides: environment)
-        self.directory = directory
+        self.directory = directory.string
         self.stdin = stdin
     }
 
@@ -92,7 +93,7 @@ final class ProcessExecution: @unchecked Sendable {
     func start(onStdout: @escaping @Sendable (Data) -> Void, onStderr: (@Sendable (Data) -> Void)? = nil) throws -> pid_t {
         // posix_spawn reports a missing working directory only as ENOENT, which reads like a missing git.
         var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: directory, isDirectory: &isDirectory), isDirectory.boolValue else { throw MissingWorkingDirectory(path: directory) }
+        guard FileManager.default.fileExists(atPath: directory, isDirectory: &isDirectory), isDirectory.boolValue else { throw MissingWorkingDirectory(path: FilePath(directory)) }
         if Task.isCancelled { throw CancellationError() }
         startedAt = Date()
         let stderrCollector = self.stderrCollector
@@ -272,7 +273,7 @@ final class DataCollector: @unchecked Sendable {
 
 /// git was asked to run in a folder that does not exist (anymore), such as a worktree removed in a terminal.
 public struct MissingWorkingDirectory: Error, Sendable, LocalizedError {
-    public let path: String
+    public let path: FilePath
 
     public var errorDescription: String? { "The folder \(path) no longer exists." }
 }

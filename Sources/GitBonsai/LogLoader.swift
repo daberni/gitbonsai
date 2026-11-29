@@ -17,7 +17,7 @@ struct LogLoader: Sendable {
     struct Batch: Sendable {
         let commits: [Commit]
         let rows: [GraphRow]
-        let kinds: [GraphViewModel.RowKind]
+        let kinds: [RepositoryViewModel.RowKind]
         let maxLaneCount: Int
     }
 
@@ -83,7 +83,7 @@ struct LogLoader: Sendable {
         var hiddenCommitIDs: Set<ObjectName> = []
         var pending: [Commit] = []
         var pendingRows: [GraphRow] = []
-        var pendingKinds: [GraphViewModel.RowKind] = []
+        var pendingKinds: [RepositoryViewModel.RowKind] = []
         var lastFlush = ContinuousClock.now
         var flushedFirst = false
         func flush(isProgress: Bool) {

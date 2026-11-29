@@ -1,3 +1,4 @@
+import System
 import GitEngine
 import SwiftUI
 
@@ -12,11 +13,11 @@ struct SettingsFolderList: View {
             ForEach(folders, id: \.self) { folder in
                 HStack(spacing: Theme.Space.s) {
                     Label {
-                        Text(verbatim: (folder as NSString).abbreviatingWithTildeInPath).lineLimit(1).truncationMode(.middle)
+                        Text(verbatim: folder.abbreviated).lineLimit(1).truncationMode(.middle)
                     } icon: {
                         Image(systemName: "folder")
                     }
-                    .help(folder)
+                    .help(folder.string)
                     Spacer(minLength: Theme.Space.s)
                     Button {
                         model.repositoryFolders = folders.filter { $0 != folder }
@@ -42,7 +43,7 @@ struct SettingsFolderList: View {
         }
         .fileImporter(isPresented: $adding, allowedContentTypes: [.folder], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
-            model.repositoryFolders = folders + urls.map(\.path).filter { !folders.contains($0) }
+            model.repositoryFolders = folders + urls.map { FilePath($0.path) }.filter { !folders.contains($0) }
         }
         .fileDialogMessage(Text(LocalizedStringResource("settings.folders.panelMessage", defaultValue: "Choose folders to search for repositories.", bundle: .module)))
         .fileDialogConfirmationLabel(Text(LocalizedStringResource("common.add", defaultValue: "Add", bundle: .module, comment: "The open panel's confirm button for adding an app or folder.")))

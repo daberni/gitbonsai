@@ -37,7 +37,7 @@ struct ConflictResolutionUseCase {
         }
     }
 
-    let viewModel: GraphViewModel
+    let viewModel: RepositoryViewModel
     let prompter: any Prompting
 
     /// True when git took the resolution; a failure has been reported.

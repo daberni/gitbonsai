@@ -1,4 +1,5 @@
 import Foundation
+import System
 
 /// What `git clone` is asked to do besides copying the default branch.
 public struct CloneOptions: Sendable, Equatable {
@@ -110,20 +111,20 @@ extension Repository {
     /// Cancelling the task stops git and removes what it had written, so no half-cloned folder stays behind.
     public static func clone(
         url: String,
-        to destination: String,
+        to destination: FilePath,
         options: CloneOptions = CloneOptions(),
-        gitPath: String = GitRunner.defaultGitPath(),
+        gitPath: FilePath = GitRunner.defaultGitPath(),
         progress: @escaping @Sendable (CloneProgress) -> Void = { _ in }
     ) async throws {
-        let target = URL(fileURLWithPath: destination).standardizedFileURL
-        let found = FolderDestination.at(target.path)
+        let target = URL(fileURLWithPath: destination.string).standardizedFileURL
+        let found = FolderDestination.at(FilePath(target.path))
         let existedBefore = found != .missing
         // git refuses a folder with content; that content is the user's and must survive the failure.
         let ownsContent = found.acceptsNewContent
         let arguments = ["clone", "--progress"] + options.arguments + ["--", url, target.path]
         let reader = ProgressReader(progress)
         do {
-            _ = try await GitRunner(repositoryPath: NSTemporaryDirectory(), gitPath: gitPath).runCreating(arguments) { reader.append($0) }
+            _ = try await GitRunner(repositoryPath: FilePath(NSTemporaryDirectory()), gitPath: gitPath).runCreating(arguments) { reader.append($0) }
             try Task.checkCancellation()
         } catch {
             if ownsContent { removeLeftovers(at: target, existedBefore: existedBefore) }

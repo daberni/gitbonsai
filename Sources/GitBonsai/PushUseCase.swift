@@ -5,7 +5,7 @@ import GitEngine
 @MainActor
 final class PushUseCase {
     let prompter: any Prompting
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     let status: UpstreamStatus
     private let pullUseCase: PullUseCase
 

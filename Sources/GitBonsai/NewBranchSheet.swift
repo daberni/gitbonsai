@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -9,7 +10,7 @@ struct NewBranchRequest: Equatable {
         /// Switches to it in the current folder.
         case checkout
         /// Checks it out in a new worktree at this path.
-        case worktree(String)
+        case worktree(FilePath)
     }
 
     let name: String

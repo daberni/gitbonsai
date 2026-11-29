@@ -174,7 +174,7 @@ final class SidebarCellView: NSView {
     }
 
     private static func name(of worktree: Worktree) -> String {
-        (worktree.path as NSString).lastPathComponent
+        worktree.path.name
     }
 
     /// The second line of a worktree: its branch or detached commit, and how it stands against its upstream.

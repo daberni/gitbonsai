@@ -1,3 +1,4 @@
+import System
 import XCTest
 import GitEngine
 @testable import GitBonsai
@@ -6,12 +7,14 @@ import GitEngine
 @MainActor
 final class HistoryPillTests: XCTestCase {
     private func worktree(_ path: String, branch: String, isMain: Bool) -> Worktree {
-        Worktree(path: path, head: .branch(.localBranch(branch), at: ObjectName("sha-" + branch)), isMain: isMain, repository: Repository(commonDirectory: "/nonexistent"))
+        Worktree(path: FilePath(path), head: .branch(.localBranch(branch), at: ObjectName("sha-" + branch)), isMain: isMain, repository: Repository(commonDirectory: FilePath("/nonexistent")))
     }
 
     private func glyphs(_ branch: String, checkedOut: String?, current: Worktree?, elsewhere: [Ref: Worktree] = [:], detached: Bool = false) -> [Glyph] {
         let listing = RefListing(branches: [Branch(ref: .localBranch(branch), commit: ObjectName("sha-" + branch))])
-        let pills = HistoryRowModel.pills(for: [.localBranch(branch)], in: listing, checkedOut: checkedOut.map { .localBranch($0) }, in: current, branchesElsewhere: elsewhere, detachedHead: detached, detachedWorktrees: [])
+        let listed = ([current].compactMap { $0 } + elsewhere.values).map { WorktreeInfo(worktree: $0, status: nil) }
+        let worktrees = RepositorySnapshot(refs: RefListing(), stashes: [], worktrees: listed)
+        let pills = HistoryRowModel.pills(for: [.localBranch(branch)], in: listing, checkedOut: checkedOut.map { .localBranch($0) }, snapshot: worktrees, current: current, at: ObjectName("sha-" + branch), detachedHead: detached)
         return pills.first?.glyphs ?? []
     }
 

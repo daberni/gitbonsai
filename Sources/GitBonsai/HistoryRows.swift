@@ -8,7 +8,7 @@ struct HistoryRows {
 
     private(set) var commits: [Commit] = []
     private(set) var rows: [GraphRow] = []
-    private(set) var kinds: [GraphViewModel.RowKind] = []
+    private(set) var kinds: [RepositoryViewModel.RowKind] = []
     /// Position among the real commits. The working directory row is not counted, so these stay valid when that row moves.
     private var commitIndexByID: [ObjectName: Int] = [:]
     private(set) var workingDirectory: WorkingDirectoryRow?
@@ -27,7 +27,7 @@ struct HistoryRows {
     }
 
     /// Appends a batch below the loaded rows and returns the row range it took.
-    mutating func append(_ newCommits: [Commit], rows newRows: [GraphRow], kinds newKinds: [GraphViewModel.RowKind]) -> Range<Int> {
+    mutating func append(_ newCommits: [Commit], rows newRows: [GraphRow], kinds newKinds: [RepositoryViewModel.RowKind]) -> Range<Int> {
         let range = commits.count..<(commits.count + newCommits.count)
         let firstCommitIndex = commits.count - (wipRow == nil ? 0 : 1)
         for (offset, commit) in newCommits.enumerated() { commitIndexByID[commit.id] = firstCommitIndex + offset }

@@ -52,7 +52,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     /// Items for the context menu of one ref pill of a row, in the row and in its expanded labels.
     var pillMenuItems: ((_ commitID: ObjectName, PillRef) -> [NSMenuItem])?
 
-    let viewModel: GraphViewModel
+    let viewModel: RepositoryViewModel
     private let header = HistoryHeaderView()
     private let guide = ColumnGuideView()
     /// Expands a row's ref pills that the label column cuts off.

@@ -1,3 +1,4 @@
+import System
 import AppKit
 import Avatars
 import GitEngine
@@ -71,7 +72,7 @@ final class TabFixture {
     let files: FileActions
     let conflicts: ConflictActions
 
-    var model: GraphViewModel { context.model }
+    var model: RepositoryViewModel { context.model }
 
     init(_ repo: FixtureRepo) {
         self.repo = repo
@@ -80,7 +81,7 @@ final class TabFixture {
         UserDefaults().removePersistentDomain(forName: suite)
         let settings = AppSettings(persistence: persistence)
         let app = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name(suite))), avatarCacheDirectory: repo.url.appendingPathComponent(".avatars"), avatarTransport: NoAvatars(), trace: TraceSink(subsystem: "app.gitbonsai.tests"))
-        let model = GraphViewModel(worktree: Worktree(path: repo.path, head: nil, isMain: true, repository: Repository(commonDirectory: repo.url.appendingPathComponent(".git").path)), settings: settings)
+        let model = RepositoryViewModel(worktree: Worktree(path: FilePath(repo.path), head: nil, isMain: true, repository: Repository(commonDirectory: FilePath(repo.url.appendingPathComponent(".git").path))), settings: settings)
         context = RepositoryContext(app: app, model: model, commandBar: CommandBarController(persistence: persistence), prompter: prompter)
         checkout = CheckoutUseCase(context: context)
         commitActions = CommitActions(context: context)

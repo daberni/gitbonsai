@@ -1,3 +1,4 @@
+import System
 import Foundation
 import XCTest
 import GitEngine
@@ -14,7 +15,7 @@ final class RefJumpTests: XCTestCase {
 
     private func worktree(_ path: String, branch: String?, prunable: Bool = false) -> Worktree {
         let head: Worktree.Head = if let branch { .branch(Ref(branch)!, at: "sha-wt") } else { .detached("sha-wt") }
-        return Worktree(path: path, head: head, isMain: false, isPrunable: prunable, repository: Repository(commonDirectory: "/nonexistent"))
+        return Worktree(path: FilePath(path), head: head, isMain: false, isPrunable: prunable, repository: Repository(commonDirectory: FilePath("/nonexistent")))
     }
 
     private func names(_ matches: [RefJump.Match]) -> [String] { matches.map(\.target.name) }

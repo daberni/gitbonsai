@@ -10,7 +10,7 @@ final class FastForwardUseCase {
         case commit(ObjectName)
     }
 
-    let viewModel: GraphViewModel
+    let viewModel: RepositoryViewModel
     private let prompter: any Prompting
 
     init(context: RepositoryContext) {
@@ -44,9 +44,9 @@ final class FastForwardUseCase {
         return CommandRules.fastForward(branchHead: head, target: sha, reachableFromTarget: reachable(from: sha)) == nil
     }
 
-    /// One menu asks for the same target several times; the walk is linear in the loaded history, so its result is kept until the history changes.
+    /// One menu asks for the same target several times; the walk is linear in the loaded history, so its result is kept while the history holds the same commits: the same starting points reach the same commits, and the count follows a load still streaming.
     private func reachable(from sha: ObjectName) -> Set<ObjectName> {
-        let key = ReachableKey(target: sha, commits: viewModel.history.commitCount, refresh: viewModel.appliedRefresh, generation: viewModel.loadGeneration)
+        let key = ReachableKey(target: sha, commits: viewModel.history.commitCount, tips: viewModel.checkedTips)
         if let cached = reachableCache, cached.key == key { return cached.set }
         let set = viewModel.history.reachable(from: sha)
         reachableCache = (key, set)
@@ -56,8 +56,7 @@ final class FastForwardUseCase {
     private struct ReachableKey: Equatable {
         let target: ObjectName
         let commits: Int
-        let refresh: Int
-        let generation: Int
+        let tips: Set<ObjectName>?
     }
 
     private var reachableCache: (key: ReachableKey, set: Set<ObjectName>)?
@@ -111,7 +110,7 @@ final class FastForwardUseCase {
     }
 
     /// Tells what the fast-forward did: a toast when it moved, the reason when it could not.
-    private func finish(_ result: BranchUpdate, branch: Ref, targetName: RefString, focus: GraphViewModel.Focus) async {
+    private func finish(_ result: BranchUpdate, branch: Ref, targetName: RefString, focus: RepositoryViewModel.Focus) async {
         let reason: LocalizedStringResource
         switch result.outcome {
         case .fastForwarded(let commits):

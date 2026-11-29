@@ -67,7 +67,7 @@ extension Worktree {
         let sides = blobSides(of: diff, in: source)
         switch sides.new ?? sides.old {
         case .workingTree(let relativePath):
-            let handle = FileHandle(forReadingAtPath: URL(fileURLWithPath: path).appendingPathComponent(relativePath).path)
+            let handle = FileHandle(forReadingAtPath: URL(fileURLWithPath: path.string).appendingPathComponent(relativePath).path)
             defer { try? handle?.close() }
             return (try? handle?.read(upToCount: Self.encodingSample)).flatMap { $0.flatMap(WideTextEncoding.detect) }
         case .object(let name):

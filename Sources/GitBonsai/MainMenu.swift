@@ -1,3 +1,4 @@
+import System
 import AppKit
 
 /// The menu bar, generated from the command registry: every git and window action is a `CommandSpec` and runs the same `Command` as the command bar, with the same shortcut and enabled state.
@@ -37,7 +38,7 @@ final class MainMenu: NSObject, NSMenuDelegate {
     })
 
     private let commands: () -> [Command]
-    private let recents: () -> [String]
+    private let recents: () -> [FilePath]
     private weak var target: AnyObject?
     private let runAction: Selector
     private let commandBarAction: Selector
@@ -46,7 +47,7 @@ final class MainMenu: NSObject, NSMenuDelegate {
     private let recentMenu = NSMenu(title: String(localized: "menu.file.openRecent", defaultValue: "Open Recent", bundle: .module))
 
     /// `target` receives `runAction` with the command id as the item's `representedObject`, `commandBarAction`, and `openRecentAction` with the path as `representedObject`.
-    init(target: AnyObject, runAction: Selector, commandBarAction: Selector, openRecentAction: Selector, commands: @escaping () -> [Command], recents: @escaping () -> [String]) {
+    init(target: AnyObject, runAction: Selector, commandBarAction: Selector, openRecentAction: Selector, commands: @escaping () -> [Command], recents: @escaping () -> [FilePath]) {
         self.target = target
         self.openRecentAction = openRecentAction
         self.runAction = runAction
@@ -207,9 +208,9 @@ final class MainMenu: NSObject, NSMenuDelegate {
         recentMenu.removeAllItems()
         let paths = recents()
         for path in paths {
-            let item = NSMenuItem(title: (path as NSString).abbreviatingWithTildeInPath, action: openRecentAction, keyEquivalent: "")
+            let item = NSMenuItem(title: path.abbreviated, action: openRecentAction, keyEquivalent: "")
             item.target = target
-            item.representedObject = path
+            item.representedObject = path.string
             recentMenu.addItem(item)
         }
         if paths.isEmpty {

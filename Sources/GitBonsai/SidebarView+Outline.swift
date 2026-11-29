@@ -78,7 +78,7 @@ extension SidebarView: NSOutlineViewDelegate {
         case .worktree(let info, _):
             if let head = info.worktree.headSHA { onSelectCommit?(head) }
         case .row(let row):
-            if let target = row.target.map({ ObjectName($0) }), row.ref != nil || target == GraphViewModel.wipID || target == model?.headSHA, !node.isExpandable { onSelectCommit?(target) }
+            if let target = row.target.map({ ObjectName($0) }), row.ref != nil || target == RepositoryViewModel.wipID || target == model?.headSHA, !node.isExpandable { onSelectCommit?(target) }
         case .header:
             break
         }
@@ -87,7 +87,7 @@ extension SidebarView: NSOutlineViewDelegate {
     func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? {
         switch (item as? SidebarNode)?.item {
         case .header(_, let title, _, _, _): title
-        case .worktree(let info, _): (info.worktree.path as NSString).lastPathComponent
+        case .worktree(let info, _): info.worktree.path.name
         case .row(let row): row.text
         case nil: nil
         }

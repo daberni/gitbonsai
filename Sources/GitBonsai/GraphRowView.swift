@@ -11,8 +11,8 @@ final class GraphRowView: NSView {
         var row: GraphRow
         var previous: GraphRow?
         var next: GraphRow?
-        var kind: GraphViewModel.RowKind
-        var previousKind: GraphViewModel.RowKind?
+        var kind: RepositoryViewModel.RowKind
+        var previousKind: RepositoryViewModel.RowKind?
         /// Lane of the strand between the working directory row and HEAD where it enters and where it leaves this row.
         var wipLaneAbove: Lane?
         var wipLaneBelow: Lane?
@@ -152,15 +152,15 @@ final class GraphRowView: NSView {
 
     // MARK: Strands
 
-    private static func isParked(_ kind: GraphViewModel.RowKind?) -> Bool {
+    private static func isParked(_ kind: RepositoryViewModel.RowKind?) -> Bool {
         kind == .stash || kind == .wip
     }
 
-    private static func color(of edge: GraphEdge, kind: GraphViewModel.RowKind?, row: GraphRow) -> NSColor {
+    private static func color(of edge: GraphEdge, kind: RepositoryViewModel.RowKind?, row: GraphRow) -> NSColor {
         kind == .wip && edge.fromLane == row.lane ? Theme.inkMuted : Theme.strand(edge.color)
     }
 
-    static func nodeExtent(_ kind: GraphViewModel.RowKind) -> CGFloat {
+    static func nodeExtent(_ kind: RepositoryViewModel.RowKind) -> CGFloat {
         switch kind {
         case .commit: G.nodeRadius
         case .merge: G.mergeRadius

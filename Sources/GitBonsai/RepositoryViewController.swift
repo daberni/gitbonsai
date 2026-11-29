@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -5,7 +6,7 @@ import GitEngine
 @MainActor
 final class RepositoryViewController: NSObject {
     /// The worktree this tab shows; changes when the tab moves to another worktree.
-    var repositoryPath: String { viewModel.worktree.path }
+    var repositoryPath: FilePath { viewModel.worktree.path }
     let view: NSView = FillView(color: Theme.surface1)
     /// Called once, when the first full load has finished and the initial selection is set.
     var onLoaded: (() -> Void)?
@@ -20,7 +21,7 @@ final class RepositoryViewController: NSObject {
 
     /// What the tab's controllers share; created by the window for this tab.
     let context: RepositoryContext
-    let viewModel: GraphViewModel
+    let viewModel: RepositoryViewModel
     let history: HistoryViewController
     let checkoutUseCase: CheckoutUseCase
     let commitActions: CommitActions
@@ -57,7 +58,8 @@ final class RepositoryViewController: NSObject {
         get { split.widths }
         set { split.widths = newValue }
     }
-    var shownStatus: RepositoryStatus?
+    /// The status as of the last read this tab handled; each read is compared against it. Reads, not every `snapshotChanged`, since the working directory row a status change redraws arrives with the read's rows.
+    private var status: RepositoryStatus?
     /// The commits the detail panel shows, in history order; a different set is a navigation.
     var shownSelection: [ObjectName]?
     /// The detail panel's content while several commits are selected.
@@ -68,8 +70,6 @@ final class RepositoryViewController: NSObject {
     var inlineReword: RewordUseCase!
     let statusLabel = NSTextField(labelWithString: "")
     private var didReportLoaded = false
-    private var shownSidebarRevision: Int?
-    private var shownReadRevision: Int?
     /// The working directory panel was shown afresh during the reconcile under way, so its end need not read it again.
     private var workingDirectoryShownDuringReconcile = false
     var selectsHeadAfterLoad = false
@@ -192,7 +192,7 @@ final class RepositoryViewController: NSObject {
         viewModel.onChange = { [weak self] change in self?.route(change) }
     }
 
-    private func route(_ change: GraphViewModel.Change) {
+    private func route(_ change: RepositoryViewModel.Change) {
         switch change {
         case .rowsAppended(let range):
             history.rowsAppended(range)
@@ -205,12 +205,10 @@ final class RepositoryViewController: NSObject {
         case .rowsRebuilt(let diff, let focus):
             if focus == .current { shownSelection = nil }
             history.rowsRebuilt(diff, focus: focus)
-        case .refsRead:
-            sidebarContentChanged()
+        case .snapshotChanged:
+            snapshotChanged()
             showFetchState()
             tagActions.viewModelChanged()
-        case .worktreesRead, .sidebarReady:
-            sidebarContentChanged()
         case .repositoryRead:
             repositoryRead()
         case .statusLine(let text):
@@ -223,40 +221,34 @@ final class RepositoryViewController: NSObject {
         }
     }
 
-    /// Refs or worktrees arrived on their own: the sidebar and the pills on the visible rows follow.
-    private func sidebarContentChanged() {
-        if let revision = viewModel.sidebarRevision, revision != shownSidebarRevision {
-            shownSidebarRevision = revision
-            sidebar.reload(from: viewModel)
-        }
+    /// The refs, stashes, worktrees or status changed: the sidebar and the pills on the visible rows follow.
+    private func snapshotChanged() {
+        sidebar.reload(from: viewModel)
         history.metadataChanged()
     }
 
     private func repositoryRead() {
-        sidebarContentChanged()
+        // A read also settles which commits HEAD reaches, which greys the others.
+        history.metadataChanged()
+        let previous = status
+        status = viewModel.status
         commitUseCase.update(status: viewModel.status)
-        if viewModel.status != shownStatus {
+        if viewModel.status != previous {
             conflictActions.update()
             operationBanner.statusChanged()
-        }
-        if viewModel.status != shownStatus, let comparison, comparison.workingTreeBase != nil {
-            shownStatus = viewModel.status
-            comparison.workingTreeChanged()
-        }
-        // The working directory lists follow every change of the status, for instance after staging.
-        if let row = singleSelectedRow, viewModel.kinds.indices.contains(row), viewModel.kinds[row] == .wip, viewModel.status != shownStatus {
-            showDetail(for: row, keepingFile: true)
-            workingDirectoryShownDuringReconcile = true
+            if let comparison, comparison.workingTreeBase != nil { comparison.workingTreeChanged() }
+            // The working directory lists follow every change of the status, for instance after staging.
+            if let row = singleSelectedRow, viewModel.kinds.indices.contains(row), viewModel.kinds[row] == .wip {
+                showDetail(for: row, keepingFile: true)
+                workingDirectoryShownDuringReconcile = true
+            }
         }
         showFetchState()
-        // Worktree counters and the parts of a first load arrive on their own; git is asked about remotes, upstream and operations once per read of the repository.
-        if viewModel.readRevision != shownReadRevision {
-            shownReadRevision = viewModel.readRevision
-            fetchUseCase.refreshRemotes()
-            upstreamStatus.refresh()
-            operationBanner.update()
-            undo.update()
-        }
+        // What depends on more than the snapshot, such as remotes, upstream or a running operation, is asked of git once per read of the repository.
+        fetchUseCase.refreshRemotes()
+        upstreamStatus.refresh()
+        operationBanner.update()
+        undo.update()
         selectHeadIfLoaded()
         let hasChanges = !(viewModel.status?.entries.isEmpty ?? true)
         toolbar.stashMenu = hasChanges ? { [weak self] in MenuAdapter.menu(self?.menuBuilder.toolbarMenu(.stash) ?? []) } : nil

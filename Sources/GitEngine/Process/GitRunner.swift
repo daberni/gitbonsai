@@ -1,4 +1,5 @@
 import Foundation
+import System
 import os
 import Synchronization
 
@@ -8,8 +9,8 @@ import Synchronization
 /// `GIT_TERMINAL_PROMPT=0` and neutralizing `-c` options so user configuration cannot change the
 /// machine-readable output formats the parsers rely on.
 public actor GitRunner {
-    public nonisolated let gitPath: String
-    public nonisolated let repositoryPath: String
+    public nonisolated let gitPath: FilePath
+    public nonisolated let repositoryPath: FilePath
 
     /// Commands that are not allowed to prompt and must not take optional locks.
     public static let readEnvironment: [String: String] = [
@@ -52,21 +53,21 @@ public actor GitRunner {
     /// Shared with every other runner of the same working tree, so that a second tab or a view model that just moved to another worktree cannot write next to this one.
     private nonisolated let indexQueue: IndexLockQueue
 
-    public init(repositoryPath: String, gitPath: String = GitRunner.defaultGitPath()) {
+    public init(repositoryPath: FilePath, gitPath: FilePath = GitRunner.defaultGitPath()) {
         self.repositoryPath = repositoryPath
         self.gitPath = gitPath
         self.indexQueue = IndexLockQueue.shared(for: repositoryPath)
     }
 
     /// Resolves `git` from `GIT_BONSAI_GIT`, then `preferred`, the binary the app's user chose, then `automaticGitPath()`; an empty `preferred` counts as none.
-    public static func defaultGitPath(preferring preferred: String? = nil) -> String {
+    public static func defaultGitPath(preferring preferred: FilePath? = nil) -> FilePath {
         if let override = ProcessInfo.processInfo.environment["GIT_BONSAI_GIT"], !override.isEmpty {
-            return override
+            return FilePath(override)
         }
         if let preferred, !preferred.isEmpty {
             return preferred
         }
-        return automaticGitPath()
+        return FilePath(automaticGitPath())
     }
 
     /// The first git in the common Homebrew and Xcode locations, which is what an empty preference means.
@@ -76,8 +77,8 @@ public actor GitRunner {
     }
 
     /// The version of the git binary at `gitPath`, from `git --version`.
-    public static func version(ofGitAt gitPath: String) async throws -> GitVersion {
-        let result = try await GitRunner(repositoryPath: NSTemporaryDirectory(), gitPath: gitPath).run(["--version"])
+    public static func version(ofGitAt gitPath: FilePath) async throws -> GitVersion {
+        let result = try await GitRunner(repositoryPath: FilePath(NSTemporaryDirectory()), gitPath: gitPath).run(["--version"])
         guard let version = GitVersion(versionOutput: result.stdoutString) else {
             throw GitError(arguments: result.arguments, exitCode: result.exitCode, stderr: result.stderr.isEmpty ? result.stdoutString : result.stderr)
         }
@@ -85,14 +86,14 @@ public actor GitRunner {
     }
 
     /// The version of the git binary at `gitPath`, read once per binary; nil when git cannot tell.
-    static func cachedVersion(ofGitAt gitPath: String) async -> GitVersion? {
+    static func cachedVersion(ofGitAt gitPath: FilePath) async -> GitVersion? {
         if let known = versions.withLock({ $0[gitPath] }) { return known }
         guard let version = try? await version(ofGitAt: gitPath) else { return nil }
         versions.withLock { $0[gitPath] = version }
         return version
     }
 
-    private static let versions = Mutex<[String: GitVersion]>([:])
+    private static let versions = Mutex<[FilePath: GitVersion]>([:])
 
     /// Runs a read-only command to completion. Throws `GitError` on an exit code outside `accepting`;
     /// `git diff --no-index` for instance exits with 1 when the files differ. `stdin` feeds filters such as `git patch-id`.
@@ -242,9 +243,9 @@ public actor GitRunner {
 /// Runs the commands that take one working tree's index lock one after another.
 /// There is one queue per working tree path for the whole process; linked worktrees have their own index and their own queue.
 actor IndexLockQueue {
-    private static let queues = Mutex<[String: IndexLockQueue]>([:])
+    private static let queues = Mutex<[FilePath: IndexLockQueue]>([:])
 
-    static func shared(for path: String) -> IndexLockQueue {
+    static func shared(for path: FilePath) -> IndexLockQueue {
         let key = RealPath.of(path)
         return queues.withLock { queues in
             if let queue = queues[key] { return queue }

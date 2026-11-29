@@ -1,3 +1,4 @@
+import System
 import GitEngine
 import XCTest
 @testable import GitBonsai
@@ -16,7 +17,7 @@ final class ClosedTabsTests: XCTestCase {
         var stack = ClosedTabs()
         stack.push(path: "/kept", index: 1)
         stack.push(path: "/gone", index: 0)
-        let exists: (String) -> Bool = { $0 != "/gone" }
+        let exists: (FilePath) -> Bool = { $0 != "/gone" }
         XCTAssertEqual(stack.reopenableCount(exists: exists), 1)
         XCTAssertEqual(stack.pop(exists: exists)?.path, "/kept")
         XCTAssertEqual(stack.reopenableCount(exists: exists), 0)
@@ -32,7 +33,7 @@ final class ClosedTabsTests: XCTestCase {
 
     func testTheStackKeepsOnlyTheMostRecentEntries() {
         var stack = ClosedTabs()
-        for n in 0..<(ClosedTabs.limit + 5) { stack.push(path: "/\(n)", index: 0) }
+        for n in 0..<(ClosedTabs.limit + 5) { stack.push(path: FilePath("/\(n)"), index: 0) }
         XCTAssertEqual(stack.entries.count, ClosedTabs.limit)
         XCTAssertEqual(stack.entries.first?.path, "/5")
     }

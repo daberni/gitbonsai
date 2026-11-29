@@ -6,7 +6,7 @@ import GitEngine
 final class StagingUseCase {
     /// The index or the working tree changed; open diffs need to read them again.
     var onChange: (() -> Void)?
-    let viewModel: GraphViewModel
+    let viewModel: RepositoryViewModel
     let prompter: any Prompting
     let runner: ActionRunner
 
@@ -64,7 +64,7 @@ final class StagingUseCase {
         let tracked = files.filter { $0.source == .unstaged }.map(\.path)
         let untracked = files.filter { $0.source == .untracked }.map(\.path)
         guard !tracked.isEmpty || !untracked.isEmpty else { return }
-        let root = URL(fileURLWithPath: viewModel.worktree.path)
+        let root = URL(fileURLWithPath: viewModel.worktree.path.string)
         let trash = untracked.map { root.appendingPathComponent($0) }
         let perform: () -> Void = { [weak self] in
             self?.run(failure: Self.discardFailure) { worktree in

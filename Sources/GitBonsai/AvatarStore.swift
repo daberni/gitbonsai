@@ -1,3 +1,4 @@
+import System
 import AppKit
 import Avatars
 import GitEngine
@@ -20,8 +21,8 @@ final class AvatarStore {
     private let cache: AvatarDiskCache
     private let resolver: AvatarResolver
     /// The avatar service of each repository folder, from its remotes.
-    private var services: [String: AvatarService] = [:]
-    private var servicesLoading: Set<String> = []
+    private var services: [FilePath: AvatarService] = [:]
+    private var servicesLoading: Set<FilePath> = []
     private var images = AvatarMemoryCache<NSImage>(capacity: memoryCapacity)
     /// When each author without image was last looked up, including lookups still running.
     private var attempts: [String: Date] = [:]

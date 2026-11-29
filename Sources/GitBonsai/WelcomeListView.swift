@@ -1,3 +1,4 @@
+import System
 import AppKit
 
 /// The scrolling list of the empty tab: group captions, repository rows with branch and open mark, and the hints of empty groups.
@@ -19,7 +20,7 @@ final class WelcomeListView: NSView {
             layoutItems()
         }
     }
-    var onOpen: ((_ path: String, _ background: Bool) -> Void)?
+    var onOpen: ((_ path: FilePath, _ background: Bool) -> Void)?
     var onOpenSettings: (() -> Void)?
 
     private(set) var selection: Int? { didSet { if selection != oldValue { needsDisplay = true } } }

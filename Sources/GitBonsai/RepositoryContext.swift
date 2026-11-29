@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -6,7 +7,7 @@ import GitEngine
 final class RepositoryContext {
     let app: AppContext
     /// The tab's state: history, refs, status, worktrees, stashes. Its controllers read it here; it is also what each action runs in, the `ActionContext` of `runner`.
-    let model: GraphViewModel
+    let model: RepositoryViewModel
     let lifecycle: TabLifecycle
     let toast: Toast
     let prompter: any Prompting
@@ -27,7 +28,7 @@ final class RepositoryContext {
     var settings: AppSettings { app.settings }
 
     /// `prompter` replaces the window's questions, for tests that answer them in code.
-    init(app: AppContext, model: GraphViewModel, commandBar: CommandBarController, prompter injected: (any Prompting)? = nil) {
+    init(app: AppContext, model: RepositoryViewModel, commandBar: CommandBarController, prompter injected: (any Prompting)? = nil) {
         self.app = app
         self.commandBar = commandBar
         self.model = model
@@ -51,13 +52,13 @@ final class TabLifecycle {
     /// The tab's content; its window is the tab's while the tab is the one its window shows.
     weak var view: NSView?
     private(set) var isClosed = false
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private var autoFetch: AutoFetchScheduler?
     private var reconciler: TabReconciler?
     /// Questions and reports that arrived while the tab was in the background, waiting for it to be shown.
     private var shownWaiters: [CheckedContinuation<NSWindow?, Never>] = []
 
-    init(viewModel: GraphViewModel) {
+    init(viewModel: RepositoryViewModel) {
         self.viewModel = viewModel
     }
 
@@ -72,7 +73,7 @@ final class TabLifecycle {
     }
 
     /// Watches the working tree at `root`, replacing the watcher of the worktree shown before.
-    func watch(root: String) {
+    func watch(root: FilePath) {
         guard !isClosed else { return }
         reconciler?.watch(root: root, commonDirectory: viewModel.commonDirectory, gitPath: viewModel.repository.gitPath)
     }

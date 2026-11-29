@@ -1,3 +1,4 @@
+import System
 import Foundation
 import XCTest
 @testable import GitEngine
@@ -34,9 +35,9 @@ final class CloneTests: XCTestCase {
         let reports = ProgressLog()
         let target = destination("plain")
 
-        try await Repository.clone(url: sourceURL, to: target) { reports.add($0) }
+        try await Repository.clone(url: sourceURL, to: FilePath(target)) { reports.add($0) }
 
-        XCTAssertEqual(RepositoryDiscovery.branch(ofWorkingTree: target), "main")
+        XCTAssertEqual(RepositoryDiscovery.branch(ofWorkingTree: FilePath(target)), "main")
         XCTAssertTrue(FileManager.default.fileExists(atPath: target + "/second.txt"))
         let receiving = reports.all.filter { $0.phase == .receiving }
         XCTAssertFalse(receiving.isEmpty)
@@ -46,7 +47,7 @@ final class CloneTests: XCTestCase {
     func testShallowCloneHasOnlyTheNewestCommit() async throws {
         let target = destination("shallow")
 
-        try await Repository.clone(url: sourceURL, to: target, options: CloneOptions(shallow: true))
+        try await Repository.clone(url: sourceURL, to: FilePath(target), options: CloneOptions(shallow: true))
 
         XCTAssertEqual(try git("rev-list", "--count", "HEAD", in: target), "1")
     }
@@ -54,9 +55,9 @@ final class CloneTests: XCTestCase {
     func testChecksOutTheChosenBranch() async throws {
         let target = destination("branch")
 
-        try await Repository.clone(url: sourceURL, to: target, options: CloneOptions(branch: "feature"))
+        try await Repository.clone(url: sourceURL, to: FilePath(target), options: CloneOptions(branch: "feature"))
 
-        XCTAssertEqual(RepositoryDiscovery.branch(ofWorkingTree: target), "feature")
+        XCTAssertEqual(RepositoryDiscovery.branch(ofWorkingTree: FilePath(target)), "feature")
     }
 
     func testClonesSubmodulesWhenAsked() async throws {
@@ -67,8 +68,8 @@ final class CloneTests: XCTestCase {
         try source.git("push", "-q", base.appendingPathComponent("origin.git").path, "main")
         // Local submodules are refused by default since git 2.38; the tests' global config allows them, the user's own config decides outside the tests.
 
-        try await Repository.clone(url: sourceURL, to: destination("with"), options: CloneOptions(recurseSubmodules: true))
-        try await Repository.clone(url: sourceURL, to: destination("without"))
+        try await Repository.clone(url: sourceURL, to: FilePath(destination("with")), options: CloneOptions(recurseSubmodules: true))
+        try await Repository.clone(url: sourceURL, to: FilePath(destination("without")))
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: destination("with") + "/modules/library/file.txt"))
         XCTAssertFalse(FileManager.default.fileExists(atPath: destination("without") + "/modules/library/file.txt"))
@@ -87,7 +88,7 @@ final class CloneTests: XCTestCase {
         let target = destination("cancelled")
         let url = sourceURL!
 
-        let clone = Task { try await Repository.clone(url: url, to: target, gitPath: blockingGit.path) }
+        let clone = Task { try await Repository.clone(url: url, to: FilePath(target), gitPath: FilePath(blockingGit.path)) }
         let deadline = Date().addingTimeInterval(10)
         while !FileManager.default.fileExists(atPath: started.path), Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
         let uploadPack = try XCTUnwrap(pid_t(String(contentsOf: started, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)), "git never reached the upload-pack")
@@ -108,7 +109,7 @@ final class CloneTests: XCTestCase {
         let target = destination("missing")
 
         do {
-            try await Repository.clone(url: base.appendingPathComponent("nothing.git").absoluteString, to: target)
+            try await Repository.clone(url: base.appendingPathComponent("nothing.git").absoluteString, to: FilePath(target))
             XCTFail("clone of a missing repository succeeded")
         } catch let error as GitError {
             XCTAssertTrue(error.stderr.contains("does not appear to be a git repository") || error.stderr.contains("not found"), error.stderr)
@@ -122,7 +123,7 @@ final class CloneTests: XCTestCase {
         try "mine\n".write(toFile: target + "/notes.txt", atomically: true, encoding: .utf8)
 
         do {
-            try await Repository.clone(url: sourceURL, to: target)
+            try await Repository.clone(url: sourceURL, to: FilePath(target))
             XCTFail("clone into a folder with content succeeded")
         } catch is GitError {}
         XCTAssertEqual(try String(contentsOfFile: target + "/notes.txt", encoding: .utf8), "mine\n")
@@ -133,11 +134,11 @@ final class CloneTests: XCTestCase {
         let target = destination("finder")
         try FileManager.default.createDirectory(atPath: target, withIntermediateDirectories: true)
         try Data().write(to: URL(fileURLWithPath: target + "/.DS_Store"))
-        XCTAssertEqual(FolderDestination.at(target), .occupiedFolder)
-        XCTAssertEqual(FolderDestination.at(destination("absent")), .missing)
+        XCTAssertEqual(FolderDestination.at(FilePath(target)), .occupiedFolder)
+        XCTAssertEqual(FolderDestination.at(FilePath(destination("absent"))), .missing)
 
         do {
-            try await Repository.clone(url: sourceURL, to: target)
+            try await Repository.clone(url: sourceURL, to: FilePath(target))
             XCTFail("git cloned into a folder holding .DS_Store")
         } catch is GitError {}
         XCTAssertTrue(FileManager.default.fileExists(atPath: target + "/.DS_Store"))

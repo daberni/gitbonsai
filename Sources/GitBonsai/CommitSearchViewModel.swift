@@ -15,7 +15,7 @@ final class CommitSearchViewModel {
     var selectedRow: () -> Int = { -1 }
 
     private(set) var search: CommitSearch?
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     /// Matching commits in history order, and the same as a set for the per-row lookup while drawing.
     private var orderedMatches: [ObjectName] = []
     private var matchSet: Set<ObjectName> = []
@@ -33,7 +33,7 @@ final class CommitSearchViewModel {
     private static let chunkSize = 20_000
     private static let debounce: Duration = .milliseconds(90)
 
-    init(viewModel: GraphViewModel) {
+    init(viewModel: RepositoryViewModel) {
         self.viewModel = viewModel
     }
 
@@ -114,7 +114,7 @@ final class CommitSearchViewModel {
         let range = scannedUpTo..<min(scannedUpTo + Self.chunkSize, commits.count)
         if scannedUpTo == 0 { scannedRefs = viewModel.refs }
         let refNames = viewModel.refsByCommit.mapValues { $0.map(\.shortName) }
-        let wipID = GraphViewModel.wipID
+        let wipID = RepositoryViewModel.wipID
         scanTask = Task { [weak self] in
             let ids = await Signposts.measure("search", "\(range)") {
                 await Task.detached(priority: .userInitiated) {

@@ -23,7 +23,7 @@ final class LinePatchTests: XCTestCase {
 
     private func indexBytes(_ path: String) throws -> Data {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: TestGitEnvironment.gitPath)
+        process.executableURL = URL(fileURLWithPath: TestGitEnvironment.gitPath.string)
         process.arguments = ["cat-file", "blob", ":\(path)"]
         process.currentDirectoryURL = fixture.url
         let pipe = Pipe()

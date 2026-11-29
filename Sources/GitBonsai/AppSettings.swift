@@ -1,3 +1,4 @@
+import System
 import AppKit
 import Avatars
 import GitEngine
@@ -64,13 +65,13 @@ final class AppSettings {
     }
 
     /// A git binary chosen by the user; nil finds one on its own. Repositories opened afterwards use it through `gitExecutable`.
-    var gitPath: String? {
-        get { defaults.string(forKey: "gitPath").flatMap { $0.isEmpty ? nil : $0 } }
-        set { store(newValue?.isEmpty == true ? nil : newValue, forKey: "gitPath") }
+    var gitPath: FilePath? {
+        get { defaults.string(forKey: "gitPath").flatMap { $0.isEmpty ? nil : FilePath($0) } }
+        set { store(newValue?.isEmpty == true ? nil : newValue?.string, forKey: "gitPath") }
     }
 
     /// The git binary that repositories, clones and settings checks run now: `GIT_BONSAI_GIT`, the user's choice or one found automatically.
-    var gitExecutable: String {
+    var gitExecutable: FilePath {
         GitRunner.defaultGitPath(preferring: gitPath)
     }
 
@@ -87,13 +88,13 @@ final class AppSettings {
     }
 
     /// Folders searched for repositories to suggest on the empty tab. Until the user edits the list it holds `~/Developer` when that folder exists.
-    var repositoryFolders: [String] {
+    var repositoryFolders: [FilePath] {
         get {
-            if let stored = defaults.stringArray(forKey: "repositoryFolders") { return stored }
+            if let stored = defaults.stringArray(forKey: "repositoryFolders") { return stored.map { FilePath($0) } }
             let developer = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Developer").path
-            return FileManager.default.fileExists(atPath: developer) ? [developer] : []
+            return FileManager.default.fileExists(atPath: developer) ? [FilePath(developer)] : []
         }
-        set { store(newValue, forKey: "repositoryFolders") }
+        set { store(newValue.map(\.string), forKey: "repositoryFolders") }
     }
 
     /// GitBonsai's merge window until the user chooses a merge tool in the settings, whatever git's config names.

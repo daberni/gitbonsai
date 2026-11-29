@@ -1,4 +1,5 @@
 import Foundation
+import System
 import Synchronization
 import os
 
@@ -45,7 +46,8 @@ enum GitCommandTrace {
     private static let logger = Logger(subsystem: "app.gitbonsai", category: "git")
     private static let stderrExcerpt = 500
 
-    static func write(_ result: GitCommandResult, in folder: String) {
+    static func write(_ result: GitCommandResult, in path: FilePath) {
+        let folder = path.string
         let subcommand = subcommand(of: result.arguments)
         let arguments = redacted(result.arguments).joined(separator: " ")
         let milliseconds = Int(result.duration * 1_000)

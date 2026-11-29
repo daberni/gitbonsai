@@ -10,7 +10,7 @@ final class StashActions {
     var onShowDiff: ((StashEntry) -> Void)?
     private let prompter: any Prompting
     let popover: PanelPopover
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     private let runner: ActionRunner
 
     init(context: RepositoryContext) {

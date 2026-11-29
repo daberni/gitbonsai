@@ -1,3 +1,4 @@
+import System
 import AppKit
 import GitEngine
 
@@ -13,7 +14,7 @@ final class CommitActions {
     lazy var rebaseOnto = RebaseOntoUseCase(viewModel: viewModel, interactive: interactiveRebase) { [weak self] note, operation in
         self?.runOperation(failure: LocalizedStringResource("failure.rebase.failed", defaultValue: "Rebase failed", bundle: .module), conflict: .operation(.rebase), note: note, endsRebase: true, undo: .head, operation)
     }
-    private let viewModel: GraphViewModel
+    private let viewModel: RepositoryViewModel
     /// Opens the New Branch sheet starting at a commit.
     var onNewBranch: ((CreateBranchUseCase.Start) -> Void)?
     /// Shows the comparison of a commit with the working directory.
@@ -100,11 +101,11 @@ final class CommitActions {
 
     private func createWorktree(from commit: Commit) {
         let form = ActionForm(title: LocalizedStringResource("commit.createWorktree.title", defaultValue: "Create Worktree from \(commit.id.pill)", bundle: .module), info: LocalizedStringResource("commit.createWorktree.info", defaultValue: "Without a branch name it stays detached.", bundle: .module), confirm: LocalizedStringResource("common.create", defaultValue: "Create", bundle: .module))
-        form.addFolderField(key: "path", label: LocalizedStringResource("common.folder", defaultValue: "Folder", bundle: .module), value: defaultWorktreePath(for: commit))
+        form.addFolderField(key: "path", label: LocalizedStringResource("common.folder", defaultValue: "Folder", bundle: .module), value: viewModel.repository.mainWorktreePath.suffixed(commit.id.short).string)
         form.addField(key: "branch", label: LocalizedStringResource("commit.createWorktree.branch", defaultValue: "New branch (optional)", bundle: .module), required: false)
         Task {
             guard let values = await prompter.ask(form), let folder = values.value("path") else { return }
-            let path = (folder as NSString).expandingTildeInPath
+            let path = FilePath(expandingTilde: folder)
             let branch = values.value("branch").map(Ref.localBranch)
             run(failure: LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module), note: "git worktree add") { try await $0.repository.addWorktree(at: path, revision: commit.id.revision, newBranch: branch) }
         }
@@ -226,13 +227,6 @@ final class CommitActions {
     /// The status line's note: the command, and the hint when there is one.
     static func note(_ command: String, _ hint: RefString?) -> String {
         ([command] + [hint?.plain].compactMap { $0 }).joined(separator: " · ")
-    }
-
-    /// Next to the main worktree, named after the repository and the commit.
-    private func defaultWorktreePath(for commit: Commit) -> String {
-        let main = viewModel.worktrees.first { $0.worktree.isMain }?.worktree.path ?? viewModel.worktree.path
-        let parent = (main as NSString).deletingLastPathComponent
-        return (parent as NSString).appendingPathComponent("\(viewModel.repositoryName)-\(commit.id.short)")
     }
 
     private static func patchName(for commit: Commit) -> String {

@@ -1,16 +1,17 @@
 import Foundation
 import Synchronization
+import System
 
 /// A repository with what all its worktrees share: refs, tags, remotes, the stash list, configuration and the worktree list. Every git call and parse of the engine goes through it or through one of its `Worktree`s.
 /// Its commands never read `HEAD`, which names no particular worktree's checkout here; commands about HEAD, the index or the files belong to a `Worktree`.
 public final class Repository: Sendable {
     /// The directory git keeps the repository in, shared by all its worktrees.
-    public let commonDirectory: String
+    public let commonDirectory: FilePath
     /// Only the engine runs git; the app reaches it through the repository's operations.
     let runner: GitRunner
-    private let runners: Mutex<[String: GitRunner]>
+    private let runners: Mutex<[FilePath: GitRunner]>
 
-    public init(commonDirectory: String, gitPath: String = GitRunner.defaultGitPath()) {
+    public init(commonDirectory: FilePath, gitPath: FilePath = GitRunner.defaultGitPath()) {
         self.commonDirectory = commonDirectory
         let place = Self.place(of: commonDirectory)
         let runner = GitRunner(repositoryPath: place, gitPath: gitPath)
@@ -20,14 +21,15 @@ public final class Repository: Sendable {
 
     /// Where repository-wide commands run: the main worktree's folder, as from a terminal, so relative remote URLs and hooks behave as they do there; the common directory of a bare repository.
     /// The commands never read `HEAD`, which in either place is the main worktree's and no other's.
-    private static func place(of commonDirectory: String) -> String {
-        let url = URL(fileURLWithPath: commonDirectory)
-        guard url.lastPathComponent == ".git" else { return commonDirectory }
-        return url.deletingLastPathComponent().path
+    private static func place(of commonDirectory: FilePath) -> FilePath {
+        commonDirectory.lastComponent?.string == ".git" ? commonDirectory.removingLastComponent() : commonDirectory
     }
 
+    /// The main worktree, where repository-wide commands run; the common directory of a bare repository.
+    public var mainWorktreePath: FilePath { Self.place(of: commonDirectory) }
+
     /// The git binary this repository runs.
-    public var gitPath: String { runner.gitPath }
+    public var gitPath: FilePath { runner.gitPath }
 
     /// The git calls run on the repository itself, newest last.
     public var commandLog: [GitCommandLogEntry] {
@@ -35,7 +37,7 @@ public final class Repository: Sendable {
     }
 
     /// The one runner of the working tree at `path`, so its command log and write queue are shared by every `Worktree` value of it.
-    func runner(for path: String) -> GitRunner {
+    func runner(for path: FilePath) -> GitRunner {
         runners.withLock { runners in
             if let runner = runners[path] { return runner }
             let runner = GitRunner(repositoryPath: path, gitPath: gitPath)
@@ -46,8 +48,7 @@ public final class Repository: Sendable {
 
     /// The folder of the main worktree, whichever worktree is shown. A submodule keeps its repository under the superproject's `.git/modules` and is named by that directory.
     public var name: String {
-        let common = URL(fileURLWithPath: commonDirectory)
-        return common.lastPathComponent == ".git" ? common.deletingLastPathComponent().lastPathComponent : common.lastPathComponent
+        Self.place(of: commonDirectory).lastComponent?.string ?? commonDirectory.string
     }
 
     /// Branches, remote-tracking branches and tags of commits, in one read. Tools keep snapshots under their own namespaces (`refs/codex/…`, `refs/jj/…`); those are no labels.
