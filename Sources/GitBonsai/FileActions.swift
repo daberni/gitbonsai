@@ -165,7 +165,7 @@ final class FileActions {
                     Self.addButtons(to: alert, confirm: LocalizedStringResource("files.restore.confirm", defaultValue: "Restore", bundle: .module))
                     guard await prompter.confirm(alert) else { return }
                 }
-                try await worktree.restore(paths, of: commit)
+                try await viewModel.write(operation: "git restore --source=\(revision.short)") { try await worktree.restore(paths, of: commit) }
                 await viewModel.refresh(note: "git restore --source=\(revision.short)")
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.file.notRestored", defaultValue: "Couldn’t Restore File", bundle: .module))
@@ -180,7 +180,7 @@ final class FileActions {
         let worktree = viewModel.worktree
         Task {
             do {
-                try await worktree.revertChanges(of: commit, paths: paths)
+                try await viewModel.write(operation: "git apply --reverse") { try await worktree.revertChanges(of: commit, paths: paths) }
                 await viewModel.refresh(note: "git apply --reverse")
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.file.notReverted", defaultValue: "Couldn’t Revert Changes", bundle: .module))

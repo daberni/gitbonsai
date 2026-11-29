@@ -9,9 +9,9 @@ final class RepositoryViewController: NSObject {
     let view: NSView = FillView(color: Theme.surface1)
     /// Called once, when the first full load has finished and the initial selection is set.
     var onLoaded: (() -> Void)?
-    /// A worktree was chosen. The window decides whether this tab moves there or another tab already shows it.
-    var onSwitchWorktree: ((Worktree) -> Void)? {
-        didSet { checkoutUseCase.onSwitchWorktree = onSwitchWorktree }
+    /// A worktree was chosen. The window decides whether this tab moves there or another tab already shows it, and returns the tab that shows it now.
+    var onSwitchWorktree: ((Worktree) -> RepositoryViewController?)? {
+        didSet { checkoutUseCase.onSwitchWorktree = { [weak self] worktree in self?.onSwitchWorktree?(worktree)?.checkoutUseCase } }
     }
     /// The shown worktree was removed outside the app and the tab moved to the main worktree.
     var onWorktreeReplaced: (() -> Void)?

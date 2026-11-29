@@ -30,7 +30,7 @@ extension RepositoryViewController {
 
         sidebar.onSelectCommit = { [weak self] sha in self?.history.navigate(to: sha) }
         sidebar.onCheckout = { [weak self] target, worktreePath in self?.checkoutUseCase.perform(target, worktreePath: worktreePath) }
-        sidebar.onSwitchWorktree = { [weak self] worktree in self?.onSwitchWorktree?(worktree) }
+        sidebar.onSwitchWorktree = { [weak self] worktree in _ = self?.onSwitchWorktree?(worktree) }
         sidebar.onOpenPanel = { [weak self] panel, anchor in
             guard let self else { return }
             switch panel {
@@ -45,7 +45,7 @@ extension RepositoryViewController {
         sidebar.menuItems = { [weak self] subject in MenuAdapter.items(self?.menuBuilder.menu(for: subject.menuSubject, in: .sidebar) ?? []) }
         tagActions.popover.list.menuItems = { [weak self] name in MenuAdapter.items(self?.menuBuilder.menu(for: .tag(.tag(name)), in: .sidebar) ?? []) }
         stashActions.popover.list.menuItems = { [weak self] id in MenuAdapter.items(self?.menuBuilder.menu(for: .stash(ObjectName(id)), in: .sidebar) ?? []) }
-        worktreeActions.onSwitchWorktree = { [weak self] worktree in self?.onSwitchWorktree?(worktree) }
+        worktreeActions.onSwitchWorktree = { [weak self] worktree in _ = self?.onSwitchWorktree?(worktree) }
         sidebar.onNewBranch = { [weak self] in self?.createBranch.show() }
         sidebar.onNewWorktree = { [weak self] in self?.createBranch.show(worktree: true) }
         sidebar.onAddRemote = { [weak self] in self?.remoteActions.showAdd() }
@@ -97,7 +97,7 @@ extension RepositoryViewController {
         commitActions.onRebaseEnded = { [weak self] in self?.operationEnded() }
         commitActions.onNewBranch = { [weak self] start in self?.createBranch.show(start: start) }
         commitActions.onCompareWithWorkingDirectory = { [weak self] commit in self?.compareWithWorkingDirectory(commit) }
-        pullUseCase.onSwitchWorktree = { [weak self] worktree in self?.onSwitchWorktree?(worktree) }
+        pullUseCase.onSwitchWorktree = { [weak self] worktree in _ = self?.onSwitchWorktree?(worktree) }
         context.onShowConflicts = { [weak self] in self?.showWorkingDirectory() }
         operationBanner.onStateChange = { [weak self] in
             guard let self else { return }

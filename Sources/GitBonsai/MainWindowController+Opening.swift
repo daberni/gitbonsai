@@ -74,22 +74,23 @@ extension MainWindowController {
         let tab = WindowTab(repository: controller)
         controller.onLoaded = { [weak tab] in tab?.isLoaded = true }
         controller.onSwitchWorktree = { [weak self, weak tab] worktree in
-            guard let self, let tab, let index = tabs.index(of: tab) else { return }
-            showWorktree(worktree, inTab: index)
+            guard let self, let tab, let index = tabs.index(of: tab) else { return nil }
+            return showWorktree(worktree, inTab: index)
         }
         controller.onWorktreeReplaced = { [weak self] in self?.refreshTabBar() }
         return tab
     }
 
-    /// The tab and everything loaded in it stay; only HEAD and the working directory change. A tab that already shows that worktree wins.
-    private func showWorktree(_ worktree: Worktree, inTab index: Int) {
+    /// The tab and everything loaded in it stay; only HEAD and the working directory change. A tab that already shows that worktree wins. Returns the tab that shows it now.
+    private func showWorktree(_ worktree: Worktree, inTab index: Int) -> RepositoryViewController? {
         if let existing = tabs.index(showing: worktree.path) {
             activate(existing)
             if let model = tabs[existing].repository?.viewModel { model.setNote(model.worktreeShownNote(path: worktree.path)) }
-            return
+            return tabs[existing].repository
         }
         tabs[index].repository?.switchWorktree(to: worktree)
         refreshTabBar()
+        return tabs[index].repository
     }
 
     func chooseFolder() {

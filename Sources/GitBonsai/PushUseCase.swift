@@ -110,6 +110,7 @@ final class PushUseCase {
     /// Runs a push and refreshes the tab. `handle` may take over a failure and returns true when it did; otherwise git's message is shown.
     private func run(_ variant: PushVariant, failure: LocalizedStringResource, handle: @escaping (GitError) async -> Bool) {
         let repository = viewModel.repository
+        guard !viewModel.remoteActivity.isRunning(.push) else { return }
         Task {
             await viewModel.remoteActivity.run(.push) { [self] in await pushAndRefresh(variant, repository: repository, failure: failure, handle: handle) }
         }

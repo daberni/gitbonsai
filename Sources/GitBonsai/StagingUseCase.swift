@@ -109,9 +109,10 @@ final class StagingUseCase {
 
     private func run(failure: LocalizedStringResource = LocalizedStringResource("failure.files.indexNotChanged", defaultValue: "Index not changed", bundle: .module), _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
         let worktree = viewModel.worktree
+        let viewModel = viewModel
         Task { [weak self] in
             do {
-                try await operation(worktree)
+                try await viewModel.write(operation: "git apply --cached") { try await operation(worktree) }
             } catch {
                 self?.prompter.report(error, title: failure)
             }

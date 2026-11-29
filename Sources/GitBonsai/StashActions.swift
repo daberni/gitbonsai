@@ -112,7 +112,7 @@ final class StashActions {
     private func stash(message: String?, scope: StashScope) async {
         let worktree = viewModel.worktree
         do {
-            let created = try await worktree.stash(message: message, scope: scope)
+            let created = try await viewModel.write(operation: scope.commandLine) { try await worktree.stash(message: message, scope: scope) }
             await viewModel.refresh(note: created == nil ? nil : scope.commandLine)
             guard let created else {
                 prompter.toast(RefString(LocalizedStringResource("stash.toast.nothingToStash", defaultValue: "Nothing to stash", bundle: .module)))
@@ -130,7 +130,7 @@ final class StashActions {
         let worktree = viewModel.worktree
         Task {
             do {
-                try await worktree.undo(.stash(created))
+                try await viewModel.write(operation: "git stash pop --index stash@{0}") { try await worktree.undo(.stash(created)) }
                 await viewModel.refresh(note: "git stash pop --index stash@{0}")
                 prompter.toast(RefString(LocalizedStringResource("stash.toast.undone", defaultValue: "Stash taken back: \(Pill.stash(created.stash.text))", bundle: .module)))
             } catch let error as StashUndoError {

@@ -20,6 +20,20 @@ final class CommandRulesTests: XCTestCase {
         XCTAssertEqual(CommandRules.pull(rebasing), .operationInProgress(.rebase))
     }
 
+    /// A second fetch, pull or push of the same kind would race the first on git's lock files; another kind may run alongside.
+    func testRemoteOperationIsBlockedWhileTheSameOneRuns() {
+        var state = clean
+        state.remoteRunning = [.pull]
+        XCTAssertEqual(CommandRules.pull(state), .remoteRunning(.pull))
+        XCTAssertNil(CommandRules.push(state))
+        XCTAssertNil(CommandRules.fetch(state))
+        state.remoteRunning = [.push, .fetch]
+        XCTAssertEqual(CommandRules.push(state), .remoteRunning(.push))
+        XCTAssertEqual(CommandRules.pushTags(state), .remoteRunning(.push))
+        XCTAssertEqual(CommandRules.fetch(state), .remoteRunning(.fetch))
+        XCTAssertNil(CommandRules.pull(state))
+    }
+
     func testFastForwardOnlyToADescendantOfTheBranch() {
         // a ← b ← c on one line, d forked from a.
         let reachableFromC: Set<ObjectName> = ["c", "b", "a"]

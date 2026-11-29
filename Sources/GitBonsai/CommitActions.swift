@@ -179,7 +179,7 @@ final class CommitActions {
         let worktree = viewModel.worktree
         Task {
             do {
-                let report = try await viewModel.withUndoPoint(scope: undo, operation: note) { try await operation(worktree) }
+                let report = try await viewModel.write(undo: undo, operation: note) { try await operation(worktree) }
                 await viewModel.refresh(note: note, focus: .followHead)
                 if report?.localChangesConflicted == true {
                     await prompter.reportConflictingReturn(of: FastForwardUseCase.autostash, in: worktree)

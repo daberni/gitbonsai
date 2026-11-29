@@ -4,7 +4,7 @@ import GitEngine
 /// The commands of a repository tab: those its controllers register, and the ones that belong to the tab as a whole (commit form, worktree, search, opening the folder elsewhere).
 extension RepositoryViewController: CommandProvider {
     var commandState: RepositoryCommandState {
-        RepositoryCommandState(status: viewModel.status, upstream: viewModel.currentUpstream, remotes: fetchUseCase.remotes, stashCount: viewModel.stashes.count, operation: operationBanner.progress?.kind)
+        RepositoryCommandState(status: viewModel.status, upstream: viewModel.currentUpstream, remotes: fetchUseCase.remotes, stashCount: viewModel.stashes.count, operation: operationBanner.progress?.kind, remoteRunning: viewModel.remoteActivity.runningKinds)
     }
 
     var commandProviders: [CommandProvider] {
@@ -66,7 +66,7 @@ extension RepositoryViewController: CommandProvider {
             Command(.switchWorktree, context: current, disabledReason: others.isEmpty ? LocalizedStringResource("command.switchWorktree.noOther", defaultValue: "No other worktree", bundle: .module) : nil, action: .choose(placeholder: LocalizedStringResource("command.switchWorktree.searchPlaceholder", defaultValue: "Search worktrees", bundle: .module)) { [weak self] in
                 others.map { worktree in
                     let folder = (worktree.path as NSString).lastPathComponent
-                    return Command(id: worktree.path, title: .verbatim(folder), glyph: .glyph(.worktree(worktree)), context: worktree.branch?.rawValue ?? String(localized: "common.detachedHead", defaultValue: "Detached HEAD", bundle: .module)) { self?.onSwitchWorktree?(worktree) }
+                    return Command(id: worktree.path, title: .verbatim(folder), glyph: .glyph(.worktree(worktree)), context: worktree.branch?.rawValue ?? String(localized: "common.detachedHead", defaultValue: "Detached HEAD", bundle: .module)) { _ = self?.onSwitchWorktree?(worktree) }
                 }
             }),
             Command(.search) { [weak self] in

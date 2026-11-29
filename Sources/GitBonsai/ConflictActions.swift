@@ -62,17 +62,17 @@ final class ConflictActions {
         let oneSided = !kinds.isEmpty && kinds.allSatisfy { [.deletedByUs, .deletedByThem, .addedByUs, .addedByThem].contains($0) }
         let hasBinary = paths.contains(where: binary.contains)
         var items = [
-            entry(LocalizedStringResource("conflict.menu.accept", defaultValue: "Accept \(sides.theirs)", bundle: .module, comment: "Takes one side's whole file; the argument is the branch or commit it comes from."), note: "git checkout --theirs") { try await $0.resolveConflicts(paths, taking: .theirs) },
-            entry(LocalizedStringResource("conflict.menu.accept", defaultValue: "Accept \(sides.ours)", bundle: .module, comment: "Takes one side's whole file; the argument is the branch or commit it comes from."), note: "git checkout --ours") { try await $0.resolveConflicts(paths, taking: .ours) },
+            entry(LocalizedStringResource("conflict.menu.accept", defaultValue: "Accept \(sides.theirs)", bundle: .module, comment: "Takes one side's whole file; the argument is the branch or commit it comes from."), .take(.theirs, paths)),
+            entry(LocalizedStringResource("conflict.menu.accept", defaultValue: "Accept \(sides.ours)", bundle: .module, comment: "Takes one side's whole file; the argument is the branch or commit it comes from."), .take(.ours, paths)),
         ]
         if oneSided {
-            items.append(entry(LocalizedStringResource("conflict.menu.keepFile", defaultValue: "Keep File", bundle: .module, comment: "Resolves a conflict where one side deleted the file by keeping the other side's file."), note: "git add") { try await $0.keepConflictedFiles(paths) })
+            items.append(entry(LocalizedStringResource("conflict.menu.keepFile", defaultValue: "Keep File", bundle: .module, comment: "Resolves a conflict where one side deleted the file by keeping the other side's file."), .keep(paths)))
         }
-        items.append(entry(LocalizedStringResource("conflict.menu.deleteFile", defaultValue: "Delete File", bundle: .module, comment: "Resolves a conflict by deleting the file."), note: "git rm") { try await $0.resolveConflictsByDeleting(paths) })
+        items.append(entry(LocalizedStringResource("conflict.menu.deleteFile", defaultValue: "Delete File", bundle: .module, comment: "Resolves a conflict by deleting the file."), .delete(paths)))
         let textOnly: String? = hasBinary ? String(localized: "conflict.menu.binaryReason", defaultValue: "Binary files can only take one side or be deleted", bundle: .module) : nil
-        var mark = entry(LocalizedStringResource("conflict.menu.markResolved", defaultValue: "Mark as resolved", bundle: .module), note: "git add") { try await $0.markConflictsResolved(paths) }
+        var mark = entry(LocalizedStringResource("conflict.menu.markResolved", defaultValue: "Mark as resolved", bundle: .module), .markResolved(paths))
         mark.disabledReason = textOnly
-        var markers = entry(LocalizedStringResource("conflict.menu.restoreMarkers", defaultValue: "Restore Conflict Markers", bundle: .module), note: "git checkout -m") { try await $0.restoreConflictMarkers(paths) }
+        var markers = entry(LocalizedStringResource("conflict.menu.restoreMarkers", defaultValue: "Restore Conflict Markers", bundle: .module), .restoreMarkers(paths))
         markers.disabledReason = textOnly
         return items + [mark, markers]
     }
@@ -110,24 +110,18 @@ final class ConflictActions {
     }
 
     /// A resolving entry: runs on the repository, refreshes the tab and reports git's message on failure.
-    private func entry(_ title: LocalizedStringResource, note: String, _ operation: @escaping @Sendable (Worktree) async throws -> Void) -> MenuEntry {
-        var item = MenuEntry(title) { [weak self] in self?.run(note: note, operation) }
-        item.toolTip = note
+    private func entry(_ title: LocalizedStringResource, _ resolution: ConflictResolutionUseCase.Resolution) -> MenuEntry {
+        var item = MenuEntry(title) { [weak self] in self?.run(resolution) }
+        item.toolTip = resolution.command
         return item
     }
 
     // MARK: Running
 
-    private func run(note: String, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
-        let worktree = viewModel.worktree
+    private func run(_ resolution: ConflictResolutionUseCase.Resolution) {
+        let resolver = ConflictResolutionUseCase(viewModel: viewModel, prompter: prompter)
         Task {
-            do {
-                try await operation(worktree)
-                await viewModel.refresh(note: note)
-            } catch {
-                await viewModel.refresh(note: nil)
-                prompter.report(error, title: LocalizedStringResource("failure.conflict.notResolved", defaultValue: "Conflict not resolved", bundle: .module))
-            }
+            await resolver.resolve(resolution)
             onChange?()
         }
     }

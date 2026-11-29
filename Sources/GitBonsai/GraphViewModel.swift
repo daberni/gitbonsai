@@ -107,6 +107,10 @@ final class GraphViewModel {
     var appliedRefresh = 0
     /// Counts full reloads; a refresh that began before one drops its rows.
     var loadGeneration = 0
+    /// The gathering of the other worktrees' change counters still running; a newer one replaces it, so older counters never land after newer ones.
+    var worktreeStatusTask: Task<Void, Never>?
+    /// The tab's writes, one at a time; `write` queues each.
+    let writes: WriteQueue
     /// The history starting points the loaded commits were last checked against; nil until a refresh checked them after a load.
     var checkedTips: Set<ObjectName>?
     /// The order the loaded history is in; a different choice in the settings reads it again.
@@ -128,7 +132,8 @@ final class GraphViewModel {
 
     private let settings: AppSettings
 
-    init(worktree: Worktree, settings: AppSettings) {
+    init(worktree: Worktree, settings: AppSettings, writes: WriteQueue = WriteQueue()) {
+        self.writes = writes
         repository = worktree.repository
         self.worktree = worktree
         self.settings = settings
@@ -204,7 +209,7 @@ final class GraphViewModel {
         let start = ContinuousClock.now
         do {
             let worktree = worktree
-            try await withUndoPoint(scope: target.undoScope, operation: "git switch") { try await worktree.checkout(target, stashMessage: target.stashMessage) }
+            try await write(undo: target.undoScope, operation: "git switch") { try await worktree.checkout(target, stashMessage: target.stashMessage) }
             await refresh(note: "git switch \(elapsed(since: start))", focus: .current)
             return .done
         } catch let conflict as CarriedChangesConflict {
@@ -254,7 +259,8 @@ final class GraphViewModel {
     /// New remote commits only enter the history through the log, so the fetch ends with an in-place refresh, which reads it when a ref points at a commit that is not loaded. A failed fetch may still have moved some refs.
     /// A `background` fetch, such as the automatic one, only shows in the fetch state, not on the Fetch button. A cancelled fetch is no failure and returns nil.
     func fetch(_ variant: FetchVariant, background: Bool = false) async -> Error? {
-        await remoteActivity.run(.fetch, background: background) { [self] in await performFetch(variant) }
+        if !background, remoteActivity.isRunning(.fetch) { return nil }
+        return await remoteActivity.run(.fetch, background: background) { [self] in await performFetch(variant) }
     }
 
     private func performFetch(_ variant: FetchVariant) async -> Error? {

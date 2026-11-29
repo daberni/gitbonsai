@@ -95,7 +95,7 @@ final class RewordUseCase {
         Task { [weak self] in
             guard let self else { return }
             do {
-                switch try await worktree.reword(plan, message: message) {
+                switch try await viewModel.write(operation: command, { try await worktree.reword(plan, message: message) }) {
                 case let .finished(rewritten):
                     if let rewritten { onRewritten?(commit.id, rewritten) }
                     await viewModel.refresh(note: note)

@@ -65,7 +65,8 @@ final class PullUseCase {
     /// Pulls and refreshes the tab; true when the pull went through. Local changes come along through `--autostash`: when they conflict on the way back, the working directory shows the conflicts, and the status line and a toast say so, without a sheet.
     @discardableResult
     func performPull(_ variant: PullVariant) async -> Bool {
-        await viewModel.remoteActivity.run(.pull) { [self] in await pullAndRefresh(variant) }
+        guard !viewModel.remoteActivity.isRunning(.pull) else { return false }
+        return await viewModel.remoteActivity.run(.pull) { [self] in await pullAndRefresh(variant) }
     }
 
     private func pullAndRefresh(_ variant: PullVariant) async -> Bool {
@@ -74,7 +75,7 @@ final class PullUseCase {
         let unknownUpstream = String(localized: "pull.diverged.upstreamName", defaultValue: "Upstream", bundle: .module, comment: "Stands for the upstream branch when its name is unknown.")
         let upstreamName = upstream?.trackingBranch.pill ?? Pill(text: unknownUpstream, kind: .remoteBranch)
         do {
-            let result = try await Signposts.measure("pull", variant.commandLine) { try await worktree.pull(variant) }
+            let result = try await viewModel.write(operation: variant.commandLine) { try await Signposts.measure("pull", variant.commandLine) { try await worktree.pull(variant) } }
             await viewModel.refresh(note: variant.commandLine + (result.localChangesConflicted ? " · " + Self.conflictedChanges : ""), focus: focus)
             if result.localChangesConflicted { prompter.toast(RefString(LocalizedStringResource("pull.toast.doneWithConflicts", defaultValue: "Pull done, local changes brought back with conflicts, stash “autostash” stays", bundle: .module)), action: prompter.showConflictsAction) }
             return true
@@ -124,7 +125,7 @@ final class PullUseCase {
             let fastForwardOnly = PullVariant(mode: .fastForwardOnly)
             var result: BranchUpdate
             do {
-                result = if let owner { try await owner.pull(fastForwardOnly) } else { try await repository.fastForwardToUpstream(branch) }
+                result = try await viewModel.write(operation: fastForwardOnly.commandLine) { if let owner { try await owner.pull(fastForwardOnly) } else { try await repository.fastForwardToUpstream(branch) } }
             } catch let error as GitError where error.kind == .divergedPull {
                 let counts = await repository.branch(branch)
                 result = BranchUpdate(outcome: .diverged(ahead: counts?.ahead ?? 0, behind: counts?.behind ?? 0), commandLine: fastForwardOnly.commandLine)
@@ -223,7 +224,7 @@ final class PullUseCase {
         let repository = viewModel.repository
         guard let head = try? await repository.commit(of: branch.revision) else { return }
         do {
-            try await viewModel.withUndoPoint(scope: .branch(branch), operation: "git update-ref \(branch)") { try await repository.updateBranch(branch, to: Revision("\(branch.shortName)@{upstream}"), expecting: head) }
+            try await viewModel.write(undo: .branch(branch), operation: "git update-ref \(branch)") { try await repository.updateBranch(branch, to: Revision("\(branch.shortName)@{upstream}"), expecting: head) }
             let done = String(localized: "branch.reset.done", defaultValue: "\(branch.shortName) reset to \(upstream.shortName)", bundle: .module)
             await viewModel.refresh(note: done + " · git update-ref \(branch)", focus: .followHead)
             prompter.toast(RefString(LocalizedStringResource("branch.reset.done", defaultValue: "\(branch.pill) reset to \(upstream.pill)", bundle: .module)))

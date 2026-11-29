@@ -1619,6 +1619,24 @@
         }
       }
     },
+    "checkout.own.resetDroppingUnknown" : {
+      "comment" : "Destructive button; the argument is a remote branch. The number of local commits it drops is not known.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf %@ zurücksetzen, eigene Commits verwerfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset to %@, drop the own Commits"
+          }
+        }
+      }
+    },
     "checkout.own.title" : {
       "localizations" : {
         "de" : {
@@ -2121,6 +2139,23 @@
         }
       }
     },
+    "command.blocker.fetchRunning" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetch läuft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetch is running"
+          }
+        }
+      }
+    },
     "command.blocker.mergeAbove" : {
       "localizations" : {
         "de" : {
@@ -2454,6 +2489,40 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%@ in progress"
+          }
+        }
+      }
+    },
+    "command.blocker.pullRunning" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pull läuft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pull is running"
+          }
+        }
+      }
+    },
+    "command.blocker.pushRunning" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push läuft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Push is running"
           }
         }
       }

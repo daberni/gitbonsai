@@ -74,7 +74,7 @@ final class FastForwardUseCase {
         let command = "git merge --ff-only \(revision)"
         Task {
             do {
-                let result = try await viewModel.withUndoPoint(scope: .head, operation: command) { try await worktree.integrate(revision, mode: .fastForwardOnly) }
+                let result = try await viewModel.write(undo: .head, operation: command) { try await worktree.integrate(revision, mode: .fastForwardOnly) }
                 await finish(result, branch: branch, targetName: targetName, focus: .followHead)
             } catch {
                 await viewModel.refresh(note: nil, focus: .followHead)
@@ -98,9 +98,9 @@ final class FastForwardUseCase {
             do {
                 let owner = try await repository.worktree(checkingOut: branch)
                 let result = if let owner {
-                    try await owner.integrate(head.revision, mode: .fastForwardOnly)
+                    try await viewModel.write(operation: "git -C \(owner.path) merge --ff-only \(head.short)") { try await owner.integrate(head.revision, mode: .fastForwardOnly) }
                 } else {
-                    try await viewModel.withUndoPoint(scope: .branch(branch), operation: "git fetch . HEAD:\(branch)") { try await repository.fastForward(branch, to: head.revision) }
+                    try await viewModel.write(undo: .branch(branch), operation: "git fetch . HEAD:\(branch)") { try await repository.fastForward(branch, to: head.revision) }
                 }
                 await finish(result, branch: branch, targetName: current, focus: .keepSelection)
             } catch {

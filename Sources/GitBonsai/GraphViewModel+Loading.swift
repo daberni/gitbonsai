@@ -143,7 +143,7 @@ extension GraphViewModel {
             let loaded = next.commits
             switch await Task.detached(operation: { HistoryRefresh.plan(loaded: loaded, tips: tips) }).value {
             case .reload:
-                guard let streamed = await readHistory(head: head, stashesByCommit: newStashesByCommit) else { return }
+                guard let streamed = await readHistory(head: head, stashesByCommit: newStashesByCommit, ticket: ticket, generation: generation) else { return }
                 (next, laneCount) = streamed
             case .keep(let dropping):
                 if !dropping.isEmpty {
@@ -151,7 +151,7 @@ extension GraphViewModel {
                     // The rest can move in git's order once commits left it, so git names the order again; without it the whole log is read.
                     if let order = try? await worktree.historyOrder(historyOrder, stashCommits: newStashesByCommit.keys.sorted()) {
                         next.reorder(as: order)
-                    } else if let streamed = await readHistory(head: head, stashesByCommit: newStashesByCommit) {
+                    } else if let streamed = await readHistory(head: head, stashesByCommit: newStashesByCommit, ticket: ticket, generation: generation) {
                         (next, laneCount) = streamed
                     } else {
                         return
@@ -200,7 +200,8 @@ extension GraphViewModel {
         onChange?(.repositoryRead)
         setSummary(loadedSummary + " · " + String(localized: "history.status.view", defaultValue: "view \(elapsed(since: start))", bundle: .module, comment: "Status line: how long updating the history view took, e.g. view 3 ms"))
         // The other worktrees' change counters are slow to gather and nothing waits for them.
-        Task { await loadWorktreeStatuses() }
+        worktreeStatusTask?.cancel()
+        worktreeStatusTask = Task { [weak self] in await self?.loadWorktreeStatuses() }
     }
 
     /// A reload forgets the rows before HEAD is read again, so a selection can follow HEAD only by selecting the current row.
@@ -212,8 +213,8 @@ extension GraphViewModel {
         }
     }
 
-    /// Reads the whole log into rows of their own while the table keeps showing the current ones. Nil when the log could not be read to its end.
-    private func readHistory(head: ObjectName?, stashesByCommit: [ObjectName: StashEntry]) async -> (HistoryRows, Int)? {
+    /// Reads the whole log into rows of their own while the table keeps showing the current ones. Nil when the log could not be read to its end; the failure is shown only while the refresh of `ticket` and `generation` still owns the history.
+    private func readHistory(head: ObjectName?, stashesByCommit: [ObjectName: StashEntry], ticket: Int, generation: Int) async -> (HistoryRows, Int)? {
         let start = ContinuousClock.now
         let loader = LogLoader(worktree: worktree, stashesByCommit: stashesByCommit, head: head, order: historyOrder)
         var read = HistoryRows()
@@ -229,6 +230,7 @@ extension GraphViewModel {
         case .cancelled:
             return nil
         case .failed(let error):
+            guard generation == loadGeneration, ticket > appliedRefresh else { return nil }
             setSummary(String(localized: "history.status.logFailed", defaultValue: "git log failed: \(String(describing: error))", bundle: .module))
             return nil
         }
@@ -329,6 +331,7 @@ extension GraphViewModel {
 
     private func loadWorktrees() async {
         await loadWorktreeList()
+        worktreeStatusTask?.cancel()
         await loadWorktreeStatuses()
     }
 
@@ -340,6 +343,7 @@ extension GraphViewModel {
 
     private func loadWorktreeStatuses() async {
         let infos = await WorktreeLoader.statuses(of: worktrees.map(\.worktree))
+        guard !Task.isCancelled else { return }
         // A switch that happened meanwhile brought its own list; these counters belong to the old one.
         guard infos.map(\.worktree) == worktrees.map(\.worktree) else { return }
         worktrees = infos

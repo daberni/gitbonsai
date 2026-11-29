@@ -3,7 +3,7 @@ import Foundation
 /// The fetch, pull or push running in a tab, whichever part of the app started it, so the toolbar can show it and cancel it.
 @MainActor
 final class RemoteActivity {
-    enum Kind: Sendable, Equatable {
+    enum Kind: Sendable, Hashable {
         case fetch, pull, push
     }
 
@@ -25,6 +25,16 @@ final class RemoteActivity {
     var onChange: (() -> Void)?
 
     var running: Running? { (entries.last { !$0.running.isBackground } ?? entries.first)?.running }
+
+    /// Whether the user already started an operation of `kind` that still runs; a second one would race the first on git's lock files.
+    func isRunning(_ kind: Kind) -> Bool {
+        entries.contains { $0.running.kind == kind && !$0.running.isBackground }
+    }
+
+    /// The kinds of the operations the user started that still run.
+    var runningKinds: Set<Kind> {
+        Set(entries.filter { !$0.running.isBackground }.map(\.running.kind))
+    }
 
     /// Runs `body` as the tab's remote operation. It runs in a task of its own so that `cancel` stops it, and with it git, whoever awaits the result.
     func run<T: Sendable>(_ kind: Kind, background: Bool = false, _ body: @escaping @MainActor () async -> T) async -> T {

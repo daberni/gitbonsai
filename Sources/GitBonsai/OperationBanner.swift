@@ -147,11 +147,14 @@ final class OperationBannerController {
             let worktree = viewModel.worktree
             let command = "git \(kind.command) --\(action == .continue ? "continue" : action == .skip ? "skip" : "abort")"
             do {
-                var report: OperationReport?
-                switch action {
-                case .continue: report = try await worktree.continueOperation(kind)
-                case .skip: report = try await worktree.skipOperation(kind)
-                case .abort: try await worktree.abortOperation(kind)
+                let report: OperationReport? = try await viewModel.write(operation: command) {
+                    switch action {
+                    case .continue: return try await worktree.continueOperation(kind)
+                    case .skip: return try await worktree.skipOperation(kind)
+                    case .abort:
+                        try await worktree.abortOperation(kind)
+                        return nil
+                    }
                 }
                 isRunning = false
                 // Continuing a step that the resolution left empty skips it; the toast says so.

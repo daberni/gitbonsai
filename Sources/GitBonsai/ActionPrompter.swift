@@ -110,6 +110,8 @@ final class ActionPrompter: Prompting {
     /// Says what went wrong. A failure that changed nothing and needs no decision, such as an unreachable server, is a toast whose "Details" opens the sheet;
     /// anything else is a sheet with one sentence, the ways forward as buttons and git's output collapsed below. `summary` replaces the app's sentence for git's message.
     func reportFailure(_ error: Error, title: LocalizedStringResource, summary: LocalizedStringResource?, actions: [FailureAction]) {
+        // A cancelled write, or one already waiting in the queue, changed nothing and needs no word.
+        if error is CancellationError { return }
         let title = RefString(title)
         let sentence = summary.map(RefString.init) ?? GitFailureText.summary(of: error)
         let details = GitFailureText.details(of: error).flatMap { $0 == sentence.plain ? nil : $0 }

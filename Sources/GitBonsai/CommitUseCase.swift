@@ -135,11 +135,11 @@ final class CommitUseCase {
         Task { [weak self] in
             do {
                 if all {
-                    try await worktree.commitAll(message: message, trailers: [], signOff: signOff)
+                    try await model.write(operation: "git commit -a") { try await worktree.commitAll(message: message, trailers: [], signOff: signOff) }
                 } else {
                     // An amend runs without asking, also when the commit is pushed: the status line's Undo resets softly to the commit before.
                     let scope: UndoScope? = amend ? .reset(.soft) : nil
-                    try await model.withUndoPoint(scope: scope, operation: "git commit --amend") { try await worktree.commit(message: message, amend: amend, trailers: [], signOff: signOff) }
+                    try await model.write(undo: scope, operation: amend ? "git commit --amend" : "git commit") { try await worktree.commit(message: message, amend: amend, trailers: [], signOff: signOff) }
                 }
                 self?.clear()
             } catch {

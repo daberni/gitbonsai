@@ -18,6 +18,7 @@ final class ConflictViewController: NSObject {
     private let refresh: () async -> Void
     let prompter: any Prompting
     private let settings: AppSettings
+    private let resolver: ConflictResolutionUseCase
     private let scroll = NSScrollView()
     private let content = FlippedStack()
     let unified = UnifiedConflictView()
@@ -29,7 +30,6 @@ final class ConflictViewController: NSObject {
     private(set) var mergeTool: String?
     private let observers = NotificationObservers()
     private var loadTask: Task<Void, Never>?
-    private var isWriting = false
     /// Sessions with decisions not yet marked resolved, per path and stages; a merge window shares the one of its file.
     private var sessions: [String: ConflictSession] = [:]
     private(set) var windows: [String: MergeWindowController] = [:]
@@ -38,6 +38,7 @@ final class ConflictViewController: NSObject {
 
     init(context: RepositoryContext, sides: @escaping () -> ConflictSides) {
         let viewModel = context.model
+        resolver = ConflictResolutionUseCase(viewModel: viewModel, prompter: context.prompter)
         worktree = { viewModel.worktree }
         self.sides = sides
         refresh = { await viewModel.refresh(note: nil) }
@@ -130,7 +131,7 @@ final class ConflictViewController: NSObject {
 
     /// After the working tree or index changed elsewhere: once the path has no conflict left, the view gives way; otherwise it stays as it is, decisions included.
     func reload() {
-        guard let path, !isWriting else { return }
+        guard let path else { return }
         let worktree = self.worktree()
         Task { [weak self] in
             let stages = try? await worktree.conflictStages()
@@ -252,29 +253,21 @@ final class ConflictViewController: NSObject {
         guard let result = session.resolution.text else { return }
         let encoding = session.resolution.document.encoding
         let path = session.path
-        run(path) { try await $0.resolveConflict(path, with: result, encoding: encoding) }
+        run(.result(path: path, text: result, encoding: encoding), for: path)
     }
 
     func perform(_ action: ConflictFileAction) {
         guard let path else { return }
         switch action {
-        case .take(let side): run(path) { try await $0.resolveConflicts([path], taking: side) }
-        case .delete: run(path) { try await $0.resolveConflictsByDeleting([path]) }
+        case .take(let side): run(.take(side, [path]), for: path)
+        case .delete: run(.delete([path]), for: path)
         }
     }
 
-    private func run(_ path: String, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
-        guard !isWriting else { return }
-        isWriting = true
+    private func run(_ resolution: ConflictResolutionUseCase.Resolution, for path: String) {
         let worktree = self.worktree()
-        Task { [weak self] in
-            do {
-                try await operation(worktree)
-            } catch {
-                self?.prompter.report(error, title: LocalizedStringResource("failure.conflict.notResolved", defaultValue: "Conflict not resolved", bundle: .module))
-            }
-            await self?.refresh()
-            self?.isWriting = false
+        Task { [weak self, resolver] in
+            await resolver.resolve(resolution)
             // Stages that could not be read say nothing about the file; its session and the decisions in it stay.
             guard let stages = try? await worktree.conflictStages() else { return }
             if stages[path] == nil { self?.resolved(path) }

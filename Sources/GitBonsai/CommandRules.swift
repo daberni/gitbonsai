@@ -16,8 +16,10 @@ struct RepositoryCommandState: Sendable, Equatable {
     var conflictCount: Int
     var stashCount: Int
     var operation: OperationProgress.Kind?
+    /// The fetches, pulls and pushes the user started that still run.
+    var remoteRunning: Set<RemoteActivity.Kind>
 
-    init(branch: Ref? = nil, headSHA: ObjectName? = nil, upstream: String? = nil, remotes: [Remote] = [], stagedCount: Int = 0, unstagedCount: Int = 0, trackedChangeCount: Int = 0, conflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil) {
+    init(branch: Ref? = nil, headSHA: ObjectName? = nil, upstream: String? = nil, remotes: [Remote] = [], stagedCount: Int = 0, unstagedCount: Int = 0, trackedChangeCount: Int = 0, conflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil, remoteRunning: Set<RemoteActivity.Kind> = []) {
         self.branch = branch
         self.headSHA = headSHA
         self.upstream = upstream
@@ -28,9 +30,10 @@ struct RepositoryCommandState: Sendable, Equatable {
         self.conflictCount = conflictCount
         self.stashCount = stashCount
         self.operation = operation
+        self.remoteRunning = remoteRunning
     }
 
-    init(status: RepositoryStatus?, upstream: Ref?, remotes: [Remote], stashCount: Int, operation: OperationProgress.Kind?) {
+    init(status: RepositoryStatus?, upstream: Ref?, remotes: [Remote], stashCount: Int, operation: OperationProgress.Kind?, remoteRunning: Set<RemoteActivity.Kind> = []) {
         let entries = status?.entries.filter { !$0.isIgnored } ?? []
         self.init(
             branch: status?.head?.branch,
@@ -42,7 +45,8 @@ struct RepositoryCommandState: Sendable, Equatable {
             trackedChangeCount: entries.filter { !$0.isUntracked && $0.worktreeState != .unmodified && $0.conflict == nil }.count,
             conflictCount: status?.conflicted.count ?? 0,
             stashCount: stashCount,
-            operation: operation
+            operation: operation,
+            remoteRunning: remoteRunning
         )
     }
 
@@ -63,6 +67,8 @@ enum CommandBlocker: Sendable, Equatable {
     case noStash
     case conflicts
     case operationInProgress(OperationProgress.Kind)
+    /// The same fetch, pull or push is still running.
+    case remoteRunning(RemoteActivity.Kind)
     case noOperation
     /// The branch has commits the target does not have.
     case notFastForward
@@ -99,7 +105,9 @@ enum CommandBlocker: Sendable, Equatable {
 /// The enabled rules of the repository commands, one function per command family. Nil means the command can run.
 enum CommandRules {
     static func fetch(_ state: RepositoryCommandState) -> CommandBlocker? {
-        state.remotes.isEmpty ? .noRemote : nil
+        if state.remotes.isEmpty { return .noRemote }
+        if state.remoteRunning.contains(.fetch) { return .remoteRunning(.fetch) }
+        return nil
     }
 
     static func pull(_ state: RepositoryCommandState) -> CommandBlocker? {
@@ -107,6 +115,7 @@ enum CommandRules {
         if state.remotes.isEmpty { return .noRemote }
         if state.upstream == nil { return .noUpstream }
         if let operation = state.operation { return .operationInProgress(operation) }
+        if state.remoteRunning.contains(.pull) { return .remoteRunning(.pull) }
         return nil
     }
 
@@ -115,11 +124,14 @@ enum CommandRules {
         if state.branch == nil { return .detachedHead }
         if state.headSHA == nil { return .noCommits }
         if state.remotes.isEmpty { return .noRemote }
+        if state.remoteRunning.contains(.push) { return .remoteRunning(.push) }
         return nil
     }
 
     static func pushTags(_ state: RepositoryCommandState) -> CommandBlocker? {
-        state.remotes.isEmpty ? .noRemote : nil
+        if state.remotes.isEmpty { return .noRemote }
+        if state.remoteRunning.contains(.push) { return .remoteRunning(.push) }
+        return nil
     }
 
     static func commit(_ state: RepositoryCommandState) -> CommandBlocker? {

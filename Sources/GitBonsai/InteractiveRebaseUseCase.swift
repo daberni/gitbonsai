@@ -226,7 +226,7 @@ final class InteractiveRebaseUseCase {
         let worktree = viewModel.worktree
         Task {
             do {
-                let outcome = try await Signposts.measure("rebase.interactive", note) { try await worktree.startInteractiveRebase(plan) }
+                let outcome = try await viewModel.write(operation: note) { try await Signposts.measure("rebase.interactive", note) { try await worktree.startInteractiveRebase(plan) } }
                 await viewModel.refresh(note: note, focus: .followHead)
                 switch outcome {
                 case .finished:

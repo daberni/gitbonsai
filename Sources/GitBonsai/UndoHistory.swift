@@ -29,17 +29,6 @@ extension CheckoutTarget {
     }
 }
 
-extension GraphViewModel {
-    /// Runs `body` and, when it moved HEAD or a ref of `scope`, offers to undo it; nil runs it without.
-    func withUndoPoint<T>(scope: UndoScope?, operation: String, _ body: () async throws -> T) async throws -> T {
-        guard let scope else { return try await body() }
-        let point = await worktree.undoPoint(watching: scope.refs, reset: scope.reset)
-        let result = try await body()
-        if let finished = await worktree.finishUndoPoint(point) { undoOffer = UndoOffer(step: .refs(finished), operation: operation) }
-        return result
-    }
-}
-
 /// "Undo" in the status line after a local operation that lost no commits: a rebase, cherry-pick, revert, merge, reset, amend, checkout, branch or tag deletion, the removal of a remote, and an interactive rebase of the app.
 /// Local operations run without asking, because this puts the refs back; it is offered only while HEAD and the refs are still where the operation left them.
 @MainActor

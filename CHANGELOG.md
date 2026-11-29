@@ -34,6 +34,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Fixed
 
+- Checking out a remote branch whose local branch is checked out in a worktree that another tab already shows now updates it in that tab, so its reset or join can be undone there; before, it ran from the first tab without any Undo.
 - Editing a commit message starts from the message exactly as it is stored: a subject that runs over several lines no longer comes back joined into one.
 - A double click into a diff hunk, the whole file or the merge window selects the word under the pointer and a triple click the line, also right after another click or with text already selected; dragging on extends by words or lines.
 - Double-clicking a ref pill in the history acts on the pill that was clicked: the expanded labels no longer open between the two clicks, a double click on a tag no longer checks out a branch, and labels that do not fit on one line expand into a list with one label per line on a neutral ground.
@@ -43,6 +44,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - In a narrow history column the operation banner keeps its step and conflict count whole: branch names shorten in the middle first, then only the operation's name remains, and the full description shows as a tooltip.
 - The Remove Worktree sheet shows the worktree and the “Also delete branch” checkbox on their own lines, and the message box of the Squash sheet opens at its first line with an inset, growing with the message before it scrolls.
 - A branch whose upstream was deleted on the remote no longer offers Delete Branches…, which would only have deleted the local branch.
+- Pressing Fetch, Pull or Push again, from the menu, the command bar or a context menu, while the same operation still runs no longer starts a second git run that fails on git's lock files; the command shows as running instead. A second action of a tab that writes while another still runs, a commit, checkout, pull, stash, rebase, conflict resolution or staging included, waits until the running one has finished instead of failing on the index lock; the same action started twice runs once.
+- The "Reset to …" button of a branch whose own commits could not be counted says that it drops them, instead of looking like a reset that drops nothing.
 - Rebase plans, squashing and moving commits report git's real error, such as a cancelled run, instead of claiming a root commit, a commit off the branch or nothing to rebase; the preview no longer over-counts commits when `git cherry` fails.
 - Undo of a finished interactive rebase is no longer lost when its record could not be written; the remote tag check stops git as soon as it is cancelled.
 
