@@ -5,6 +5,11 @@ set -euo pipefail
 target="${1:?target dir}"
 count="${2:-100000}"
 branches="${3:-8}"
+# Only an empty folder or a repository an earlier run left is replaced; anything else is refused rather than deleted.
+if [[ -e "$target" && ! -d "$target/.git" && -n "$(ls -A "$target" 2>/dev/null)" ]]; then
+    echo "Refusing to replace $target: it is neither empty nor a git repository." >&2
+    exit 1
+fi
 rm -rf "$target"
 mkdir -p "$target"
 git -C "$target" init -q -b main
