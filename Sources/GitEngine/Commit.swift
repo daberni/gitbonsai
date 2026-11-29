@@ -10,9 +10,9 @@ public struct Commit: Sendable, Hashable, Identifiable {
     public let committerName: String
     public let committerEmail: String
     public let committerDate: Date
-    public let subject: String
-    public let body: String
-    /// The trailers of the message, such as co-authors and sign-offs; they are still part of `body`.
+    /// The message as git stores it (`%B`), without surrounding blank lines.
+    public let message: String
+    /// The trailers of the message, such as co-authors and sign-offs; they are still part of `message`.
     public let trailers: [CommitTrailer]
 
     public init(
@@ -24,8 +24,7 @@ public struct Commit: Sendable, Hashable, Identifiable {
         committerName: String,
         committerEmail: String,
         committerDate: Date,
-        subject: String,
-        body: String,
+        message: String,
         trailers: [CommitTrailer] = []
     ) {
         self.id = id
@@ -36,13 +35,45 @@ public struct Commit: Sendable, Hashable, Identifiable {
         self.committerName = committerName
         self.committerEmail = committerEmail
         self.committerDate = committerDate
-        self.subject = subject
-        self.body = body
+        self.message = message
         self.trailers = trailers
+    }
+
+    /// The first paragraph of `message` on one line, as git's `%s` prints it: git ends the subject at the first blank line and joins its lines with spaces.
+    public var subject: String {
+        let paragraph = message[..<(Self.endOfSubject(in: message) ?? message.endIndex)]
+        guard paragraph.contains("\n") else { return String(paragraph) }
+        return paragraph.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " ")
+    }
+
+    /// What follows the subject's paragraph, as git's `%b` prints it.
+    public var body: String {
+        guard var start = Self.endOfSubject(in: message) else { return "" }
+        // Blank lines between subject and body go; the indentation of the body's first line stays.
+        while start < message.endIndex {
+            let lineEnd = message[start...].firstIndex(of: "\n") ?? message.endIndex
+            guard message[start..<lineEnd].allSatisfy(Self.isBlank) else { break }
+            start = lineEnd == message.endIndex ? lineEnd : message.index(after: lineEnd)
+        }
+        return String(message[start...])
     }
 
     public var coAuthors: [CommitTrailer] { trailers.filter(\.isCoAuthor) }
 
     public var isMerge: Bool { parents.count > 1 }
     public var shortID: String { id.short }
+
+    private static func isBlank(_ character: Character) -> Bool { character == " " || character == "\t" }
+
+    /// Where the first blank line after the subject starts, or nil for a message that is all subject.
+    private static func endOfSubject(in message: String) -> String.Index? {
+        var lineStart = message.startIndex
+        while let newline = message[lineStart...].firstIndex(of: "\n") {
+            let next = message.index(after: newline)
+            let lineEnd = message[next...].firstIndex(of: "\n") ?? message.endIndex
+            if message[next..<lineEnd].allSatisfy(isBlank) { return newline }
+            lineStart = next
+        }
+        return nil
+    }
 }

@@ -1,8 +1,8 @@
 import Foundation
 
-/// Where one side of a file change is stored: an object git names by `<rev>:<path>` (`:<path>` for the index), or the file in the working tree.
+/// Where one side of a file change is stored: a blob named by the revision `<rev>:<path>` (`:<path>` for the index), or the file in the working tree.
 public enum BlobLocation: Sendable, Hashable {
-    case object(String)
+    case object(Revision)
     case workingTree(String)
 }
 
@@ -75,7 +75,7 @@ extension Worktree {
     public func blobSize(at location: BlobLocation) async -> Int? {
         switch location {
         case .object(let name):
-            guard let result = try? await runner.run(["cat-file", "-s", name]) else { return nil }
+            guard let result = try? await runner.run(["cat-file", "-s", name.rawValue]) else { return nil }
             return Int(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
         case .workingTree(let relativePath):
             let attributes = try? FileManager.default.attributesOfItem(atPath: workingTreeURL(relativePath).path)
@@ -86,7 +86,7 @@ extension Worktree {
     /// The raw content of one side as stored: no smudge filters, so an LFS file reads as its pointer.
     public func blobData(at location: BlobLocation) async throws -> Data {
         switch location {
-        case .object(let name): try await runner.run(["cat-file", "blob", name]).stdout
+        case .object(let name): try await runner.run(["cat-file", "blob", name.rawValue]).stdout
         case .workingTree(let relativePath): try Data(contentsOf: workingTreeURL(relativePath))
         }
     }

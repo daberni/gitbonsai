@@ -1,13 +1,13 @@
 import Foundation
 
 /// Parses `git status --porcelain=v2 -z --branch --untracked-files=all`.
-public enum StatusParser {
-    public struct ParseError: Error, CustomStringConvertible {
-        public let line: String
-        public var description: String { "unrecognized status line: \(line)" }
+enum StatusParser {
+    struct ParseError: Error, CustomStringConvertible {
+        let line: String
+        var description: String { "unrecognized status line: \(line)" }
     }
 
-    public static func parse(_ data: Data) throws -> RepositoryStatus {
+    static func parse(_ data: Data) throws -> RepositoryStatus {
         let items = data.split(separator: 0, omittingEmptySubsequences: true).map { String(decoding: $0, as: UTF8.self) }
         var headSHA: String?
         var branch: String?

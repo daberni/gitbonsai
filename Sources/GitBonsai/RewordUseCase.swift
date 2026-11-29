@@ -33,8 +33,7 @@ final class RewordUseCase {
     func begin(_ commit: Commit) {
         guard !isEditing, let detail, access(commit) == .allowed else { return NSSound.beep() }
         resetState()
-        let message = commit.body.isEmpty ? commit.subject : "\(commit.subject)\n\n\(commit.body)"
-        let editor = CommitMessageEditor(message: message)
+        let editor = CommitMessageEditor(message: commit.message)
         editor.onSave = { [weak self] in self?.save() }
         editor.onCancel = { [weak self] in self?.cancel() }
         guard detail.beginEditingMessage(of: commit.id, with: editor) else { return NSSound.beep() }
@@ -97,8 +96,8 @@ final class RewordUseCase {
             guard let self else { return }
             do {
                 switch try await worktree.reword(plan, message: message) {
-                case let .rewritten(sha):
-                    onRewritten?(commit.id, sha)
+                case let .finished(rewritten):
+                    if let rewritten { onRewritten?(commit.id, rewritten) }
                     await viewModel.refresh(note: note)
                 case let .stopped(progress, output):
                     await viewModel.refresh(note: note)

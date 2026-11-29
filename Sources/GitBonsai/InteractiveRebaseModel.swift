@@ -7,12 +7,12 @@ import GitEngine
 final class InteractiveRebaseModel {
     let branch: Ref
     /// The commit the steps land on, and how the sheet names it: main or a short SHA.
-    let targetCommit: RebaseCommit
+    let targetCommit: Commit
     let targetName: RefString
     let hasLocalChanges: Bool
     private(set) var range: RebaseRange
-    private(set) var baseCommit: RebaseCommit
-    private(set) var original: [RebaseCommit]
+    private(set) var baseCommit: Commit
+    private(set) var original: [Commit]
     /// Commits of the range that are already in the upstream.
     private(set) var published: Int
     private(set) var plan: RebasePlan
@@ -20,7 +20,7 @@ final class InteractiveRebaseModel {
     /// The range was replaced: the rows are new.
     var onReload: (() -> Void)?
 
-    init(branch: Ref, range: RebaseRange, base: RebaseCommit, target: RebaseCommit, targetName: RefString, branches: [ObjectName: [Ref]], published: Int, hasLocalChanges: Bool) {
+    init(branch: Ref, range: RebaseRange, base: Commit, target: Commit, targetName: RefString, branches: [ObjectName: [Ref]], published: Int, hasLocalChanges: Bool) {
         self.branch = branch
         self.targetCommit = target
         self.targetName = targetName
@@ -35,7 +35,7 @@ final class InteractiveRebaseModel {
     }
 
     /// Starts over from another old base; the options stay as chosen.
-    func replace(range: RebaseRange, base: RebaseCommit, branches: [ObjectName: [Ref]], published: Int) {
+    func replace(range: RebaseRange, base: Commit, branches: [ObjectName: [Ref]], published: Int) {
         var plan = RebasePlan(range: range, branches: branches)
         plan.autostash = self.plan.autostash
         if !branches.isEmpty, !self.plan.branches.isEmpty { plan.updateRefs = self.plan.updateRefs }

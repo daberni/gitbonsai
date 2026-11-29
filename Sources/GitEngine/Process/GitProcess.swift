@@ -3,9 +3,9 @@ import Synchronization
 import os
 
 /// A git command that `GitRunner.start` started and that runs until `result()` sees it exit.
-public final class GitProcess: Sendable {
+final class GitProcess: Sendable {
     /// The process group of git and everything it starts.
-    public let processGroup: pid_t
+    let processGroup: pid_t
     private let execution: ProcessExecution
     private let runner: GitRunner
     private let arguments: [String]
@@ -25,7 +25,7 @@ public final class GitProcess: Sendable {
     }
 
     /// Waits for git to exit; throws `GitError` on an exit code outside the accepted ones. Cancelling the waiting task terminates git.
-    public func result() async throws -> GitCommandResult {
+    func result() async throws -> GitCommandResult {
         awaited.withLock { $0 = true }
         let outcome = try await execution.outcome()
         let result = GitCommandResult(arguments: arguments, stdout: collector.data, stderr: outcome.stderr, exitCode: outcome.exitCode, duration: outcome.duration)

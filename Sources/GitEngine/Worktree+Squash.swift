@@ -33,7 +33,7 @@ extension Worktree {
     }
 
     /// The messages of `commits`, oldest first, joined with a blank line as `git rebase -i` joins a squash; the trailers of all of them (`Co-Authored-By: …`) follow once at the end, each kept the first time it appears.
-    public static func squashMessage(_ commits: [RebaseCommit]) -> String {
+    public static func squashMessage(_ commits: [Commit]) -> String {
         var bodies: [String] = []
         var trailers: [String] = []
         for commit in commits {

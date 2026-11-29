@@ -6,7 +6,7 @@ import GitEngine
 final class CommitSearchTests: XCTestCase {
     private func commit(_ id: String, subject: String, body: String = "", author: String = "Ada Lovelace", email: String = "ada@example.com") -> Commit {
         let date = Date(timeIntervalSince1970: 0)
-        return Commit(id: ObjectName(id), parents: [], authorName: author, authorEmail: email, authorDate: date, committerName: author, committerEmail: email, committerDate: date, subject: subject, body: body)
+        return Commit(id: ObjectName(id), parents: [], authorName: author, authorEmail: email, authorDate: date, committerName: author, committerEmail: email, committerDate: date, message: body.isEmpty ? subject : "\(subject)\n\n\(body)")
     }
 
     func testEmptyQueryIsNoSearch() {

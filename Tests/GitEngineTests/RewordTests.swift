@@ -29,7 +29,7 @@ final class RewordTests: XCTestCase {
         let outcome = try await repo.reword(plan, message: message)
 
         let after = try fixture.objectName("HEAD")
-        XCTAssertEqual(outcome, .rewritten(after))
+        XCTAssertEqual(outcome, .finished(firstCommit: after))
         XCTAssertNotEqual(after, before)
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%B"), message)
         XCTAssertEqual(try fixture.objectName("HEAD^{tree}"), tree, "the staged file stays out of the commit")
@@ -57,7 +57,7 @@ final class RewordTests: XCTestCase {
         let outcome = try await repo.reword(plan, message: "c reworded")
 
         let after = try fixture.objectName("HEAD")
-        XCTAssertEqual(outcome, .rewritten(after))
+        XCTAssertEqual(outcome, .finished(firstCommit: after))
         XCTAssertEqual(try fixture.objectName("stacked"), after)
     }
 
@@ -77,7 +77,7 @@ final class RewordTests: XCTestCase {
         let outcome = try await repo.reword(plan, message: "a – überarbeitet\n\nmit Text")
 
         let rewritten = try fixture.objectName("HEAD~2")
-        XCTAssertEqual(outcome, .rewritten(rewritten))
+        XCTAssertEqual(outcome, .finished(firstCommit: rewritten))
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%B", rewritten), "a – überarbeitet\n\nmit Text")
         XCTAssertEqual(try fixture.git("log", "--reverse", "--format=%s", "HEAD~3..HEAD"), "a – überarbeitet\nb\nc")
         XCTAssertEqual(try status(fixture), " M c.txt\nA  staged.txt", "the autostash brings the changes back with what was staged")

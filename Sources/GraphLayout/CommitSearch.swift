@@ -27,7 +27,8 @@ public struct CommitSearch: Sendable, Equatable {
 
     public func matches(_ commit: Commit, refNames: [String] = []) -> Bool {
         if matchesSHA(commit.id) { return true }
-        return contains(commit.subject) || contains(commit.authorName) || contains(commit.authorEmail) || refNames.contains(where: contains) || contains(commit.body) || commit.coAuthors.contains { contains($0.value) }
+        // The message holds the subject, so it is searched once.
+        return contains(commit.message) || contains(commit.authorName) || contains(commit.authorEmail) || refNames.contains(where: contains) || commit.coAuthors.contains { contains($0.value) }
     }
 
     /// Whether the query is a prefix of `id`, long enough to count as one.

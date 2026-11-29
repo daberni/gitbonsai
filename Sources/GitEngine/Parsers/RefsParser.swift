@@ -1,15 +1,15 @@
 import Foundation
 
 /// Parses `git for-each-ref` output in the format produced by `formatArgument` into a `RefListing`.
-public enum RefsParser {
+enum RefsParser {
     /// `--format=` argument: refname, objecttype, objectname, peeled objectname (`*objectname`), upstream, upstream track (`[ahead 1, behind 2]`), peeled objecttype, creator date and subject, and the date and subject of the commit an annotated tag points to.
-    public static var formatArgument: String {
+    static var formatArgument: String {
         let fields = ["%(refname)", "%(objecttype)", "%(objectname)", "%(*objectname)", "%(upstream)", "%(upstream:track)", "%(*objecttype)", "%(creatordate:unix)", "%(contents:subject)", "%(*committerdate:unix)", "%(*subject)", "%(upstream:remotename)", "%(upstream:remoteref)"]
         return "--format=" + fields.joined(separator: "%1f") + "%1e"
     }
 
     /// `remotes` are the configured remotes; a remote-tracking branch belongs to the longest one its name starts with, since a remote name may contain `/`.
-    public static func parse(_ data: Data, remotes: [Remote]) -> RefListing {
+    static func parse(_ data: Data, remotes: [Remote]) -> RefListing {
         var listing = RefListing()
         for fields in FieldRecords.parse(data) {
             guard fields.count == 13, !fields[0].isEmpty else { continue }

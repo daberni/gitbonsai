@@ -18,7 +18,7 @@ final class SquashTests: XCTestCase {
         var plan = try await repo.squashPlan(commits)
         if let message, let head = plan.steps.first?.commit?.id { plan.messages[head] = message }
         let outcome = try await repo.startInteractiveRebase(plan)
-        XCTAssertEqual(outcome, .finished)
+        guard case .finished = outcome else { return XCTFail("\(outcome)") }
     }
 
     func testSquashInTheMiddleReplaysTheCommitsAboveAndKeepsTheOldestAuthor() async throws {
@@ -59,12 +59,12 @@ final class SquashTests: XCTestCase {
 
     func testTrailersAreDeduplicatedAtTheEnd() {
         let commits = [
-            RebaseCommit(id: "1", parents: [], subject: "one", message: "one\n\nBody one.\n\nCo-Authored-By: A <a@x>"),
-            RebaseCommit(id: "2", parents: [], subject: "two", message: "two\n\nCo-Authored-By: A <a@x>\nCo-Authored-By: B <b@x>"),
-            RebaseCommit(id: "3", parents: [], subject: "three", message: "three\n\nNot: a trailer block\nbecause of this line"),
+            Commit(id: "1", parents: [], message: "one\n\nBody one.\n\nCo-Authored-By: A <a@x>"),
+            Commit(id: "2", parents: [], message: "two\n\nCo-Authored-By: A <a@x>\nCo-Authored-By: B <b@x>"),
+            Commit(id: "3", parents: [], message: "three\n\nNot: a trailer block\nbecause of this line"),
         ]
         XCTAssertEqual(Worktree.squashMessage(commits), "one\n\nBody one.\n\ntwo\n\nthree\n\nNot: a trailer block\nbecause of this line\n\nCo-Authored-By: A <a@x>\nCo-Authored-By: B <b@x>")
-        XCTAssertEqual(Worktree.squashMessage([RebaseCommit(id: "1", parents: [], subject: "Fix: thing", message: "Fix: thing")]), "Fix: thing", "a subject is never a trailer")
+        XCTAssertEqual(Worktree.squashMessage([Commit(id: "1", parents: [], message: "Fix: thing")]), "Fix: thing", "a subject is never a trailer")
     }
 
     func testTrailersSurviveTheRun() async throws {

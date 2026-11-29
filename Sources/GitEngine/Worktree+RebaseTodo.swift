@@ -85,13 +85,13 @@ public enum RebaseTodoLine: Sendable, Equatable {
 public struct RebaseRange: Sendable, Equatable {
     public let base: ObjectName
     public let target: ObjectName
-    public let commits: [RebaseCommit]
+    public let commits: [Commit]
     /// Commits whose changes the target already has, by patch-id.
     public let alreadyOnTarget: Set<ObjectName>
     /// Merges between base and HEAD that the rebase leaves out, replaying only their commits.
     public let flattenedMerges: Int
 
-    public init(base: ObjectName, target: ObjectName, commits: [RebaseCommit], alreadyOnTarget: Set<ObjectName>, flattenedMerges: Int = 0) {
+    public init(base: ObjectName, target: ObjectName, commits: [Commit], alreadyOnTarget: Set<ObjectName>, flattenedMerges: Int = 0) {
         self.base = base
         self.target = target
         self.commits = commits
@@ -102,31 +102,13 @@ public struct RebaseRange: Sendable, Equatable {
     public var isInPlace: Bool { base == target }
 }
 
-/// A commit between the base and HEAD that an interactive rebase replays.
-public struct RebaseCommit: Sendable, Equatable, Identifiable {
-    public let id: ObjectName
-    public let parents: [ObjectName]
-    public let subject: String
-    /// The full message as git stores it, subject included.
-    public let message: String
-
-    public init(id: ObjectName, parents: [ObjectName], subject: String, message: String) {
-        self.id = id
-        self.parents = parents
-        self.subject = subject
-        self.message = message
-    }
-
-    public var shortID: String { id.short }
-}
-
 /// One entry of the plan: a commit with its action, or a command git runs between commits.
 public struct RebaseStep: Sendable, Equatable, Identifiable {
     public var action: RebaseAction
-    public let commit: RebaseCommit?
+    public let commit: Commit?
     public let command: String?
 
-    public init(_ action: RebaseAction, _ commit: RebaseCommit) {
+    public init(_ action: RebaseAction, _ commit: Commit) {
         self.action = action
         self.commit = commit
         self.command = nil
@@ -144,7 +126,7 @@ public struct RebaseStep: Sendable, Equatable, Identifiable {
 /// A commit of the history after the rebase: one replayed commit with the commits squashed or fixed up into it.
 public struct RebaseResultCommit: Sendable, Equatable {
     /// The commit that keeps its place; the others melt into it.
-    public let head: RebaseCommit
+    public let head: Commit
     public let headAction: RebaseAction
     public let folded: [RebaseStep]
     public let message: String
@@ -181,7 +163,7 @@ public struct RebasePlan: Sendable, Equatable {
     }
 
     /// Picks every commit in its current order.
-    public init(base: ObjectName, commits: [RebaseCommit], branches: [ObjectName: [Ref]] = [:]) {
+    public init(base: ObjectName, commits: [Commit], branches: [ObjectName: [Ref]] = [:]) {
         self.init(base: base, steps: commits.map { RebaseStep(.pick, $0) }, branches: branches, updateRefs: !branches.isEmpty)
     }
 
@@ -269,7 +251,7 @@ public struct RebasePlan: Sendable, Equatable {
     }
 
     /// True when the rebase would rewrite nothing: `commits` picked in their order, every message as it was.
-    public func isUnchanged(from commits: [RebaseCommit]) -> Bool {
+    public func isUnchanged(from commits: [Commit]) -> Bool {
         steps.allSatisfy { $0.action == .pick } && steps.compactMap(\.commit?.id) == commits.map(\.id) && result.allSatisfy { !$0.isMessageChanged }
     }
 

@@ -33,6 +33,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Fixed
 
+- Editing a commit message starts from the message exactly as it is stored: a subject that runs over several lines no longer comes back joined into one.
 - A double click into a diff hunk, the whole file or the merge window selects the word under the pointer and a triple click the line, also right after another click or with text already selected; dragging on extends by words or lines.
 - Double-clicking a ref pill in the history acts on the pill that was clicked: the expanded labels no longer open between the two clicks, a double click on a tag no longer checks out a branch, and labels that do not fit on one line expand into a list with one label per line on a neutral ground.
 - Resolving a conflict in the merge tool no longer leaves a `<file>.orig` backup in the working directory, unless `mergetool.keepBackup` is set in the git config, and while the merge tool is open the file list no longer shows the `_BASE_`, `_LOCAL_`, `_REMOTE_` and `_BACKUP_` copies git writes for it.

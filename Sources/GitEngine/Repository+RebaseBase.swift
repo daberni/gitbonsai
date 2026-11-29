@@ -134,7 +134,7 @@ extension Repository {
     }
 
     /// Local branches that point at one of `commits`, by commit. Branches checked out in a worktree are left out: git refuses to move them.
-    public func stackedBranches(in commits: [RebaseCommit]) async -> [ObjectName: [Ref]] {
+    public func stackedBranches(in commits: [Commit]) async -> [ObjectName: [Ref]] {
         let ids = Set(commits.map(\.id))
         guard let result = try? await runner.run(["for-each-ref", "--format=%(objectname)%00%(refname)%00%(worktreepath)", "refs/heads"]) else { return [:] }
         var branches: [ObjectName: [Ref]] = [:]

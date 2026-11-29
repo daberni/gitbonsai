@@ -14,6 +14,12 @@ extension Repository {
     public func mergeBase(_ first: Revision, _ second: Revision) async -> ObjectName? { await mergeBaseOf(first, second) }
     /// The number of commits in `base..tip`, which a rebase from `base` moves.
     public func commitCount(from base: Revision, to tip: Revision) async throws -> Int { try await countCommits(from: base, to: tip) }
+
+    /// The commit `revision` names with its message and authorship, as `git log -1` reads it; nil when it names none.
+    public func readCommit(_ revision: Revision) async -> Commit? {
+        guard let id = try? await commit(of: revision), let result = try? await runner.run(["log", "-1", LogFormat.formatArgument, id.rawValue]) else { return nil }
+        return LogParser.parse(result.stdout).first
+    }
 }
 
 /// Reading single values: the commit a revision names and a config value.

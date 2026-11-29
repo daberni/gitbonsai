@@ -35,7 +35,7 @@ final class InteractiveRebaseOntoTests: XCTestCase {
             plan.messages[id] = "reworded"
         }
         let outcome = try await repo.startInteractiveRebase(plan)
-        XCTAssertEqual(outcome, .finished)
+        if case .stopped = outcome { XCTFail("\(outcome)") }
         return range
     }
 
@@ -142,7 +142,8 @@ final class InteractiveRebaseOntoTests: XCTestCase {
         XCTAssertEqual(range.flattenedMerges, 1)
         let outcome = try await fixture.worktree.startInteractiveRebase(RebasePlan(range: range))
 
-        XCTAssertEqual(outcome, .finished)
+        guard case let .finished(firstCommit) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(try subjects(fixture, "main..work"), ["w1", "y1"])
+        XCTAssertEqual(firstCommit, try fixture.objectName("work~1"), "the first step, y1, lands below w1")
     }
 }

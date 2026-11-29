@@ -205,7 +205,7 @@ public actor GitRunner {
     }
 
     /// Starts a read-only command, like `run`, for a caller that needs the running process before it waits for it, such as the process group of a merge tool. `result()` waits; the returned process must be awaited.
-    public func start(_ arguments: [String], environment: [String: String] = [:], accepting exitCodes: Set<Int32> = [0]) throws -> GitProcess {
+    func start(_ arguments: [String], environment: [String: String] = [:], accepting exitCodes: Set<Int32> = [0]) throws -> GitProcess {
         let execution = ProcessExecution(
             gitPath: gitPath,
             arguments: Self.baseArguments + arguments,

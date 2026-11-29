@@ -56,7 +56,7 @@ final class InteractiveRebaseTests: XCTestCase {
     }
 
     func testUpdateRefLinesFollowTheChainThatMeltsIntoTheirCommit() {
-        let commits = ["a", "b", "c"].map { RebaseCommit(id: ObjectName("sha-\($0)"), parents: [], subject: $0, message: $0) }
+        let commits = ["a", "b", "c"].map { Commit(id: ObjectName("sha-\($0)"), parents: [], message: $0) }
         var plan = RebasePlan(base: "base", commits: commits, branches: ["sha-a": ["refs/heads/feature"]])
         plan.steps[1].action = .fixup
         XCTAssertEqual(plan.todoText, "pick sha-a a\nfixup sha-b b\nupdate-ref refs/heads/feature\npick sha-c c\n")
@@ -65,7 +65,7 @@ final class InteractiveRebaseTests: XCTestCase {
     }
 
     func testPlanProblemsAndResult() {
-        let commits = ["a", "b", "c"].map { RebaseCommit(id: ObjectName($0), parents: [], subject: $0, message: "\($0) subject\n\n\($0) body") }
+        let commits = ["a", "b", "c"].map { Commit(id: ObjectName($0), parents: [], message: "\($0) subject\n\n\($0) body") }
         var plan = RebasePlan(base: "base", commits: commits)
         plan.steps[0].action = .drop
         plan.steps[1].action = .squash
@@ -93,7 +93,7 @@ final class InteractiveRebaseTests: XCTestCase {
 
         let outcome = try await repo.startInteractiveRebase(plan)
 
-        XCTAssertEqual(outcome, .finished)
+        guard case .finished = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(try subjects(fixture, "\(base)..main"), ["b", "d", "c", "a"])
     }
 
@@ -107,7 +107,7 @@ final class InteractiveRebaseTests: XCTestCase {
 
         let outcome = try await repo.startInteractiveRebase(plan)
 
-        XCTAssertEqual(outcome, .finished)
+        guard case .finished = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(try messages(fixture, "\(base)..main"), ["c und a zusammen", "b neu formuliert\n\n#42 bleibt als Text"])
         XCTAssertEqual(try fixture.git("ls-tree", "--name-only", "HEAD~1"), "a.txt\nbase.txt\nc.txt", "a melted into c")
         XCTAssertFalse(try fixture.git("ls-tree", "--name-only", "HEAD").contains("d.txt"), "d was dropped")
@@ -341,7 +341,9 @@ final class InteractiveRebaseTests: XCTestCase {
             _ = try await repo.rebaseCommits(after: base)
             XCTFail("the merge brings in a commit the base does not have")
         } catch let error as RebasePlanError {
-            XCTAssertEqual(error, .mergeInRange(bringsIn: [RebaseCommit(id: side, parents: [base], subject: "side", message: "side")]))
+            guard case let .mergeInRange(broughtIn) = error else { return XCTFail("\(error)") }
+            XCTAssertEqual(broughtIn.map(\.id), [side])
+            XCTAssertEqual(broughtIn.map(\.message), ["side"])
         }
         try fixture.git("switch", "-q", "-c", "other", base)
         try fixture.commit("other", file: "other.txt")
@@ -372,7 +374,7 @@ final class InteractiveRebaseTests: XCTestCase {
         XCTAssertEqual(range.flattenedMerges, 1)
         let outcome = try await repo.startInteractiveRebase(RebasePlan(range: range))
 
-        XCTAssertEqual(outcome, .finished)
+        guard case .finished = outcome else { return XCTFail("\(outcome)") }
         XCTAssertEqual(try subjects(fixture, "main..feature"), ["f1", "f2"])
         XCTAssertEqual(try fixture.git("rev-list", "--merges", "--count", "main..feature"), "0")
     }

@@ -71,7 +71,7 @@ struct HistoryRows {
             workingDirectory = WorkingDirectoryRow.insertOnUnbornHead(id: Self.wipID, into: &rows)
         }
         let now = Date()
-        commits.insert(Commit(id: Self.wipID, parents: head.map { [$0] } ?? [], authorName: "", authorEmail: "", authorDate: now, committerName: "", committerEmail: "", committerDate: now, subject: "", body: ""), at: 0)
+        commits.insert(Commit(id: Self.wipID, parents: head.map { [$0] } ?? [], authorName: "", authorEmail: "", authorDate: now, committerName: "", committerEmail: "", committerDate: now, message: ""), at: 0)
         kinds.insert(.wip, at: 0)
         return true
     }

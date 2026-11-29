@@ -26,7 +26,7 @@ enum Fixtures {
         commits.reserveCapacity(count)
         func add(_ branch: String, _ parents: [String], _ index: Int) {
             let id = "c\(index)"
-            commits.append(commit(id, parents: parents, subject: id))
+            commits.append(commit(id, parents: parents, message: id))
             heads[branch] = id
         }
         add("main", [], 0)
@@ -47,12 +47,11 @@ enum Fixtures {
         return commits.reversed()
     }
 
-    private static func commit(_ id: String, parents: [String] = [], subject: String, body: String = "", author: String = "a", email: String = "a@x") -> Commit {
+    private static func commit(_ id: String, parents: [String] = [], message: String, author: String = "a", email: String = "a@x") -> Commit {
         let date = Date(timeIntervalSince1970: 0)
-        return Commit(id: ObjectName(id), parents: parents.map { ObjectName($0) }, authorName: author, authorEmail: email, authorDate: date, committerName: author, committerEmail: email, committerDate: date, subject: subject, body: body)
+        return Commit(id: ObjectName(id), parents: parents.map { ObjectName($0) }, authorName: author, authorEmail: email, authorDate: date, committerName: author, committerEmail: email, committerDate: date, message: message)
     }
 
-    /// Commits with subjects, bodies and authors like a real history, for the search.
     /// A Swift source file of `lines` lines in repeating declarations, comments and strings, as a large generated or vendored file would look.
     static func largeSourceFile(lines: Int) -> Data {
         var text = ""
@@ -67,9 +66,10 @@ enum Fixtures {
         return Data(text.utf8)
     }
 
+    /// Commits with messages and authors like a real history, for the search.
     static func searchableHistory(count: Int) -> [Commit] {
         (0..<count).map { index in
-            commit(String(format: "%040x", index), subject: "Change number \(index) in module \(index % 97)", body: "Body line for commit \(index).\nRefs #\(index % 1000)", author: "Author \(index % 50)", email: "author\(index % 50)@example.com")
+            commit(String(format: "%040x", index), message: "Change number \(index) in module \(index % 97)\n\nBody line for commit \(index).\nRefs #\(index % 1000)", author: "Author \(index % 50)", email: "author\(index % 50)@example.com")
         }
     }
 

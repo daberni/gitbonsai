@@ -5,7 +5,7 @@ public enum RebasePlanError: Error, Sendable, Equatable {
     /// The base is not an ancestor of HEAD.
     case baseNotInHistory
     /// A merge between the base and HEAD brings in these commits, which the base does not have; flattening it would replay or lose them.
-    case mergeInRange(bringsIn: [RebaseCommit])
+    case mergeInRange(bringsIn: [Commit])
     /// The base is HEAD itself.
     case nothingToRebase
     /// The commit is not on the current branch's own line of commits.
@@ -21,23 +21,16 @@ public enum RebasePlanError: Error, Sendable, Equatable {
     /// A merge lies among or above the commits to squash.
     case containsMerge
     /// The first commit that stays squashes or fixes up, and there is nothing before it to fold into.
-    case nothingToFoldInto(RebaseCommit)
+    case nothingToFoldInto(Commit)
     /// A reword or a squash would leave the commit without a message.
-    case emptyMessage(RebaseCommit)
+    case emptyMessage(Commit)
 }
 
 /// How a started interactive rebase ended for now.
 public enum InteractiveRebaseOutcome: Sendable, Equatable {
-    case finished
+    /// `firstCommit` is the commit the plan's first step became, such as a reworded commit; nil when that step was dropped or git left out commits it found already applied.
+    case finished(firstCommit: ObjectName?)
     /// git stopped at an `edit`, a conflict or a failed `exec`; `output` is what git said.
-    case stopped(OperationProgress, output: String)
-}
-
-/// Where a reword left the commit, or why it has not finished.
-public enum RewordOutcome: Sendable, Equatable {
-    /// The commit with its new message.
-    case rewritten(ObjectName)
-    /// git stopped while replaying the commits above it; `output` is what git said.
     case stopped(OperationProgress, output: String)
 }
 
@@ -58,19 +51,19 @@ extension RebasePlan {
 
 extension Worktree {
     /// The commits `base..HEAD`, oldest first, which an interactive rebase from `base` replays. Refuses a base outside HEAD's history and a range with merges that bring in commits the base lacks.
-    public func rebaseCommits(after base: ObjectName) async throws -> [RebaseCommit] {
+    public func rebaseCommits(after base: ObjectName) async throws -> [Commit] {
         try await inPlaceRange(after: base).commits
     }
 
     /// The first-parent line `base..HEAD` without its merges, and how many merges it drops. A merge whose other parents only bring in what `base` already has (the target pulled in earlier) is flattened like `git rebase -i` does; any other merge is refused with the commits it brings in.
-    private func inPlaceRange(after base: ObjectName) async throws -> (commits: [RebaseCommit], merges: Int) {
+    private func inPlaceRange(after base: ObjectName) async throws -> (commits: [Commit], merges: Int) {
         guard await isAncestor(base.revision, of: .head) else { throw RebasePlanError.baseNotInHistory }
-        let format = "--format=%H%x1f%P%x1f%s%x1f%B%x1e"
-        let line = Self.parseRebaseCommits(try await runner.run(["log", "--reverse", "--first-parent", format, "\(base)..HEAD"]).stdout)
+        let format = LogFormat.formatArgument
+        let line = LogParser.parse(try await runner.run(["log", "--reverse", "--first-parent", format, "\(base)..HEAD"]).stdout)
         let merges = line.filter { $0.parents.count > 1 }
         if !merges.isEmpty {
             // Commits of the range off the first-parent line came in through a merge and are not in the base.
-            let all = Self.parseRebaseCommits(try await runner.run(["log", "--reverse", "--topo-order", "--no-merges", format, "\(base)..HEAD"]).stdout)
+            let all = LogParser.parse(try await runner.run(["log", "--reverse", "--topo-order", "--no-merges", format, "\(base)..HEAD"]).stdout)
             let onLine = Set(line.map(\.id))
             let broughtIn = all.filter { !onLine.contains($0.id) }
             if !broughtIn.isEmpty { throw RebasePlanError.mergeInRange(bringsIn: broughtIn) }
@@ -88,8 +81,8 @@ extension Worktree {
             return RebaseRange(base: base, target: target, commits: range.commits, alreadyOnTarget: [], flattenedMerges: range.merges)
         }
         // Like a plain `git rebase` without --rebase-merges, merges in the range are flattened: only their commits are replayed, in topological order.
-        let result = try await runner.run(["log", "--reverse", "--topo-order", "--no-merges", "--format=%H%x1f%P%x1f%s%x1f%B%x1e", "\(base)..HEAD"])
-        let commits = Self.parseRebaseCommits(result.stdout)
+        let result = try await runner.run(["log", "--reverse", "--topo-order", "--no-merges", LogFormat.formatArgument, "\(base)..HEAD"])
+        let commits = LogParser.parse(result.stdout)
         if commits.isEmpty { throw RebasePlanError.nothingToRebase }
         let merges = try await runner.run(["rev-list", "--count", "--merges", "\(base)..HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         // `git cherry <upstream> <head> <limit>` marks with "-" each commit of limit..head whose patch-id the upstream has.
@@ -98,25 +91,12 @@ extension Worktree {
         return RebaseRange(base: base, target: target, commits: commits, alreadyOnTarget: applied, flattenedMerges: Int(merges) ?? 0)
     }
 
-    /// One commit with its message, as the rebase sheet shows its base and target; nil when `revision` names none.
-    public func rebaseCommit(_ revision: Revision) async -> RebaseCommit? {
-        guard let sha = try? await commit(of: revision), let result = try? await runner.run(["log", "-1", "--format=%H%x1f%P%x1f%s%x1f%B%x1e", sha.rawValue]) else { return nil }
-        return Self.parseRebaseCommits(result.stdout).first
-    }
-
 
     /// Whether `commit` is HEAD or one of its ancestors, which makes a rebase onto it an in-place rebase.
     public func isAncestorOfHead(_ commit: ObjectName) async -> Bool {
         await isAncestor(commit.revision, of: .head)
     }
 
-    static func parseRebaseCommits(_ data: Data) -> [RebaseCommit] {
-        FieldRecords.parse(data, limit: 4).compactMap { fields in
-            guard fields.count == 4, !fields[0].isEmpty else { return nil }
-            let message = fields[3].trimmingCharacters(in: .whitespacesAndNewlines)
-            return RebaseCommit(id: ObjectName(fields[0]), parents: fields[1].split(separator: " ").map { ObjectName(String($0)) }, subject: fields[2], message: message)
-        }
-    }
 
     /// What a rebase of the current branch onto `target` replays. A target in HEAD's history is the in-place rebase from there; otherwise the range starts at the detected base,
     /// the first of tied candidates, or the merge base when nothing better was found.
@@ -139,7 +119,7 @@ extension Worktree {
         guard let base = try? await self.commit(of: below) else {
             throw (try? await self.commit(of: commit.revision)) == nil ? RebasePlanError.notOnCurrentBranch : RebasePlanError.rootCommit
         }
-        let commits: [RebaseCommit]
+        let commits: [Commit]
         do {
             commits = try await rebaseCommits(after: base)
         } catch RebasePlanError.baseNotInHistory {
@@ -166,23 +146,15 @@ extension Worktree {
     /// Gives the commit a plan of `singleStepPlan(.reword(_:), commit:)` starts with the new `message`.
     /// HEAD alone is amended with `git commit --amend --only`, which leaves the index out, so staged changes stay staged and outside the commit; it can be undone like a rebase.
     /// Everything else runs the plan; uncommitted changes are stashed for it and brought back with their staged state when `plan.autostash` is on.
-    public func reword(_ plan: RebasePlan, message: String) async throws -> RewordOutcome {
+    public func reword(_ plan: RebasePlan, message: String) async throws -> InteractiveRebaseOutcome {
         guard let commit = plan.steps.first?.commit else { throw RebasePlanError.nothingToRebase }
         if plan.rewordsHeadAlone, await operationInProgress() == nil {
-            return .rewritten(try await amendHeadMessage(message))
+            return .finished(firstCommit: try await amendHeadMessage(message))
         }
         var plan = plan
         plan.steps[0].action = .reword
         plan.messages[commit.id] = message
-        switch try await startInteractiveRebase(plan) {
-        case let .stopped(progress, output):
-            return .stopped(progress, output: output)
-        case .finished:
-            // Nothing above it was dropped, so the commit is as many first parents below HEAD as there are steps above it.
-            let position = plan.steps.count - 1
-            guard let sha = try? await self.commit(of: position == 0 ? "HEAD" : "HEAD~\(position)") else { throw RebasePlanError.notOnCurrentBranch }
-            return .rewritten(sha)
-        }
+        return try await startInteractiveRebase(plan)
     }
 
     /// Rewrites only HEAD's message and leaves `ORIG_HEAD` and an undo record as a finished rebase does; returns the new HEAD.
@@ -214,12 +186,20 @@ extension Worktree {
         do {
             let result = try await runner.runWrite(arguments, environment: session.environment)
             if let progress = await operationInProgress() { return .stopped(progress, output: result.stderr + result.stdoutString) }
-            return .finished
+            return .finished(firstCommit: await landing(of: plan))
         } catch let error as GitError {
             if let progress = await operationInProgress() { return .stopped(progress, output: error.stderr) }
             session.remove()
             throw error
         }
+    }
+
+    /// Where the plan's first commit landed. The new commits sit on HEAD's first-parent line in the plan's order, unless git left out some it found already applied; then the place is unknown.
+    private func landing(of plan: RebasePlan) async -> ObjectName? {
+        let result = plan.result
+        guard let first = result.first, first.head.id == plan.steps.first?.commit?.id else { return nil }
+        guard (try? await countCommits(from: (plan.onto ?? plan.base).revision, to: .head)) == result.count else { return nil }
+        return try? await commit(of: result.count == 1 ? .head : "HEAD~\(result.count - 1)")
     }
 
     /// Messages the app prepared are taken as they are: lines starting with `#` stay, as in the commit form.

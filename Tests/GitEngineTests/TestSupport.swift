@@ -30,3 +30,10 @@ extension FixtureRepo {
     var worktree: Worktree { Worktree(opening: path) }
     var repository: Repository { worktree.repository }
 }
+
+extension Commit {
+    /// A commit with only what a rebase plan reads: its name, parents and message.
+    init(id: ObjectName, parents: [ObjectName], message: String) {
+        self.init(id: id, parents: parents, authorName: "", authorEmail: "", authorDate: Date(timeIntervalSince1970: 0), committerName: "", committerEmail: "", committerDate: Date(timeIntervalSince1970: 0), message: message)
+    }
+}

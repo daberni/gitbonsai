@@ -5,7 +5,7 @@ import GitEngine
 final class GraphLayoutTests: XCTestCase {
     private func commit(_ id: ObjectName, parents: [ObjectName] = []) -> Commit {
         let date = Date(timeIntervalSince1970: 0)
-        return Commit(id: id, parents: parents, authorName: "a", authorEmail: "a@x", authorDate: date, committerName: "c", committerEmail: "c@x", committerDate: date, subject: id.rawValue, body: "")
+        return Commit(id: id, parents: parents, authorName: "a", authorEmail: "a@x", authorDate: date, committerName: "c", committerEmail: "c@x", committerDate: date, message: id.rawValue)
     }
 
     private func layout(_ commits: [Commit]) -> GraphLayout {

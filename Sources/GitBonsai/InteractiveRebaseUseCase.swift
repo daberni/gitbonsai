@@ -108,7 +108,7 @@ final class InteractiveRebaseUseCase {
             defer { isOpening = false }
             do {
                 let range = try await worktree.rebaseRange(onto: target.id, detection: detection)
-                guard let base = await worktree.rebaseCommit(range.base.revision), let targetCommit = await worktree.rebaseCommit(target.id.revision) else { throw RebasePlanError.baseNotInHistory }
+                guard let base = await worktree.repository.readCommit(range.base.revision), let targetCommit = await worktree.repository.readCommit(target.id.revision) else { throw RebasePlanError.baseNotInHistory }
                 let branches = await worktree.repository.stackedBranches(in: range.commits)
                 let published = await worktree.publishedCommitCount(rewrittenBy: range.base)
                 let model = InteractiveRebaseModel(branch: branch, range: range, base: base, target: targetCommit, targetName: targetName, branches: branches, published: published, hasLocalChanges: hasLocalChanges)
@@ -143,7 +143,7 @@ final class InteractiveRebaseUseCase {
     /// Loads the range from another old base into the open sheet; returns why it cannot.
     private func changeBase(of model: InteractiveRebaseModel, to revision: Revision, onto target: ObjectName) async -> String? {
         let worktree = viewModel.worktree
-        guard let base = await worktree.rebaseCommit(revision) else { return String(localized: "rebase.base.notACommit", defaultValue: "“\(revision.rawValue)” is not a commit", bundle: .module) }
+        guard let base = await worktree.repository.readCommit(revision) else { return String(localized: "rebase.base.notACommit", defaultValue: "“\(revision.rawValue)” is not a commit", bundle: .module) }
         do {
             let range = try await worktree.rebaseRange(from: base.id, onto: target)
             let branches = await worktree.repository.stackedBranches(in: range.commits)

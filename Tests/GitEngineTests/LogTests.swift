@@ -25,6 +25,22 @@ final class LogTests: XCTestCase {
         XCTAssertEqual(commits[0].authorDate, Date(timeIntervalSince1970: 1704110400))
     }
 
+    /// The subject and body come from the whole message; they must read as git's own `%s` and `%b`, also for a subject that wraps and a separator line of spaces.
+    func testSubjectAndBodyFromTheMessageMatchGit() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        try fixture.write("file.txt", "x\n")
+        try fixture.git("add", "-A")
+        try fixture.git("commit", "-q", "--cleanup=verbatim", "-m", "Subject that\nwraps over two lines\n   \n    indented body\nmore\n\nTrailer: value")
+
+        let log = try await fixture.worktree.collectLog()
+        let commit = try XCTUnwrap(log.first)
+
+        XCTAssertEqual(commit.message, "Subject that\nwraps over two lines\n   \n    indented body\nmore\n\nTrailer: value")
+        XCTAssertEqual(commit.subject, try fixture.git("log", "-1", "--format=%s"))
+        XCTAssertEqual(commit.body, try fixture.git("log", "-1", "--format=%b"))
+    }
+
     func testMergeAndOctopusParents() async throws {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }

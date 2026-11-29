@@ -43,8 +43,8 @@ public struct CommitTrailer: Sendable, Hashable {
 }
 
 /// Reads the `Key: value` lines of `git interpret-trailers --parse` and of the log's `%(trailers:only,unfold)`, which use the same parser.
-public enum TrailerParser {
-    public static func parse(_ output: String) -> [CommitTrailer] {
+enum TrailerParser {
+    static func parse(_ output: String) -> [CommitTrailer] {
         output.split(whereSeparator: \.isNewline).compactMap { line in
             guard let colon = line.firstIndex(of: ":") else { return nil }
             let key = line[..<colon].trimmingCharacters(in: .whitespaces)
