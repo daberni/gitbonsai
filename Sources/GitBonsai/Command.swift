@@ -120,11 +120,13 @@ struct CommandShortcut: Equatable {
         if modifiers.contains(.option) { text += "⌥" }
         if shifted { text += "⇧" }
         if modifiers.contains(.command) { text += "⌘" }
-        let names = ["\r": "↩", "\u{1b}": "⎋", "\t": "⇥"]
+        let names = ["\r": "↩", "\u{1b}": "⎋", "\t": "⇥", Self.upArrow: "↑", Self.downArrow: "↓"]
         return text + (names[key] ?? Self.shiftedKeys[key] ?? key.uppercased())
     }
 
     private static let shiftedKeys = ["{": "[", "}": "]"]
+    private static let upArrow = String(UnicodeScalar(NSUpArrowFunctionKey)!)
+    private static let downArrow = String(UnicodeScalar(NSDownArrowFunctionKey)!)
 
     static let commandBar = CommandShortcut("p", [.command, .shift])
     static let settings = CommandShortcut(",")
@@ -156,6 +158,9 @@ struct CommandShortcut: Equatable {
     static let amend = CommandShortcut("\r", [.command, .option])
     /// Edits the selected commit's message in place in the detail panel.
     static let editMessage = CommandShortcut("e")
+    /// Enabled only while the history has focus (`AppDelegate.validateMenuItem`), so other views keep ⌘↑ and ⌘↓.
+    static let goToParent = CommandShortcut(downArrow)
+    static let goToChild = CommandShortcut(upArrow)
     /// ⌃⌘S as in Finder and Mail.
     static let toggleSidebar = CommandShortcut("s", [.command, .control])
     /// ⌥⌘I as the inspector in Finder and Pages; ⌥⌘D belongs to the Dock.

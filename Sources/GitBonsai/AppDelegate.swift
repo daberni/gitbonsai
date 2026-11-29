@@ -91,6 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard menuItem.action == #selector(runMenuCommand(_:)), let id = menuItem.representedObject as? String else { return true }
         if id == CommandSpec.closeTab.id, let window = auxiliaryKeyWindow { return window.styleMask.contains(.closable) }
         if mainWindowShowsSheet, !Self.runsBesideSheets(menuItem) { return false }
+        // A disabled item leaves ⌘↓ and ⌘↑ to the focused view, so text fields keep them for moving to their start and end.
+        if id == CommandSpec.goToParent.id || id == CommandSpec.goToChild.id, !(NSApp.keyWindow?.firstResponder is HistoryTableView) { return false }
         return currentCommands().first { $0.id == id }?.isEnabled ?? false
     }
 
