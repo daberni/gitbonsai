@@ -143,11 +143,8 @@ final class CommitUseCase {
                 }
                 self?.clear()
             } catch {
-                let alert = NSAlert()
-                alert.alertStyle = .warning
-                alert.messageText = amend ? String(localized: "failure.commit.amendFailed", defaultValue: "Amend failed", bundle: .module) : String(localized: "failure.commit.failed", defaultValue: "Commit failed", bundle: .module)
-                alert.informativeText = (error as? GitError)?.stderr.trimmingCharacters(in: .whitespacesAndNewlines) ?? "\(error)"
-                self?.present(alert) { _ in }
+                let title = amend ? LocalizedStringResource("failure.commit.amendFailed", defaultValue: "Amend failed", bundle: .module) : LocalizedStringResource("failure.commit.failed", defaultValue: "Commit failed", bundle: .module)
+                self?.prompter.report(error, title: title)
             }
             self?.isCommitting = false
             await self?.viewModel.refresh(note: nil)
@@ -162,14 +159,5 @@ final class CommitUseCase {
         draft = nil
         amendedMessage = ""
         applyTemplate()
-    }
-
-    private func present(_ alert: NSAlert, completion: @escaping @MainActor (NSApplication.ModalResponse) -> Void) {
-        guard let window = prompter.window else {
-            // Without a sheet nobody confirms: the same as cancelling.
-            completion(.cancel)
-            return
-        }
-        alert.beginSheetModal(for: window) { response in completion(response) }
     }
 }

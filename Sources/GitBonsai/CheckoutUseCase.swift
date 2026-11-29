@@ -3,7 +3,7 @@ import GitEngine
 
 /// Checking out from the history: what a row offers, and running the checkout with the questions it may raise.
 @MainActor
-final class CheckoutUseCase: NSObject {
+final class CheckoutUseCase {
     struct Choice {
         let title: RefString
         let target: CheckoutTarget
@@ -283,22 +283,13 @@ final class CheckoutUseCase: NSObject {
                     LocalizedStringResource("checkout.conflict.infoWithDetails", defaultValue: "Resolve them in the working directory. The stash “\(stash)” keeps the changes until it is dropped.\n\n\(Pill.paths(conflict.conflictedPaths, separator: "\n"))", bundle: .module)
                 }
                 alert.setText(LocalizedStringResource("checkout.conflict.title", defaultValue: "Switched, but the carried-over changes conflict", bundle: .module), info: info)
-                present(alert) { _ in }
+                alert.applyRefText()
+                _ = await prompter.choose(alert)
                 return false
-            case .failed(let message):
-                let alert = NSAlert()
-                alert.alertStyle = .warning
-                alert.messageText = String(localized: "failure.checkout.switchFailed", defaultValue: "Switch failed", bundle: .module)
-                alert.informativeText = message
-                present(alert) { _ in }
+            case .failed(let error):
+                prompter.report(error, title: LocalizedStringResource("failure.checkout.switchFailed", defaultValue: "Switch failed", bundle: .module))
                 return false
         }
-    }
-
-    private func present(_ alert: NSAlert, completion: @escaping @MainActor (NSApplication.ModalResponse) -> Void) {
-        guard let window = prompter.window else { return }
-        alert.applyRefText()
-        alert.beginSheetModal(for: window) { response in completion(response) }
     }
 }
 

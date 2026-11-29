@@ -189,7 +189,7 @@ final class GraphViewModel {
         case done
         /// The switch happened, but the carried changes conflict there; they stay in the stash `CarriedChangesConflict` names.
         case changesLeftInStash(CarriedChangesConflict)
-        case failed(String)
+        case failed(Error)
     }
 
     /// The working tree this tab shows, as opposed to the repository's other worktrees.
@@ -228,10 +228,10 @@ final class GraphViewModel {
         } catch let error as GitError {
             // A failed attempt may still have moved things, for instance a fast-forward that switched but could not move the branch.
             await refresh(note: nil)
-            return .failed(error.stderr.trimmingCharacters(in: .whitespacesAndNewlines))
+            return .failed(error)
         } catch {
             setNote(nil)
-            return .failed("\(error)")
+            return .failed(error)
         }
     }
 

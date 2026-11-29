@@ -1,6 +1,15 @@
 import AppKit
 import GitEngine
 
+/// Where the message editor goes in place of a commit's subject and body; the detail panel.
+@MainActor
+protocol MessageEditingHost: AnyObject {
+    /// Puts the editor where the message of `commitID` is shown; false when another commit is shown.
+    func beginEditingMessage(of commitID: ObjectName, with editor: CommitMessageEditor) -> Bool
+    /// Puts the message back in place of the editor.
+    func endEditingMessage()
+}
+
 /// Editing a commit's message in place in the detail panel, from the commit menu, a double click on the subject, the pencil or ⌘E.
 /// Saving rewords through `Repository.reword`: HEAD alone by `git commit --amend --only`, anything else by the one-step interactive rebase. Undo stays in the status line.
 @MainActor
@@ -8,7 +17,7 @@ final class RewordUseCase {
     private let viewModel: GraphViewModel
     private let prompter: any Prompting
     private let access: (Commit) -> InteractiveRebaseUseCase.RewordAccess?
-    private weak var detail: DetailView?
+    private weak var host: MessageEditingHost?
     /// The editor while it is open.
     private(set) var editor: CommitMessageEditor?
     private var commit: Commit?
@@ -19,10 +28,10 @@ final class RewordUseCase {
     /// The editor closed, saved or cancelled; after saving the refresh is done and the panel shows whatever is selected now.
     var onClosed: (() -> Void)?
 
-    init(context: RepositoryContext, detail: DetailView, access: @escaping (Commit) -> InteractiveRebaseUseCase.RewordAccess?) {
+    init(context: RepositoryContext, host: MessageEditingHost, access: @escaping (Commit) -> InteractiveRebaseUseCase.RewordAccess?) {
         viewModel = context.model
         prompter = context.prompter
-        self.detail = detail
+        self.host = host
         self.access = access
     }
 
@@ -31,12 +40,12 @@ final class RewordUseCase {
     /// Turns the header of the shown commit into the editor; refused with a beep where the commit menu disables the entry.
     /// An editor the panel dropped on navigation leaves its state behind; a new one starts without it.
     func begin(_ commit: Commit) {
-        guard !isEditing, let detail, access(commit) == .allowed else { return NSSound.beep() }
+        guard !isEditing, let host, access(commit) == .allowed else { return NSSound.beep() }
         resetState()
         let editor = CommitMessageEditor(message: commit.message)
         editor.onSave = { [weak self] in self?.save() }
         editor.onCancel = { [weak self] in self?.cancel() }
-        guard detail.beginEditingMessage(of: commit.id, with: editor) else { return NSSound.beep() }
+        guard host.beginEditingMessage(of: commit.id, with: editor) else { return NSSound.beep() }
         self.editor = editor
         self.commit = commit
         plan = nil
@@ -47,7 +56,7 @@ final class RewordUseCase {
     func cancel() {
         guard let editor, !editor.isSaving else { return }
         self.editor = nil
-        detail?.endEditingMessage()
+        host?.endEditingMessage()
         onClosed?()
     }
 

@@ -214,8 +214,8 @@ final class PullUseCase {
             pull(PullVariant(mode: defaultMode))
         case .changesLeftInStash(let conflict):
             prompter.report(GitError(arguments: ["switch", branch.shortName], exitCode: 1, stderr: conflict.conflictedPaths.joined(separator: "\n")), title: LocalizedStringResource("failure.branch.switchedNotPulled", defaultValue: "Switched, but the carried-over changes conflict; not pulled", bundle: .module))
-        case .failed(let message):
-            prompter.report(GitError(arguments: ["switch", branch.shortName], exitCode: 1, stderr: message), title: LocalizedStringResource("failure.checkout.notCheckedOut", defaultValue: "\(branch.pill) not checked out", bundle: .module))
+        case .failed(let error):
+            prompter.report(error, title: LocalizedStringResource("failure.checkout.notCheckedOut", defaultValue: "\(branch.pill) not checked out", bundle: .module))
         }
     }
 

@@ -108,7 +108,7 @@ final class RepositoryViewController: NSObject {
         context.lifecycle.view = view
         conflicts = ConflictViewController(context: context) { [weak self] in self?.conflictSides() ?? ConflictSides(ours: "HEAD", theirs: "MERGE_HEAD") }
         let rebase = commitActions.interactiveRebase
-        inlineReword = RewordUseCase(context: context, detail: detail) { [weak rebase] commit in rebase?.rewordAccess(for: commit) }
+        inlineReword = RewordUseCase(context: context, host: detail) { [weak rebase] commit in rebase?.rewordAccess(for: commit) }
         let checkout = checkoutUseCase
         branchActions = BranchActions(context: context, pull: pullUseCase, push: pushUseCase, fastForward: fastForward, rebaseOnto: commitActions.rebaseOnto) { target, worktreePath in checkout.perform(target, worktreePath: worktreePath) }
         menuBuilder = MenuBuilder(context: context, checkout: checkoutUseCase, commitActions: commitActions, branches: branchActions, tags: tagActions, fastForward: fastForward, stashes: stashActions, worktrees: worktreeActions, remotes: remoteActions, fetch: fetchUseCase, pull: pullUseCase, push: pushUseCase, files: fileActions, staging: staging)

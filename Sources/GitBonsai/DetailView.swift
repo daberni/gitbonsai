@@ -253,3 +253,5 @@ final class DetailView: NSView {
         reset(title: String(localized: "detail.selection.title", defaultValue: "Selection", bundle: .module, comment: "Detail panel title when nothing is selected"))
     }
 }
+
+extension DetailView: MessageEditingHost {}

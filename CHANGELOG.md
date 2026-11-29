@@ -17,6 +17,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Changed
 
+- A failed commit, amend or checkout is reported like every other failure, with git's output under the details, instead of in a plain alert.
 - History labels, sidebar, ref picker, command bar and names in messages show a branch with the same glyphs: a branch checked out in a worktree keeps that worktree's bonsai, also when it is this tab's own checkout (check plus bonsai instead of check plus laptop), and the main worktree its own bonsai.
 - The merge window shows your branch, the result and their branch as files with syntax colours, line numbers and invisible characters, joined by coloured bands from each change to its place in the result, scrolling together. Big buttons beside each change take it (`>>` / `<<`), add the other side below once one is taken (↘ / ↙) and take it out again (← / →); the result rebuilds from the base and the remaining choices, and lines typed into it stay unless their own change is taken or untaken. The header counts changes and open conflicts, steps between conflicts and applies non-conflicting changes of either side or both. "Show base" is gone.
 - After a pull, a selection on the commit HEAD was on moves to the new HEAD, also when the history refreshed on its own while git was still pulling; any other selection stays where it was instead of jumping to HEAD.
