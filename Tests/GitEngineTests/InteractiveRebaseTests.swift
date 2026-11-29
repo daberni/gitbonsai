@@ -79,6 +79,23 @@ final class InteractiveRebaseTests: XCTestCase {
 
     // MARK: Running
 
+    /// git's "no" (exit 1) is the only failure that reads as "not an ancestor"; a commit git does not know is an error, not a different rebase plan.
+    func testAncestryQuestionThrowsForAnUnknownCommit() async throws {
+        let (fixture, base) = try linearFixture(name: "irebase-ancestry")
+        defer { fixture.remove() }
+        let repo = fixture.worktree
+        let side = try fixture.git("commit-tree", "-m", "side", "\(base)^{tree}").trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let baseIsAncestor = try await repo.isAncestorOfHead(base)
+        let sideIsAncestor = try await repo.isAncestorOfHead(ObjectName(side))
+        XCTAssertTrue(baseIsAncestor)
+        XCTAssertFalse(sideIsAncestor)
+        do {
+            _ = try await repo.isAncestorOfHead(ObjectName(String(repeating: "1", count: 40)))
+            XCTFail("an unknown commit must throw")
+        } catch is GitError {}
+    }
+
     func testListedOrderIsNewestOnTopAndMovingUpMeansNewer() async throws {
         let (fixture, base) = try linearFixture(name: "irebase-listed")
         defer { fixture.remove() }

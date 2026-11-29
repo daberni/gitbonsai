@@ -57,7 +57,7 @@ extension Worktree {
 
     /// The first-parent line `base..HEAD` without its merges, and how many merges it drops. A merge whose other parents only bring in what `base` already has (the target pulled in earlier) is flattened like `git rebase -i` does; any other merge is refused with the commits it brings in.
     private func inPlaceRange(after base: ObjectName) async throws -> (commits: [Commit], merges: Int) {
-        guard await isAncestor(base.revision, of: .head) else { throw RebasePlanError.baseNotInHistory }
+        guard try await isAncestor(base.revision, of: .head) else { throw RebasePlanError.baseNotInHistory }
         let format = LogFormat.formatArgument
         let line = LogParser.parse(try await runner.run(["log", "--reverse", "--first-parent", format, "\(base)..HEAD"]).stdout)
         let merges = line.filter { $0.parents.count > 1 }
@@ -84,24 +84,24 @@ extension Worktree {
         let result = try await runner.run(["log", "--reverse", "--topo-order", "--no-merges", LogFormat.formatArgument, "\(base)..HEAD"])
         let commits = LogParser.parse(result.stdout)
         if commits.isEmpty { throw RebasePlanError.nothingToRebase }
-        let merges = try await runner.run(["rev-list", "--count", "--merges", "\(base)..HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let merges = try Self.count(in: try await runner.run(["rev-list", "--count", "--merges", "\(base)..HEAD"]))
         // `git cherry <upstream> <head> <limit>` marks with "-" each commit of limit..head whose patch-id the upstream has.
-        let cherry = (try? await runner.run(["cherry", target.rawValue, "HEAD", base.rawValue]))?.stdoutString ?? ""
+        let cherry = try await runner.run(["cherry", target.rawValue, "HEAD", base.rawValue]).stdoutString
         let applied = Set(cherry.split(separator: "\n").filter { $0.hasPrefix("- ") }.map { ObjectName(String($0.dropFirst(2))) })
-        return RebaseRange(base: base, target: target, commits: commits, alreadyOnTarget: applied, flattenedMerges: Int(merges) ?? 0)
+        return RebaseRange(base: base, target: target, commits: commits, alreadyOnTarget: applied, flattenedMerges: merges)
     }
 
 
     /// Whether `commit` is HEAD or one of its ancestors, which makes a rebase onto it an in-place rebase.
-    public func isAncestorOfHead(_ commit: ObjectName) async -> Bool {
-        await isAncestor(commit.revision, of: .head)
+    public func isAncestorOfHead(_ commit: ObjectName) async throws -> Bool {
+        try await isAncestor(commit.revision, of: .head)
     }
 
 
     /// What a rebase of the current branch onto `target` replays. A target in HEAD's history is the in-place rebase from there; otherwise the range starts at the detected base,
     /// the first of tied candidates, or the merge base when nothing better was found.
     public func rebaseRange(onto target: ObjectName, detection: RebaseBaseDetection) async throws -> RebaseRange {
-        if await isAncestorOfHead(target) { return try await rebaseRange(from: target, onto: target) }
+        if try await isAncestorOfHead(target) { return try await rebaseRange(from: target, onto: target) }
         let detected: ObjectName? = switch detection {
         case .detected(let base): base.commit
         case .tie(let bases): bases.first?.commit
@@ -116,8 +116,8 @@ extension Worktree {
     /// The plan of a one-step change: the range starts right below the commits it touches, so nothing else is rewritten more than needed. Stacked branches move along.
     public func singleStepPlan(_ step: RebaseSingleStep, commit: ObjectName) async throws -> RebasePlan {
         let below: Revision = step == .moveDown ? "\(commit)^^" : "\(commit)^"
-        guard let base = try? await self.commit(of: below) else {
-            throw (try? await self.commit(of: commit.revision)) == nil ? RebasePlanError.notOnCurrentBranch : RebasePlanError.rootCommit
+        guard let base = try await existingCommit(below) else {
+            throw try await existingCommit(commit.revision) == nil ? RebasePlanError.notOnCurrentBranch : RebasePlanError.rootCommit
         }
         let commits: [Commit]
         do {
@@ -162,7 +162,7 @@ extension Worktree {
         let before = try await commit(of: .head)
         let branch = await currentHead()?.branch
         _ = try await runner.runWrite(["commit", "--amend", "--only", "--cleanup=whitespace", "-F", "-"], stdin: Data(message.utf8))
-        guard let after = try? await commit(of: "HEAD") else { throw RebasePlanError.nothingToRebase }
+        let after = try await commit(of: .head)
         _ = try await runner.runWrite(["update-ref", "ORIG_HEAD", before.rawValue])
         try await rebaseSession().finish(with: RebaseUndo(branch: branch, before: before, after: after, stacked: []))
         return after
@@ -217,7 +217,8 @@ extension Worktree {
         for index in undo.stacked.indices {
             undo.stacked[index].after = try? await commit(of: undo.stacked[index].ref.revision)
         }
-        session.finish(with: undo)
+        // A record that could not be written leaves the session in place, so the next look finishes it again.
+        guard (try? session.finish(with: undo)) != nil else { return nil }
         return undo
     }
 
@@ -325,11 +326,15 @@ extension Worktree {
             try? FileManager.default.removeItem(at: directory)
         }
 
-        /// Ends the session of a finished rebase and keeps only its undo record.
-        func finish(with undo: RebaseUndo?) {
-            remove()
-            guard let undo, let data = try? JSONEncoder().encode(undo), (try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)) != nil else { return }
-            try? data.write(to: undoFile)
+        /// Ends the session of a finished rebase and keeps only its undo record. The record is written before anything else goes, so a failed write leaves the session to finish again rather than losing the undo.
+        func finish(with undo: RebaseUndo?) throws {
+            guard let undo else { return remove() }
+            let files = FileManager.default
+            try files.createDirectory(at: directory, withIntermediateDirectories: true)
+            try JSONEncoder().encode(undo).write(to: undoFile, options: .atomic)
+            for item in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) where item.lastPathComponent != undoFile.lastPathComponent {
+                try? files.removeItem(at: item)
+            }
         }
 
         func readUndo() -> RebaseUndo? {

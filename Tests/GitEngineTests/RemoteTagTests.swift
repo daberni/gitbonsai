@@ -157,4 +157,22 @@ final class RemoteTagTests: XCTestCase {
         }
         XCTAssertLessThan(Date().timeIntervalSince(start), 2)
     }
+
+    /// A caller that stops waiting stops git too, instead of leaving it to run until the timeout.
+    func testTimedCallEndsWhenTheCallerIsCancelled() async throws {
+        let started = ContinuousClock.now
+        let call = Task {
+            try await Repository.withTimeout(.seconds(60), arguments: ["ls-remote"]) {
+                try await Task.sleep(for: .seconds(60))
+                return 0
+            }
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        call.cancel()
+        do {
+            _ = try await call.value
+            XCTFail("a cancelled call must throw")
+        } catch is CancellationError {}
+        XCTAssertLessThan(started.duration(to: .now), .seconds(5))
+    }
 }

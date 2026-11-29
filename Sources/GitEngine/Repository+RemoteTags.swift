@@ -51,39 +51,57 @@ extension Repository {
         return states
     }
 
-    /// Returns as soon as the operation finishes or the time is up. A git that does not stop on cancellation, an ssh still holding its pipes for instance, is left to finish on its own.
+    /// Returns as soon as the operation finishes, the time is up or the caller is cancelled; the last two cancel git. A git that does not stop on cancellation, an ssh still holding its pipes for instance, is left to finish on its own.
     static func withTimeout<T: Sendable>(_ timeout: Duration, arguments: [String], _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
         let work = Task { try await operation() }
         let gate = ResumeOnce<T>()
-        return try await withCheckedThrowingContinuation { continuation in
-            gate.set(continuation)
-            let timer = Task {
-                try await Task.sleep(for: timeout)
-                work.cancel()
-                gate.resume(with: .failure(GitError(arguments: arguments, exitCode: GitError.timeoutExitCode, stderr: "no answer within \(timeout)")))
+        let timer = Task {
+            try await Task.sleep(for: timeout)
+            work.cancel()
+            gate.resume(with: .failure(GitError(arguments: arguments, exitCode: GitError.timeoutExitCode, stderr: "no answer within \(timeout)")))
+        }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                gate.set(continuation)
+                Task {
+                    let result = await work.result
+                    timer.cancel()
+                    gate.resume(with: result)
+                }
             }
-            Task {
-                let result = await work.result
-                timer.cancel()
-                gate.resume(with: result)
-            }
+        } onCancel: {
+            work.cancel()
+            timer.cancel()
+            gate.resume(with: .failure(CancellationError()))
         }
     }
 }
-/// Resumes a continuation once, whichever of several racing tasks gets there first.
+/// Resumes a continuation once, whichever of several racing tasks gets there first. A result that arrives before the continuation is set, a cancellation before the wait began for instance, is kept for it.
 private final class ResumeOnce<T: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<T, Error>?
+    private var early: Result<T, Error>?
+    private var done = false
 
     func set(_ continuation: CheckedContinuation<T, Error>) {
-        lock.withLock { self.continuation = continuation }
+        let result: Result<T, Error>? = lock.withLock {
+            if let early { return early }
+            self.continuation = continuation
+            return nil
+        }
+        if let result { continuation.resume(with: result) }
     }
 
     func resume(with result: Result<T, Error>) {
-        let pending = lock.withLock {
-            let pending = continuation
-            continuation = nil
-            return pending
+        let pending: CheckedContinuation<T, Error>? = lock.withLock {
+            guard !done else { return nil }
+            done = true
+            guard let continuation else {
+                early = result
+                return nil
+            }
+            self.continuation = nil
+            return continuation
         }
         pending?.resume(with: result)
     }

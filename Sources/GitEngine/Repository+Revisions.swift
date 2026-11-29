@@ -32,9 +32,17 @@ extension GitScope {
         return ObjectName(try await runner.run(arguments).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    /// Whether `ancestor` is `descendant` or one of its ancestors.
-    func isAncestor(_ ancestor: Revision, of descendant: Revision) async -> Bool {
-        (try? await runner.run(["merge-base", "--is-ancestor", ancestor.rawValue, descendant.rawValue])) != nil
+    /// The commit `revision` names, nil when it names none; any other failure, cancellation among them, is thrown.
+    func existingCommit(_ revision: Revision) async throws -> ObjectName? {
+        guard !revision.rawValue.isEmpty, !revision.rawValue.hasPrefix("-") else { return nil }
+        let result = try await runner.run(["rev-parse", "--verify", "--quiet", "--end-of-options", "\(revision)^{commit}"], accepting: [0, 1])
+        let sha = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        return result.exitCode == 0 && !sha.isEmpty ? ObjectName(sha) : nil
+    }
+
+    /// Whether `ancestor` is `descendant` or one of its ancestors. git answers "no" with exit 1; anything else, an unknown revision or a cancelled run, is thrown rather than read as "no".
+    func isAncestor(_ ancestor: Revision, of descendant: Revision) async throws -> Bool {
+        try await runner.run(["merge-base", "--is-ancestor", ancestor.rawValue, descendant.rawValue], accepting: [0, 1]).exitCode == 0
     }
 
     /// The value git uses for `key`, nil when it is unset or empty; `type` lets git normalize it, such as `bool`.
@@ -55,7 +63,14 @@ extension GitScope {
     /// The number of commits in `base..tip`, which a rebase from `base` moves.
     func countCommits(from base: Revision, to tip: Revision) async throws -> Int {
         let result = try await runner.run(["rev-list", "--count", "\(base)..\(tip)"])
-        return Int(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+        return try Self.count(in: result)
+    }
+
+    /// The number `git rev-list --count` printed; output that is no number is git's error, not zero commits.
+    static func count(in result: GitCommandResult) throws -> Int {
+        let text = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let count = Int(text) else { throw GitError(arguments: result.arguments, exitCode: result.exitCode, stderr: "unexpected output: \(text)") }
+        return count
     }
 
     /// The tree of a root commit's missing parent, in the repository's hash format.

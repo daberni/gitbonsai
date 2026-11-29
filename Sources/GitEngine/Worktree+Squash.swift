@@ -7,13 +7,12 @@ extension Worktree {
         guard Set(commits).count >= 2 else { throw RebasePlanError.tooFewCommits }
         var oldest: (id: ObjectName, distance: Int)?
         for id in commits {
-            guard await isAncestorOfHead(id) else { throw RebasePlanError.notOnCurrentBranch }
-            let count = try await runner.run(["rev-list", "--count", "--first-parent", "\(id)..HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-            let distance = Int(count) ?? 0
+            guard try await isAncestorOfHead(id) else { throw RebasePlanError.notOnCurrentBranch }
+            let distance = try Self.count(in: try await runner.run(["rev-list", "--count", "--first-parent", "\(id)..HEAD"]))
             if distance > oldest?.distance ?? -1 { oldest = (id, distance) }
         }
         guard let oldest else { throw RebasePlanError.tooFewCommits }
-        guard let base = try? await commit(of: "\(oldest.id)^") else { throw RebasePlanError.rootCommit }
+        guard let base = try await existingCommit("\(oldest.id)^") else { throw RebasePlanError.rootCommit }
         let range: RebaseRange
         do {
             range = try await rebaseRange(from: base, onto: base)

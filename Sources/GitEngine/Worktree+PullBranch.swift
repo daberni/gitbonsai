@@ -91,12 +91,12 @@ extension Worktree {
         if head == target { return BranchUpdate(outcome: .upToDate(ahead: 0), commandLine: nil) }
         // A remote branch moved back to an older state: the commits above it were the remote's, not the branch's own, so a rebase in `git pull --rebase` style follows it there. Merge and fast-forward-only leave the branch, as their pulls do.
         var rewound = false
-        if await isAncestor(target.revision, of: head.revision) {
+        if try await isAncestor(target.revision, of: head.revision) {
             let own = mode == .rebase ? try? await commitsKeptByRebase(onto: revision) : nil
             guard own == 0 else { return BranchUpdate(outcome: .upToDate(ahead: try await countCommits(from: target.revision, to: head.revision)), commandLine: nil) }
             rewound = true
         }
-        let canFastForward = rewound ? false : await isAncestor(head.revision, of: target.revision)
+        let canFastForward = rewound ? false : try await isAncestor(head.revision, of: target.revision)
         let arguments: [String]
         if canFastForward {
             arguments = ["merge", "--ff-only", "--autostash", revision.rawValue]
@@ -125,7 +125,7 @@ extension Worktree {
     /// What a pull did, read from where HEAD was before it and is now.
     private func outcome(from before: ObjectName?) async -> BranchUpdateOutcome {
         guard let before, let after = try? await commit(of: .head), after != before else { return .upToDate(ahead: 0) }
-        guard await isAncestor(before.revision, of: after.revision) else { return .integrated(.rebase) }
+        guard (try? await isAncestor(before.revision, of: after.revision)) != false else { return .integrated(.rebase) }
         let firstParent = try? await commit(of: Revision("\(after)^1"))
         let isMerge = (try? await commit(of: Revision("\(after)^2"))) != nil && firstParent == before
         if isMerge { return .integrated(.merge) }
@@ -137,7 +137,7 @@ extension Worktree {
     public func updatePreview(to remoteBranch: Ref) async throws -> BranchUpdatePreview {
         let target = try await commit(of: remoteBranch.revision)
         if try await commit(of: .head) == target { return .same }
-        if await isAncestor(target.revision, of: .head) { return .older }
+        if try await isAncestor(target.revision, of: .head) { return .older }
         return .newer(ownCommits: try await commitsKeptByRebase(onto: remoteBranch.revision))
     }
 
