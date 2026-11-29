@@ -93,7 +93,7 @@ Parsers consume machine formats only, and each has fixture tests against real re
 
 | Data | Command | Parser |
 |---|---|---|
-| History | `git log --format=<fields separated by 0x1F, record end 0x1E> [--topo-order] --branches --remotes --tags [HEAD]` plus the stash commits | `LogParser`, incremental per chunk; fields are hash, parents, author name, email and date, committer name, email and date, subject, body |
+| History | `git log --format=<each field ended by NUL> [--topo-order] --branches --remotes --tags [HEAD]` plus the stash commits | `LogParser`, incremental per chunk; fields are hash, parents, author name, email and date, committer name, email and date, subject, body |
 | Refs | `git for-each-ref --format=…` | `RefsParser` into a `RefListing` |
 | Status | `git status --porcelain=v2 -z --branch --untracked-files=all` | `StatusParser` (ordinary, renamed, unmerged and untracked entries, branch headers) |
 | Diff | `git diff -p --no-color --no-ext-diff -M …` | `DiffParser`, hunks with lines and "No newline at end of file" |

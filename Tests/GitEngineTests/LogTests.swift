@@ -127,8 +127,7 @@ final class LogTests: XCTestCase {
         try fixture.git("commit", "-q", "--allow-empty", "-m", "Third")
         let raw = try runRaw(["log", "--all", LogFormat.formatArgument], in: fixture)
 
-        var whole = LogParser()
-        let expected = whole.feed(raw) + whole.finish()
+        let expected = LogParser.parse(raw)
         XCTAssertEqual(expected.count, 3)
         XCTAssertEqual(expected[1].body, "Body with\n\nblank lines and ünïcode")
 
@@ -141,9 +140,23 @@ final class LogTests: XCTestCase {
                 commits += parser.feed(raw.subdata(in: offset..<end))
                 offset = end
             }
-            commits += parser.finish()
             XCTAssertEqual(commits, expected, "chunk size \(chunkSize)")
         }
+    }
+
+    func testMessageWithControlBytesKeepsEveryCommit() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        try fixture.commit("Initial")
+        let message = "Separators \u{1e} and \u{1f} inside"
+        try fixture.git("commit", "-q", "--allow-empty", "--cleanup=verbatim", "-m", message)
+        try fixture.git("tag", "-a", "-m", message, "marked")
+        try fixture.git("commit", "-q", "--allow-empty", "-m", "Last")
+
+        let commits = try await fixture.worktree.collectLog(LogOptions())
+        XCTAssertEqual(commits.map(\.subject), ["Last", message, "Initial"])
+        let tag = try await fixture.worktree.repository.refListing().tags.first { $0.ref.shortName == "marked" }
+        XCTAssertEqual(tag?.subject, message)
     }
 
     private func runRaw(_ arguments: [String], in fixture: FixtureRepo) throws -> Data {

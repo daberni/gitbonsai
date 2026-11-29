@@ -6,12 +6,11 @@ extension Repository {
     public func stashEntries() async throws -> [StashEntry] {
         // `git stash list` needs a working tree; its reflog walk does not.
         guard await revisionExists("refs/stash") else { return [] }
-        let result = try await runner.run(["log", "-g", "--first-parent", "-m", "--format=%gd%x1f%H%x1f%gs%x1f%ct%x1e", "refs/stash", "--"])
+        let result = try await runner.run(["log", "-g", "--first-parent", "-m", FieldRecords.formatArgument(["%gd", "%H", "%gs", "%ct"]), "refs/stash", "--"])
         return Self.parseStashes(result.stdout)
     }
     static func parseStashes(_ data: Data) -> [StashEntry] {
-        FieldRecords.parse(data).compactMap { fields in
-            guard fields.count >= 4 else { return nil }
+        FieldRecords.parse(data, fieldCount: 4).map { fields in
             let selector = fields[0].trimmingCharacters(in: .whitespacesAndNewlines)
             let seconds = TimeInterval(fields[3].trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
             return StashEntry(selector: selector, commitID: ObjectName(fields[1]), message: fields[2].trimmingCharacters(in: .newlines), date: Date(timeIntervalSince1970: seconds))

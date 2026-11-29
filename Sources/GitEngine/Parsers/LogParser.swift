@@ -2,49 +2,24 @@ import Foundation
 
 /// Parses the output of `git log` in the format produced by `LogFormat.formatArgument`.
 ///
-/// Incremental: feed chunks as they arrive from the stream, get back every commit that is
-/// complete so far. Records are NUL separated fields, each commit terminated by a record separator.
+/// Incremental: feed chunks as they arrive from the stream, get back every commit that is complete so far.
 struct LogParser: Sendable {
-    private var buffer = Data()
+    private var records = FieldRecords(fieldCount: LogFormat.fields.count)
 
     init() {}
 
     /// Feeds one chunk of stdout and returns the commits completed by it.
     mutating func feed(_ chunk: Data) -> [Commit] {
-        buffer.append(chunk)
-        var commits: [Commit] = []
-        var searchStart = buffer.startIndex
-        while let end = buffer[searchStart...].firstIndex(of: LogFormat.recordSeparator) {
-            let record = buffer[searchStart..<end]
-            if let commit = Self.parseRecord(record) {
-                commits.append(commit)
-            }
-            searchStart = buffer.index(after: end)
-        }
-        if searchStart > buffer.startIndex {
-            buffer = Data(buffer[searchStart...])
-        }
-        return commits
+        records.feed(chunk).compactMap(Self.parseRecord)
     }
 
     /// Every commit of a complete output.
     static func parse(_ data: Data) -> [Commit] {
         var parser = LogParser()
-        return parser.feed(data) + parser.finish()
+        return parser.feed(data)
     }
 
-    /// Returns a trailing partial commit, if the stream ended mid-record. Normally empty.
-    mutating func finish() -> [Commit] {
-        defer { buffer = Data() }
-        guard !buffer.isEmpty, let commit = Self.parseRecord(buffer[...]) else { return [] }
-        return [commit]
-    }
-
-    private static func parseRecord(_ record: Data.SubSequence) -> Commit? {
-        // git separates records with a newline after each record terminator; skip that leading newline.
-        var fields = record.split(separator: LogFormat.fieldSeparator, maxSplits: 9, omittingEmptySubsequences: false)
-        guard fields.count == 10 else { return nil }
-        if let first = fields[0].first, first == 0x0A { fields[0] = fields[0].dropFirst() }
+    private static func parseRecord(_ fields: [Data]) -> Commit? {
         func string(_ index: Int) -> String { String(decoding: fields[index], as: UTF8.self) }
         let id = string(0)
         // SHA-1 or SHA-256 object IDs.
@@ -68,16 +43,9 @@ struct LogParser: Sendable {
 }
 
 enum LogFormat {
-    /// Field separator inside a record.
-    static let fieldSeparator: UInt8 = 0x1F
-    /// Terminates a record. Placed at the very end of the format so `-z` is not needed.
-    static let recordSeparator: UInt8 = 0x1E
+    /// id, parents, author name, author email, author date (unix), committer name, committer email, committer date (unix), message, trailers (unfolded `Key: value` lines from git's trailer parser).
+    static let fields = ["%H", "%P", "%an", "%ae", "%at", "%cn", "%ce", "%ct", "%B", "%(trailers:only,unfold)"]
 
-    /// `--format=` argument: id, parents, author name, author email, author date (unix), committer name, committer email, committer date (unix), message, trailers (unfolded `Key: value` lines from git's trailer parser).
-    ///
-    /// Assumes commit messages never contain the 0x1E/0x1F control bytes; git does not forbid them, but no real-world tool emits them.
-    static var formatArgument: String {
-        let fields = ["%H", "%P", "%an", "%ae", "%at", "%cn", "%ce", "%ct", "%B", "%(trailers:only,unfold)"]
-        return "--format=" + fields.joined(separator: "%x1f") + "%x1e"
-    }
+    /// `--format=` argument with every field ended by NUL, which no message contains.
+    static var formatArgument: String { FieldRecords.formatArgument(fields) }
 }

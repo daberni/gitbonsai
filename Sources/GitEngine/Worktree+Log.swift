@@ -16,7 +16,6 @@ extension Worktree {
                     for try await chunk in chunks {
                         for commit in parser.feed(chunk) { continuation.yield(commit) }
                     }
-                    for commit in parser.finish() { continuation.yield(commit) }
                     continuation.finish()
                 } catch let error as GitError where error.kind == .unbornBranch {
                     continuation.finish()

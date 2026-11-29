@@ -96,9 +96,8 @@ extension GitScope {
     /// The commit `revision` names, such as a pasted SHA, or nil when it names none.
     func summary(of revision: Revision) async -> CommitSummary? {
         guard !revision.rawValue.isEmpty, !revision.rawValue.hasPrefix("-") else { return nil }
-        guard let result = try? await runner.run(["log", "-1", "--format=%H%x1f%ct%x1f%an%x1f%s", "--end-of-options", "\(revision)^{commit}", "--"]) else { return nil }
-        let fields = result.stdoutString.trimmingCharacters(in: .newlines).split(separator: "\u{1f}", maxSplits: 3, omittingEmptySubsequences: false).map(String.init)
-        guard fields.count == 4, let seconds = TimeInterval(fields[1]) else { return nil }
+        guard let result = try? await runner.run(["log", "-1", FieldRecords.formatArgument(["%H", "%ct", "%an", "%s"]), "--end-of-options", "\(revision)^{commit}", "--"]) else { return nil }
+        guard let fields = FieldRecords.parse(result.stdout, fieldCount: 4).first, let seconds = TimeInterval(fields[1]) else { return nil }
         return CommitSummary(id: ObjectName(fields[0]), date: Date(timeIntervalSince1970: seconds), author: fields[2], subject: fields[3])
     }
 }
