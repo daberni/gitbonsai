@@ -106,6 +106,20 @@ extension Theme {
         static let stackedGap = Space.m
     }
 
+    /// The strip beside a diff or conflict that marks where its changed and conflicted lines sit.
+    enum Overview {
+        /// A run of lines never draws thinner than this, so a single line stays visible in a long file.
+        static let minimumMark: CGFloat = 4
+        /// The washes of the track and of the knob over it.
+        static let trackWash = Wash.hover
+        static let knobAlpha: CGFloat = 0.4
+        /// With overlay scrollers, how long the knob stays after scrolling stops or the pointer leaves, and how long it takes to fade, or the strip to widen and narrow.
+        static let knobLinger: TimeInterval = 0.5
+        static let knobFade: TimeInterval = 0.2
+        /// Marks take the tint of the diff's number columns, so they read as the lines they stand for.
+        static let markTint = Diff.numberTint
+    }
+
     /// The image diff in the history pane: changed images side by side, under a swipe line or faded over each other.
     enum ImageDiff {
         static let padding = Space.xl

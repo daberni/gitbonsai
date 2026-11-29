@@ -50,6 +50,8 @@ struct MergeLayout {
 
     private(set) var middle = Text()
     private(set) var places: [Place] = []
+    /// The rows of each open conflict, its action row included.
+    private(set) var openConflicts: [Place] = []
 
     // MARK: Unified
 
@@ -93,6 +95,7 @@ struct MergeLayout {
                     row += max(result.count, 1)
                 }
                 places.append(Place(row: start, rows: row - start))
+                if !resolution.isResolved(index) { openConflicts.append(Place(row: start, rows: row - start)) }
                 index += 1
             }
         }

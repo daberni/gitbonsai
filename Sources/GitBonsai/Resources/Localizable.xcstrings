@@ -8325,6 +8325,24 @@
         }
       }
     },
+    "diff.overview.label" : {
+      "comment" : "Accessibility label of the strip beside a diff that marks changed and conflicted lines",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übersicht der Änderungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Overview of changes"
+          }
+        }
+      }
+    },
     "diff.stack.count" : {
       "localizations" : {
         "de" : {

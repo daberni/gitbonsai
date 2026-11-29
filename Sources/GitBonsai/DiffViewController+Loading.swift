@@ -166,11 +166,28 @@ extension DiffViewController {
         }
         hunks.reload(notices: showsHunks ? notices : [], lineCounts: showsHunks ? shownLineCounts : [], lines: showsHunks ? shownTexts : [], force: false)
         fitEmbeddedHeight()
+        showOverview(hunks: showsHunks, file: showsFile)
         highlightHunks(selection: selection, show: !showsFile && empty == nil)
         // The whole file opens where its first change is.
         if case .start(let sideways) = scrolling {
             if showsFile { fileViewer.scrollToTop(line: hunkStarts.first ?? 0, resettingSideways: sideways) } else { scrollToTop(hunk: nil, resettingSideways: sideways) }
         }
+    }
+
+    /// The marks beside the lines shown, in the coordinates of their documents; each ruler shows only with its lines.
+    private func showOverview(hunks showsHunks: Bool, file showsFile: Bool) {
+        hunksOverview.isHidden = isEmbedded || scroll.isHidden
+        fileOverview.isHidden = isEmbedded || !showsFile
+        var hunkMarks = OverviewMarks()
+        if showsHunks, let shown {
+            for (index, hunk) in shown.hunks.enumerated() {
+                hunkMarks.add(hunk.lines, at: hunks.offset(ofHunk: index) + Theme.Diff.hunkHeight, lineHeight: Theme.TextViewer.lineHeight)
+            }
+        }
+        hunksOverview.marks = hunkMarks
+        var fileMarks = OverviewMarks()
+        if showsFile { fileMarks.add(fileLines, at: 0, lineHeight: Theme.TextViewer.lineHeight) }
+        fileOverview.marks = fileMarks
     }
 
     /// Colours the hunks' lines once both versions are parsed; until then they show plain.

@@ -50,6 +50,8 @@ final class TextViewer: NSView {
     init(placement: Placement = .standalone) {
         self.placement = placement
         textView = ViewerTextView(string: "", font: Theme.mono, textColor: Theme.ink, lineHeightMultiplier: Self.lineHeightMultiplier, wrapLines: false, isEditable: false, isSelectable: true, letterSpacing: 1)
+        // Scrolling stops at the last line; CodeEditTextView otherwise adds half a view of space below it.
+        textView.overscrollAmount = 0
         scroll = switch placement {
         case .standalone: NSScrollView()
         case .nested: NestedScrollView()

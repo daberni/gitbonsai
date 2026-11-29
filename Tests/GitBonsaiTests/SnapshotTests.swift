@@ -412,6 +412,39 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// A long file changed near its top, middle and end in the "Whole file" mode: the overview strip marks each change and the visible part; a click on the strip scrolls there.
+    func testDiffOverviewRuler() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-overview", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        let repo = try FixtureRepo(at: folder)
+        let date = "2024-01-01T08:00:00+0000"
+        let original = (1...300).map { "let branch\($0) = \($0)" }
+        try repo.write("Branches.swift", original.joined(separator: "\n") + "\n")
+        _ = try repo.git(["add", "-A"], date: date)
+        _ = try repo.git(["commit", "-q", "-m", "Grow the branches"], date: date)
+        var changed = original
+        changed[9] = "let branch10 = 100"
+        changed.removeSubrange(149..<155)
+        changed.insert(contentsOf: ["let twig1 = 1", "let twig2 = 2", "let twig3 = 3"], at: 280)
+        try repo.write("Branches.swift", changed.joined(separator: "\n") + "\n")
+        _ = try repo.git(["commit", "-q", "-am", "Prune and graft"], date: date)
+        for (name, look) in Self.looks {
+            let (fixture, controller, window) = try await tab(in: repo, appearance: look) { DiffPreferences(defaults: $0).mode = .file }
+            let head = try XCTUnwrap(fixture.model.commits.first)
+            controller.openFile(FileSelection(path: "Branches.swift", originalPath: nil, source: .commit(head)))
+            try await settle()
+            let ruler = controller.diff.fileOverview
+            XCTAssertFalse(ruler.isHidden)
+            XCTAssertEqual(ruler.marks.runs.map(\.kind), [.removed, .added, .removed, .added])
+            controller.diff.fileViewer.scrollToTop(line: 0, resettingSideways: true)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-overview-\(name)")
+            ruler.scroll(toStripY: ruler.bounds.maxY)
+            XCTAssertEqual(controller.diff.fileViewer.topOffset, controller.diff.fileViewer.lastTopOffset, accuracy: 1, "A click at the bottom of the strip scrolls to the end")
+            window.close()
+        }
+    }
+
     /// The Tags list as its popover shows it.
     func testTagsPanel() async throws {
         let repo = try repository()

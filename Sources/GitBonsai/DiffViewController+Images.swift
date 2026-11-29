@@ -33,6 +33,7 @@ extension DiffViewController {
         preferences.imageMode = newMode
         header.show(selection, diff: diff, mode: mode, options: style.options)
         scroll.isHidden = applyImages() || !emptyState.isHidden
+        hunksOverview.isHidden = isEmbedded || scroll.isHidden
         fitEmbeddedHeight()
     }
 

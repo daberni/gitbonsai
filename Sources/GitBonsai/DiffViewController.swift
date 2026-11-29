@@ -18,6 +18,9 @@ final class DiffViewController: NSObject {
     let hunks = DiffHunkStack()
     let scroll: NSScrollView
     let isEmbedded: Bool
+    /// Where the changes sit, beside the hunks and beside the whole file; a stacked file has none, the stack scrolls it.
+    let hunksOverview = OverviewRuler()
+    let fileOverview = OverviewRuler()
     /// The embedded view's height, which follows its content.
     private var embeddedHeight: NSLayoutConstraint?
     /// Takes the place of the lines when there are none to show: binary files, pure renames, mode changes, no changes.
@@ -111,7 +114,6 @@ final class DiffViewController: NSObject {
             header.heightAnchor.constraint(equalToConstant: Theme.Diff.headerHeight),
             scroll.topAnchor.constraint(equalTo: header.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             emptyState.topAnchor.constraint(equalTo: header.bottomAnchor),
             emptyState.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -127,9 +129,15 @@ final class DiffViewController: NSObject {
             fileNoticeHeight,
             fileViewer.topAnchor.constraint(equalTo: fileNotice.bottomAnchor),
             fileViewer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            fileViewer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             fileViewer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+        if isEmbedded {
+            scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor).isActive = true
+            fileViewer.trailingAnchor.constraint(equalTo: view.trailingAnchor).isActive = true
+        } else {
+            hunksOverview.install(following: scroll, beside: scroll, in: view)
+            fileOverview.install(following: fileViewer.scroll, beside: fileViewer, in: view)
+        }
         if isEmbedded {
             embeddedHeight = view.heightAnchor.constraint(equalToConstant: Theme.Diff.headerHeight + Theme.Diff.stackedEmptyHeight)
             embeddedHeight?.isActive = true

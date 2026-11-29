@@ -6,6 +6,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Added
 
+- The vertical scroll bar of the diff, the whole file and the conflict view marks where added, removed and conflicted lines sit in the file, under its knob; a click in its track scrolls there.
 - Searching the command bar for an editor or terminal, such as "code" or "zed", lists "Open in editor — Visual Studio Code" and the like as entries of their own, which open the repository in that app at once.
 - ⌘1 to ⌘8 select a tab by its place and ⌘9 the last tab, listed by name in the Window menu.
 - Compare a commit with the working directory: ⌘-click the working directory row with one commit, or choose "Compare with Working Directory" in the commit menu or the command bar. The detail panel lists committed, staged and unstaged changes together and untracked files as added, with `git diff <commit>` shown.
@@ -17,6 +18,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Changed
 
+- The whole file and the conflict view stop scrolling at the last line instead of half a view below it.
 - Deleting a tag is one Delete in the Tags list, on the tag's pill and in the panel, and asks by the same rule as deleting a branch: when no branch reaches the tag's commits, and when a remote has the tag, in which case the question offers to delete it on that remote too, with a checkbox per remote. The local tag can still be brought back with Undo, the remote one cannot. Any other tag is deleted at once, as before. The separate "Delete on <remote>…" entries of a local tag are gone.
 - The context menu of a worktree's pill in the history offers the worktree's own menu, Remove Worktree… included, together with the commit's; a branch checked out in another worktree leads its pill menu with that worktree's menu as a submenu.
 - Go to Parent and Go to Child show their shortcuts ⌘↓ and ⌘↑ in the View menu and the command bar; they work while the history has focus, and text fields keep ⌘↑ and ⌘↓ for moving to their start and end.

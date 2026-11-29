@@ -7,6 +7,8 @@ final class UnifiedConflictView: NSView {
     var onLink: ((String) -> Void)?
     let column = MergeColumnView()
     private let scroll = NSScrollView()
+    /// Where the open conflicts sit in the file.
+    let overview = OverviewRuler()
     private lazy var margin = LineNumberMargin(column: column)
     private(set) var layoutModel: MergeLayout?
 
@@ -26,9 +28,9 @@ final class UnifiedConflictView: NSView {
         NSLayoutConstraint.activate([
             scroll.topAnchor.constraint(equalTo: topAnchor),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
+        overview.install(following: scroll, beside: scroll, in: self)
         margin.install(over: scroll, in: self)
     }
 
@@ -38,6 +40,11 @@ final class UnifiedConflictView: NSView {
         let model = MergeLayout(unified: session.resolution, sides: session.sides, wordMerges: Set(session.wordMerges.keys))
         layoutModel = model
         column.show(model.middle)
+        var marks = OverviewMarks()
+        for place in model.openConflicts {
+            marks.add(.conflict, minY: MergeColumnView.y(ofRow: place.row), height: MergeColumnView.y(ofRow: place.rows))
+        }
+        overview.marks = marks
         column.current = model.places[safe: session.current]
     }
 
