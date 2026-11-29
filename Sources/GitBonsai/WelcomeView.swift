@@ -44,7 +44,7 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
         listView.onOpenSettings = { [weak self] in self?.onOpenSettings?() }
         for view in [searchField, cloneButton, openButton, scrollView] as [NSView] { addSubview(view) }
         observers.observe(RepositoryDiscoveryStore.didChange) { [weak self] in self?.rebuild() }
-        observers.observe(AppSettings.didChange) { [weak self] in self?.rebuild() }
+        observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.rebuild() }
         rebuild()
     }
 

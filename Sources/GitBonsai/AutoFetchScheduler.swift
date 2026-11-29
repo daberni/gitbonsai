@@ -29,7 +29,7 @@ final class AutoFetchScheduler {
         policy = AutoFetchPolicy(fetchOnActivation: false, interval: nil)
         applySettings()
         let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: AppSettings.didChange, object: nil, queue: .main) { [weak self] _ in
+        observers.append(center.addObserver(forName: AppSettings.didChange, object: settings, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.applySettings() }
         })
         observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -86,7 +86,7 @@ final class AutoFetchScheduler {
     }
 
     private func trace(_ trigger: AutoFetchPolicy.Trigger, skip: AutoFetchPolicy.Skip?) {
-        trace.note("autoFetch", "\(trigger.rawValue): \(skip.map { "skip \($0.rawValue)" } ?? "fetch with \(GitRunner.defaultGitPath())")")
+        trace.note("autoFetch", "\(trigger.rawValue): \(skip.map { "skip \($0.rawValue)" } ?? "fetch with \(settings.gitExecutable)")")
     }
 
     private func consider(_ trigger: AutoFetchPolicy.Trigger) {

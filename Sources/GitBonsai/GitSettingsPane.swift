@@ -56,7 +56,7 @@ struct GitSettingsPane: View {
             text = url.path
             commit()
         }
-        .fileDialogDefaultDirectory(URL(fileURLWithPath: (GitRunner.defaultGitPath() as NSString).deletingLastPathComponent))
+        .fileDialogDefaultDirectory(URL(fileURLWithPath: (model.gitExecutable as NSString).deletingLastPathComponent))
         .fileDialogConfirmationLabel(Text(LocalizedStringResource("settings.git.panelPrompt", defaultValue: "Select", bundle: .module, comment: "The open panel's confirm button for the git program.")))
     }
 
@@ -94,7 +94,7 @@ struct GitSettingsPane: View {
     }
 
     private func checkVersion() async {
-        let path = GitRunner.defaultGitPath()
+        let path = model.gitExecutable
         status = .checking
         let result: Status
         do {

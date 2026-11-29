@@ -4,12 +4,14 @@ import GitEngine
 /// Turns chosen or dropped folders into repository roots: a folder inside a repository stands for that repository.
 @MainActor
 struct RepositoryOpener {
+    let settings: AppSettings
 
     /// Resolves all folders at once and returns their worktrees in the order of `paths`, with nil for a folder outside any repository.
     func worktrees(containing paths: [String]) async -> [Worktree?] {
-        await withTaskGroup(of: (Int, Worktree?).self) { group in
+        let gitPath = settings.gitExecutable
+        return await withTaskGroup(of: (Int, Worktree?).self) { group in
             for (index, path) in paths.enumerated() {
-                group.addTask { (index, try? await Worktree.open(containing: path)) }
+                group.addTask { (index, try? await Worktree.open(containing: path, gitPath: gitPath)) }
             }
             var worktrees = [Worktree?](repeating: nil, count: paths.count)
             for await (index, worktree) in group { worktrees[index] = worktree }

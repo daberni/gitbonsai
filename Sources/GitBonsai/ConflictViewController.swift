@@ -55,7 +55,7 @@ final class ConflictViewController: NSObject {
         }
         unified.onLink = { [weak self] link in self?.follow(link) }
         layout()
-        observers.observe(AppSettings.didChange) { [weak self] in self?.header.showResolveTool(self?.resolvingTool) }
+        observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.header.showResolveTool(self?.resolvingTool) }
     }
 
     /// The merge tool "Resolve…" opens: only when the settings choose one over the merge window and git names one here.

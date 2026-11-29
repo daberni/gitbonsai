@@ -63,13 +63,15 @@ final class AppSettings {
         store(urls.map(\.path), forKey: "added\(kind.settingsKey)s")
     }
 
-    /// A git binary chosen by the user; nil finds one on its own (`GitRunner.defaultGitPath`). Repositories opened afterwards use it.
+    /// A git binary chosen by the user; nil finds one on its own. Repositories opened afterwards use it through `gitExecutable`.
     var gitPath: String? {
         get { defaults.string(forKey: "gitPath").flatMap { $0.isEmpty ? nil : $0 } }
-        set {
-            store(newValue?.isEmpty == true ? nil : newValue, forKey: "gitPath")
-            GitRunner.preferredGitPath = gitPath
-        }
+        set { store(newValue?.isEmpty == true ? nil : newValue, forKey: "gitPath") }
+    }
+
+    /// The git binary that repositories, clones and settings checks run now: `GIT_BONSAI_GIT`, the user's choice or one found automatically.
+    var gitExecutable: String {
+        GitRunner.defaultGitPath(preferring: gitPath)
     }
 
     /// Minutes between automatic fetches of the visible repository; 0 turns them off. Until the user chooses, it is `AutoFetchPolicy.defaultIntervalMinutes`.
@@ -150,10 +152,9 @@ final class AppSettings {
         set { defaults.set(newValue, forKey: "lastSettingsSection") }
     }
 
-    /// Hands the stored choices to AppKit and the git engine; called once at launch, before the first window.
+    /// Hands the stored appearance to AppKit; called once at launch, before the first window.
     func apply() {
         NSApp.appearance = appearance.nsAppearance
-        GitRunner.preferredGitPath = gitPath
     }
 
     private func store(_ value: Any?, forKey key: String) {

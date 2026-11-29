@@ -12,6 +12,7 @@ final class AppContext {
     let trace: TraceSink
     let sessions: SessionStore
     let discovery: RepositoryDiscoveryStore
+    private let observers = NotificationObservers()
 
     init(persistence: Persistence, settings: AppSettings, pasteboard: Pasteboard, avatarCacheDirectory: URL, avatarTransport: AvatarFetching, trace: TraceSink) {
         self.persistence = persistence
@@ -21,6 +22,7 @@ final class AppContext {
         avatars = AvatarStore(cacheDirectory: avatarCacheDirectory, fetcher: avatarTransport) { settings.avatarMode }
         sessions = SessionStore(defaults: persistence.defaults)
         discovery = RepositoryDiscoveryStore(settings: settings, trace: trace)
+        observers.observe(AppSettings.didChange, object: settings) { [weak avatars] in avatars?.settingsChanged() }
     }
 }
 

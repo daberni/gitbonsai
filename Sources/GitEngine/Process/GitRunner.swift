@@ -58,20 +58,12 @@ public actor GitRunner {
         self.indexQueue = IndexLockQueue.shared(for: repositoryPath)
     }
 
-    private static let preferredPath = Mutex<String?>(nil)
-
-    /// A git binary chosen by the app's user. Runners created afterwards use it unless `GIT_BONSAI_GIT` names another; nil or empty finds one automatically.
-    public static var preferredGitPath: String? {
-        get { preferredPath.withLock { $0 } }
-        set { preferredPath.withLock { $0 = newValue?.isEmpty == true ? nil : newValue } }
-    }
-
-    /// Resolves `git` from `GIT_BONSAI_GIT`, then `preferredGitPath`, then `automaticGitPath()`.
-    public static func defaultGitPath() -> String {
+    /// Resolves `git` from `GIT_BONSAI_GIT`, then `preferred`, the binary the app's user chose, then `automaticGitPath()`; an empty `preferred` counts as none.
+    public static func defaultGitPath(preferring preferred: String? = nil) -> String {
         if let override = ProcessInfo.processInfo.environment["GIT_BONSAI_GIT"], !override.isEmpty {
             return override
         }
-        if let preferred = preferredGitPath {
+        if let preferred, !preferred.isEmpty {
             return preferred
         }
         return automaticGitPath()

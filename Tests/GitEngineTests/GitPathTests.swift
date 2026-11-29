@@ -3,7 +3,7 @@ import XCTest
 @testable import GitEngine
 
 final class GitPathTests: XCTestCase {
-    func testPreferredGitPathIsUsedByNewRepositories() async throws {
+    func testPreferredGitPathIsUsedByOpenedRepositories() async throws {
         try XCTSkipIf(ProcessInfo.processInfo.environment["GIT_BONSAI_GIT"] != nil, "GIT_BONSAI_GIT takes precedence over the preference")
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
@@ -19,9 +19,7 @@ final class GitPathTests: XCTestCase {
         try "#!/bin/sh\necho \"$@\" >> '\(logFile)'\nexec '\(realGit)' \"$@\"\n".write(toFile: wrapper, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: wrapper)
 
-        GitRunner.preferredGitPath = wrapper
-        defer { GitRunner.preferredGitPath = nil }
-        let worktree = Worktree(opening: fixture.path)
+        let worktree = try await Worktree.open(containing: fixture.path, gitPath: GitRunner.defaultGitPath(preferring: wrapper))
         let repository = worktree.repository
         XCTAssertEqual(repository.runner.gitPath, wrapper)
         _ = try await repository.runner.run(["rev-parse", "HEAD"])
@@ -29,8 +27,7 @@ final class GitPathTests: XCTestCase {
         let calls = try String(contentsOfFile: logFile, encoding: .utf8)
         XCTAssertTrue(calls.contains("rev-parse HEAD"), calls)
 
-        GitRunner.preferredGitPath = ""
-        XCTAssertEqual(GitRunner.defaultGitPath(), GitRunner.automaticGitPath())
+        XCTAssertEqual(GitRunner.defaultGitPath(preferring: ""), GitRunner.automaticGitPath())
     }
 
     func testVersionOutputParsing() {

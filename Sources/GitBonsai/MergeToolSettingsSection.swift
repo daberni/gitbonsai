@@ -64,7 +64,7 @@ struct MergeToolSettingsSection: View {
 
     private func choose(_ name: String) async {
         do {
-            try await MergeTools.setGlobalGuiTool(name)
+            try await MergeTools.setGlobalGuiTool(name, gitPath: model.gitExecutable)
             globalTool = name
             failure = nil
             model.conflictResolver = .mergeTool
@@ -74,8 +74,9 @@ struct MergeToolSettingsSection: View {
     }
 
     private func load() async {
-        let found = (try? await MergeTools.all()) ?? []
-        let configured = try? await MergeTools.globalGuiTool()
+        let gitPath = model.gitExecutable
+        let found = (try? await MergeTools.all(gitPath: gitPath)) ?? []
+        let configured = try? await MergeTools.globalGuiTool(gitPath: gitPath)
         guard !Task.isCancelled else { return }
         tools = found
         globalTool = configured ?? nil

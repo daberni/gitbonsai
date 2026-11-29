@@ -28,7 +28,7 @@ final class RepositoryDiscoveryStore {
         self.trace = trace
         self.settings = settings
         folders = loadCache().filter { settings.repositoryFolders.contains($0.path) }
-        NotificationCenter.default.addObserver(forName: AppSettings.didChange, object: nil, queue: .main) { [weak self] _ in
+        NotificationCenter.default.addObserver(forName: AppSettings.didChange, object: settings, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.settings.repositoryFolders != self.scannedFolders else { return }
                 self.refresh()

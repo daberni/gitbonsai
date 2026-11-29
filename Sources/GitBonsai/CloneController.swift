@@ -114,12 +114,13 @@ final class CloneController {
         let url = url
         let destination = destination
         let options = options
+        let gitPath = settings.gitExecutable
         sheet.showRunning(true)
         trace.note("clone", (["git", "clone", "--progress"] + options.arguments + ["--", url, destination]).joined(separator: " "))
         clone = Task { [weak self] in
             do {
                 try await Signposts.measure("clone", url) {
-                    try await Repository.clone(url: url, to: destination, options: options) { progress in
+                    try await Repository.clone(url: url, to: destination, options: options, gitPath: gitPath) { progress in
                         Task { @MainActor in self?.sheet?.show(progress) }
                     }
                 }

@@ -28,6 +28,11 @@ final class SettingsModel {
         set { settings.gitPath = newValue }
     }
 
+    /// The binary the chosen path resolves to, which version checks and merge tool lookups run.
+    var gitExecutable: String {
+        read { settings.gitExecutable }
+    }
+
     var conflictResolver: AppSettings.ConflictResolver {
         get { read { settings.conflictResolver } }
         set { settings.conflictResolver = newValue }

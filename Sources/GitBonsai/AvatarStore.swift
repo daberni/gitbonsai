@@ -31,7 +31,7 @@ final class AvatarStore {
     private var applied: AvatarMode
     private var changePending = false
 
-    /// `settings` is read again whenever `AppSettings` posts a change; tests pass their own instead of the user's preferences.
+    /// `settings` is read again on `settingsChanged()`; tests pass their own instead of the user's preferences.
     init(cacheDirectory: URL, fetcher: AvatarFetching, settings: @escaping @MainActor () -> AvatarMode) {
         cache = AvatarDiskCache(directory: cacheDirectory)
         resolver = AvatarResolver(cache: cache, fetcher: fetcher)
@@ -43,9 +43,6 @@ final class AvatarStore {
         } else {
             // Covers a cache left from before the setting was turned off, or from a run that ended before deleting it.
             Task { await resolver.discardAll() }
-        }
-        NotificationCenter.default.addObserver(forName: AppSettings.didChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.settingsChanged() }
         }
     }
 
@@ -116,7 +113,8 @@ final class AvatarStore {
         return url.map(AvatarService.init(remoteURL:)) ?? AvatarService.none
     }
 
-    private func settingsChanged() {
+    /// Reads `settings` again after the preferences changed; the app context calls it for its own `AppSettings`.
+    func settingsChanged() {
         let current = settings()
         guard current != applied else { return }
         let turnedOff = applied.showsPictures && !current.showsPictures

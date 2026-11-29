@@ -24,7 +24,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     init(context: AppContext, openSettings: @escaping (SettingsWindowController.Section?) -> Void) {
         self.context = context
         self.openSettings = openSettings
-        opener = RepositoryOpener()
+        opener = RepositoryOpener(settings: context.settings)
         commandBar = CommandBarController(persistence: context.persistence)
         cloner = CloneController(settings: context.settings, pasteboard: context.pasteboard, trace: context.trace)
         let store = context.sessions
