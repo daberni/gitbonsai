@@ -35,6 +35,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Fixed
 
+- Another file selected in the diff starts at the left edge with its line numbers in place, also when its lines are shorter than the ones scrolled to before.
 - A linked worktree with a detached HEAD shows in the history with its worktree pill, including commits made there that no branch contains, and follows that HEAD when it moves, instead of appearing only once the tab switched to it. A double click on the pill or its "Switch to Worktree" entry switches the tab to that worktree.
 - Checking out a remote branch whose local branch is checked out in a worktree that another tab already shows now updates it in that tab, so its reset or join can be undone there; before, it ran from the first tab without any Undo.
 - A commit, tag or stash whose message contains the control characters 0x1E or 0x1F no longer drops out of the history or garbles its labels.
