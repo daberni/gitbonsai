@@ -63,7 +63,7 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 - Fast-forward and rebase carry uncommitted changes along, as pull does.
 - **Delete Branches…** removes a branch everywhere at once, locally and on its remotes, and shows whether its commits exist anywhere else.
 - Add, edit and remove remotes.
-- Create lightweight or annotated tags, push, fetch and delete them locally or on a remote; the menus offer per remote only what applies, and replace a differing tag after asking.
+- Create lightweight or annotated tags, push, fetch and delete them; one Delete removes a tag here and, where a remote has it, offers to remove it there too. The menus offer per remote only what applies, and replace a differing tag after asking.
 
 ### Rebase, history editing and conflicts
 

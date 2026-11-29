@@ -42,7 +42,7 @@ final class TagActions {
             PanelAction(LocalizedStringResource("tag.action.checkout", defaultValue: "Checkout", bundle: .module), isShown: isLocal) { [weak self] id in self?.checkout(.tag(id)) },
             PanelAction(Self.pushButton, isEnabled: { [weak self] _ in self?.remotes.isEmpty == false }, isShown: isLocal) { [weak self] id in self?.pushFromButton(.tag(id)) },
             PanelAction(Self.fetchButton, isShown: { !isLocal($0) }) { [weak self] id in self?.fetchFromButton(.tag(id)) },
-            PanelAction(LocalizedStringResource("common.delete", defaultValue: "Delete", bundle: .module), isDestructive: true, isShown: isLocal) { [weak self] id in self?.deleteLocally(.tag(id)) },
+            PanelAction(LocalizedStringResource("common.delete", defaultValue: "Delete", bundle: .module), isDestructive: true, isShown: isLocal) { [weak self] id in self?.delete(.tag(id)) },
             PanelAction(LocalizedStringResource("tag.action.copyName", defaultValue: "Copy Tag", bundle: .module)) { [pasteboard] name in pasteboard.copy(name) },
         ]
         remoteTags.onChange = { [weak self] in self?.render() }
@@ -116,7 +116,7 @@ final class TagActions {
         return sections.groups
     }
 
-    /// The actions on a local tag at `commit`, shared by the list and the tag's pill in the history. Push and Delete on a remote follow what each remote has; see `TagRows.remoteOffers`.
+    /// The actions on a local tag at `commit`, shared by the list and the tag's pill in the history. Push follows what each remote has, and Delete asks only when a remote may have the tag too; see `TagRows.remoteOffers`.
     /// `checkout` false leaves the checkout to a menu that offers the commit's own.
     func localTagSections(_ name: Ref, commit: ObjectName, checkout: Bool = true) -> MenuSections {
         var sections = MenuSections()
@@ -130,9 +130,9 @@ final class TagActions {
             }
         }
         sections.copy = [MenuEntry(LocalizedStringResource("tag.menu.copyName", defaultValue: "Copy \(name.pill)", bundle: .module)) { [pasteboard] in pasteboard.copy(name.shortName) }]
-        sections.remove = [MenuEntry(LocalizedStringResource("tag.menu.delete", defaultValue: "Delete \(name.pill)", bundle: .module)) { [weak self] in self?.deleteLocally(name) }] + offers.filter(\.canDelete).map { offer in
-            MenuEntry(LocalizedStringResource("tag.menu.deleteOn", defaultValue: "Delete on \(offer.remote.pill)…", bundle: .module)) { [weak self] in self?.deleteRemotely(name, on: offer.remote) }
-        }
+        let asks = offers.contains(where: \.canDelete) || !viewModel.isReachableFromHead(commit)
+        let deleteTitle: LocalizedStringResource = asks ? LocalizedStringResource("tag.menu.deleteAsking", defaultValue: "Delete \(name.pill)…", bundle: .module) : LocalizedStringResource("tag.menu.delete", defaultValue: "Delete \(name.pill)", bundle: .module)
+        sections.remove = [MenuEntry(deleteTitle) { [weak self] in self?.delete(name) }]
         return sections
     }
 
@@ -188,15 +188,49 @@ final class TagActions {
         }
     }
 
-    func deleteLocally(_ name: Ref) {
-        // Runs without asking: the status line's Undo puts the tag object back.
-        runner.run(failure: LocalizedStringResource("failure.tag.notDeleted", defaultValue: "Tag not deleted", bundle: .module), note: "git tag --delete \(name.shortName)", undo: UndoScope(refs: [name])) { try await $0.repository.deleteTag(name) }
+    /// Asks as deleting a branch does: when no branch reaches the tag's commits, or when a remote may have the tag, which the question offers to delete there too. Otherwise it goes at once, undoable from the status line; Undo never brings back a remote's tag.
+    func delete(_ name: Ref) {
+        let deletions = rows.remoteDeletions(name, remotes: remotes)
+        let repository = viewModel.repository
+        let prompter = prompter
+        Task {
+            let isUnmerged: Bool
+            do {
+                isUnmerged = try await repository.commitsOnlyIn(name) > 0
+            } catch {
+                return prompter.report(error, title: Self.notDeleted)
+            }
+            guard isUnmerged || !deletions.isEmpty else { return deleteLocally(name) }
+            let info: LocalizedStringResource = switch (isUnmerged, deletions.isEmpty) {
+            case (true, true): LocalizedStringResource("tag.delete.info.unmerged", defaultValue: "The tag has commits that no branch contains.", bundle: .module)
+            case (true, false): LocalizedStringResource("tag.delete.info.unmergedAndRemote", defaultValue: "The tag has commits that no branch contains. Undo brings the local tag back, but not the tag deleted on a remote.", bundle: .module)
+            default: LocalizedStringResource("tag.delete.info", defaultValue: "Undo brings the local tag back, but not the tag deleted on a remote.", bundle: .module)
+            }
+            let form = ActionForm(title: LocalizedStringResource("tag.delete.title", defaultValue: "Delete Tag?", bundle: .module), names: RefString(marked: name.pill.marked), info: info, confirm: LocalizedStringResource("common.delete", defaultValue: "Delete", bundle: .module))
+            for deletion in deletions { form.addCheckbox(LocalizedStringResource("tag.delete.alsoOn", defaultValue: "Also delete on \(deletion.remote.pill)", bundle: .module), checked: deletion.isChecked) }
+            form.alert.buttons.first?.hasDestructiveAction = true
+            guard let values = await popover.stayingOpen({ await prompter.ask(form) }) else { return }
+            let chosen = zip(deletions, values.checked).filter(\.1).map(\.0.remote)
+            guard await runner.perform(failure: Self.notDeleted, note: Self.deleteNote(name), undo: UndoScope(refs: [name]), { try await $0.repository.deleteTag(name) }) == nil else { return }
+            for remote in chosen { await runner.perform(failure: Self.notDeleted(on: remote), note: Self.deleteNote(name, on: remote)) { try await $0.repository.push(.delete(name, remote: remote)) } }
+        }
     }
 
+    private static let notDeleted = LocalizedStringResource("failure.tag.notDeleted", defaultValue: "Tag not deleted", bundle: .module)
+    private static func notDeleted(on remote: Remote) -> LocalizedStringResource { LocalizedStringResource("failure.tag.notDeletedOnRemote", defaultValue: "Tag not deleted on \(remote.pill)", bundle: .module) }
+    private static func deleteNote(_ name: Ref) -> String { "git tag --delete \(name.shortName)" }
+    private static func deleteNote(_ name: Ref, on remote: Remote) -> String { "git push \(remote) --delete \(name)" }
+
+    private func deleteLocally(_ name: Ref) {
+        // Runs without asking: the status line's Undo puts the tag object back.
+        runner.run(failure: Self.notDeleted, note: Self.deleteNote(name), undo: UndoScope(refs: [name])) { try await $0.repository.deleteTag(name) }
+    }
+
+    /// A tag only on remotes is deleted per remote.
     func deleteRemotely(_ name: Ref, on remote: Remote) {
         Task {
             guard await confirm(LocalizedStringResource("tag.deleteRemote.title", defaultValue: "Delete Tag on Remote?", bundle: .module), names: RefString(names: [name, remote]), button: LocalizedStringResource("tag.deleteRemote.confirm", defaultValue: "Delete on \(remote.name)", bundle: .module)) else { return }
-            runner.run(failure: LocalizedStringResource("failure.tag.notDeletedOnRemote", defaultValue: "Tag not deleted on \(remote.pill)", bundle: .module), note: "git push \(remote) --delete \(name)") { try await $0.repository.push(.delete(name, remote: remote)) }
+            runner.run(failure: Self.notDeleted(on: remote), note: Self.deleteNote(name, on: remote)) { try await $0.repository.push(.delete(name, remote: remote)) }
         }
     }
 

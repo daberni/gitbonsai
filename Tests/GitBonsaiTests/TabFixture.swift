@@ -17,6 +17,8 @@ final class FakePrompter: Prompting {
     private(set) var lastAlert: NSAlert?
     /// Answers for `confirm`, taken in order; a missing answer is no.
     var confirmations: [Bool] = []
+    /// Answers for `ask`, filled into the form in order; a missing answer cancels.
+    var formAnswers: [[String: String]] = []
 
     var window: NSWindow? { nil }
     var showConflictsAction: ToastAction { ToastAction(title: LocalizedStringResource("common.cancel", defaultValue: "Cancel"), run: {}) }
@@ -24,7 +26,9 @@ final class FakePrompter: Prompting {
     func ask(_ form: ActionForm) async -> ActionForm.Values? {
         lastForm = form
         asked.append(form.alert.messageText)
-        return nil
+        guard !formAnswers.isEmpty else { return nil }
+        form.fill(formAnswers.removeFirst())
+        return form.values
     }
 
     func confirm(_ alert: NSAlert) async -> Bool {

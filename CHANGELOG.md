@@ -17,6 +17,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Changed
 
+- Deleting a tag is one Delete in the Tags list, on the tag's pill and in the panel, and asks by the same rule as deleting a branch: when no branch reaches the tag's commits, and when a remote has the tag, in which case the question offers to delete it on that remote too, with a checkbox per remote. The local tag can still be brought back with Undo, the remote one cannot. Any other tag is deleted at once, as before. The separate "Delete on <remote>…" entries of a local tag are gone.
 - The context menu of a worktree's pill in the history offers the worktree's own menu, Remove Worktree… included, together with the commit's; a branch checked out in another worktree leads its pill menu with that worktree's menu as a submenu.
 - Go to Parent and Go to Child show their shortcuts ⌘↓ and ⌘↑ in the View menu and the command bar; they work while the history has focus, and text fields keep ⌘↑ and ⌘↓ for moving to their start and end.
 - A failed commit, amend or checkout is reported like every other failure, with git's output under the details, instead of in a plain alert.

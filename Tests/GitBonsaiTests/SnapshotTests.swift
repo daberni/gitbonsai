@@ -263,6 +263,26 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// Deleting a tag that origin has offers origin, checked, and says the remote deletion has no Undo.
+    func testDeleteTagForm() async throws {
+        let menus = try MenuFixtureRepo()
+        defer { menus.remove() }
+        _ = try menus.repo.git("push", "-q", "origin", "v1")
+        for (name, look) in Self.looks {
+            let (fixture, _, window) = try await tab(in: menus.repo, appearance: look)
+            await fixture.tags.reload()
+            try await waitUntil { fixture.tags.isSettled }
+            fixture.tags.delete(.tag("v1"))
+            try await waitUntil { fixture.prompter.lastForm != nil }
+            let form = try XCTUnwrap(fixture.prompter.lastForm)
+            form.prepare()
+            form.alert.window.appearance = NSAppearance(named: look)
+            form.alert.applyRefText()
+            try Snapshot.assert(sheet: form.alert.window, named: "form-deleteTag-\(name)")
+            window.close()
+        }
+    }
+
     /// The worktree's pill and the checkbox with the branch pill each keep their own line, also with long names.
     func testRemoveWorktreeForm() throws {
         for (name, look) in Self.looks {

@@ -204,4 +204,19 @@ final class BranchActionsTests: XCTestCase {
 
         XCTAssertThrowsError(try fixture.git("rev-parse", "--verify", "-q", "refs/remotes/origin/missing"))
     }
+
+    /// The branch rule applies to a tag: its commits count once no local branch reaches them.
+    func testCommitsOnlyInATagCountsWhatNoBranchReaches() async throws {
+        let base = try fixture.commit("base")
+        try fixture.git("tag", "merged", base)
+        try fixture.git("switch", "-q", "--detach")
+        let lost = try fixture.commit("lost")
+        try fixture.git("tag", "lost", lost)
+        try fixture.git("switch", "-q", "-")
+        let repository = fixture.worktree.repository
+        let merged = try await repository.commitsOnlyIn(.tag("merged"))
+        let unmerged = try await repository.commitsOnlyIn(.tag("lost"))
+        XCTAssertEqual(merged, 0)
+        XCTAssertEqual(unmerged, 1)
+    }
 }

@@ -1,13 +1,16 @@
 import AppKit
 import GitEngine
 
-/// A sheet that asks for the few values of an action: labeled text fields, an optional checkbox and an optional multi-line message.
+/// A sheet that asks for the few values of an action: labeled text fields, checkboxes and an optional multi-line message.
 /// The confirm button stays disabled while a required value is empty.
 @MainActor
 final class ActionForm: NSObject, NSTextViewDelegate {
     struct Values {
         let text: [String: String]
-        let isChecked: Bool
+        /// The state of each checkbox, in the order they were added.
+        let checked: [Bool]
+
+        var isChecked: Bool { checked.first ?? false }
 
         /// The trimmed value of a field, or nil when it was left empty.
         func value(_ key: String) -> String? {
@@ -22,7 +25,7 @@ final class ActionForm: NSObject, NSTextViewDelegate {
     let alert = NSAlert()
     private let stack = NSStackView()
     private var fields: [(key: String, field: TextInput, required: Bool)] = []
-    private var checkbox: NSButton?
+    private var checkboxes: [NSButton] = []
     private var pickers: [(key: String, picker: RefPicker, catalog: RefCatalog)] = []
     private var choices: [(key: String, popup: NSPopUpButton, values: [String])] = []
     private var messageView: NSTextView?
@@ -83,7 +86,7 @@ final class ActionForm: NSObject, NSTextViewDelegate {
         let box = NSButton(checkboxWithTitle: title.plain, target: nil, action: nil)
         if title.containsNames, let font = box.font { box.attributedTitle = RefText.attributed(title, font: font, color: Theme.ink) }
         box.state = checked ? .on : .off
-        checkbox = box
+        checkboxes.append(box)
         stack.addArrangedSubview(box)
     }
 
@@ -105,15 +108,15 @@ final class ActionForm: NSObject, NSTextViewDelegate {
         if let messageView { text[Self.messageKey] = messageView.string }
         for choice in choices { text[choice.key] = choice.values[max(choice.popup.indexOfSelectedItem, 0)] }
         for (key, picker, _) in pickers { text[key] = picker.selection?.revision.rawValue ?? "" }
-        return Values(text: text, isChecked: checkbox?.state == .on)
+        return Values(text: text, checked: checkboxes.map { $0.state == .on })
     }
 
-    /// Fills the form as a user would.
+    /// Fills the form as a user would; `checkboxKey` holds a `1` or `0` per checkbox.
     func fill(_ answers: [String: String]) {
         for (key, field, _) in fields { if let answer = answers[key] { field.stringValue = answer } }
         if let message = answers[Self.messageKey] { messageView?.string = message.replacingOccurrences(of: "\\n", with: "\n") }
         fitMessage()
-        if let checked = answers[Self.checkboxKey] { checkbox?.state = checked == "1" ? .on : .off }
+        if let checked = answers[Self.checkboxKey] { for (box, state) in zip(checkboxes, checked) { box.state = state == "1" ? .on : .off } }
         for choice in choices { if let answer = answers[choice.key], let index = choice.values.firstIndex(of: answer) { choice.popup.selectItem(at: index) } }
         for (key, picker, catalog) in pickers { if let answer = answers[key] { picker.setCatalog(catalog, selection: catalog.item(titled: answer)) } }
         updateConfirm()

@@ -92,6 +92,67 @@ final class MenuBuilderTests: XCTestCase {
         XCTAssertEqual(pill.outline.last, ["Copy v1", "Copy \(short(fixture.tagged))", "Save Patch…"])
     }
 
+    /// Once origin has the tag, its one Delete asks and offers origin, checked; confirmed, the tag goes here and on origin.
+    func testDeletingATagThatOriginHasOffersOriginAndDeletesItThere() async throws {
+        try await waitUntil { self.tab.tags.isSettled }
+        tab.tags.push(.tag("v1"), to: "origin")
+        try await waitUntil { (try? self.fixture.origin.git("tag", "--list", "v1"))?.isEmpty == false }
+        await tab.tags.reload()
+        try await waitUntil { self.tab.tags.isSettled && self.tab.tags.rows.remoteDeletions(.tag("v1"), remotes: ["origin"]).first?.isChecked == true }
+        XCTAssertEqual(tab.menus.menu(for: .tag(.tag("v1")), in: .sidebar).outline, [["Jump to Commit", "Checkout (Detached HEAD)"], ["Delete v1…"], ["Copy v1"]], "origin has the same tag: no push")
+        XCTAssertNotNil(tab.menus.pillMenu(for: fixture.tagged, ref: .tag("v1")).entry("Delete v1…"))
+
+        tab.prompter.formAnswers = [[ActionForm.checkboxKey: "1"]]
+        tab.tags.delete(.tag("v1"))
+        try await waitUntil { (try? self.fixture.origin.git("tag", "--list", "v1"))?.isEmpty == true }
+
+        XCTAssertEqual(tab.prompter.asked.last, "Delete Tag?")
+        XCTAssertEqual(try fixture.repo.git("tag", "--list", "v1"), "")
+        XCTAssertEqual(try fixture.origin.git("tag", "--list", "v1"), "")
+    }
+
+    /// A tag whose commit no branch reaches asks first, as a branch does, also without a remote; cancelled it stays, confirmed it goes.
+    func testDeletingATagOnCommitsNoBranchReachesAsksFirst() async throws {
+        try fixture.repo.git("switch", "-q", "--detach", fixture.root)
+        let lost = try fixture.repo.commit("lost", file: "lost.txt")
+        try fixture.repo.git("tag", "lost", lost)
+        try fixture.repo.git("switch", "-q", "main")
+        try await waitUntil { self.tab.tags.isSettled }
+
+        tab.tags.delete(.tag("lost"))
+        try await waitUntil { self.tab.prompter.asked.last == "Delete Tag?" }
+        XCTAssertEqual(try fixture.repo.git("tag", "--list", "lost").trimmingCharacters(in: .whitespacesAndNewlines), "lost", "cancelled, the tag stays")
+
+        tab.prompter.formAnswers = [[:]]
+        tab.tags.delete(.tag("lost"))
+        try await waitUntil { (try? self.fixture.repo.git("tag", "--list", "lost"))?.isEmpty == true }
+        XCTAssertEqual(try fixture.repo.git("tag", "--list", "lost"), "")
+    }
+
+    /// A tag that a branch reaches and no remote has goes without a question.
+    func testDeletingAMergedTagWithoutRemoteCopyDoesNotAsk() async throws {
+        try await waitUntil { self.tab.tags.isSettled && !self.tab.tags.rows.remoteOffers(.tag("v1"), remotes: ["origin"]).allSatisfy(\.canDelete) }
+        tab.tags.delete(.tag("v1"))
+        try await waitUntil { (try? self.fixture.repo.git("tag", "--list", "v1"))?.isEmpty == true }
+        XCTAssertFalse(tab.prompter.asked.contains("Delete Tag?"))
+    }
+
+    /// Left unchecked, origin keeps the tag; only the local one goes.
+    func testDeletingATagWithOriginUncheckedKeepsItThere() async throws {
+        try await waitUntil { self.tab.tags.isSettled }
+        tab.tags.push(.tag("v1"), to: "origin")
+        try await waitUntil { (try? self.fixture.origin.git("tag", "--list", "v1"))?.isEmpty == false }
+        await tab.tags.reload()
+        try await waitUntil { self.tab.tags.isSettled && self.tab.tags.rows.remoteDeletions(.tag("v1"), remotes: ["origin"]).first?.isChecked == true }
+
+        tab.prompter.formAnswers = [[ActionForm.checkboxKey: "0"]]
+        tab.tags.delete(.tag("v1"))
+        try await waitUntil { (try? self.fixture.repo.git("tag", "--list", "v1"))?.isEmpty == true }
+
+        XCTAssertEqual(try fixture.repo.git("tag", "--list", "v1"), "")
+        XCTAssertEqual(try fixture.origin.git("tag", "--list", "v1").trimmingCharacters(in: .whitespacesAndNewlines), "v1")
+    }
+
     /// Moves of a commit say why they cannot run instead of disappearing.
     func testRewriteEntriesSayWhyTheyAreDisabled() throws {
         let head = tab.menus.rowMenu(for: fixture.head)

@@ -67,6 +67,11 @@ struct TagRows {
         }
     }
 
+    /// The remotes that deleting a local tag offers to delete it on too, checked where the remote is known to have it; a remote that has not answered is offered unchecked.
+    func remoteDeletions(_ name: Ref, remotes: [Remote]) -> [(remote: Remote, isChecked: Bool)] {
+        remoteOffers(name, remotes: remotes).filter(\.canDelete).map { ($0.remote, $0.push != .add) }
+    }
+
     // MARK: Rows
 
     private static func row(_ tag: Tag, states: [(remote: Remote, state: TagSyncState)], labelled: Bool) -> PanelRow {

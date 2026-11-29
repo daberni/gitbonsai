@@ -22,10 +22,10 @@ extension Repository {
         _ = try await runner.runWrite(["branch", "-D", branch.shortName])
     }
 
-    /// Commits reachable from `branch` and from no other head.
-    private func commitsOnlyIn(_ branch: Ref) async throws -> Int {
-        let others = ["--exclude=\(branch.shortName)", "--branches"]
-        let count = try await runner.run(["rev-list", "--count", branch.rawValue, "--not"] + others).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// Commits reachable from `ref` and from no other local branch: what deleting a branch or a tag leaves only the reflog to reach, and why deleting it asks first.
+    public func commitsOnlyIn(_ ref: Ref) async throws -> Int {
+        let others = (ref.kind == .branch ? ["--exclude=\(ref.shortName)"] : []) + ["--branches"]
+        let count = try await runner.run(["rev-list", "--count", ref.rawValue, "--not"] + others).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         return Int(count) ?? 0
     }
 
