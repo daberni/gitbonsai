@@ -14,8 +14,8 @@ struct Pill: Equatable, CustomLocalizedStringResourceConvertible, PillConvertibl
     /// A commit git named abbreviated in its own output, such as a todo line or a "could not apply" message.
     static func abbreviatedCommit(_ name: String) -> Pill { Pill(text: String(name.prefix(RefString.shortSHA)), kind: .commit) }
     static func path(_ path: String) -> Pill { Pill(text: path, kind: .path) }
-    /// A worktree by its folder name.
-    static func worktree(_ folder: String) -> Pill { Pill(text: folder, kind: .worktree) }
+    /// A worktree by its folder name; the main worktree keeps its own glyph.
+    static func worktree(_ folder: String, isMain: Bool = false) -> Pill { Pill(text: folder, kind: isMain ? .mainWorktree : .worktree) }
     static func stash(_ name: String) -> Pill { Pill(text: name, kind: .stash) }
 
     /// Several paths as one argument, each its own pill, one per line or separated by `separator`.
@@ -62,7 +62,7 @@ extension Remote: PillConvertible {
 }
 
 extension Worktree: PillConvertible {
-    var pill: Pill { .worktree((path as NSString).lastPathComponent) }
+    var pill: Pill { .worktree((path as NSString).lastPathComponent, isMain: isMain) }
 }
 
 extension StashEntry: PillConvertible {

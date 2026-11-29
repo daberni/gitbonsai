@@ -29,7 +29,7 @@ enum HistoryRowModel {
             previousKind: index > 0 ? viewModel.kinds[index - 1] : nil,
             wipLaneAbove: viewModel.wipStrand.flatMap { index >= 1 && index <= $0.headRow ? $0.lane : nil },
             wipLaneBelow: viewModel.wipStrand.flatMap { index < $0.headRow ? $0.lane : nil },
-            pills: pills(for: refs, in: viewModel.refs, checkedOut: viewModel.currentBranch, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: isDetachedHead),
+            pills: pills(for: refs, in: viewModel.refs, checkedOut: viewModel.currentBranch, in: viewModel.listedWorktree, branchesElsewhere: viewModel.branchesInOtherWorktrees, detachedHead: isDetachedHead),
             isHead: isDetachedHead || refs.contains { viewModel.isCheckedOut($0) },
             dimmed: kind != .stash && !viewModel.isReachableFromHead(commit.id),
             isSelected: isSelected,
@@ -50,9 +50,9 @@ enum HistoryRowModel {
         return GraphRowView.Highlights(subject: search.occurrences(in: subject), author: search.occurrences(in: commit.authorName), shaPrefix: shaLength)
     }
 
-    /// A local branch and its same-named remote branches share one label. The first glyph says where the branch stands: checked out here, checked out in another worktree, or just local.
+    /// A local branch and its same-named remote branches share one label. The first glyph says where the branch stands: checked out in a worktree (its bonsai, after a check for this tab's own) or just local.
     /// A detached HEAD has no branch to carry that mark, so the commit gets a "HEAD" label of its own in front of its other labels.
-    static func pills(for refs: [Ref], in listing: RefListing, checkedOut: Ref?, branchesElsewhere elsewhere: [Ref: Worktree], detachedHead: Bool) -> [PillModel] {
+    static func pills(for refs: [Ref], in listing: RefListing, checkedOut: Ref?, in current: Worktree?, branchesElsewhere elsewhere: [Ref: Worktree], detachedHead: Bool) -> [PillModel] {
         var order: [String] = []
         var local: [String: Ref] = [:]
         var remoteCount: [String: Int] = [:]
@@ -73,15 +73,14 @@ enum HistoryRowModel {
         let branches = order.map { name -> PillModel in
             var glyphs: [Glyph] = []
             if let ref = local[name] {
-                if ref == checkedOut { glyphs += [.check, .laptop] }
-                else if elsewhere[ref] != nil { glyphs.append(.bonsaiLinked) }
-                else { glyphs.append(.laptop) }
+                if ref == checkedOut { glyphs += [.check, .localBranch(checkedOutIn: current)] }
+                else { glyphs.append(.localBranch(checkedOutIn: elsewhere[ref])) }
             }
             glyphs += Array(repeating: Glyph.cloud, count: remoteCount[name] ?? 0)
             return PillModel(name: name, glyphs: glyphs, isHead: local[name] != nil && local[name] == checkedOut, ref: .branch(name))
         }
         // The pill list is drawn right to left, so the most important label comes first.
-        let head = detachedHead ? [PillModel(name: "HEAD", glyphs: [.check, .laptop], isHead: true, ref: .detachedHead)] : []
+        let head = detachedHead ? [PillModel(name: "HEAD", glyphs: [.check, current.map(Glyph.worktree) ?? .localBranch], isHead: true, ref: .detachedHead)] : []
         return head + branches.sorted { $0.isHead && !$1.isHead } + others
     }
 }

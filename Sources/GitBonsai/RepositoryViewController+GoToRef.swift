@@ -57,10 +57,10 @@ extension RepositoryViewController {
     /// The sidebar's glyphs: check where checked out, laptop, cloud, tag, bonsai, stash bowl.
     private func glyph(for target: RefJump.Target) -> Glyph {
         switch target.kind {
-        case .localBranch(let isHead): isHead ? .check : .laptop
+        case .localBranch(let isHead): isHead ? .check : .localBranch(checkedOutIn: viewModel.branchesInOtherWorktrees[.localBranch(target.name)])
         case .remoteBranch: .cloud
         case .tag: .tag
-        case .worktree(let path, _): viewModel.worktrees.first { $0.worktree.path == path }?.worktree.isMain == true ? .bonsaiMain : .bonsaiLinked
+        case .worktree(let path, _): viewModel.worktrees.first { $0.worktree.path == path }.map { .worktree($0.worktree) } ?? .bonsaiLinked
         case .stash: .stashBowl
         }
     }

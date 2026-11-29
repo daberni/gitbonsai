@@ -1,13 +1,13 @@
 import AppKit
 import GitEngine
 
-/// How the ref picker draws an item: the sidebar's and labels' glyphs (check where checked out, laptop, cloud, tag), a ring for a commit.
+/// How the ref picker draws an item: the sidebar's and labels' glyphs (check where checked out here, the worktree's bonsai where checked out elsewhere, laptop, cloud, tag), a ring for a commit.
 @MainActor
 enum RefItemStyle {
     static func drawGlyph(of item: RefCatalog.Item, in rect: CGRect, color: NSColor, context: CGContext) {
         let glyph: Glyph? = switch item.kind {
         case .head(let branch): branch == nil ? .bonsaiDetached : .check
-        case .localBranch(let isHead): isHead ? .check : .laptop
+        case .localBranch(let isHead, let worktree): isHead ? .check : .localBranch(checkedOutIn: worktree)
         case .remoteBranch: .cloud
         case .tag: .tag
         case .commit: nil

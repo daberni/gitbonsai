@@ -188,7 +188,7 @@ final class PullUseCase {
         let cancel = String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module)
         if let worktree = owner {
             let folder = (worktree.path as NSString).lastPathComponent
-            alert.setConfirmation(title, names: names, info: RefString(LocalizedStringResource("branch.pull.divergedInWorktree", defaultValue: "Pull in its worktree \(Pill.worktree(folder)).", bundle: .module)))
+            alert.setConfirmation(title, names: names, info: RefString(LocalizedStringResource("branch.pull.divergedInWorktree", defaultValue: "Pull in its worktree \(worktree.pill).", bundle: .module)))
             alert.addButton(withTitle: String(localized: "worktree.action.switchTo", defaultValue: "Switch to Worktree \(folder)", bundle: .module))
             alert.addButton(withTitle: cancel)
             if await prompter.confirm(alert) { onSwitchWorktree?(worktree) }

@@ -18,7 +18,8 @@ struct RefCatalog: Sendable {
             /// HEAD, on `branch` or detached when nil.
             case head(branch: Ref?)
             case commit
-            case localBranch(isHead: Bool)
+            /// A local branch; `worktree` is the other worktree that has it checked out, if any.
+            case localBranch(isHead: Bool, worktree: Worktree? = nil)
             case remoteBranch(remote: Remote)
             case tag
         }
@@ -72,23 +73,24 @@ struct RefCatalog: Sendable {
 
     /// `current` comes first as given: HEAD, then for example the commit selected in the history.
     /// The branches, remote-tracking branches without the symbolic `<remote>/HEAD`, and tags of `refs` follow with their commits, sorted once here; `leavingOut` drops refs a picker must not offer, such as the branch being rebased.
-    init(refs: RefListing, current: [Item], leavingOut: Set<Ref> = []) {
-        self.init(refs: refs, current: current, leavingOut: leavingOut, remotesOnly: false)
+    /// `elsewhere` names the other worktrees that have a branch checked out, so its row shows that worktree's glyph.
+    init(refs: RefListing, current: [Item], leavingOut: Set<Ref> = [], elsewhere: [Ref: Worktree] = [:]) {
+        self.init(refs: refs, current: current, leavingOut: leavingOut, elsewhere: elsewhere, remotesOnly: false)
     }
 
     /// Only the remote-tracking branches of `refs`, for upstream and push target pickers.
     static func remoteBranches(_ refs: RefListing) -> RefCatalog {
-        RefCatalog(refs: refs, current: [], leavingOut: [], remotesOnly: true)
+        RefCatalog(refs: refs, current: [], leavingOut: [], elsewhere: [:], remotesOnly: true)
     }
 
-    private init(refs: RefListing, current: [Item], leavingOut: Set<Ref>, remotesOnly: Bool) {
+    private init(refs: RefListing, current: [Item], leavingOut: Set<Ref>, elsewhere: [Ref: Worktree], remotesOnly: Bool) {
         let headBranch = current.lazy.compactMap { if case .head(let branch) = $0.kind { branch } else { nil } }.first
         func item(_ ref: Ref, _ kind: Item.Kind) -> Item? {
             guard !leavingOut.contains(ref), let commit = refs.commitSummaries[ref] else { return nil }
             return Item(kind: kind, title: ref.shortName, revision: Revision(ref.shortName), ref: ref, commit: commit)
         }
         self.current = current
-        locals = remotesOnly ? [] : refs.branches.compactMap { item($0.ref, .localBranch(isHead: $0.ref == headBranch)) }.sorted(by: Self.byName)
+        locals = remotesOnly ? [] : refs.branches.compactMap { item($0.ref, .localBranch(isHead: $0.ref == headBranch, worktree: elsewhere[$0.ref])) }.sorted(by: Self.byName)
         let byRemote = Dictionary(grouping: refs.remoteTrackingBranches.filter { !$0.name.hasSuffix("/HEAD") }, by: \.remote)
         remotes = byRemote.keys.sorted { lhs, rhs in lhs.name == "origin" || (rhs.name != "origin" && lhs < rhs) }.map { remote in
             (remote, byRemote[remote]!.compactMap { item($0.ref, .remoteBranch(remote: remote)) }.sorted(by: Self.byName))

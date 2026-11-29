@@ -157,9 +157,12 @@ final class GraphViewModel {
 
     /// Full ref names of branches checked out in a worktree other than this window's. Kept, since every history row asks while it draws and resolving paths costs file system calls.
     private(set) var branchesInOtherWorktrees: [Ref: Worktree] = [:]
+    /// This tab's worktree as the worktree list reads it, which knows whether it is the main one; nil before the first listing.
+    private(set) var listedWorktree: Worktree?
 
     private func updateBranchesInOtherWorktrees() {
         var result: [Ref: Worktree] = [:]
+        listedWorktree = worktrees.first { isCurrent($0.worktree) }?.worktree
         for info in worktrees {
             guard let branch = info.worktree.branch, !isCurrent(info.worktree) else { continue }
             result[branch] = info.worktree

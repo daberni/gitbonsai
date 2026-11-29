@@ -12,7 +12,7 @@ extension InteractiveRebaseUseCase: CommandProvider {
         guard let branch = viewModel.currentBranch else { return [] }
         return viewModel.refs.commits.compactMap { ref, target -> Command? in
             let glyph: Glyph
-            if ref.kind == .branch, ref != branch { glyph = .laptop }
+            if ref.kind == .branch, ref != branch { glyph = .localBranch(checkedOutIn: viewModel.branchesInOtherWorktrees[ref]) }
             else if ref.kind == .remoteTrackingBranch, !ref.shortName.hasSuffix("/HEAD") { glyph = .cloud }
             else if ref.kind == .tag { glyph = .tag }
             else { return nil }

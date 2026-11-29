@@ -41,7 +41,7 @@ final class CreateBranchUseCase {
                 picked = .commit(CommitSummary(id: commit.id, date: commit.committerDate, subject: commit.subject))
                 current.append(picked!)
             }
-            let catalog = RefCatalog(refs: refs, current: current)
+            let catalog = RefCatalog(refs: refs, current: current, elsewhere: viewModel.branchesInOtherWorktrees)
             if case .ref(let name) = start { picked = catalog.item(titled: name) }
             let existing = Set(refs.branches.map(\.name))
             let checkedOut = Set(viewModel.worktrees.compactMap(\.worktree.branchName))

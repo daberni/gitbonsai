@@ -43,11 +43,10 @@ final class BranchActions {
     private func localSections(_ ref: Ref, inHistory: Bool) -> MenuSections {
         let name = ref
         let worktree = viewModel.branchesInOtherWorktrees[ref]
-        let worktreeName = worktree.map { ($0.path as NSString).lastPathComponent }
         var sections = MenuSections()
         sections.integrate = [viewModel.commit(of: ref).flatMap { fastForward.entry(to: .ref(ref, at: $0)) }?.movingHead, fastForward.toHeadEntry(for: ref)].compactMap { $0 }
         if !viewModel.isCheckedOut(ref) {
-            let title: LocalizedStringResource = worktreeName.map { folder -> LocalizedStringResource in LocalizedStringResource("worktree.action.switchTo", defaultValue: "Switch to Worktree \(Pill.worktree(folder))", bundle: .module) } ?? LocalizedStringResource("checkout.action.branch", defaultValue: "Checkout \(name.pill)", bundle: .module)
+            let title: LocalizedStringResource = worktree.map { worktree -> LocalizedStringResource in LocalizedStringResource("worktree.action.switchTo", defaultValue: "Switch to Worktree \(worktree.pill)", bundle: .module) } ?? LocalizedStringResource("checkout.action.branch", defaultValue: "Checkout \(name.pill)", bundle: .module)
             sections.goThere.append(MenuEntry(title) { [weak self] in self?.checkout(.localBranch(name), worktree?.path) }.movingHead)
             sections.integrate += integrateItems(ref, inHistory: inHistory)
             if !inHistory, canCreateWorktree(for: ref) {

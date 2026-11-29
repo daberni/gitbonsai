@@ -2,7 +2,7 @@ import AppKit
 
 /// What a name inside running text stands for; it picks the inline pill's glyph and colour. The raw value is its code inside a pill's mark.
 enum RefKind: Character {
-    case branch = "b", remoteBranch = "r", remote = "o", tag = "t", commit = "c", path = "p", worktree = "w", stash = "s"
+    case branch = "b", remoteBranch = "r", remote = "o", tag = "t", commit = "c", path = "p", worktree = "w", mainWorktree = "m", stash = "s"
 }
 
 /// UI copy in the app's language with its names found: `RefText` draws every name as an inline pill; `plain` is the same sentence as bare text.
@@ -172,7 +172,7 @@ enum RefText {
         case .branch: Theme.moss
         case .remoteBranch, .remote: Theme.sky
         case .tag: Theme.ochre
-        case .worktree: Theme.clay
+        case .worktree, .mainWorktree: Theme.clay
         case .commit, .path, .stash: Theme.inkMuted
         }
     }
@@ -196,16 +196,7 @@ enum RefText {
     }
 
     static func drawGlyph(_ kind: RefKind, in rect: CGRect, context: CGContext) {
-        let glyph: Glyph? = switch kind {
-        case .branch: .laptop
-        case .remoteBranch, .remote: .cloud
-        case .tag: .tag
-        case .path: .document
-        case .worktree: .bonsaiLinked
-        case .stash: .stashBowl
-        case .commit: nil
-        }
-        if let glyph {
+        if let glyph = Glyph.pill(kind) {
             glyph.draw(in: rect, color: Theme.ink, context: context)
             return
         }

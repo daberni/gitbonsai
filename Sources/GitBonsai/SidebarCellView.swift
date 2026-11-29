@@ -111,7 +111,7 @@ final class SidebarCellView: NSView {
             let worktree = info.worktree
             let faint = worktree.isPrunable
             let line1 = rect.minY + M.worktreeLines.first, line2 = rect.minY + M.worktreeLines.second
-            Self.glyph(of: worktree).draw(in: CGRect(x: columnB.minX - M.worktreeGlyphShift, y: line1 - M.slot / 2, width: M.slot, height: M.slot), color: faint ? Theme.inkFaint : Theme.ink, context: context)
+            Glyph.worktree(worktree).draw(in: CGRect(x: columnB.minX - M.worktreeGlyphShift, y: line1 - M.slot / 2, width: M.slot, height: M.slot), color: faint ? Theme.inkFaint : Theme.ink, context: context)
             let dirtyCount = info.status?.entries.count ?? 0
             var limit = valueRight
             if dirtyCount > 0 {
@@ -168,10 +168,6 @@ final class SidebarCellView: NSView {
     }
 
     // MARK: Text
-
-    private static func glyph(of worktree: Worktree) -> Glyph {
-        worktree.isPrunable ? .bonsaiPrunable : worktree.isLocked ? .bonsaiLocked : worktree.isDetached ? .bonsaiDetached : worktree.isMain ? .bonsaiMain : .bonsaiLinked
-    }
 
     private static var lockedText: String {
         String(localized: "sidebar.worktree.locked", defaultValue: "locked", bundle: .module, comment: "Marks a locked worktree in the sidebar.")

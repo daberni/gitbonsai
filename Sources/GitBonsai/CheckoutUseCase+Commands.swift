@@ -14,7 +14,7 @@ extension CheckoutUseCase: CommandProvider {
         for ref in viewModel.refs.branches.map(\.ref) {
             let worktree = elsewhere[ref]
             let context = worktree.map { String(localized: "checkout.command.inWorktree", defaultValue: "in worktree \(($0.path as NSString).lastPathComponent)", bundle: .module, comment: "Where a branch in the checkout list is checked out.") }
-            commands.append(Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(viewModel.isCheckedOut(ref) ? .check : .laptop), context: context, disabledReason: viewModel.isCheckedOut(ref) ? LocalizedStringResource("checkout.command.checkedOut", defaultValue: "Checked out", bundle: .module) : nil) { [weak self] in
+            commands.append(Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(viewModel.isCheckedOut(ref) ? .check : .localBranch(checkedOutIn: viewModel.branchesInOtherWorktrees[ref])), context: context, disabledReason: viewModel.isCheckedOut(ref) ? LocalizedStringResource("checkout.command.checkedOut", defaultValue: "Checked out", bundle: .module) : nil) { [weak self] in
                 self?.perform(.localBranch(ref), worktreePath: worktree?.path)
             })
         }
