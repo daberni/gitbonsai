@@ -21,6 +21,7 @@ enum ToolbarMenu {
 /// Assembles every context menu of the sidebar, its Tags and Stashes lists, the history and the file lists, and the menus of the toolbar's split buttons, as data from what each subject's actions offer.
 /// A history menu zips a ref section with the commit section, so a combined menu orders its entries by meaning: go there, sync, integrate with the current branch, remove, create, change, copy.
 /// A pill's menu zips its ref section with the commit section. A row's menu does the same when the commit has a single branch pill; with several pills each pill becomes a submenu at the top, and the commit section follows.
+/// A worktree's pill zips the worktree's menu (Remove… among it) with the commit section; a branch checked out in another worktree leads with that worktree's menu as a submenu.
 /// The commit section alone offers Copy SHA; ref sections add only Copy name.
 @MainActor
 final class MenuBuilder {
@@ -180,19 +181,31 @@ final class MenuBuilder {
                 guard !sections.isEmpty else { return nil }
                 return MenuEntry(RefString(marked: remote.pill.marked), submenu: sections.groups)
             }
-            return MenuSections(refs: submenus) + (local.map { branches.sections(for: $0, in: .historyPill) } ?? MenuSections())
+            return MenuSections(refs: worktreeSubmenu(of: local) + submenus) + (local.map { branches.sections(for: $0, in: .historyPill) } ?? MenuSections())
         case .tag(let name):
             return tags.localTagSections(.tag(name), commit: commit.id, checkout: false)
         case .detachedHead:
             // HEAD is the commit itself; the commit section has everything it offers.
             return MenuSections()
         case .worktree(let path):
-            var sections = MenuSections()
-            if let worktree = viewModel.listedWorktree(at: path) { sections.goThere.append(worktrees.switchEntry(to: worktree).movingHead) }
+            guard let info = viewModel.worktrees.first(where: { $0.worktree.path == path }) else { return MenuSections() }
+            var sections = worktrees.sections(for: info, isCurrent: isShown(info), switching: false, naming: true)
+            if !info.worktree.isPrunable { sections.goThere.insert(worktrees.switchEntry(to: info.worktree).movingHead, at: 0) }
             return sections
         case .other(let name):
             return MenuSections(copy: [MenuEntry(LocalizedStringResource("branch.menu.copyName", defaultValue: "Copy \(name)", bundle: .module)) { [pasteboard] in pasteboard.copy(name) }])
         }
+    }
+
+    /// A branch checked out in another worktree leads with that worktree's menu as a submenu titled with its pill; the branch's own section already switches there.
+    private func worktreeSubmenu(of local: Ref?) -> [MenuEntry] {
+        guard let local, let worktree = viewModel.branchesInOtherWorktrees[local], let info = viewModel.worktrees.first(where: { $0.worktree.path == worktree.path }) else { return [] }
+        let sections = worktrees.sections(for: info, isCurrent: isShown(info), switching: false)
+        return [MenuEntry(RefString(marked: Pill.worktree((worktree.path as NSString).lastPathComponent).marked), submenu: [sections.goThere, sections.remove, sections.change])]
+    }
+
+    private func isShown(_ info: WorktreeInfo) -> Bool {
+        info.worktree.path == viewModel.listedWorktree?.path
     }
 
     /// The fast-forward to the commit itself only shows where no branch pill already offers it by name.

@@ -26,27 +26,32 @@ final class WorktreeActions {
     /// The worktree shown in this tab is not removed from here, the tab would lose its folder: its Remove stays disabled. The main worktree cannot be locked or removed.
     /// A worktree whose folder is gone offers only Remove, which drops git's record of it.
     func groups(for info: WorktreeInfo, isCurrent: Bool) -> [[MenuEntry]] {
+        let sections = sections(for: info, isCurrent: isCurrent)
+        return [sections.goThere, sections.remove, sections.change]
+    }
+
+    /// The same entries as sections, so a history pill can zip them with its branch and commit; `switching: false` leaves out the switch where the pill offers its own; `naming` says "Worktree" in Remove where the entry sits among a commit's.
+    func sections(for info: WorktreeInfo, isCurrent: Bool, switching: Bool = true, naming: Bool = false) -> MenuSections {
         let worktree = info.worktree
         let path = worktree.path
         guard !worktree.isPrunable else {
-            return [[MenuEntry(LocalizedStringResource("worktree.menu.removeMissing", defaultValue: "Remove", bundle: .module, comment: "Removes a worktree whose folder is gone; asks nothing.")) { [weak self] in self?.removeMissing(worktree) }]]
+            return MenuSections(remove: [MenuEntry(LocalizedStringResource("worktree.menu.removeMissing", defaultValue: "Remove", bundle: .module, comment: "Removes a worktree whose folder is gone; asks nothing.")) { [weak self] in self?.removeMissing(worktree) }])
         }
-        var goThere: [MenuEntry] = []
-        if !isCurrent, !worktree.isBare {
-            goThere.append(MenuEntry(LocalizedStringResource("worktree.menu.switch", defaultValue: "Switch to this Worktree", bundle: .module)) { [weak self] in self?.onSwitchWorktree?(worktree) }.movingHead)
+        var sections = MenuSections()
+        if switching, !isCurrent, !worktree.isBare {
+            sections.goThere.append(MenuEntry(LocalizedStringResource("worktree.menu.switch", defaultValue: "Switch to this Worktree", bundle: .module)) { [weak self] in self?.onSwitchWorktree?(worktree) }.movingHead)
         }
-        goThere.append(MenuEntry(LocalizedStringResource("common.showInFinder", defaultValue: "Show in Finder", bundle: .module)) { ExternalApps.reveal([URL(fileURLWithPath: path)]) })
-        goThere.append(MenuEntry(LocalizedStringResource("command.openTerminal.title", defaultValue: "Open in Terminal", bundle: .module)) { [weak self] in self?.openInTerminal(path) })
-        var remove: [MenuEntry] = []
-        var change: [MenuEntry] = []
+        sections.goThere.append(MenuEntry(LocalizedStringResource("common.showInFinder", defaultValue: "Show in Finder", bundle: .module)) { ExternalApps.reveal([URL(fileURLWithPath: path)]) })
+        sections.goThere.append(MenuEntry(LocalizedStringResource("command.openTerminal.title", defaultValue: "Open in Terminal", bundle: .module)) { [weak self] in self?.openInTerminal(path) })
         if !worktree.isMain {
             let currentReason = isCurrent ? String(localized: "worktree.menu.currentlyOpen", defaultValue: "Currently open", bundle: .module, comment: "Why the worktree shown in this tab cannot be removed.") : nil
-            remove.append(.action(LocalizedStringResource("worktree.menu.remove", defaultValue: "Remove…", bundle: .module), disabledBecause: currentReason) { [weak self] in self?.remove(worktree) })
-            change.append(worktree.isLocked
+            let title = naming ? LocalizedStringResource("worktree.menu.removeWorktree", defaultValue: "Remove Worktree…", bundle: .module) : LocalizedStringResource("worktree.menu.remove", defaultValue: "Remove…", bundle: .module)
+            sections.remove.append(.action(title, disabledBecause: currentReason) { [weak self] in self?.remove(worktree) })
+            sections.change.append(worktree.isLocked
                 ? MenuEntry(LocalizedStringResource("worktree.menu.unlock", defaultValue: "Unlock", bundle: .module)) { [weak self] in self?.unlock(path) }
                 : MenuEntry(LocalizedStringResource("worktree.menu.lock", defaultValue: "Lock…", bundle: .module)) { [weak self] in self?.lock(path) })
         }
-        return [goThere, remove, change]
+        return sections
     }
 
     // MARK: Actions
