@@ -2,7 +2,7 @@ import AppKit
 
 extension GraphRowView {
     /// Covers the lanes under the avatar strips, throws their shadows inward over the graph and draws the avatar that reaches a strip above it.
-    func drawPinStrips(_ context: CGContext, _ strips: HistoryColumns.AvatarStrips, band: ClosedRange<CGFloat>?, bandColor: NSColor, midY: CGFloat, nodeX: CGFloat, pinnedX: CGFloat?, strand: NSColor, model: Model) {
+    func drawPinStrips(_ context: CGContext, _ strips: HistoryColumns.AvatarStrips, band: ClosedRange<CGFloat>?, bandColor: NSColor, midY: CGFloat, nodeX: CGFloat, pinnedX: CGFloat?, strand: NSColor, model: GraphRowContent) {
         drawStrip(context, strips.left, opacity: strips.leftOpacity, shadowToRight: true, band: band, bandColor: bandColor, model: model)
         drawStrip(context, strips.right, opacity: strips.rightOpacity, shadowToRight: false, band: band, bandColor: bandColor, model: model)
         guard let pinnedX else { return }
@@ -16,7 +16,7 @@ extension GraphRowView {
         endDimming(context, model)
     }
 
-    private func drawStrip(_ context: CGContext, _ strip: ClosedRange<CGFloat>, opacity: CGFloat, shadowToRight: Bool, band: ClosedRange<CGFloat>?, bandColor: NSColor, model: Model) {
+    private func drawStrip(_ context: CGContext, _ strip: ClosedRange<CGFloat>, opacity: CGFloat, shadowToRight: Bool, band: ClosedRange<CGFloat>?, bandColor: NSColor, model: GraphRowContent) {
         guard opacity > 0 else { return }
         let G = Theme.Graph.self
         let height = bounds.height

@@ -451,8 +451,9 @@ final class SnapshotTests: XCTestCase {
         _ = try repo.git(["tag", "-a", "v0.2", "-m", "Second release", "HEAD~1"])
         for (name, look) in Self.looks {
             let fixture = TabFixture(repo)
+            let panel = PanelController(source: fixture.tags)
             try await fixture.load()
-            let list = fixture.tags.popover.list
+            let list = panel.list
             let window = Snapshot.window(for: list, size: list.fittingSize, appearance: look)
             try Snapshot.assert(list, named: "panel-tags-\(name)")
             window.close()
@@ -472,10 +473,11 @@ final class SnapshotTests: XCTestCase {
         _ = try repo.git(["tag", "v0.2", "HEAD~1"])
         for (name, look) in Self.looks {
             let fixture = TabFixture(repo)
+            let panel = PanelController(source: fixture.tags)
             try await fixture.load()
             // The remote answers on its own; the list shows its marks only once it has.
-            try await waitUntil { fixture.tags.isSettled && !fixture.tags.popover.list.isBusy }
-            let list = fixture.tags.popover.list
+            try await waitUntil { fixture.tags.isSettled && !panel.list.isBusy }
+            let list = panel.list
             let window = Snapshot.window(for: list, size: list.fittingSize, appearance: look)
             try Snapshot.assert(list, named: "panel-tags-remote-\(name)")
             list.selectScope(2)

@@ -34,8 +34,8 @@ extension RepositoryViewController {
         sidebar.onOpenPanel = { [weak self] panel, anchor in
             guard let self else { return }
             switch panel {
-            case .tags: tagActions.show(relativeTo: anchor, of: sidebar.outlineView)
-            case .stashes: stashActions.show(relativeTo: anchor, of: sidebar.outlineView)
+            case .tags: tagPanel.show(relativeTo: anchor, of: sidebar.outlineView)
+            case .stashes: stashPanel.show(relativeTo: anchor, of: sidebar.outlineView)
             }
         }
         tagActions.onNavigate = { [weak self] sha in self?.history.navigate(to: sha) }
@@ -43,8 +43,8 @@ extension RepositoryViewController {
         stashActions.onNavigate = { [weak self] sha in self?.history.navigate(to: sha) }
         stashActions.onShowDiff = { [weak self] stash in self?.showStash(stash) }
         sidebar.menuItems = { [weak self] subject in MenuAdapter.items(self?.menuBuilder.menu(for: subject.menuSubject, in: .sidebar) ?? []) }
-        tagActions.popover.list.menuItems = { [weak self] name in MenuAdapter.items(self?.menuBuilder.menu(for: .tag(.tag(name)), in: .sidebar) ?? []) }
-        stashActions.popover.list.menuItems = { [weak self] id in MenuAdapter.items(self?.menuBuilder.menu(for: .stash(ObjectName(id)), in: .sidebar) ?? []) }
+        tagPanel.list.menuItems = { [weak self] name in MenuAdapter.items(self?.menuBuilder.menu(for: .tag(.tag(name)), in: .sidebar) ?? []) }
+        stashPanel.list.menuItems = { [weak self] id in MenuAdapter.items(self?.menuBuilder.menu(for: .stash(ObjectName(id)), in: .sidebar) ?? []) }
         worktreeActions.onSwitchWorktree = { [weak self] worktree in _ = self?.onSwitchWorktree?(worktree) }
         sidebar.onNewBranch = { [weak self] in self?.createBranch.show() }
         sidebar.onNewWorktree = { [weak self] in self?.createBranch.show(worktree: true) }
@@ -70,7 +70,7 @@ extension RepositoryViewController {
         detail.files.onDiscard = { [weak self] files in self?.staging.discard(files) }
         detail.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }
         detail.files.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }
-        detail.files.fileMenuItems = { [weak self] files in MenuAdapter.items(self?.menuBuilder.fileMenu(for: files) ?? []) }
+        detail.files.fileMenuItems = { [weak self] files in MenuAdapter.items(self?.menuBuilder.fileMenu(for: files.map(\.target)) ?? []) }
         detail.messageAccess = { [weak self] commit in self?.commitActions.interactiveRebase.rewordAccess(for: commit) }
         detail.onEditMessage = { [weak self] in self?.editSelectedCommitMessage() }
         commitActions.interactiveRebase.onReword = { [weak self] commit in self?.editMessage(of: commit) }

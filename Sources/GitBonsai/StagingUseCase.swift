@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// Moves changes between working tree and index, discards unstaged changes after asking, shows git's message when that fails, and refreshes the tab afterwards.

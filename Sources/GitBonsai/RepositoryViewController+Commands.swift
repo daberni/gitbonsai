@@ -54,7 +54,7 @@ extension RepositoryViewController: CommandProvider {
             commitUseCase.beginAmend()
             rightColumn.showsBar = showsCommitForm(at: singleSelectedRow)
         }
-        commitUseCase.form.focusSubject()
+        commitForm.focusSubject()
     }
 
     // MARK: Worktrees and search

@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// The commit menu's interactive rebase: the sheet onto any commit, and its one-step forms (edit message, drop, move up, move down) with their questions. Editing the message hands over to the detail panel.
@@ -12,12 +12,7 @@ final class InteractiveRebaseUseCase {
 
     let viewModel: RepositoryViewModel
     private let prompter: any Prompting
-    /// The tab's window parents the sheets this type builds itself.
-    private let lifecycle: TabLifecycle
-    private let persistence: Persistence
     private let runner: ActionRunner
-    /// The sheet while it is open.
-    private(set) var sheet: InteractiveRebaseSheet?
     /// From the request until the sheet closes, including the reads before it appears, so a second request does not open a second sheet.
     private var isOpening = false
     /// The rebase finished without stopping.
@@ -31,8 +26,6 @@ final class InteractiveRebaseUseCase {
     init(context: RepositoryContext) {
         viewModel = context.model
         prompter = context.prompter
-        lifecycle = context.lifecycle
-        persistence = context.app.persistence
         runner = context.runner
     }
 
@@ -117,19 +110,14 @@ final class InteractiveRebaseUseCase {
                 let model = InteractiveRebaseModel(branch: branch, range: range, base: base, target: targetCommit, targetName: targetName, branches: branches, published: published, hasLocalChanges: hasLocalChanges)
                 let suggestions = await Self.suggestions(of: detection, range: range, target: target.id, targetName: targetName, in: worktree)
                 let refs = (try? await repository.refListing()) ?? RefListing()
-                let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(targetCommit.id.pill) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(refs: refs, current: suggestions.items, leavingOut: [branch], worktreesByBranch: viewModel.snapshot.worktreesByBranch), worktree: worktree, note: Self.note(for: detection, range: range))
-                // The sheet owns the picker and goes away when it closes, which ends this reference to the controller.
-                picker.changeBase = { [weak model] revision in
+                let targetText = RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(targetCommit.id.pill) “\(targetCommit.subject)”", bundle: .module))
+                let catalog = RefCatalog(refs: refs, current: suggestions.items, leavingOut: [branch], worktreesByBranch: viewModel.snapshot.worktreesByBranch)
+                // The sheet keeps the question while it is open and drops it when it closes, which ends this reference to the use case.
+                let question = RebaseTodoQuestion(model: model, base: suggestions.initial, target: targetText, catalog: catalog, worktree: worktree, note: Self.note(for: detection, range: range), changeBase: { [weak model] revision in
                     guard let model else { return nil }
                     return await self.changeBase(of: model, to: revision, onto: target.id)
-                }
-                let sheet = InteractiveRebaseSheet(model: model, basePicker: picker, columnStore: ColumnStore(persistence: persistence))
-                sheet.publishedHint = { CommitActions.publishedHint($0, upstream: upstream) }
-                guard let window = lifecycle.window else { return }
-                self.sheet = sheet
-                let plan = await sheet.run(on: window)
-                self.sheet = nil
-                guard let plan else { return }
+                }, publishedHint: { CommitActions.publishedHint($0, upstream: upstream) })
+                guard let plan = await prompter.askRebaseTodo(question) else { return }
                 let hint = CommitActions.publishedHint(model.published, upstream: upstream)
                 start(plan, note: CommitActions.note(Self.command(plan), hint))
             } catch {

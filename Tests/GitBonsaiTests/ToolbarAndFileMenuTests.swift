@@ -123,8 +123,8 @@ final class ToolbarAndFileMenuTests: XCTestCase {
 
     // MARK: File menu
 
-    private func file(_ path: String, _ source: DiffSource, state: FileState? = .modified) -> FileRowView.Model {
-        FileRowView.Model(selection: FileSelection(path: path, originalPath: nil, source: source), letter: "M", color: .labelColor, stat: nil, note: nil, state: state)
+    private func file(_ path: String, _ source: DiffSource, state: FileState? = .modified) -> FileTarget {
+        FileTarget(selection: FileSelection(path: path, originalPath: nil, source: source), state: state)
     }
 
     /// One changed file: stage or discard, open it, copy its path (⌥ for the full path).
@@ -135,7 +135,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         XCTAssertEqual(menu.outline[1].first, "Open in diff tool")
         XCTAssertEqual(menu.outline[1].suffix(2), ["Open with default app", "Show in Finder"])
         XCTAssertEqual(menu.outline[2], ["Copy path", "Copy full path"])
-        XCTAssertEqual(menu[2][1].alternateModifiers, .option)
+        XCTAssertTrue(menu[2][1].isOptionAlternate)
         XCTAssertEqual(menu.outline.count, 3, "nothing rewrites a working-directory file beyond Discard")
     }
 

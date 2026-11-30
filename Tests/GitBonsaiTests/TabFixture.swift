@@ -59,6 +59,33 @@ final class FakePrompter: Prompting {
         }
     }
 
+    /// Answers the "New Branch" sheet; nil cancels it. Receives what the sheet would offer.
+    var newBranchAnswer: (NewBranchQuestion) -> NewBranchRequest? = { _ in nil }
+    /// Edits the interactive rebase sheet's model and returns whether to start; false cancels.
+    var rebaseTodoAnswer: (RebaseTodoQuestion) -> Bool = { _ in false }
+    var remoteAnswer: (RemoteQuestion) -> RemoteRequest? = { _ in nil }
+    var deletionAnswer: (BranchDeletion) -> [BranchDeletion.Target]? = { _ in nil }
+
+    func askNewBranch(_ question: NewBranchQuestion) async -> NewBranchRequest? {
+        asked.append("New Branch")
+        return newBranchAnswer(question)
+    }
+
+    func askRebaseTodo(_ question: RebaseTodoQuestion) async -> RebasePlan? {
+        asked.append("Interactive Rebase")
+        return rebaseTodoAnswer(question) ? question.model.plan : nil
+    }
+
+    func askRemote(_ question: RemoteQuestion) async -> RemoteRequest? {
+        asked.append("Remote")
+        return remoteAnswer(question)
+    }
+
+    func askDeletion(_ deletion: BranchDeletion) async -> [BranchDeletion.Target]? {
+        asked.append("Delete everywhere")
+        return deletionAnswer(deletion)
+    }
+
     func saveLocation(title: LocalizedStringResource, suggestedName: String) async -> URL? { nil }
     func reportFailure(_ error: Error, title: LocalizedStringResource, summary: LocalizedStringResource?, actions: [FailureAction]) { reports.append("\(title.text): \(error)") }
     /// How often the working directory was selected to show conflicts.
@@ -98,7 +125,7 @@ final class TabFixture {
         let settings = AppSettings(persistence: persistence)
         let app = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name(suite))), avatarCacheDirectory: repo.url.appendingPathComponent(".avatars"), avatarTransport: NoAvatars(), trace: TraceSink(subsystem: "app.gitbonsai.tests"))
         let model = RepositoryViewModel(worktree: Worktree(path: FilePath(repo.path), head: nil, isMain: true, repository: Repository(commonDirectory: FilePath(repo.url.appendingPathComponent(".git").path))), settings: settings)
-        context = RepositoryContext(app: app, model: model, commandBar: CommandBarController(persistence: persistence), prompter: prompter)
+        context = RepositoryContext(app: app, model: model, prompter: prompter)
         checkout = CheckoutUseCase(context: context)
         commitActions = CommitActions(context: context)
         upstream = UpstreamStatus(model: model)

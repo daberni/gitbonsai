@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// The Fetch button's menu and running the chosen variant. The status line says what ran; a failure shows git's message.

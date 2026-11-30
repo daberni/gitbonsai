@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// Adding a remote from the sidebar's "Add Remote…" and the menu of a remote's header: edit its name and URL, or remove it.
@@ -6,19 +6,16 @@ import GitEngine
 final class RemoteActions {
     private let runner: ActionRunner
     private let prompter: any Prompting
-    /// The tab's window parents the sheets this type builds itself.
-    private let lifecycle: TabLifecycle
     private let viewModel: RepositoryViewModel
     private var repository: Repository { viewModel.repository }
-    /// The sheet while it is open.
-    private(set) var sheet: RemoteSheet?
+    /// From the click until the sheet closes, so a second click does not open a second sheet.
+    private var isAsking = false
 
 
     init(context: RepositoryContext) {
         viewModel = context.model
         runner = context.runner
         prompter = context.prompter
-        lifecycle = context.lifecycle
     }
 
     /// Edit before Remove, against the shared group order: a two-entry menu should not lead with the destructive one.
@@ -31,13 +28,12 @@ final class RemoteActions {
     }
 
     func showAdd() {
-        guard sheet == nil, let parent = lifecycle.window else { return }
+        guard !isAsking else { return }
+        isAsking = true
         Task {
             let existing = Set((try? await repository.remotes()) ?? [])
-            let sheet = RemoteSheet(mode: .add, repository: repository, existing: existing)
-            self.sheet = sheet
-            let request = await sheet.run(on: parent)
-            self.sheet = nil
+            let request = await prompter.askRemote(RemoteQuestion(mode: .add, repository: repository, existing: existing))
+            isAsking = false
             guard let request else { return }
             let failure = LocalizedStringResource("failure.remote.notAdded", defaultValue: "Remote not added", bundle: .module)
             guard await runner.perform(failure: failure, note: "git remote add", { try await $0.repository.addRemote(request.name, url: request.url) }) == nil, request.fetch else { return }
@@ -47,15 +43,13 @@ final class RemoteActions {
     }
 
     func showEdit(_ remote: Remote) {
-        guard sheet == nil, let parent = lifecycle.window else { return }
+        guard !isAsking else { return }
+        isAsking = true
         Task {
             let remotes = (try? await repository.remotes()) ?? []
             let url = remotes.first { $0 == remote }?.url ?? ""
-            let existing = Set(remotes)
-            let sheet = RemoteSheet(mode: .edit(name: remote, url: url), repository: repository, existing: existing)
-            self.sheet = sheet
-            let request = await sheet.run(on: parent)
-            self.sheet = nil
+            let request = await prompter.askRemote(RemoteQuestion(mode: .edit(name: remote, url: url), repository: repository, existing: Set(remotes)))
+            isAsking = false
             guard let request else { return }
             let failure = LocalizedStringResource("failure.remote.notChanged", defaultValue: "Remote not changed", bundle: .module)
             if request.name != remote {

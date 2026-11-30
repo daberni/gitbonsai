@@ -8,6 +8,13 @@ protocol Prompting: AnyObject, Sendable {
     func ask(_ form: ActionForm) async -> ActionForm.Values?
     /// The button pressed, or no choice when the question was dismissed or the tab closed first.
     func confirm<Choice>(_ confirmation: Confirmation<Choice>) async -> Confirmation<Choice>.Answer
+    /// The new branch or worktree to create, or nil when the sheet was cancelled.
+    func askNewBranch(_ question: NewBranchQuestion) async -> NewBranchRequest?
+    /// The plan as the sheet left `question.model`, or nil when it was cancelled.
+    func askRebaseTodo(_ question: RebaseTodoQuestion) async -> RebasePlan?
+    func askRemote(_ question: RemoteQuestion) async -> RemoteRequest?
+    /// The refs left checked of those `deletion` lists, or nil when cancelled.
+    func askDeletion(_ deletion: BranchDeletion) async -> [BranchDeletion.Target]?
     func saveLocation(title: LocalizedStringResource, suggestedName: String) async -> URL?
     /// Says what went wrong, as a toast or a sheet; `report` fills in the defaults.
     func reportFailure(_ error: Error, title: LocalizedStringResource, summary: LocalizedStringResource?, actions: [FailureAction])

@@ -4,14 +4,17 @@ import GitEngine
 /// Asks on the tab's window; a question or report of a tab in the background waits for the user to come back to it instead of being dropped.
 @MainActor
 final class ActionPrompter: Prompting {
-    private let lifecycle: TabLifecycle
+    let lifecycle: TabLifecycle
     private let toastView: Toast
     private let pasteboard: Pasteboard
+    /// Keeps the column widths of the sheets' lists.
+    let persistence: Persistence
     /// Shows the working directory with its conflicts; the tab sets it once its parts exist.
     var onShowConflicts: (() -> Void)?
 
-    init(lifecycle: TabLifecycle, toast: Toast, pasteboard: Pasteboard) {
+    init(lifecycle: TabLifecycle, toast: Toast, pasteboard: Pasteboard, persistence: Persistence) {
         self.lifecycle = lifecycle
+        self.persistence = persistence
         toastView = toast
         self.pasteboard = pasteboard
     }

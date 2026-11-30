@@ -1,10 +1,28 @@
-import AppKit
+import Foundation
 import GitEngine
+
+/// The commit form as `CommitUseCase` drives it: what is typed and ticked, what the button shows, and the presses it reports. `CommitFormView` is the one below the detail panel.
+@MainActor
+protocol CommitForm: AnyObject {
+    var subjectText: String { get set }
+    var bodyText: String { get set }
+    var isAmend: Bool { get set }
+    var isSignOff: Bool { get }
+    /// The button commits everything while ⇧ is held.
+    var isShiftHeld: Bool { get }
+    var onEdit: (() -> Void)? { get set }
+    var onAmendChanged: ((Bool) -> Void)? { get set }
+    var onCommit: (() -> Void)? { get set }
+    var onAmendCommit: (() -> Void)? { get set }
+    var onCommitAll: (() -> Void)? { get set }
+    var onShiftChanged: (() -> Void)? { get set }
+    func show(signing: String?, canCommit: Bool, buttonTitle: LocalizedStringResource)
+}
 
 /// Runs the commit form: what the button may do, amend with the last message, the template, co-authors and sign-off, the commit itself and what follows it.
 @MainActor
 final class CommitUseCase {
-    let form = CommitFormView()
+    let form: any CommitForm
 
     private let viewModel: RepositoryViewModel
     private var stagedCount = 0
@@ -22,11 +40,10 @@ final class CommitUseCase {
     /// The body `commit.template` prefills into an empty form.
     private var template: String?
 
-    /// Gives the window that questions are shown on.
     private let prompter: any Prompting
 
-
-    init(context: RepositoryContext) {
+    init(context: RepositoryContext, form: any CommitForm) {
+        self.form = form
         viewModel = context.model
         prompter = context.prompter
         form.onEdit = { [weak self] in self?.updateButton() }

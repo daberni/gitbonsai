@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// The "New Branch" sheet of the Local header's plus and the toolbar's Branch button, and as "New Worktree" the sheet of the Worktrees header's plus: loads what the picker offers, shows the sheet and runs git with the answer.
@@ -6,11 +6,7 @@ import GitEngine
 final class CreateBranchUseCase {
     private let runner: ActionRunner
     private let prompter: any Prompting
-    /// The tab's window parents the sheets this type builds itself.
-    private let lifecycle: TabLifecycle
     private let viewModel: RepositoryViewModel
-    /// The sheet while it is open.
-    private(set) var sheet: NewBranchSheet?
     /// From the click until the sheet closes, including the reads before it appears, so a second click does not open a second sheet.
     private var isOpen = false
 
@@ -19,7 +15,6 @@ final class CreateBranchUseCase {
         viewModel = context.model
         runner = context.runner
         prompter = context.prompter
-        lifecycle = context.lifecycle
     }
 
     /// Where a new branch starts when the sheet opens: a commit selected in the history, or a ref from its menu.
@@ -30,7 +25,7 @@ final class CreateBranchUseCase {
 
     /// A commit start is offered under "Current" next to HEAD and preselected; a ref start preselects that ref; HEAD when nil.
     func show(start: Start? = nil, worktree: Bool = false) {
-        guard !isOpen, let parent = lifecycle.window else { return }
+        guard !isOpen else { return }
         isOpen = true
         let repository = viewModel.repository
         Task {
@@ -51,15 +46,10 @@ final class CreateBranchUseCase {
             let free = existing.subtracting(checkedOut)
             // A new worktree starts on the first branch it can check out as it is, otherwise on HEAD with a new branch.
             let firstFree = catalog.groups(matching: "").lazy.flatMap(\.matches).map(\.item).first { if case .localBranch = $0.kind { free.contains($0.revision.rawValue) } else { false } }
-            let picker = RefPicker(worktree: viewModel.worktree)
-            picker.setCatalog(catalog, selection: worktree ? firstFree ?? current.first : picked ?? current.first)
-            let purpose: NewBranchViewController.Purpose = worktree ? .worktree(freeBranches: free) : .branch
-            let form = NewBranchViewController(repository: repository, purpose: purpose, existingBranches: existing, picker: picker) { [repository] name in repository.mainWorktreePath.suffixed(name) }
-            let sheet = NewBranchSheet(form: form)
-            self.sheet = sheet
-            let request = await sheet.run(on: parent)
-            self.sheet = nil
-            if let request { await create(request) }
+            let selection = worktree ? firstFree ?? current.first : picked ?? current.first
+            let purpose: NewBranchQuestion.Purpose = worktree ? .worktree(freeBranches: free) : .branch
+            let question = NewBranchQuestion(repository: repository, worktree: viewModel.worktree, purpose: purpose, existingBranches: existing, catalog: catalog, selection: selection) { [repository] name in repository.mainWorktreePath.suffixed(name) }
+            if let request = await prompter.askNewBranch(question) { await create(request) }
         }
     }
 

@@ -1,7 +1,7 @@
 import AppKit
 
 /// Subject, body, co-authors and sign-off, the signing note, amend and the commit button. It only shows and collects; `CommitUseCase` decides what happens.
-final class CommitFormView: BarView, NSTextFieldDelegate, NSTextViewDelegate {
+final class CommitFormView: BarView, CommitForm, NSTextFieldDelegate, NSTextViewDelegate {
     private typealias M = Theme.CommitForm
 
     var onCommit: (() -> Void)?

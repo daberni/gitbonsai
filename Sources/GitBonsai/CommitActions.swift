@@ -1,5 +1,5 @@
 import System
-import AppKit
+import Foundation
 import GitEngine
 
 /// The commit section of the history menus beyond checking out, and running its actions with the questions they raise.
@@ -230,25 +230,4 @@ final class CommitActions {
         let slug = words.joined(separator: "-").prefix(52)
         return slug.isEmpty ? "\(commit.id.short).patch" : "\(commit.id.short)-\(slug).patch"
     }
-}
-
-/// A menu item that runs a closure.
-@MainActor
-final class ActionMenuItem: NSMenuItem {
-    private let handler: () -> Void
-
-    convenience init(_ title: LocalizedStringResource, handler: @escaping () -> Void) {
-        self.init(RefString(title), handler: handler)
-    }
-
-    init(_ title: RefString, handler: @escaping () -> Void) {
-        self.handler = handler
-        super.init(title: title.plain, action: #selector(fire), keyEquivalent: "")
-        target = self
-        setTitle(title)
-    }
-
-    required init(coder: NSCoder) { fatalError("not used") }
-
-    @objc private func fire() { handler() }
 }

@@ -2,22 +2,6 @@ import System
 import AppKit
 import GitEngine
 
-/// What the "New Branch" sheet asks git to do.
-struct NewBranchRequest: Equatable {
-    enum Follow: Equatable {
-        /// Only creates the branch.
-        case stay
-        /// Switches to it in the current folder.
-        case checkout
-        /// Checks it out in a new worktree at this path.
-        case worktree(FilePath)
-    }
-
-    let name: String
-    let start: Revision
-    let follow: Follow
-}
-
 /// The "New Branch" sheet: a window of its own, run as a sheet on the repository window, with `NewBranchViewController` as its content.
 @MainActor
 final class NewBranchSheet {

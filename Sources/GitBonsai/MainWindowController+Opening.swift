@@ -70,7 +70,8 @@ extension MainWindowController {
 
     private func makeTab(for worktree: Worktree) -> WindowTab {
         let model = RepositoryViewModel(worktree: worktree, settings: context.settings)
-        let controller = RepositoryViewController(context: RepositoryContext(app: context, model: model, commandBar: commandBar))
+        let controller = RepositoryViewController(context: RepositoryContext(app: context, model: model))
+        controller.commandBar = commandBar
         controller.panelWidths = panelWidths
         let tab = WindowTab(repository: controller)
         controller.onLoaded = { [weak tab] in tab?.isLoaded = true }

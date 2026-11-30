@@ -177,3 +177,22 @@ final class InteractiveRebaseModel {
         return RefString(verbatim: parts.joined(separator: ", "))
     }
 }
+
+/// What the interactive rebase sheet edits and offers: the plan as `model`, the old bases to pick from and what each choice loads.
+@MainActor
+struct RebaseTodoQuestion {
+    let model: InteractiveRebaseModel
+    /// The old base chosen first; `catalog` lists it with the other candidates under its current section.
+    let base: RefCatalog.Item
+    /// "main · 1a2b3c4 “Subject”", after "to" at the top of the sheet.
+    let target: RefString
+    let catalog: RefCatalog
+    /// The worktree whose history the base picker reads.
+    let worktree: Worktree
+    /// Says how the old base was found, next to the picker.
+    let note: String?
+    /// Loads the range from the base `revision` names into `model`; returns why it cannot, or nil when the model now holds it.
+    let changeBase: (Revision) async -> String?
+    /// Says whether this many commits rewritten would be published.
+    let publishedHint: (Int) -> RefString?
+}

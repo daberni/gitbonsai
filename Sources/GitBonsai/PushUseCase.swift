@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// Pushing: the checked-out branch to its upstream or a first push that sets one, any local branch from its menu, and tags. A rejected push offers to pull first or to overwrite with `--force-with-lease`.

@@ -41,6 +41,7 @@ final class RepositoryViewController: NSObject {
     let conflictActions: ConflictActions
     let fileActions: FileActions
     let commitUseCase: CommitUseCase
+    let commitForm = CommitFormView()
     let diff: DiffViewController
     /// Takes the diff's place while several files are selected.
     let stackedDiff: StackedDiffController
@@ -48,6 +49,9 @@ final class RepositoryViewController: NSObject {
     var conflicts: ConflictViewController!
     let tagActions: TagActions
     let stashActions: StashActions
+    /// The sidebar's Tags and Stashes popovers.
+    let tagPanel: PanelController
+    let stashPanel: PanelController
     /// The history column shows the graph, or the diff or conflict view of one file in its place.
     let historyPane = HistoryPaneView()
     /// Detail panel, and below it the commit form for the working directory.
@@ -74,6 +78,8 @@ final class RepositoryViewController: NSObject {
     private var workingDirectoryShownDuringReconcile = false
     var selectsHeadAfterLoad = false
     var toast: Toast { context.toast }
+    /// The window's command bar, for commands of the tab that continue in a second list; the window sets it.
+    weak var commandBar: CommandBarController?
 
     /// Builds the tab's parts and controllers, each with the context and, where it reads them, the tab's state, and starts loading.
     init(context: RepositoryContext) {
@@ -94,9 +100,11 @@ final class RepositoryViewController: NSObject {
         staging = StagingUseCase(context: context)
         conflictActions = ConflictActions(context: context)
         fileActions = FileActions(context: context, staging: staging, conflicts: conflictActions)
-        commitUseCase = CommitUseCase(context: context)
+        commitUseCase = CommitUseCase(context: context, form: commitForm)
         tagActions = TagActions(context: context)
+        tagPanel = PanelController(source: tagActions)
         stashActions = StashActions(context: context)
+        stashPanel = PanelController(source: stashActions)
         remoteActions = RemoteActions(context: context)
         createBranch = CreateBranchUseCase(context: context)
         worktreeActions = WorktreeActions(context: context)

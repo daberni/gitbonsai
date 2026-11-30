@@ -1,5 +1,5 @@
 import System
-import AppKit
+import Foundation
 import GitEngine
 
 /// Bringing a branch up to the remote branch it was checked out from, the way Pull joins them, or dropping its own commits. A checkout runs it once the branch is checked out in the tab it belongs to.

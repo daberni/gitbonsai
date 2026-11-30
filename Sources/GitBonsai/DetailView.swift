@@ -202,15 +202,20 @@ final class DetailView: NSView {
         onEditMessage?()
     }
 
-    /// Puts the editor where the subject and body of `commitID` are; false when another commit is shown.
-    func beginEditingMessage(of commitID: ObjectName, with editor: CommitMessageEditor) -> Bool {
-        guard messageEditor == nil, let message, message.commitID == commitID, let first = message.views.first, let index = stack.arrangedSubviews.firstIndex(of: first) else { return false }
+    /// Puts an editor where the subject and body of `commitID` are; nil when another commit is shown.
+    func beginEditingMessage(of commitID: ObjectName, message text: String) -> (any MessageEditor)? {
+        guard messageEditor == nil, let message, message.commitID == commitID, let first = message.views.first, let index = stack.arrangedSubviews.firstIndex(of: first) else { return nil }
+        let editor = CommitMessageEditor(message: text)
         message.views.forEach { $0.removeFromSuperview() }
         stack.insertArrangedSubview(editor, at: index)
         editor.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -2 * M.padding).isActive = true
         messageEditor = editor
         layoutSubtreeIfNeeded()
-        return true
+        return editor
+    }
+
+    func refuseEditing() {
+        NSSound.beep()
     }
 
     /// Puts the subject and body back in place of the editor.

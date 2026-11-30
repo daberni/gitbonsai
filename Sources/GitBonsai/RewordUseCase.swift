@@ -1,13 +1,33 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// Where the message editor goes in place of a commit's subject and body; the detail panel.
 @MainActor
 protocol MessageEditingHost: AnyObject {
-    /// Puts the editor where the message of `commitID` is shown; false when another commit is shown.
-    func beginEditingMessage(of commitID: ObjectName, with editor: CommitMessageEditor) -> Bool
+    /// Puts an editor of `message` where the message of `commitID` is shown; nil when another commit is shown.
+    func beginEditingMessage(of commitID: ObjectName, message: String) -> (any MessageEditor)?
     /// Puts the message back in place of the editor.
     func endEditingMessage()
+    /// Says, with a beep, that the message cannot be edited now.
+    func refuseEditing()
+}
+
+/// A commit message being edited in place, as `RewordUseCase` drives it. `CommitMessageEditor` is the one in the detail panel.
+@MainActor
+protocol MessageEditor: AnyObject {
+    var message: String { get }
+    /// The plan is ready; saving waits for it.
+    var canSave: Bool { get set }
+    var isSaving: Bool { get set }
+    /// Whether Save may be pressed now: the plan is ready, nothing is being saved and the message has a subject and changed.
+    var isSaveEnabled: Bool { get }
+    /// The panel still shows the editor; it drops it when the user moves on to another commit.
+    var isShown: Bool { get }
+    var onSave: (() -> Void)? { get set }
+    var onCancel: (() -> Void)? { get set }
+    func focus()
+    /// What saving rewrites, or why it cannot.
+    func showNote(_ text: RefString)
 }
 
 /// Editing a commit's message in place in the detail panel, from the commit menu, a double click on the subject, the pencil or ⌘E.
@@ -19,7 +39,7 @@ final class RewordUseCase {
     private let access: (Commit) -> InteractiveRebaseUseCase.RewordAccess?
     private weak var host: MessageEditingHost?
     /// The editor while it is open.
-    private(set) var editor: CommitMessageEditor?
+    private(set) var editor: (any MessageEditor)?
     private var commit: Commit?
     private var plan: RebasePlan?
     private var hint: RefString?
@@ -35,17 +55,17 @@ final class RewordUseCase {
         self.access = access
     }
 
-    var isEditing: Bool { editor?.window != nil }
+    var isEditing: Bool { editor?.isShown == true }
 
     /// Turns the header of the shown commit into the editor; refused with a beep where the commit menu disables the entry.
     /// An editor the panel dropped on navigation leaves its state behind; a new one starts without it.
     func begin(_ commit: Commit) {
-        guard !isEditing, let host, access(commit) == .allowed else { return NSSound.beep() }
+        guard let host else { return }
+        guard !isEditing, access(commit) == .allowed else { return host.refuseEditing() }
         resetState()
-        let editor = CommitMessageEditor(message: commit.message)
+        guard let editor = host.beginEditingMessage(of: commit.id, message: commit.message) else { return host.refuseEditing() }
         editor.onSave = { [weak self] in self?.save() }
         editor.onCancel = { [weak self] in self?.cancel() }
-        guard host.beginEditingMessage(of: commit.id, with: editor) else { return NSSound.beep() }
         self.editor = editor
         self.commit = commit
         plan = nil
@@ -61,7 +81,7 @@ final class RewordUseCase {
     }
 
     /// Plans the reword and says what it rewrites, once git has answered.
-    private func prepare(_ commit: Commit, for editor: CommitMessageEditor) async {
+    private func prepare(_ commit: Commit, for editor: any MessageEditor) async {
         let worktree = viewModel.worktree
         do {
             var plan = try await worktree.singleStepPlan(.reword(""), commit: commit.id)
@@ -95,7 +115,7 @@ final class RewordUseCase {
     }
 
     private func save() {
-        guard let editor, let commit, let plan, editor.saveButton.isEnabled else { return }
+        guard let editor, let commit, let plan, editor.isSaveEnabled else { return }
         let message = editor.message
         let command = plan.rewordsHeadAlone ? "git commit --amend --only" : "git rebase -i (reword \(commit.shortID))"
         let note = CommitActions.note(command, hint)
@@ -127,7 +147,7 @@ final class RewordUseCase {
     }
 
     /// A save that outlived its editor, because the user moved on and began editing another commit, leaves the newer editor's state alone.
-    private func finish(_ saved: CommitMessageEditor) {
+    private func finish(_ saved: any MessageEditor) {
         guard saved === editor else { return }
         resetState()
         onClosed?()

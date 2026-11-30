@@ -39,6 +39,8 @@ final class FileRowView: NSTableCellView {
             self.actions = actions
             self.state = state
         }
+
+        var target: FileTarget { FileTarget(selection: selection, state: state) }
     }
 
     private typealias M = Theme.FileList

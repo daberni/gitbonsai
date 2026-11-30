@@ -1,5 +1,5 @@
 import System
-import AppKit
+import Foundation
 import GitEngine
 
 /// Checking out from the history: what a row offers, and running the checkout with the questions it may raise.

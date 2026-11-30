@@ -1,5 +1,5 @@
 import System
-import AppKit
+import Foundation
 import GitEngine
 
 /// What the menu of a worktree in the sidebar offers, and running it.

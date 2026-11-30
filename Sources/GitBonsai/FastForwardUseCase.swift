@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// Fast-forwarding the checked-out branch to a ref or commit, from the menus of refs and commits and from the command bar.

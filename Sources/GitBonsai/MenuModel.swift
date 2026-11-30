@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// One entry of a context menu as data: what it says, whether and why it is disabled, and what it runs or opens. `MenuAdapter` turns entries into `NSMenuItem`s; tests read them directly.
@@ -29,8 +29,8 @@ struct MenuEntry {
     var shortcut: CommandShortcut?
     /// Shows a checkmark, as an option that is on.
     var isChecked = false
-    /// Replaces the entry before it while these modifier keys are held, as "Copy full path" for "Copy path" with ⌥.
-    var alternateModifiers: NSEvent.ModifierFlags?
+    /// Replaces the entry before it while ⌥ is held, as "Copy full path" for "Copy path".
+    var isOptionAlternate = false
     /// The entry moves HEAD or rewrites history, so it waits while git is in the middle of a merge, rebase, cherry-pick or revert; see `CommandRules.movingHead`.
     var movesHead = false
     var content: Content
@@ -143,64 +143,9 @@ struct MenuSections {
     }
 }
 
-/// Turns menu data into `NSMenuItem`s: non-empty groups with a separator between neighbours.
-@MainActor
-enum MenuAdapter {
-    static func items(_ groups: [[MenuEntry]]) -> [NSMenuItem] {
-        groups.filter { !$0.isEmpty }.enumerated().flatMap { offset, group in (offset > 0 ? [NSMenuItem.separator()] : []) + group.map(item) }.pairingAlternates()
-    }
-
-    /// A menu that keeps the entries' own enabled state instead of asking targets.
-    static func menu(_ groups: [[MenuEntry]]) -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        items(groups).forEach(menu.addItem)
-        return menu
-    }
-
-    static func item(_ entry: MenuEntry) -> NSMenuItem {
-        let item: NSMenuItem
-        switch entry.content {
-        case .action(let action):
-            item = entry.isEnabled ? ActionMenuItem(entry.title, handler: action) : NSMenuItem(title: entry.title.plain, action: nil, keyEquivalent: "")
-        case .submenu(let groups):
-            item = NSMenuItem(title: entry.title.plain, action: nil, keyEquivalent: "")
-            let submenu = NSMenu()
-            items(groups).forEach(submenu.addItem)
-            item.submenu = submenu
-        case .header, .command, .selector, .system:
-            // Menu bar entries need the menu bar's target; `MainMenu` makes those.
-            item = NSMenuItem(title: entry.title.plain, action: nil, keyEquivalent: "")
-        }
-        if let marker = entry.marker { item.setTitle(entry.title, marker: marker) } else { item.setTitle(entry.title) }
-        item.isEnabled = entry.isEnabled
-        item.toolTip = entry.disabledReason ?? entry.toolTip
-        if let shortcut = entry.shortcut {
-            item.keyEquivalent = shortcut.key
-            item.keyEquivalentModifierMask = shortcut.modifiers
-        }
-        if entry.isChecked { item.state = .on }
-        if let modifiers = entry.alternateModifiers {
-            item.keyEquivalentModifierMask = modifiers
-            item.isAlternate = true
-        }
-        return item
-    }
-}
-
 /// "Copy <SHA>", copying the full SHA.
 extension MenuEntry {
     @MainActor static func copySHA(_ sha: ObjectName, to pasteboard: Pasteboard) -> MenuEntry {
         MenuEntry(LocalizedStringResource("commit.menu.copySHA", defaultValue: "Copy \(sha.pill)", bundle: .module)) { pasteboard.copy(sha.rawValue) }
-    }
-}
-
-private extension Array where Element == NSMenuItem {
-    /// AppKit pairs an alternate with the item before it only when that item's modifiers differ, so the plain one gets none.
-    func pairingAlternates() -> [NSMenuItem] {
-        for (index, item) in enumerated() where item.isAlternate && index > 0 {
-            self[index - 1].keyEquivalentModifierMask = []
-        }
-        return self
     }
 }

@@ -1,17 +1,17 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// The Tags popover of the sidebar and what can be done with a tag: jump to its commit, check it out, push it, fetch one that is only on a remote, delete it here or on a remote, copy its name.
 /// Each tag is marked by where it exists, once the remotes answered; see `TagRows`.
 @MainActor
-final class TagActions {
+final class TagActions: PanelSource {
     /// Selects a commit in the history.
     var onNavigate: ((ObjectName) -> Void)?
     /// Checks a commit out through the tab's checkout flow, which deals with local changes.
     var onCheckout: ((CheckoutTarget) -> Void)?
     private let prompter: any Prompting
     private let pasteboard: Pasteboard
-    let popover: PanelPopover
+    weak var panel: (any PanelPresenting)?
     private let viewModel: RepositoryViewModel
     private let runner: ActionRunner
     private let remoteTags = RemoteTagCache()
@@ -26,46 +26,43 @@ final class TagActions {
         prompter = context.prompter
         runner = context.runner
         pasteboard = context.app.pasteboard
-        popover = PanelPopover(list: PanelListView(title: LocalizedStringResource("tag.panel.title", defaultValue: "Tags", bundle: .module), empty: LocalizedStringResource("tag.panel.empty", defaultValue: "No tags", bundle: .module), noMatch: LocalizedStringResource("tag.panel.noMatch", defaultValue: "No matching tags", bundle: .module), filterPlaceholder: LocalizedStringResource("tag.panel.filter", defaultValue: "Filter tags", bundle: .module)))
-        let list = popover.list
-        list.onSelect = { [weak self] name in self?.jump(to: .tag(name)) }
-        // The list names its rows by the tag's short name.
-        list.onActivate = { [weak self] id in
-            let name = Ref.tag(id)
-            guard self?.tag(name) != nil else { return }
-            self?.jump(to: name)
-            self?.popover.close()
-        }
+        remoteTags.onChange = { [weak self] in self?.render() }
+    }
+
+    var panelSpec: PanelSpec {
+        let pasteboard = pasteboard
         // A tag only on a remote can only be fetched; the buttons for a local tag make room for "Fetch Tag".
         let isLocal: (String?) -> Bool = { [weak self] id in id.map { self?.tag(.tag($0)) != nil } ?? true }
-        list.actions = [
+        let actions = [
             PanelAction(LocalizedStringResource("tag.action.checkout", defaultValue: "Checkout", bundle: .module), isShown: isLocal) { [weak self] id in self?.checkout(.tag(id)) },
             PanelAction(Self.pushButton, isEnabled: { [weak self] _ in self?.remotes.isEmpty == false }, isShown: isLocal) { [weak self] id in self?.pushFromButton(.tag(id)) },
             PanelAction(Self.fetchButton, isShown: { !isLocal($0) }) { [weak self] id in self?.fetchFromButton(.tag(id)) },
             PanelAction(LocalizedStringResource("common.delete", defaultValue: "Delete", bundle: .module), isDestructive: true, isShown: isLocal) { [weak self] id in self?.delete(.tag(id)) },
-            PanelAction(LocalizedStringResource("tag.action.copyName", defaultValue: "Copy Tag", bundle: .module)) { [pasteboard] name in pasteboard.copy(name) },
+            PanelAction(LocalizedStringResource("tag.action.copyName", defaultValue: "Copy Tag", bundle: .module)) { name in pasteboard.copy(name) },
         ]
-        remoteTags.onChange = { [weak self] in self?.render() }
+        // The list names its rows by the tag's short name.
+        let activate: (String) -> Void = { [weak self] id in
+            let name = Ref.tag(id)
+            guard self?.tag(name) != nil else { return }
+            self?.jump(to: name)
+            self?.panel?.close()
+        }
+        return PanelSpec(title: LocalizedStringResource("tag.panel.title", defaultValue: "Tags", bundle: .module), empty: LocalizedStringResource("tag.panel.empty", defaultValue: "No tags", bundle: .module), noMatch: LocalizedStringResource("tag.panel.noMatch", defaultValue: "No matching tags", bundle: .module), filterPlaceholder: LocalizedStringResource("tag.panel.filter", defaultValue: "Filter tags", bundle: .module), actions: actions, onSelect: { [weak self] name in self?.jump(to: .tag(name)) }, onActivate: activate)
     }
 
     /// The footer buttons are found again by their title when several remotes need a menu below them.
     private static let pushButton: LocalizedStringResource = LocalizedStringResource("tag.action.push", defaultValue: "Push Tag", bundle: .module)
     private static let fetchButton: LocalizedStringResource = LocalizedStringResource("tag.action.fetch", defaultValue: "Fetch Tag", bundle: .module)
 
-    /// The list opens once the tags are read; by then the tab may be in the background or closed, and the popover stays away.
-    func show(relativeTo rect: NSRect, of view: NSView) {
-        Task {
-            await reload()
-            guard view.window?.isVisible == true, !popover.isShown else { return }
-            popover.show(relativeTo: rect, of: view)
-        }
+    func loadPanel() async {
+        await reload()
     }
 
     /// Called whenever the tab refreshed; an open list follows. The remotes are kept current for the tag pills' menus also while the list is closed.
     func viewModelChanged() {
         let repository = viewModel.repository
         Task {
-            guard popover.isShown else {
+            guard panel?.isShown == true else {
                 remotes = (try? await repository.remotes()) ?? remotes
                 return
             }
@@ -88,12 +85,7 @@ final class TagActions {
 
     private func render() {
         rows = TagRows(tags: tags, remotes: remotes, states: remoteTags.states(for: remotes, local: tags, otherLocal: otherTags))
-        let list = popover.list
-        list.scopes = rows.scopes
-        list.note = remoteTags.note(for: remotes)
-        list.isBusy = !isSettled
-        list.show(rows.rows)
-        popover.fitContent()
+        panel?.show(PanelContent(rows: rows.rows, scopes: rows.scopes, note: remoteTags.note(for: remotes), isBusy: !isSettled))
     }
 
     /// No remote is still being asked.
@@ -149,7 +141,7 @@ final class TagActions {
     }
 
     private func checkout(commit: ObjectName) {
-        popover.close()
+        panel?.close()
         onCheckout?(.commit(commit))
     }
 
@@ -163,13 +155,8 @@ final class TagActions {
 
     /// With one remote the button acts at once; with several it asks which one in a menu below itself.
     private func chooseRemote(from buttonTitle: LocalizedStringResource, among candidates: [Remote], title: (Remote) -> LocalizedStringResource, perform: @escaping (Remote) -> Void) {
-        guard candidates.count > 1, let button = popover.list.footerButtons.first(where: { $0.title == buttonTitle.text }) else {
-            if let remote = candidates.first { perform(remote) }
-            return
-        }
-        let menu = NSMenu()
-        for remote in candidates { menu.addItem(ActionMenuItem(title(remote)) { perform(remote) }) }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + Theme.Space.xs), in: button)
+        if candidates.count > 1, let panel, panel.offer(candidates.map { remote in MenuEntry(title(remote)) { perform(remote) } }, below: buttonTitle) { return }
+        if let remote = candidates.first { perform(remote) }
     }
 
     func fetch(_ name: Ref, from remote: Remote) {
@@ -209,7 +196,7 @@ final class TagActions {
             let form = ActionForm(title: LocalizedStringResource("tag.delete.title", defaultValue: "Delete Tag?", bundle: .module), names: RefString(marked: name.pill.marked), info: info, confirm: LocalizedStringResource("common.delete", defaultValue: "Delete", bundle: .module))
             for deletion in deletions { form.addCheckbox(LocalizedStringResource("tag.delete.alsoOn", defaultValue: "Also delete on \(deletion.remote.pill)", bundle: .module), checked: deletion.isChecked) }
             form.alert.buttons.first?.hasDestructiveAction = true
-            guard let values = await popover.stayingOpen({ await prompter.ask(form) }) else { return }
+            guard let values = await stayingOpen({ await prompter.ask(form) }) else { return }
             let chosen = zip(deletions, values.checked).filter(\.1).map(\.0.remote)
             guard await runner.perform(failure: Self.notDeleted, note: Self.deleteNote(name), undo: UndoScope(refs: [name]), { try await $0.repository.deleteTag(name) }) == nil else { return }
             for remote in chosen { await runner.perform(failure: Self.notDeleted(on: remote), note: Self.deleteNote(name, on: remote)) { try await $0.repository.push(.delete(name, remote: remote)) } }
@@ -237,6 +224,12 @@ final class TagActions {
     /// The list stays open behind the question and shows the outcome in place.
     private func confirm(_ title: LocalizedStringResource, names: RefString, button: LocalizedStringResource) async -> Bool {
         let runner = runner
-        return await popover.stayingOpen { await runner.confirm(title, names: names, button: button) }
+        return await stayingOpen { await runner.confirm(title, names: names, button: button) }
+    }
+
+    /// Keeps the list open behind a question while `body` runs.
+    private func stayingOpen<T>(_ body: () async -> T) async -> T {
+        guard let panel else { return await body() }
+        return await panel.stayingOpen(body)
     }
 }

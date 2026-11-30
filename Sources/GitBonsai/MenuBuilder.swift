@@ -144,7 +144,7 @@ final class MenuBuilder {
     }
 
     /// The menu of the files selected in a file list: index operations, external apps, copying, and what rewrites the files.
-    func fileMenu(for selected: [FileRowView.Model]) -> [[MenuEntry]] {
+    func fileMenu(for selected: [FileTarget]) -> [[MenuEntry]] {
         files.groups(for: selected)
     }
 

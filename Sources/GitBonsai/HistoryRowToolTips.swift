@@ -22,7 +22,7 @@ final class HistoryRowToolTips {
     private(set) var installed: [ObjectIdentifier: [Tip]] = [:]
 
     /// Replaces the view's tooltips with those of the model at the given row width.
-    func install(on view: NSView, model: GraphRowView.Model, width: CGFloat) {
+    func install(on view: NSView, model: GraphRowContent, width: CGFloat) {
         view.removeAllToolTips()
         let tips = Self.tips(for: model, width: width)
         let viewOwners = tips.map { Owner($0.text) }
@@ -33,7 +33,7 @@ final class HistoryRowToolTips {
         installed[ObjectIdentifier(view)] = tips
     }
 
-    static func tips(for model: GraphRowView.Model, width: CGFloat) -> [Tip] {
+    static func tips(for model: GraphRowContent, width: CGFloat) -> [Tip] {
         typealias C = Theme.Cell
         let layout = model.columns.layout(in: width)
         var tips: [Tip] = []

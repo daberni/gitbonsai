@@ -5,22 +5,22 @@ import GraphLayout
 /// Turns one row of the view model into what a history row draws.
 @MainActor
 enum HistoryRowModel {
-    static func make(row index: Int, in viewModel: RepositoryViewModel, avatars: AvatarStore, isSelected: Bool, columns: HistoryColumns, search: CommitSearchViewModel) -> GraphRowView.Model {
+    static func make(row index: Int, in viewModel: RepositoryViewModel, avatars: AvatarStore, isSelected: Bool, columns: HistoryColumns, search: CommitSearchViewModel) -> GraphRowContent {
         let commit = viewModel.history.commits[index]
         let kind = viewModel.history.kinds[index]
         let refs = viewModel.snapshot.refsByCommit[commit.id] ?? []
         let isDetachedHead = kind != .wip && viewModel.currentBranch == nil && commit.id == viewModel.headSHA
         let stash = viewModel.snapshot.stashesByCommit[commit.id]
-        var wipCounts: GraphRowView.WipCounts?
+        var wipCounts: GraphRowContent.WipCounts?
         if kind == .wip, let status = viewModel.status {
             let unstaged = status.unstaged
             let untracked = unstaged.filter(\.isUntracked).count
             let deleted = unstaged.filter { $0.worktreeState == .deleted }.count
-            wipCounts = GraphRowView.WipCounts(conflicts: status.conflicted.count, changed: unstaged.count - untracked - deleted, deleted: deleted, staged: status.staged.count, untracked: untracked)
+            wipCounts = GraphRowContent.WipCounts(conflicts: status.conflicted.count, changed: unstaged.count - untracked - deleted, deleted: deleted, staged: status.staged.count, untracked: untracked)
         }
         let subject = stash.map { "\($0.selector): \($0.message)" } ?? commit.subject
         let isMatch = search.isMatch(row: index)
-        return GraphRowView.Model(
+        return GraphRowContent(
             commit: commit,
             row: viewModel.history.rows[index],
             previous: index > 0 ? viewModel.history.rows[index - 1] : nil,
@@ -38,16 +38,16 @@ enum HistoryRowModel {
             isSearchMiss: !isMatch,
             avatar: kind == .commit ? avatars.image(email: commit.authorEmail, commit: commit.id.rawValue, in: viewModel.repository) : nil,
             avatarFallback: avatars.fallbackStyle,
-            highlights: isMatch ? highlights(of: search.search, subject: subject, commit: commit) : GraphRowView.Highlights(),
+            highlights: isMatch ? highlights(of: search.search, subject: subject, commit: commit) : GraphRowContent.Highlights(),
             columns: columns
         )
     }
 
     /// What a match shows of the query: its occurrences in the subject and author, and the SHA prefix it names.
-    private static func highlights(of search: CommitSearch?, subject: String, commit: Commit) -> GraphRowView.Highlights {
-        guard let search else { return GraphRowView.Highlights() }
+    private static func highlights(of search: CommitSearch?, subject: String, commit: Commit) -> GraphRowContent.Highlights {
+        guard let search else { return GraphRowContent.Highlights() }
         let shaLength = search.matchesSHA(commit.id) ? min(search.text.utf16.count, RefString.shortSHA) : 0
-        return GraphRowView.Highlights(subject: search.occurrences(in: subject), author: search.occurrences(in: commit.authorName), shaPrefix: shaLength)
+        return GraphRowContent.Highlights(subject: search.occurrences(in: subject), author: search.occurrences(in: commit.authorName), shaPrefix: shaLength)
     }
 
     /// A local branch and its same-named remote branches share one label. The first glyph says where the branch stands: checked out in a worktree (its bonsai, after a check for this tab's own) or just local.
@@ -84,5 +84,46 @@ enum HistoryRowModel {
         let head = detachedHead ? [PillModel(name: "HEAD", glyphs: [.check, current.map(Glyph.worktree) ?? .localBranch], isHead: true, ref: .detachedHead)] : []
         let detachedWorktrees = (commit.flatMap { snapshot?.detachedWorktrees[$0] } ?? []).filter { $0.path != current?.path }.map { PillModel(name: $0.path.name, glyphs: [Glyph.worktree($0)], isHead: false, ref: .worktree($0.path)) }
         return head + branches.sorted { $0.isHead && !$1.isHead } + detachedWorktrees + others
+    }
+}
+
+/// What one history row draws: the commit, its strands and pills, and the state of the row.
+struct GraphRowContent {
+    var commit: Commit
+    var row: GraphRow
+    var previous: GraphRow?
+    var next: GraphRow?
+    var kind: HistoryRows.Kind
+    var previousKind: HistoryRows.Kind?
+    /// Lane of the strand between the working directory row and HEAD where it enters and where it leaves this row.
+    var wipLaneAbove: Lane?
+    var wipLaneBelow: Lane?
+    var pills: [PillModel]
+    var isHead: Bool
+    var dimmed: Bool
+    var isSelected: Bool
+    var subject: String
+    var wipCounts: WipCounts?
+    /// A search is active and this row does not match: everything but the strands is drawn at `Theme.Focus.dimmedAlpha`.
+    var isSearchMiss = false
+    /// The author's picture when the avatar store has it; the node shows the generated fallback otherwise.
+    var avatar: NSImage?
+    var avatarFallback: AvatarFallbackStyle = .initials
+    var highlights = Highlights()
+    var columns: HistoryColumns
+
+    /// What the working directory row counts; open conflicts lead and tint the row.
+    struct WipCounts {
+        var conflicts: Int
+        var changed: Int
+        var deleted: Int
+        var staged: Int
+        var untracked: Int
+    }
+
+    struct Highlights {
+        var subject: [NSRange] = []
+        var author: [NSRange] = []
+        var shaPrefix = 0
     }
 }

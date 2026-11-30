@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// Pulling: the checked-out branch with the toolbar's modes, and any local branch from its menu. A branch that is not checked out is only ever fast-forwarded; a diverged one is left alone with a way out offered.

@@ -1,24 +1,11 @@
 import AppKit
 import GitEngine
 
-/// What the remote sheet asks git to do: add a remote, or give an existing one another name or URL.
-struct RemoteRequest: Equatable {
-    let name: Remote
-    let url: String
-    /// Fetches the new remote right away; only when adding.
-    let fetch: Bool
-}
-
 /// The "Add Remote" and "Edit Remote" sheet: name and URL with live validation and, when adding, whether to fetch afterwards.
 /// It validates and collects; `RemoteActions` runs git.
 @MainActor
 final class RemoteSheet: NSViewController {
     private typealias R = Theme.RemoteForm
-
-    enum Mode: Equatable {
-        case add
-        case edit(name: Remote, url: String)
-    }
 
     let nameInput = TextInput(placeholder: "upstream")
     let urlInput = TextInput(placeholder: "https://github.com/owner/repository.git")
@@ -28,7 +15,7 @@ final class RemoteSheet: NSViewController {
     let nameMessage = NSTextField(wrappingLabelWithString: "")
     private(set) var window: SheetWindow!
 
-    private let mode: Mode
+    private let mode: RemoteQuestion.Mode
     private let repository: Repository
     private let existing: Set<Remote>
     /// Each edit of the name starts a new check; only the latest one may update the form.
@@ -36,11 +23,11 @@ final class RemoteSheet: NSViewController {
     private(set) var isNameValid = false
     private var request: RemoteRequest?
 
-    init(mode: Mode, repository: Repository, existing: Set<Remote>) {
-        self.mode = mode
-        self.repository = repository
-        self.existing = existing
-        confirmButton = PrimaryButton(title: mode == .add ? String(localized: "sidebar.remote.add.title", defaultValue: "Add Remote", bundle: .module, comment: "Title of the sheet that adds a remote.") : String(localized: "sidebar.remote.form.save", defaultValue: "Save", bundle: .module, comment: "Button that saves a remote's new name and URL."))
+    init(_ question: RemoteQuestion) {
+        mode = question.mode
+        repository = question.repository
+        existing = question.existing
+        confirmButton = PrimaryButton(title: question.mode == .add ? String(localized: "sidebar.remote.add.title", defaultValue: "Add Remote", bundle: .module, comment: "Title of the sheet that adds a remote.") : String(localized: "sidebar.remote.form.save", defaultValue: "Save", bundle: .module, comment: "Button that saves a remote's new name and URL."))
         super.init(nibName: nil, bundle: nil)
     }
 

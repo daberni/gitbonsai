@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// Squashes the selected commits into one: the multi-selection's menu entry and command, the sheet with the combined message, and the run through the interactive rebase so commits above are replayed and Undo works.

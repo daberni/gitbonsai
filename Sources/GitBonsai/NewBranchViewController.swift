@@ -9,12 +9,6 @@ import GitEngine
 final class NewBranchViewController: NSViewController {
     private typealias N = Theme.NewBranch
 
-    enum Purpose {
-        case branch
-        /// `freeBranches` are the local branches no worktree has checked out; only those can get a worktree of their own.
-        case worktree(freeBranches: Set<String>)
-    }
-
     let nameInput = TextInput(placeholder: "feature/…")
     let picker: RefPicker
     let worktreeBox = LabeledCheckbox(title: String(localized: "branch.new.inWorktree", defaultValue: "Check out in a new worktree", bundle: .module))
@@ -31,7 +25,7 @@ final class NewBranchViewController: NSViewController {
     var onResize: (() -> Void)?
 
     private let repository: Repository
-    let purpose: Purpose
+    let purpose: NewBranchQuestion.Purpose
     private let existingBranches: Set<String>
     private let defaultPath: (String) -> FilePath
     /// Once the folder was edited by hand it no longer follows the name.
@@ -40,7 +34,7 @@ final class NewBranchViewController: NSViewController {
     private var check = 0
     private(set) var isNameValid = false
 
-    init(repository: Repository, purpose: Purpose = .branch, existingBranches: Set<String>, picker: RefPicker, defaultPath: @escaping (String) -> FilePath) {
+    init(repository: Repository, purpose: NewBranchQuestion.Purpose = .branch, existingBranches: Set<String>, picker: RefPicker, defaultPath: @escaping (String) -> FilePath) {
         self.repository = repository
         self.purpose = purpose
         self.existingBranches = existingBranches

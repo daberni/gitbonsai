@@ -1,5 +1,11 @@
-import AppKit
+import Foundation
 import GitEngine
+
+/// A file a file menu acts on: where it is shown and what happened to it; nil for an untracked file.
+struct FileTarget {
+    let selection: FileSelection
+    let state: FileState?
+}
 
 /// The context menu of a file in the detail panel's lists, and running its entries with the questions they raise.
 /// Staging, unstaging and discarding stay with `StagingUseCase`; the menu only offers them.
@@ -26,7 +32,7 @@ final class FileActions {
     /// The entries in groups: index operations (working directory only), external apps, copying, and what rewrites the files.
     /// Every entry acts on all `files` at once. For one file, entries that need it on disk are left out when it is not there; for several, an entry that does not fit every file stays visible, disabled, with the reason as its tooltip.
     /// Conflicted files alone get the conflict entries in place of the index operations.
-    func groups(for files: [FileRowView.Model]) -> [[MenuEntry]] {
+    func groups(for files: [FileTarget]) -> [[MenuEntry]] {
         guard !files.isEmpty else { return [] }
         if files.allSatisfy({ $0.state == .unmerged }) {
             return conflicts.groups(for: files.map(\.selection.path)) + [openItems(files), copyItems(files.map(\.selection)), rewriteItems(files)]
@@ -37,7 +43,7 @@ final class FileActions {
     // MARK: Menu
 
     /// One "Discard…" for every working-directory selection: tracked changes are restored, untracked files go to the Trash.
-    private func indexItems(_ files: [FileRowView.Model]) -> [MenuEntry] {
+    private func indexItems(_ files: [FileTarget]) -> [MenuEntry] {
         let selections = files.map(\.selection)
         let paths = selections.map(\.path)
         let conflicts = files.contains { $0.state == .unmerged }
@@ -62,7 +68,7 @@ final class FileActions {
         ]
     }
 
-    private func openItems(_ files: [FileRowView.Model]) -> [MenuEntry] {
+    private func openItems(_ files: [FileTarget]) -> [MenuEntry] {
         let selections = files.map(\.selection)
         let urls = selections.map(url(of:))
         let onDisk = urls.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
@@ -90,11 +96,11 @@ final class FileActions {
             guard let self else { return }
             self.pasteboard.copy(selections.map { self.url(of: $0).path }.joined(separator: "\n"))
         }
-        full.alternateModifiers = .option
+        full.isOptionAlternate = true
         return [relative, full]
     }
 
-    private func rewriteItems(_ files: [FileRowView.Model]) -> [MenuEntry] {
+    private func rewriteItems(_ files: [FileTarget]) -> [MenuEntry] {
         let selections = files.map(\.selection)
         let commits = selections.compactMap { selection -> Commit? in if case .commit(let commit) = selection.source { commit } else { nil } }
         if let commit = commits.first {

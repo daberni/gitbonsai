@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// The rebase group of the commit menu. On a commit outside the current branch: a one-click rebase that moves only the branch's own commits when their base is clear, and the interactive sheet onto the commit.

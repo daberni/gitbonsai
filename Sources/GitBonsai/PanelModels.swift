@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 
 /// One entry of a sidebar panel: two lines, a glyph on the left and the age and short SHA on the right.
 struct PanelRow: Equatable {

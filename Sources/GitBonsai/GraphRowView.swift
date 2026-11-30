@@ -6,41 +6,7 @@ import GraphLayout
 ///
 /// Strands are drawn per transition between two rows. Each cell draws its own row's edges down to the next row and the previous row's edges down to itself; both are clipped to the cell, so a lane change is one continuous S across the boundary.
 final class GraphRowView: NSView {
-    struct Model {
-        var commit: Commit
-        var row: GraphRow
-        var previous: GraphRow?
-        var next: GraphRow?
-        var kind: HistoryRows.Kind
-        var previousKind: HistoryRows.Kind?
-        /// Lane of the strand between the working directory row and HEAD where it enters and where it leaves this row.
-        var wipLaneAbove: Lane?
-        var wipLaneBelow: Lane?
-        var pills: [PillModel]
-        var isHead: Bool
-        var dimmed: Bool
-        var isSelected: Bool
-        var subject: String
-        var wipCounts: WipCounts?
-        /// A search is active and this row does not match: everything but the strands is drawn at `Theme.Focus.dimmedAlpha`.
-        var isSearchMiss = false
-        /// The author's picture when the avatar store has it; the node shows the generated fallback otherwise.
-        var avatar: NSImage?
-        var avatarFallback: AvatarFallbackStyle = .initials
-        var highlights = Highlights()
-        var columns: HistoryColumns
-    }
-
-    /// What the working directory row counts; open conflicts lead and tint the row.
-    struct WipCounts {
-        var conflicts: Int
-        var changed: Int
-        var deleted: Int
-        var staged: Int
-        var untracked: Int
-    }
-
-    var model: Model? { didSet { needsDisplay = true } }
+    var model: GraphRowContent? { didSet { needsDisplay = true } }
 
     override var isFlipped: Bool { true }
 
@@ -197,7 +163,7 @@ final class GraphRowView: NSView {
 
     // MARK: Node
 
-    func drawNode(_ context: CGContext, at center: CGPoint, strand: NSColor, model: Model) {
+    func drawNode(_ context: CGContext, at center: CGPoint, strand: NSColor, model: GraphRowContent) {
         switch model.kind {
         case .commit:
             let rect = CGRect(x: center.x - G.nodeRadius, y: center.y - G.nodeRadius, width: G.nodeRadius * 2, height: G.nodeRadius * 2)
@@ -248,7 +214,7 @@ final class GraphRowView: NSView {
     // MARK: Labels
 
     /// Draws the pills right-aligned in the label column and returns the right edge of the last pill, where the connector starts.
-    private func drawPills(_ context: CGContext, model: Model, strand: NSColor, midY: CGFloat, labelEnd: CGFloat) -> CGFloat? {
+    private func drawPills(_ context: CGContext, model: GraphRowContent, strand: NSColor, midY: CGFloat, labelEnd: CGFloat) -> CGFloat? {
         let layout = RefPills.compactLayout(model.pills, labelEnd: labelEnd, midY: midY)
         for placement in layout.placements {
             RefPills.draw(model.pills[placement.index], in: placement.rect, textWidth: placement.textWidth, strand: strand, context: context)
@@ -259,7 +225,7 @@ final class GraphRowView: NSView {
 
     // MARK: Text
 
-    private func drawText(_ context: CGContext, model: Model, layout: HistoryColumns.Layout, textX: CGFloat, midY: CGFloat) {
+    private func drawText(_ context: CGContext, model: GraphRowContent, layout: HistoryColumns.Layout, textX: CGFloat, midY: CGFloat) {
         let subjectWidth = max(layout.commit.upperBound - textX - Theme.Cell.leading, Theme.Cell.minimumSubject)
 
         if let counts = model.wipCounts {

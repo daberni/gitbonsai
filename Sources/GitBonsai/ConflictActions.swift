@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import GitEngine
 
 /// What the file list's menu of conflicted files and the Conflicts section's "Resolve all" menu run: take a side, keep or delete the file, mark it resolved or bring its markers back, open it, compare it and list the commits behind it.

@@ -19,7 +19,7 @@ extension RepositoryViewController {
         historyPane.setContentHuggingPriority(.defaultLow, for: .vertical)
         historyPane.show(history.view)
         // The commit form sits below the detail panel and only appears for the working directory.
-        rightColumn = ColumnWithBottomBar(content: detailScroll, bar: commitUseCase.form)
+        rightColumn = ColumnWithBottomBar(content: detailScroll, bar: commitForm)
         split = PanelSplitView(sidebar: sidebar, history: historyColumn, detail: rightColumn)
 
         let statusBar = BarView(edge: .top)

@@ -116,7 +116,7 @@ final class RefOverlayController {
 
     private struct Target {
         let row: Int
-        let model: GraphRowView.Model
+        let model: GraphRowContent
         let compact: RefPills.CompactLayout
         let labelEnd: CGFloat
     }
