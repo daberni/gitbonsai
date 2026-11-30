@@ -50,7 +50,6 @@ struct UpstreamUpdateUseCase {
 
     /// The local branch has commits that an update would leave on top (`ownCommits`) or, when the remote branch is an older state of it (nil), drop: they are joined with the remote branch the way Pull does, or dropped by a reset. For an older remote branch, or with fast-forward-only pulls, joining is not on offer and keeping them changes nothing.
     private func askJoinOrReset(_ branch: Ref, _ upstream: Ref, ownCommits: Int?, mode: PullMode) async -> JoinOrReset {
-        let alert = NSAlert()
         let name = branch.pill.marked
         let remote = upstream.pill.marked
         let join: String? = switch mode {
@@ -58,40 +57,34 @@ struct UpstreamUpdateUseCase {
         case .rebase: String(localized: "checkout.own.rebase", defaultValue: "Rebase onto \(upstream.shortName)", bundle: .module, comment: "Button; the argument is a remote branch.")
         case .merge: String(localized: "checkout.own.merge", defaultValue: "Merge \(upstream.shortName)", bundle: .module, comment: "Button; the argument is a remote branch.")
         }
+        let title: LocalizedStringResource
+        let info: LocalizedStringResource
         if let count = ownCommits {
-            let title = LocalizedStringResource("checkout.own.title", defaultValue: "\(name) has \(count) Commits of its own", bundle: .module)
-            let info: LocalizedStringResource = if join == nil {
+            title = LocalizedStringResource("checkout.own.title", defaultValue: "\(name) has \(count) Commits of its own", bundle: .module)
+            info = if join == nil {
                 LocalizedStringResource("checkout.own.infoFastForwardOnly", defaultValue: "\(remote) has new commits too, and Pull is set to fast-forward only (git config pull.ff, pull.rebase). Keep the branch as it is, or reset to \(remote) and drop them.", bundle: .module)
             } else {
                 LocalizedStringResource("checkout.own.infoJoin", defaultValue: "\(remote) has new commits too. Join them as Pull does, or reset to \(remote) and drop the own commits.", bundle: .module)
             }
-            alert.setText(title, info: info)
         } else {
-            let title = LocalizedStringResource("checkout.older.title", defaultValue: "\(remote) is older than \(name)", bundle: .module)
-            let info = LocalizedStringResource("checkout.own.infoOlder", defaultValue: "Keep the newer commits, or reset to \(remote) and drop them.", bundle: .module)
-            alert.setText(title, info: info)
+            title = LocalizedStringResource("checkout.older.title", defaultValue: "\(remote) is older than \(name)", bundle: .module)
+            info = LocalizedStringResource("checkout.own.infoOlder", defaultValue: "Keep the newer commits, or reset to \(remote) and drop them.", bundle: .module)
         }
-        if let join { alert.addButton(withTitle: join) }
-        addResetButton(to: alert, upstream: upstream, lostCommits: ownCommits)
-        let keep = join == nil
-            ? String(localized: "checkout.own.keep", defaultValue: "Keep Commits", bundle: .module, comment: "Button that leaves the branch with its own commits.")
-            : String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module)
-        alert.addButton(withTitle: keep)
-        alert.applyRefText()
-        let response = await prompter.choose(alert)
-        if join != nil, response == .alertFirstButtonReturn { return .join }
-        if response == (join == nil ? .alertFirstButtonReturn : .alertSecondButtonReturn) { return .reset }
-        return .keep
+        let keep: Confirmation<JoinOrReset>.Button = join == nil
+            ? Confirmation.Button(title: String(localized: "checkout.own.keep", defaultValue: "Keep Commits", bundle: .module, comment: "Button that leaves the branch with its own commits."), choice: .keep)
+            : .cancel
+        let buttons = (join.map { [Confirmation.Button(title: $0, choice: .join)] } ?? []) + [Self.resetButton(upstream: upstream, lostCommits: ownCommits, choice: JoinOrReset.reset), keep]
+        return await prompter.confirm(Confirmation(title: title, info: info, buttons: buttons)).choice ?? .keep
     }
 
     /// "Reset to origin/x" names how many commits it drops when that is known, and that it drops some when the count is unknown (nil); plain text only, as buttons take no pills.
-    private func addResetButton(to alert: NSAlert, upstream: Ref, lostCommits: Int?) {
+    private static func resetButton<Choice>(upstream: Ref, lostCommits: Int?, choice: Choice) -> Confirmation<Choice>.Button {
         let title = switch lostCommits {
         case nil: String(localized: "checkout.own.resetDroppingUnknown", defaultValue: "Reset to \(upstream.shortName), drop the own Commits", bundle: .module, comment: "Destructive button; the argument is a remote branch. The number of local commits it drops is not known.")
         case let count? where count > 0: String(localized: "checkout.own.resetDropping", defaultValue: "Reset to \(upstream.shortName), drop \(count) Commits", bundle: .module, comment: "Destructive button; a remote branch and the number of local commits it drops.")
         default: String(localized: "checkout.own.reset", defaultValue: "Reset to \(upstream.shortName)", bundle: .module, comment: "Destructive button; the argument is a remote branch.")
         }
-        alert.addButton(withTitle: title).hasDestructiveAction = true
+        return Confirmation.Button(title: title, choice: choice, isDestructive: true)
     }
 
     /// Drops the own commits of the branch checked out in this tab's worktree with `git reset --keep`, which refuses rather than lose uncommitted changes. Undo in the status line brings the commits back.
@@ -110,19 +103,15 @@ struct UpstreamUpdateUseCase {
 
     private func informNotUpdated(_ branch: Ref, _ upstream: Ref, reason: LocalizedStringResource) async {
         let worktree = viewModel.worktree
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.setText(LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(branch.pill) not updated to \(upstream.pill)", bundle: .module), info: reason)
-        alert.addButton(withTitle: String(localized: "common.ok", defaultValue: "OK", bundle: .module))
         // Only a preview that was read says how many commits the reset drops; a failed one must not read as none.
         let lost: Int? = switch try? await worktree.updatePreview(to: upstream) {
         case .newer(let count): count
         case .same: 0
         case .older, nil: nil
         }
-        addResetButton(to: alert, upstream: upstream, lostCommits: lost)
-        alert.applyRefText()
-        if await prompter.choose(alert) == .alertSecondButtonReturn { await reset(branch, to: upstream) }
+        let title = LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(branch.pill) not updated to \(upstream.pill)", bundle: .module)
+        let notice = Confirmation(title: title, info: reason, buttons: [.ok, Self.resetButton(upstream: upstream, lostCommits: lost, choice: true)], style: .informational)
+        if await prompter.confirm(notice).isConfirmed { await reset(branch, to: upstream) }
     }
 }
 

@@ -58,7 +58,7 @@ final class DiffLineActionsTests: XCTestCase {
     func testDiscardAsksAndKeepsTheOtherChange() async throws {
         let viewer = try select(from: "three", to: "THREE")
         let discard = try XCTUnwrap(viewer.contextMenuItems?().first { $0.title == "Discard Lines…" })
-        tab.prompter.confirmations = [true]
+        tab.prompter.replies = [.confirm]
         _ = discard.target?.perform(discard.action, with: discard)
         try await waitUntil { (try? String(contentsOf: self.repo.url.appendingPathComponent("f.txt"), encoding: .utf8)) == "ONE\ntwo\nthree\nfour\n" }
         XCTAssertEqual(tab.prompter.asked, ["Discard selected Lines?"])

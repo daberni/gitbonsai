@@ -126,13 +126,8 @@ final class CommitActions {
             // Only a hard reset over uncommitted changes asks: those are lost for good. Everything else can be undone; published commits only get the hint.
             let trackedChanges = viewModel.status?.entries.contains { !$0.isUntracked && ($0.isStaged || $0.worktreeState != .unmodified) } ?? true
             if mode == .hard, trackedChanges {
-                let alert = NSAlert()
-                alert.alertStyle = .warning
-                alert.setConfirmation(LocalizedStringResource("commit.reset.title", defaultValue: "Reset Branch and discard Changes?", bundle: .module), names: RefString(marked: branch.pill.marked + " → " + commit.id.pill.marked), info: hint ?? RefString(verbatim: ""))
-                alert.addButton(withTitle: String(localized: "common.reset", defaultValue: "Reset", bundle: .module, comment: "Button that resets a branch."))
-                alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
-                alert.buttons.first?.hasDestructiveAction = true
-                guard await prompter.confirm(alert) else { return }
+                let question = Confirmation<Bool>.question(LocalizedStringResource("commit.reset.title", defaultValue: "Reset Branch and discard Changes?", bundle: .module), names: RefString(marked: branch.pill.marked + " → " + commit.id.pill.marked), info: hint, confirm: LocalizedStringResource("common.reset", defaultValue: "Reset", bundle: .module, comment: "Button that resets a branch."))
+                guard await prompter.confirm(question).isConfirmed else { return }
             }
             run(failure: LocalizedStringResource("failure.reset.failed", defaultValue: "Reset failed", bundle: .module), note: Self.note("git reset --\(mode.rawValue)", hint), undo: .reset(mode)) { try await $0.reset(to: commit.id.revision, mode: mode) }
         }

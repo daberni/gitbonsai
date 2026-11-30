@@ -7,6 +7,8 @@ import GitEngine
 final class BranchActions {
     private let runner: ActionRunner
     private let prompter: any Prompting
+    /// The tab's window parents the "Delete everywhere" sheet.
+    private let lifecycle: TabLifecycle
     private let pasteboard: Pasteboard
     private let checkout: (CheckoutTarget, _ worktreePath: FilePath?) -> Void
     private let pullUseCase: PullUseCase
@@ -19,6 +21,7 @@ final class BranchActions {
         viewModel = context.model
         runner = context.runner
         prompter = context.prompter
+        lifecycle = context.lifecycle
         pasteboard = context.app.pasteboard
         pullUseCase = pull
         pushUseCase = push
@@ -202,7 +205,7 @@ final class BranchActions {
             } catch {
                 return prompter.report(error, title: LocalizedStringResource("failure.branch.notDeleted", defaultValue: "Branch not deleted", bundle: .module))
             }
-            guard let targets = await DeleteEverywhereSheet.ask(deletion, prompter: prompter), !targets.isEmpty else { return }
+            guard let targets = await DeleteEverywhereSheet.ask(deletion, on: lifecycle), !targets.isEmpty else { return }
             let note = targets.map(\.commandLine).joined(separator: " && ")
             await runner.perform(failure: LocalizedStringResource("failure.branch.notAllDeleted", defaultValue: "Not all Branches deleted", bundle: .module), note: note) { try await $0.repository.delete(targets) }
         }

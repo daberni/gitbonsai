@@ -8,19 +8,29 @@ import XCTest
 /// Answers a tab's questions in code and records what was asked.
 @MainActor
 final class FakePrompter: Prompting {
-    /// The message of every confirmation, choice and form, in order.
+    /// How the next confirmation is answered.
+    enum Reply {
+        /// The first button, the one Return or a click on the default confirms with.
+        case confirm
+        /// Cancel, or Esc.
+        case cancel
+        /// The button with this title; `checkingOption` leaves the question's checkbox on, `nil` as the question set it.
+        case button(String, checkingOption: Bool? = nil)
+    }
+
+    /// The title of every confirmation and form, in order.
     private(set) var asked: [String] = []
     private(set) var reports: [String] = []
     private(set) var toasts: [String] = []
-    /// The last form and alert asked, for snapshots of the real sheets.
+    /// The last form asked, for snapshots of the real sheets.
     private(set) var lastForm: ActionForm?
-    private(set) var lastAlert: NSAlert?
-    /// Answers for `confirm`, taken in order; a missing answer is no.
-    var confirmations: [Bool] = []
+    /// The button titles of the last confirmation, first (the default) to last.
+    private(set) var lastButtons: [String] = []
+    /// Answers for `confirm`, taken in order; a missing answer cancels.
+    var replies: [Reply] = []
     /// Answers for `ask`, filled into the form in order; a missing answer cancels.
     var formAnswers: [[String: String]] = []
 
-    var window: NSWindow? { nil }
     var showConflictsAction: ToastAction { ToastAction(title: LocalizedStringResource("common.cancel", defaultValue: "Cancel"), run: {}) }
 
     func ask(_ form: ActionForm) async -> ActionForm.Values? {
@@ -31,20 +41,22 @@ final class FakePrompter: Prompting {
         return form.values
     }
 
-    func confirm(_ alert: NSAlert) async -> Bool {
-        lastAlert = alert
-        asked.append(alert.messageText)
-        return confirmations.isEmpty ? false : confirmations.removeFirst()
-    }
-
-    func confirmDiscard(_ alert: NSAlert, then perform: @escaping () -> Void) {
-        asked.append(alert.messageText)
-        if !confirmations.isEmpty, confirmations.removeFirst() { perform() }
-    }
-
-    func choose(_ alert: NSAlert) async -> NSApplication.ModalResponse {
-        asked.append(alert.messageText)
-        return .cancel
+    func confirm<Choice>(_ confirmation: Confirmation<Choice>) async -> Confirmation<Choice>.Answer {
+        asked.append(confirmation.title.plain)
+        lastButtons = confirmation.buttons.map(\.title)
+        let initial = confirmation.option?.isChecked ?? false
+        switch replies.isEmpty ? .cancel : replies.removeFirst() {
+        case .confirm:
+            return Confirmation.Answer(choice: confirmation.buttons.first?.choice, isOptionChecked: initial)
+        case .cancel:
+            return Confirmation.Answer(choice: nil, isOptionChecked: initial)
+        case .button(let title, let checking):
+            guard let button = confirmation.buttons.first(where: { $0.title == title }) else {
+                XCTFail("“\(confirmation.title.plain)” has no button “\(title)”, only \(lastButtons)")
+                return Confirmation.Answer(choice: nil)
+            }
+            return Confirmation.Answer(choice: button.choice, isOptionChecked: confirmation.option == nil ? false : checking ?? initial)
+        }
     }
 
     func saveLocation(title: LocalizedStringResource, suggestedName: String) async -> URL? { nil }

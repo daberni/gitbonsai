@@ -145,7 +145,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         await tab.model.refresh(note: nil)
         let menu = tab.menus.fileMenu(for: [file("new.txt", .untracked, state: .added)])
         XCTAssertEqual(menu.outline[0], ["Stage", "Discard…"])
-        tab.prompter.confirmations = [true]
+        tab.prompter.replies = [.confirm]
         try XCTUnwrap(menu.entry("Discard…")).run()
         let path = fixture.repo.url.appendingPathComponent("new.txt").path
         try await waitUntil { !FileManager.default.fileExists(atPath: path) }

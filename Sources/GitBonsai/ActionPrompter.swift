@@ -1,60 +1,6 @@
 import AppKit
 import GitEngine
 
-/// How a repository tab asks and tells the user: forms, confirmations, save locations, reports of failed git commands, toasts and the way to the conflicts.
-/// One implementation per tab, shared by all its controllers.
-@MainActor
-protocol Prompting: AnyObject, Sendable {
-    /// The tab's window while it is shown, as parent of a sheet that the tab itself runs.
-    var window: NSWindow? { get }
-    func ask(_ form: ActionForm) async -> ActionForm.Values?
-    /// True when the first button was chosen.
-    func confirm(_ alert: NSAlert) async -> Bool
-    /// Runs `perform` when the first button was chosen of an alert whose destructive first button is not the default, so Return cancels.
-    func confirmDiscard(_ alert: NSAlert, then perform: @escaping () -> Void)
-    func choose(_ alert: NSAlert) async -> NSApplication.ModalResponse
-    func saveLocation(title: LocalizedStringResource, suggestedName: String) async -> URL?
-    /// Says what went wrong, as a toast or a sheet; `report` fills in the defaults.
-    func reportFailure(_ error: Error, title: LocalizedStringResource, summary: LocalizedStringResource?, actions: [FailureAction])
-    /// Selects the working directory, where the conflicted files are listed.
-    func showConflicts()
-    func showSheet(title: LocalizedStringResource, summary: LocalizedStringResource, details: String?, actions: [FailureAction])
-    func toast(_ text: RefString, action: ToastAction?)
-    /// The toast action that shows the working directory with its conflicts.
-    var showConflictsAction: ToastAction { get }
-}
-
-extension Prompting {
-    func report(_ error: Error, title: LocalizedStringResource, summary: LocalizedStringResource? = nil, actions: [FailureAction] = []) {
-        reportFailure(error, title: title, summary: summary, actions: actions)
-    }
-
-    func toast(_ text: RefString) {
-        toast(text, action: nil)
-    }
-
-    /// Reports a failure, or, when the command stopped on conflicts, says so in a toast with their number and selects the working directory with the conflicted files.
-    /// `stop` names what stopped; without it, the operation git is in the middle of names it. An operation still in progress also shows in the banner.
-    func reportUnlessStopped(_ error: Error, title: LocalizedStringResource, stop: ConflictStop? = nil, actions: [FailureAction], in worktree: Worktree) async {
-        guard (error as? GitError)?.stoppedOnConflict == true else {
-            report(error, title: title, actions: actions)
-            return
-        }
-        let count = (try? await worktree.status())?.conflicted.count ?? 0
-        let operation = await worktree.operationInProgress()
-        let text = (stop ?? operation.map { .operation($0.kind) }).map { RefString($0.title(count: count)) } ?? RefString(title)
-        toast(text, action: showConflictsAction)
-        showConflicts()
-    }
-
-    /// Changes set aside for a command conflicted when they came back: a toast with the number of conflicted files, and the working directory shows them; the stash named `stash` stays.
-    func reportConflictingReturn(of stash: String, in worktree: Worktree) async {
-        let count = (try? await worktree.status())?.conflicted.count ?? 0
-        toast(RefString(ConflictStop.carriedChanges(stash: stash).title(count: count)), action: showConflictsAction)
-        showConflicts()
-    }
-}
-
 /// Asks on the tab's window; a question or report of a tab in the background waits for the user to come back to it instead of being dropped.
 @MainActor
 final class ActionPrompter: Prompting {
@@ -70,8 +16,6 @@ final class ActionPrompter: Prompting {
         self.pasteboard = pasteboard
     }
 
-    var window: NSWindow? { lifecycle.window }
-
     /// The form's values, or nil when it was cancelled.
     func ask(_ form: ActionForm) async -> ActionForm.Values? {
         form.prepare()
@@ -79,19 +23,12 @@ final class ActionPrompter: Prompting {
         return form.values
     }
 
-    func confirm(_ alert: NSAlert) async -> Bool {
-        await present(alert) == .alertFirstButtonReturn
-    }
-
-    func confirmDiscard(_ alert: NSAlert, then perform: @escaping () -> Void) {
-        Task {
-            if await present(alert) == .alertFirstButtonReturn { perform() }
-        }
-    }
-
-    /// The button chosen in an alert with more than one way forward.
-    func choose(_ alert: NSAlert) async -> NSApplication.ModalResponse {
-        await present(alert)
+    func confirm<Choice>(_ confirmation: Confirmation<Choice>) async -> Confirmation<Choice>.Answer {
+        let alert = NSAlert(confirmation)
+        let response = await present(alert)
+        let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        let choice = confirmation.buttons.indices.contains(index) ? confirmation.buttons[index].choice : nil
+        return Confirmation.Answer(choice: choice, isOptionChecked: alert.suppressionButton?.state == .on)
     }
 
     func saveLocation(title: LocalizedStringResource, suggestedName: String) async -> URL? {
@@ -150,6 +87,29 @@ final class ActionPrompter: Prompting {
 }
 
 extension NSAlert {
+    /// The alert that shows `confirmation`, with its names as pills once `applyRefText` runs.
+    convenience init<Choice>(_ confirmation: Confirmation<Choice>) {
+        self.init()
+        alertStyle = confirmation.style == .informational ? .informational : .warning
+        if let names = confirmation.names {
+            setConfirmation(confirmation.title, names: names, info: confirmation.info)
+        } else {
+            setText(confirmation.title, info: confirmation.info)
+        }
+        if let option = confirmation.option {
+            showsSuppressionButton = true
+            suppressionButton?.title = option.title
+            suppressionButton?.state = option.isChecked ? .on : .off
+        }
+        for button in confirmation.buttons {
+            addButton(withTitle: button.title).hasDestructiveAction = button.isDestructive
+        }
+        if confirmation.returnKey == .cancel, let first = buttons.first, let cancel = buttons.last, first !== cancel {
+            first.keyEquivalent = ""
+            cancel.keyEquivalent = "\r"
+        }
+    }
+
     /// The button Esc presses: Cancel, otherwise the last button, which is where an alert puts the choice that changes nothing.
     var cancelButton: NSButton? {
         buttons.first { $0.title == String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module) } ?? buttons.last

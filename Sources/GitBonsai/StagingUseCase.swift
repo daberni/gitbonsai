@@ -94,15 +94,7 @@ final class StagingUseCase {
 
     /// The question comes as a sheet on the window; the destructive button is never the default, so Return does not discard, and Esc cancels too.
     private func confirm(title: LocalizedStringResource, names: RefString, text: LocalizedStringResource? = nil, then perform: @escaping () -> Void) {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.setConfirmation(title, names: names, info: text)
-        let discard = alert.addButton(withTitle: String(localized: "common.discard", defaultValue: "Discard", bundle: .module))
-        discard.hasDestructiveAction = true
-        discard.keyEquivalent = ""
-        let cancel = alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
-        cancel.keyEquivalent = "\r"
-        prompter.confirmDiscard(alert, then: perform)
+        prompter.confirm(.question(title, names: names, info: text.map(RefString.init), confirm: LocalizedStringResource("common.discard", defaultValue: "Discard", bundle: .module), protectsReturn: true), then: perform)
     }
 
     // MARK: Running

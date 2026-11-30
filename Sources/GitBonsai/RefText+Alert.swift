@@ -26,7 +26,11 @@ extension NSAlert {
     /// A confirmation: a short title without names, the names it acts on as full pills on a line of their own, then the sentence with the consequence.
     /// `names` holds only names and separators such as "→"; a line break in it starts a new line.
     func setConfirmation(_ title: LocalizedStringResource, names: RefString, info: RefString) {
-        messageText = RefString(title).plain
+        setConfirmation(RefString(title), names: names, info: info)
+    }
+
+    func setConfirmation(_ title: RefString, names: RefString, info: RefString) {
+        messageText = title.plain
         setBody(ConfirmationBody(names: names, info: info), plain: RefString(marked: [names.marked, info.marked].filter { !$0.isEmpty }.joined(separator: "\n")))
     }
 

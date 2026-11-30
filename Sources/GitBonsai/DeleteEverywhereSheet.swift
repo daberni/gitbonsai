@@ -22,9 +22,9 @@ final class DeleteEverywhereSheet: NSObject {
     }
 
     /// The checked refs, or nil when cancelled.
-    static func ask(_ deletion: BranchDeletion, prompter: any Prompting) async -> [BranchDeletion.Target]? {
+    static func ask(_ deletion: BranchDeletion, on lifecycle: TabLifecycle) async -> [BranchDeletion.Target]? {
         let sheet = DeleteEverywhereSheet(deletion)
-        guard await prompter.confirm(sheet.alert) else { return nil }
+        guard let window = await lifecycle.windowWhenShown(), await sheet.alert.beginSheet(on: window) == .alertFirstButtonReturn else { return nil }
         return sheet.checked
     }
 

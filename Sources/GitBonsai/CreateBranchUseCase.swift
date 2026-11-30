@@ -6,6 +6,8 @@ import GitEngine
 final class CreateBranchUseCase {
     private let runner: ActionRunner
     private let prompter: any Prompting
+    /// The tab's window parents the sheets this type builds itself.
+    private let lifecycle: TabLifecycle
     private let viewModel: RepositoryViewModel
     /// The sheet while it is open.
     private(set) var sheet: NewBranchSheet?
@@ -17,6 +19,7 @@ final class CreateBranchUseCase {
         viewModel = context.model
         runner = context.runner
         prompter = context.prompter
+        lifecycle = context.lifecycle
     }
 
     /// Where a new branch starts when the sheet opens: a commit selected in the history, or a ref from its menu.
@@ -27,7 +30,7 @@ final class CreateBranchUseCase {
 
     /// A commit start is offered under "Current" next to HEAD and preselected; a ref start preselects that ref; HEAD when nil.
     func show(start: Start? = nil, worktree: Bool = false) {
-        guard !isOpen, let parent = prompter.window else { return }
+        guard !isOpen, let parent = lifecycle.window else { return }
         isOpen = true
         let repository = viewModel.repository
         Task {

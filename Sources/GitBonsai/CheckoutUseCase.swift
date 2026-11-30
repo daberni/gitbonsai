@@ -160,17 +160,14 @@ final class CheckoutUseCase {
             case .done:
                 return true
             case .changesLeftInStash(let conflict):
-                let alert = NSAlert()
-                alert.alertStyle = .warning
                 let stash = conflict.stashMessage
                 let info: LocalizedStringResource = if conflict.conflictedPaths.isEmpty {
                     LocalizedStringResource("checkout.conflict.info", defaultValue: "Resolve them in the working directory. The stash “\(stash)” keeps the changes until it is dropped.", bundle: .module)
                 } else {
                     LocalizedStringResource("checkout.conflict.infoWithDetails", defaultValue: "Resolve them in the working directory. The stash “\(stash)” keeps the changes until it is dropped.\n\n\(Pill.paths(conflict.conflictedPaths, separator: "\n"))", bundle: .module)
                 }
-                alert.setText(LocalizedStringResource("checkout.conflict.title", defaultValue: "Switched, but the carried-over changes conflict", bundle: .module), info: info)
-                alert.applyRefText()
-                _ = await prompter.choose(alert)
+                // No buttons: the notice gets the alert's own OK.
+                _ = await prompter.confirm(Confirmation<Never>(title: LocalizedStringResource("checkout.conflict.title", defaultValue: "Switched, but the carried-over changes conflict", bundle: .module), info: info, buttons: []))
                 return false
             case .failed(let error):
                 prompter.report(error, title: LocalizedStringResource("failure.checkout.switchFailed", defaultValue: "Switch failed", bundle: .module))

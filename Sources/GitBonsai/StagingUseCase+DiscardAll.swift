@@ -16,24 +16,17 @@ extension StagingUseCase {
         let count = scope == .everything ? tracked.count : unstaged.count
         let untracked = status.entries.filter(\.isUntracked).map(\.path)
         guard count > 0 || !untracked.isEmpty else { return }
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = String(localized: scope == .everything ? LocalizedStringResource("files.discardAll.title", defaultValue: "Discard all Changes?", bundle: .module) : LocalizedStringResource("files.discardUnstaged.title", defaultValue: "Discard all unstaged Changes?", bundle: .module))
-        alert.informativeText = String(localized: scope == .everything ? LocalizedStringResource("files.discardAll.info", defaultValue: "Staged and unstaged changes to \(count) files are lost.", bundle: .module) : LocalizedStringResource("files.discardUnstaged.info", defaultValue: "Unstaged changes to \(count) files are lost; staged changes stay.", bundle: .module))
-        if !untracked.isEmpty {
-            alert.showsSuppressionButton = true
-            alert.suppressionButton?.title = String(localized: "files.discardAll.includeUntracked", defaultValue: "Also move \(untracked.count) untracked files to the Trash", bundle: .module)
-            alert.suppressionButton?.state = count == 0 ? .on : .off
-        }
-        let discard = alert.addButton(withTitle: String(localized: "common.discard", defaultValue: "Discard", bundle: .module))
-        discard.hasDestructiveAction = true
-        discard.keyEquivalent = ""
-        let cancel = alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
-        cancel.keyEquivalent = "\r"
+        let title = scope == .everything ? LocalizedStringResource("files.discardAll.title", defaultValue: "Discard all Changes?", bundle: .module) : LocalizedStringResource("files.discardUnstaged.title", defaultValue: "Discard all unstaged Changes?", bundle: .module)
+        let info = scope == .everything ? LocalizedStringResource("files.discardAll.info", defaultValue: "Staged and unstaged changes to \(count) files are lost.", bundle: .module) : LocalizedStringResource("files.discardUnstaged.info", defaultValue: "Unstaged changes to \(count) files are lost; staged changes stay.", bundle: .module)
+        let includeUntracked = untracked.isEmpty ? nil : Confirmation<Bool>.Option(title: String(localized: "files.discardAll.includeUntracked", defaultValue: "Also move \(untracked.count) untracked files to the Trash", bundle: .module), isChecked: count == 0)
+        let discard = Confirmation.Button(title: String(localized: "common.discard", defaultValue: "Discard", bundle: .module), choice: true, isDestructive: true)
+        let question = Confirmation(title: title, info: info, buttons: [discard, .cancel], returnKey: .cancel, option: includeUntracked)
         let root = URL(fileURLWithPath: viewModel.worktree.path.string)
-        prompter.confirmDiscard(alert) { [weak self] in
-            guard let self else { return }
-            let trash = alert.suppressionButton?.state == .on ? untracked.map { root.appendingPathComponent($0) } : []
+        let prompter = prompter
+        Task { [weak self] in
+            let answer = await prompter.confirm(question)
+            guard answer.isConfirmed, let self else { return }
+            let trash = answer.isOptionChecked ? untracked.map { root.appendingPathComponent($0) } : []
             let note = scope == .everything ? "git restore --source=HEAD --staged --worktree -- :/" : "git restore --worktree -- …"
             runner.run(failure: LocalizedStringResource("failure.files.notDiscarded", defaultValue: "Changes not discarded", bundle: .module), note: note, then: { [weak self] in self?.onChange?() }) { worktree in
                 if scope == .everything, count > 0 {

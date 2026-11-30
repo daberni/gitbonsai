@@ -85,13 +85,7 @@ struct ActionRunner {
     }
 
     /// A question with a confirm button and Cancel; `destructive` marks the confirm button red. `names` are the refs it acts on, shown as full pills between the short title and `info`.
-    func confirm(_ title: LocalizedStringResource, names: RefString? = nil, info: LocalizedStringResource? = nil, button: LocalizedStringResource, destructive: Bool = true, style: NSAlert.Style = .warning) async -> Bool {
-        let alert = NSAlert()
-        alert.alertStyle = style
-        if let names { alert.setConfirmation(title, names: names, info: info.map(RefString.init) ?? RefString(verbatim: "")) } else { alert.setText(RefString(title), info: info.map(RefString.init) ?? RefString(verbatim: "")) }
-        alert.addButton(withTitle: button.text)
-        alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
-        alert.buttons.first?.hasDestructiveAction = destructive
-        return await prompter.confirm(alert)
+    func confirm(_ title: LocalizedStringResource, names: RefString? = nil, info: LocalizedStringResource? = nil, button: LocalizedStringResource, destructive: Bool = true, style: Confirmation<Bool>.Style = .warning) async -> Bool {
+        await prompter.confirm(.question(title, names: names, info: info.map(RefString.init), confirm: button, destructive: destructive, style: style)).isConfirmed
     }
 }

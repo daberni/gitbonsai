@@ -135,12 +135,10 @@ final class OperationBannerController {
         let label = kind.label
         Task {
             if action == .abort {
-                let alert = NSAlert()
-                alert.messageText = String(localized: "operation.abort.title", defaultValue: "Abort \(label)?", bundle: .module, comment: "The argument is git's operation: Rebase, Cherry-pick, Revert or Merge.")
-                alert.addButton(withTitle: String(localized: "operation.abort.confirm", defaultValue: "Abort \(label)", bundle: .module, comment: "Button; the argument is git's operation: Rebase, Cherry-pick, Revert or Merge."))
-                alert.addButton(withTitle: String(localized: "operation.abort.keepResolving", defaultValue: "Keep resolving", bundle: .module))
-                alert.buttons.first?.hasDestructiveAction = true
-                guard await prompter.confirm(alert) else { return }
+                let title = String(localized: "operation.abort.title", defaultValue: "Abort \(label)?", bundle: .module, comment: "The argument is git's operation: Rebase, Cherry-pick, Revert or Merge.")
+                let abort = Confirmation<Bool>.Button(title: String(localized: "operation.abort.confirm", defaultValue: "Abort \(label)", bundle: .module, comment: "Button; the argument is git's operation: Rebase, Cherry-pick, Revert or Merge."), choice: true, isDestructive: true)
+                let keep = Confirmation<Bool>.Button(title: String(localized: "operation.abort.keepResolving", defaultValue: "Keep resolving", bundle: .module), choice: nil)
+                guard await prompter.confirm(Confirmation(title: RefString(verbatim: title), buttons: [abort, keep])).isConfirmed else { return }
             }
             isRunning = true
             show(progress)

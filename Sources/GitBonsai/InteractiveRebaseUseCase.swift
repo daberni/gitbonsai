@@ -12,6 +12,8 @@ final class InteractiveRebaseUseCase {
 
     let viewModel: RepositoryViewModel
     private let prompter: any Prompting
+    /// The tab's window parents the sheets this type builds itself.
+    private let lifecycle: TabLifecycle
     private let persistence: Persistence
     private let runner: ActionRunner
     /// The sheet while it is open.
@@ -29,6 +31,7 @@ final class InteractiveRebaseUseCase {
     init(context: RepositoryContext) {
         viewModel = context.model
         prompter = context.prompter
+        lifecycle = context.lifecycle
         persistence = context.app.persistence
         runner = context.runner
     }
@@ -122,7 +125,7 @@ final class InteractiveRebaseUseCase {
                 }
                 let sheet = InteractiveRebaseSheet(model: model, basePicker: picker, columnStore: ColumnStore(persistence: persistence))
                 sheet.publishedHint = { CommitActions.publishedHint($0, upstream: upstream) }
-                guard let window = prompter.window else { return }
+                guard let window = lifecycle.window else { return }
                 self.sheet = sheet
                 let plan = await sheet.run(on: window)
                 self.sheet = nil

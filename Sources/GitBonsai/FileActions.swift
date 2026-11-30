@@ -124,10 +124,7 @@ final class FileActions {
         let worktree = viewModel.worktree
         Task {
             guard await worktree.hasDiffTool() else {
-                let alert = NSAlert()
-                alert.setText(LocalizedStringResource("files.diffTool.missingTitle", defaultValue: "No Diff Tool Set Up", bundle: .module), info: LocalizedStringResource("files.diffTool.missingInfo", defaultValue: "Git doesn’t know which program to show diffs with. Set one, for example with “git config --global diff.tool opendiff”.", bundle: .module))
-                alert.addButton(withTitle: String(localized: "common.ok", defaultValue: "OK", bundle: .module))
-                _ = await prompter.confirm(alert)
+                _ = await prompter.confirm(Confirmation<Never>(title: LocalizedStringResource("files.diffTool.missingTitle", defaultValue: "No Diff Tool Set Up", bundle: .module), info: LocalizedStringResource("files.diffTool.missingInfo", defaultValue: "Git doesn’t know which program to show diffs with. Set one, for example with “git config --global diff.tool opendiff”.", bundle: .module), buttons: [.ok]))
                 return
             }
             do {
@@ -154,16 +151,9 @@ final class FileActions {
             do {
                 let revision = try await worktree.restoreRevision(for: paths[0], of: commit)
                 if try await worktree.hasLocalChanges(at: paths) {
-                    let alert = NSAlert()
-                    alert.alertStyle = .warning
                     let names = RefString(marked: paths.map { Pill.path($0).marked }.joined(separator: "\n") + "\n← " + revision.pill.marked)
-                    if paths.count == 1 {
-                        alert.setConfirmation(LocalizedStringResource("files.restore.title", defaultValue: "Restore File?", bundle: .module), names: names)
-                    } else {
-                        alert.setConfirmation(LocalizedStringResource("files.restoreSeveral.title", defaultValue: "Restore Files?", bundle: .module), names: names)
-                    }
-                    Self.addButtons(to: alert, confirm: LocalizedStringResource("files.restore.confirm", defaultValue: "Restore", bundle: .module))
-                    guard await prompter.confirm(alert) else { return }
+                    let title = paths.count == 1 ? LocalizedStringResource("files.restore.title", defaultValue: "Restore File?", bundle: .module) : LocalizedStringResource("files.restoreSeveral.title", defaultValue: "Restore Files?", bundle: .module)
+                    guard await prompter.confirm(.question(title, names: names, confirm: LocalizedStringResource("files.restore.confirm", defaultValue: "Restore", bundle: .module), protectsReturn: true)).isConfirmed else { return }
                 }
                 try await viewModel.write(operation: "git restore --source=\(revision.short)") { try await worktree.restore(paths, of: commit) }
                 await viewModel.refresh(note: "git restore --source=\(revision.short)")
@@ -194,13 +184,5 @@ final class FileActions {
 
     private func url(of selection: FileSelection) -> URL {
         URL(fileURLWithPath: viewModel.worktree.path.string).appendingPathComponent(selection.path)
-    }
-
-    /// The destructive button is never the default, so Return cancels.
-    private static func addButtons(to alert: NSAlert, confirm: LocalizedStringResource) {
-        let button = alert.addButton(withTitle: confirm.text)
-        button.hasDestructiveAction = true
-        button.keyEquivalent = ""
-        alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module)).keyEquivalent = "\r"
     }
 }

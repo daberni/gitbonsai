@@ -182,29 +182,26 @@ final class PullUseCase {
     /// Nothing merges or rebases on its own: the branch can be checked out and pulled with the normal pull, or reset to its upstream.
     /// A branch checked out in another worktree is pulled there, so the tab moves to that worktree instead.
     private func offerWayOut(branch: Ref, upstream: Ref, ahead: Int, behind: Int, in owner: Worktree?) async {
-        let alert = NSAlert()
         let title = LocalizedStringResource("branch.diverged.title", defaultValue: "Branch and Upstream have diverged", bundle: .module)
         let names = RefString(marked: branch.pill.marked + " ↔ " + upstream.pill.marked)
         let counts = RefString(LocalizedStringResource("branch.pull.divergedInfo", defaultValue: "Local has \(Self.newCommits(ahead)), the upstream \(Self.newCommits(behind)).", bundle: .module))
-        let cancel = String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module)
         if let worktree = owner {
             let folder = worktree.path.name
-            alert.setConfirmation(title, names: names, info: RefString(LocalizedStringResource("branch.pull.divergedInWorktree", defaultValue: "Pull in its worktree \(worktree.pill).", bundle: .module)))
-            alert.addButton(withTitle: String(localized: "worktree.action.switchTo", defaultValue: "Switch to Worktree \(folder)", bundle: .module))
-            alert.addButton(withTitle: cancel)
-            if await prompter.confirm(alert) { onSwitchWorktree?(worktree) }
+            let info = RefString(LocalizedStringResource("branch.pull.divergedInWorktree", defaultValue: "Pull in its worktree \(worktree.pill).", bundle: .module))
+            let switchTo = Confirmation<Bool>.Button(title: String(localized: "worktree.action.switchTo", defaultValue: "Switch to Worktree \(folder)", bundle: .module), choice: true)
+            if await prompter.confirm(Confirmation(title: RefString(title), names: names, info: info, buttons: [switchTo, .cancel])).isConfirmed { onSwitchWorktree?(worktree) }
             return
         }
-        alert.setConfirmation(title, names: names, info: counts)
-        alert.addButton(withTitle: String(localized: "branch.pull.checkoutAndPull", defaultValue: "Checkout and Pull…", bundle: .module))
-        alert.addButton(withTitle: String(localized: "branch.pull.resetTo", defaultValue: "Reset to \(upstream.shortName)", bundle: .module))
-        alert.addButton(withTitle: cancel)
-        switch await prompter.choose(alert) {
-        case .alertFirstButtonReturn: await checkoutAndPull(branch)
-        case .alertSecondButtonReturn: await reset(branch, to: upstream)
-        default: break
+        let checkoutButton = Confirmation<DivergedWayOut>.Button(title: String(localized: "branch.pull.checkoutAndPull", defaultValue: "Checkout and Pull…", bundle: .module), choice: .checkoutAndPull)
+        let resetButton = Confirmation<DivergedWayOut>.Button(title: String(localized: "branch.pull.resetTo", defaultValue: "Reset to \(upstream.shortName)", bundle: .module), choice: .reset)
+        switch await prompter.confirm(Confirmation(title: RefString(title), names: names, info: counts, buttons: [checkoutButton, resetButton, .cancel])).choice {
+        case .checkoutAndPull: await checkoutAndPull(branch)
+        case .reset: await reset(branch, to: upstream)
+        case nil: break
         }
     }
+
+    private enum DivergedWayOut { case checkoutAndPull, reset }
 
     private func checkoutAndPull(_ branch: Ref) async {
         switch await viewModel.checkout(.localBranch(branch)) {

@@ -6,6 +6,8 @@ import GitEngine
 final class RemoteActions {
     private let runner: ActionRunner
     private let prompter: any Prompting
+    /// The tab's window parents the sheets this type builds itself.
+    private let lifecycle: TabLifecycle
     private let viewModel: RepositoryViewModel
     private var repository: Repository { viewModel.repository }
     /// The sheet while it is open.
@@ -16,6 +18,7 @@ final class RemoteActions {
         viewModel = context.model
         runner = context.runner
         prompter = context.prompter
+        lifecycle = context.lifecycle
     }
 
     /// Edit before Remove, against the shared group order: a two-entry menu should not lead with the destructive one.
@@ -28,7 +31,7 @@ final class RemoteActions {
     }
 
     func showAdd() {
-        guard sheet == nil, let parent = prompter.window else { return }
+        guard sheet == nil, let parent = lifecycle.window else { return }
         Task {
             let existing = Set((try? await repository.remotes()) ?? [])
             let sheet = RemoteSheet(mode: .add, repository: repository, existing: existing)
@@ -44,7 +47,7 @@ final class RemoteActions {
     }
 
     func showEdit(_ remote: Remote) {
-        guard sheet == nil, let parent = prompter.window else { return }
+        guard sheet == nil, let parent = lifecycle.window else { return }
         Task {
             let remotes = (try? await repository.remotes()) ?? []
             let url = remotes.first { $0 == remote }?.url ?? ""

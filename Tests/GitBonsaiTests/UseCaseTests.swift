@@ -49,7 +49,7 @@ final class UseCaseTests: XCTestCase {
     }
 
     func testDeletingABranchOfAnotherWorktreeRemovesBothOnYesAndCanBeUndone() async throws {
-        tab.prompter.confirmations = [true]
+        tab.prompter.replies = [.confirm]
         let menu = tab.menus.menu(for: .branch(try tab.ref("other")), in: .sidebar)
         try XCTUnwrap(menu.entry("Delete other…")).run()
         try await waitUntil { !self.branchExists("other") && self.tab.model.undoOffer != nil }
@@ -74,7 +74,7 @@ final class UseCaseTests: XCTestCase {
     func testHardResetOverChangesRunsOnYesWithAnUndoPoint() async throws {
         try fixture.repo.write("three.txt", "uncommitted\n")
         await tab.model.refresh(note: nil)
-        tab.prompter.confirmations = [true]
+        tab.prompter.replies = [.confirm]
         let menu = tab.menus.rowMenu(for: fixture.root)
         try XCTUnwrap(menu.entry("Hard – discard changes…")).run()
         try await waitUntil { (try? self.headSHA()) == self.fixture.root && self.tab.model.undoOffer != nil }
