@@ -7,8 +7,8 @@ extension RepositoryViewController {
 
     /// The one commit selected, when it is a commit and not the working directory or a stash.
     var selectedCommitForMessage: Commit? {
-        guard let row = singleSelectedRow, viewModel.kinds.indices.contains(row), viewModel.kinds[row] == .commit || viewModel.kinds[row] == .merge else { return nil }
-        return viewModel.commits[row]
+        guard let row = singleSelectedRow, viewModel.history.kinds.indices.contains(row), viewModel.history.kinds[row] == .commit || viewModel.history.kinds[row] == .merge else { return nil }
+        return viewModel.history.commits[row]
     }
 
     /// Why ⌘E cannot edit the selected commit's message right now; nil when it can.

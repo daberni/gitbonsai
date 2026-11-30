@@ -8,8 +8,8 @@ extension RepositoryViewController {
     }
 
     private func refEntries(_ state: RepositoryCommandState) -> [Command] {
-        let worktrees = viewModel.worktrees.map { (worktree: $0.worktree, isCurrent: $0.worktree == viewModel.worktree) }
-        return RefJump.targets(refs: viewModel.refs, checkedOut: viewModel.currentBranch, worktrees: worktrees, stashes: viewModel.stashes).map { target in
+        let worktrees = viewModel.snapshot.worktrees.map { (worktree: $0.worktree, isCurrent: $0.worktree == viewModel.worktree) }
+        return RefJump.targets(refs: viewModel.snapshot.refs, checkedOut: viewModel.currentBranch, worktrees: worktrees, stashes: viewModel.snapshot.stashes).map { target in
             let entry = RefEntry(target: target, pill: Self.pill(for: target), strand: strand(of: target.commit), checkoutBlocked: CommandRules.checkout(target, state)?.reason.text) { [weak self] in self?.checkOut(target) }
             var command = Command(id: target.id, title: .verbatim(target.name), glyph: .glyph(glyph(for: target)), context: Self.context(of: target)) { [weak self] in self?.show(target) }
             command.ref = entry
@@ -26,14 +26,14 @@ extension RepositoryViewController {
     private func checkOut(_ target: RefJump.Target) {
         switch target.kind {
         case .localBranch:
-            let worktree = viewModel.worktree(checkingOut: .localBranch(target.name))
+            let worktree = viewModel.snapshot.worktreesByBranch[.localBranch(target.name)]
             checkoutUseCase.perform(.localBranch(.localBranch(target.name)), worktreePath: worktree != viewModel.worktree ? worktree?.path : nil)
         case .remoteBranch(let remote):
             checkoutUseCase.perform(.remoteBranch(remote: remote, branch: .localBranch(String(target.name.dropFirst(remote.name.count + 1)))), worktreePath: nil)
         case .tag:
             if let commit = target.commit { checkoutUseCase.perform(.commit(commit), worktreePath: nil) }
         case .worktree(let path, _):
-            if let worktree = viewModel.worktree(at: path)?.worktree { _ = onSwitchWorktree?(worktree) }
+            if let worktree = viewModel.snapshot.worktree(at: path)?.worktree { _ = onSwitchWorktree?(worktree) }
         case .stash:
             break
         }
@@ -41,8 +41,8 @@ extension RepositoryViewController {
 
     /// The colour of the commit's strand in the history, so the pill looks as it does there; muted for a commit not loaded yet.
     private func strand(of commit: ObjectName?) -> NSColor {
-        guard let row = commit.flatMap(viewModel.rowIndex(of:)) else { return Theme.inkMuted }
-        return Theme.strand(viewModel.rows[row].color)
+        guard let row = commit.flatMap(viewModel.history.rowIndex(of:)) else { return Theme.inkMuted }
+        return Theme.strand(viewModel.history.rows[row].color)
     }
 
     private static func pill(for target: RefJump.Target) -> PillModel {
@@ -58,10 +58,10 @@ extension RepositoryViewController {
     /// The sidebar's glyphs: check where checked out, laptop, cloud, tag, bonsai, stash bowl.
     private func glyph(for target: RefJump.Target) -> Glyph {
         switch target.kind {
-        case .localBranch(let isHead): isHead ? .check : .localBranch(checkedOutIn: viewModel.worktree(checkingOut: .localBranch(target.name)))
+        case .localBranch(let isHead): isHead ? .check : .localBranch(checkedOutIn: viewModel.snapshot.worktreesByBranch[.localBranch(target.name)])
         case .remoteBranch: .cloud
         case .tag: .tag
-        case .worktree(let path, _): viewModel.worktrees.first { $0.worktree.path == path }.map { .worktree($0.worktree) } ?? .bonsaiLinked
+        case .worktree(let path, _): viewModel.snapshot.worktrees.first { $0.worktree.path == path }.map { .worktree($0.worktree) } ?? .bonsaiLinked
         case .stash: .stashBowl
         }
     }

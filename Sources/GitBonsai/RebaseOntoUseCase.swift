@@ -26,13 +26,13 @@ final class RebaseOntoUseCase {
     /// Nothing on a descendant of HEAD: the rebase would only fast-forward, which the menu's Fast-Forward entry offers.
     /// Off the branch: the one-click rebase and the interactive sheet, both waiting for the base detection that starts when the menu opens.
     func entries(branch: Ref, commit: Commit) -> [MenuEntry] {
-        if let head = viewModel.headSHA, head != commit.id, viewModel.history.reachable(from: commit.id).contains(head) { return [] }
+        if let head = viewModel.headSHA, head != commit.id, viewModel.history.loaded.reachable(from: commit.id).contains(head) { return [] }
         let place = placeName(of: commit)
         let name = branch.pill.marked
         let interactiveTitle: LocalizedStringResource = if let place { LocalizedStringResource("rebase.onto.interactive", defaultValue: "Rebase \(name) interactively onto \(place.marked)…", bundle: .module) } else { LocalizedStringResource("rebase.onto.interactiveHere", defaultValue: "Rebase \(name) interactively onto this Commit…", bundle: .module) }
         // The sheet names the target in its own sentences; a commit without a branch or tag is "this commit" there too.
         let targetName = place ?? RefString(LocalizedStringResource("rebase.onto.thisCommit", defaultValue: "this commit", bundle: .module))
-        guard !viewModel.isReachableFromHead(commit.id) else {
+        guard !viewModel.history.isReachableFromHead(commit.id) else {
             if let reason = interactive.inPlaceReason(for: commit) { return [Self.disabled(RefString(interactiveTitle), reason)] }
             return [MenuEntry(interactiveTitle) { [weak self] in self?.interactive.openSheet(branch: branch, onto: commit, targetName: targetName, detection: .plain(moving: 0)) }.movingHead]
         }
@@ -77,7 +77,7 @@ final class RebaseOntoUseCase {
 
     /// main for a row with a branch or tag, else nil for "this commit". Local branches come first, then remote branches, then tags.
     func placeName(of commit: Commit) -> RefString? {
-        let refs = viewModel.refsByCommit[commit.id] ?? []
+        let refs = viewModel.snapshot.refsByCommit[commit.id] ?? []
         if let local = branch(at: commit, local: true) { return RefString(marked: local.pill.marked) }
         if let remote = branch(at: commit, local: false) { return RefString(marked: remote.pill.marked) }
         if let tag = refs.first(where: { $0.kind == .tag }) { return RefString(marked: tag.pill.marked) }
@@ -86,8 +86,8 @@ final class RebaseOntoUseCase {
 
     /// The same name for a commit known only by its ID, such as a merge's parent.
     func placeName(ofCommit id: ObjectName) -> RefString? {
-        guard let row = viewModel.rowIndex(of: id) else { return nil }
-        return placeName(of: viewModel.commits[row])
+        guard let row = viewModel.history.rowIndex(of: id) else { return nil }
+        return placeName(of: viewModel.history.commits[row])
     }
 
     /// A branch at the commit, whose reflog can tell an earlier position for `--fork-point`.
@@ -96,7 +96,7 @@ final class RebaseOntoUseCase {
     }
 
     private func branch(at commit: Commit, local: Bool) -> Ref? {
-        let refs = viewModel.refsByCommit[commit.id] ?? []
+        let refs = viewModel.snapshot.refsByCommit[commit.id] ?? []
         if local { return refs.first { $0.kind == .branch } }
         return refs.first { $0.kind == .remoteTrackingBranch && !$0.shortName.hasSuffix("/HEAD") }
     }
@@ -106,7 +106,7 @@ final class RebaseOntoUseCase {
     /// The one-click rebase of `branch` onto a ref's tip, as the sidebar's branch menus offer it: the same detection and the same choice as the history's entry.
     func rebase(_ branch: Ref, onto ref: Ref) {
         let worktree = viewModel.worktree
-        guard let target = viewModel.commit(of: ref) else { return }
+        guard let target = viewModel.snapshot.refs.commit(of: ref) else { return }
         let targetRef = ref
         Task {
             let detection = await worktree.repository.detectRebaseBase(of: branch, onto: target, targetRef: targetRef)

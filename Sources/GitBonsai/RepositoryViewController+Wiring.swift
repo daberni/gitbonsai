@@ -58,7 +58,7 @@ extension RepositoryViewController {
         history.menuItems = { [weak self] id in MenuAdapter.items(self?.menuBuilder.rowMenu(for: id) ?? []) }
         commitActions.squash.selectedCommitIDs = { [weak self] in
             guard let self else { return [] }
-            return history.selectedRows.filter { self.viewModel.commits.indices.contains($0) && (self.viewModel.kinds[$0] == .commit || self.viewModel.kinds[$0] == .merge) }.map { self.viewModel.commits[$0].id }
+            return history.selectedRows.filter { self.viewModel.history.commits.indices.contains($0) && (self.viewModel.history.kinds[$0] == .commit || self.viewModel.history.kinds[$0] == .merge) }.map { self.viewModel.history.commits[$0].id }
         }
         history.tableView.onRelative = { [weak self] parent in self?.goToRelative(parent ? .parent : .child) }
         history.pillMenuItems = { [weak self] id, ref in MenuAdapter.items(self?.menuBuilder.pillMenu(for: id, ref: ref) ?? []) }

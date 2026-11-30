@@ -45,7 +45,7 @@ final class PullUseCase {
 
     /// "Pull <branch>" for a local branch with an upstream, nil for anything else.
     func entry(for ref: Ref) -> MenuEntry? {
-        guard ref.kind == .branch, viewModel.refs.branch(ref)?.upstream != nil else { return nil }
+        guard ref.kind == .branch, viewModel.snapshot.refs.branch(ref)?.upstream != nil else { return nil }
         let name = ref
         return MenuEntry(LocalizedStringResource("branch.menu.pull", defaultValue: "Pull \(name.pill)", bundle: .module)) { [weak self] in self?.pull(name) }
     }
@@ -71,7 +71,7 @@ final class PullUseCase {
 
     private func pullAndRefresh(_ variant: PullVariant) async -> Bool {
         let worktree = viewModel.worktree
-        let focus = RepositoryViewModel.Focus.followSelectedHead(from: viewModel.headSHA)
+        let focus = HistoryFocusBehavior.followSelectedHead(from: viewModel.headSHA)
         let unknownUpstream = String(localized: "pull.diverged.upstreamName", defaultValue: "Upstream", bundle: .module, comment: "Stands for the upstream branch when its name is unknown.")
         let upstreamName = upstream?.trackingBranch.pill ?? Pill(text: unknownUpstream, kind: .remoteBranch)
         do {
@@ -136,7 +136,7 @@ final class PullUseCase {
             }
             let commandLine = owner.map { "git -C \($0.path) " + fastForwardOnly.arguments.joined(separator: " ") } ?? result.commandLine ?? ""
             // The pull needed the upstream, so only a race can lose it here; the last read one stands in then.
-            guard let upstream = await repository.branch(branch)?.upstream?.trackingBranch ?? viewModel.refs.branch(branch)?.upstream?.trackingBranch else {
+            guard let upstream = await repository.branch(branch)?.upstream?.trackingBranch ?? viewModel.snapshot.refs.branch(branch)?.upstream?.trackingBranch else {
                 await viewModel.refresh(note: commandLine, focus: .followHead)
                 return
             }

@@ -46,7 +46,7 @@ final class PushUseCase {
     func entry(for ref: Ref) -> MenuEntry? {
         guard ref.kind == .branch else { return nil }
         let name = ref
-        guard let upstream = viewModel.refs.branch(ref)?.upstream else {
+        guard let upstream = viewModel.snapshot.refs.branch(ref)?.upstream else {
             guard !remotes.isEmpty else { return nil }
             var entry = MenuEntry(LocalizedStringResource("branch.menu.pushSetUpstream", defaultValue: "Push \(name.pill)…", bundle: .module)) { [weak self] in self?.firstPush(of: name) }
             entry.toolTip = "git push -u"

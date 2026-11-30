@@ -32,9 +32,9 @@ final class BranchActions {
     func sections(for ref: Ref, in context: MenuContext) -> MenuSections {
         let inHistory = context.isHistory
         if ref.kind == .branch { return localSections(ref, inHistory: inHistory) }
-        guard let tracking = viewModel.refs.remoteTrackingBranch(ref) else { return MenuSections() }
+        guard let tracking = viewModel.snapshot.refs.remoteTrackingBranch(ref) else { return MenuSections() }
         let (remote, branch, commit) = (tracking.remote, tracking.branchOnRemote, tracking.commit)
-        let counterpart = inHistory && (viewModel.refsByCommit[commit] ?? []).contains(branch)
+        let counterpart = inHistory && (viewModel.snapshot.refsByCommit[commit] ?? []).contains(branch)
         return remoteSections(ref, remote: remote, branch: branch, inHistory: inHistory, counterpart: counterpart)
     }
 
@@ -43,10 +43,10 @@ final class BranchActions {
     /// Entries that would act on the branch itself through HEAD, or move the current branch onto itself, are left out for the checked-out branch.
     private func localSections(_ ref: Ref, inHistory: Bool) -> MenuSections {
         let name = ref
-        let checkedOutIn = viewModel.worktree(checkingOut: ref)
+        let checkedOutIn = viewModel.snapshot.worktreesByBranch[ref]
         let worktree = checkedOutIn != viewModel.worktree ? checkedOutIn : nil
         var sections = MenuSections()
-        sections.integrate = [viewModel.commit(of: ref).flatMap { fastForward.entry(to: .ref(ref, at: $0)) }?.movingHead, fastForward.toHeadEntry(for: ref)].compactMap { $0 }
+        sections.integrate = [viewModel.snapshot.refs.commit(of: ref).flatMap { fastForward.entry(to: .ref(ref, at: $0)) }?.movingHead, fastForward.toHeadEntry(for: ref)].compactMap { $0 }
         if !viewModel.isCheckedOut(ref) {
             let title: LocalizedStringResource = worktree.map { worktree -> LocalizedStringResource in LocalizedStringResource("worktree.action.switchTo", defaultValue: "Switch to Worktree \(worktree.pill)", bundle: .module) } ?? LocalizedStringResource("checkout.action.branch", defaultValue: "Checkout \(name.pill)", bundle: .module)
             sections.goThere.append(MenuEntry(title) { [weak self] in self?.checkout(.localBranch(name), worktree?.path) }.movingHead)
@@ -58,12 +58,12 @@ final class BranchActions {
         sections.sync = [pullUseCase.entry(for: ref)?.movingHead, pushUseCase.entry(for: ref)].compactMap { $0 }
         sections.change = [
             MenuEntry(LocalizedStringResource("branch.menu.rename", defaultValue: "Rename…", bundle: .module)) { [weak self] in self?.rename(name) },
-            MenuEntry(viewModel.refs.branch(ref)?.upstream == nil ? LocalizedStringResource("branch.menu.setUpstream", defaultValue: "Set Upstream…", bundle: .module) : LocalizedStringResource("branch.menu.changeUpstream", defaultValue: "Change Upstream…", bundle: .module)) { [weak self] in self?.setUpstream(of: ref) },
+            MenuEntry(viewModel.snapshot.refs.branch(ref)?.upstream == nil ? LocalizedStringResource("branch.menu.setUpstream", defaultValue: "Set Upstream…", bundle: .module) : LocalizedStringResource("branch.menu.changeUpstream", defaultValue: "Change Upstream…", bundle: .module)) { [weak self] in self?.setUpstream(of: ref) },
         ]
         sections.copy = copyItems(ref, sha: !inHistory)
         if !viewModel.isCheckedOut(ref) {
             // Deleting asks only for a branch with commits found nowhere else or one checked out in another worktree; only then the entry ends in an ellipsis.
-            let asks = worktree != nil || viewModel.commit(of: ref).map { !viewModel.isReachableFromHead($0) } ?? true
+            let asks = worktree != nil || viewModel.snapshot.refs.commit(of: ref).map { !viewModel.history.isReachableFromHead($0) } ?? true
             let title: LocalizedStringResource = asks ? LocalizedStringResource("branch.menu.deleteAsking", defaultValue: "Delete \(name.pill)…", bundle: .module) : LocalizedStringResource("branch.menu.delete", defaultValue: "Delete \(name.pill)", bundle: .module)
             sections.remove.append(MenuEntry(title) { [weak self] in self?.delete(name, worktree: worktree) })
             if worktree == nil, hasRemoteCounterpart(ref) { sections.remove.append(deleteEverywhereItem(name)) }
@@ -74,7 +74,7 @@ final class BranchActions {
     /// Merge and Rebase of the current branch onto a branch that has commits it lacks. Nothing when HEAD already contains the branch, and nothing beyond the fast-forward when the branch contains HEAD.
     /// The rebase is the history's one-click rebase onto the branch's tip; in the history the commit section offers it.
     private func integrateItems(_ ref: Ref, inHistory: Bool) -> [MenuEntry] {
-        guard let current = viewModel.currentBranch, let commit = viewModel.commit(of: ref), !fastForward.canFastForwardCurrent(to: commit), !viewModel.isReachableFromHead(commit) else { return [] }
+        guard let current = viewModel.currentBranch, let commit = viewModel.snapshot.refs.commit(of: ref), !fastForward.canFastForwardCurrent(to: commit), !viewModel.history.isReachableFromHead(commit) else { return [] }
         let name = ref
         let isRemote = ref.kind != .branch
         let mergeTitle: LocalizedStringResource = isRemote ? LocalizedStringResource("branch.menu.mergeRemote", defaultValue: "Merge \(name.pill) into \(current.pill)", bundle: .module) : LocalizedStringResource("branch.menu.merge", defaultValue: "Merge \(name.pill) into \(current.pill)", bundle: .module)
@@ -89,18 +89,18 @@ final class BranchActions {
     /// Checking out a remote branch goes to the local branch of the same name, which is created to track it when there is none.
     /// A local branch following this remote branch is offered a pull from it.
     private func remoteSections(_ ref: Ref, remote: Remote, branch: Ref, inHistory: Bool, counterpart: Bool) -> MenuSections {
-        let local = viewModel.refs.branch(branch)?.ref
+        let local = viewModel.snapshot.refs.branch(branch)?.ref
         var sections = MenuSections()
         // Beside its local branch on the same commit, the local branch's own Checkout covers it.
         if local.map({ !viewModel.isCheckedOut($0) }) ?? true, !counterpart {
-            let worktree = local.flatMap { viewModel.worktree(checkingOut: $0) }
+            let worktree = local.flatMap { viewModel.snapshot.worktreesByBranch[$0] }
             let target: CheckoutTarget = local == nil ? .remoteBranch(remote: remote, branch: branch) : .localBranch(branch)
             sections.goThere = [MenuEntry(LocalizedStringResource("checkout.action.branch", defaultValue: "Checkout \(branch.pill)", bundle: .module)) { [weak self] in self?.checkout(target, worktree?.path) }.movingHead]
         }
-        sections.integrate = viewModel.commit(of: ref).flatMap { fastForward.entry(to: .ref(ref, at: $0)) }.map { [$0.movingHead] } ?? []
+        sections.integrate = viewModel.snapshot.refs.commit(of: ref).flatMap { fastForward.entry(to: .ref(ref, at: $0)) }.map { [$0.movingHead] } ?? []
         guard !counterpart else { return sections }
         sections.integrate += integrateItems(ref, inHistory: inHistory)
-        sections.sync = viewModel.refs.branches.filter { $0.upstream?.trackingBranch == ref }.compactMap { pullUseCase.entry(for: $0.ref)?.movingHead }
+        sections.sync = viewModel.snapshot.refs.branches.filter { $0.upstream?.trackingBranch == ref }.compactMap { pullUseCase.entry(for: $0.ref)?.movingHead }
         sections.copy = copyItems(ref, sha: !inHistory)
         sections.remove = [MenuEntry(LocalizedStringResource("branch.menu.deleteAsking", defaultValue: "Delete \(ref.pill)…", bundle: .module)) { [weak self] in self?.deleteRemote(branch, on: remote) }]
         return sections
@@ -108,13 +108,13 @@ final class BranchActions {
 
     /// A local branch checked out nowhere can get a worktree of its own.
     func canCreateWorktree(for ref: Ref) -> Bool {
-        ref.kind == .branch && !viewModel.isCheckedOut(ref) && viewModel.worktree(checkingOut: ref) == nil
+        ref.kind == .branch && !viewModel.isCheckedOut(ref) && viewModel.snapshot.worktreesByBranch[ref] == nil
     }
 
     /// A remote-tracking branch exists for the branch's upstream or under its name on any remote, as `branchDeletion(of:)` collects them; an upstream that is gone does not count.
     private func hasRemoteCounterpart(_ ref: Ref) -> Bool {
-        viewModel.refs.remoteTrackingBranches.contains { candidate in
-            candidate.ref == viewModel.refs.branch(ref)?.upstream?.trackingBranch || candidate.ref == .remoteBranch(ref.shortName, on: candidate.remote)
+        viewModel.snapshot.refs.remoteTrackingBranches.contains { candidate in
+            candidate.ref == viewModel.snapshot.refs.branch(ref)?.upstream?.trackingBranch || candidate.ref == .remoteBranch(ref.shortName, on: candidate.remote)
         }
     }
 
@@ -125,7 +125,7 @@ final class BranchActions {
     /// "Copy <branch>" copies the ref's own name, also where remotes have a branch of the same name.
     private func copyItems(_ ref: Ref, sha: Bool) -> [MenuEntry] {
         let name = MenuEntry(LocalizedStringResource("branch.menu.copyName", defaultValue: "Copy \(RefMenus.pillName(of: ref))", bundle: .module)) { [pasteboard] in pasteboard.copy(ref.shortName) }
-        guard sha, let commit = viewModel.commit(of: ref) else { return [name] }
+        guard sha, let commit = viewModel.snapshot.refs.commit(of: ref) else { return [name] }
         return [name, .copySHA(commit, to: pasteboard)]
     }
 
@@ -153,13 +153,13 @@ final class BranchActions {
         Task {
             let refs = (try? await repository.refListing()) ?? RefListing()
             let catalog = RefCatalog.remoteBranches(refs)
-            let suggested = viewModel.refs.branch(ref)?.upstream?.trackingBranch.shortName ?? catalog.groups(matching: "").flatMap(\.matches).map(\.item.title).first { $0.hasSuffix("/" + ref.shortName) } ?? ""
+            let suggested = viewModel.snapshot.refs.branch(ref)?.upstream?.trackingBranch.shortName ?? catalog.groups(matching: "").flatMap(\.matches).map(\.item.title).first { $0.hasSuffix("/" + ref.shortName) } ?? ""
             form.addRefPicker(key: "upstream", label: LocalizedStringResource("branch.upstream.remoteBranch", defaultValue: "Remote branch", bundle: .module), worktree: viewModel.worktree, catalog: catalog, selection: catalog.item(titled: suggested))
-            if viewModel.refs.branch(ref)?.upstream != nil { form.addCheckbox(LocalizedStringResource("branch.upstream.remove", defaultValue: "Remove upstream", bundle: .module), checked: false) }
+            if viewModel.snapshot.refs.branch(ref)?.upstream != nil { form.addCheckbox(LocalizedStringResource("branch.upstream.remove", defaultValue: "Remove upstream", bundle: .module), checked: false) }
             guard let values = await prompter.ask(form) else { return }
             let chosen = values.value("upstream")
-            let upstream = values.isChecked ? nil : viewModel.refs.remoteTrackingBranches.first { $0.name == chosen }?.ref
-            guard upstream != viewModel.refs.branch(ref)?.upstream?.trackingBranch else { return }
+            let upstream = values.isChecked ? nil : viewModel.snapshot.refs.remoteTrackingBranches.first { $0.name == chosen }?.ref
+            guard upstream != viewModel.snapshot.refs.branch(ref)?.upstream?.trackingBranch else { return }
             await runner.perform(failure: LocalizedStringResource("failure.upstream.notSet", defaultValue: "Upstream not set", bundle: .module), note: upstream == nil ? "git branch --unset-upstream" : "git branch --set-upstream-to") { try await $0.repository.setUpstream(of: name, to: upstream) }
         }
     }

@@ -32,7 +32,7 @@ final class CheckoutUseCase {
 
     /// What a double click or the context menu offers on a history row: its branches first, the bare commit last.
     func choices(for commit: Commit) -> [Choice] {
-        var choices = BranchCheckout.choices(at: commit.id, refs: viewModel.refs, checkedOut: viewModel.currentBranch).map(choice(for:))
+        var choices = BranchCheckout.choices(at: commit.id, refs: viewModel.snapshot.refs, checkedOut: viewModel.currentBranch).map(choice(for:))
         if commit.id != viewModel.headSHA || viewModel.currentBranch != nil {
             choices.append(Choice(title: RefString(LocalizedStringResource("checkout.choice.commit", defaultValue: "Checkout Commit \(commit.id.pill) (Detached HEAD)", bundle: .module)), target: .commit(commit.id), worktreePath: nil))
         }
@@ -41,7 +41,7 @@ final class CheckoutUseCase {
 
     private func choice(for checkout: BranchCheckout) -> Choice {
         // A branch checked out in another worktree can only be reached by going there; behind its remote branch, it is updated there.
-        if let worktree = viewModel.worktree(checkingOut: checkout.branch), worktree != viewModel.worktree {
+        if let worktree = viewModel.snapshot.worktreesByBranch[checkout.branch], worktree != viewModel.worktree {
             guard let upstream = checkout.kind.upstream else {
                 return Choice(title: RefString(LocalizedStringResource("checkout.choice.switchWorktree", defaultValue: "Switch to Worktree \(worktree.pill) (\(checkout.branch.pill))", bundle: .module)), target: .localBranch(checkout.branch), worktreePath: worktree.path)
             }
@@ -77,12 +77,12 @@ final class CheckoutUseCase {
         switch pill {
         case nil, .branch?: break
         case .worktree(let path)?:
-            if let worktree = viewModel.worktree(at: path)?.worktree { _ = onSwitchWorktree?(worktree) }
+            if let worktree = viewModel.snapshot.worktree(at: path)?.worktree { _ = onSwitchWorktree?(worktree) }
             return
         case .tag?, .detachedHead?, .other?: return
         }
-        guard let row = viewModel.rowIndex(of: id), viewModel.kinds[row] == .commit || viewModel.kinds[row] == .merge else { return }
-        let choices = choices(for: viewModel.commits[row])
+        guard let row = viewModel.history.rowIndex(of: id), viewModel.history.kinds[row] == .commit || viewModel.history.kinds[row] == .merge else { return }
+        let choices = choices(for: viewModel.history.commits[row])
         let onPill = choices.first { choice in pill.map { $0 == .branch(choice.target.branch?.shortName ?? "") } ?? false }
         guard let choice = onPill ?? choices.first, choice.target != .commit(id) else { return }
         perform(choice)
@@ -102,14 +102,14 @@ final class CheckoutUseCase {
 
     /// A choice already resolved from a remote branch ends here; creating a tracking branch keeps `.remoteBranch` as its target and must not be resolved again.
     private func go(to target: CheckoutTarget, worktreePath: FilePath?) {
-        if let worktree = worktreePath.flatMap({ viewModel.worktree(at: $0)?.worktree }) { _ = onSwitchWorktree?(worktree) } else { checkout(target) }
+        if let worktree = worktreePath.flatMap({ viewModel.snapshot.worktree(at: $0)?.worktree }) { _ = onSwitchWorktree?(worktree) } else { checkout(target) }
     }
 
     /// `branch` as the remote names it, which is the name of the local branch too.
     private func remoteChoice(remote: Remote, branch: Ref) -> Choice? {
         let name = Ref.remoteBranch(branch.shortName, on: remote)
-        guard let commit = viewModel.refs.remoteTrackingBranch(name)?.commit else { return nil }
-        let checkouts = BranchCheckout.choices(at: commit, refs: viewModel.refs, checkedOut: viewModel.currentBranch)
+        guard let commit = viewModel.snapshot.refs.remoteTrackingBranch(name)?.commit else { return nil }
+        let checkouts = BranchCheckout.choices(at: commit, refs: viewModel.snapshot.refs, checkedOut: viewModel.currentBranch)
         let tracking = BranchCheckout.Kind.createTracking(remote: remote)
         let matching = checkouts.first { $0.kind.upstream == name || ($0.kind == tracking && $0.branch == branch) } ?? checkouts.first { $0.branch == branch }
         return matching.map(choice(for:))
@@ -119,7 +119,7 @@ final class CheckoutUseCase {
         if let upstream = choice.fastForwardTo, let branch = choice.target.branch { return fastForwardAndCheckout(branch, to: upstream) }
         guard let upstream = choice.update, let branch = choice.target.branch else { return go(to: choice.target, worktreePath: choice.worktreePath) }
         // The update runs in the tab that shows the worktree, so its Undo and its write gate are that tab's.
-        if let path = choice.worktreePath, let worktree = viewModel.worktree(at: path)?.worktree {
+        if let path = choice.worktreePath, let worktree = viewModel.snapshot.worktree(at: path)?.worktree {
             guard let shown = onSwitchWorktree?(worktree) else { return }
             Task { await shown.upstreamUpdate.update(branch, to: upstream, worktreePath: path) }
             return

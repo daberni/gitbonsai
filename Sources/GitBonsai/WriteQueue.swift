@@ -1,4 +1,5 @@
 import Foundation
+import GitEngine
 
 /// The writes of one tab, run one after another: two at once would fail on git's index lock or record each other's undo point.
 /// A write started while another runs waits its turn. The same operation already waiting is not queued twice, and a waiting write can be cancelled; both end with `CancellationError`, which `Prompting` does not report.
@@ -36,6 +37,17 @@ final class WriteQueue {
         }
         defer { next() }
         return try await body()
+    }
+
+    /// Runs a write of `worktree` in its turn. With `undo`, `offer` receives the undo offer once the write moved HEAD or a ref of that scope; `operation` is the git command it names.
+    func run<T>(undo scope: UndoScope?, in worktree: Worktree, operation: String, offer: (UndoOffer) -> Void, _ body: () async throws -> T) async throws -> T {
+        try await run(operation: operation) {
+            guard let scope else { return try await body() }
+            let point = await worktree.undoPoint(watching: scope.refs, reset: scope.reset)
+            let result = try await body()
+            if let finished = await worktree.finishUndoPoint(point) { offer(UndoOffer(step: .refs(finished), operation: operation)) }
+            return result
+        }
     }
 
     /// Takes a waiting write out of the queue; it ends without running.

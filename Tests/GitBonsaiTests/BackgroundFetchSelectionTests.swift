@@ -29,11 +29,11 @@ final class BackgroundFetchSelectionTests: XCTestCase {
         let window = Snapshot.window(for: controller.view, size: CGSize(width: 1200, height: 500), appearance: .aqua)
         defer { window.close() }
         fixture.model.load()
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.commitCount > 0 }
+        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
         controller.history.select(row: 0, scroll: true)
         for _ in 0..<40 {
             let row = try XCTUnwrap(controller.history.selectedRows.first)
-            let parent = try XCTUnwrap(fixture.model.commits[row].parents.first)
+            let parent = try XCTUnwrap(fixture.model.history.commits[row].parents.first)
             controller.detail.onNavigate?(parent)
         }
         let selected = try XCTUnwrap(controller.history.selectedID)
@@ -44,7 +44,7 @@ final class BackgroundFetchSelectionTests: XCTestCase {
         XCTAssertNil(error)
         try await Task.sleep(for: .milliseconds(300))
 
-        XCTAssertNotNil(fixture.model.refs.remoteTrackingBranches.first { $0.name == "origin/main" && $0.commit != fixture.model.headSHA }, "the fetch brought a new commit")
+        XCTAssertNotNil(fixture.model.snapshot.refs.remoteTrackingBranches.first { $0.name == "origin/main" && $0.commit != fixture.model.headSHA }, "the fetch brought a new commit")
         XCTAssertEqual(controller.history.selectedID, selected)
         XCTAssertEqual(clip.bounds.minY, offset, accuracy: Theme.Graph.rowHeight * 1.5, "the rows move by the new commit at most")
     }
@@ -73,7 +73,7 @@ final class BackgroundFetchSelectionTests: XCTestCase {
         let window = Snapshot.window(for: controller.view, size: CGSize(width: 1200, height: 500), appearance: .aqua)
         defer { window.close() }
         fixture.model.load()
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.commitCount > 0 }
+        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
         controller.history.navigate(to: only)
         XCTAssertEqual(controller.history.selectedID, only)
         let clip = try XCTUnwrap(controller.history.tableView.enclosingScrollView?.contentView)
@@ -85,7 +85,7 @@ final class BackgroundFetchSelectionTests: XCTestCase {
         XCTAssertNil(error)
         try await Task.sleep(for: .milliseconds(300))
 
-        XCTAssertNil(fixture.model.rowIndex(of: only), "the prune took the commit out of the history")
+        XCTAssertNil(fixture.model.history.rowIndex(of: only), "the prune took the commit out of the history")
         XCTAssertNil(controller.history.selectedID)
         XCTAssertEqual(clip.bounds.minY, offset, accuracy: Theme.Graph.rowHeight * 1.5)
     }

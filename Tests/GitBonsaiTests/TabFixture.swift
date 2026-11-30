@@ -119,11 +119,11 @@ final class TabFixture {
     }
 
     func row(of sha: ObjectName) throws -> Int {
-        try XCTUnwrap(model.rowIndex(of: sha), "no row for \(sha)")
+        try XCTUnwrap(model.history.rowIndex(of: sha), "no row for \(sha)")
     }
 
     func ref(_ name: String) throws -> Ref {
-        try XCTUnwrap(model.refs.refs.first { $0.shortName == name }, "no ref \(name)")
+        try XCTUnwrap(model.snapshot.refs.refs.first { $0.shortName == name }, "no ref \(name)")
     }
 }
 

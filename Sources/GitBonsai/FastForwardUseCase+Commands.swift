@@ -10,9 +10,9 @@ extension FastForwardUseCase: CommandProvider {
     private func targetChoices() -> [Command] {
         guard let current = viewModel.currentBranch, let head = viewModel.headSHA else { return [] }
         let descendants = descendants(of: head)
-        return viewModel.refs.commits.compactMap { ref, target -> Command? in
+        return viewModel.snapshot.refs.commits.compactMap { ref, target -> Command? in
             let glyph: Glyph
-            if ref.kind == .branch, ref != current { glyph = .localBranch(checkedOutIn: viewModel.worktree(checkingOut: ref)) }
+            if ref.kind == .branch, ref != current { glyph = .localBranch(checkedOutIn: viewModel.snapshot.worktreesByBranch[ref]) }
             else if ref.kind == .remoteTrackingBranch, !ref.shortName.hasSuffix("/HEAD") { glyph = .cloud }
             else { return nil }
             // One walk for all targets: a target that descends from HEAD reaches it.
@@ -24,7 +24,7 @@ extension FastForwardUseCase: CommandProvider {
     /// The loaded commits whose history contains `head`. The history is in topological order, so walking it from the oldest commit sees every parent before its children.
     private func descendants(of head: ObjectName) -> Set<ObjectName> {
         var result: Set<ObjectName> = [head]
-        for commit in viewModel.commits.reversed() where commit.parents.contains(where: result.contains) {
+        for commit in viewModel.history.commits.reversed() where commit.parents.contains(where: result.contains) {
             result.insert(commit.id)
         }
         return result

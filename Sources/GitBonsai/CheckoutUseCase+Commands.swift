@@ -10,14 +10,14 @@ extension CheckoutUseCase: CommandProvider {
     /// A branch checked out in another worktree switches there, as a double-click in the sidebar does.
     private func branchChoices() -> [Command] {
                 var commands: [Command] = []
-        for ref in viewModel.refs.branches.map(\.ref) {
-            let worktree = viewModel.isCheckedOut(ref) ? nil : viewModel.worktree(checkingOut: ref)
+        for ref in viewModel.snapshot.refs.branches.map(\.ref) {
+            let worktree = viewModel.isCheckedOut(ref) ? nil : viewModel.snapshot.worktreesByBranch[ref]
             let context = worktree.map { String(localized: "checkout.command.inWorktree", defaultValue: "in worktree \($0.path.name)", bundle: .module, comment: "Where a branch in the checkout list is checked out.") }
             commands.append(Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(viewModel.isCheckedOut(ref) ? .check : .localBranch(checkedOutIn: worktree)), context: context, disabledReason: viewModel.isCheckedOut(ref) ? LocalizedStringResource("checkout.command.checkedOut", defaultValue: "Checked out", bundle: .module) : nil) { [weak self] in
                 self?.perform(.localBranch(ref), worktreePath: worktree?.path)
             })
         }
-        for remoteBranch in viewModel.refs.remoteTrackingBranches where !remoteBranch.name.hasSuffix("/HEAD") {
+        for remoteBranch in viewModel.snapshot.refs.remoteTrackingBranches where !remoteBranch.name.hasSuffix("/HEAD") {
             let remote = remoteBranch.remote
             let branch = remoteBranch.branchOnRemote
             commands.append(Command(id: remoteBranch.ref.rawValue, title: .verbatim(remoteBranch.name), glyph: .glyph(.cloud), context: remote.name) { [weak self] in

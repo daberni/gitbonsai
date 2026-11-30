@@ -4,7 +4,7 @@ import GitEngine
 /// The commands of a repository tab: those its controllers register, and the ones that belong to the tab as a whole (commit form, worktree, search, opening the folder elsewhere).
 extension RepositoryViewController: CommandProvider {
     var commandState: RepositoryCommandState {
-        RepositoryCommandState(status: viewModel.status, upstream: viewModel.currentUpstream, remotes: fetchUseCase.remotes, stashCount: viewModel.stashes.count, operation: operationBanner.progress?.kind, remoteRunning: viewModel.remoteActivity.runningKinds)
+        RepositoryCommandState(status: viewModel.status, upstream: viewModel.currentUpstream, remotes: fetchUseCase.remotes, stashCount: viewModel.snapshot.stashes.count, operation: operationBanner.progress?.kind, remoteRunning: viewModel.remoteActivity.runningKinds)
     }
 
     var commandProviders: [CommandProvider] {
@@ -60,7 +60,7 @@ extension RepositoryViewController: CommandProvider {
     // MARK: Worktrees and search
 
     func worktreeCommands(_ state: RepositoryCommandState) -> [Command] {
-        let others = viewModel.worktrees.map(\.worktree).filter { $0 != viewModel.worktree && !$0.isBare && !$0.isPrunable }
+        let others = viewModel.snapshot.worktrees.map(\.worktree).filter { $0 != viewModel.worktree && !$0.isBare && !$0.isPrunable }
         let current = repositoryPath.name
         return [
             Command(.switchWorktree, context: current, disabledReason: others.isEmpty ? LocalizedStringResource("command.switchWorktree.noOther", defaultValue: "No other worktree", bundle: .module) : nil, action: .choose(placeholder: LocalizedStringResource("command.switchWorktree.searchPlaceholder", defaultValue: "Search worktrees", bundle: .module)) { [weak self] in

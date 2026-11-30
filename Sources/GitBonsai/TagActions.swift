@@ -130,7 +130,7 @@ final class TagActions {
             }
         }
         sections.copy = [MenuEntry(LocalizedStringResource("tag.menu.copyName", defaultValue: "Copy \(name.pill)", bundle: .module)) { [pasteboard] in pasteboard.copy(name.shortName) }]
-        let asks = offers.contains(where: \.canDelete) || !viewModel.isReachableFromHead(commit)
+        let asks = offers.contains(where: \.canDelete) || !viewModel.history.isReachableFromHead(commit)
         let deleteTitle: LocalizedStringResource = asks ? LocalizedStringResource("tag.menu.deleteAsking", defaultValue: "Delete \(name.pill)…", bundle: .module) : LocalizedStringResource("tag.menu.delete", defaultValue: "Delete \(name.pill)", bundle: .module)
         sections.remove = [MenuEntry(deleteTitle) { [weak self] in self?.delete(name) }]
         return sections

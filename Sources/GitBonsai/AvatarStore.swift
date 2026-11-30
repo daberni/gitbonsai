@@ -53,7 +53,7 @@ final class AvatarStore {
     /// The stand-in for an author without picture.
     var fallbackStyle: AvatarFallbackStyle {
         guard showsPictures else { return .initials }
-        return Theme.Avatar.fallback
+        return .preferred
     }
 
     /// The avatar of whoever uses `email`, if it is in memory; otherwise nil, and a lookup starts unless one ran recently.

@@ -42,7 +42,7 @@ final class StashActions {
     }
 
     private func reload() {
-        popover.list.show(viewModel.stashes.map(Self.row))
+        popover.list.show(viewModel.snapshot.stashes.map(Self.row))
         popover.fitContent()
     }
 
@@ -51,7 +51,7 @@ final class StashActions {
         return PanelRow(id: stash.commitID.rawValue, glyph: .stashBowl, title: stash.text, marker: nil, tooltip: nil, detail: detail, date: stash.date, sha: stash.commitID.short, searchText: stash.message)
     }
 
-    private func stash(_ id: ObjectName) -> StashEntry? { viewModel.stashes.first { $0.commitID == id } }
+    private func stash(_ id: ObjectName) -> StashEntry? { viewModel.snapshot.stashes.first { $0.commitID == id } }
 
     // MARK: Menu
 
@@ -152,7 +152,7 @@ final class StashActions {
 
     /// Pops the newest stash. A conflict is reported with git's message and left as git left it.
     func popNewest() {
-        guard let newest = viewModel.stashes.first else { return }
+        guard let newest = viewModel.snapshot.stashes.first else { return }
         pop(newest.commitID)
     }
 

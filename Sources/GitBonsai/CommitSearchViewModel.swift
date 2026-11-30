@@ -19,7 +19,7 @@ final class CommitSearchViewModel {
     /// Matching commits in history order, and the same as a set for the per-row lookup while drawing.
     private var orderedMatches: [ObjectName] = []
     private var matchSet: Set<ObjectName> = []
-    /// Commits before this position in `viewModel.commits` have been matched against the current query.
+    /// Commits before this position in `viewModel.history.commits` have been matched against the current query.
     private var scannedUpTo = 0
     /// A rescan keeps the old matches on screen until its first chunk replaces them, so typing does not blank the history.
     private var replaceOnNextChunk = false
@@ -39,8 +39,8 @@ final class CommitSearchViewModel {
 
     /// Whether a row stays at full strength: always without a search, otherwise only for a match.
     func isMatch(row: Int) -> Bool {
-        guard search != nil, row < viewModel.commits.count else { return true }
-        return matchSet.contains(viewModel.commits[row].id)
+        guard search != nil, row < viewModel.history.commits.count else { return true }
+        return matchSet.contains(viewModel.history.commits[row].id)
     }
 
     /// Typing restarts matching after a short pause; clearing the field ends the search at once.
@@ -90,7 +90,7 @@ final class CommitSearchViewModel {
 
     /// Ref names are part of what matches, so new or moved refs mean another pass.
     func refsMayHaveChanged() {
-        guard search != nil, viewModel.refs != scannedRefs else { return }
+        guard search != nil, viewModel.snapshot.refs != scannedRefs else { return }
         rescan()
     }
 
@@ -105,16 +105,16 @@ final class CommitSearchViewModel {
     /// Matches the next chunk in the background and chains itself until every loaded commit is matched.
     private func continueScan() {
         guard scanTask == nil, let search else { return }
-        let commits = viewModel.commits
+        let commits = viewModel.history.commits
         guard scannedUpTo < commits.count else {
             // An empty history still has to drop the old matches.
             if replaceOnNextChunk { accept([], scannedTo: scannedUpTo) }
             return
         }
         let range = scannedUpTo..<min(scannedUpTo + Self.chunkSize, commits.count)
-        if scannedUpTo == 0 { scannedRefs = viewModel.refs }
-        let refNames = viewModel.refsByCommit.mapValues { $0.map(\.shortName) }
-        let wipID = RepositoryViewModel.wipID
+        if scannedUpTo == 0 { scannedRefs = viewModel.snapshot.refs }
+        let refNames = viewModel.snapshot.refsByCommit.mapValues { $0.map(\.shortName) }
+        let wipID = HistoryModel.wipID
         scanTask = Task { [weak self] in
             let ids = await Signposts.measure("search", "\(range)") {
                 await Task.detached(priority: .userInitiated) {
@@ -138,7 +138,7 @@ final class CommitSearchViewModel {
             orderedMatches.append(contentsOf: ids)
             matchSet.formUnion(ids)
         }
-        if let id = jump?.target(among: ids), let row = viewModel.rowIndex(of: id) { onJump?(row) }
+        if let id = jump?.target(among: ids), let row = viewModel.history.rowIndex(of: id) { onJump?(row) }
         onChange?()
     }
 
@@ -150,13 +150,13 @@ final class CommitSearchViewModel {
     /// Nil for no selection and for the uncommitted changes, which never match.
     private func selectedCommit() -> Commit? {
         let row = selectedRow()
-        guard viewModel.commits.indices.contains(row), viewModel.kinds[row] != .wip else { return nil }
-        return viewModel.commits[row]
+        guard viewModel.history.commits.indices.contains(row), viewModel.history.kinds[row] != .wip else { return nil }
+        return viewModel.history.commits[row]
     }
 
     private func selectedRefNames() -> [String] {
         guard let id = selectedCommit()?.id else { return [] }
-        return viewModel.refsByCommit[id]?.map(\.shortName) ?? []
+        return viewModel.snapshot.refsByCommit[id]?.map(\.shortName) ?? []
     }
 
     // MARK: Stepping
@@ -166,7 +166,7 @@ final class CommitSearchViewModel {
         guard !orderedMatches.isEmpty else { return nil }
         let index = forward ? position(ofRow: row + 1) : position(ofRow: row) - 1
         let wrapped = (index + orderedMatches.count) % orderedMatches.count
-        return viewModel.rowIndex(of: orderedMatches[wrapped])
+        return viewModel.history.rowIndex(of: orderedMatches[wrapped])
     }
 
     /// "3 of 42" while a match is selected, otherwise the number of matches; "No matches" for none. Nil without a search.
@@ -174,7 +174,7 @@ final class CommitSearchViewModel {
         guard search != nil else { return nil }
         if orderedMatches.isEmpty || replaceOnNextChunk { return scanTask == nil && !replaceOnNextChunk ? String(localized: "history.search.noMatches", defaultValue: "No matches", bundle: .module) : "…" }
         let total = orderedMatches.count
-        guard selectedRow >= 0, selectedRow < viewModel.commits.count, matchSet.contains(viewModel.commits[selectedRow].id) else { return String(localized: "history.search.matches", defaultValue: "\(total) matches", bundle: .module) }
+        guard selectedRow >= 0, selectedRow < viewModel.history.commits.count, matchSet.contains(viewModel.history.commits[selectedRow].id) else { return String(localized: "history.search.matches", defaultValue: "\(total) matches", bundle: .module) }
         let position = position(ofRow: selectedRow)
         return String(localized: "history.search.position", defaultValue: "\(position + 1) of \(total)", bundle: .module, comment: "Search counter: the selected match of all matches")
     }
@@ -185,7 +185,7 @@ final class CommitSearchViewModel {
         var high = orderedMatches.count
         while low < high {
             let mid = (low + high) / 2
-            if (viewModel.rowIndex(of: orderedMatches[mid]) ?? Int.max) < row { low = mid + 1 } else { high = mid }
+            if (viewModel.history.rowIndex(of: orderedMatches[mid]) ?? Int.max) < row { low = mid + 1 } else { high = mid }
         }
         return low
     }

@@ -18,17 +18,17 @@ final class StashSelectionTests: XCTestCase {
         let window = Snapshot.window(for: controller.view, size: CGSize(width: 1200, height: 500), appearance: .aqua)
         defer { window.close() }
         fixture.model.load()
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.commitCount > 0 }
+        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
 
         for (name, run) in [("apply", controller.stashActions.apply), ("pop", controller.stashActions.pop)] {
             // The applied changes go away again so the pop does not collide with them.
             if name == "pop" { _ = try repo.git(["clean", "-fdq"]) }
             controller.history.navigate(to: try repo.objectName("HEAD~3"))
-            let stash = try XCTUnwrap(fixture.model.stashes.first)
+            let stash = try XCTUnwrap(fixture.model.snapshot.stashes.first)
             run(stash.commitID)
-            try await waitUntil { controller.history.selectedID == RepositoryViewModel.wipID }
-            XCTAssertEqual(controller.history.selectedID, RepositoryViewModel.wipID, name)
+            try await waitUntil { controller.history.selectedID == HistoryModel.wipID }
+            XCTAssertEqual(controller.history.selectedID, HistoryModel.wipID, name)
         }
-        XCTAssertTrue(fixture.model.stashes.isEmpty, "the pop removed the stash")
+        XCTAssertTrue(fixture.model.snapshot.stashes.isEmpty, "the pop removed the stash")
     }
 }

@@ -41,8 +41,8 @@ final class SquashUseCase {
     private func firstParentLine() -> [(id: ObjectName, parentCount: Int)] {
         var line: [(id: ObjectName, parentCount: Int)] = []
         var next = viewModel.headSHA
-        while let id = next, line.count < Self.maximumDistance, let row = viewModel.rowIndex(of: id) {
-            let commit = viewModel.commits[row]
+        while let id = next, line.count < Self.maximumDistance, let row = viewModel.history.rowIndex(of: id) {
+            let commit = viewModel.history.commits[row]
             line.append((id, commit.parents.count))
             next = commit.parents.first
         }

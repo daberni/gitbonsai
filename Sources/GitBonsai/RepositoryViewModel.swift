@@ -5,43 +5,17 @@ import GraphLayout
 
 /// The state of one repository tab, which `RepositoryViewController` shows: the streamed history with its layout, and the snapshot of refs, stashes, worktrees and status that the history, the sidebar, the toolbar and the menus read.
 ///
-/// `LogLoader` streams the history into `HistoryRows`; every read of the rest builds a new `RepositorySnapshot`.
+/// It coordinates the reads: `history` streams and refreshes the commits, and every read of the rest builds a new `RepositorySnapshot`. One refresh applies at a time.
 @MainActor
 final class RepositoryViewModel {
-    enum RowKind: Sendable { case commit, merge, stash, wip }
-
-    /// Which row the history shows once a refresh rebuilt its rows.
-    enum Focus: Equatable {
-        /// The selected commit stays selected at the same place on screen, as long as it is still in the history.
-        case keepSelection
-        /// Nobody asked to look elsewhere, as after a fetch: like `keepSelection`, but when the selected commit left the history the view stays where it was and nothing else is selected.
-        case keepPlace
-        /// The action moved the working tree on purpose, such as a checkout or applying a stash: the uncommitted changes or HEAD are selected and HEAD is brought into view.
-        case current
-        /// The action may have moved HEAD, such as a reset, pull, rebase or undo: `current` when HEAD is on another commit afterwards, else `keepSelection`.
-        case followHead
-        /// The action moved HEAD away from `from`, such as a pull: a selection on that commit moves to the new HEAD, any other selection stays. `from` is read before git runs, since a refresh from the file watcher can take in the new HEAD first.
-        case followSelectedHead(from: ObjectName?)
-    }
-
-    static let wipID = HistoryRows.wipID
-
-    var history = HistoryRows()
-    var commits: [Commit] { history.commits }
-    var rows: [GraphRow] { history.rows }
-    var kinds: [RowKind] { history.kinds }
-    /// Refs, stashes and worktrees of the repository; every read swaps it as a whole, together with `status` and `worktree`. Nil until the first read; the members below answer as for an empty repository until then.
-    private(set) var snapshot: RepositorySnapshot?
+    /// The commits with their layout.
+    let history: HistoryModel
+    /// Refs, stashes and worktrees of the repository; every read swaps it as a whole, together with `status` and `worktree`. Empty until the first read.
+    private(set) var snapshot = RepositorySnapshot.empty
+    /// Whether a read brought a snapshot yet.
+    private(set) var hasSnapshot = false
     /// The status of `worktree`, read together with the snapshot.
     private(set) var status: RepositoryStatus?
-    var refs: RefListing { snapshot?.refs ?? RefListing() }
-    var stashes: [StashEntry] { snapshot?.stashes ?? [] }
-    var refsByCommit: [ObjectName: [Ref]] { snapshot?.refsByCommit ?? [:] }
-    var stashesByCommit: [ObjectName: StashEntry] { snapshot?.stashesByCommit ?? [:] }
-    /// Every listed worktree with its counters, in git's order.
-    var worktrees: [WorktreeInfo] { snapshot?.worktrees ?? [] }
-    /// The worktree each branch is checked out in, this tab's own included.
-    var worktreesByBranch: [Ref: Worktree] { snapshot?.worktreesByBranch ?? [:] }
     /// The folder of the repository's main worktree, whichever worktree the tab shows.
     let repositoryName: String
     var lastFetch: Date?
@@ -56,7 +30,6 @@ final class RepositoryViewModel {
     let remoteActivity = RemoteActivity()
     var statusLine = StatusLine(summary: String(localized: "history.status.loading", defaultValue: "Loading…", bundle: .module))
     var isLoading = false
-    var maxLaneCount = 1
 
     /// What changed, in the order it happened; the tab routes each change to the parts that show it.
     enum Change {
@@ -65,9 +38,9 @@ final class RepositoryViewModel {
         /// The working directory row appeared while commits were still streaming in.
         case rowsShifted
         /// All rows were dropped before a reload; the table has to forget them and, once the reload finished, show the focus.
-        case reset(Focus)
+        case reset(HistoryFocusBehavior)
         /// A refresh swapped in new rows at once: the difference to the rows shown before, nil when rows that stayed changed their order.
-        case rowsRebuilt(HistoryRowDiff?, Focus)
+        case rowsRebuilt(HistoryRowDiff?, HistoryFocusBehavior)
         /// A read brought a snapshot of refs, stashes, worktrees and status that differs from the shown one, or the tab shows another worktree.
         case snapshotChanged
         /// A load or a refresh read the whole repository: status, refs, stashes, worktrees and what HEAD reaches.
@@ -86,33 +59,17 @@ final class RepositoryViewModel {
     let repository: Repository
     /// The worktree the tab shows, as the last read listed it; rebound when the tab moves to another worktree of the same repository.
     private(set) var worktree: Worktree
-    /// The commit the current layout keeps the leftmost lane for.
-    var layoutHead: ObjectName?
     var loadTask: Task<Void, Never>?
-    var loadDuration = ""
-    /// Counted live, because a refresh can drop commits and lay them out again.
-    var loadedSummary: String { [String(localized: "common.commitCount", defaultValue: "\(history.commitCount) commits", bundle: .module), String(localized: "history.status.lanes", defaultValue: "\(maxLaneCount) lanes", bundle: .module, comment: "Status line: lanes of the commit graph"), String(localized: "history.status.stashes", defaultValue: "\(stashes.count) stashes", bundle: .module), String(localized: "history.status.loadedIn", defaultValue: "loaded in \(loadDuration)", bundle: .module, comment: "Status line: how long reading the history took, e.g. 26 ms")].joined(separator: " · ") }
-    var reachableFromHead: Set<ObjectName> = []
     /// The in-place refresh under way; a newer one cancels it, so only the latest read applies.
     var runningRefresh: RunningRefresh?
     /// The gathering of the other worktrees' change counters still running; a newer one replaces it, so older counters never land after newer ones.
     var worktreeStatusTask: Task<Void, Never>?
     /// The tab's writes, one at a time; `write` queues each.
     let writes: WriteQueue
-    /// The history starting points the loaded commits were last checked against; nil until a refresh checked them after a load.
-    var checkedTips: Set<ObjectName>?
-    /// The worktrees' detached HEADs the loaded history starts from besides refs, HEAD and stashes.
-    var logWorktreeHeads: [ObjectName] = []
-    /// The order the loaded history is in; a different choice in the settings reads it again.
-    private(set) var historyOrder: HistoryOrder
     private let observers = NotificationObservers()
-    /// Whether this tab already asked git to write a missing commit-graph file.
-    var hasCheckedCommitGraph = false
 
-    /// The lane of the strand between the working directory row and HEAD, and HEAD's row.
-    var wipStrand: (lane: Lane, headRow: Int)? { history.workingDirectory.map { ($0.lane, $0.headRow) } }
     /// The row that stands for where the working tree is: its uncommitted changes if there are any, otherwise HEAD.
-    var currentRow: Int? { history.wipRow ?? headSHA.flatMap { rowIndex(of: $0) } }
+    var currentRow: Int? { history.loaded.wipRow ?? headSHA.flatMap { history.rowIndex(of: $0) } }
 
     /// Shared by every worktree, so git still runs there after the shown worktree was removed.
     var commonDirectory: FilePath { repository.commonDirectory }
@@ -124,34 +81,32 @@ final class RepositoryViewModel {
         repository = worktree.repository
         self.worktree = worktree
         self.settings = settings
-        historyOrder = settings.historyOrder
+        history = HistoryModel(order: settings.historyOrder)
         repositoryName = worktree.repository.name
         // Only its own settings: another instance, such as a test's, changing its order is none of this tab's business.
         observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.followHistoryOrder() }
     }
 
     private func followHistoryOrder() {
-        guard settings.historyOrder != historyOrder else { return }
-        historyOrder = settings.historyOrder
+        guard settings.historyOrder != history.order else { return }
+        history.order = settings.historyOrder
         reload()
     }
 
     var headSHA: ObjectName? { status?.head?.commit }
     var currentBranch: Ref? { status?.head?.branch }
     /// The remote-tracking branch the checked-out branch follows, from the ref listing.
-    var currentUpstream: Ref? { currentBranch.flatMap { refs.branch($0)?.upstream?.trackingBranch } }
+    var currentUpstream: Ref? { currentBranch.flatMap { snapshot.refs.branch($0)?.upstream?.trackingBranch } }
 
     /// Whether `ref` is the branch this tab's worktree has checked out.
     func isCheckedOut(_ ref: Ref) -> Bool { ref.kind == .branch && ref == currentBranch }
 
-    /// The commit `ref` points to, peeled for a tag; nil for a ref the last read did not list.
-    func commit(of ref: Ref) -> ObjectName? { refs.commit(of: ref) }
-
     /// Swaps in a new read; the history, the sidebar and the menus all look up from it. `worktree` becomes the entry the read lists for its folder, with its current HEAD. Only a read that differs counts as a change.
     func apply(_ read: RepositorySnapshot, status: RepositoryStatus?) {
         let listed = read.worktree(at: worktree.path)?.worktree ?? worktree
-        guard read != snapshot || status != self.status || listed != worktree else { return }
+        guard !hasSnapshot || read != snapshot || status != self.status || listed != worktree else { return }
         snapshot = read
+        hasSnapshot = true
         self.status = status
         worktree = listed
         onChange?(.snapshotChanged)
@@ -167,29 +122,18 @@ final class RepositoryViewModel {
     /// The working tree this tab shows, as opposed to the repository's other worktrees.
     func isCurrent(_ worktree: Worktree) -> Bool { worktree.path == self.worktree.path }
 
-    /// The worktree that has `branch` checked out, this tab's own included.
-    func worktree(checkingOut branch: Ref) -> Worktree? { worktreesByBranch[branch] }
-
-    /// The listed worktree at `path`, as the sidebar and the menus name it.
-    func worktree(at path: FilePath) -> WorktreeInfo? { snapshot?.worktree(at: path) }
-
-    /// The worktrees whose HEAD is detached at `commit`, this tab's own included.
-    func detachedWorktrees(at commit: ObjectName) -> [Worktree] { snapshot?.detachedWorktrees[commit] ?? [] }
-
-    func rowIndex(of commitID: ObjectName) -> Int? {
-        history.rowIndex(of: commitID)
-    }
-
-    func isReachableFromHead(_ commitID: ObjectName) -> Bool {
-        reachableFromHead.isEmpty || reachableFromHead.contains(commitID)
-    }
-
     /// The tab closed: a log still streaming and a refresh under way stop.
     func close() {
         observers.removeAll()
         loadTask?.cancel()
         runningRefresh?.task.cancel()
         worktreeStatusTask?.cancel()
+    }
+
+    /// Every write of the tab runs through here, queued behind the tab's other writes in `writes`.
+    /// With `undo`, the status line offers to undo the write when it moved HEAD or a ref of that scope; `operation` is the git command it names.
+    func write<T>(undo scope: UndoScope? = nil, operation: String, _ body: () async throws -> T) async throws -> T {
+        try await writes.run(undo: scope, in: worktree, operation: operation, offer: { undoOffer = $0 }, body)
     }
 
     // MARK: Actions
@@ -277,7 +221,7 @@ final class RepositoryViewModel {
     }
 
     /// Refreshes after the user cancelled a remote operation, which may have moved refs already. The refresh runs outside the cancelled task, whose git calls would stop at once.
-    func refreshAfterCancel(_ commandLine: String, focus: Focus = .keepSelection) async {
+    func refreshAfterCancel(_ commandLine: String, focus: HistoryFocusBehavior = .keepSelection) async {
         let note = String(localized: "history.status.cancelled", defaultValue: "\(commandLine) cancelled", bundle: .module, comment: "Status line: git command the user cancelled")
         await Task { @MainActor in await refresh(note: note, focus: focus) }.value
     }

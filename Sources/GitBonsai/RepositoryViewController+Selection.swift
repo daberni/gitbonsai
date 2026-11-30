@@ -67,8 +67,8 @@ extension RepositoryViewController {
     /// Selects the stash in the history, so the detail panel lists its files, and opens the first one's diff, unless the selection moved on while its files were read.
     func showStash(_ stash: StashEntry) {
         history.navigate(to: stash.commitID)
-        guard let row = viewModel.rowIndex(of: stash.commitID) else { return }
-        let commit = viewModel.commits[row]
+        guard let row = viewModel.history.rowIndex(of: stash.commitID) else { return }
+        let commit = viewModel.history.commits[row]
         Task {
             guard let file = try? await viewModel.repository.changedFiles(of: commit).first, shownSelection == [commit.id] else { return }
             openFile(FileSelection(path: file.path, originalPath: file.originalPath, source: .commit(commit)))
@@ -77,7 +77,7 @@ extension RepositoryViewController {
 
     /// Selects the working directory row, where conflicts left by a stash show.
     func showWorkingDirectory() {
-        guard let row = viewModel.kinds.firstIndex(of: .wip) else { return }
+        guard let row = viewModel.history.kinds.firstIndex(of: .wip) else { return }
         history.select(row: row, scroll: true)
     }
 
@@ -92,16 +92,16 @@ extension RepositoryViewController {
     }
 
     func selectHeadIfLoaded() {
-        guard selectsHeadAfterLoad, !viewModel.isLoading, let row = viewModel.headSHA.flatMap({ viewModel.rowIndex(of: $0) }) else { return }
+        guard selectsHeadAfterLoad, !viewModel.isLoading, let row = viewModel.headSHA.flatMap({ viewModel.history.rowIndex(of: $0) }) else { return }
         selectsHeadAfterLoad = false
         history.select(row: row, scroll: true)
     }
 
     func showsCommitForm(at row: Int?) -> Bool {
-        guard let row, viewModel.kinds.indices.contains(row) else { return false }
-        let isHead = viewModel.commits[row].id == viewModel.headSHA
+        guard let row, viewModel.history.kinds.indices.contains(row) else { return false }
+        let isHead = viewModel.history.commits[row].id == viewModel.headSHA
         // Amending with nothing changed shows the form under HEAD, as at an edit stop.
-        return viewModel.kinds[row] == .wip || isHead && (operationBanner.isEditStop || commitUseCase.form.isAmend)
+        return viewModel.history.kinds[row] == .wip || isHead && (operationBanner.isEditStop || commitUseCase.form.isAmend)
     }
 
     /// The one rule for every way the history selection moves: a click or arrow key, ⌘- or ⇧-click, the parent link, the sidebar, tags and stashes, the search,
@@ -109,8 +109,8 @@ extension RepositoryViewController {
     /// The same commits again, as after staging, leave diff and panel as they are; changes of the working directory reach the panel through `metadataChanged`.
     /// The table clears its selection for a moment while it is rebuilt; that is no change either.
     func selectionChanged(to rows: IndexSet) {
-        guard !rows.isEmpty, let last = rows.last, last < viewModel.commits.count else { return }
-        let ids = rows.map { viewModel.commits[$0].id }
+        guard !rows.isEmpty, let last = rows.last, last < viewModel.history.commits.count else { return }
+        let ids = rows.map { viewModel.history.commits[$0].id }
         guard ids != shownSelection else { return }
         shownSelection = ids
         closeDiff()
@@ -133,8 +133,8 @@ extension RepositoryViewController {
     func showComparison(of rows: IndexSet) {
         detail.files.selectedFiles = []
         rightColumn.showsBar = false
-        let wipRow = viewModel.kinds.firstIndex(of: .wip)
-        let commits = rows.filter { $0 != wipRow }.map { viewModel.commits[$0] }
+        let wipRow = viewModel.history.kinds.firstIndex(of: .wip)
+        let commits = rows.filter { $0 != wipRow }.map { viewModel.history.commits[$0] }
         let workingTreeBase = wipRow.flatMap { rows.contains($0) } == true && commits.count == 1 ? commits.first : nil
         let panel = detail.showComparison(of: commits, workingTreeBase: workingTreeBase, worktree: viewModel.worktree)
         panel.onFilesReplaced = { [weak self] models in
@@ -151,16 +151,16 @@ extension RepositoryViewController {
         if !keepingFile { detail.files.selectedFiles = [] }
         rightColumn.showsBar = showsCommitForm(at: row)
         guard let row else { detail.showNothing(); return }
-        if viewModel.kinds[row] == .wip, let status = viewModel.status {
+        if viewModel.history.kinds[row] == .wip, let status = viewModel.status {
             detail.showWorkingDirectory(status: status, worktree: viewModel.worktree)
         } else {
-            detail.show(commit: viewModel.commits[row], strand: Theme.strand(viewModel.rows[row].color), repository: viewModel.repository, isStash: viewModel.kinds[row] == .stash)
+            detail.show(commit: viewModel.history.commits[row], strand: Theme.strand(viewModel.history.rows[row].color), repository: viewModel.repository, isStash: viewModel.history.kinds[row] == .stash)
         }
     }
 
     /// Selects the working directory together with `commit`, which shows their comparison.
     func compareWithWorkingDirectory(_ commit: Commit) {
-        guard let wipRow = viewModel.kinds.firstIndex(of: .wip), let row = viewModel.rowIndex(of: commit.id) else { return NSSound.beep() }
+        guard let wipRow = viewModel.history.kinds.firstIndex(of: .wip), let row = viewModel.history.rowIndex(of: commit.id) else { return NSSound.beep() }
         history.select(rows: [wipRow, row], scrollTo: row)
     }
 }

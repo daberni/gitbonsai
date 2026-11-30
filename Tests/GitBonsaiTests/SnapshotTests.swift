@@ -44,8 +44,8 @@ final class SnapshotTests: XCTestCase {
         fixture.context.app.persistence.defaults.set(["date"], forKey: "hiddenColumns")
         let controller = RepositoryViewController(context: fixture.context)
         let window = Snapshot.window(for: controller.view, size: size, appearance: appearance)
-        if fixture.model.history.commitCount == 0 { fixture.model.load() }
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.commitCount > 0 }
+        if fixture.model.history.loaded.commitCount == 0 { fixture.model.load() }
+        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
         controller.history.select(row: 0, scroll: true)
         try await settle()
         return (fixture, controller, window)
@@ -93,7 +93,7 @@ final class SnapshotTests: XCTestCase {
         let repo = try repository()
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
-            let head = try XCTUnwrap(fixture.model.commits.first)
+            let head = try XCTUnwrap(fixture.model.history.commits.first)
             controller.openFile(FileSelection(path: "Leaves.swift", originalPath: nil, source: .commit(head)))
             try await settle()
             // Syntax colours come in off the main thread; under load they can take longer than the settle.
@@ -251,7 +251,7 @@ final class SnapshotTests: XCTestCase {
         let repo = try repository()
         for (name, look) in Self.looks {
             let (fixture, _, window) = try await tab(in: repo, appearance: look)
-            try XCTUnwrap(fixture.menus.rowMenu(for: fixture.model.commits[0].id).entry("Create Tag…")).run()
+            try XCTUnwrap(fixture.menus.rowMenu(for: fixture.model.history.commits[0].id).entry("Create Tag…")).run()
             try await waitUntil { fixture.prompter.lastForm != nil }
             let form = try XCTUnwrap(fixture.prompter.lastForm)
             form.fill(["name": "v0.2"])
@@ -338,7 +338,7 @@ final class SnapshotTests: XCTestCase {
         let repo = try repository()
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look) { DiffPreferences(defaults: $0).options = DiffOptions(showsInvisibles: true) }
-            let head = try XCTUnwrap(fixture.model.commits.first)
+            let head = try XCTUnwrap(fixture.model.history.commits.first)
             controller.openFile(FileSelection(path: "Leaves.swift", originalPath: nil, source: .commit(head)))
             try await settle()
             // Syntax colours come in off the main thread; under load they can take longer than the settle.
@@ -386,7 +386,7 @@ final class SnapshotTests: XCTestCase {
         _ = try repo.git(["worktree", "add", "-q", linked.path, "feature/leaves"])
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
-            try await waitUntil { fixture.model.worktrees.count == 2 && fixture.model.worktrees.allSatisfy { $0.status != nil } }
+            try await waitUntil { fixture.model.snapshot.worktrees.count == 2 && fixture.model.snapshot.worktrees.allSatisfy { $0.status != nil } }
             try await settle()
             let sidebar = controller.sidebar
             if let folder = sidebar.row(of: "folder:remote:origin/feature/"), let node = sidebar.node(atRow: folder) { sidebar.toggle(node) }
@@ -404,7 +404,7 @@ final class SnapshotTests: XCTestCase {
                 preferences.mode = .file
                 preferences.options = DiffOptions(showsInvisibles: true)
             }
-            let head = try XCTUnwrap(fixture.model.commits.first)
+            let head = try XCTUnwrap(fixture.model.history.commits.first)
             controller.openFile(FileSelection(path: "Leaves.swift", originalPath: nil, source: .commit(head)))
             try await settle()
             try Snapshot.assert(controller.view, named: "whole-file-\(name)")
@@ -430,7 +430,7 @@ final class SnapshotTests: XCTestCase {
         _ = try repo.git(["commit", "-q", "-am", "Prune and graft"], date: date)
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look) { DiffPreferences(defaults: $0).mode = .file }
-            let head = try XCTUnwrap(fixture.model.commits.first)
+            let head = try XCTUnwrap(fixture.model.history.commits.first)
             controller.openFile(FileSelection(path: "Branches.swift", originalPath: nil, source: .commit(head)))
             try await settle()
             let ruler = controller.diff.fileOverview
@@ -507,7 +507,7 @@ final class SnapshotTests: XCTestCase {
         _ = try repo.git(["stash", "push", "-u", "-q", "-m", "Half a tree"], date: "2024-01-01T08:00:00+0000")
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
-            let stash = try XCTUnwrap(fixture.model.stashes.first)
+            let stash = try XCTUnwrap(fixture.model.snapshot.stashes.first)
             controller.history.select(row: try fixture.row(of: stash.commitID), scroll: true)
             try await settle()
             try Snapshot.assert(controller.view, named: "stash-\(name)")
@@ -534,7 +534,7 @@ final class SnapshotTests: XCTestCase {
         let first = try repo.git(["rev-list", "--max-parents=0", "main"]).trimmingCharacters(in: .whitespacesAndNewlines)
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
-            let commit = try XCTUnwrap(fixture.model.commits.first { $0.id.rawValue == first })
+            let commit = try XCTUnwrap(fixture.model.history.commits.first { $0.id.rawValue == first })
             controller.compareWithWorkingDirectory(commit)
             try await settle()
             XCTAssertEqual(controller.comparison?.headline.stringValue, "\(commit.shortID) → Working Directory")

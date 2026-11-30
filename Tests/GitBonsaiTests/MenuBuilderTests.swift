@@ -75,7 +75,7 @@ final class MenuBuilderTests: XCTestCase {
 
     /// Stash menus follow the shared group order, the same in the Stashes list and on the history's stash row.
     func testStashMenusFollowTheGroupOrder() throws {
-        let stash = try XCTUnwrap(tab.model.stashes.first).commitID
+        let stash = try XCTUnwrap(tab.model.snapshot.stashes.first).commitID
         let expected = [["Show Diff"], ["Apply Stash", "Pop Stash"], ["Drop Stash…"], ["Create Branch…"], ["Copy \(short(stash))"]]
         XCTAssertEqual(tab.menus.menu(for: .stash(stash), in: .sidebar).outline, expected)
         XCTAssertEqual(tab.menus.rowMenu(for: stash).outline, expected)
@@ -165,8 +165,8 @@ final class MenuBuilderTests: XCTestCase {
 
     /// The worktree the tab shows cannot be switched to, and its Remove says why it is disabled; the main worktree cannot be locked or removed.
     func testWorktreeMenusProtectTheShownAndTheMainWorktree() throws {
-        let main = try XCTUnwrap(tab.model.worktrees.first { $0.worktree.isMain })
-        let other = try XCTUnwrap(tab.model.worktrees.first { !$0.worktree.isMain })
+        let main = try XCTUnwrap(tab.model.snapshot.worktrees.first { $0.worktree.isMain })
+        let other = try XCTUnwrap(tab.model.snapshot.worktrees.first { !$0.worktree.isMain })
         XCTAssertEqual(tab.menus.menu(for: .worktree(main, isCurrent: true), in: .sidebar).outline, [["Show in Finder", "Open in Terminal"]])
         XCTAssertEqual(tab.menus.menu(for: .worktree(other, isCurrent: false), in: .sidebar).outline, [["Switch to this Worktree", "Show in Finder", "Open in Terminal"], ["Remove…"], ["Lock…"]])
         XCTAssertEqual(tab.menus.menu(for: .worktree(other, isCurrent: true), in: .sidebar).outline, [["Show in Finder", "Open in Terminal"], ["Remove… (Currently open)"], ["Lock…"]])
@@ -187,7 +187,7 @@ final class MenuBuilderTests: XCTestCase {
         let path = fixture.repo.url.deletingLastPathComponent().appendingPathComponent("detached").path
         try fixture.repo.git("worktree", "add", "-q", "--detach", path, fixture.tagged)
         await tab.model.refresh(note: nil)
-        let listed = try XCTUnwrap(tab.model.worktrees.first { $0.worktree.path.lastComponent?.string == "detached" }).worktree.path
+        let listed = try XCTUnwrap(tab.model.snapshot.worktrees.first { $0.worktree.path.lastComponent?.string == "detached" }).worktree.path
         let menu = tab.menus.pillMenu(for: fixture.tagged, ref: .worktree(listed))
         XCTAssertEqual(Array(menu.outline.first?.prefix(3) ?? []), ["Switch to Worktree detached", "Show in Finder", "Open in Terminal"])
         let removeGroup = try XCTUnwrap(menu.outline.first { $0.contains("Remove Worktree…") })
@@ -202,7 +202,7 @@ final class MenuBuilderTests: XCTestCase {
     func testMissingWorktreeOffersOnlyRemove() async throws {
         try FileManager.default.removeItem(atPath: fixture.worktreePath)
         await tab.model.refresh(note: nil)
-        let missing = try XCTUnwrap(tab.model.worktrees.first { !$0.worktree.isMain })
+        let missing = try XCTUnwrap(tab.model.snapshot.worktrees.first { !$0.worktree.isMain })
         XCTAssertTrue(missing.worktree.isPrunable)
         XCTAssertEqual(tab.menus.menu(for: .worktree(missing, isCurrent: false), in: .sidebar).outline, [["Remove"]])
     }
@@ -250,7 +250,7 @@ final class MenuBuilderTests: XCTestCase {
         try fixture.repo.git("fetch", "-q", "--prune", "origin")
         await tab.model.refresh(note: nil)
         let feature = try tab.ref("feature")
-        XCTAssertEqual(tab.model.refs.branch(feature)?.upstream?.trackingBranch, .remoteBranch("feature", on: "origin"), "the upstream stays configured")
+        XCTAssertEqual(tab.model.snapshot.refs.branch(feature)?.upstream?.trackingBranch, .remoteBranch("feature", on: "origin"), "the upstream stays configured")
         XCTAssertNil(tab.menus.menu(for: .branch(feature), in: .sidebar).entry("Delete Branches…"))
     }
 

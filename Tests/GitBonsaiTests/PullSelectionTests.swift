@@ -34,7 +34,7 @@ final class PullSelectionTests: XCTestCase {
         let window = Snapshot.window(for: controller.view, size: CGSize(width: 1200, height: 500), appearance: .aqua)
         defer { window.close() }
         fixture.model.load()
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.commitCount > 0 }
+        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
         let before = try XCTUnwrap(fixture.model.headSHA)
         controller.history.navigate(to: before)
         try await waitUntil { controller.history.selectedID == before }
@@ -63,7 +63,7 @@ final class PullSelectionTests: XCTestCase {
         let window = Snapshot.window(for: controller.view, size: CGSize(width: 1200, height: 500), appearance: .aqua)
         defer { window.close() }
         fixture.model.load()
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.commitCount > 0 }
+        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
         let selected = try repo.objectName(selectingHead ? "HEAD" : "HEAD~1")
         controller.history.navigate(to: selected)
         try await waitUntil { controller.history.selectedID == selected }

@@ -10,17 +10,17 @@ extension InteractiveRebaseUseCase: CommandProvider {
     /// A target on the branch's own line rebases in place; one that is not loaded in the history yet cannot open the sheet.
     private func targetChoices() -> [Command] {
         guard let branch = viewModel.currentBranch else { return [] }
-        return viewModel.refs.commits.compactMap { ref, target -> Command? in
+        return viewModel.snapshot.refs.commits.compactMap { ref, target -> Command? in
             let glyph: Glyph
-            if ref.kind == .branch, ref != branch { glyph = .localBranch(checkedOutIn: viewModel.worktree(checkingOut: ref)) }
+            if ref.kind == .branch, ref != branch { glyph = .localBranch(checkedOutIn: viewModel.snapshot.worktreesByBranch[ref]) }
             else if ref.kind == .remoteTrackingBranch, !ref.shortName.hasSuffix("/HEAD") { glyph = .cloud }
             else if ref.kind == .tag { glyph = .tag }
             else { return nil }
-            guard let row = viewModel.rowIndex(of: target) else {
+            guard let row = viewModel.history.rowIndex(of: target) else {
                 return Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(glyph), disabledReason: LocalizedStringResource("rebase.command.notLoaded", defaultValue: "Not in the loaded history", bundle: .module)) {}
             }
-            let commit = viewModel.commits[row]
-            let inPlace = viewModel.isReachableFromHead(commit.id)
+            let commit = viewModel.history.commits[row]
+            let inPlace = viewModel.history.isReachableFromHead(commit.id)
             let reason = inPlace ? inPlaceReason(for: commit) : nil
             return Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(glyph), context: commit.id.short, disabledReason: reason.map { .verbatim($0) }) { [weak self] in
                 self?.openSheet(branch: branch, onto: commit, ref: ref, inPlace: inPlace)

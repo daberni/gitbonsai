@@ -162,8 +162,8 @@ final class ToolbarAndFileMenuTests: XCTestCase {
 
     /// Files of a commit can be restored or reverted, but only when they all belong to the same commit.
     func testFileMenuOfCommitFilesRestoresOnlyWithinOneCommit() throws {
-        let head = try XCTUnwrap(tab.model.rowIndex(of: fixture.head).map { tab.model.commits[$0] })
-        let tagged = try XCTUnwrap(tab.model.rowIndex(of: fixture.tagged).map { tab.model.commits[$0] })
+        let head = try XCTUnwrap(tab.model.history.rowIndex(of: fixture.head).map { tab.model.history.commits[$0] })
+        let tagged = try XCTUnwrap(tab.model.history.rowIndex(of: fixture.tagged).map { tab.model.history.commits[$0] })
         let same = tab.menus.fileMenu(for: [file("three.txt", .commit(head))])
         XCTAssertEqual(same.outline.last, ["Restore from this Commit", "Revert changes of this Commit"])
         let mixed = tab.menus.fileMenu(for: [file("three.txt", .commit(head)), file("two.txt", .commit(tagged))])

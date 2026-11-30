@@ -33,7 +33,7 @@ final class ConflictFeedbackTests: XCTestCase {
 
     private func commit(_ ref: String) async throws -> Commit {
         let sha = try repo.objectName(ref)
-        return try XCTUnwrap(tab.model.commits.first { $0.id == sha })
+        return try XCTUnwrap(tab.model.history.commits.first { $0.id == sha })
     }
 
     private func assertStopped(_ toast: String, kind: OperationProgress.Kind) async throws {

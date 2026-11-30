@@ -116,14 +116,14 @@ struct SidebarContent {
 
     @MainActor
     init(model: RepositoryViewModel, remotes: [Remote]) {
-        refs = model.refs
+        refs = model.snapshot.refs
         checkedOut = model.currentBranch
-        worktrees = model.worktrees
+        worktrees = model.snapshot.worktrees
         currentWorktree = model.worktree.path
         changes = model.status?.entries.count ?? 0
-        stashes = model.stashes.count
+        stashes = model.snapshot.stashes.count
         headSHA = model.headSHA
-        worktreesByBranch = model.worktreesByBranch
+        worktreesByBranch = model.snapshot.worktreesByBranch
         self.remotes = remotes
     }
 
@@ -204,7 +204,7 @@ struct SidebarOutline {
 
         let locals = content.refs.branches.map(\.ref)
         // The uncommitted changes of this worktree; a click selects their row in the history, or HEAD when there are none.
-        let workingDirectory = SidebarNode(.row(SidebarRow(text: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"), value: "\(content.changes)", icon: .pencil, target: (content.changes > 0 ? RepositoryViewModel.wipID : content.headSHA)?.rawValue)), id: "workingDirectory")
+        let workingDirectory = SidebarNode(.row(SidebarRow(text: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"), value: "\(content.changes)", icon: .pencil, target: (content.changes > 0 ? HistoryModel.wipID : content.headSHA)?.rawValue)), id: "workingDirectory")
         let stashes = SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.stashes", defaultValue: "Stashes", bundle: .module, comment: "Sidebar row that opens the stash list."), value: "\(content.stashes)", icon: .stashBowl, slot: .chevronRight, target: SidebarPanel.stashes.target)), id: SidebarPanel.stashes.target)
         result.append(section("local", title: String(localized: "sidebar.section.local", defaultValue: "Local", bundle: .module, comment: "Sidebar section of local branches."), count: locals.count, icon: .laptop, plus: true, children: [workingDirectory, stashes] + branches(locals, display: { $0.shortName }, section: "local")))
 

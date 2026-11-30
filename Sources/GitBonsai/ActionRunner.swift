@@ -6,7 +6,7 @@ import GitEngine
 protocol ActionContext: AnyObject, Sendable {
     var worktree: Worktree { get }
     func write<T>(undo scope: UndoScope?, operation: String, _ body: () async throws -> T) async throws -> T
-    func refresh(note: String?, focus: RepositoryViewModel.Focus) async
+    func refresh(note: String?, focus: HistoryFocusBehavior) async
 }
 
 /// The usual way a panel, menu or toolbar action writes: through the tab's write gate, then a refresh, and a failure reported with git's message, a stop on conflicts sent to the conflict view and local changes in the way offered to be stashed.
@@ -19,7 +19,7 @@ struct ActionRunner {
     /// The tab is refreshed after a failure too: a conflicting apply or pop has changed the working tree.
     /// When local changes stopped the command before it changed anything, the failure offers to stash them, run it again and bring them back.
     /// `focus` is the history's selection after a successful run. `undo` names what a local operation may move, so the status line can offer to undo it.
-    func run(failure: LocalizedStringResource, conflict: ConflictStop? = nil, note: String, focus: RepositoryViewModel.Focus = .keepSelection, undo: UndoScope? = nil, then: (() -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
+    func run(failure: LocalizedStringResource, conflict: ConflictStop? = nil, note: String, focus: HistoryFocusBehavior = .keepSelection, undo: UndoScope? = nil, then: (() -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
         Task {
             await perform(failure: failure, conflict: conflict, note: note, focus: focus, undo: undo, then: then, operation)
             then?()
@@ -29,7 +29,7 @@ struct ActionRunner {
     /// `run` for a caller that waits for the outcome: returns the error so it can offer a way out, such as force; `report` false leaves telling the user to that caller.
     /// `then` runs after a retry with the changes stashed, which ends after this call.
     @discardableResult
-    func perform(failure: LocalizedStringResource, conflict: ConflictStop? = nil, note: String, focus: RepositoryViewModel.Focus = .keepSelection, report: Bool = true, undo: UndoScope? = nil, then: (() -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> Void) async -> Error? {
+    func perform(failure: LocalizedStringResource, conflict: ConflictStop? = nil, note: String, focus: HistoryFocusBehavior = .keepSelection, report: Bool = true, undo: UndoScope? = nil, then: (() -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> Void) async -> Error? {
         let worktree = context.worktree
         do {
             try await context.write(undo: undo, operation: note) { try await operation(worktree) }

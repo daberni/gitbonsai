@@ -6,11 +6,11 @@ import GraphLayout
 @MainActor
 enum HistoryRowModel {
     static func make(row index: Int, in viewModel: RepositoryViewModel, avatars: AvatarStore, isSelected: Bool, columns: HistoryColumns, search: CommitSearchViewModel) -> GraphRowView.Model {
-        let commit = viewModel.commits[index]
-        let kind = viewModel.kinds[index]
-        let refs = viewModel.refsByCommit[commit.id] ?? []
+        let commit = viewModel.history.commits[index]
+        let kind = viewModel.history.kinds[index]
+        let refs = viewModel.snapshot.refsByCommit[commit.id] ?? []
         let isDetachedHead = kind != .wip && viewModel.currentBranch == nil && commit.id == viewModel.headSHA
-        let stash = viewModel.stashesByCommit[commit.id]
+        let stash = viewModel.snapshot.stashesByCommit[commit.id]
         var wipCounts: GraphRowView.WipCounts?
         if kind == .wip, let status = viewModel.status {
             let unstaged = status.unstaged
@@ -22,16 +22,16 @@ enum HistoryRowModel {
         let isMatch = search.isMatch(row: index)
         return GraphRowView.Model(
             commit: commit,
-            row: viewModel.rows[index],
-            previous: index > 0 ? viewModel.rows[index - 1] : nil,
-            next: index + 1 < viewModel.rows.count ? viewModel.rows[index + 1] : nil,
+            row: viewModel.history.rows[index],
+            previous: index > 0 ? viewModel.history.rows[index - 1] : nil,
+            next: index + 1 < viewModel.history.rows.count ? viewModel.history.rows[index + 1] : nil,
             kind: kind,
-            previousKind: index > 0 ? viewModel.kinds[index - 1] : nil,
-            wipLaneAbove: viewModel.wipStrand.flatMap { index >= 1 && index <= $0.headRow ? $0.lane : nil },
-            wipLaneBelow: viewModel.wipStrand.flatMap { index < $0.headRow ? $0.lane : nil },
-            pills: pills(for: refs, in: viewModel.refs, checkedOut: viewModel.currentBranch, snapshot: viewModel.snapshot, current: viewModel.worktree, at: kind == .wip ? nil : commit.id, detachedHead: isDetachedHead),
+            previousKind: index > 0 ? viewModel.history.kinds[index - 1] : nil,
+            wipLaneAbove: viewModel.history.wipStrand.flatMap { index >= 1 && index <= $0.headRow ? $0.lane : nil },
+            wipLaneBelow: viewModel.history.wipStrand.flatMap { index < $0.headRow ? $0.lane : nil },
+            pills: pills(for: refs, in: viewModel.snapshot.refs, checkedOut: viewModel.currentBranch, snapshot: viewModel.snapshot, current: viewModel.worktree, at: kind == .wip ? nil : commit.id, detachedHead: isDetachedHead),
             isHead: isDetachedHead || refs.contains { viewModel.isCheckedOut($0) },
-            dimmed: kind != .stash && !viewModel.isReachableFromHead(commit.id),
+            dimmed: kind != .stash && !viewModel.history.isReachableFromHead(commit.id),
             isSelected: isSelected,
             subject: subject,
             wipCounts: wipCounts,

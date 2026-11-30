@@ -4,11 +4,14 @@ import GraphLayout
 
 /// The history table's content: commits, their graph rows and row kinds side by side, with the working directory row on top while there are uncommitted changes.
 struct HistoryRows {
+    /// What a row shows, which decides how its node is drawn and what its menu offers.
+    enum Kind: Sendable { case commit, merge, stash, wip }
+
     static let wipID = ObjectName("WIP")
 
     private(set) var commits: [Commit] = []
     private(set) var rows: [GraphRow] = []
-    private(set) var kinds: [RepositoryViewModel.RowKind] = []
+    private(set) var kinds: [HistoryRows.Kind] = []
     /// Position among the real commits. The working directory row is not counted, so these stay valid when that row moves.
     private var commitIndexByID: [ObjectName: Int] = [:]
     private(set) var workingDirectory: WorkingDirectoryRow?
@@ -27,7 +30,7 @@ struct HistoryRows {
     }
 
     /// Appends a batch below the loaded rows and returns the row range it took.
-    mutating func append(_ newCommits: [Commit], rows newRows: [GraphRow], kinds newKinds: [RepositoryViewModel.RowKind]) -> Range<Int> {
+    mutating func append(_ newCommits: [Commit], rows newRows: [GraphRow], kinds newKinds: [HistoryRows.Kind]) -> Range<Int> {
         let range = commits.count..<(commits.count + newCommits.count)
         let firstCommitIndex = commits.count - (wipRow == nil ? 0 : 1)
         for (offset, commit) in newCommits.enumerated() { commitIndexByID[commit.id] = firstCommitIndex + offset }

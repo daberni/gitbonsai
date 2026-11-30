@@ -46,7 +46,7 @@ final class CommitActions {
         sections.remove = Array(rewrite.suffix(1))
         sections.copy = [.copySHA(commit.id, to: pasteboard)]
         // The working directory row, which the comparison selects, exists only while there are changes.
-        if viewModel.kinds.contains(.wip) {
+        if viewModel.history.kinds.contains(.wip) {
             sections.copy.insert(MenuEntry(LocalizedStringResource("commit.menu.compareWithWorkingDirectory", defaultValue: "Compare with Working Directory", bundle: .module)) { [weak self] in self?.onCompareWithWorkingDirectory?(commit) }, at: 0)
         }
         // A merge has no patch of its own; format-patch writes nothing for it.
@@ -81,7 +81,7 @@ final class CommitActions {
         var items: [MenuEntry] = moveHere.map { [$0] } ?? []
         guard let branch = viewModel.currentBranch else { return items }
         let isHead = commit.id == viewModel.headSHA
-        let inBranch = viewModel.isReachableFromHead(commit.id)
+        let inBranch = viewModel.history.isReachableFromHead(commit.id)
         items += rebaseOnto.entries(branch: branch, commit: commit)
         if !inBranch {
             items.append(MenuEntry(LocalizedStringResource("commit.menu.cherryPick", defaultValue: "Cherry-Pick onto \(branch.pill)", bundle: .module)) { [weak self] in self?.cherryPick(commit) }.movingHead)

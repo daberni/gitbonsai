@@ -140,7 +140,7 @@ final class RepositoryViewController: NSObject {
     /// An open diff stays while its file still has changes there and, for a commit, while the commit is still in the history. A comparison of two revisions never changes, so it is not read again.
     private func reconciled() {
         let files = detail.files.selectedFiles
-        let commitGone = files.contains { if case .commit(let commit) = $0.source { viewModel.rowIndex(of: commit.id) == nil } else { false } }
+        let commitGone = files.contains { if case .commit(let commit) = $0.source { viewModel.history.rowIndex(of: commit.id) == nil } else { false } }
         let isWorking = files.contains { $0.isStageable || $0.isUnstageable }
         if commitGone {
             showGraph()
@@ -164,7 +164,7 @@ final class RepositoryViewController: NSObject {
         if let upstream = upstreamStatus.upstream, remotes.isEmpty || remotes.contains(upstream.remote) { return .remote(upstream.remote) }
         if remotes.count > 1 { return .allRemotes }
         if let only = remotes.first { return .remote(only) }
-        let hasRemoteBranch = !viewModel.refs.remoteTrackingBranches.isEmpty
+        let hasRemoteBranch = !viewModel.snapshot.refs.remoteTrackingBranches.isEmpty
         return hasRemoteBranch ? .allRemotes : .none
     }
 
@@ -238,7 +238,7 @@ final class RepositoryViewController: NSObject {
             operationBanner.statusChanged()
             if let comparison, comparison.workingTreeBase != nil { comparison.workingTreeChanged() }
             // The working directory lists follow every change of the status, for instance after staging.
-            if let row = singleSelectedRow, viewModel.kinds.indices.contains(row), viewModel.kinds[row] == .wip {
+            if let row = singleSelectedRow, viewModel.history.kinds.indices.contains(row), viewModel.history.kinds[row] == .wip {
                 showDetail(for: row, keepingFile: true)
                 workingDirectoryShownDuringReconcile = true
             }
@@ -252,7 +252,7 @@ final class RepositoryViewController: NSObject {
         selectHeadIfLoaded()
         let hasChanges = !(viewModel.status?.entries.isEmpty ?? true)
         toolbar.stashMenu = hasChanges ? { [weak self] in MenuAdapter.menu(self?.menuBuilder.toolbarMenu(.stash) ?? []) } : nil
-        toolbar.onPop = viewModel.stashes.isEmpty ? nil : { [weak self] in self?.stashActions.popNewest() }
+        toolbar.onPop = viewModel.snapshot.stashes.isEmpty ? nil : { [weak self] in self?.stashActions.popNewest() }
         tagActions.viewModelChanged()
         stashActions.viewModelChanged()
         reportLoadedOnce()
@@ -260,7 +260,7 @@ final class RepositoryViewController: NSObject {
 
     /// Staging or discarding a hunk can leave the status as it was while the line counts change, so the list is read again regardless.
     func refreshWorkingDirectoryCounts() {
-        guard let row = singleSelectedRow, viewModel.kinds.indices.contains(row), viewModel.kinds[row] == .wip else { return }
+        guard let row = singleSelectedRow, viewModel.history.kinds.indices.contains(row), viewModel.history.kinds[row] == .wip else { return }
         showDetail(for: row, keepingFile: true)
     }
 

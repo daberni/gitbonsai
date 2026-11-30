@@ -19,6 +19,9 @@ struct RepositorySnapshot: Equatable, Sendable {
     /// The worktrees whose HEAD is detached at each commit; a worktree whose folder is gone is left out.
     let detachedWorktrees: [ObjectName: [Worktree]]
 
+    /// What a tab knows before its first read: an empty repository.
+    static let empty = RepositorySnapshot(refs: RefListing(), stashes: [], worktrees: [])
+
     init(refs: RefListing, stashes: [StashEntry], worktrees: [WorktreeInfo]) {
         self.refs = refs
         self.stashes = stashes

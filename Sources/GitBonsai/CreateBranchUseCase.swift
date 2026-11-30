@@ -41,10 +41,10 @@ final class CreateBranchUseCase {
                 picked = .commit(CommitSummary(id: commit.id, date: commit.committerDate, subject: commit.subject))
                 current.append(picked!)
             }
-            let catalog = RefCatalog(refs: refs, current: current, worktreesByBranch: viewModel.worktreesByBranch)
+            let catalog = RefCatalog(refs: refs, current: current, worktreesByBranch: viewModel.snapshot.worktreesByBranch)
             if case .ref(let name) = start { picked = catalog.item(titled: name) }
             let existing = Set(refs.branches.map(\.name))
-            let checkedOut = Set(viewModel.worktrees.compactMap(\.worktree.branchName))
+            let checkedOut = Set(viewModel.snapshot.worktrees.compactMap(\.worktree.branchName))
             let free = existing.subtracting(checkedOut)
             // A new worktree starts on the first branch it can check out as it is, otherwise on HEAD with a new branch.
             let firstFree = catalog.groups(matching: "").lazy.flatMap(\.matches).map(\.item).first { if case .localBranch = $0.kind { free.contains($0.revision.rawValue) } else { false } }

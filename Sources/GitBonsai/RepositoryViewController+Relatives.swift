@@ -28,8 +28,8 @@ extension RepositoryViewController {
 
     /// The commit of the single selected row; the working directory row is none.
     private var selectedHistoryCommit: Commit? {
-        guard let row = singleSelectedRow, viewModel.kinds.indices.contains(row), viewModel.kinds[row] != .wip else { return nil }
-        return viewModel.commits[row]
+        guard let row = singleSelectedRow, viewModel.history.kinds.indices.contains(row), viewModel.history.kinds[row] != .wip else { return nil }
+        return viewModel.history.commits[row]
     }
 
     private static func spec(_ relation: Relation) -> CommandSpec {
@@ -55,9 +55,9 @@ extension RepositoryViewController {
         switch relation {
         case .parent:
             let parents = CommitRelatives.parents(of: commit)
-            return viewModel.stashesByCommit[commit.id] == nil ? parents : Array(parents.prefix(1))
+            return viewModel.snapshot.stashesByCommit[commit.id] == nil ? parents : Array(parents.prefix(1))
         case .child:
-            let commits = zip(viewModel.commits, viewModel.kinds).filter { $0.1 == .commit || $0.1 == .merge }.map(\.0)
+            let commits = zip(viewModel.history.commits, viewModel.history.kinds).filter { $0.1 == .commit || $0.1 == .merge }.map(\.0)
             return CommitRelatives.children(of: commit.id, in: commits)
         }
     }
@@ -65,10 +65,10 @@ extension RepositoryViewController {
     /// One row per relative: its subject, then short SHA, "first parent" and the branches pointing at it.
     private func relativeEntries(_ relatives: [CommitRelatives.Relative], relation: Relation) -> [Command] {
         relatives.map { relative in
-            let commit = viewModel.rowIndex(of: relative.id).map { viewModel.commits[$0] }
+            let commit = viewModel.history.rowIndex(of: relative.id).map { viewModel.history.commits[$0] }
             var parts = [relative.id.short]
             if relation == .parent, relative.isFirstParent { parts.append(String(localized: "command.goToParent.firstParent", defaultValue: "first parent", bundle: .module, comment: "Marks the parent a merge was made on in the Go to Parent list.")) }
-            parts += (viewModel.refsByCommit[relative.id] ?? []).filter { $0.kind == .branch || $0.kind == .remoteTrackingBranch }.map(\.shortName)
+            parts += (viewModel.snapshot.refsByCommit[relative.id] ?? []).filter { $0.kind == .branch || $0.kind == .remoteTrackingBranch }.map(\.shortName)
             let title = commit?.subject ?? relative.id.short
             return Command(id: "relative.\(relative.id)", title: .verbatim(title), glyph: .symbol(relation == .parent ? "arrow.down.circle" : "arrow.up.circle"), context: parts.joined(separator: " · ")) { [weak self] in self?.show(relative.id) }
         }
@@ -76,7 +76,7 @@ extension RepositoryViewController {
 
     /// The whole history streams in; a commit not loaded yet is selected once the load finished.
     private func show(_ id: ObjectName) {
-        if viewModel.rowIndex(of: id) != nil || !viewModel.isLoading { return history.navigate(to: id) }
+        if viewModel.history.rowIndex(of: id) != nil || !viewModel.isLoading { return history.navigate(to: id) }
         let load = viewModel.loadTask
         Task { [weak self] in
             await load?.value

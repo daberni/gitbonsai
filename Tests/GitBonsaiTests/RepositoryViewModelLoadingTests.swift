@@ -25,11 +25,11 @@ final class RepositoryViewModelLoadingTests: XCTestCase {
         XCTAssertEqual(model.currentBranch, .localBranch("main"))
         XCTAssertEqual(model.headSHA, fixture.head)
         for sha in [fixture.root, fixture.tagged, fixture.head, fixture.feature] {
-            XCTAssertNotNil(model.rowIndex(of: sha), "commit \(sha) not loaded")
+            XCTAssertNotNil(model.history.rowIndex(of: sha), "commit \(sha) not loaded")
         }
-        XCTAssertEqual(model.kinds.filter { $0 == .stash }.count, 1)
-        XCTAssertTrue(Set(model.refs.refs.map(\.shortName)).isSuperset(of: ["main", "feature", "other", "origin/main", "origin/feature", "v1"]))
-        XCTAssertEqual(model.worktrees.count, 2)
+        XCTAssertEqual(model.history.kinds.filter { $0 == .stash }.count, 1)
+        XCTAssertTrue(Set(model.snapshot.refs.refs.map(\.shortName)).isSuperset(of: ["main", "feature", "other", "origin/main", "origin/feature", "v1"]))
+        XCTAssertEqual(model.snapshot.worktrees.count, 2)
     }
 
     /// A reconcile while the first load runs leaves the work to the load, which reads everything anyway.
@@ -46,9 +46,9 @@ final class RepositoryViewModelLoadingTests: XCTestCase {
         let outside = try fixture.repo.commit("outside", file: "outside.txt")
         await tab.model.refresh(note: nil, focus: .followHead)
         XCTAssertEqual(tab.model.headSHA, outside)
-        let row = try XCTUnwrap(tab.model.rowIndex(of: outside))
-        XCTAssertLessThan(row, try XCTUnwrap(tab.model.rowIndex(of: fixture.head)))
-        XCTAssertEqual(tab.model.commits[row].parents, [fixture.head])
+        let row = try XCTUnwrap(tab.model.history.rowIndex(of: outside))
+        XCTAssertLessThan(row, try XCTUnwrap(tab.model.history.rowIndex(of: fixture.head)))
+        XCTAssertEqual(tab.model.history.commits[row].parents, [fixture.head])
     }
 
     /// Commits that no ref reaches any more leave the history on a refresh, without a reload from scratch.
@@ -57,9 +57,9 @@ final class RepositoryViewModelLoadingTests: XCTestCase {
         try fixture.repo.git("branch", "-D", "feature")
         try fixture.repo.git("update-ref", "-d", "refs/remotes/origin/feature")
         await tab.model.refresh(note: nil)
-        XCTAssertFalse(tab.model.refs.refs.contains { $0.shortName == "feature" })
-        XCTAssertNil(tab.model.rowIndex(of: fixture.feature))
-        XCTAssertNotNil(tab.model.rowIndex(of: fixture.root))
+        XCTAssertFalse(tab.model.snapshot.refs.refs.contains { $0.shortName == "feature" })
+        XCTAssertNil(tab.model.history.rowIndex(of: fixture.feature))
+        XCTAssertNotNil(tab.model.history.rowIndex(of: fixture.root))
     }
 
     /// A refresh after a commit outside keeps the stash row; the stash still holds its changes.
@@ -67,8 +67,8 @@ final class RepositoryViewModelLoadingTests: XCTestCase {
         try await tab.load()
         try fixture.repo.commit("outside", file: "outside.txt")
         await tab.model.refresh(note: nil)
-        XCTAssertEqual(tab.model.kinds.filter { $0 == .stash }.count, 1)
-        XCTAssertEqual(tab.model.stashes.count, 1)
+        XCTAssertEqual(tab.model.history.kinds.filter { $0 == .stash }.count, 1)
+        XCTAssertEqual(tab.model.snapshot.stashes.count, 1)
     }
 
     /// A reload that starts while a refresh reads leaves the history to the reload: the refresh's rows never land on top of the streamed ones.
@@ -79,15 +79,15 @@ final class RepositoryViewModelLoadingTests: XCTestCase {
         tab.model.reload()
         await refresh.value
         try await waitUntil { !self.tab.model.isLoading }
-        let ids = tab.model.commits.map(\.id)
+        let ids = tab.model.history.commits.map(\.id)
         XCTAssertEqual(ids.count, Set(ids).count, "a commit is listed twice")
-        XCTAssertNotNil(tab.model.rowIndex(of: try XCTUnwrap(tab.model.headSHA)))
+        XCTAssertNotNil(tab.model.history.rowIndex(of: try XCTUnwrap(tab.model.headSHA)))
     }
 
     /// A refresh that starts while another reads supersedes it: only the newer read applies, once, and it carries the older action's focus; both callers return after it is shown.
     func testANewerRefreshSupersedesTheRunningOne() async throws {
         try await tab.load()
-        var focuses: [RepositoryViewModel.Focus] = []
+        var focuses: [HistoryFocusBehavior] = []
         tab.model.onChange = { if case .rowsRebuilt(_, let focus) = $0 { focuses.append(focus) } }
         let checkout = Task { await tab.model.refresh(note: nil, focus: .current) }
         let outside = try fixture.repo.commit("outside", file: "outside.txt")
@@ -96,7 +96,7 @@ final class RepositoryViewModelLoadingTests: XCTestCase {
         XCTAssertEqual(tab.model.headSHA, outside, "the superseded caller returned before the newer read was shown")
         await watcher.value
         XCTAssertEqual(focuses, [.current])
-        XCTAssertNotNil(tab.model.rowIndex(of: outside))
+        XCTAssertNotNil(tab.model.history.rowIndex(of: outside))
         XCTAssertNil(tab.model.runningRefresh)
     }
 
@@ -106,10 +106,10 @@ final class RepositoryViewModelLoadingTests: XCTestCase {
         try await waitUntil { self.tab.model.loadTask != nil }
         tab.model.reload()
         try await waitUntil { !self.tab.model.isLoading }
-        let ids = tab.model.commits.map(\.id)
+        let ids = tab.model.history.commits.map(\.id)
         XCTAssertEqual(ids.count, Set(ids).count, "a commit is listed twice")
         for sha in [fixture.root, fixture.tagged, fixture.head, fixture.feature] {
-            XCTAssertNotNil(tab.model.rowIndex(of: sha), "commit \(sha) not loaded")
+            XCTAssertNotNil(tab.model.history.rowIndex(of: sha), "commit \(sha) not loaded")
         }
     }
 
@@ -119,16 +119,16 @@ final class RepositoryViewModelLoadingTests: XCTestCase {
         let outside = try fixture.repo.commit("outside", file: "outside.txt")
         await tab.model.refresh(note: nil)
         XCTAssertEqual(tab.model.worktree.head?.commit, outside)
-        XCTAssertEqual(tab.model.worktree(checkingOut: .localBranch("main")), tab.model.worktree)
+        XCTAssertEqual(tab.model.snapshot.worktreesByBranch[.localBranch("main")], tab.model.worktree)
     }
 
     /// Each branch maps to the worktree it is checked out in, and the tab's own worktree is the listed one.
     func testWorktreeOfABranchCheckedOutElsewhere() async throws {
         try await tab.load()
-        let other = try XCTUnwrap(tab.model.worktrees.first { $0.worktree != tab.model.worktree }?.worktree)
+        let other = try XCTUnwrap(tab.model.snapshot.worktrees.first { $0.worktree != tab.model.worktree }?.worktree)
         let branch = try XCTUnwrap(other.branch)
-        XCTAssertEqual(tab.model.worktree(checkingOut: branch)?.path, other.path)
-        XCTAssertEqual(tab.model.worktree(checkingOut: .localBranch("main")), tab.model.worktree)
+        XCTAssertEqual(tab.model.snapshot.worktreesByBranch[branch]?.path, other.path)
+        XCTAssertEqual(tab.model.snapshot.worktreesByBranch[.localBranch("main")], tab.model.worktree)
         XCTAssertEqual(tab.model.worktree.branch, .localBranch("main"))
     }
 }

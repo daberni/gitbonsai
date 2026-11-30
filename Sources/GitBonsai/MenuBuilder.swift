@@ -172,9 +172,9 @@ final class MenuBuilder {
     private func refSections(_ ref: PillRef, commit: Commit) -> MenuSections {
         switch ref {
         case .branch(let name):
-            let refs = viewModel.refsByCommit[commit.id] ?? []
+            let refs = viewModel.snapshot.refsByCommit[commit.id] ?? []
             let local = refs.first { $0.kind == .branch && $0.shortName == name }
-            let remotes = refs.filter { viewModel.refs.remoteTrackingBranch($0)?.branchOnRemote.shortName == name }
+            let remotes = refs.filter { viewModel.snapshot.refs.remoteTrackingBranch($0)?.branchOnRemote.shortName == name }
             if local == nil, remotes.count == 1, let remote = remotes.first { return branches.sections(for: remote, in: .historyPill) }
             let submenus = remotes.compactMap { remote -> MenuEntry? in
                 let sections = branches.sections(for: remote, in: .historyPill)
@@ -188,7 +188,7 @@ final class MenuBuilder {
             // HEAD is the commit itself; the commit section has everything it offers.
             return MenuSections()
         case .worktree(let path):
-            guard let info = viewModel.worktree(at: path) else { return MenuSections() }
+            guard let info = viewModel.snapshot.worktree(at: path) else { return MenuSections() }
             return worktrees.sections(for: info, isShown: info.worktree == viewModel.worktree, in: .historyPill)
         case .other(let name):
             return MenuSections(copy: [MenuEntry(LocalizedStringResource("branch.menu.copyName", defaultValue: "Copy \(name)", bundle: .module)) { [pasteboard] in pasteboard.copy(name) }])
@@ -197,7 +197,7 @@ final class MenuBuilder {
 
     /// A branch checked out in another worktree leads with that worktree's menu as a submenu titled with its pill; the branch's own section already switches there.
     private func worktreeSubmenu(of local: Ref?) -> [MenuEntry] {
-        guard let local, let worktree = viewModel.worktree(checkingOut: local), worktree != viewModel.worktree, let info = viewModel.worktree(at: worktree.path) else { return [] }
+        guard let local, let worktree = viewModel.snapshot.worktreesByBranch[local], worktree != viewModel.worktree, let info = viewModel.snapshot.worktree(at: worktree.path) else { return [] }
         let sections = worktrees.sections(for: info, isShown: false, in: .branchSubmenu)
         return [MenuEntry(RefString(marked: Pill.worktree(worktree.path.name).marked), submenu: sections.groups)]
     }
@@ -208,7 +208,7 @@ final class MenuBuilder {
         let named = pills.contains { if case .branch = $0 { true } else { false } }
         let moveHere = named ? nil : fastForward.entry(to: .commit(commit.id))?.movingHead
         var worktreeForBranch: (() -> Void)?
-        if case .branch(let name) = subject, let local = viewModel.refsByCommit[commit.id]?.first(where: { $0.kind == .branch && $0.shortName == name }), branches.canCreateWorktree(for: local) {
+        if case .branch(let name) = subject, let local = viewModel.snapshot.refsByCommit[commit.id]?.first(where: { $0.kind == .branch && $0.shortName == name }), branches.canCreateWorktree(for: local) {
             worktreeForBranch = { [weak branches] in branches?.createWorktree(for: local) }
         }
         var sections = commitActions.sections(for: commit, moveHere: moveHere, worktreeForBranch: worktreeForBranch)
@@ -221,16 +221,16 @@ final class MenuBuilder {
 
     /// The loaded commit with this ID, nil for a stash, the working directory or a commit no longer in the history.
     private func commit(_ id: ObjectName) -> Commit? {
-        guard let row = viewModel.rowIndex(of: id), viewModel.kinds[row] == .commit || viewModel.kinds[row] == .merge else { return nil }
-        return viewModel.commits[row]
+        guard let row = viewModel.history.rowIndex(of: id), viewModel.history.kinds[row] == .commit || viewModel.history.kinds[row] == .merge else { return nil }
+        return viewModel.history.commits[row]
     }
 
-    private func kind(of id: ObjectName) -> RepositoryViewModel.RowKind? {
-        viewModel.rowIndex(of: id).map { viewModel.kinds[$0] }
+    private func kind(of id: ObjectName) -> HistoryRows.Kind? {
+        viewModel.history.rowIndex(of: id).map { viewModel.history.kinds[$0] }
     }
 
     private func pills(of commit: Commit) -> [PillModel] {
-        HistoryRowModel.pills(for: viewModel.refsByCommit[commit.id] ?? [], in: viewModel.refs, checkedOut: viewModel.currentBranch, snapshot: viewModel.snapshot, current: viewModel.worktree, at: commit.id, detachedHead: viewModel.currentBranch == nil && viewModel.headSHA == commit.id)
+        HistoryRowModel.pills(for: viewModel.snapshot.refsByCommit[commit.id] ?? [], in: viewModel.snapshot.refs, checkedOut: viewModel.currentBranch, snapshot: viewModel.snapshot, current: viewModel.worktree, at: commit.id, detachedHead: viewModel.currentBranch == nil && viewModel.headSHA == commit.id)
     }
 
     private static func title(of ref: PillRef) -> RefString {

@@ -120,7 +120,7 @@ final class OperationBannerController {
     /// The branch, remote branch or tag at a commit, or its short SHA; `limit` shortens the name as `describe` does.
     func name(of sha: ObjectName, limit: Int? = nil) -> RefString {
         // origin/HEAD only repeats the branch it points at.
-        let refs = (viewModel.refsByCommit[sha] ?? []).filter { !$0.shortName.hasSuffix("/HEAD") }
+        let refs = (viewModel.snapshot.refsByCommit[sha] ?? []).filter { !$0.shortName.hasSuffix("/HEAD") }
         let order: (Ref) -> Int = { ref in ref.kind == .branch ? 0 : ref.kind == .remoteTrackingBranch ? 1 : 2 }
         guard let ref = refs.min(by: { order($0) < order($1) }) else { return RefString(marked: sha.pill.marked) }
         let kind: RefKind = ref.kind == .branch ? .branch : ref.kind == .tag ? .tag : .remoteBranch

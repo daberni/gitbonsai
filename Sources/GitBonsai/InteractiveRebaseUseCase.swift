@@ -41,7 +41,7 @@ final class InteractiveRebaseUseCase {
         let reason = line == nil ? Self.offLineReason(branch) : nil
         let ownRangeHasMerge = line.map { $0.contains { $0.parents.count > 1 } } ?? false
         let isHead = commit.id == viewModel.headSHA
-        let parent = commit.parents.first.flatMap { viewModel.rowIndex(of: $0) }.map { viewModel.commits[$0] }
+        let parent = commit.parents.first.flatMap { viewModel.history.rowIndex(of: $0) }.map { viewModel.history.commits[$0] }
 
         let ownStep = reason ?? (commit.parents.isEmpty ? Self.rootReason : ownRangeHasMerge ? Self.mergeReason : nil)
         let up = ownStep ?? (isHead ? String(localized: "rebase.disabled.topmost", defaultValue: "Already the topmost commit", bundle: .module) : nil)
@@ -84,8 +84,8 @@ final class InteractiveRebaseUseCase {
     private func firstParentLine(to target: ObjectName) -> [Commit]? {
         guard var id = viewModel.headSHA else { return nil }
         var line: [Commit] = []
-        while line.count < Self.maximumDistance, let row = viewModel.rowIndex(of: id) {
-            let commit = viewModel.commits[row]
+        while line.count < Self.maximumDistance, let row = viewModel.history.rowIndex(of: id) {
+            let commit = viewModel.history.commits[row]
             line.append(commit)
             if id == target { return line }
             guard let parent = commit.parents.first else { return nil }
@@ -114,7 +114,7 @@ final class InteractiveRebaseUseCase {
                 let model = InteractiveRebaseModel(branch: branch, range: range, base: base, target: targetCommit, targetName: targetName, branches: branches, published: published, hasLocalChanges: hasLocalChanges)
                 let suggestions = await Self.suggestions(of: detection, range: range, target: target.id, targetName: targetName, in: worktree)
                 let refs = (try? await repository.refListing()) ?? RefListing()
-                let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(targetCommit.id.pill) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(refs: refs, current: suggestions.items, leavingOut: [branch], worktreesByBranch: viewModel.worktreesByBranch), worktree: worktree, note: Self.note(for: detection, range: range))
+                let picker = RebaseBasePicker(base: suggestions.initial, target: RefString(LocalizedStringResource("rebase.sheet.target", defaultValue: "\(targetName.marked) · \(targetCommit.id.pill) “\(targetCommit.subject)”", bundle: .module)), catalog: RefCatalog(refs: refs, current: suggestions.items, leavingOut: [branch], worktreesByBranch: viewModel.snapshot.worktreesByBranch), worktree: worktree, note: Self.note(for: detection, range: range))
                 // The sheet owns the picker and goes away when it closes, which ends this reference to the controller.
                 picker.changeBase = { [weak model] revision in
                     guard let model else { return nil }

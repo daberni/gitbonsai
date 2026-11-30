@@ -92,7 +92,7 @@ final class UseCaseTests: XCTestCase {
 
     /// Removing a worktree asks first; without an answer nothing is removed.
     func testRemovingAWorktreeAsksFirst() async throws {
-        let other = try XCTUnwrap(tab.model.worktrees.first { !$0.worktree.isMain })
+        let other = try XCTUnwrap(tab.model.snapshot.worktrees.first { !$0.worktree.isMain })
         try XCTUnwrap(tab.menus.menu(for: .worktree(other, isCurrent: false), in: .sidebar).entry("Remove…")).run()
         try await waitUntil { !self.tab.prompter.asked.isEmpty }
         try await settle()

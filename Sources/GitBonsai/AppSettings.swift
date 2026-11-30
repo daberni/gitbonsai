@@ -173,3 +173,16 @@ extension ExternalApps.Kind {
         }
     }
 }
+
+/// The stand-in for an author without avatar, derived from the address so it looks the same in every repository and the detail panel.
+enum AvatarFallbackStyle: String, CaseIterable {
+    /// Muted initials on the node's background; the only stand-in with "Initials only".
+    case initials
+    /// Initials in a palette colour picked by the address hash, on a wash of the same colour.
+    case tintedInitials
+    /// A mirrored 5×5 pattern in a palette colour picked by the address hash.
+    case pattern
+
+    /// The stand-in drawn while pictures are shown.
+    static let preferred: AvatarFallbackStyle = .tintedInitials
+}
