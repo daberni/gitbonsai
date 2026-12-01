@@ -30,7 +30,7 @@ final class ConflictModel {
         task = Task { [weak self] in
             let conflict: Result<Conflict, Error>
             do { conflict = .success(try await worktree.conflict(at: path)) } catch { conflict = .failure(error) }
-            let mergeTool = await worktree.mergeToolName()
+            let mergeTool = await MergeTools.name(in: worktree)
             guard let self, !Task.isCancelled else { return }
             switch conflict {
             case .success(let conflict): onEvent?(.loaded(conflict, mergeTool: mergeTool))

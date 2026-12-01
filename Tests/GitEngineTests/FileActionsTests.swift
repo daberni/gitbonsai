@@ -220,24 +220,24 @@ final class FileActionsTests: XCTestCase {
         // Empty local values hide a tool the machine's global configuration may name.
         for key in ["diff.tool", "diff.guitool", "merge.tool"] { try fixture.git("config", key, "") }
 
-        let before = await repo.hasDiffTool()
+        let before = await DiffTools.isConfigured(in: repo)
         XCTAssertFalse(before)
         try fixture.git("config", "diff.tool", "record")
         try fixture.git("config", "difftool.record.cmd", "cat \"$LOCAL\" \"$REMOTE\" >> '\(log.path)'")
-        let after = await repo.hasDiffTool()
+        let after = await DiffTools.isConfigured(in: repo)
         XCTAssertTrue(after)
 
-        try await repo.openDiffTool(for: "file.txt", in: .commit(try await commit(second, in: fixture)))
+        try await DiffTools.run(for: "file.txt", of: .commit(try await commit(second, in: fixture)), in: repo)
         XCTAssertEqual(try String(contentsOf: log, encoding: .utf8), "one\ntwo\n")
 
         // A root commit is compared against the empty tree.
         try FileManager.default.removeItem(at: log)
-        try await repo.openDiffTool(for: "file.txt", in: .commit(try await commit(root, in: fixture)))
+        try await DiffTools.run(for: "file.txt", of: .commit(try await commit(root, in: fixture)), in: repo)
         XCTAssertEqual(try String(contentsOf: log, encoding: .utf8), "one\n")
 
         try FileManager.default.removeItem(at: log)
         try fixture.write("file.txt", "three\n")
-        try await repo.openDiffTool(for: "file.txt", in: .unstaged)
+        try await DiffTools.run(for: "file.txt", of: .unstaged, in: repo)
         XCTAssertEqual(try String(contentsOf: log, encoding: .utf8), "two\nthree\n")
     }
 }

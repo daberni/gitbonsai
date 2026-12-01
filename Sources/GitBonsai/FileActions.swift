@@ -129,12 +129,12 @@ final class FileActions {
     private func openDiffTool(_ selection: FileSelection) {
         let worktree = viewModel.worktree
         Task {
-            guard await worktree.hasDiffTool() else {
+            guard await DiffTools.isConfigured(in: worktree) else {
                 _ = await prompter.confirm(Confirmation<Never>(title: LocalizedStringResource("files.diffTool.missingTitle", defaultValue: "No Diff Tool Set Up", bundle: .module), info: LocalizedStringResource("files.diffTool.missingInfo", defaultValue: "Git doesn’t know which program to show diffs with. Set one, for example with “git config --global diff.tool opendiff”.", bundle: .module), buttons: [.ok]))
                 return
             }
             do {
-                try await worktree.openDiffTool(for: selection.path, originalPath: selection.originalPath, in: selection.source)
+                try await DiffTools.run(for: selection.path, originalPath: selection.originalPath, of: selection.source, in: worktree)
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.file.diffToolNotStarted", defaultValue: "Couldn’t Start Diff Tool", bundle: .module))
             }

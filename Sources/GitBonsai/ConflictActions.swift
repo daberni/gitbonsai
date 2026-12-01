@@ -34,7 +34,7 @@ final class ConflictActions {
         let worktree = viewModel.worktree
         Task {
             let binary = (try? await worktree.binaryConflictPaths()) ?? []
-            let tool = await worktree.mergeToolName()
+            let tool = await MergeTools.name(in: worktree)
             guard current == generation else { return }
             self.binary = binary
             mergeTool = tool
@@ -130,7 +130,7 @@ final class ConflictActions {
         let worktree = viewModel.worktree
         Task {
             do {
-                _ = try await worktree.openMergeTool(for: path)
+                _ = try await MergeTools.run(for: path, in: worktree)
                 await viewModel.refresh(note: "git mergetool --gui")
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.conflict.mergeToolNotStarted", defaultValue: "Couldn’t Start Merge Tool", bundle: .module))
@@ -143,7 +143,7 @@ final class ConflictActions {
         let worktree = viewModel.worktree
         Task {
             do {
-                try await worktree.openDiffTool(forConflict: path, against: stage)
+                try await DiffTools.run(forConflict: path, against: stage, in: worktree)
             } catch {
                 prompter.report(error, title: LocalizedStringResource("failure.file.diffToolNotStarted", defaultValue: "Couldn’t Start Diff Tool", bundle: .module))
             }

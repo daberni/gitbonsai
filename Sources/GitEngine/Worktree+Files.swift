@@ -47,41 +47,4 @@ extension Worktree {
     private func exists(_ path: String, in object: ObjectName) async -> Bool {
         (try? await runner.run(["cat-file", "-e", "\(object.rawValue):\(path)"])) != nil
     }
-
-    // MARK: External diff tool
-
-    /// Whether the user set up a tool for `git difftool`; without one git would guess from a built-in list.
-    public func hasDiffTool() async -> Bool {
-        for key in ["diff.tool", "diff.guitool", "merge.tool"] {
-            if await configValue(key) != nil { return true }
-        }
-        return false
-    }
-
-    /// Opens one file of `source` in the configured diff tool and returns once the tool has closed; git removes its temporary copies then.
-    /// A renamed file names its old path too, so both sides are found.
-    public func openDiffTool(for path: String, originalPath: String? = nil, in source: DiffSource) async throws {
-        let paths = [originalPath, path].compactMap { $0 }
-        let arguments: [String]
-        switch source {
-        case .commit(let commit):
-            let base = try await repository.base(before: commit)
-            arguments = ["difftool", "--no-prompt", "-M", base.rawValue, commit.id.rawValue, "--"] + paths
-        case .revisions(let base, let target):
-            arguments = ["difftool", "--no-prompt", "-M", base.rawValue, target.rawValue, "--"] + paths
-        case .unstaged:
-            arguments = ["difftool", "--no-prompt", "--"] + paths
-        case .workingTree(let base):
-            arguments = ["difftool", "--no-prompt", "-M", base.rawValue, "--"] + paths
-        case .staged:
-            arguments = ["difftool", "--no-prompt", "--cached", "-M", "--"] + paths
-        case .untracked:
-            arguments = ["difftool", "--no-prompt", "--no-index", "--", "/dev/null", path]
-        case .added(let commit):
-            arguments = ["difftool", "--no-prompt", try await emptyTree().rawValue, commit.rawValue, "--"] + paths
-        }
-        // `--no-index` exits with 1 when the files differ, like `git diff`.
-        _ = try await runner.run(arguments, accepting: source == .untracked ? [0, 1] : [0])
-    }
-
 }
