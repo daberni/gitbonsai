@@ -55,4 +55,13 @@ struct ConflictResolutionUseCase {
             return false
         }
     }
+
+    /// Waits for `git mergetool --gui` on the file; a failure has been reported.
+    func openMergeTool(for path: String) async {
+        do {
+            _ = try await viewModel.worktree.openMergeTool(for: path)
+        } catch {
+            prompter.report(error, title: LocalizedStringResource("failure.conflict.mergeToolFailed", defaultValue: "Merge tool failed", bundle: .module))
+        }
+    }
 }

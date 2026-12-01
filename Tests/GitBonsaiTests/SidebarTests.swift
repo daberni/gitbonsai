@@ -84,7 +84,7 @@ final class SidebarTests: XCTestCase {
         window.isReleasedWhenClosed = false
         sidebar.frame = window.contentView!.bounds
         window.contentView!.addSubview(sidebar)
-        sidebar.reload(from: fixture.model)
+        sidebar.reload(from: SidebarModel(model: fixture.model))
         return (fixture, sidebar, window)
     }
 
@@ -112,11 +112,11 @@ final class SidebarTests: XCTestCase {
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/one"))
         XCTAssertEqual(fixture.context.app.sessions.sidebarState(for: fixture.model.worktree.path)?.collapsed.contains("local/feature/"), true)
 
-        sidebar.reload(from: fixture.model)
+        sidebar.reload(from: SidebarModel(model: fixture.model))
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/one"), "a reload keeps it collapsed")
 
         let restored = SidebarView(sessions: fixture.context.app.sessions)
-        restored.reload(from: fixture.model)
+        restored.reload(from: SidebarModel(model: fixture.model))
         XCTAssertNotNil(restored.row(of: "folder:local/feature/"))
         XCTAssertNil(restored.row(of: "ref:refs/heads/feature/one"), "a new sidebar restores the stored state")
     }
@@ -226,7 +226,7 @@ final class SidebarTests: XCTestCase {
         sidebar.outlineView.selectRowIndexes([try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two"))], byExtendingSelection: false)
         var shown: [ObjectName] = []
         sidebar.onSelectCommit = { shown.append($0) }
-        sidebar.reload(from: fixture.model)
+        sidebar.reload(from: SidebarModel(model: fixture.model))
         XCTAssertEqual(sidebar.outlineView.selectedRow, try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two")))
         XCTAssertEqual(shown, [])
     }

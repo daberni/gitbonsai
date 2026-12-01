@@ -15,9 +15,17 @@ extension DiffViewController {
 
     /// The history moved on: a diff still loading must not appear, and a later reload has nothing to read again.
     func close() {
-        loadTask?.cancel()
+        model.cancel()
         pending = nil
         selection = nil
+    }
+
+    /// The tab shows another worktree: the diff closes and the next reads go to the new one.
+    func use(_ newModel: DiffViewModel) {
+        close()
+        model.onEvent = nil
+        model = newModel
+        newModel.onEvent = { [weak self] event in self?.handle(event) }
     }
 
     /// After the index changed: the same file, read again. Once it has no changes left on the side shown, the diff closes; a read that failed keeps what is shown.
@@ -36,48 +44,44 @@ extension DiffViewController {
 
     /// Every read goes through here. A load that replaces one still pending keeps what that one promised: its scroll reset, its `ready` and that it shows the file even without changes.
     func load(_ selection: FileSelection, scroll: PendingLoad.Scroll, closesWhenGone: Bool, ready: (() -> Void)? = nil) {
-        loadTask?.cancel()
         let previous = pending?.selection == selection ? pending : nil
-        let load = PendingLoad(selection: selection, scroll: max(scroll, previous?.scroll ?? .keep), closesWhenGone: previous.map { $0.closesWhenGone && closesWhenGone } ?? closesWhenGone, ready: (previous?.ready ?? []) + (ready.map { [$0] } ?? []))
-        pending = load
-        let worktree = self.worktree()
-        let mode = mode
-        let options = style.options
-        let loadsLargeImages = loadsLargeImages
-        let trace = DiffLoadTrace(selection: selection, repository: worktree.path)
-        let sink = self.trace
-        trace.record(.started, to: sink)
-        loadTask = Task { [weak self] in
-            let start = ContinuousClock.now
-            let outcome: Result<Read, Error>
-            do { outcome = .success(try await Self.read(selection, mode: mode, options: options, loadingLargeImages: loadsLargeImages, from: worktree)) } catch { outcome = .failure(error) }
-            guard let self, !Task.isCancelled else {
-                trace.record(.cancelled, to: sink)
-                return
-            }
-            let duration = start.duration(to: .now)
-            pending = nil
-            switch outcome {
-            case .success(let read):
-                trace.record(.finished(read.diff == nil ? "no changes" : "\(read.diff?.hunks.count ?? 0) hunks", duration), to: sink)
-                // Only a diff that is gone closes the view.
-                if load.closesWhenGone, read.diff == nil { onClose?(); return }
-                self.selection = selection
-                images = read.images
-                words = read.words
-                apply(read.diff, full: read.full, encoding: read.encoding, onlyLeftOut: read.onlyLeftOut, scrolling: load.scroll)
-            case .failure(let error):
-                let message = Self.failureMessage(error)
-                trace.record(.failed(message, duration), to: sink)
-                // A reload that fails, such as on a lock held for a moment, says nothing about the file and keeps what is shown.
-                if load.closesWhenGone, self.selection == selection { return }
-                self.selection = selection
-                images = nil
-                words = nil
-                apply(nil, full: nil, encoding: nil, onlyLeftOut: false, scrolling: load.scroll, failure: message)
-            }
-            load.ready.forEach { $0() }
+        pending = PendingLoad(selection: selection, scroll: max(scroll, previous?.scroll ?? .keep), closesWhenGone: previous.map { $0.closesWhenGone && closesWhenGone } ?? closesWhenGone, ready: (previous?.ready ?? []) + (ready.map { [$0] } ?? []))
+        model.load(selection, mode: mode, options: style.options, loadingLargeImages: loadsLargeImages)
+    }
+
+    func handle(_ event: DiffViewModel.Event) {
+        switch event {
+        case .read(let selection, let result):
+            guard let load = pending, load.selection == selection else { return }
+            finish(load, result: result)
+        case .syntax(let selection, let syntax):
+            guard self.selection == selection else { return }
+            style.syntax = syntax
+            hunks.recolour()
         }
+    }
+
+    private func finish(_ load: PendingLoad, result: Result<DiffViewModel.Read, Error>) {
+        let selection = load.selection
+        pending = nil
+        switch result {
+        case .success(let read):
+            // Only a diff that is gone closes the view.
+            if load.closesWhenGone, read.diff == nil { onClose?(); return }
+            self.selection = selection
+            images = read.images.flatMap { sides in read.diff.flatMap { ImageDiffLoader.content(of: sides, diff: $0) } }
+            words = read.words
+            apply(read.diff, full: read.full, encoding: read.encoding, onlyLeftOut: read.onlyLeftOut, scrolling: load.scroll)
+        case .failure(let error):
+            let message = DiffViewModel.failureMessage(error)
+            // A reload that fails, such as on a lock held for a moment, says nothing about the file and keeps what is shown.
+            if load.closesWhenGone, self.selection == selection { return }
+            self.selection = selection
+            images = nil
+            words = nil
+            apply(nil, full: nil, encoding: nil, onlyLeftOut: false, scrolling: load.scroll, failure: message)
+        }
+        load.ready.forEach { $0() }
     }
 
     /// Reads the shown file again after a failed read.
@@ -86,46 +90,9 @@ extension DiffViewController {
         load(selection, scroll: .keep, closesWhenGone: false)
     }
 
-    /// git's first line of error output, which names what went wrong, or the error itself when git did not run.
-    private static func failureMessage(_ error: Error) -> String {
-        let gitLine = (error as? GitError)?.stderr.split(separator: "\n").first.map(String.init)
-        return gitLine ?? error.localizedDescription
-    }
-
     private static func failureContent(_ message: String) -> EmptyStateView.Content {
         let retry = EmptyStateView.Content.Action(title: String(localized: "diff.failed.retry", defaultValue: "Retry", bundle: .module, comment: "Button below a diff that could not be read"), identifier: "diff.retry")
         return EmptyStateView.Content(title: String(localized: "diff.failed.title", defaultValue: "The diff could not be read", bundle: .module), detail: [message], detailIsCode: true, toolTip: message, action: retry)
-    }
-
-    private struct Read {
-        var diff: FileDiff?
-        var full: FileDiff?
-        var words: FileDiff?
-        var encoding: WideTextEncoding?
-        var images: ImageDiffContent?
-        /// The file changed, but only in what the whitespace options leave out; `diff` then has the file without hunks.
-        var onlyLeftOut = false
-    }
-
-    /// The diff, and in the "Whole file" mode also the whole file; all are read before any is shown. A binary file is checked for UTF-16 text.
-    /// A changed image also reads both of its sides. Under the options the word diff is read beside the diff, whose hunks the actions apply; in the "Whole file" mode the whole file is the word diff.
-    private static func read(_ selection: FileSelection, mode: DiffMode, options: DiffOptions, loadingLargeImages: Bool, from worktree: Worktree) async throws -> Read {
-        let whitespace = options.whitespace
-        async let diff = worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, whitespace: whitespace)
-        async let full = mode == .file ? worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, whitespace: whitespace, words: options.wordDiff) : nil
-        async let words = mode == .diff && options.wordDiff ? worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, whitespace: whitespace, words: true) : nil
-        let (readDiff, readFull, readWords) = try await (diff, full, words)
-        guard let readDiff else {
-            // git prints nothing for a file whose every change is left out; the plain diff tells it from a file without changes.
-            guard whitespace.isFiltering, let plain = try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source) else { return Read() }
-            let withoutHunks = FileDiff(path: plain.path, oldPath: plain.oldPath, isCopy: plain.isCopy, similarity: plain.similarity, isNew: plain.isNew, isDeleted: plain.isDeleted, isBinary: plain.isBinary, oldMode: plain.oldMode, newMode: plain.newMode, hunks: [], rawHeader: Data())
-            return Read(diff: withoutHunks, onlyLeftOut: true)
-        }
-        var read = Read(diff: readDiff, full: readFull, words: readWords)
-        read.images = await ImageDiffLoader.load(readDiff, path: selection.path, source: selection.source, from: worktree, loadingLarge: loadingLargeImages)
-        if case .images = read.images { return read }
-        if readDiff.isBinary { read.encoding = await worktree.wideTextEncoding(of: readDiff, in: selection.source) }
-        return read
     }
 
     /// Invisibles change how the lines are drawn; word diff and whitespace read the file again.
@@ -192,15 +159,8 @@ extension DiffViewController {
 
     /// Colours the hunks' lines once both versions are parsed; until then they show plain.
     private func highlightHunks(selection: FileSelection, show: Bool) {
-        syntaxTask?.cancel()
-        guard show, let shown else { return }
-        let worktree = self.worktree()
-        syntaxTask = Task { [weak self] in
-            let syntax = await Task.detached(priority: .userInitiated) { await DiffSyntax.load(shown, path: selection.path, source: selection.source, from: worktree) }.value
-            guard let self, !Task.isCancelled, let syntax, self.selection == selection else { return }
-            style.syntax = syntax
-            hunks.recolour()
-        }
+        guard show, let shown else { return model.cancelHighlight() }
+        model.highlight(shown, of: selection)
     }
 
     /// The file changed only in whitespace or blank lines the options leave out.

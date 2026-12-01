@@ -26,8 +26,9 @@ final class DetailFilesController {
     private(set) var list: FileListView?
     /// The file section of the commit shown last. The next commit keeps it on screen until its own files and stats are known and replace both at once.
     private(set) var commitSection: CommitSection?
-    private var loadTask: Task<Void, Never>?
-    private var loadingNoteTask: Task<Void, Never>?
+    private var model: DetailViewModel
+    /// Where the model's next answer goes: the working directory's list or a commit's section.
+    private var target: Target?
     /// When the shown file list stopped matching the selection; quick stepping through the history does not push the loading note further out.
     private var filesOutdatedSince = ContinuousClock.now
 
@@ -37,10 +38,29 @@ final class DetailFilesController {
         let list: FileListView
     }
 
+    private enum Target {
+        case workingDirectory(RepositoryStatus, FileListView)
+        case commit(Commit, CommitSection)
+    }
+
+    init(model: DetailViewModel) {
+        self.model = model
+        model.onEvent = { [weak self] event in self?.handle(event) }
+    }
+
+    /// The tab shows another worktree: what loads for the old one stops.
+    func use(_ newModel: DetailViewModel) {
+        model.cancel()
+        model.onEvent = nil
+        target = nil
+        model = newModel
+        newModel.onEvent = { [weak self] event in self?.handle(event) }
+    }
+
     /// The panel is rebuilt: loads stop and the list is forgotten.
     func reset() {
-        loadTask?.cancel()
-        loadingNoteTask?.cancel()
+        model.cancel()
+        target = nil
         commitSection = nil
         list = nil
     }
@@ -67,32 +87,10 @@ final class DetailFilesController {
     // MARK: Working directory
 
     /// The file list appears with its line counts; an update keeps the shown list and replaces its sections once the new counts are known, in one step.
-    func loadWorkingDirectory(status: RepositoryStatus, worktree: Worktree, into list: FileListView, isUpdate: Bool) {
-        loadTask?.cancel()
-        loadTask = Task {
-            let counting = Task {
-                async let unstagedStats = worktree.workingStats(staged: false)
-                async let stagedStats = worktree.workingStats(staged: true)
-                return ((try? await unstagedStats) ?? [:], (try? await stagedStats) ?? [:])
-            }
-            // Names and counts appear together; only when counting takes longer do the names show first, so a huge change set is not left blank.
-            let namesFirst: Task<Void, Never>? = isUpdate ? nil : Task {
-                try? await Task.sleep(for: Self.countWait)
-                guard !Task.isCancelled else { return }
-                list.show(self.workingDirectorySections(status, unstagedStats: [:], stagedStats: [:]))
-            }
-            let counted = await withTaskCancellationHandler { await counting.value } onCancel: {
-                counting.cancel()
-                namesFirst?.cancel()
-            }
-            namesFirst?.cancel()
-            guard !Task.isCancelled else { return }
-            list.show(self.workingDirectorySections(status, unstagedStats: counted.0, stagedStats: counted.1))
-        }
+    func loadWorkingDirectory(status: RepositoryStatus, into list: FileListView, isUpdate: Bool) {
+        target = .workingDirectory(status, list)
+        model.showWorkingDirectory(isUpdate: isUpdate)
     }
-
-    /// How long a newly shown file list waits for its line counts before it shows the names alone.
-    private static let countWait = Duration.milliseconds(150)
 
     private func workingDirectorySections(_ status: RepositoryStatus, unstagedStats: [String: DiffStat], stagedStats: [String: DiffStat]) -> [FileListView.Section] {
         let unstaged = status.unstaged
@@ -141,35 +139,43 @@ final class DetailFilesController {
 
     /// The file list and its stats line follow together once git has answered.
     /// A stash lists its files like the working directory it was taken from, staged and unstaged.
-    func loadCommit(_ commit: Commit, repository: Repository, isStash: Bool, into section: CommitSection) {
-        let (filesHeader, list) = (section.header, section.list)
-        loadTask = Task { [weak self] in
-            let sections: [FileListView.Section]
-            let all: [ChangedFile]
-            if isStash {
-                let changes = (try? await repository.stashChanges(of: commit)) ?? StashChanges(staged: [], unstaged: [], untracked: [], untrackedCommit: nil)
-                sections = Self.stashSections(changes, of: commit)
-                all = changes.staged + changes.unstaged + changes.untracked
-            } else {
-                all = (try? await repository.changedFiles(of: commit)) ?? []
-                sections = [FileListView.Section(title: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list"), rows: all.map { Self.row($0, source: .commit(commit)) })]
-            }
-            guard let self, !Task.isCancelled else { return }
-            loadingNoteTask?.cancel()
-            let total = all.compactMap(\.stat).reduce(DiffStat(added: 0, removed: 0)) { DiffStat(added: $0.added + $1.added, removed: $0.removed + $1.removed) }
-            let summary = NSMutableAttributedString(string: String(localized: "detail.files.count", defaultValue: "\(all.count) files", bundle: .module) + " · ", attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted])
-            summary.append(FileRowView.statText(total))
-            filesHeader.attributedStringValue = summary
-            list.show(sections)
-        }
+    func loadCommit(_ commit: Commit, isStash: Bool, into section: CommitSection) {
+        target = .commit(commit, section)
         // A quick answer swaps the lists without anything in between; a slow one gets a note in place, at the old height.
-        let deadline = filesOutdatedSince + M.loadingDelay
-        loadingNoteTask = Task {
-            try? await Task.sleep(until: deadline, clock: .continuous)
-            guard !Task.isCancelled else { return }
-            filesHeader.stringValue = String(localized: "detail.files.loading", defaultValue: "Loading files…", bundle: .module)
-            list.freshness = .loading
+        model.showCommit(commit, isStash: isStash, slowAfter: filesOutdatedSince + M.loadingDelay)
+    }
+
+    private func handle(_ event: DetailViewModel.Event) {
+        switch (event, target) {
+        case (.workingNamesFirst, .workingDirectory(let status, let list)):
+            list.show(workingDirectorySections(status, unstagedStats: [:], stagedStats: [:]))
+        case (.workingStats(let stats), .workingDirectory(let status, let list)):
+            list.show(workingDirectorySections(status, unstagedStats: stats.unstaged, stagedStats: stats.staged))
+        case (.commitFilesSlow(let id), .commit(let commit, let section)) where id == commit.id:
+            section.header.stringValue = String(localized: "detail.files.loading", defaultValue: "Loading files…", bundle: .module)
+            section.list.freshness = .loading
+        case (.commitFiles(let loaded, let files), .commit(let commit, let section)) where loaded.id == commit.id:
+            showCommitFiles(files, of: commit, in: section)
+        default:
+            break
         }
+    }
+
+    /// The file list and its stats line follow together. A stash lists its files like the working directory it was taken from, staged and unstaged.
+    private func showCommitFiles(_ files: DetailViewModel.CommitFiles, of commit: Commit, in section: CommitSection) {
+        let sections: [FileListView.Section]
+        switch files {
+        case .stash(let changes):
+            sections = Self.stashSections(changes, of: commit)
+        case .commit(let changed):
+            sections = [FileListView.Section(title: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list"), rows: changed.map { Self.row($0, source: .commit(commit)) })]
+        }
+        let all = files.all
+        let total = all.compactMap(\.stat).reduce(DiffStat(added: 0, removed: 0)) { DiffStat(added: $0.added + $1.added, removed: $0.removed + $1.removed) }
+        let summary = NSMutableAttributedString(string: String(localized: "detail.files.count", defaultValue: "\(all.count) files", bundle: .module) + " · ", attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted])
+        summary.append(FileRowView.statText(total))
+        section.header.attributedStringValue = summary
+        section.list.show(sections)
     }
 
     private static func row(_ file: ChangedFile, source: DiffSource) -> FileRowView.Model {

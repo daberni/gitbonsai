@@ -11,7 +11,7 @@ final class SidebarView: NSView {
     /// Double click on a branch. `worktreePath` is set when the branch is checked out in another worktree.
     var onCheckout: ((CheckoutTarget, _ worktreePath: FilePath?) -> Void)?
     /// Double click on a worktree other than the one shown.
-    var onSwitchWorktree: ((Worktree) -> Void)?
+    var onSwitchWorktree: ((WorktreeInfo) -> Void)?
     /// The Tags or Stashes row was clicked; `anchor` is the row's rectangle in `outlineView`, which a popover follows while the sidebar scrolls.
     var onOpenPanel: ((SidebarPanel, NSRect) -> Void)?
     /// The plus on the Local header.
@@ -20,7 +20,6 @@ final class SidebarView: NSView {
     var onNewWorktree: (() -> Void)?
     var onAddRemote: (() -> Void)?
     /// The configured remotes, so that one without fetched branches still shows.
-    var remotes: [Remote] = []
     /// The entries of a row's context menu.
     var menuItems: ((SidebarMenuSubject) -> [NSMenuItem])?
 
@@ -32,7 +31,7 @@ final class SidebarView: NSView {
     private var outlinePath: FilePath?
     /// Remembers which groups are open, per repository.
     private let sessions: SessionStore
-    private(set) weak var model: RepositoryViewModel?
+    private(set) var model: SidebarModel?
     /// Set while `reload` and `reveal` restore the selection, which the history must not follow.
     private(set) var isRestoring = false
     private lazy var pointer: ListHover = {
@@ -104,15 +103,15 @@ final class SidebarView: NSView {
 
     // MARK: Loading
 
-    func reload(from model: RepositoryViewModel) {
+    func reload(from model: SidebarModel) {
         self.model = model
-        let path = model.worktree.path
+        let path = model.worktreePath
         if path != outlinePath {
             outlinePath = path
             outline = SidebarOutline(state: sessions.sidebarState(for: path) ?? OutlineState())
         }
         let selectedID = node(atRow: outlineView.selectedRow)?.id
-        roots = outline.nodes(from: SidebarContent(model: model, remotes: remotes))
+        roots = outline.nodes(from: model.content)
         whileRestoring {
             outlineView.reloadData()
             expandOpenChildren(of: nil)
@@ -213,7 +212,7 @@ final class SidebarView: NSView {
         switch node.item {
         case .worktree(let info, let isCurrent):
             guard !isCurrent, !info.worktree.isPrunable, !info.worktree.isBare else { return false }
-            onSwitchWorktree?(info.worktree)
+            onSwitchWorktree?(info)
             return true
         case .row(let row):
             guard let checkout = row.checkout else { return false }

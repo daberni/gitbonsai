@@ -29,35 +29,23 @@ enum ImageDiffContent {
     case lfsPointer
 }
 
-/// Reads and decodes both sides of a changed image through the engine; nothing is read for a file that is no image.
+/// Decodes both sides of a changed image that `DiffViewModel` read.
 enum ImageDiffLoader {
-    /// Sides up to this size load with the diff; larger ones wait for a click.
-    static let automaticLimit = 32 << 20
-
-    static func load(_ diff: FileDiff, path: String, source: DiffSource, from worktree: Worktree, loadingLarge: Bool) async -> ImageDiffContent? {
-        guard ImageFile.isImage(path) else { return nil }
-        let sides = worktree.blobSides(of: diff, in: source)
-        async let old = read(sides.old, from: worktree, loadingLarge: loadingLarge)
-        async let new = read(sides.new, from: worktree, loadingLarge: loadingLarge)
-        let (oldRead, newRead) = await (old, new)
-        if oldRead.isLFSPointer || newRead.isLFSPointer { return .lfsPointer }
+    static func content(of sides: DiffViewModel.ImageSides, diff: FileDiff) -> ImageDiffContent? {
+        guard case .sides(let old, let new) = sides else { return .lfsPointer }
+        let (oldState, newState) = (state(of: old), state(of: new))
         // A text diff exists only for text images such as SVG; a binary diff has none to offer.
-        guard diff.isBinary || oldRead.state.isImage || newRead.state.isImage else { return nil }
-        return .images(old: oldRead.state, new: newRead.state, offersText: !diff.isBinary)
+        guard diff.isBinary || oldState.isImage || newState.isImage else { return nil }
+        return .images(old: oldState, new: newState, offersText: !diff.isBinary)
     }
 
-    private struct SideRead {
-        var state: ImageSideState
-        var isLFSPointer = false
-    }
-
-    private static func read(_ location: BlobLocation?, from worktree: Worktree, loadingLarge: Bool) async -> SideRead {
-        guard let location else { return SideRead(state: .absent) }
-        let byteCount = await worktree.blobSize(at: location)
-        if let byteCount, byteCount > automaticLimit, !loadingLarge { return SideRead(state: .tooLarge(byteCount: byteCount)) }
-        guard let data = try? await worktree.blobData(at: location) else { return SideRead(state: .unreadable(byteCount: byteCount)) }
-        if LFSPointer(data) != nil { return SideRead(state: .unreadable(byteCount: data.count), isLFSPointer: true) }
-        return SideRead(state: decode(data))
+    private static func state(of side: DiffViewModel.ImageSide) -> ImageSideState {
+        switch side {
+        case .absent: .absent
+        case .tooLarge(let byteCount): .tooLarge(byteCount: byteCount)
+        case .unreadable(let byteCount): .unreadable(byteCount: byteCount)
+        case .data(let data): decode(data)
+        }
     }
 
     /// NSImage decodes every format the image diff offers, PDF as its first page.

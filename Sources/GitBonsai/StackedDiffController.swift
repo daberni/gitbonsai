@@ -14,20 +14,19 @@ final class StackedDiffController {
     private(set) var parts: [DiffViewController] = []
 
     private let staging: StagingUseCase
-    private let worktree: () -> Worktree
+    /// Each file gets a model of its own from this one, so their reads do not replace each other.
+    private var model: DiffViewModel
     let bar = StackedDiffBar()
     private let scroll = NSScrollView()
     private let stack = NSStackView()
     private let countState = EmptyStateView()
 
     private let preferences: DiffPreferences
-    private let trace: TraceSink
 
-    init(staging: StagingUseCase, worktree: @escaping () -> Worktree, preferences: DiffPreferences, trace: TraceSink) {
+    init(staging: StagingUseCase, model: DiffViewModel, preferences: DiffPreferences) {
         self.staging = staging
-        self.worktree = worktree
+        self.model = model
         self.preferences = preferences
-        self.trace = trace
         bar.onClose = { [weak self] in self?.onClose?() }
         bar.onAction = { [weak self] action in self?.run(action) }
         layout()
@@ -91,7 +90,7 @@ final class StackedDiffController {
         }
         var waiting = selections.count
         for file in selections {
-            let part = DiffViewController(staging: staging, worktree: worktree, preferences: preferences, trace: trace, embedded: true)
+            let part = DiffViewController(staging: staging, model: model.sibling(), preferences: preferences, embedded: true)
             part.onClose = { [weak self, weak part] in
                 guard let self, let part else { return }
                 remove(part)
@@ -116,6 +115,12 @@ final class StackedDiffController {
         parts.forEach { $0.close() }
         clearParts()
         files = []
+    }
+
+    /// The tab shows another worktree: the stack closes and new files read from the new one.
+    func use(_ newModel: DiffViewModel) {
+        close()
+        model = newModel
     }
 
     private func clearParts() {

@@ -152,9 +152,9 @@ extension RepositoryViewController {
         rightColumn.showsBar = showsCommitForm(at: row)
         guard let row else { detail.showNothing(); return }
         if viewModel.history.kinds[row] == .wip, let status = viewModel.status {
-            detail.showWorkingDirectory(status: status, worktree: viewModel.worktree)
+            detail.showWorkingDirectory(status: status)
         } else {
-            detail.show(commit: viewModel.history.commits[row], strand: Theme.strand(viewModel.history.rows[row].color), repository: viewModel.repository, isStash: viewModel.history.kinds[row] == .stash)
+            detail.show(commit: viewModel.history.commits[row], strand: Theme.strand(viewModel.history.rows[row].color), isStash: viewModel.history.kinds[row] == .stash)
         }
     }
 

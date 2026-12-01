@@ -12,7 +12,8 @@ final class DetailView: NSView {
     /// The pencil or a double click on the subject asks to edit the shown commit's message.
     var onEditMessage: (() -> Void)?
     /// The file sections below the header, their list and their loading.
-    let files = DetailFilesController()
+    private(set) var model: DetailViewModel
+    let files: DetailFilesController
 
     private let stack = NSStackView()
     var parentTargets: [ObjectName] = []
@@ -33,7 +34,15 @@ final class DetailView: NSView {
     let avatars: AvatarStore
     let pasteboard: Pasteboard
 
-    init(avatars: AvatarStore, pasteboard: Pasteboard) {
+    /// The tab shows another worktree; the panel shows something new right after.
+    func use(_ newModel: DetailViewModel) {
+        model = newModel
+        files.use(newModel)
+    }
+
+    init(model: DetailViewModel, avatars: AvatarStore, pasteboard: Pasteboard) {
+        self.model = model
+        files = DetailFilesController(model: model)
         self.avatars = avatars
         self.pasteboard = pasteboard
         super.init(frame: .zero)
@@ -232,7 +241,7 @@ final class DetailView: NSView {
     // MARK: Working directory
 
     /// The file list appears with its line counts; shown again for a changed status, the panel stays and the list is replaced once the new counts are known, in one step.
-    func showWorkingDirectory(status: RepositoryStatus, worktree: Worktree) {
+    func showWorkingDirectory(status: RepositoryStatus) {
         let head = status.head?.commit
         let isUpdate = isShowingWorkingDirectory && files.list != nil && parentTargets == (head.map { [$0] } ?? [])
         let list: FileListView
@@ -245,7 +254,7 @@ final class DetailView: NSView {
             addMeta(commit: nil, parents: head.map { [$0] } ?? [])
             list = makeFileList()
         }
-        files.loadWorkingDirectory(status: status, worktree: worktree, into: list, isUpdate: isUpdate)
+        files.loadWorkingDirectory(status: status, into: list, isUpdate: isUpdate)
     }
 
     func makeFileList() -> FileListView {

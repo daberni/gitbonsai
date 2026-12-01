@@ -130,7 +130,7 @@ final class SidebarCellView: NSView {
                 text.draw(at: CGPoint(x: limit - text.size().width, y: line1 - text.size().height / 2))
                 limit -= text.size().width + Theme.Space.s
             }
-            drawText(Self.name(of: worktree), font: isCurrent ? Theme.bodyStrong : Theme.bodyMedium, color: faint ? Theme.inkFaint : Theme.ink, x: textX, midY: line1, maxX: limit)
+            drawText(Self.name(of: info), font: isCurrent ? Theme.bodyStrong : Theme.bodyMedium, color: faint ? Theme.inkFaint : Theme.ink, x: textX, midY: line1, maxX: limit)
             drawText(Self.detail(of: info), font: Theme.caption, color: faint ? Theme.inkFaint : Theme.inkMuted, x: textX, midY: line2, maxX: valueRight)
 
         case .row(let row):
@@ -178,8 +178,8 @@ final class SidebarCellView: NSView {
         String(localized: "sidebar.worktree.locked", defaultValue: "locked", bundle: .module, comment: "Marks a locked worktree in the sidebar.")
     }
 
-    private static func name(of worktree: Worktree) -> String {
-        worktree.path.name
+    private static func name(of info: WorktreeInfo) -> String {
+        info.worktree.path.name
     }
 
     /// The second line of a worktree: its branch or detached commit, and how it stands against its upstream.
@@ -212,7 +212,7 @@ final class SidebarCellView: NSView {
         case .header(_, let title, let count, _, _):
             parts = [title, "\(count)"]
         case .worktree(let info, let isCurrent):
-            parts = [name(of: info.worktree), detail(of: info)]
+            parts = [name(of: info), detail(of: info)]
             if isCurrent { parts.append(String(localized: "sidebar.accessibility.current", defaultValue: "current", bundle: .module, comment: "VoiceOver: the worktree this window shows.")) }
             if info.worktree.isLocked { parts.append(lockedText) }
             let changes = info.status?.entries.count ?? 0

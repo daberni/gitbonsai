@@ -12,7 +12,7 @@ final class DiffViewController: NSObject {
     var selection: FileSelection?
 
     let staging: StagingUseCase
-    let worktree: () -> Worktree
+    var model: DiffViewModel
     let header = DiffHeaderView()
     /// The "Diff" mode: each hunk with its header and its selectable lines.
     let hunks = DiffHunkStack()
@@ -42,9 +42,6 @@ final class DiffViewController: NSObject {
     var style: DiffLineStyle
     /// Where the mode and options chosen here are remembered for the next file and launch.
     let preferences: DiffPreferences
-    /// The unified log's category `diff`, where every read is traced.
-    let log: Logger
-    let trace: TraceSink
     /// Every line of the file, read only in the "Whole file" mode.
     var fileLines: [DiffLine] = []
     /// The whole file in the "Whole file" mode, below a notice about the file when there is one.
@@ -53,18 +50,14 @@ final class DiffViewController: NSObject {
     var fileNoticeHeight: NSLayoutConstraint?
     /// The viewer's line each hunk starts with in the "Whole file" mode, where hunk navigation stops.
     var hunkStarts: [Int] = []
-    var loadTask: Task<Void, Never>?
     /// Parses both versions of the shown file for the hunks' syntax colours.
-    var syntaxTask: Task<Void, Never>?
     /// The read under way and what it does once it is in.
     var pending: PendingLoad?
 
-    init(staging: StagingUseCase, worktree: @escaping () -> Worktree, preferences: DiffPreferences, trace: TraceSink, embedded: Bool = false) {
+    init(staging: StagingUseCase, model: DiffViewModel, preferences: DiffPreferences, embedded: Bool = false) {
         self.staging = staging
-        self.worktree = worktree
+        self.model = model
         self.preferences = preferences
-        self.trace = trace
-        log = trace.logger("diff")
         imageMode = preferences.imageMode
         mode = preferences.mode
         style = DiffLineStyle(options: preferences.options)
@@ -72,6 +65,7 @@ final class DiffViewController: NSObject {
         scroll = embedded ? NestedScrollView() : NSScrollView()
         fileViewer = TextViewer(placement: embedded ? .nested : .standalone)
         super.init()
+        model.onEvent = { [weak self] event in self?.handle(event) }
         header.isEmbedded = embedded
         header.onClose = { [weak self] in self?.onClose?() }
         header.onModeChange = { [weak self] in self?.switchMode(to: $0) }

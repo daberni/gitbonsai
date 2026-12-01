@@ -98,7 +98,7 @@ final class DiffLineActionsTests: XCTestCase {
     func testReadingTheSameDiffAgainKeepsTheSelection() async throws {
         let viewer = try select(from: "one", to: "ONE")
         controller.diff.reload()
-        await controller.diff.loadTask?.value
+        try await waitUntil { self.controller.diff.pending == nil }
         XCTAssertTrue(controller.diff.hunks.viewer(ofHunk: 0) === viewer)
         XCTAssertEqual(viewer.selectedText, "one\nONE")
     }
@@ -110,7 +110,7 @@ final class DiffLineActionsTests: XCTestCase {
         let text = viewer.textView.string as NSString
         viewer.textView.selectionManager.setSelectedRanges([text.range(of: "two")])
         controller.diff.reload()
-        await controller.diff.loadTask?.value
+        try await waitUntil { self.controller.diff.pending == nil }
         XCTAssertEqual(viewer.selectedText, "two")
         controller.diff.switchMode(to: .diff)
     }

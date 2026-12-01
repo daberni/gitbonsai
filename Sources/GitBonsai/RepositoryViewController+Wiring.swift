@@ -11,8 +11,8 @@ extension RepositoryViewController {
         fetchUseCase.onRemotesChanged = { [weak self] in
             guard let self else { return }
             showFetchState()
-            sidebar.remotes = fetchUseCase.remotes
-            sidebar.reload(from: viewModel)
+            sidebarModel.remotes = fetchUseCase.remotes
+            sidebar.reload(from: sidebarModel)
         }
         toolbar.pullMenu = { [weak self] in MenuAdapter.menu(self?.menuBuilder.toolbarMenu(.pull) ?? []) }
         toolbar.pushMenu = { [weak self] in MenuAdapter.menu(self?.menuBuilder.toolbarMenu(.push) ?? []) }
@@ -30,7 +30,7 @@ extension RepositoryViewController {
 
         sidebar.onSelectCommit = { [weak self] sha in self?.history.navigate(to: sha) }
         sidebar.onCheckout = { [weak self] target, worktreePath in self?.checkoutUseCase.perform(target, worktreePath: worktreePath) }
-        sidebar.onSwitchWorktree = { [weak self] worktree in _ = self?.onSwitchWorktree?(worktree) }
+        sidebar.onSwitchWorktree = { [weak self] info in _ = self?.onSwitchWorktree?(info.worktree) }
         sidebar.onOpenPanel = { [weak self] panel, anchor in
             guard let self else { return }
             switch panel {

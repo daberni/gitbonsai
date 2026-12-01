@@ -71,6 +71,7 @@ final class RepositoryViewController: NSObject {
     let toolbar = RepositoryToolbar()
     let sidebar: SidebarView
     let detail: DetailView
+    let sidebarModel: SidebarModel
     var inlineReword: RewordUseCase!
     let statusLabel = NSTextField(labelWithString: "")
     private var didReportLoaded = false
@@ -85,8 +86,10 @@ final class RepositoryViewController: NSObject {
     init(context: RepositoryContext) {
         self.context = context
         viewModel = context.model
+        let model = context.model
         sidebar = SidebarView(sessions: context.app.sessions)
-        detail = DetailView(avatars: context.app.avatars, pasteboard: context.app.pasteboard)
+        sidebarModel = SidebarModel(model: model)
+        detail = DetailView(model: DetailViewModel(worktree: model.worktree), avatars: context.app.avatars, pasteboard: context.app.pasteboard)
         history = HistoryViewController(context: context)
         checkoutUseCase = CheckoutUseCase(context: context)
         commitActions = CommitActions(context: context)
@@ -108,10 +111,9 @@ final class RepositoryViewController: NSObject {
         remoteActions = RemoteActions(context: context)
         createBranch = CreateBranchUseCase(context: context)
         worktreeActions = WorktreeActions(context: context)
-        let model = viewModel
         let preferences = DiffPreferences(defaults: context.app.persistence.defaults)
-        diff = DiffViewController(staging: staging, worktree: { model.worktree }, preferences: preferences, trace: context.app.trace)
-        stackedDiff = StackedDiffController(staging: staging, worktree: { model.worktree }, preferences: preferences, trace: context.app.trace)
+        diff = DiffViewController(staging: staging, model: DiffViewModel(worktree: model.worktree, trace: context.app.trace), preferences: preferences)
+        stackedDiff = StackedDiffController(staging: staging, model: DiffViewModel(worktree: model.worktree, trace: context.app.trace), preferences: preferences)
         super.init()
         context.lifecycle.view = view
         conflicts = ConflictViewController(context: context) { [weak self] in self?.conflictSides() ?? ConflictSides(ours: "HEAD", theirs: "MERGE_HEAD") }
@@ -223,15 +225,25 @@ final class RepositoryViewController: NSObject {
             statusLabel.stringValue = text
         case .fetchActivity:
             showFetchState()
+        case .worktreeSwitched(let worktree):
+            panelsShow(worktree)
         case .worktreeReplaced(let path):
             context.lifecycle.watch(root: path)
             onWorktreeReplaced?()
         }
     }
 
+    /// The panels' models belong to one worktree; another one gets new ones, and what the panels showed closes.
+    private func panelsShow(_ worktree: Worktree) {
+        detail.use(DetailViewModel(worktree: worktree))
+        diff.use(DiffViewModel(worktree: worktree, trace: context.app.trace))
+        stackedDiff.use(DiffViewModel(worktree: worktree, trace: context.app.trace))
+        conflicts.use(ConflictModel(worktree: worktree))
+    }
+
     /// The refs, stashes, worktrees or status changed: the sidebar and the pills on the visible rows follow.
     private func snapshotChanged() {
-        sidebar.reload(from: viewModel)
+        sidebar.reload(from: sidebarModel)
         history.metadataChanged()
     }
 

@@ -9,7 +9,8 @@ extension DetailView {
 
     /// The header is known at once and replaces the old one; the file sections follow once git has answered.
     /// A stash names only the commit it was made on as its parent.
-    func show(commit: Commit, strand: NSColor, repository: Repository, isStash: Bool = false) {
+    func show(commit: Commit, strand: NSColor, isStash: Bool = false) {
+        let repository = model.repository
         let previous = files.commitSection
         reset(title: String(localized: "detail.commit.title", defaultValue: "Commit", bundle: .module, comment: "Detail panel title for one commit"))
         let access = messageAccess?(commit)
@@ -63,7 +64,7 @@ extension DetailView {
         add(section.header)
         add(section.list)
         if previous?.commitID != commit.id { scroll(.zero) }
-        files.loadCommit(commit, repository: repository, isStash: isStash, into: section)
+        files.loadCommit(commit, isStash: isStash, into: section)
     }
 
     // MARK: Parts

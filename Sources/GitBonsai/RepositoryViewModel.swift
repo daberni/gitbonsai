@@ -48,6 +48,8 @@ final class RepositoryViewModel {
         case statusLine(String)
         /// A fetch started or ended, also one started by the auto fetch.
         case fetchActivity
+        /// The tab shows another worktree, switched to or replacing a removed one; the panels' models belong to the old one.
+        case worktreeSwitched(Worktree)
         /// The shown worktree was removed outside the app and the tab moved to another one; the path is the new working tree.
         case worktreeReplaced(FilePath)
     }
@@ -162,6 +164,7 @@ final class RepositoryViewModel {
     /// Shows another worktree of the same repository in place.
     func switchWorktree(to worktree: Worktree) {
         self.worktree = worktree
+        onChange?(.worktreeSwitched(worktree))
         onChange?(.snapshotChanged)
         Task { await refresh(note: worktreeShownNote(path: worktree.path), focus: .current) }
     }
@@ -177,6 +180,7 @@ final class RepositoryViewModel {
         let shown = worktree.path
         guard let replacement = await repository.replacement(for: worktree), worktree.path == shown else { return }
         worktree = replacement
+        onChange?(.worktreeSwitched(replacement))
         onChange?(.snapshotChanged)
         let removed = shown.name
         let shownNow = replacement.path.name
