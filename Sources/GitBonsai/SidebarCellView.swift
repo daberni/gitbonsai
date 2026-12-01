@@ -12,11 +12,16 @@ final class SidebarCellView: NSView {
     /// Whether a section or folder shows its children; drives the chevron and a folder's count.
     var isExpanded = false { didSet { if isExpanded != oldValue { needsDisplay = true; updateAccessibility() } } }
     /// The plus of the Local and Worktrees headers.
-    let plusButton = PlusButton()
+    let plusButton = LinkButton(frame: .zero)
 
     init() {
         super.init(frame: .zero)
         identifier = Self.identifier
+        plusButton.isBordered = false
+        plusButton.imagePosition = .imageOnly
+        plusButton.imageScaling = .scaleNone
+        plusButton.image = Self.plusImage
+        plusButton.refusesFirstResponder = true
         plusButton.isHidden = true
         addSubview(plusButton)
         setAccessibilityElement(true)
@@ -69,6 +74,12 @@ final class SidebarCellView: NSView {
         plusButton.frame = slotRect.insetBy(dx: -Theme.Space.xs, dy: -Theme.Space.xs)
     }
 
+    /// A reused cell can be laid out before it is in the outline, where the slot falls back to the full width; place the button again once the scroller reserve is known.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        needsLayout = true
+    }
+
     // MARK: Drawing
 
     override func draw(_ dirtyRect: NSRect) {
@@ -94,18 +105,12 @@ final class SidebarCellView: NSView {
         }
 
         switch node.item {
-        case .header(_, let title, let count, let icon, let plus):
+        case .header(_, let title, let count, let icon, _):
             (isExpanded ? Glyph.chevronDown : .chevronRight).draw(in: columnA.insetBy(dx: M.chevronInset, dy: M.chevronInset), color: Theme.inkMuted, context: context)
             icon.draw(in: columnB.insetBy(dx: M.iconInset, dy: M.iconInset), color: Theme.inkMuted, context: context)
             let limit = drawValue("\(count)", atY: rect.midY)
             let label = NSAttributedString(string: title.uppercased(with: AppLanguage.locale), attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
             label.draw(with: CGRect(x: textX, y: rect.midY - label.size().height / 2, width: limit - textX, height: label.size().height), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-            if plus {
-                let circle = NSBezierPath(ovalIn: slot.insetBy(dx: Theme.Stroke.hairline / 2, dy: Theme.Stroke.hairline / 2))
-                Theme.surface2.setFill(); circle.fill()
-                Theme.hairline.setStroke(); circle.stroke()
-                Glyph.plus.draw(in: slot.insetBy(dx: M.plusInset, dy: M.plusInset), color: Theme.inkMuted, context: context)
-            }
 
         case .worktree(let info, let isCurrent):
             let worktree = info.worktree
@@ -229,21 +234,17 @@ final class SidebarCellView: NSView {
     }
 }
 
-/// The round plus of a section header; drawn by the cell, so the button itself only takes the click and gives VoiceOver a button.
-final class PlusButton: NSButton {
-    init() {
-        super.init(frame: .zero)
-        isBordered = false
-        title = ""
-        imagePosition = .noImage
-        setButtonType(.momentaryChange)
-        setAccessibilityRole(.button)
-        refusesFirstResponder = true
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    override func draw(_ dirtyRect: NSRect) {}
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+extension SidebarCellView {
+    /// The round plus of the Local and Worktrees headers; the button shows it as its image, since a borderless button without title or image does not take clicks.
+    static let plusImage: NSImage = {
+        let size = M.slot
+        return NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            let circle = NSBezierPath(ovalIn: rect.insetBy(dx: Theme.Stroke.hairline / 2, dy: Theme.Stroke.hairline / 2))
+            Theme.surface2.setFill(); circle.fill()
+            Theme.hairline.setStroke(); circle.stroke()
+            Glyph.plus.draw(in: rect.insetBy(dx: M.plusInset, dy: M.plusInset), color: Theme.inkMuted, context: context)
+            return true
+        }
+    }()
 }

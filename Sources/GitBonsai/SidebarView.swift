@@ -230,7 +230,7 @@ final class SidebarView: NSView {
         return NSRect(x: M.rowInset, y: rect.minY, width: outlineView.contentWidth - 2 * M.rowInset, height: rect.height)
     }
 
-    @objc func plusClicked(_ sender: PlusButton) {
+    @objc func plusClicked(_ sender: NSButton) {
         let row = outlineView.row(for: sender)
         guard case .header(let key, _, _, _, _) = node(atRow: row)?.item else { return }
         if key == "local" { onNewBranch?() } else if key == "worktrees" { onNewWorktree?() }

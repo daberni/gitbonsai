@@ -88,6 +88,20 @@ final class SidebarTests: XCTestCase {
         return (fixture, sidebar, window)
     }
 
+    /// A borderless button without title or image reports no content to `NSButtonCell.hitTest`, so a mouse click never started tracking.
+    func testHeaderPlusTakesAMouseClick() async throws {
+        let (_, sidebar, window) = try await sidebar()
+        defer { window.close() }
+        let row = try XCTUnwrap((0..<sidebar.outlineView.numberOfRows).first { if case .header("local", _, _, _, _) = sidebar.node(atRow: $0)?.item { true } else { false } })
+        let cell = try XCTUnwrap(sidebar.outlineView.view(atColumn: 0, row: row, makeIfNecessary: true) as? SidebarCellView)
+        cell.layoutSubtreeIfNeeded()
+        let button = cell.plusButton
+        let center = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
+        let click = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: center, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        XCTAssertFalse(button.isHidden)
+        XCTAssertNotEqual(button.cell?.hitTest(for: click, in: button.bounds, of: button), [])
+    }
+
     func testCollapsingAFolderIsStoredAndRestoredByANewSidebar() async throws {
         let (fixture, sidebar, window) = try await sidebar()
         defer { window.close() }
