@@ -80,6 +80,9 @@ final class TextViewer: NSView {
         scroll.contentView.postsBoundsChangedNotifications = true
         gutter.viewer = self
         backdrop.viewer = self
+        // A line scrolled partly out of view starts above the gutter and the backdrop; AppKit no longer clips drawing to a view's bounds by default, so its wash would cover what sits above the viewer, such as the file header.
+        gutter.clipsToBounds = true
+        backdrop.clipsToBounds = true
         findBar.viewer = self
         findBar.isHidden = true
         arrangeViews()
@@ -224,12 +227,14 @@ final class TextViewer: NSView {
         var result: [(Int, CGFloat, CGFloat)] = []
         // While the scroll view rubber-bands past either end, the visible rect reaches outside the text, where the lookup finds no line.
         let textHeight = max(textView.frame.height - 1, 0)
-        var y = min(max(visible.minY, 0), textHeight)
-        // Below the last line the lookup answers with the last line again; the loop ends there.
-        while y < visible.maxY, let position = layoutManager.textLineForPosition(y), position.index > (result.last?.0 ?? -1) {
+        let y = min(max(visible.minY, 0), textHeight)
+        // Walks by index from the first line in view: a lookup by position at the next line's top can answer with the same line again when a line is a fraction of a point taller than the rest, as one with an emoji from a fallback font.
+        guard let first = layoutManager.textLineForPosition(y) else { return [] }
+        var index = first.index
+        while let position = layoutManager.textLineForIndex(index), position.yPos < visible.maxY {
             let top = convert(NSPoint(x: 0, y: position.yPos), from: textView).y
             result.append((position.index, top, position.height))
-            y = position.yPos + max(position.height, 1)
+            index += 1
         }
         return result
     }

@@ -348,6 +348,36 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// A hunk of table rows wider than the view, one of them with an emoji that lays its line out a fraction taller: every line below keeps its numbers and wash. The whole file scrolled half a line keeps the top line's wash off the header.
+    func testDiffWithLongLines() async throws {
+        let repo = try repository()
+        let row = { (term: String, note: String) in "| \(term) | " + String(repeating: "\(note) ", count: 40) + "|" }
+        let before = (1...10).map { "line \($0)" } + ["| Term | Note |", "|------|------|"] + (1...14).map { row("Old \($0)", $0 == 4 ? "⚠️ conflict — open" : "old note") } + (1...10).map { "tail \($0)" }
+        let after = (1...10).map { "line \($0)" } + ["| Term | Note |", "|------|------|"] + (1...16).map { row("New \($0)", $0 == 4 ? "⚠️ conflict — open" : "new note") } + (1...10).map { "tail \($0)" }
+        try repo.write("Glossary.md", before.joined(separator: "\n") + "\n")
+        _ = try repo.git(["add", "Glossary.md"], date: nil)
+        _ = try repo.git(["commit", "-q", "-m", "Add the glossary"], date: "2024-01-01T08:00:00+0000")
+        try repo.write("Glossary.md", after.joined(separator: "\n") + "\n")
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            controller.openFile(FileSelection(path: "Glossary.md", originalPath: nil, source: .unstaged))
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-long-lines-\(name)")
+            window.close()
+        }
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look) { DiffPreferences(defaults: $0).mode = .file }
+            controller.openFile(FileSelection(path: "Glossary.md", originalPath: nil, source: .unstaged))
+            try await settle()
+            let viewer = controller.diff.fileViewer
+            viewer.scroll.contentView.scroll(to: NSPoint(x: 0, y: 12 * Theme.TextViewer.lineHeight + Theme.TextViewer.lineHeight / 2))
+            viewer.scroll.reflectScrolledClipView(viewer.scroll.contentView)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "whole-file-scrolled-\(name)")
+            window.close()
+        }
+    }
+
     /// Lines selected in one hunk of an unstaged diff: the selection over the washes, and the hunk's buttons acting on the lines.
     func testDiffWithSelectedLines() async throws {
         let repo = try repository()

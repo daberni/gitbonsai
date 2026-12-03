@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- Diffs: line numbers and colours no longer stop after an emoji.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
