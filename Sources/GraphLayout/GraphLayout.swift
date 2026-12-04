@@ -24,12 +24,15 @@ public struct GraphEdge: Sendable, Hashable {
     public let kind: EdgeKind
     /// Stable color index for the branch strand this edge belongs to.
     public let color: Int
+    /// The edge belongs to a side strand, such as a stash's strand down to its base, in every row the strand passes; it is drawn dashed.
+    public let isSideStrand: Bool
 
-    public init(fromLane: Lane, toLane: Lane, kind: EdgeKind, color: Int) {
+    public init(fromLane: Lane, toLane: Lane, kind: EdgeKind, color: Int, isSideStrand: Bool = false) {
         self.fromLane = fromLane
         self.toLane = toLane
         self.kind = kind
         self.color = color
+        self.isSideStrand = isSideStrand
     }
 }
 
@@ -66,6 +69,7 @@ public struct GraphLayout: Sendable {
     private struct ActiveLane {
         var expected: ObjectName
         var color: Int
+        var isSideStrand = false
     }
 
     /// Lane slots between the last row and the next one; nil slots are free for reuse.
@@ -116,7 +120,7 @@ public struct GraphLayout: Sendable {
             color = active.color
             for child in waiting.dropFirst() {
                 if let childLane = lanes[child] {
-                    edges.append(GraphEdge(fromLane: child, toLane: lane, kind: .fromChild, color: childLane.color))
+                    edges.append(GraphEdge(fromLane: child, toLane: lane, kind: .fromChild, color: childLane.color, isSideStrand: childLane.isSideStrand))
                 }
                 lanes[child] = nil
             }
@@ -134,7 +138,7 @@ public struct GraphLayout: Sendable {
         for (index, active) in lanes.enumerated() where index != lane {
             guard let active else { continue }
             if index == 0, reservedFor != nil { continue }
-            edges.append(GraphEdge(fromLane: index, toLane: index, kind: .passThrough, color: active.color))
+            edges.append(GraphEdge(fromLane: index, toLane: index, kind: .passThrough, color: active.color, isSideStrand: active.isSideStrand))
         }
 
         var parents: [ObjectName] = []
@@ -143,9 +147,9 @@ public struct GraphLayout: Sendable {
         }
 
         if let firstParent = parents.first {
-            lanes[lane] = ActiveLane(expected: firstParent, color: color)
+            lanes[lane] = ActiveLane(expected: firstParent, color: color, isSideStrand: isSideStrand)
             lanesExpecting[firstParent, default: []].append(lane)
-            edges.append(GraphEdge(fromLane: lane, toLane: lane, kind: .straight, color: color))
+            edges.append(GraphEdge(fromLane: lane, toLane: lane, kind: .straight, color: color, isSideStrand: isSideStrand))
         } else {
             lanes[lane] = nil
         }

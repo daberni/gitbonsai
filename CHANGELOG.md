@@ -7,6 +7,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Fixed
 
 - Diffs: line numbers and colours no longer stop after an emoji.
+- A stash's strand stays dashed to its base commit.
 
 ## [0.3.0] - 2026-12-01
 

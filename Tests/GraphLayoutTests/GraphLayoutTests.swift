@@ -196,4 +196,27 @@ final class GraphLayoutTests: XCTestCase {
         }
         return commits.reversed()
     }
+
+    func testStashStrandStaysSideStrandInEveryRowDownToItsBase() {
+        var layout = GraphLayout(pinned: "H")
+        // Two stashes on base B, several commits on HEAD's branch between them and B, and a merge whose strand crosses the rows.
+        layout.append(commit("S1", parents: ["B"]), isSideStrand: true)
+        layout.append(commit("S2", parents: ["B"]), isSideStrand: true)
+        layout.append(commit("H", parents: ["G", "F"]))
+        layout.append(commit("F", parents: ["B"]))
+        layout.append(commit("G", parents: ["E"]))
+        layout.append(commit("E", parents: ["B"]))
+        layout.append(commit("B", parents: ["A"]))
+        layout.append(commit("A"))
+        let stashLanes = Set(layout.rows[0...1].map(\.lane))
+        for row in layout.rows.dropLast(2) {
+            for edge in row.edges {
+                XCTAssertEqual(edge.isSideStrand, stashLanes.contains(edge.fromLane), "\(row.commitID) \(edge)")
+            }
+        }
+        let base = layout.rows[6]
+        XCTAssertEqual(base.edges.filter { $0.kind == .fromChild && $0.isSideStrand }.count, 2)
+        XCTAssertFalse(base.edges.contains { $0.kind == .straight && $0.isSideStrand })
+        XCTAssertTrue(layout.rows[7].edges.isEmpty)
+    }
 }

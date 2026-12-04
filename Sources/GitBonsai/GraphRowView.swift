@@ -78,14 +78,14 @@ final class GraphRowView: NSView {
             for edge in previous.edges where edge.kind != .fromChild {
                 let target = Self.targetLane(of: edge, nextRow: model.row)
                 let isWipStrand = edge.fromLane == model.wipLaneAbove
-                let dashed = isWipStrand || (Self.isParked(model.previousKind) && edge.fromLane == previous.lane)
+                let dashed = isWipStrand || edge.isSideStrand
                 stroke(context, from: laneX(edge.fromLane), to: laneX(target), startY: midY - height, color: isWipStrand ? Theme.inkMuted : Self.color(of: edge, kind: model.previousKind, row: previous), dashed: dashed)
             }
         }
         for edge in model.row.edges where edge.kind != .fromChild {
             let target = Self.targetLane(of: edge, nextRow: model.next)
             let isWipStrand = edge.fromLane == model.wipLaneBelow
-            let dashed = isWipStrand || (Self.isParked(model.kind) && edge.fromLane == model.row.lane)
+            let dashed = isWipStrand || edge.isSideStrand
             stroke(context, from: laneX(edge.fromLane), to: laneX(target), startY: midY, color: isWipStrand ? Theme.inkMuted : Self.color(of: edge, kind: model.kind, row: model.row), dashed: dashed)
         }
         let nodeCenter = CGPoint(x: nodeX, y: midY)
@@ -117,10 +117,6 @@ final class GraphRowView: NSView {
     }
 
     // MARK: Strands
-
-    private static func isParked(_ kind: HistoryRows.Kind?) -> Bool {
-        kind == .stash || kind == .wip
-    }
 
     private static func color(of edge: GraphEdge, kind: HistoryRows.Kind?, row: GraphRow) -> NSColor {
         kind == .wip && edge.fromLane == row.lane ? Theme.inkMuted : Theme.strand(edge.color)
