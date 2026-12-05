@@ -103,7 +103,7 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
-    /// A merge stopped on conflicts in two files: the banner counts them and the working directory lists them.
+    /// A merge stopped on conflicts in two files, with a staged and an unstaged file beside them: the banner counts the conflicts and the working directory lists them first.
     func testOperationBannerWithConflicts() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-banner", isDirectory: true)
         try? FileManager.default.removeItem(at: folder)
@@ -122,6 +122,9 @@ final class SnapshotTests: XCTestCase {
         try repo.write("Roots.swift", "let depth = 3\n")
         _ = try repo.git(["commit", "-q", "-am", "Grow gold and deeper"], date: date)
         _ = try? repo.git(["merge", "feature/leaves"], date: date)
+        try repo.write("Bark.swift", "let rough = true\n")
+        _ = try repo.git(["add", "Bark.swift"])
+        try repo.write("Moss.swift", "let damp = true\n")
         for (name, look) in Self.looks {
             let (_, controller, window) = try await tab(in: repo, appearance: look)
             controller.showWorkingDirectory()

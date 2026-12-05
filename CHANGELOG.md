@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- Working directory: Conflicts come first and lists are sorted by path.
+
 ### Fixed
 
 - Diffs: line numbers and colours no longer stop after an emoji.
