@@ -5,7 +5,7 @@ extension FileRowView {
     static let identifier = NSUserInterfaceItemIdentifier("fileRow")
 }
 
-/// The table under `FileListView`: clicks, arrows and menus go to the list's own rules, everything else (type-select, focus) is the table's.
+/// The table under `FileListView`: clicks, arrows and menus go to the list's own rules, Space to staging, everything else (type-select, focus) is the table's.
 final class FileTable: NSTableView {
     /// The `files.load` interval of the rows handed over last, ended by the next draw.
     var loading: Signposts.Interval?
@@ -17,6 +17,10 @@ final class FileTable: NSTableView {
     }
 
     weak var list: FileListView?
+
+    /// The file list of `window` has the focus; the staging keys then act on its selected files.
+    @MainActor
+    static func isFocused(in window: NSWindow?) -> Bool { window?.firstResponder is FileTable }
 
     override var acceptsFirstResponder: Bool { list?.takesFocus ?? false }
 
@@ -50,6 +54,11 @@ final class FileTable: NSTableView {
     }
 
     override func keyDown(with event: NSEvent) {
+        // Space, the primary action on a selection as Quick Look is in Finder, stages or unstages; letters stay with type-select.
+        if event.charactersIgnoringModifiers == " ", event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty {
+            list?.onToggle?()
+            return
+        }
         let extending = event.modifierFlags.contains(.shift)
         switch event.specialKey {
         case .upArrow?: list?.moveSelection(by: -1, extending: extending)

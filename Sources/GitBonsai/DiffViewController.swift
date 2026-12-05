@@ -7,8 +7,10 @@ import os
 /// Embedded in `StackedDiffController` it shows one of several files: as tall as its content, scrolled by the stack around it.
 @MainActor
 final class DiffViewController: NSObject {
-    let view = NSView()
+    let view = DiffRootView()
     var onClose: (() -> Void)?
+    /// `n` and `p`: the file list selects the next or previous file.
+    var onStepFile: ((Int) -> Void)?
     var selection: FileSelection?
 
     let staging: StagingUseCase
@@ -62,10 +64,12 @@ final class DiffViewController: NSObject {
         mode = preferences.mode
         style = DiffLineStyle(options: preferences.options)
         isEmbedded = embedded
+        view.takesKeys = !embedded
         scroll = embedded ? NestedScrollView() : NSScrollView()
         fileViewer = TextViewer(placement: embedded ? .nested : .standalone)
         super.init()
         model.onEvent = { [weak self] event in self?.handle(event) }
+        view.onKey = { [weak self] key in self?.handleKey(key) ?? false }
         header.isEmbedded = embedded
         header.onClose = { [weak self] in self?.onClose?() }
         header.onModeChange = { [weak self] in self?.switchMode(to: $0) }
@@ -187,7 +191,7 @@ final class DiffViewController: NSObject {
     }
 
     /// The same in the whole file: by the viewer's lines and offsets.
-    private func jumpToChange(forward: Bool) {
+    func jumpToChange(forward: Bool) {
         let top = fileViewer.topLine
         let current = fileViewer.topOffset
         let offset = { (line: Int) in min(CGFloat(line) * Theme.TextViewer.lineHeight, self.fileViewer.lastTopOffset) }

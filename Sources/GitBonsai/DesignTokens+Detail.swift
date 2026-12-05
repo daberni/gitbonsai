@@ -76,6 +76,8 @@ extension Theme {
         static let headerHeight = Window.columnHeader + Space.m
         static let lineHeight: CGFloat = 20
         static let hunkHeight: CGFloat = 32
+        /// The bar at the leading edge of the current hunk's header.
+        static let currentHunkBar = Stroke.strand
         static let numberColumn: CGFloat = 44
         static let signColumn: CGFloat = 16
         static let textInset = Space.s

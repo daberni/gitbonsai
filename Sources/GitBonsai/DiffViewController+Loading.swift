@@ -131,6 +131,7 @@ extension DiffViewController {
         if showsFile, let diff {
             showWholeFile(diff, notice: notices.isEmpty ? nil : notices.joined(separator: " · "))
         }
+        if case .start = scrolling { hunks.currentHunk = nil }
         hunks.reload(notices: showsHunks ? notices : [], lineCounts: showsHunks ? shownLineCounts : [], lines: showsHunks ? shownTexts : [], force: false)
         fitEmbeddedHeight()
         showOverview(hunks: showsHunks, file: showsFile)

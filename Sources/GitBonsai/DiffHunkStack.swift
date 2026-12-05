@@ -27,9 +27,25 @@ final class DiffHunkStack: NSView {
     private var noticeViews: [DiffNoticeView] = []
     /// The hunk whose text is selected; only one hunk holds a selection at a time.
     private(set) var selectedHunk: Int?
+    /// The hunk the single-key commands step to and act on; its header is marked.
+    var currentHunk: Int? {
+        didSet { for (hunk, slot) in slots { slot.header.isCurrent = hunk == currentHunk } }
+    }
     private var isSyncing = false
 
     override var isFlipped: Bool { true }
+
+    /// Takes the focus while the hunk view that had it goes away, so the diff's single-key commands keep working after a reload or a jump.
+    override var acceptsFirstResponder: Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+    }
+
+    private var hasFocusInside: Bool {
+        guard let focus = window?.firstResponder as? NSView else { return false }
+        return focus !== self && focus.isDescendant(of: self)
+    }
 
     static var gutterWidth: CGFloat { 2 * Theme.Diff.numberColumn + Theme.Diff.signColumn }
 
@@ -43,6 +59,7 @@ final class DiffHunkStack: NSView {
             return
         }
         self.lines = lines
+        let keepsFocus = hasFocusInside
         slots.values.forEach { $0.removeFromSuperview() }
         slots = [:]
         selectedHunk = nil
@@ -61,6 +78,8 @@ final class DiffHunkStack: NSView {
             defer { y += Self.height(ofLines: count) }
             return y
         }
+        currentHunk = HunkNavigation.kept(current: currentHunk, count: lineCounts.count)
+        if keepsFocus { window?.makeFirstResponder(self) }
         update()
     }
 
@@ -96,6 +115,7 @@ final class DiffHunkStack: NSView {
             return rect.minY < reach.maxY && rect.maxY > reach.minY
         })
         for (hunk, slot) in slots where !wanted.contains(hunk) && hunk != selectedHunk {
+            if let focus = window?.firstResponder as? NSView, focus.isDescendant(of: slot) { window?.makeFirstResponder(self) }
             slot.removeFromSuperview()
             slots[hunk] = nil
         }
@@ -124,6 +144,7 @@ final class DiffHunkStack: NSView {
             slot.viewer.colour(delegate.colours(ofHunk: hunk))
             delegate.configure(slot.header, hunk: hunk, selectedLines: [])
         }
+        slot.header.isCurrent = hunk == currentHunk
         slot.viewer.onSelectionChange = { [weak self] _ in self?.selectionChanged(in: hunk) }
         slot.viewer.contextMenuItems = { [weak self, weak slot] in
             guard let self, let slot else { return [] }
@@ -150,6 +171,7 @@ final class DiffHunkStack: NSView {
                 delegate?.configure(other.header, hunk: previous, selectedLines: [])
             }
             selectedHunk = hunk
+            currentHunk = hunk
         } else if lines.isEmpty, selectedHunk == hunk {
             selectedHunk = nil
         }

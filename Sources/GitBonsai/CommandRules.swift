@@ -100,6 +100,20 @@ enum CommandBlocker: Sendable, Equatable {
     case onlyOneTab
     /// No tab is open at the number's place.
     case noSuchTab
+    /// The diff's hunk commands need the focus in the diff.
+    case diffNotFocused
+    /// The file commands act on the selection of the focused file list.
+    case fileListNotFocused
+    /// The diff shows no hunk to step to or act on.
+    case noHunks
+    /// Hunks are staged in the "Diff" mode only.
+    case wholeFileMode
+    /// Word diff or ignored whitespace changes the hunks, so they no longer apply to the file.
+    case hunksChangedByOptions
+    /// A commit's or stash's diff: nothing in it can be staged or discarded.
+    case notWorkingDirectory
+    /// Staged changes are unstaged, not discarded.
+    case stagedChanges
 }
 
 /// The enabled rules of the repository commands, one function per command family. Nil means the command can run.
@@ -283,5 +297,66 @@ enum CommandRules {
         if positions.contains(where: { line[$0].parentCount > 1 }) { return .containsMerge }
         if line[..<first].contains(where: { $0.parentCount > 1 }) { return .mergeAbove }
         return line[last].parentCount == 0 ? .rootCommit : nil
+    }
+
+    // MARK: Diff keys
+
+    static func stepHunk(_ state: DiffKeyState) -> CommandBlocker? {
+        if !state.hasFocus { return .diffNotFocused }
+        return state.stops == 0 ? .noHunks : nil
+    }
+
+    static func stepFile(_ state: DiffKeyState) -> CommandBlocker? {
+        state.hasFocus ? nil : .diffNotFocused
+    }
+
+    /// What every hunk action needs before the side it acts on.
+    private static func hunkAction(_ state: DiffKeyState) -> CommandBlocker? {
+        if !state.hasFocus { return .diffNotFocused }
+        if state.showsWholeFile { return .wholeFileMode }
+        if state.stops == 0 { return .noHunks }
+        if state.hunksChanged { return .hunksChangedByOptions }
+        return nil
+    }
+
+    static func stageHunk(_ state: DiffKeyState) -> CommandBlocker? {
+        if let blocker = hunkAction(state) { return blocker }
+        if state.isUnstageable { return .nothingToStage }
+        return state.isStageable ? nil : .notWorkingDirectory
+    }
+
+    static func unstageHunk(_ state: DiffKeyState) -> CommandBlocker? {
+        if let blocker = hunkAction(state) { return blocker }
+        if state.isStageable { return .nothingToUnstage }
+        return state.isUnstageable ? nil : .notWorkingDirectory
+    }
+
+    static func toggleHunk(_ state: DiffKeyState) -> CommandBlocker? {
+        if let blocker = hunkAction(state) { return blocker }
+        return state.isStageable || state.isUnstageable ? nil : .notWorkingDirectory
+    }
+
+    static func discardHunk(_ state: DiffKeyState) -> CommandBlocker? {
+        if let blocker = hunkAction(state) { return blocker }
+        if state.isUnstageable { return .stagedChanges }
+        return state.isStageable ? nil : .notWorkingDirectory
+    }
+
+    // MARK: File list keys
+
+    private static func fileAction(_ state: FileKeyState) -> CommandBlocker? {
+        if state.count == 0 { return .notWorkingDirectory }
+        return state.hasConflicts ? .conflicts : nil
+    }
+
+    static func toggleFiles(_ state: FileKeyState) -> CommandBlocker? {
+        if let blocker = fileAction(state) { return blocker }
+        return state.allStageable || state.allUnstageable ? nil : .notWorkingDirectory
+    }
+
+    static func discardFiles(_ state: FileKeyState) -> CommandBlocker? {
+        if let blocker = fileAction(state) { return blocker }
+        if state.allUnstageable { return .stagedChanges }
+        return state.allStageable ? nil : .notWorkingDirectory
     }
 }

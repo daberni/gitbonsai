@@ -35,6 +35,8 @@ final class FileListView: NSView {
     /// The selection changed by a click or a key; empty when the last file was deselected.
     var onSelect: (([FileSelection]) -> Void)?
     var onAction: (([FileSelection], FileRowView.Action) -> Void)?
+    /// Space while the list has the focus.
+    var onToggle: (() -> Void)?
     /// The context menu's entries for the files it acts on; none leaves the row without a menu.
     var menuItems: (([FileRowView.Model]) -> [NSMenuItem])?
     /// In row order.

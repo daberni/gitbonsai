@@ -151,3 +151,45 @@ final class CommandRulesTests: XCTestCase {
         XCTAssertEqual(CommandRules.squash(RepositoryCommandState(headSHA: "d"), selected: ["c", "b"], line: line), .detachedHead)
     }
 }
+
+/// The diff's single-key commands: the focus first, then the mode and options, then the side the diff shows.
+final class DiffKeyRulesTests: XCTestCase {
+    private let unstaged = DiffKeyState(hasFocus: true, stops: 2, isStageable: true)
+    private let staged = DiffKeyState(hasFocus: true, stops: 2, isUnstageable: true)
+
+    func testEveryCommandNeedsTheFocus() {
+        var state = unstaged
+        state.hasFocus = false
+        for rule in [CommandRules.stepHunk, CommandRules.stepFile, CommandRules.stageHunk, CommandRules.unstageHunk, CommandRules.toggleHunk, CommandRules.discardHunk] {
+            XCTAssertEqual(rule(state), .diffNotFocused)
+        }
+    }
+
+    func testSidesDecideStagingUnstagingAndDiscarding() {
+        XCTAssertNil(CommandRules.stageHunk(unstaged))
+        XCTAssertEqual(CommandRules.unstageHunk(unstaged), .nothingToUnstage)
+        XCTAssertNil(CommandRules.discardHunk(unstaged))
+        XCTAssertEqual(CommandRules.stageHunk(staged), .nothingToStage)
+        XCTAssertNil(CommandRules.unstageHunk(staged))
+        XCTAssertEqual(CommandRules.discardHunk(staged), .stagedChanges)
+        XCTAssertNil(CommandRules.toggleHunk(unstaged))
+        XCTAssertNil(CommandRules.toggleHunk(staged))
+        let commit = DiffKeyState(hasFocus: true, stops: 2)
+        XCTAssertEqual(CommandRules.toggleHunk(commit), .notWorkingDirectory)
+        XCTAssertNil(CommandRules.stepHunk(commit), "a commit's diff can still be stepped through")
+    }
+
+    func testWholeFileAndOptionsBlockHunkActionsButNotSteps() {
+        var whole = unstaged
+        whole.showsWholeFile = true
+        XCTAssertEqual(CommandRules.stageHunk(whole), .wholeFileMode)
+        XCTAssertNil(CommandRules.stepHunk(whole))
+        var words = unstaged
+        words.hunksChanged = true
+        XCTAssertEqual(CommandRules.discardHunk(words), .hunksChangedByOptions)
+        var empty = unstaged
+        empty.stops = 0
+        XCTAssertEqual(CommandRules.stepHunk(empty), .noHunks)
+        XCTAssertEqual(CommandRules.stageHunk(empty), .noHunks)
+    }
+}

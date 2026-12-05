@@ -40,14 +40,16 @@ extension RepositoryViewController {
         if historyPane.current === stackedDiff.view { stackedDiff.reload() } else { diff.reload() }
     }
 
-    /// The diff's close button or Escape: the graph comes back with the focus.
+    /// The diff's close button or Escape: the graph comes back with the focus. A diff that closes because its files were staged from the file list leaves the focus there, so the next key still reaches the list.
     func showGraph() {
+        let focus = view.window?.firstResponder as? NSView
+        let keepsFocus = focus.map { $0.isDescendant(of: detail) } ?? false
         diff.close()
         stackedDiff.close()
         conflicts.close()
         historyPane.show(history.view)
         detail.files.selectedFiles = []
-        view.window?.makeFirstResponder(history.tableView)
+        if !keepsFocus { view.window?.makeFirstResponder(history.tableView) }
     }
 
     /// Navigation closes an open diff. The focus goes to the history when it was in the diff or in the file list that opened it, which the new selection replaces;

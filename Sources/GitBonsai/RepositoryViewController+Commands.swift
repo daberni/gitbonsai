@@ -8,7 +8,7 @@ extension RepositoryViewController: CommandProvider {
     }
 
     var commandProviders: [CommandProvider] {
-        [fetchUseCase, pullUseCase, pushUseCase, checkoutUseCase, fastForward, createBranch, stashActions, staging, commitActions.interactiveRebase, commitActions.squash, operationBanner, conflicts]
+        [fetchUseCase, pullUseCase, pushUseCase, checkoutUseCase, fastForward, createBranch, stashActions, staging, commitActions.interactiveRebase, commitActions.squash, operationBanner, conflicts, diff]
     }
 
     /// Every repository command, in the order the empty bar lists them.
@@ -19,7 +19,7 @@ extension RepositoryViewController: CommandProvider {
     }
 
     func commands(_ state: RepositoryCommandState) -> [Command] {
-        goToRefCommands(state) + relativeCommands() + commitCommands(state) + worktreeCommands(state) + openCommands() + copyCommands(state) + viewCommands()
+        goToRefCommands(state) + relativeCommands() + commitCommands(state) + worktreeCommands(state) + openCommands() + copyCommands(state) + viewCommands() + stagingKeyCommands()
     }
 
     // MARK: View

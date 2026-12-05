@@ -11,6 +11,8 @@ final class DetailFilesController {
     var onSelectFiles: (([FileSelection]) -> Void)?
     var onStage: (([String]) -> Void)?
     var onUnstage: (([String]) -> Void)?
+    /// Space in the list: stage or unstage the selected files.
+    var onToggleFiles: (() -> Void)?
     /// The menu of the Conflicts section's "Resolve all": every open conflict at once.
     var resolveAllMenu: (() -> NSMenu)?
     /// Discard the unstaged changes of files, or delete them when they are untracked.
@@ -79,6 +81,7 @@ final class DetailFilesController {
             case .discard: self?.onDiscard?(files)
             }
         }
+        list.onToggle = { [weak self] in self?.onToggleFiles?() }
         list.menuItems = { [weak self] models in self?.fileMenuItems?(models) ?? [] }
         self.list = list
         return list

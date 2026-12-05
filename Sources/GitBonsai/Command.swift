@@ -120,7 +120,7 @@ struct CommandShortcut: Equatable {
         if modifiers.contains(.option) { text += "⌥" }
         if shifted { text += "⇧" }
         if modifiers.contains(.command) { text += "⌘" }
-        let names = ["\r": "↩", "\u{1b}": "⎋", "\t": "⇥", Self.upArrow: "↑", Self.downArrow: "↓"]
+        let names = ["\r": "↩", "\u{1b}": "⎋", "\t": "⇥", "\u{8}": "⌫", Self.upArrow: "↑", Self.downArrow: "↓"]
         return text + (names[key] ?? Self.shiftedKeys[key] ?? key.uppercased())
     }
 
@@ -168,6 +168,8 @@ struct CommandShortcut: Equatable {
     static let openTerminal = CommandShortcut("t", [.command, .option])
     static let openEditor = CommandShortcut("e", [.command, .shift])
     static let revealInFinder = CommandShortcut("r", [.command, .shift])
+    /// ⌘⌫ as Move to Trash in Finder: the file list keeps its letters for type-select.
+    static let discardFiles = CommandShortcut("\u{8}")
 }
 
 extension CommandBlocker {
@@ -205,6 +207,13 @@ extension CommandBlocker {
         case .notConsecutive: LocalizedStringResource("command.blocker.notConsecutive", defaultValue: "Not consecutive", bundle: .module)
         case .containsMerge: LocalizedStringResource("command.blocker.containsMerge", defaultValue: "Contains a merge", bundle: .module)
         case .mergeAbove: LocalizedStringResource("command.blocker.mergeAbove", defaultValue: "A merge lies above", bundle: .module)
+        case .diffNotFocused: LocalizedStringResource("command.blocker.diffNotFocused", defaultValue: "Only while the diff has the focus", bundle: .module)
+        case .fileListNotFocused: LocalizedStringResource("command.blocker.fileListNotFocused", defaultValue: "Only while the file list has the focus", bundle: .module)
+        case .noHunks: LocalizedStringResource("command.blocker.noHunks", defaultValue: "No hunks", bundle: .module)
+        case .wholeFileMode: LocalizedStringResource("command.blocker.wholeFileMode", defaultValue: "Only in the Diff mode", bundle: .module, comment: "Hunks are staged in the diff's Diff mode, not in its Whole file mode")
+        case .hunksChangedByOptions: LocalizedStringResource("command.blocker.hunksChangedByOptions", defaultValue: "Word Diff or Ignore options are on", bundle: .module)
+        case .notWorkingDirectory: LocalizedStringResource("command.blocker.notWorkingDirectory", defaultValue: "Not a change in the working directory", bundle: .module)
+        case .stagedChanges: LocalizedStringResource("command.blocker.stagedChanges", defaultValue: "Staged changes are unstaged, not discarded", bundle: .module)
         }
     }
 }

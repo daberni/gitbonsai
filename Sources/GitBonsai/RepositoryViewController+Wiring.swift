@@ -67,6 +67,7 @@ extension RepositoryViewController {
         detail.files.onSelectFiles = { [weak self] files in self?.showDiff(files) }
         detail.files.onStage = { [weak self] paths in self?.staging.stage(paths) }
         detail.files.onUnstage = { [weak self] paths in self?.staging.unstage(paths) }
+        detail.files.onToggleFiles = { [weak self] in self?.toggleFocusedFiles() }
         detail.files.onDiscard = { [weak self] files in self?.staging.discard(files) }
         detail.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }
         detail.files.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }
@@ -86,6 +87,7 @@ extension RepositoryViewController {
             self?.refreshWorkingDirectoryCounts()
         }
         diff.onClose = { [weak self] in self?.showGraph() }
+        diff.onStepFile = { [weak self] offset in self?.detail.files.list?.moveSelection(by: offset) }
         stackedDiff.onClose = { [weak self] in self?.showGraph() }
         stackedDiff.onFilesGone = { [weak self] gone in
             guard let self else { return }

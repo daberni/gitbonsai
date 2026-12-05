@@ -1621,7 +1621,6 @@
     },
     "checkout.own.resetDroppingUnknown" : {
       "comment" : "Destructive button; the argument is a remote branch. The number of local commits it drops is not known.",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2139,8 +2138,24 @@
         }
       }
     },
-    "command.blocker.fetchRunning" : {
+    "command.blocker.diffNotFocused" : {
       "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur wenn der Diff den Fokus hat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Only while the diff has the focus"
+          }
+        }
+      }
+    },
+    "command.blocker.fetchRunning" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2152,6 +2167,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fetch is running"
+          }
+        }
+      }
+    },
+    "command.blocker.fileListNotFocused" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur wenn die Dateiliste den Fokus hat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Only while the file list has the focus"
+          }
+        }
+      }
+    },
+    "command.blocker.hunksChangedByOptions" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Word Diff oder Ignorieren-Optionen sind an"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Word Diff or Ignore options are on"
           }
         }
       }
@@ -2253,6 +2302,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "No commits yet"
+          }
+        }
+      }
+    },
+    "command.blocker.noHunks" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Hunks"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No hunks"
           }
         }
       }
@@ -2425,6 +2491,23 @@
         }
       }
     },
+    "command.blocker.notWorkingDirectory" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Änderung im Arbeitsverzeichnis"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not a change in the working directory"
+          }
+        }
+      }
+    },
     "command.blocker.nothingStaged" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -2494,7 +2577,6 @@
       }
     },
     "command.blocker.pullRunning" : {
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2511,7 +2593,6 @@
       }
     },
     "command.blocker.pushRunning" : {
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2540,6 +2621,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "First Commit, no parent"
+          }
+        }
+      }
+    },
+    "command.blocker.stagedChanges" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestagte Änderungen werden unstaged, nicht verworfen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Staged changes are unstaged, not discarded"
           }
         }
       }
@@ -2573,6 +2671,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Already up to date"
+          }
+        }
+      }
+    },
+    "command.blocker.wholeFileMode" : {
+      "comment" : "Hunks are staged in the diff's Diff mode, not in its Whole file mode",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur im Modus Diff"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Only in the Diff mode"
           }
         }
       }
@@ -2963,6 +3079,108 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Discard all changes…"
+          }
+        }
+      }
+    },
+    "command.discardFile.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "verwerfen, zurücksetzen, datei, dateien"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "discard, restore, revert, file, files"
+          }
+        }
+      }
+    },
+    "command.discardFile.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateien verwerfen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Discard Files…"
+          }
+        }
+      }
+    },
+    "command.discardHunk.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "verwerfen, zurücksetzen, hunk"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "discard, restore, revert, hunk"
+          }
+        }
+      }
+    },
+    "command.discardHunk.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hunk verwerfen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Discard Hunk…"
+          }
+        }
+      }
+    },
+    "command.discardLines.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "verwerfen, zurücksetzen, zeilen, auswahl"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "discard, restore, revert, lines, selection"
+          }
+        }
+      }
+    },
+    "command.discardLines.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen verwerfen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Discard Lines…"
           }
         }
       }
@@ -3359,6 +3577,40 @@
         }
       }
     },
+    "command.nextFile.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächste Datei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Next File"
+          }
+        }
+      }
+    },
+    "command.nextHunk.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächster Hunk"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Next Hunk"
+          }
+        }
+      }
+    },
     "command.nextTab.keywords" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -3630,6 +3882,40 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Pop Stash"
+          }
+        }
+      }
+    },
+    "command.previousFile.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Datei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Previous File"
+          }
+        }
+      }
+    },
+    "command.previousHunk.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorheriger Hunk"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Previous Hunk"
           }
         }
       }
@@ -3956,6 +4242,74 @@
         }
       }
     },
+    "command.stageHunk.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stagen, hinzufügen, hunk, index"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "add, stage, hunk, index"
+          }
+        }
+      }
+    },
+    "command.stageHunk.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hunk stagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Stage Hunk"
+          }
+        }
+      }
+    },
+    "command.stageLines.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stagen, hinzufügen, zeilen, auswahl, index"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "add, stage, lines, selection, index"
+          }
+        }
+      }
+    },
+    "command.stageLines.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen stagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Stage Lines"
+          }
+        }
+      }
+    },
     "command.stash.keywords" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -4003,6 +4357,40 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "stash push, changes, message"
+          }
+        }
+      }
+    },
+    "command.stepFile.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "datei, springen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "file, diff, jump"
+          }
+        }
+      }
+    },
+    "command.stepHunk.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hunk, änderung, springen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "hunk, change, jump, diff"
           }
         }
       }
@@ -4126,6 +4514,108 @@
         }
       }
     },
+    "command.toggleFile.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stagen, unstagen, umschalten, datei, dateien"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "add, stage, unstage, toggle, file, files"
+          }
+        }
+      }
+    },
+    "command.toggleFile.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateien stagen oder unstagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Stage or Unstage Files"
+          }
+        }
+      }
+    },
+    "command.toggleHunk.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stagen, unstagen, umschalten, hunk"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "add, stage, unstage, toggle, hunk"
+          }
+        }
+      }
+    },
+    "command.toggleHunk.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hunk stagen oder unstagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Stage or Unstage Hunk"
+          }
+        }
+      }
+    },
+    "command.toggleLines.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "stagen, unstagen, umschalten, zeilen, auswahl"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "add, stage, unstage, toggle, lines, selection"
+          }
+        }
+      }
+    },
+    "command.toggleLines.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen stagen oder unstagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Stage or Unstage Lines"
+          }
+        }
+      }
+    },
     "command.toggleSidebar.keywords" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -4173,6 +4663,74 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Unstage all changes"
+          }
+        }
+      }
+    },
+    "command.unstageHunk.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unstagen, zurücknehmen, hunk, index"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "restore, unstage, hunk, index"
+          }
+        }
+      }
+    },
+    "command.unstageHunk.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hunk unstagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unstage Hunk"
+          }
+        }
+      }
+    },
+    "command.unstageLines.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unstagen, zurücknehmen, zeilen, auswahl, index"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "restore, unstage, lines, selection, index"
+          }
+        }
+      }
+    },
+    "command.unstageLines.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen unstagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unstage Lines"
           }
         }
       }
@@ -5457,7 +6015,6 @@
     },
     "conflict.action.addBelow" : {
       "comment" : "Tooltip of ↘ or ↙ beside a conflict whose other side is taken already; the argument is the branch",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5509,7 +6066,6 @@
     },
     "conflict.action.take" : {
       "comment" : "Tooltip of >> or << beside a change of one side; the argument is the branch",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5527,7 +6083,6 @@
     },
     "conflict.action.untake" : {
       "comment" : "Tooltip of the undo button beside a change that is in the result; the argument is the branch",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5579,7 +6134,6 @@
     },
     "conflict.changeCount" : {
       "comment" : "Header of the merge window: how many places differ from the base",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "variations" : {
@@ -6416,7 +6970,6 @@
     },
     "conflict.nextConflict" : {
       "comment" : "Tooltip of the button that moves to the next conflict of the merge",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6434,7 +6987,6 @@
     },
     "conflict.nonConflicting" : {
       "comment" : "Pull-down that takes the changes only one side made into the result",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6452,7 +7004,6 @@
     },
     "conflict.nonConflicting.all" : {
       "comment" : "Takes the changes only one side made, of both sides",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6470,7 +7021,6 @@
     },
     "conflict.nonConflicting.side" : {
       "comment" : "Takes the changes only this side made; the argument is the branch",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6488,7 +7038,6 @@
     },
     "conflict.nonConflicting.toolTip" : {
       "comment" : "Tooltip of the pull-down that takes the non-conflicting changes of one or both sides",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6522,7 +7071,6 @@
     },
     "conflict.previousConflict" : {
       "comment" : "Tooltip of the button that moves to the previous conflict of the merge",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {

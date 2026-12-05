@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Keyboard staging: Space stages or unstages the selected files and ⌘⌫ discards them; in the diff s, u, Space and d act on the selected lines or the current hunk, j/k step through hunks and n/p through files.
+
 ### Changed
 
 - Working directory: Conflicts come first and lists are sorted by path.

@@ -216,6 +216,8 @@ final class DiffHunkView: NSView {
     let action = NSButton()
     let discard = NSButton()
     private var blockedReason: String?
+    /// The hunk the diff's single-key commands act on.
+    var isCurrent = false { didSet { if isCurrent != oldValue { needsDisplay = true } } }
     /// Every title each button can take, so it keeps its width when the selection switches it between hunk and lines.
     private var actionTitles: [String] = []
     private var discardTitles: [String] = []
@@ -300,6 +302,12 @@ final class DiffHunkView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         Theme.surface1.setFill()
         bounds.fill()
+        if isCurrent {
+            Theme.surfaceSelected.setFill()
+            bounds.fill()
+            Theme.moss.setFill()
+            NSRect(x: 0, y: 0, width: Theme.Diff.currentHunkBar, height: bounds.height).fill()
+        }
         Theme.hairline.setFill()
         NSRect(x: 0, y: 0, width: bounds.width, height: Theme.Stroke.hairline).fill()
         NSRect(x: 0, y: bounds.height - Theme.Stroke.hairline, width: bounds.width, height: Theme.Stroke.hairline).fill()
