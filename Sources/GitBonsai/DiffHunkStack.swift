@@ -25,6 +25,14 @@ final class DiffHunkStack: NSView {
     private var textWidth: CGFloat = 0
     private var offsets: [CGFloat] = []
     private var slots: [Int: DiffHunkSlot] = [:]
+    /// Passed on to every hunk and the pinned header.
+    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
+        didSet {
+            slots.values.forEach { $0.sideInsets = sideInsets }
+            sticky.view.sideInsets = sideInsets
+            noticeViews.forEach { $0.leadingInset = sideInsets.leading }
+        }
+    }
     private var noticeViews: [DiffNoticeView] = []
     /// The hunk whose text is selected; only one hunk holds a selection at a time.
     private(set) var selectedHunk: Int?
@@ -73,6 +81,7 @@ final class DiffHunkStack: NSView {
         noticeViews = notices.map { text in
             let view = DiffNoticeView()
             view.text = text
+            view.leadingInset = sideInsets.leading
             addSubview(view)
             return view
         }
@@ -111,7 +120,7 @@ final class DiffHunkStack: NSView {
     /// Follows the scroll view around it: the size of the document, which hunks have views, and their place in the visible width.
     func update() {
         guard let clip = enclosingScrollView?.contentView else { return }
-        let size = NSSize(width: max(clip.bounds.width, Self.gutterWidth + textWidth), height: contentHeight)
+        let size = NSSize(width: max(clip.bounds.width, sideInsets.leading + Self.gutterWidth + textWidth + sideInsets.trailing), height: contentHeight)
         if frame.size != size { setFrameSize(size) }
         // A narrower document moves the clip view back inside it, so the visible rect is read only after the resize.
         let visible = clip.bounds
@@ -162,6 +171,7 @@ final class DiffHunkStack: NSView {
 
     private func makeSlot(_ hunk: Int) -> DiffHunkSlot {
         let slot = DiffHunkSlot()
+        slot.sideInsets = sideInsets
         slot.viewer.minimumTextWidth = textWidth - 2 * Theme.TextViewer.textInset
         if let delegate {
             slot.viewer.show(delegate.content(ofHunk: hunk))
@@ -243,6 +253,12 @@ final class DiffHunkStack: NSView {
 final class DiffHunkSlot: NSView {
     let header = DiffHunkView()
     let viewer = TextViewer(placement: .hunk)
+    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
+        didSet {
+            header.sideInsets = sideInsets
+            viewer.sideInsets = sideInsets
+        }
+    }
     var onSideways: ((CGFloat) -> Void)?
 
     override var isFlipped: Bool { true }

@@ -50,6 +50,9 @@ final class OverviewRuler: NSView {
     }
     private weak var scroll: NSScrollView?
     private var width: NSLayoutConstraint?
+    private var trailing: NSLayoutConstraint?
+    /// Keeps the strip clear of a glass panel at the trailing side.
+    var trailingInset: CGFloat = 0 { didSet { trailing?.constant = -trailingInset } }
     private var metrics = ScrollerMetrics.current
     private let knob = OverviewKnob()
     private let scroller = OverviewScroller(frame: NSRect(x: 0, y: 0, width: 17, height: 100))
@@ -87,10 +90,12 @@ final class OverviewRuler: NSView {
         let gutter = neighbour.trailingAnchor.constraint(equalTo: container.trailingAnchor)
         scroll.automaticallyAdjustsContentInsets = false
         self.width = width
+        let trailing = trailingAnchor.constraint(equalTo: container.trailingAnchor)
+        self.trailing = trailing
         NSLayoutConstraint.activate([
             topAnchor.constraint(equalTo: neighbour.topAnchor),
             bottomAnchor.constraint(equalTo: neighbour.bottomAnchor),
-            trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            trailing,
             width,
             gutter,
         ])

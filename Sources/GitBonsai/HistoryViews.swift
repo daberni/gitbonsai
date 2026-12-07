@@ -46,9 +46,11 @@ final class HistoryHeaderView: NSView {
         Theme.surface0.setFill()
         bounds.fill()
         Theme.hairline.setFill()
-        NSRect(x: 0, y: bounds.height - Theme.Stroke.hairline, width: bounds.width, height: Theme.Stroke.hairline).fill()
+        // The line ends at the glass panels; the header's ground runs on underneath them.
+        let lineWidth = max(bounds.width - columns.leadingInset - columns.trailingInset, 0)
+        NSRect(x: columns.leadingInset, y: bounds.height - Theme.Stroke.hairline, width: lineWidth, height: Theme.Stroke.hairline).fill()
         let layout = columns.layout(in: bounds.width)
-        for (_, x) in layout.dividers { NSRect(x: x.rounded() - Theme.Stroke.hairline / 2, y: Theme.ColumnHeader.dividerInset, width: Theme.Stroke.hairline, height: bounds.height - 2 * Theme.ColumnHeader.dividerInset).fill() }
+        // No drawn column dividers, as in macOS 26 tables; the boundaries stay draggable.
         let attributes: [NSAttributedString.Key: Any] = [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern]
         func caption(_ column: HistoryColumns.Column, in range: ClosedRange<CGFloat>?, rightAligned: Bool = false) {
             guard let range else { return }

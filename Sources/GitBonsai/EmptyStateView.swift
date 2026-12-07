@@ -29,6 +29,16 @@ final class EmptyStateView: NSView {
     private let details = NSStackView()
     private let stack = NSStackView()
     private let actionButton = NSButton(title: "", target: nil, action: nil)
+    private var stackCenter: NSLayoutConstraint!
+    private var stackRoom: NSLayoutConstraint!
+    /// Room glass panels cover at the sides; the ground runs underneath, text and drawing keep between the panels.
+    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
+        didSet {
+            stackCenter.constant = (sideInsets.leading - sideInsets.trailing) / 2
+            stackRoom.constant = -2 * Theme.Space.xl - sideInsets.leading - sideInsets.trailing
+            needsLayout = true
+        }
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -54,10 +64,12 @@ final class EmptyStateView: NSView {
         addSubview(stack)
         let preferredWidth = stack.widthAnchor.constraint(equalToConstant: E.maximumTextWidth)
         preferredWidth.priority = .defaultHigh
+        stackCenter = stack.centerXAnchor.constraint(equalTo: centerXAnchor)
+        stackRoom = stack.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -2 * Theme.Space.xl)
         NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
+            stackCenter,
             stack.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -E.lift),
-            stack.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -2 * Theme.Space.xl),
+            stackRoom,
             preferredWidth,
             title.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
             details.widthAnchor.constraint(equalTo: stack.widthAnchor),
@@ -97,9 +109,9 @@ final class EmptyStateView: NSView {
         super.layout()
         let aspect = BonsaiArtView.aspectRatio
         var height = bounds.height * E.artHeightShare
-        height = min(height, bounds.width * E.artMaximumWidthShare / aspect)
+        height = min(height, (bounds.width - sideInsets.leading - sideInsets.trailing) * E.artMaximumWidthShare / aspect)
         let width = height * aspect
-        art.frame = CGRect(x: bounds.maxX - E.artInset - width, y: bounds.maxY - E.artInset - height, width: width, height: height)
+        art.frame = CGRect(x: bounds.maxX - sideInsets.trailing - E.artInset - width, y: bounds.maxY - E.artInset - height, width: width, height: height)
     }
 
     override func draw(_ dirtyRect: NSRect) {

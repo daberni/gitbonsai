@@ -7,13 +7,28 @@ extension RepositoryViewController {
     // MARK: Layout
 
     func layout() {
-        let detailScroll = Self.scroll(detail, background: Theme.surface1)
+        let detailScroll = Self.scroll(detail)
         Self.fitToContent(detail, in: detailScroll)
         // The banner of a rebase, cherry-pick or revert in progress sits above the history and takes no room while hidden.
-        let historyColumn = NSStackView(views: [operationBanner.view, historyPane])
+        // The banner has nothing to scroll under the floating panels, so it keeps between them, background included; its slot spans the column and hides with it.
+        let bannerSlot = NSView()
+        let banner = operationBanner.view
+        banner.translatesAutoresizingMaskIntoConstraints = false
+        bannerSlot.addSubview(banner)
+        bannerSlot.isHidden = banner.isHidden
+        operationBanner.onVisibilityChange = { [weak bannerSlot] hidden in bannerSlot?.isHidden = hidden }
+        let bannerLeading = banner.leadingAnchor.constraint(equalTo: bannerSlot.leadingAnchor)
+        let bannerTrailing = banner.trailingAnchor.constraint(equalTo: bannerSlot.trailingAnchor)
+        NSLayoutConstraint.activate([
+            bannerLeading,
+            bannerTrailing,
+            banner.topAnchor.constraint(equalTo: bannerSlot.topAnchor),
+            banner.bottomAnchor.constraint(equalTo: bannerSlot.bottomAnchor),
+        ])
+        let historyColumn = NSStackView(views: [bannerSlot, historyPane])
         historyColumn.orientation = .vertical
         historyColumn.spacing = 0
-        for part in [operationBanner.view, historyPane] {
+        for part in [bannerSlot, historyPane] {
             part.leadingAnchor.constraint(equalTo: historyColumn.leadingAnchor).isActive = true
             part.trailingAnchor.constraint(equalTo: historyColumn.trailingAnchor).isActive = true
         }
@@ -21,7 +36,16 @@ extension RepositoryViewController {
         historyPane.show(history.view)
         // The commit form sits below the detail panel and only appears for the working directory.
         rightColumn = ColumnWithBottomBar(content: detailScroll, bar: commitFormController.view)
-        split = PanelSplitView(sidebar: sidebar, history: historyColumn, detail: rightColumn)
+        split = PanelSplitView(sidebar: GlassPanelView(content: sidebar, side: .leading), history: historyColumn, detail: GlassPanelView(content: rightColumn, side: .trailing))
+        historyPane.spanning = [
+            (history.view, { [weak self] insets in self?.history.columnsController.setInsets(leading: insets.leading, trailing: insets.trailing) }),
+            (diff.view, { [weak self] insets in self?.diff.sideInsets = insets }),
+        ]
+        split.onHistoryInsets = { [weak self] leading, trailing in
+            self?.historyPane.sideInsets = (leading, trailing)
+            bannerLeading.constant = leading
+            bannerTrailing.constant = -trailing
+        }
 
         let statusBar = BarView(edge: .top)
         statusLabel.font = Theme.captionDigits
@@ -31,7 +55,8 @@ extension RepositoryViewController {
         undo.button.translatesAutoresizingMaskIntoConstraints = false
         statusBar.addSubview(undo.button)
 
-        for subview in [toolbar, split, statusBar] as [NSView] {
+        // The panels' glass shadows fall onto the toolbar and the status line, so the split view lies above both.
+        for subview in [toolbar, statusBar, split] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(subview)
         }
@@ -73,13 +98,13 @@ extension RepositoryViewController {
         ])
     }
 
-    private static func scroll(_ document: NSView, background: NSColor) -> NSScrollView {
+    private static func scroll(_ document: NSView) -> NSScrollView {
         let scrollView = NSScrollView()
         scrollView.documentView = document
         document.autoresizingMask = [.width]
         scrollView.hasVerticalScroller = true
-        scrollView.drawsBackground = true
-        scrollView.backgroundColor = background
+        // The detail panel's glass shows through.
+        scrollView.drawsBackground = false
         return scrollView
     }
 }

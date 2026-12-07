@@ -29,7 +29,6 @@ enum Theme {
     static let onMoss = dynamic(0xffffff, 0x15200f)
     static let clay = dynamic(0x9a4f33, 0xd9906f)
     static let claySoft = dynamic(0xf0dccf, 0x43302a)
-    static let persimmonSoft = dynamic(0xf6dcd4, 0x4a2a24)
     static let ochre = dynamic(0x8c6212, 0xe0b04a)
     static let persimmon = dynamic(0xb53d27, 0xea7d64)
     static let sky = dynamic(0x2f6f96, 0x7fb4d8)

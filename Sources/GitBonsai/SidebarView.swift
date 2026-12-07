@@ -57,7 +57,7 @@ final class SidebarView: NSView {
         outlineView.intercellSpacing = .zero
         outlineView.indentationPerLevel = 0
         outlineView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
-        outlineView.backgroundColor = Theme.surface1
+        outlineView.backgroundColor = .clear
         outlineView.focusRingType = .none
         outlineView.allowsEmptySelection = true
         outlineView.autosaveExpandedItems = false
@@ -73,10 +73,9 @@ final class SidebarView: NSView {
 
         scrollView.documentView = outlineView
         scrollView.hasVerticalScroller = true
-        scrollView.drawsBackground = true
-        scrollView.backgroundColor = Theme.surface1
+        scrollView.drawsBackground = false
         scrollView.automaticallyAdjustsContentInsets = false
-        scrollView.contentInsets = NSEdgeInsets(top: Theme.Space.s, left: 0, bottom: Theme.Space.s, right: 0)
+        scrollView.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: Theme.Space.s, right: 0)
         scrollView.autoresizingMask = [.width, .height]
         addSubview(scrollView)
     }
@@ -275,13 +274,10 @@ final class SidebarView: NSView {
         pointer.point.map { outlineView.row(at: $0) } ?? -1
     }
 
-    /// The worktree path linked to the hovered row: the worktree a branch is checked out in, or the worktree row itself.
+    /// The worktree the hovered branch is checked out in.
     var hoveredWorktreePath: FilePath? {
-        switch node(atRow: hoveredRow)?.item {
-        case .row(let row): row.linkedWorktree
-        case .worktree(let info, let isCurrent): isCurrent ? nil : info.worktree.path
-        default: nil
-        }
+        guard case .row(let row) = node(atRow: hoveredRow)?.item else { return nil }
+        return row.linkedWorktree
     }
 
     func updateHover() {

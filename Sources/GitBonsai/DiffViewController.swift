@@ -26,6 +26,22 @@ final class DiffViewController: NSObject, CommandProvider {
     /// Where the changes sit, beside the hunks and beside the whole file; a stacked file has none, the stack scrolls it.
     let hunksOverview = OverviewRuler()
     let fileOverview = OverviewRuler()
+    private var headerLeading: NSLayoutConstraint!
+    private var headerTrailing: NSLayoutConstraint!
+    /// The diff spans the history column under the glass panels; its file header, numbers, text and overview keep beside them, the line washes run underneath.
+    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
+        didSet {
+            headerLeading.constant = sideInsets.leading
+            headerTrailing.constant = -sideInsets.trailing
+            hunks.sideInsets = sideInsets
+            fileViewer.sideInsets = sideInsets
+            fileNotice.leadingInset = sideInsets.leading
+            emptyState.sideInsets = sideInsets
+            imageView.sideInsets = sideInsets
+            hunksOverview.trailingInset = sideInsets.trailing
+            fileOverview.trailingInset = sideInsets.trailing
+        }
+    }
     /// The embedded view's height, which follows its content.
     private var embeddedHeight: NSLayoutConstraint?
     /// Takes the place of the lines when there are none to show: binary files, pure renames, mode changes, no changes.
@@ -97,6 +113,8 @@ final class DiffViewController: NSObject, CommandProvider {
         imageView.isHidden = true
         fileViewer.isHidden = true
         fileNotice.isHidden = true
+        headerLeading = header.leadingAnchor.constraint(equalTo: view.leadingAnchor)
+        headerTrailing = header.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         let fileNoticeHeight = fileNotice.heightAnchor.constraint(equalToConstant: 0)
         self.fileNoticeHeight = fileNoticeHeight
         for subview in [header, scroll, emptyState, imageView, fileNotice, fileViewer] as [NSView] {
@@ -105,8 +123,8 @@ final class DiffViewController: NSObject, CommandProvider {
         }
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: view.topAnchor),
-            header.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            header.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            headerLeading,
+            headerTrailing,
             header.heightAnchor.constraint(equalToConstant: Theme.Diff.headerHeight),
             scroll.topAnchor.constraint(equalTo: header.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),

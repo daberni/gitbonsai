@@ -53,7 +53,7 @@ final class SidebarRowView: NSTableRowView {
             outline.lineWidth = Theme.Stroke.icon
             outline.stroke()
         } else if isMenuTarget || (isHovered && takesHover && !isSelected) {
-            fill(Theme.surface2)
+            fill(Theme.Window.panelRowHover)
         }
     }
 

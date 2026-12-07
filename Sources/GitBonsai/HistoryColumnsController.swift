@@ -89,6 +89,14 @@ final class HistoryColumnsController: NSObject {
         save()
     }
 
+    func setInsets(leading: CGFloat, trailing: CGFloat) {
+        var updated = columns
+        updated.leadingInset = leading
+        updated.trailingInset = trailing
+        apply(updated)
+        table.enclosingScrollView?.scrollerInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: trailing)
+    }
+
     private func apply(_ updated: HistoryColumns) {
         guard updated != columns else { return }
         columns = updated
@@ -160,7 +168,10 @@ final class HistoryColumnsController: NSObject {
 
     @objc private func resetColumns(_ sender: Any?) {
         chosenGraphWidth = nil
+        // The reset concerns the user's columns; the panels' insets and the graph's scroll stay as they are.
         var updated = HistoryColumns.standard
+        updated.leadingInset = columns.leadingInset
+        updated.trailingInset = columns.trailingInset
         updated.graphScrollX = columns.graphScrollX
         apply(updated)
         update(laneCount: laneCount)

@@ -14,7 +14,7 @@ extension DetailView {
         let repository = model.repository
         let previous = files.commitSection
         pullRequestBlock = nil
-        reset(title: String(localized: "detail.commit.title", defaultValue: "Commit", bundle: .module, comment: "Detail panel title for one commit"))
+        reset(title: nil)
         let access = messageAccess?(commit)
         addMeta(commit: (commit.id, commit.shortID), parents: isStash ? Array(commit.parents.prefix(1)) : commit.parents)
         let subject = SubjectLabel(wrappingLabelWithString: commit.subject)
@@ -84,11 +84,19 @@ extension DetailView {
         if let commit {
             copySHA = (full: commit.id.rawValue, short: commit.shortID)
             let copy = LinkButton(target: self, action: #selector(copyCommitSHA(_:)))
-            copy.attributedTitle = NSAttributedString(string: commit.shortID, attributes: [.font: Theme.monoSmall, .foregroundColor: Theme.ink])
+            // The commit's pill names it, as in the history and in sheet titles.
+            copy.attributedTitle = RefText.attributed(RefString(marked: commit.id.pill.marked), font: Theme.bodyMedium)
+            // A button reports its baseline from its own font, not its attributed title's; the parents line up on it.
+            copy.font = Theme.bodyMedium
             copy.imagePosition = .imageTrailing
             showCopyIcon(on: copy, copied: false)
             keep(copy, in: row)
             copyButton = copy
+            // The pill's glyph, not its ground, sits on the panel's padding: flush with the text below and as far from the panel's top as from its side.
+            let pill = RefText.PillMetrics(.commit, like: Theme.bodyMedium)
+            let ring = pill.glyph * Theme.RefText.commitInset
+            titleInset?.leading.constant = -pill.padding - ring
+            titleInset?.top.constant = M.padding - Theme.Space.xs - (pill.height - pill.glyph) / 2 - ring
         } else {
             copyButton = nil
         }
@@ -104,12 +112,12 @@ extension DetailView {
         for (index, parent) in parents.enumerated() {
             let link = LinkButton(target: self, action: #selector(openParent(_:)))
             link.tag = index
+            link.font = Theme.monoSmall
             link.attributedTitle = NSAttributedString(string: parent.short, attributes: [.font: Theme.monoSmall, .foregroundColor: Theme.moss, .underlineStyle: NSUnderlineStyle.single.rawValue])
             link.toolTip = String(localized: "detail.meta.parentToolTip", defaultValue: "Jump to the parent commit in the graph", bundle: .module)
             keep(link, in: parentRow)
             parentLinks.append(link)
         }
-        addTitleSeparator()
     }
 
     /// `date` is nil for a co-author, whose trailer has none.

@@ -47,7 +47,7 @@ final class GraphRowView: NSView {
         guard let graphRange = layout.graph else {
             if let label = layout.label {
                 beginDimming(context, model)
-                _ = drawPills(context, model: model, strand: strand, midY: midY, labelEnd: label.upperBound)
+                _ = drawPills(context, model: model, strand: strand, midY: midY, label: label)
                 endDimming(context, model)
             }
             return
@@ -105,7 +105,7 @@ final class GraphRowView: NSView {
         beginDimming(context, model)
         defer { endDimming(context, model) }
         let nodeEdge = (pinnedX ?? nodeX) - Self.nodeExtent(model.kind)
-        let pillsEnd = layout.label.flatMap { drawPills(context, model: model, strand: strand, midY: midY, labelEnd: $0.upperBound) }
+        let pillsEnd = layout.label.flatMap { drawPills(context, model: model, strand: strand, midY: midY, label: $0) }
         if let pillsEnd, nodeEdge > pillsEnd {
             context.setStrokeColor(strand.cgColor)
             context.setLineWidth(Theme.Stroke.hairline)
@@ -214,8 +214,8 @@ final class GraphRowView: NSView {
     // MARK: Labels
 
     /// Draws the pills right-aligned in the label column and returns the right edge of the last pill, where the connector starts.
-    private func drawPills(_ context: CGContext, model: GraphRowContent, strand: NSColor, midY: CGFloat, labelEnd: CGFloat) -> CGFloat? {
-        let layout = RefPills.compactLayout(model.pills, labelEnd: labelEnd, midY: midY)
+    private func drawPills(_ context: CGContext, model: GraphRowContent, strand: NSColor, midY: CGFloat, label: ClosedRange<CGFloat>) -> CGFloat? {
+        let layout = RefPills.compactLayout(model.pills, label: label, midY: midY)
         for placement in layout.placements {
             RefPills.draw(model.pills[placement.index], in: placement.rect, textWidth: placement.textWidth, strand: strand, context: context)
         }

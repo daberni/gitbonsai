@@ -34,6 +34,10 @@ final class DetailView: NSView {
     var subjectLabel: NSTextField?
     /// The title line: the title with the SHA (or the working directory's trash) at the left, the parent links at its right end, in the same place for every row.
     var titleRow: (lead: NSStackView, parents: NSStackView)?
+    /// Where the title line starts; the commit pill moves it so its glyph lines up with the text below.
+    var titleInset: (top: NSLayoutConstraint, leading: NSLayoutConstraint)?
+    /// Puts the parent links on the title's baseline; the working directory's trash, which has no text, gives it up and sits on the links instead.
+    var parentsBaseline: NSLayoutConstraint?
 
     override var isFlipped: Bool { true }
 
@@ -69,12 +73,8 @@ final class DetailView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    override func draw(_ dirtyRect: NSRect) {
-        Theme.surface1.setFill()
-        bounds.fill()
-    }
-
-    func reset(title: String) {
+    /// `title` nil leaves the header to the commit's pill, or empty for the working directory.
+    func reset(title: String?) {
         isShowingWorkingDirectory = false
         message = nil
         messageEditor = nil
@@ -82,7 +82,7 @@ final class DetailView: NSView {
         files.reset()
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let header = label("", font: Theme.label, color: Theme.inkMuted)
-        header.attributedStringValue = NSAttributedString(string: title.uppercased(with: AppLanguage.locale), attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
+        header.attributedStringValue = NSAttributedString(string: title?.uppercased(with: AppLanguage.locale) ?? "", attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
         // The title gives way first when the SHA and parents do not fit beside it.
         header.lineBreakMode = .byTruncatingTail
         header.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
@@ -94,17 +94,22 @@ final class DetailView: NSView {
             row.translatesAutoresizingMaskIntoConstraints = false
             return row
         }
-        let lead = line([header])
+        let lead = line(title == nil ? [] : [header])
         let parents = line([])
         let box = NSView()
         box.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(lead)
         box.addSubview(parents)
+        let top = lead.topAnchor.constraint(equalTo: box.topAnchor, constant: M.padding - Theme.Space.xs)
+        let leading = lead.leadingAnchor.constraint(equalTo: box.leadingAnchor)
+        titleInset = (top, leading)
+        let baseline = parents.firstBaselineAnchor.constraint(equalTo: lead.firstBaselineAnchor)
+        parentsBaseline = baseline
         NSLayoutConstraint.activate([
-            box.heightAnchor.constraint(equalToConstant: M.headerHeight),
-            lead.centerYAnchor.constraint(equalTo: box.centerYAnchor),
-            lead.leadingAnchor.constraint(equalTo: box.leadingAnchor),
-            parents.firstBaselineAnchor.constraint(equalTo: lead.firstBaselineAnchor),
+            top,
+            lead.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            leading,
+            baseline,
             parents.leadingAnchor.constraint(greaterThanOrEqualTo: lead.trailingAnchor, constant: Theme.Space.m),
             parents.trailingAnchor.constraint(equalTo: box.trailingAnchor),
         ])
@@ -135,12 +140,6 @@ final class DetailView: NSView {
         line.translatesAutoresizingMaskIntoConstraints = false
         line.heightAnchor.constraint(equalToConstant: Theme.Stroke.hairline).isActive = true
         return line
-    }
-
-    /// The separator right under the title line.
-    func addTitleSeparator() {
-        if let title = stack.arrangedSubviews.first { stack.setCustomSpacing(M.titleSeparatorGap, after: title) }
-        add(divider())
     }
 
     func add(_ view: NSView, fill: Bool = true) {
@@ -189,8 +188,9 @@ final class DetailView: NSView {
     }
 
     /// The trash beside the working directory's title: discards staged and unstaged changes after asking.
+    /// The trash takes the title's place at the start of the title line, centred on the capitals of the parent caption beside it.
     private func addDiscardAllButton() {
-        guard let lead = titleRow?.lead, let titleLabel = lead.arrangedSubviews.first, let box = lead.superview else { return }
+        guard let lead = titleRow?.lead else { return }
         let button = LinkButton(target: self, action: #selector(discardAllPressed(_:)))
         let configuration = NSImage.SymbolConfiguration(pointSize: Theme.Detail.DiscardAll.symbol, weight: .regular)
         let title = String(localized: "detail.workingDirectory.discardAll", defaultValue: "Discard all staged and unstaged changes…", bundle: .module)
@@ -200,16 +200,15 @@ final class DetailView: NSView {
         button.toolTip = title
         button.setAccessibilityLabel(title)
         button.setAccessibilityIdentifier("detail.discardAll")
-        button.translatesAutoresizingMaskIntoConstraints = false
-        // Centred on the title's capitals rather than on its baseline, which would sit the icon low.
-        box.addSubview(button)
+        lead.addArrangedSubview(button)
         NSLayoutConstraint.activate([
-            button.leadingAnchor.constraint(equalTo: lead.trailingAnchor, constant: Theme.Space.s),
-            button.centerYAnchor.constraint(equalTo: titleLabel.firstBaselineAnchor, constant: -Theme.label.capHeight / 2),
             button.widthAnchor.constraint(equalToConstant: Theme.Detail.DiscardAll.button),
             button.heightAnchor.constraint(equalToConstant: Theme.Detail.DiscardAll.button),
         ])
-        titleRow?.parents.leadingAnchor.constraint(greaterThanOrEqualTo: button.trailingAnchor, constant: Theme.Space.m).isActive = true
+        // An unborn branch has no parent to line up with.
+        guard let caption = titleRow?.parents.arrangedSubviews.first else { return }
+        parentsBaseline?.isActive = false
+        button.centerYAnchor.constraint(equalTo: caption.firstBaselineAnchor, constant: -Theme.caption.capHeight / 2).isActive = true
     }
 
     @objc private func discardAllPressed(_ sender: NSButton) {
@@ -257,10 +256,10 @@ final class DetailView: NSView {
         if isUpdate, let shown = files.list {
             list = shown
         } else {
-            reset(title: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"))
-            addDiscardAllButton()
+            reset(title: nil)
             isShowingWorkingDirectory = true
             addMeta(commit: nil, parents: head.map { [$0] } ?? [])
+            addDiscardAllButton()
             list = makeFileList()
         }
         files.loadWorkingDirectory(status: status, into: list, isUpdate: isUpdate)

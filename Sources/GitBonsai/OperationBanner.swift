@@ -17,6 +17,8 @@ final class OperationBannerController: CommandProvider {
     private let prompter: any Prompting
     private var isRunning = false
     weak var delegate: (any OperationBannerDelegate)?
+    /// The layout hides the banner's slot with it, so a hidden banner takes no room in the column.
+    var onVisibilityChange: ((Bool) -> Void)?
 
     init(context: TabContext) {
         viewModel = context.model
@@ -30,7 +32,7 @@ final class OperationBannerController: CommandProvider {
 
     func update() {
         guard let progress = viewModel.state.operationProgress else {
-            view.isHidden = true
+            setHidden(true)
             return
         }
         let conflicts = viewModel.state.status?.conflicted.count ?? 0
@@ -38,7 +40,12 @@ final class OperationBannerController: CommandProvider {
         let target = progress.kind == .merge ? progress.commit : progress.onto
         let state = viewModel.state.commandState
         view.show(text: { [weak self] limit in Self.describe(progress, conflicts: conflicts, ontoName: target.map { self?.name(of: $0, limit: limit) ?? RefString(marked: $0.pill.marked) }, nameLimit: limit) }, conflicts: conflicts, canContinue: blocker(for: .continue, in: state) == nil, canSkip: progress.kind.canSkip, canAmend: progress.isEditStop, isEnabled: blocker(for: .abort, in: state) == nil)
-        view.isHidden = false
+        setHidden(false)
+    }
+
+    private func setHidden(_ hidden: Bool) {
+        view.isHidden = hidden
+        onVisibilityChange?(hidden)
     }
 
     /// What the banner says: the operation, which may shorten, and its state, which always shows whole.
@@ -175,7 +182,7 @@ final class OperationBannerController: CommandProvider {
     }
 }
 
-/// A rounded, matte strip: clay-soft while git waits, persimmon-soft while conflicts are open. Text on the left, the actions on the right.
+/// The running operation's strip: text on the left, the actions on the right.
 final class OperationBannerView: NSView {
     var onContinue: (() -> Void)?
     var onSkip: (() -> Void)?
@@ -195,7 +202,8 @@ final class OperationBannerView: NSView {
     private(set) lazy var continueButton = button(String(localized: "operation.banner.continue", defaultValue: "Continue", bundle: .module, comment: "Continues a rebase, cherry-pick, revert or merge."), #selector(continueOperation))
     private(set) lazy var skipButton = button(String(localized: "operation.banner.skip", defaultValue: "Skip", bundle: .module, comment: "Skips the current step of a rebase, cherry-pick or revert."), #selector(skipOperation))
     private(set) lazy var abortButton = button(String(localized: "operation.banner.abort", defaultValue: "Abort", bundle: .module, comment: "Aborts a rebase, cherry-pick, revert or merge."), #selector(abortOperation))
-    private var hasConflicts = false
+    /// The banner floats over the history as a Liquid Glass capsule; its glyph tells a running operation from one stopped at conflicts.
+    private let glass = NSGlassEffectView()
 
     var text: String { RefText.plain(label.stringValue) + " · " + RefText.plain(stateLabel.stringValue) }
 
@@ -223,6 +231,9 @@ final class OperationBannerView: NSView {
         row.spacing = Theme.OperationBanner.spacing
         row.setHuggingPriority(.defaultLow, for: .horizontal)
         row.translatesAutoresizingMaskIntoConstraints = false
+        glass.cornerRadius = Theme.OperationBanner.radius
+        glass.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(glass)
         addSubview(row)
         let inset = Theme.OperationBanner.inset
         let padding = Theme.OperationBanner.padding
@@ -231,6 +242,10 @@ final class OperationBannerView: NSView {
             row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset + padding),
             row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -(inset + padding)),
             row.centerYAnchor.constraint(equalTo: centerYAnchor),
+            glass.topAnchor.constraint(equalTo: topAnchor, constant: inset),
+            glass.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
+            glass.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+            glass.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
         ])
     }
 
@@ -246,7 +261,7 @@ final class OperationBannerView: NSView {
         stateLabel.setText(full.state)
         shownHead = nil
         fitText()
-        hasConflicts = conflicts > 0
+        let hasConflicts = conflicts > 0
         glyph.image = NSImage(systemSymbolName: hasConflicts ? "exclamationmark.triangle.fill" : "arrow.triangle.branch", accessibilityDescription: nil)
         glyph.contentTintColor = hasConflicts ? Theme.persimmon : Theme.clay
         continueButton.isEnabled = canContinue
@@ -285,17 +300,6 @@ final class OperationBannerView: NSView {
 
     private var shownHead: RefString?
     private static let nameLimits: [Int?] = [nil, 32, 24, 16, 10, 6, 0]
-
-    override func draw(_ dirtyRect: NSRect) {
-        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: Theme.OperationBanner.inset, dy: Theme.OperationBanner.inset), xRadius: Theme.OperationBanner.radius, yRadius: Theme.OperationBanner.radius)
-        (hasConflicts ? Theme.persimmonSoft : Theme.claySoft).setFill()
-        shape.fill()
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        needsDisplay = true
-    }
 
     private func button(_ title: String, _ action: Selector) -> NSButton {
         let button = NSButton(title: title, target: self, action: action)

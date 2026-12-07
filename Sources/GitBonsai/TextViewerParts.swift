@@ -108,6 +108,11 @@ final class TextViewerBackdrop: NSView {
         Theme.surface0.setFill()
         bounds.fill()
         guard let viewer, let content = viewer.content else { return }
+        // Left of a gutter moved aside by a glass panel the backdrop continues the gutter, so no strip of the text's wash shows between panel and gutter.
+        let gutterStart = max(convert(viewer.gutter.frame.origin, from: viewer).x, 0)
+        let beforeGutter = CGRect(x: 0, y: bounds.minY, width: gutterStart, height: bounds.height)
+        Theme.surface1.setFill()
+        beforeGutter.fill()
         let document = content.document
         let lines = viewer.visibleLines()
         for row in lines {
@@ -116,6 +121,12 @@ final class TextViewerBackdrop: NSView {
             if let wash = decoration.wash {
                 wash.setFill()
                 rowRect.fill()
+            }
+            if gutterStart > 0 {
+                for colour in [Theme.surface1, decoration.gutterWash].compactMap({ $0 }) {
+                    colour.setFill()
+                    rowRect.intersection(beforeGutter).fill()
+                }
             }
             for mark in decoration.marks {
                 guard let rect = rect(of: TextViewer.range(of: mark.columns, inLine: row.line, of: document)) else { continue }

@@ -2,7 +2,7 @@ import GitBonsaiCore
 import AppKit
 
 /// Subject, body, co-authors and sign-off, the signing note, amend and the commit button. The controller binds the form to repository state.
-final class CommitFormView: BarView, NSTextFieldDelegate, NSTextViewDelegate {
+final class CommitFormView: NSView, NSTextFieldDelegate, NSTextViewDelegate {
     private typealias M = Theme.CommitForm
 
     var onCommit: (() -> Void)?
@@ -31,7 +31,7 @@ final class CommitFormView: BarView, NSTextFieldDelegate, NSTextViewDelegate {
     private let commit = PrimaryButton(title: String(localized: CommitFormView.title(of: .commit)))
 
     init() {
-        super.init(edge: .top)
+        super.init(frame: .zero)
         buildSubject()
         buildBody()
         signing.font = Theme.caption
@@ -50,6 +50,14 @@ final class CommitFormView: BarView, NSTextFieldDelegate, NSTextViewDelegate {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    override var isFlipped: Bool { true }
+
+    // Lies on the detail panel's glass without a ground of its own; only a hairline separates it from the details above.
+    override func draw(_ dirtyRect: NSRect) {
+        Theme.hairline.setFill()
+        NSRect(x: 0, y: 0, width: bounds.width, height: Theme.Stroke.hairline).fill()
+    }
 
     private func buildSubject() {
         subject.placeholderString = String(localized: "commit.message.subject", defaultValue: "Subject", bundle: .module, comment: "Placeholder of the commit message subject.")

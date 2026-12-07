@@ -94,5 +94,76 @@ final class ColumnWithBottomBar: NSView {
     }
 }
 
+/// A Liquid Glass panel attached to the window's side edge, rounded only where it meets the history, as a drawer pulled out from the edge.
+final class GlassPanelView: NSView {
+    enum Side { case leading, trailing }
+    private let glass = NSGlassEffectView()
+    private let content: NSView
+    private let side: Side
+
+    init(content: NSView, side: Side) {
+        self.content = content
+        self.side = side
+        super.init(frame: .zero)
+        // The corners on the window's edge reach past it, where the window cuts them off; clipping the panel itself would also cut the glass's rim and shadow at its top and bottom.
+        clipsToBounds = false
+        glass.cornerRadius = Theme.Radius.lg
+        // Regular glass in light and dark, tinted in dark: the history rows underneath would otherwise show through and compete with the panel's content.
+        glass.style = .regular
+        // The content lives inside the glass, which draws it above its material.
+        let holder = NSView()
+        holder.addSubview(content)
+        glass.contentView = holder
+        addSubview(glass)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateTint()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateTint()
+    }
+
+    private func updateTint() {
+        let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        glass.tintColor = isDark ? Theme.surface1.withAlphaComponent(Theme.Window.panelTintDark) : nil
+    }
+
+    override func layout() {
+        super.layout()
+        let panel = NSRect(x: 0, y: Theme.Space.s, width: bounds.width, height: bounds.height - Theme.Space.xs - Theme.Space.s)
+        let overhang = Theme.Radius.lg
+        glass.frame = NSRect(x: side == .leading ? -overhang : 0, y: panel.minY, width: panel.width + overhang, height: panel.height)
+        // The content keeps clear of the rounded corners and of the overhang beyond the window's edge.
+        content.frame = NSRect(x: side == .leading ? overhang : 0, y: Theme.Space.xs, width: panel.width, height: panel.height - 2 * Theme.Space.xs)
+    }
+}
+
 /// The history column's content area, which shows the history, a diff or the conflict view; the command bar opens below its top when no history header is visible.
-final class HistoryPaneView: ContainerView {}
+final class HistoryPaneView: ContainerView {
+    /// Views that run underneath the glass panels, each told how much of it they cover so its content keeps beside them; other content keeps to the room between the panels.
+    var spanning: [(view: NSView, apply: ((leading: CGFloat, trailing: CGFloat)) -> Void)] = []
+    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
+        didSet {
+            spanning.forEach { $0.apply(sideInsets) }
+            needsLayout = true
+        }
+    }
+
+    override func show(_ content: NSView) {
+        super.show(content)
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        guard let current else { return }
+        let spans = spanning.contains { $0.view === current }
+        current.frame = spans ? bounds : NSRect(x: sideInsets.leading, y: 0, width: max(bounds.width - sideInsets.leading - sideInsets.trailing, 0), height: bounds.height)
+    }
+}

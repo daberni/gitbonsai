@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- The sidebar and the detail panel are Liquid Glass panels with the history running underneath.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

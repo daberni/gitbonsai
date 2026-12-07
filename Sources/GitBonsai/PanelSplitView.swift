@@ -39,6 +39,8 @@ final class PanelSplitView: NSSplitView, NSSplitViewDelegate {
     private let sidebar: NSView
     private let history: NSView
     private let detail: NSView
+    /// The history runs underneath both panels and learns how much of it they cover.
+    var onHistoryInsets: ((CGFloat, CGFloat) -> Void)?
     /// True while the user drags a divider; AppKit also names a divider when a window resize moves it.
     private var isDragging = false
 
@@ -50,13 +52,24 @@ final class PanelSplitView: NSSplitView, NSSplitViewDelegate {
         isVertical = true
         dividerStyle = .thin
         delegate = self
-        for pane in [sidebar, history, detail] {
+        // The split order and the drawing order differ: the history lies underneath both panels, so their glass shadows fall onto it.
+        arrangesAllSubviews = false
+        for pane in [history, sidebar, detail] {
             pane.translatesAutoresizingMaskIntoConstraints = true
             addSubview(pane)
+        }
+        for pane in [sidebar, history, detail] {
+            addArrangedSubview(pane)
         }
     }
 
     required init?(coder: NSCoder) { nil }
+
+    /// The panels' glass shadows fall onto the toolbar above and the status line below; NSSplitView turns clipping back on by itself, so it stays off here.
+    override var clipsToBounds: Bool {
+        get { false }
+        set {}
+    }
 
     var showsSidebar: Bool { widths.showsSidebar }
     var showsDetail: Bool { widths.showsDetail }
@@ -74,8 +87,8 @@ final class PanelSplitView: NSSplitView, NSSplitViewDelegate {
 
     /// Where a divider sits, in this view's coordinates.
     func dividerFrame(at index: Int) -> NSRect {
-        let pane = index == 0 ? sidebar : history
-        return NSRect(x: pane.frame.maxX, y: 0, width: dividerThickness, height: bounds.height)
+        let x = index == 0 ? sidebar.frame.maxX : detail.frame.minX - dividerThickness
+        return NSRect(x: x, y: 0, width: dividerThickness, height: bounds.height)
     }
 
     // Every tab has its own split view; showing a tab lays it out with the widths another tab may have changed meanwhile.
@@ -118,8 +131,9 @@ final class PanelSplitView: NSSplitView, NSSplitViewDelegate {
         sidebar.isHidden = !showsSidebar
         detail.isHidden = !showsDetail
         sidebar.frame = NSRect(x: 0, y: 0, width: sidebarWidth, height: height)
-        history.frame = NSRect(x: sidebarWidth + sidebarGap, y: 0, width: historyWidth, height: height)
-        detail.frame = NSRect(x: history.frame.maxX + detailGap, y: 0, width: detailWidth, height: height)
+        detail.frame = NSRect(x: sidebarWidth + sidebarGap + historyWidth + detailGap, y: 0, width: detailWidth, height: height)
+        history.frame = NSRect(x: 0, y: 0, width: bounds.width, height: height)
+        onHistoryInsets?(sidebarWidth + sidebarGap, detailWidth + detailGap)
     }
 
     /// The panels' widths in `available` points: as wished while the history keeps its minimum, otherwise both give way in proportion to what they have above their minimums.
@@ -139,11 +153,16 @@ final class PanelSplitView: NSSplitView, NSSplitViewDelegate {
         index == 0 ? !widths.showsSidebar : !widths.showsDetail
     }
 
-    override func drawDivider(in rect: NSRect) {
-        let index = rect.midX < history.frame.midX ? 0 : 1
-        guard !panelIsHidden(besideDivider: index) else { return }
-        super.drawDivider(in: rect)
+    /// The panels lie over the history, so clicks and scrolling reach them before the history underneath.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        for panel in [sidebar, detail] where !panel.isHidden {
+            if let hit = panel.hitTest(convert(point, from: superview)) { return hit }
+        }
+        return super.hitTest(point)
     }
+
+    // Sidebar and detail panel float as glass; the gaps between them and the history need no divider.
+    override func drawDivider(in rect: NSRect) {}
 
     // MARK: NSSplitViewDelegate
 
@@ -173,13 +192,16 @@ final class PanelSplitView: NSSplitView, NSSplitViewDelegate {
     }
 
     /// Only a drag of a divider changes the wished width of the panel beside it; a window resize leaves them, so a wider window gives shrunk panels their widths back.
+    /// AppKit squeezes the history between the panels whenever it moves a divider, so the panels are laid out again with the history underneath them.
     func splitViewDidResizeSubviews(_ notification: Notification) {
-        guard isDragging, let index = notification.userInfo?["NSSplitViewDividerIndex"] as? Int else { return }
-        if index == 0 {
-            widths.set(sidebar: sidebar.frame.width, detail: widths.detail)
-        } else {
-            widths.set(sidebar: widths.sidebar, detail: detail.frame.width)
+        if isDragging, let index = notification.userInfo?["NSSplitViewDividerIndex"] as? Int {
+            if index == 0 {
+                widths.set(sidebar: sidebar.frame.width, detail: widths.detail)
+            } else {
+                widths.set(sidebar: widths.sidebar, detail: detail.frame.width)
+            }
         }
+        layoutPanels()
     }
 }
 

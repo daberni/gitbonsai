@@ -163,12 +163,12 @@ extension Theme {
         static let previewTextX: CGFloat = 36
     }
 
-    /// The banner above the history while git is mid-rebase, cherry-pick or revert: clay-soft, persimmon-soft with conflicts.
+    /// The banner above the history while git is mid-rebase, cherry-pick or revert.
     enum OperationBanner {
         static let height: CGFloat = 40
         static let inset = Space.s
         static let padding = Space.m
-        static let radius = Radius.md
+        static let radius = Radius.lg
         static let spacing = Space.s
     }
 }

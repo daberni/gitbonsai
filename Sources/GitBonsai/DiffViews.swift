@@ -236,6 +236,14 @@ final class DiffHunkView: NSView {
     private var blockedReason: String?
     /// The hunk the diff's single-key commands act on.
     var isCurrent = false { didSet { if isCurrent != oldValue { needsDisplay = true } } }
+    private var labelLeading: NSLayoutConstraint!
+    /// Room glass panels cover at the sides; the header's ground runs underneath, its label and buttons keep beside them.
+    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
+        didSet {
+            labelLeading.constant = DiffNoticeView.textX + sideInsets.leading
+            needsLayout = true
+        }
+    }
     /// Every title each button can take, so it keeps its width when the selection switches it between hunk and lines.
     private var actionTitles: [String] = []
     private var discardTitles: [String] = []
@@ -261,10 +269,11 @@ final class DiffHunkView: NSView {
         discard.action = #selector(runDiscard(_:))
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)
+        labelLeading = label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: DiffNoticeView.textX)
         addSubview(discard)
         addSubview(action)
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: DiffNoticeView.textX),
+            labelLeading,
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
             label.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.Diff.hunkLabelWidth),
         ])
@@ -275,8 +284,9 @@ final class DiffHunkView: NSView {
         super.layout()
         fit(action, to: actionTitles)
         fit(discard, to: discardTitles)
-        action.setFrameOrigin(NSPoint(x: bounds.maxX - Theme.Space.m - action.frame.width, y: (bounds.height - action.frame.height) / 2))
-        let discardEnd = action.isHidden ? bounds.maxX - Theme.Space.m : action.frame.minX - Theme.Space.s
+        let end = bounds.maxX - sideInsets.trailing
+        action.setFrameOrigin(NSPoint(x: end - Theme.Space.m - action.frame.width, y: (bounds.height - action.frame.height) / 2))
+        let discardEnd = action.isHidden ? end - Theme.Space.m : action.frame.minX - Theme.Space.s
         discard.setFrameOrigin(NSPoint(x: discardEnd - discard.frame.width, y: (bounds.height - discard.frame.height) / 2))
         removeAllToolTips()
         if let blockedReason {

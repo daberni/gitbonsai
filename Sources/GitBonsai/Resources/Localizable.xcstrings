@@ -7123,24 +7123,6 @@
         }
       }
     },
-    "detail.commit.title" : {
-      "comment" : "Detail panel title for one commit",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commit"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Commit"
-          }
-        }
-      }
-    },
     "detail.comparison.combined" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

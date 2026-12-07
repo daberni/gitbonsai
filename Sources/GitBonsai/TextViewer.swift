@@ -42,6 +42,15 @@ final class TextViewer: NSView {
     let findBar = TextViewerFindBar()
     private(set) var findBarHeight: NSLayoutConstraint?
     private var gutterWidth: NSLayoutConstraint?
+    private var gutterLeading: NSLayoutConstraint?
+    private var scrollTrailing: NSLayoutConstraint?
+    /// Room glass panels cover at the sides; the line washes run underneath, the numbers and the text keep beside them.
+    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
+        didSet {
+            gutterLeading?.constant = sideInsets.leading
+            scrollTrailing?.constant = -sideInsets.trailing
+        }
+    }
     private(set) var content: Content?
     var highlighting: TextViewerHighlighting?
     var find: TextFind?
@@ -104,18 +113,22 @@ final class TextViewer: NSView {
         let gutterWidth = gutter.widthAnchor.constraint(equalToConstant: Theme.TextViewer.lineNumberColumn)
         self.findBarHeight = findBarHeight
         self.gutterWidth = gutterWidth
+        let gutterLeading = gutter.leadingAnchor.constraint(equalTo: leadingAnchor)
+        let scrollTrailing = scroll.trailingAnchor.constraint(equalTo: trailingAnchor)
+        self.gutterLeading = gutterLeading
+        self.scrollTrailing = scrollTrailing
         NSLayoutConstraint.activate([
             findBar.topAnchor.constraint(equalTo: topAnchor),
             findBar.leadingAnchor.constraint(equalTo: leadingAnchor),
             findBar.trailingAnchor.constraint(equalTo: trailingAnchor),
             findBarHeight,
             gutter.topAnchor.constraint(equalTo: findBar.bottomAnchor),
-            gutter.leadingAnchor.constraint(equalTo: leadingAnchor),
+            gutterLeading,
             gutter.bottomAnchor.constraint(equalTo: bottomAnchor),
             gutterWidth,
             scroll.topAnchor.constraint(equalTo: findBar.bottomAnchor),
             scroll.leadingAnchor.constraint(equalTo: gutter.trailingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scrollTrailing,
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             backdrop.topAnchor.constraint(equalTo: findBar.bottomAnchor),
             backdrop.leadingAnchor.constraint(equalTo: leadingAnchor),

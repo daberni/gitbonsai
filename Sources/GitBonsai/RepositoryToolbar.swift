@@ -4,7 +4,7 @@ import GitEngine
 import Foundation
 
 /// The toolbar of a repository tab in three parts: fetch status on the left, the actions centred in the window, search on the right.
-final class RepositoryToolbar: BarView {
+final class RepositoryToolbar: NSView {
     /// Each action button is enabled once its handler is set.
     var onBranch: (() -> Void)? { didSet { branch.isEnabled = onBranch != nil } }
     var onPop: (() -> Void)? { didSet { pop.isEnabled = onPop != nil } }
@@ -29,7 +29,7 @@ final class RepositoryToolbar: BarView {
     let searchField = CommitSearchField()
 
     init() {
-        super.init(edge: .bottom)
+        super.init(frame: .zero)
         let actions = NSStackView(views: [
             fetchButton,
             pull,
@@ -64,6 +64,14 @@ final class RepositoryToolbar: BarView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    override var isFlipped: Bool { true }
+
+    // No edge below: the history header and the glass sidebar already mark where the content starts.
+    override func draw(_ dirtyRect: NSRect) {
+        Theme.surface1.setFill()
+        bounds.fill()
+    }
 
     /// Buttons that run directly start disabled and come alive when their handler is set.
     private func button(_ title: LocalizedStringResource, _ symbol: String, _ action: Selector) -> NSButton {

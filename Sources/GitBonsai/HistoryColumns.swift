@@ -3,6 +3,9 @@ import AppKit
 
 /// Widths and visibility of the history columns. The commit text is always shown and takes whatever is left.
 struct HistoryColumns: Equatable {
+    /// Room the glass panels cover at the history's edges; rows still run underneath, the columns start and end beside the panels.
+    var leadingInset: CGFloat = 0
+    var trailingInset: CGFloat = 0
     enum Column: String, CaseIterable {
         case label, graph, commit, author, sha, date
 
@@ -78,15 +81,15 @@ struct HistoryColumns: Equatable {
 
     /// Columns right of the commit text give way when the history gets too narrow, the author first.
     func layout(in width: CGFloat) -> Layout {
-        var x: CGFloat = 0
+        var x = leadingInset
         var label: ClosedRange<CGFloat>?
         var graph: ClosedRange<CGFloat>?
         if shows(.label) { label = x...(x + self.label); x += self.label }
         if shows(.graph) { graph = x...(x + self.graph); x += self.graph }
         var right: [Column] = [.author, .sha, .date].filter(shows)
-        while !right.isEmpty, width - x - right.map(self.width(of:)).reduce(0, +) < Column.commit.minimumWidth { right.removeFirst() }
+        while !right.isEmpty, width - trailingInset - x - right.map(self.width(of:)).reduce(0, +) < Column.commit.minimumWidth { right.removeFirst() }
         var ranges: [Column: ClosedRange<CGFloat>] = [:]
-        var edge = width
+        var edge = width - trailingInset
         for column in right.reversed() {
             ranges[column] = (edge - self.width(of: column))...edge
             edge -= self.width(of: column)

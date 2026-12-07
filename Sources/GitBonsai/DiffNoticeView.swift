@@ -4,6 +4,8 @@ import AppKit
 /// A sentence above the lines about the file as a whole, such as "Line endings: LF → CRLF".
 final class DiffNoticeView: NSView {
     var text = "" { didSet { needsDisplay = true } }
+    /// Room a glass panel covers at the leading side; the ground runs underneath, the text keeps beside it.
+    var leadingInset: CGFloat = 0 { didSet { needsDisplay = true } }
 
     override var isFlipped: Bool { true }
 
@@ -15,6 +17,6 @@ final class DiffNoticeView: NSView {
         Theme.surface1.setFill()
         bounds.fill()
         let label = NSAttributedString(string: text, attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted])
-        label.draw(at: CGPoint(x: Self.textX, y: (bounds.height - label.size().height) / 2))
+        label.draw(at: CGPoint(x: Self.textX + leadingInset, y: (bounds.height - label.size().height) / 2))
     }
 }

@@ -9,6 +9,15 @@ final class ImageDiffView: NSView {
     let opacity = NSSlider(value: T.initialOpacity, minValue: 0, maxValue: 1, target: nil, action: nil)
     let loadButton = NSButton()
     private let controls = NSStackView()
+    private var canvasLeading: NSLayoutConstraint!
+    private var canvasTrailing: NSLayoutConstraint!
+    /// Room glass panels cover at the sides; the ground runs underneath, the images and their controls keep between the panels.
+    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
+        didSet {
+            canvasLeading.constant = sideInsets.leading
+            canvasTrailing.constant = -sideInsets.trailing
+        }
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -28,12 +37,14 @@ final class ImageDiffView: NSView {
             subview.translatesAutoresizingMaskIntoConstraints = false
             addSubview(subview)
         }
+        canvasLeading = canvas.leadingAnchor.constraint(equalTo: leadingAnchor)
+        canvasTrailing = canvas.trailingAnchor.constraint(equalTo: trailingAnchor)
         NSLayoutConstraint.activate([
             canvas.topAnchor.constraint(equalTo: topAnchor),
-            canvas.leadingAnchor.constraint(equalTo: leadingAnchor),
-            canvas.trailingAnchor.constraint(equalTo: trailingAnchor),
+            canvasLeading,
+            canvasTrailing,
             canvas.bottomAnchor.constraint(equalTo: controls.topAnchor, constant: -Theme.Space.s),
-            controls.centerXAnchor.constraint(equalTo: centerXAnchor),
+            controls.centerXAnchor.constraint(equalTo: canvas.centerXAnchor),
             controls.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.Space.m),
         ])
     }

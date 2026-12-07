@@ -135,15 +135,20 @@ final class RefOverlayController {
     private func target(row: Int) -> Target? {
         guard let view = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? GraphRowView, let model = view.model, !model.pills.isEmpty, let label = model.columns.layout(in: view.bounds.width).label else { return nil }
         // The row view sits inset in the table; its pills are laid out in its own width and moved into the table's coordinates.
+        let labelStart = view.convert(NSPoint(x: label.lowerBound, y: 0), to: table).x
         let labelEnd = view.convert(NSPoint(x: label.upperBound, y: 0), to: table).x
-        let compact = RefPills.compactLayout(model.pills, labelEnd: labelEnd, midY: table.rect(ofRow: row).midY)
+        let compact = RefPills.compactLayout(model.pills, label: labelStart...labelEnd, midY: table.rect(ofRow: row).midY)
         return Target(row: row, model: model, compact: compact, labelEnd: labelEnd)
     }
 
     func open(_ row: Int) {
         guard let target = target(row: row), target.expands else { return collapse() }
         let anchor = target.labelEnd - Theme.Pill.trailing
-        overlay.content = RefOverlayView.layout(target.model.pills, row: row, rowRect: table.rect(ofRow: row), anchorRight: anchor, anchorLeft: target.compact.counter == nil ? target.compact.placements.map(\.rect.minX).min() : nil, visible: table.visibleRect, strand: Theme.strand(target.model.row.color))
+        // The rows run under the glass panels; the labels expand only into the room between them, as the columns do.
+        var visible = table.visibleRect
+        visible.origin.x += table.columns.leadingInset
+        visible.size.width -= table.columns.leadingInset + table.columns.trailingInset
+        overlay.content = RefOverlayView.layout(target.model.pills, row: row, rowRect: table.rect(ofRow: row), anchorRight: anchor, anchorLeft: target.compact.counter == nil ? target.compact.placements.map(\.rect.minX).min() : nil, visible: visible, strand: Theme.strand(target.model.row.color))
         if overlay.superview !== table || table.subviews.last !== overlay {
             table.addSubview(overlay, positioned: .above, relativeTo: nil)
         }

@@ -103,7 +103,7 @@ final class FileRowView: NSTableCellView {
 
     override func draw(_ dirtyRect: NSRect) {
         if isSelected || isHovered {
-            (isSelected ? Theme.surfaceSelected : Theme.surface2).setFill()
+            (isSelected ? Theme.surfaceSelected : Theme.Window.panelRowHover).setFill()
             NSBezierPath(roundedRect: bounds, xRadius: M.rowRadius, yRadius: M.rowRadius).fill()
         }
         let midY = bounds.midY

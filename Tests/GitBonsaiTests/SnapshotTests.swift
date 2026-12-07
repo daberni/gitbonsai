@@ -376,6 +376,11 @@ final class SnapshotTests: XCTestCase {
             let toggle = controller.diff.header.imageModes
             let imageFrame = toggle.convert(toggle.bounds, to: nil)
             try Snapshot.assert(controller.view, named: "diff-svg-image-\(name)")
+            for overlay in [ImageDiffMode.swipe, .onionSkin] {
+                controller.diff.switchImageMode(to: overlay)
+                try await settle()
+                try Snapshot.assert(controller.view, named: "diff-svg-\(overlay)-\(name)")
+            }
             controller.diff.switchImageMode(to: .text)
             try await settle()
             controller.view.layoutSubtreeIfNeeded()
@@ -383,6 +388,23 @@ final class SnapshotTests: XCTestCase {
             XCTAssertEqual(toggle.convert(toggle.bounds, to: nil).minX, imageFrame.minX, "the image toggle moved when switching to the text")
             try Snapshot.assert(controller.view, named: "diff-svg-text-\(name)")
             controller.diff.switchImageMode(to: .sideBySide)
+            window.close()
+        }
+    }
+
+    /// A binary file has no lines: the empty state takes their place and keeps its text and drawing between the glass panels.
+    func testDiffOfABinaryFile() async throws {
+        let repo = try repository()
+        try repo.write("seed.bin", "seed\u{0}\u{1}\u{2}\n")
+        _ = try repo.git(["add", "-A"], date: "2024-01-01T08:00:00+0000")
+        _ = try repo.git(["commit", "-q", "-m", "Store a seed"], date: "2024-01-01T08:00:00+0000")
+        for (name, look) in Self.looks {
+            let (fixture, controller, window) = try await tab(in: repo, appearance: look)
+            let head = try XCTUnwrap(fixture.model.state.history.commits.first)
+            controller.openFile(FileSelection(path: "seed.bin", originalPath: nil, source: .commit(head)))
+            try await waitUntil { !controller.diff.emptyState.isHidden }
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-binary-\(name)")
             window.close()
         }
     }
@@ -506,7 +528,7 @@ final class SnapshotTests: XCTestCase {
             try await settle()
             let sidebar = controller.sidebar
             if let folder = sidebar.row(of: "folder:remote:origin/feature/"), let node = sidebar.node(atRow: folder) { sidebar.toggle(node) }
-            try Snapshot.assert(sidebar, named: "sidebar-\(name)")
+            try Snapshot.assert(sidebar, named: "sidebar-\(name)", background: true)
             window.close()
         }
     }
@@ -527,7 +549,7 @@ final class SnapshotTests: XCTestCase {
             try await waitUntil { fixture.model.state.remoteFetch[Remote("backup")].failure != nil }
             try pinLastFetch(in: repo, state: fixture.model.state)
             try await settle()
-            try Snapshot.assert(controller.sidebar, named: "sidebar-remote-fetch-\(name)")
+            try Snapshot.assert(controller.sidebar, named: "sidebar-remote-fetch-\(name)", background: true)
             window.close()
         }
     }

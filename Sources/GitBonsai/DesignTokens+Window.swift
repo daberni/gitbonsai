@@ -15,6 +15,10 @@ extension Theme {
         static let columnHeader: CGFloat = 30
         /// The history between the two panels never gets narrower; below it the panels give way.
         static let historyMinimum: CGFloat = 380
+        /// How much of the window ground tints the glass panels in dark, where untinted glass lets the history underneath show through.
+        static let panelTintDark: CGFloat = 0.4
+        /// Hover and menu-target rows on the glass panels: an ink wash, since an opaque surface matches the tinted glass in dark and nearly matches it in light.
+        @MainActor static var panelRowHover: NSColor { Theme.ink.withAlphaComponent(Wash.hoverStrong) }
         /// How long a moved or resized window waits before its frame is saved.
         static let frameSaveDelay: Duration = .milliseconds(500)
         static let searchWidth: CGFloat = 260
