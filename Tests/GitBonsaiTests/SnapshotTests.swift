@@ -574,10 +574,11 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
-    /// The working directory with its parent link in the place a commit has it.
+    /// The working directory with its parent link in the place a commit has it; an untracked file sorts in by path as an added one.
     func testWorkingDirectoryDetails() async throws {
         let repo = try repository()
         try repo.write("README.md", "# Bonsai\n\nA small tree, edited.\n")
+        try repo.write("Notes.txt", "untracked\nand counted\n")
         for (name, look) in Self.looks {
             let (_, controller, window) = try await tab(in: repo, appearance: look)
             try Snapshot.assert(controller.view, named: "workdir-\(name)")

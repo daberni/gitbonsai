@@ -14,9 +14,9 @@ enum HistoryRowModel {
         var wipCounts: GraphRowContent.WipCounts?
         if kind == .wip, let status = viewModel.status {
             let unstaged = status.unstaged
-            let untracked = unstaged.filter(\.isUntracked).count
+            let added = unstaged.filter { $0.isUntracked || $0.worktreeState == .added }.count
             let deleted = unstaged.filter { $0.worktreeState == .deleted }.count
-            wipCounts = GraphRowContent.WipCounts(conflicts: status.conflicted.count, changed: unstaged.count - untracked - deleted, deleted: deleted, staged: status.staged.count, untracked: untracked)
+            wipCounts = GraphRowContent.WipCounts(conflicts: status.conflicted.count, changed: unstaged.count - added - deleted, added: added, deleted: deleted, staged: status.staged.count)
         }
         let subject = stash.map { "\($0.selector): \($0.message)" } ?? commit.subject
         let isMatch = search.isMatch(row: index)
@@ -116,9 +116,10 @@ struct GraphRowContent {
     struct WipCounts {
         var conflicts: Int
         var changed: Int
+        /// Untracked files count as added, as the file list shows them.
+        var added: Int
         var deleted: Int
         var staged: Int
-        var untracked: Int
     }
 
     struct Highlights {

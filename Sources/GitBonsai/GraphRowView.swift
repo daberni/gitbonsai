@@ -233,12 +233,12 @@ final class GraphRowView: NSView {
                 text.draw(at: CGPoint(x: textX, y: midY - text.size().height / 2))
                 x = textX + text.size().width + G.counterSpacing
             }
-            // Each count takes the colour of its letter in the file list: changed files are modified, deleted ones red, untracked ones a muted "?"; staged mixes kinds and stays neutral.
+            // Each count takes the colour of its letter in the file list: changed files are modified, added and untracked ones green, deleted ones red; staged mixes kinds and stays neutral.
             let items: [(Glyph, Int, NSColor, NSColor)] = [
                 (.pencil, counts.changed, FileState.modified.tint, FileState.modified.tint),
+                (.plus, counts.added, FileState.added.tint, FileState.added.tint),
                 (.minus, counts.deleted, FileState.deleted.tint, FileState.deleted.tint),
                 (.staged, counts.staged, Theme.inkMuted, Theme.ink),
-                (.question, counts.untracked, Theme.inkMuted, Theme.inkMuted),
             ]
             for (glyph, count, glyphColor, countColor) in items where count > 0 {
                 glyph.draw(in: CGRect(x: x, y: midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: glyphColor, context: context)

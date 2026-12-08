@@ -11,7 +11,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Changed
 
-- Working directory: Conflicts come first and lists are sorted by path.
+- Working directory: Conflicts come first, lists are sorted by path, and untracked files show like added files.
 
 ### Fixed
 

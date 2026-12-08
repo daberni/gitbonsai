@@ -80,7 +80,7 @@ final class DetailViewModel {
     }
 
     /// Reports `.workingStats` once counted; a new list (not an update of the shown one) gets `.workingNamesFirst` when counting takes longer than `countWait`. Counts that cannot be read are left out.
-    func showWorkingDirectory(isUpdate: Bool) {
+    func showWorkingDirectory(untracked: [String], isUpdate: Bool) {
         cancel()
         let worktree = worktree
         task = Task { [weak self] in
@@ -89,7 +89,7 @@ final class DetailViewModel {
                 guard !Task.isCancelled else { return }
                 self?.onEvent?(.workingNamesFirst)
             }
-            let stats = await withTaskCancellationHandler { await Self.workingStats(of: worktree) } onCancel: { namesFirst?.cancel() }
+            let stats = await withTaskCancellationHandler { await Self.workingStats(of: worktree, untracked: untracked) } onCancel: { namesFirst?.cancel() }
             namesFirst?.cancel()
             guard let self, !Task.isCancelled else { return }
             onEvent?(.workingStats(stats))
@@ -111,10 +111,12 @@ final class DetailViewModel {
         return .commit(files)
     }
 
-    private nonisolated static func workingStats(of worktree: Worktree) async -> WorkingStats {
+    private nonisolated static func workingStats(of worktree: Worktree, untracked: [String]) async -> WorkingStats {
         async let unstaged = worktree.workingStats(staged: false)
         async let staged = worktree.workingStats(staged: true)
-        return WorkingStats(unstaged: (try? await unstaged) ?? [:], staged: (try? await staged) ?? [:])
+        let untrackedStats = worktree.untrackedStats(untracked)
+        let unstagedStats = ((try? await unstaged) ?? [:]).merging(untrackedStats) { tracked, _ in tracked }
+        return WorkingStats(unstaged: unstagedStats, staged: (try? await staged) ?? [:])
     }
 
     private func remember(_ files: CommitFiles, for key: CommitKey) {

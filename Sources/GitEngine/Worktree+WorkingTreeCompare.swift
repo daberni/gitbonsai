@@ -32,6 +32,15 @@ extension Worktree {
         return WorkingTreeComparison(tracked: tracked, untracked: untracked)
     }
 
+    /// The line counts of untracked files, all added, read from the files without a git call; binary files and files too large to read just for a count are left out.
+    public func untrackedStats(_ paths: [String]) -> [String: DiffStat] {
+        var stats: [String: DiffStat] = [:]
+        for relativePath in paths {
+            stats[relativePath] = addedLineCount(of: relativePath)
+        }
+        return stats
+    }
+
     /// The lines of an untracked text file, all added; nil for binary content, as `--numstat` reports it, and for files too large to read just for a count.
     private func addedLineCount(of relativePath: String) -> DiffStat? {
         let url = URL(fileURLWithPath: path.string).appendingPathComponent(relativePath)

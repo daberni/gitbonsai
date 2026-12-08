@@ -92,15 +92,16 @@ final class DetailFilesController {
     /// The file list appears with its line counts; an update keeps the shown list and replaces its sections once the new counts are known, in one step.
     func loadWorkingDirectory(status: RepositoryStatus, into list: FileListView, isUpdate: Bool) {
         target = .workingDirectory(status, list)
-        model.showWorkingDirectory(isUpdate: isUpdate)
+        model.showWorkingDirectory(untracked: status.unstaged.filter(\.isUntracked).map(\.path), isUpdate: isUpdate)
     }
 
     private func workingDirectorySections(_ status: RepositoryStatus, unstagedStats: [String: DiffStat], stagedStats: [String: DiffStat]) -> [FileListView.Section] {
-        let unstaged = status.unstaged
-        let staged = status.staged
+        // Untracked files sort in among the changed ones, as added files; both lists share the order.
+        let unstaged = status.unstaged.sorted { $0.path < $1.path }
+        let staged = status.staged.sorted { $0.path < $1.path }
         let unstagedRows = unstaged.map { entry in
             entry.isUntracked
-                ? FileRowView.Model(selection: FileSelection(path: entry.path, originalPath: nil, source: .untracked), letter: "?", color: Theme.inkMuted, stat: nil, note: String(localized: "files.state.untracked", defaultValue: "untracked", bundle: .module, comment: "Note on a file row: a file git does not track yet"), actions: [.stage, .discard], state: nil)
+                ? FileRowView.Model(selection: FileSelection(path: entry.path, originalPath: nil, source: .untracked), letter: String(FileState.added.rawValue), color: FileState.added.tint, stat: unstagedStats[entry.path], note: nil, actions: [.stage, .discard], state: nil)
                 : FileRowView.Model(selection: FileSelection(path: entry.path, originalPath: nil, source: .unstaged), letter: String(entry.worktreeState.rawValue), color: entry.worktreeState.tint, stat: unstagedStats[entry.path], note: nil, actions: [.stage, .discard], state: entry.worktreeState)
         }
         let stagedRows = staged.map { entry in
@@ -193,7 +194,7 @@ final class DetailFilesController {
         var unstaged = changes.unstaged.map { row($0, source: .revisions(base: index, target: stash.id)) }
         if let untrackedCommit = changes.untrackedCommit {
             unstaged += changes.untracked.map { file in
-                FileRowView.Model(selection: FileSelection(path: file.path, originalPath: nil, source: .added(commit: untrackedCommit)), letter: "?", color: Theme.inkMuted, stat: file.stat, note: String(localized: "files.state.untracked", defaultValue: "untracked", bundle: .module, comment: "Note on a file row: a file git does not track yet"), state: nil)
+                FileRowView.Model(selection: FileSelection(path: file.path, originalPath: nil, source: .added(commit: untrackedCommit)), letter: String(FileState.added.rawValue), color: FileState.added.tint, stat: file.stat, note: nil, state: nil)
             }
         }
         let staged = changes.staged.map { row($0, source: .revisions(base: base, target: index)) }

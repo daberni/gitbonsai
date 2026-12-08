@@ -109,11 +109,11 @@ final class PanelViewModelTests: XCTestCase {
         try repo.write("a.txt", "changed\n")
         let recorder = Recorder<DetailViewModel.Event>(expecting: 1)
         let model = detailModel(recorder)
-        model.showWorkingDirectory(isUpdate: true)
+        model.showWorkingDirectory(untracked: [], isUpdate: true)
         model.cancel()
         try await Task.sleep(for: .milliseconds(500))
         XCTAssertTrue(recorder.events.isEmpty)
-        model.showWorkingDirectory(isUpdate: true)
+        model.showWorkingDirectory(untracked: [], isUpdate: true)
         await settle(recorder)
         guard case .workingStats(let stats) = recorder.events.last else { return XCTFail("\(recorder.events)") }
         XCTAssertNotNil(stats.unstaged["a.txt"])
