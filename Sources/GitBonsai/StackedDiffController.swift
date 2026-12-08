@@ -20,6 +20,7 @@ final class StackedDiffController {
     private let scroll = NSScrollView()
     private let stack = NSStackView()
     private let countState = EmptyStateView()
+    private let observers = NotificationObservers()
 
     private let preferences: DiffPreferences
 
@@ -44,6 +45,9 @@ final class StackedDiffController {
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = true
         scroll.backgroundColor = Theme.surface1
+        // The files' hunks do not scroll vertically themselves, so their pinned headers follow the stack.
+        scroll.contentView.postsBoundsChangedNotifications = true
+        observers.observe(NSView.boundsDidChangeNotification, object: scroll.contentView) { [weak self] in self?.parts.forEach { $0.hunks.updateStickyHeader() } }
         for subview in [bar, scroll, countState] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(subview)

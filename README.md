@@ -37,6 +37,7 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 ### Diff
 
 - Diff or whole file, remembered across files, both with syntax colours. The whole file shows in a read-only text viewer with old and new line numbers, syntax highlighting (Swift, C, C++, C#, Go, Rust, Java, Kotlin, JavaScript, JSX, TypeScript, TSX, Python, Ruby, PHP, Bash, JSON, CSS, SCSS, Less, HTML, XML, YAML, Java properties, Markdown, Diff/Patch), find in the file (⌘F, ⌘G, ⇧⌘G) and go to line (⌘L).
+- A hunk's header with its stage and discard buttons stays pinned at the top while you scroll through the hunk.
 - The vertical scroll bar of the diff, the whole file and the conflict view marks added, removed and conflicted lines; click it to jump there.
 - Keyboard staging: in the file list Space stages or unstages the selected files and ⌘⌫ discards them (asks first), letters select files by name; in the diff s, u, Space and d stage, unstage, toggle and discard the selected lines, else the current hunk, with j/k for the next and previous hunk and n/p for the next and previous file.
 - Word diff, ignore whitespace, ignore changes in whitespace amount, ignore blank lines, and invisible characters (tabs, trailing spaces, CR, BOM, non-breaking spaces).

@@ -381,6 +381,30 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// A diff scrolled into its second hunk, with the hunk's header pinned at the top, and a moment later pushed up by the next one.
+    func testDiffWithPinnedHunkHeader() async throws {
+        let repo = try repository()
+        let lines = (0..<200).map { "let value\($0) = \($0)" }
+        try repo.write("Values.swift", lines.joined(separator: "\n") + "\n")
+        _ = try repo.git(["add", "Values.swift"], date: nil)
+        _ = try repo.git(["commit", "-q", "-m", "Add the values"], date: "2024-01-01T08:00:00+0000")
+        let changed = lines.enumerated().map { index, line in (10..<40).contains(index) || (100..<130).contains(index) ? line + " * 2" : line }
+        try repo.write("Values.swift", changed.joined(separator: "\n") + "\n")
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            controller.openFile(FileSelection(path: "Values.swift", originalPath: nil, source: .unstaged))
+            try await settle()
+            let diff = controller.diff
+            for (shot, y) in [("pinned", diff.hunks.offset(ofHunk: 0) + 10 * Theme.TextViewer.lineHeight), ("pushed", diff.hunks.offset(ofHunk: 1) - Theme.Diff.hunkHeight / 2)] {
+                diff.scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+                diff.scroll.reflectScrolledClipView(diff.scroll.contentView)
+                try await settle()
+                try Snapshot.assert(controller.view, named: "diff-sticky-\(shot)-\(name)")
+            }
+            window.close()
+        }
+    }
+
     /// Lines selected in one hunk of an unstaged diff: the selection over the washes, and the hunk's buttons acting on the lines.
     func testDiffWithSelectedLines() async throws {
         let repo = try repository()

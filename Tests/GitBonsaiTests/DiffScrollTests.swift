@@ -17,9 +17,13 @@ final class DiffScrollTests: XCTestCase {
         try repo.commit("base", file: "a.txt", contents: "a\n")
         try repo.commit("base b", file: "b.txt", contents: "b\n")
         try repo.commit("base c", file: "c.txt", contents: "c\n")
+        let long = (0..<300).map { "line \($0)" }
+        try repo.commit("base d", file: "d.txt", contents: long.joined(separator: "\n") + "\n")
         try repo.write("a.txt", wide)
         try repo.write("b.txt", wide.replacingOccurrences(of: "word", with: "other"))
         try repo.write("c.txt", (0..<20).map { "short \($0)" }.joined(separator: "\n") + "\n")
+        // Three hunks, each taller than the view.
+        try repo.write("d.txt", long.enumerated().map { index, line in [20, 120, 220].contains { (index - $0) >= 0 && (index - $0) < 30 } ? line + " changed" : line }.joined(separator: "\n") + "\n")
         tab = TabFixture(repo)
         try await tab.load()
         controller = RepositoryViewController(context: tab.context)
@@ -85,5 +89,45 @@ final class DiffScrollTests: XCTestCase {
         controller.openFile(FileSelection(path: "b.txt", originalPath: nil, source: .unstaged))
         try await waitUntil { diff.selection?.path == "b.txt" && !diff.fileViewer.isHidden }
         XCTAssertEqual(diff.fileViewer.sidewaysOffset, 0)
+    }
+
+    private func scroll(_ scroll: NSScrollView, toY y: CGFloat) {
+        scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: y))
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
+    func testTheHunkAtTheTopKeepsItsHeaderPinned() async throws {
+        try await open("d.txt")
+        let diff = try XCTUnwrap(controller.diff)
+        let hunks = diff.hunks
+        XCTAssertEqual(hunks.hunkCount, 3)
+        diff.scrollToTop(hunk: 1)
+        XCTAssertNil(hunks.stickyHunk, "a jump shows the hunk's own header")
+        scroll(diff.scroll, toY: hunks.offset(ofHunk: 1) + 200)
+        XCTAssertEqual(hunks.stickyHunk, 1)
+        XCTAssertFalse(hunks.stickyHeader.isHidden)
+        XCTAssertEqual(hunks.stickyHeader.frame.minY, diff.scroll.contentView.bounds.minY)
+        XCTAssertEqual(hunks.stickyHeader.action.title, "Stage Hunk", "the pinned header carries the hunk's buttons")
+        scroll(diff.scroll, toY: hunks.offset(ofHunk: 2) - 10)
+        XCTAssertEqual(hunks.stickyHunk, 1)
+        XCTAssertEqual(hunks.stickyHeader.frame.maxY, hunks.offset(ofHunk: 2), "the next header pushes it up")
+        scroll(diff.scroll, toY: 0)
+        XCTAssertNil(hunks.stickyHunk)
+        XCTAssertTrue(hunks.stickyHeader.isHidden)
+    }
+
+    func testThePinnedHeaderFollowsTheStackOfFiles() async throws {
+        controller.openFiles(["c.txt", "d.txt"].map { FileSelection(path: $0, originalPath: nil, source: .unstaged) })
+        let stacked = controller.stackedDiff
+        try await waitUntil { stacked.parts.count == 2 && stacked.parts[1].hunks.hunkCount == 3 }
+        let part = stacked.parts[1]
+        let outer = try XCTUnwrap(part.view.enclosingScrollView)
+        try await waitUntil { part.view.frame.height > 1000 }
+        let hunkTop = part.hunks.convert(CGPoint(x: 0, y: part.hunks.offset(ofHunk: 1)), to: outer.documentView).y
+        scroll(outer, toY: hunkTop + 200)
+        XCTAssertEqual(part.hunks.stickyHunk, 1)
+        XCTAssertEqual(stacked.parts[0].hunks.stickyHunk, nil, "the file above is out of view")
+        let pinnedTop = part.hunks.convert(part.hunks.stickyHeader.frame.origin, to: outer.documentView).y
+        XCTAssertEqual(pinnedTop, outer.contentView.bounds.minY, accuracy: 0.5)
     }
 }

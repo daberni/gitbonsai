@@ -29,9 +29,13 @@ final class DiffHunkStack: NSView {
     private(set) var selectedHunk: Int?
     /// The hunk the single-key commands step to and act on; its header is marked.
     var currentHunk: Int? {
-        didSet { for (hunk, slot) in slots { slot.header.isCurrent = hunk == currentHunk } }
+        didSet {
+            for (hunk, slot) in slots { slot.header.isCurrent = hunk == currentHunk }
+            sticky.view.isCurrent = sticky.hunk != nil && sticky.hunk == currentHunk
+        }
     }
     private var isSyncing = false
+    private let sticky = DiffStickyHunkHeader()
 
     override var isFlipped: Bool { true }
 
@@ -63,6 +67,7 @@ final class DiffHunkStack: NSView {
         slots.values.forEach { $0.removeFromSuperview() }
         slots = [:]
         selectedHunk = nil
+        sticky.reset()
         noticeViews.forEach { $0.removeFromSuperview() }
         noticeViews = notices.map { text in
             let view = DiffNoticeView()
@@ -99,7 +104,7 @@ final class DiffHunkStack: NSView {
 
     /// The first hunk whose header or lines are at the top of `y`.
     func hunk(at y: CGFloat) -> Int {
-        (offsets.lastIndex { $0 <= y }) ?? 0
+        StickyHeaderLayout.section(at: y, offsets: offsets)
     }
 
     /// Follows the scroll view around it: the size of the document, which hunks have views, and their place in the visible width.
@@ -134,7 +139,25 @@ final class DiffHunkStack: NSView {
             slot.viewer.refresh()
         }
         isSyncing = false
+        updateStickyHeader()
     }
+
+    /// Pins the header of the hunk at the top of what is visible, also when a stack of files around scrolls instead of this stack's own scroll view.
+    func updateStickyHeader() {
+        guard let clip = enclosingScrollView?.contentView else { return }
+        let visible = visibleRect
+        let pin = visible.isEmpty ? nil : StickyHeaderLayout.pin(top: visible.minY, offsets: offsets, end: contentHeight, headerHeight: Theme.Diff.hunkHeight)
+        if pin != nil, subviews.last !== sticky.view { addSubview(sticky.view) }
+        sticky.show(pin, x: clip.bounds.minX, width: clip.bounds.width, currentHunk: currentHunk, configure: configureSticky)
+    }
+
+    private func configureSticky(_ header: DiffHunkView, hunk: Int) {
+        delegate?.configure(header, hunk: hunk, selectedLines: selectedLines(ofHunk: hunk))
+    }
+
+    /// The hunk whose header is pinned, for tests and the harness.
+    var stickyHunk: Int? { sticky.hunk }
+    var stickyHeader: DiffHunkView { sticky.view }
 
     private func makeSlot(_ hunk: Int) -> DiffHunkSlot {
         let slot = DiffHunkSlot()
@@ -176,6 +199,7 @@ final class DiffHunkStack: NSView {
             selectedHunk = nil
         }
         delegate?.configure(slot.header, hunk: hunk, selectedLines: lines)
+        sticky.reconfigure(configureSticky)
     }
 
     /// The lines of `hunk` with selected text.
@@ -188,6 +212,7 @@ final class DiffHunkStack: NSView {
         for (hunk, slot) in slots {
             delegate?.configure(slot.header, hunk: hunk, selectedLines: slot.viewer.linesWithSelectedText)
         }
+        sticky.reconfigure(configureSticky)
     }
 
     /// Colours the hunks with views again, once syntax colours are known.
