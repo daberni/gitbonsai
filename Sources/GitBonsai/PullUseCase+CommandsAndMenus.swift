@@ -4,26 +4,25 @@ import GitEngine
 
 /// Pull entries for the checked-out branch.
 extension PullUseCase: CommandProvider {
-    /// The three modes, the default marked and first; every mode carries local changes. Without an upstream the Pull button is disabled and its menu stays empty.
+    /// The three modes, the default marked and first, so the button's click runs it; every mode carries local changes. Without an upstream the Pull button is disabled and its menu stays empty.
     func toolbarMenu(_ state: CommandRules.State) -> [[MenuEntry]] {
         guard let branch = self.state.currentBranch, let upstream = self.state.currentBranchState?.upstream else { return [] }
         let defaultMode = self.state.snapshot.defaultPullMode
-        let header = MenuEntry.header(LocalizedStringResource("pull.menu.header", defaultValue: "Pull \(upstream.trackingBranch.pill) into \(branch.pill)", bundle: .module))
         let modes = [defaultMode] + PullMode.allCases.filter { $0 != defaultMode }
         let entries = modes.map { mode in
-            var entry = pullEntry(Self.title(of: mode), PullVariant(mode: mode))
+            var entry = pullEntry(Self.title(of: mode, branch: branch, upstream: upstream.trackingBranch), PullVariant(mode: mode))
             entry.disabledReason = CommandRules.pull(state)?.reason.text
             if mode == defaultMode { entry.marker = String(localized: "common.default", defaultValue: "Default", bundle: .module, comment: "Marks the default app in the list of editors or terminals.") }
             return entry
         }
-        return [[header] + entries]
+        return [entries]
     }
 
-    private static func title(of mode: PullMode) -> LocalizedStringResource {
+    private static func title(of mode: PullMode, branch: Ref, upstream: Ref) -> LocalizedStringResource {
         switch mode {
-        case .fastForwardOnly: LocalizedStringResource("pull.menu.fastForwardOnly", defaultValue: "Fast-Forward only", bundle: .module)
-        case .merge: LocalizedStringResource("pull.mode.merge", defaultValue: "Merge", bundle: .module, comment: "Pull mode.")
-        case .rebase: LocalizedStringResource("pull.mode.rebase", defaultValue: "Rebase", bundle: .module, comment: "Pull mode.")
+        case .fastForwardOnly: LocalizedStringResource("pull.menu.fastForwardOnly", defaultValue: "Fast-Forward \(branch.pill) to \(upstream.pill)", bundle: .module)
+        case .merge: LocalizedStringResource("pull.menu.merge", defaultValue: "Merge \(upstream.pill) into \(branch.pill)", bundle: .module)
+        case .rebase: LocalizedStringResource("pull.menu.rebase", defaultValue: "Rebase \(branch.pill) onto \(upstream.pill)", bundle: .module)
         }
     }
 

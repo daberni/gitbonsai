@@ -187,7 +187,7 @@ final class MainMenu: NSObject, NSMenuDelegate {
         case .system(.commandBar):
             item = NSMenuItem(title: entry.title.plain, action: commandBarAction, keyEquivalent: "")
             item.target = target
-        case .action, .submenu, .header:
+        case .action, .submenu:
             return MenuAdapter.item(entry)
         }
         item.keyEquivalent = entry.shortcut?.key ?? ""

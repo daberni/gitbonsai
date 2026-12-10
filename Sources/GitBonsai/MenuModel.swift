@@ -7,8 +7,6 @@ struct MenuEntry {
     enum Content {
         case action(@MainActor () -> Void)
         case submenu([[MenuEntry]])
-        /// A disabled line that names what the menu is about.
-        case header
         /// A menu bar entry that runs the command of that id; the menu bar enables it from the tab's commands.
         case command(String)
         /// A menu bar entry AppKit implements, sent along the responder chain.
@@ -59,12 +57,6 @@ struct MenuEntry {
         self.content = content
     }
 
-    static func header(_ title: LocalizedStringResource) -> MenuEntry {
-        var entry = MenuEntry(RefString(title), submenu: [])
-        entry.content = .header
-        return entry
-    }
-
     /// An entry that shows why it cannot run, or runs `action` when `reason` is nil.
     static func action(_ title: LocalizedStringResource, disabledBecause reason: String?, action: @escaping @MainActor () -> Void) -> MenuEntry {
         var entry = MenuEntry(title, action: action)
@@ -73,8 +65,7 @@ struct MenuEntry {
     }
 
     var isEnabled: Bool {
-        if case .header = content { return false }
-        return disabledReason == nil
+        disabledReason == nil
     }
 
     /// The title as a person reads it, without the pills' marks; what tests match entries by.

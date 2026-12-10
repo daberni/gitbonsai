@@ -123,16 +123,14 @@ final class ToolbarAndFileMenuTests: XCTestCase {
     }
 
     /// The configured mode leads, marked as the default, below a header that names the upstream; the header never runs.
-    func testPullMenuLeadsWithTheDefaultModeBelowItsUpstream() throws {
+    func testPullMenuLeadsWithTheDefaultModeAndNamesBranchAndUpstream() throws {
         let menu = tab.controller.pull.toolbarMenu(tab.controller.commandState)
         let entries = try XCTUnwrap(menu.first)
         XCTAssertEqual(menu.count, 1)
-        XCTAssertEqual(entries.first?.plainTitle, "Pull origin/main into main")
-        XCTAssertFalse(entries[0].isEnabled)
-        XCTAssertEqual(entries.dropFirst().compactMap(\.marker), ["Default"])
-        XCTAssertNotNil(entries[1].marker, "the default mode comes first")
-        XCTAssertEqual(Set(entries.dropFirst().map(\.plainTitle)), ["Fast-Forward only", "Merge", "Rebase"])
-        XCTAssertEqual(firstEnabled(menu), entries[1].plainTitle)
+        XCTAssertEqual(entries.compactMap(\.marker), ["Default"])
+        XCTAssertNotNil(entries[0].marker, "the default mode comes first, so the button's click runs it")
+        XCTAssertEqual(Set(entries.map(\.plainTitle)), ["Fast-Forward main to origin/main", "Merge origin/main into main", "Rebase main onto origin/main"])
+        XCTAssertEqual(firstEnabled(menu), entries[0].plainTitle)
     }
 
     /// Pull needs an upstream and Push a remote; without one the button is disabled and its tooltip says why.

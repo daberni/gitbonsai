@@ -13331,30 +13331,47 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur Fast-Forward"
+            "value" : "Fast-Forward %1$@ auf %2$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Fast-Forward only"
+            "value" : "Fast-Forward %1$@ to %2$@"
           }
         }
       }
     },
-    "pull.menu.header" : {
+    "pull.menu.merge" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pull von %@ in %@"
-          }
-        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Pull %1$@ into %2$@"
+            "value" : "Merge %1$@ into %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merge %1$@ in %2$@"
+          }
+        }
+      }
+    },
+    "pull.menu.rebase" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Rebase %1$@ onto %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rebase %1$@ auf %2$@"
           }
         }
       }

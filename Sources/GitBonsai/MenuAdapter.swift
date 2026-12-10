@@ -26,7 +26,7 @@ enum MenuAdapter {
             let submenu = NSMenu()
             items(groups).forEach(submenu.addItem)
             item.submenu = submenu
-        case .header, .command, .selector, .system:
+        case .command, .selector, .system:
             // Menu bar entries need the menu bar's target; `MainMenu` makes those.
             item = NSMenuItem(title: entry.title.plain, action: nil, keyEquivalent: "")
         }
