@@ -35,6 +35,34 @@ final class FileListViewTests: XCTestCase {
         XCTAssertLessThan(rowViews(in: list), 100, "only the visible rows have views")
     }
 
+    /// Space or ⌘⌫ moves the selected files out of their section; the file then in the first one's place follows, or the one above at the end, never one of another section.
+    func testFileFollowingSelectionStaysInItsSection() {
+        let list = FileListView()
+        let a = file("a", .unstaged), b = file("b", .unstaged), c = file("c", .unstaged), d = file("d", .unstaged), s = file("s", .staged)
+        list.show(sections(unstaged: [a, b, c, d], staged: [s]))
+        list.selection = [b]
+        XCTAssertEqual(list.fileFollowingSelection(), c)
+        list.selection = [b, c]
+        XCTAssertEqual(list.fileFollowingSelection(), d)
+        list.selection = [a, c]
+        XCTAssertEqual(list.fileFollowingSelection(), b, "the gap between selected files is next")
+        list.selection = [c, d]
+        XCTAssertEqual(list.fileFollowingSelection(), b, "at the end, the file above")
+        list.selection = [a, b, c, d]
+        XCTAssertNil(list.fileFollowingSelection(), "an emptied section selects nothing")
+        list.selection = [s]
+        XCTAssertNil(list.fileFollowingSelection())
+    }
+
+    private func file(_ name: String, _ source: DiffSource) -> FileSelection {
+        FileSelection(path: name, originalPath: nil, source: source)
+    }
+
+    private func sections(unstaged: [FileSelection], staged: [FileSelection]) -> [FileListView.Section] {
+        let row = { (file: FileSelection) in FileRowView.Model(selection: file, letter: "M", color: Theme.ochre, stat: nil, note: nil) }
+        return [FileListView.Section(title: "Unstaged", rows: unstaged.map(row)), FileListView.Section(title: "Staged", rows: staged.map(row))]
+    }
+
     private func rowViews(in view: NSView) -> Int {
         view.subviews.reduce(view is FileRowView ? 1 : 0) { $0 + rowViews(in: $1) }
     }

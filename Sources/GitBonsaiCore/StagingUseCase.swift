@@ -51,12 +51,13 @@ package final class StagingUseCase {
         return FileKeyState(count: files.count, allStageable: !files.isEmpty && files.allSatisfy(\.isStageable), allUnstageable: !files.isEmpty && files.allSatisfy(\.isUnstageable), hasConflicts: files.contains { conflicted.contains($0.path) })
     }
 
-    package func stage(_ paths: [String]) {
-        run("git add \(paths)") { try await $0.stage(paths) }
+    /// `completion` hears how the action ended, after the delegate, for the caller that started it.
+    package func stage(_ paths: [String], completion: @escaping @MainActor (UseCaseOutcome) -> Void = { _ in }) {
+        run("git add \(paths)", completion: completion) { try await $0.stage(paths) }
     }
 
-    package func unstage(_ paths: [String]) {
-        run("git restore --staged \(paths)") { try await $0.unstage(paths) }
+    package func unstage(_ paths: [String], completion: @escaping @MainActor (UseCaseOutcome) -> Void = { _ in }) {
+        run("git restore --staged \(paths)", completion: completion) { try await $0.unstage(paths) }
     }
 
     package func stage(_ hunk: DiffHunk, of file: FileDiff) {
@@ -96,37 +97,38 @@ package final class StagingUseCase {
     }
 
     /// Reverts tracked files to their staged content and moves untracked ones to the Trash, once the user confirmed it; staged changes stay. Other files are left out.
-    package func discard(_ files: [FileSelection]) {
+    package func discard(_ files: [FileSelection], completion: @escaping @MainActor (UseCaseOutcome) -> Void = { _ in }) {
         let tracked = files.filter { $0.source == .unstaged }.map(\.path)
         let untracked = files.filter { $0.source == .untracked }.map(\.path)
-        discard(tracked: tracked, untracked: untracked)
+        discard(tracked: tracked, untracked: untracked, completion: completion)
     }
 
-    private func discard(tracked: [String], untracked: [String]) {
-        guard !tracked.isEmpty || !untracked.isEmpty else { return finish(.declined) }
+    private func discard(tracked: [String], untracked: [String], completion: @escaping @MainActor (UseCaseOutcome) -> Void = { _ in }) {
+        guard !tracked.isEmpty || !untracked.isEmpty else { return finish(.declined, completion) }
         let root = URL(fileURLWithPath: context.worktree.path.string)
         let trash = untracked.map { root.appendingPathComponent($0) }
-        discard(.files(tracked: tracked, untracked: untracked), "git restore \(tracked) \(untracked)") { worktree in
+        discard(.files(tracked: tracked, untracked: untracked), "git restore \(tracked) \(untracked)", completion: completion) { worktree in
             try await worktree.discardUnstagedChanges(tracked)
             try trash.forEach { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
         }
     }
 
-    private func discard(_ target: DiscardTarget, _ name: String, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
+    private func discard(_ target: DiscardTarget, _ name: String, completion: @escaping @MainActor (UseCaseOutcome) -> Void = { _ in }, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
         Task {
-            guard await delegate?.stagingShouldDiscard(target) == true else { return finish(.declined) }
-            run(name, .discard, operation)
+            guard await delegate?.stagingShouldDiscard(target) == true else { return finish(.declined, completion) }
+            run(name, .discard, completion: completion, operation)
         }
     }
 
     // MARK: Running
 
-    func finish(_ outcome: UseCaseOutcome) {
+    func finish(_ outcome: UseCaseOutcome, _ completion: @MainActor (UseCaseOutcome) -> Void = { _ in }) {
         delegate?.useCaseDidFinish(outcome)
+        completion(outcome)
     }
 
     /// `name` tells this write from the others waiting: the queue drops a write whose name is already waiting, which is right for a repeated request and wrong for the next file or hunk.
-    private func run(_ name: String, _ kind: Operation = .changeIndex, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
+    private func run(_ name: String, _ kind: Operation = .changeIndex, completion: @escaping @MainActor (UseCaseOutcome) -> Void = { _ in }, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
         let worktree = context.worktree
         let context = context
         Task {
@@ -139,7 +141,7 @@ package final class StagingUseCase {
             }
             await self.context.refresh()
             self.onChange?()
-            self.finish(outcome)
+            self.finish(outcome, completion)
         }
     }
 }

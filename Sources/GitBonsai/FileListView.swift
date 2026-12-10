@@ -207,12 +207,33 @@ final class FileListView: NSView {
         table.scrollRowToVisible(tableRows[target])
     }
 
-    /// Type-select chose a file.
-    func typeSelected(_ index: Int) {
+    /// Type-select or a finished keyboard action chose a file.
+    func choose(_ index: Int) {
         let file = models[index].selection
         anchor = file
         cursor = file
         select([file])
+        table.scrollRowToVisible(tableRows[index])
+    }
+
+    func choose(_ file: FileSelection) {
+        index(of: file).map(choose)
+    }
+
+    /// The file that takes the selection's place once the selected files leave their section, as in Finder: the first other file after the first selected one in its section, else the last one before it, else none.
+    func fileFollowingSelection() -> FileSelection? {
+        guard let first = models.firstIndex(where: { selection.contains($0.selection) }) else { return nil }
+        var start = 0
+        for section in sections {
+            let end = start + section.rows.count
+            if first < end {
+                let remaining = models[start..<end].filter { !selection.contains($0.selection) }
+                let after = remaining.first { index(of: $0.selection)! > first }
+                return (after ?? remaining.last)?.selection
+            }
+            start = end
+        }
+        return nil
     }
 
     // MARK: Mouse
@@ -321,6 +342,6 @@ extension FileListView: NSTableViewDataSource, NSTableViewDelegate {
     func tableViewSelectionDidChange(_ notification: Notification) {
         let chosen = table.selectedRowIndexes.compactMap(file(atTableRow:))
         guard chosen.map({ models[$0].selection }) != selection else { return }
-        if chosen.count == 1 { typeSelected(chosen[0]) } else { applySelection() }
+        if chosen.count == 1 { choose(chosen[0]) } else { applySelection() }
     }
 }

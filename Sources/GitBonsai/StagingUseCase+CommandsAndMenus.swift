@@ -4,19 +4,20 @@ import GitEngine
 
 extension StagingUseCase: CommandProvider {
     /// `files` are the focused file list's selection; nil while the list has no focus.
-    func fileCommands(for files: [FileSelection]?) -> [Command] {
+    /// `completion` hears how the discard ended.
+    func fileCommands(for files: [FileSelection]?, completion: @escaping @MainActor (UseCaseOutcome) -> Void) -> [Command] {
         let keys = fileKeyState(for: files ?? [])
         let discard = files == nil ? .fileListNotFocused : CommandRules.discardFiles(keys)
-        return [Command(.discardFile, blocker: discard, action: .run { [weak self] in self?.discard(files ?? []) })]
+        return [Command(.discardFile, blocker: discard, action: .run { [weak self] in self?.discard(files ?? [], completion: completion) })]
     }
 
     /// Space in the file list: stages the selected files when all have unstaged changes, unstages them when all are staged.
-    func toggleFiles(_ files: [FileSelection]?) {
+    func toggleFiles(_ files: [FileSelection]?, completion: @escaping @MainActor (UseCaseOutcome) -> Void) {
         guard let files else { return NSSound.beep() }
         let keys = fileKeyState(for: files)
         guard CommandRules.toggleFiles(keys) == nil else { return NSSound.beep() }
         let paths = files.map(\.path)
-        if keys.allStageable { stage(paths) } else { unstage(paths) }
+        if keys.allStageable { stage(paths, completion: completion) } else { unstage(paths, completion: completion) }
     }
 
     func commands(_ state: CommandRules.State) -> [Command] {

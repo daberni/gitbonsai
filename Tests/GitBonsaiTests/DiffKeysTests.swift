@@ -150,11 +150,11 @@ final class DiffKeysTests: XCTestCase {
         table.keyDown(with: try Self.key(" ", code: 49))
         try await waitUntil { (try? self.repo.git("diff", "--cached", "--name-only")) == "a.txt" }
         XCTAssertEqual(try repo.git("diff", "--name-only"), "b.txt", "only the selected file")
-        try await waitUntil { self.controller.historyPane.current === self.controller.history.view }
-        XCTAssertTrue(window.firstResponder === table, "the diff of the staged file closes and the focus stays in the list")
-        table.keyDown(with: try Self.key("b", code: 11))
-        XCTAssertEqual(controller.detail.files.selectedFiles.map(\.path), ["b.txt"], "letters type-select")
-        controller.detail.files.selectedFiles = [FileSelection(path: "a.txt", originalPath: nil, source: .staged)]
+        try await waitUntil { self.controller.detail.files.selectedFiles == [FileSelection(path: "b.txt", originalPath: nil, source: .unstaged)] }
+        XCTAssertTrue(window.firstResponder === table, "the next file takes the staged file's place and the focus stays in the list")
+        try await waitUntil { table.list?.models.map(\.selection.path) == ["b.txt", "a.txt"] }
+        table.keyDown(with: try Self.key("a", code: 0))
+        XCTAssertEqual(controller.detail.files.selectedFiles, [FileSelection(path: "a.txt", originalPath: nil, source: .staged)], "letters type-select")
         try await waitUntil { (try? self.command(.discardFile).isEnabled) == false }
         XCTAssertFalse(try command(.discardFile).isEnabled, "staged changes are not discarded")
         table.keyDown(with: try Self.key(" ", code: 49))

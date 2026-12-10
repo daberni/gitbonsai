@@ -55,3 +55,14 @@ extension RepositoryViewController: StagingDelegate {
         report(failure, title: title)
     }
 }
+
+extension RepositoryViewController {
+    /// After Space or ⌘⌫ in the file list succeeded, the file that took the acted-on files' place is selected, so the keys can go on with the next file.
+    func keepFileListPlace() -> @MainActor (UseCaseOutcome) -> Void {
+        let following = detail.files.fileFollowingFocusedFiles
+        return { [weak self] outcome in
+            guard outcome == .succeeded, let following else { return }
+            self?.detail.files.choose(following)
+        }
+    }
+}

@@ -85,7 +85,7 @@ extension RepositoryViewController {
         detail.files.onUnstage = { [weak self] paths in self?.staging.unstage(paths) }
         detail.files.onToggleFiles = { [weak self] in
             guard let self else { return }
-            staging.toggleFiles(detail.files.focusedFiles)
+            staging.toggleFiles(detail.files.focusedFiles, completion: keepFileListPlace())
         }
         detail.files.onDiscard = { [weak self] files in self?.staging.discard(files) }
         detail.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }

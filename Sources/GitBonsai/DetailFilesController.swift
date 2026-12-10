@@ -30,6 +30,15 @@ final class DetailFilesController {
         return list.selection
     }
 
+    /// The file that takes the place of the focused files once Space or ⌘⌫ moved them away; chosen before they move.
+    var fileFollowingFocusedFiles: FileSelection? {
+        focusedFiles == nil ? nil : list?.fileFollowingSelection()
+    }
+
+    func choose(_ file: FileSelection) {
+        list?.choose(file)
+    }
+
     /// The list shown now, nil while the panel shows no files.
     private(set) var list: FileListView?
     /// The file section of the commit shown last. The next commit keeps it on screen until its own files and stats are known and replace both at once.
