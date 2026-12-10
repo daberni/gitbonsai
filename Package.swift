@@ -69,6 +69,8 @@ let package = Package(
         .testTarget(name: "AvatarsTests", dependencies: ["Avatars"]),
         .testTarget(name: "TextViewerModelTests", dependencies: ["TextViewerModel"]),
         .testTarget(name: "LocalizationTests"),
+        // Fails when a file in GitBonsaiCore imports AppKit or SwiftUI.
+        .testTarget(name: "ArchitectureTests"),
         .testTarget(name: "GitBonsaiTestSupport", dependencies: ["GitEngine"]),
         .testTarget(name: "GitBonsaiCoreTests", dependencies: ["GitBonsaiCore", "GitBonsaiTestSupport", "GitEngine"]),
         .testTarget(name: "GitBonsaiTests", dependencies: ["GitBonsai", "GitBonsaiCore", "GitBonsaiTestSupport", "GitEngine", "Avatars"]),
