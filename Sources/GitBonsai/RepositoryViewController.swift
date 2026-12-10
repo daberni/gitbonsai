@@ -24,6 +24,9 @@ final class RepositoryViewController: NSObject {
     }
     /// The shown worktree was removed outside the app and the tab moved to the main worktree.
     var onWorktreeReplaced: (() -> Void)?
+    /// A fetch started or ended; the tab row shows it.
+    var onFetchingChange: (() -> Void)?
+    private(set) var isFetching = false
     private var didReportLoaded = false
     var selectsHeadAfterLoad = false
 
@@ -258,7 +261,12 @@ final class RepositoryViewController: NSObject {
             if let gitError = error as? GitError, let details = gitError.details { return details }
             return String(describing: error)
         }
-        toolbar.showFetchState(target: fetchTarget, lastFetch: viewModel.loader.lastFetch, fetching: viewModel.state.remoteActivity.isActive(.fetch), failure: failure)
+        let fetching = viewModel.state.remoteActivity.isActive(.fetch)
+        toolbar.showFetchState(target: fetchTarget, lastFetch: viewModel.loader.lastFetch, failure: failure)
+        if fetching != isFetching {
+            isFetching = fetching
+            onFetchingChange?()
+        }
     }
 
     private var fetchTarget: RepositoryToolbar.FetchTarget {

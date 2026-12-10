@@ -107,6 +107,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         activate(next)
     }
 
+    /// A fetch starting or ending changes only how a tab looks, not which tabs the session restores.
+    func refreshTabItems() {
+        tabBar.items = tabs.barItems
+    }
+
     func refreshTabBar() {
         tabBar.items = tabs.barItems
         tabBar.activeIndex = tabs.activeIndex

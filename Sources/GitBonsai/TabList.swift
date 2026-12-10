@@ -96,7 +96,7 @@ struct TabList {
 
     var barItems: [TabBarView.Item] {
         tabs.map { tab in
-            TabBarView.Item(title: tab.title, toolTip: tab.repository.map { $0.repositoryPath.abbreviated })
+            TabBarView.Item(title: tab.title, toolTip: tab.repository.map { $0.repositoryPath.abbreviated }, isFetching: tab.repository?.isFetching ?? false)
         }
     }
 

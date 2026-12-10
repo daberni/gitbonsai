@@ -51,6 +51,26 @@ extension Theme {
         static let separatorInset: CGFloat = 7
         static let hoverInset = NSSize(width: 3, height: 4)
         static let hoverRadius: CGFloat = 7
+
+        /// The light over a tab whose repository fetches.
+        enum Glow {
+            /// Warm amber; deeper in light mode so it holds against the light tab.
+            @MainActor static let colour = Theme.dynamic(0xf29d38, 0xffb547)
+            static let glowAlpha: CGFloat = 0.42
+            static let rimAlpha: CGFloat = 0.95
+            static let rimWidth: CGFloat = 1.5
+            /// How far the glow spills past the tab's sides before it has faded out.
+            static let spill: CGFloat = 24
+            /// How far below the tab's top edge the glow is brightest.
+            static let drop: CGFloat = 6
+            /// Reach downwards from the brightest point, as a share of the rest of the tab's height.
+            static let reach: CGFloat = 0.95
+            /// The faintest point of the breathing, and with Reduce Motion halfway between it and full.
+            static let faintest: CGFloat = 0.45
+            static let period: CFTimeInterval = 2.4
+            /// Slow enough that the glow rises from nothing instead of switching on; the fade-out shortens with the light that is left.
+            static let fadeDuration: CFTimeInterval = 0.7
+        }
         static let closeRadius: CGFloat = 5
         /// Gap between the traffic lights and the first tab.
         static let afterTrafficLights: CGFloat = 14

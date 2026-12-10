@@ -81,6 +81,7 @@ extension MainWindowController {
             return showWorktree(worktree, inTab: index)
         }
         controller.onWorktreeReplaced = { [weak self] in self?.refreshTabBar() }
+        controller.onFetchingChange = { [weak self] in self?.refreshTabItems() }
         return tab
     }
 

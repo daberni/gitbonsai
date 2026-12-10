@@ -7,6 +7,8 @@ final class TabBarView: NSView, NSViewToolTipOwner {
     struct Item: Equatable {
         let title: String
         let toolTip: String?
+        /// A fetch runs in the tab's repository.
+        var isFetching = false
     }
 
     static let height = Theme.Window.titleRow
@@ -15,7 +17,8 @@ final class TabBarView: NSView, NSViewToolTipOwner {
     private static let cornerHandle: CGFloat = 0.45
 
     var items: [Item] = [] { didSet { if items != oldValue { needsLayout = true; needsDisplay = true } } }
-    var activeIndex = 0 { didSet { needsDisplay = true } }
+    /// Layout as well, since the fetch glow takes the active or the background outline.
+    var activeIndex = 0 { didSet { needsLayout = true; needsDisplay = true } }
     /// Room for the traffic lights; less in full screen, where they are gone.
     var leadingInset: CGFloat = 0 { didSet { if leadingInset != oldValue { needsLayout = true; needsDisplay = true } } }
     var onSelect: ((Int) -> Void)?
@@ -34,6 +37,8 @@ final class TabBarView: NSView, NSViewToolTipOwner {
     /// The tab being dragged and where its left edge currently is.
     private var dragging: (index: Int, minX: CGFloat)?
     private var tracking: NSTrackingArea?
+    /// One glow per tab, lit while its repository fetches.
+    private var glows: [TabFetchGlow] = []
 
     override var isFlipped: Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
@@ -63,9 +68,34 @@ final class TabBarView: NSView, NSViewToolTipOwner {
             return CGRect(x: x, y: bounds.height - M.height, width: width, height: M.height)
         }
         plusFrame = CGRect(x: x + M.newTabGap, y: Self.height - (M.height + M.newTabButton.height) / 2, width: M.newTabButton.width, height: M.newTabButton.height)
+        layoutGlows()
         // AppKit does not retain a tool tip's owner, so the view itself answers for every rectangle.
         removeAllToolTips()
         for frame in tabFrames + [plusFrame] { addToolTip(frame, owner: self, userData: nil) }
+    }
+
+    private func layoutGlows() {
+        while glows.count < tabFrames.count {
+            let glow = TabFetchGlow()
+            addSubview(glow)
+            glows.append(glow)
+        }
+        for (index, glow) in glows.enumerated() {
+            let fetching = items.indices.contains(index) && items[index].isFetching && tabFrames.indices.contains(index)
+            if fetching {
+                // Wide enough for the active tab's flares and for the glow to fade out beside the tab.
+                var frame = tabFrames[index].insetBy(dx: -max(M.radius, M.Glow.spill), dy: 0)
+                // Up to the window's top edge, so the light fades out above the tab as well.
+                frame.size.height = frame.maxY
+                frame.origin.y = 0
+                glow.frame = frame
+                glow.sourceY = tabFrames[index].minY + M.Glow.drop
+                var shift = CGAffineTransform(translationX: -frame.minX, y: -frame.minY)
+                let outline = index == activeIndex ? activeTabOutline(tabFrames[index]) : inactiveTabOutline(tabFrames[index])
+                glow.outline = outline.cgPath.copy(using: &shift)
+            }
+            glow.isActive = fetching
+        }
     }
 
     /// The plus opens a new tab, named and with its shortcut as the menu has them.
@@ -154,6 +184,27 @@ final class TabBarView: NSView, NSViewToolTipOwner {
             NSBezierPath(roundedRect: plusFrame, xRadius: Theme.Radius.sm, yRadius: Theme.Radius.sm).fill()
         }
         Glyph.plus.draw(in: CGRect(x: plusFrame.midX - Theme.Icon.small / 2, y: plusFrame.midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: Theme.inkMuted, context: context)
+    }
+
+    /// The active tab's outline without its bottom edge, where it opens into the toolbar.
+    private func activeTabOutline(_ frame: CGRect) -> NSBezierPath {
+        let path = activeTabPath(frame)
+        let open = NSBezierPath()
+        var points = [CGPoint](repeating: .zero, count: 3)
+        for index in 0..<path.elementCount {
+            switch path.element(at: index, associatedPoints: &points) {
+            case .moveTo: open.move(to: points[0])
+            case .lineTo: open.line(to: points[0])
+            case .curveTo, .cubicCurveTo: open.curve(to: points[2], controlPoint1: points[0], controlPoint2: points[1])
+            default: break
+            }
+        }
+        return open
+    }
+
+    /// A background tab that fetches glows inside a rounded rectangle, as its hover does.
+    private func inactiveTabOutline(_ frame: CGRect) -> NSBezierPath {
+        NSBezierPath(roundedRect: frame.insetBy(dx: M.hoverInset.width, dy: M.hoverInset.height), xRadius: M.hoverRadius, yRadius: M.hoverRadius)
     }
 
     /// Rounded at the top, and at the bottom the outline swings outward so the tab runs into the toolbar below.

@@ -18745,24 +18745,6 @@
         }
       }
     },
-    "toolbar.fetch.fetching" : {
-      "comment" : "The toolbar's fetch status after the remote name while a fetch runs.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "wird gefetcht…"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "fetching…"
-          }
-        }
-      }
-    },
     "toolbar.fetch.lastFetchToolTip" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
