@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// One line of the command bar: glyph, title with the matched characters highlighted, the muted context, and the shortcut on the right.

@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// A view filled with one theme color; follows light and dark on its own.

@@ -1,7 +1,9 @@
+import GitBonsaiTestSupport
 import AppKit
 import XCTest
 import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// Text selected in a hunk of the "Diff" mode: what Copy takes, and that the hunk's buttons and menu then act on the selected lines only.
 @MainActor
@@ -17,7 +19,7 @@ final class DiffLineActionsTests: XCTestCase {
         try repo.write("f.txt", "ONE\ntwo\nTHREE\nfour\n")
         tab = TabFixture(repo)
         try await tab.load()
-        controller = RepositoryViewController(context: tab.context)
+        controller = tab.controller
         window = Snapshot.window(for: controller.view, size: CGSize(width: 1000, height: 600), appearance: .aqua)
         // The history selects its first row once it shows, which would close a diff opened before.
         controller.history.select(row: 0, scroll: true)
@@ -64,9 +66,16 @@ final class DiffLineActionsTests: XCTestCase {
         XCTAssertEqual(tab.prompter.asked, ["Discard selected Lines?"])
     }
 
-    func testOnlyContextLinesSelectedKeepsTheHunkActionsAndDisablesLineItems() throws {
+    func testOnlyContextLinesSelectedDisablesLineActions() throws {
         let viewer = try select(from: "two", to: "two")
-        XCTAssertEqual(controller.diff.hunks.header(ofHunk: 0)?.action.title, "Stage Hunk")
+        let header = try XCTUnwrap(controller.diff.hunks.header(ofHunk: 0))
+        XCTAssertEqual(header.action.title, "Stage Lines")
+        XCTAssertFalse(header.action.isEnabled)
+        XCTAssertFalse(header.discard.isEnabled)
+        XCTAssertTrue(window.makeFirstResponder(viewer.textView))
+        let commands = controller.diff.stagingCommands()
+        XCTAssertEqual(commands.map(\.id), [CommandSpec.stageLines.id, CommandSpec.unstageLines.id, CommandSpec.toggleLines.id, CommandSpec.discardLines.id])
+        XCTAssertTrue(commands.allSatisfy { !$0.isEnabled })
         XCTAssertEqual(viewer.contextMenuItems?().map(\.isEnabled), [false, false])
     }
 

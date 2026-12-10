@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -12,11 +13,11 @@ final class RebaseStepList: NSObject, NSTableViewDataSource, NSTableViewDelegate
     private let guide = ColumnGuideView()
     private(set) var columns: RebaseColumns
     private let store: ColumnStore
-    private let model: InteractiveRebaseModel
+    private let model: InteractiveRebaseUseCase.Model
     private let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("step"))
     var onSelect: ((Int?) -> Void)?
 
-    init(model: InteractiveRebaseModel, store: ColumnStore) {
+    init(model: InteractiveRebaseUseCase.Model, store: ColumnStore) {
         self.store = store
         columns = RebaseColumns.load(from: store)
         self.model = model

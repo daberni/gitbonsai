@@ -123,7 +123,7 @@ extension Repository {
 
     /// Rule 3. Only a fork point other than the merge base says more than a plain rebase.
     private func forkPointBase(of branch: String, onto target: ObjectName, targetRef: Ref, ownCommits: Set<String>) async -> RebaseBase? {
-        guard let result = try? await runner.run(["merge-base", "--fork-point", targetRef.shortName, branch], accepting: [0, 1]) else { return nil }
+        guard let result = try? await runner.run(["merge-base", "--fork-point", targetRef.rawValue, branch], accepting: [0, 1]) else { return nil }
         let forkPoint = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ownCommits.contains(forkPoint), let moving = try? await commitCount(from: Revision(forkPoint), to: Revision(branch)), moving > 0 else { return nil }
         return RebaseBase(commit: ObjectName(forkPoint), reason: .forkPoint(targetRef), moving: moving)

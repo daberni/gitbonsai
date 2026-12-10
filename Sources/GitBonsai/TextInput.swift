@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The app's one-line text field: a `FieldBox` with a borderless `PlainTextField`, the commit form's style.

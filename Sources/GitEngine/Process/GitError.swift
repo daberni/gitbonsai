@@ -17,9 +17,19 @@ public struct GitError: Error, Sendable, CustomStringConvertible {
     }
 
     public var description: String { "git \(arguments.joined(separator: " ")) failed (\(exitCode)): \(stderr)" }
-}
 
-extension GitError {
+    /// Git refused the write before changing anything because local changes were in the way.
+    package var isBlockedByLocalChanges: Bool {
+        switch kind {
+        case .localChangesInTheWay, .uncommittedChanges:
+            true
+        case .couldNotApply, .couldNotRevert, .conflicts, .emptyStep, .authenticationFailed, .unreachable,
+             .unmergedBranch, .dirtyWorktree, .tagAlreadyExists, .rejectedNonFastForward, .staleLease, .divergedPull, .missingStash,
+             .indexNotRestorable, .unbornBranch, .timedOut, .message:
+            false
+        }
+    }
+
     static let timeoutExitCode: Int32 = -2
 
     /// What git's output says went wrong, read once from its `LC_ALL=C` messages; the engine and the app decide by it, and the app names it to the user.
@@ -53,6 +63,8 @@ extension GitError {
         case unmergedBranch
         /// `git worktree remove` refused a worktree with modified or untracked files; `--force` removes it anyway.
         case dirtyWorktree
+        /// Git refused to update an existing remote tag.
+        case tagAlreadyExists
         /// The remote refused a push because the remote branch has commits the pushed one does not contain.
         case rejectedNonFastForward
         /// A `--force-with-lease` push refused because the remote branch moved since it was last fetched.
@@ -71,9 +83,7 @@ extension GitError {
         case message(String)
 
         public init(stderr: String) {
-            // Refusals come first and are read anywhere in the output, hints included, as git words some of them only there.
-            func says(_ markers: String...) -> Bool { markers.contains { stderr.contains($0) } }
-            if let refusal = Self.refusal(says) {
+            if let refusal = Self.refusal(in: stderr) {
                 self = refusal
                 return
             }
@@ -97,11 +107,19 @@ extension GitError {
             }
         }
 
-        private static func refusal(_ says: (String...) -> Bool) -> Kind? {
+        /// Some refusals only appear in Git's hints.
+        private static func refusal(in stderr: String) -> Kind? {
+            func says(_ markers: String...) -> Bool { markers.contains { stderr.contains($0) } }
+
+            for line in stderr.split(separator: "\n") {
+                let status = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard status.hasPrefix("! [rejected] ") else { continue }
+                if status.hasSuffix(" (already exists)") { return .tagAlreadyExists }
+                if status.hasSuffix(" (fetch first)") || status.hasSuffix(" (non-fast-forward)") { return .rejectedNonFastForward }
+                if status.hasSuffix(" (stale info)") { return .staleLease }
+            }
             if says("is not fully merged") { return .unmergedBranch }
             if says("contains modified or untracked files") { return .dirtyWorktree }
-            if says("[rejected]") && says("non-fast-forward", "fetch first") { return .rejectedNonFastForward }
-            if says("stale info") { return .staleLease }
             if says("Not possible to fast-forward", "Diverging branches can't be fast-forwarded") { return .divergedPull }
             if says("is no longer in the stash list") { return .missingStash }
             if says("Conflicts in index", "Try without --index") { return .indexNotRestorable }

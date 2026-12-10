@@ -1,7 +1,9 @@
+import GitBonsaiTestSupport
 import AppKit
 import GitEngine
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// The sidebar's tree from refs and worktrees, which sections start collapsed, and how the outline keeps and restores what the user opened.
 @MainActor
@@ -25,7 +27,7 @@ final class SidebarTests: XCTestCase {
             ref("refs/heads/feature/b"), ref("refs/heads/feature/a"), ref("refs/heads/fix"),
             ref("refs/tags/v1"), ref("refs/tags/v2"),
             ref("refs/remotes/upstream/main"),
-            ref("refs/remotes/origin/HEAD"), ref("refs/remotes/origin/main"),
+            ref("refs/remotes/origin/main"),
         ]
         var outline = SidebarOutline()
         let roots = outline.nodes(from: SidebarContent(refs: listing(refs), checkedOut: "refs/heads/main", remotes: ["origin", "upstream", "empty"]))
@@ -62,8 +64,8 @@ final class SidebarTests: XCTestCase {
     func testExpandToShowOpensSectionAndFolderAndNamesTheNodeOfTheTree() {
         let refs = [ref("refs/heads/feature/a"), ref("refs/remotes/origin/fix/b")]
         var outline = SidebarOutline(state: OutlineState(collapsed: ["local", "local/feature/", "remote:origin", "remote:origin/fix/"]))
-        let local = outline.expand(toShow: RefJump.Target(kind: .localBranch(isHead: false), name: "feature/a", commit: nil, detail: nil))
-        let remote = outline.expand(toShow: RefJump.Target(kind: .remoteBranch(remote: "origin"), name: "origin/fix/b", commit: nil, detail: nil))
+        let local = outline.expand(toShow: RefJump.Target(kind: .localBranch(isHead: false), ref: .localBranch("feature/a"), name: "feature/a", commit: nil))
+        let remote = outline.expand(toShow: RefJump.Target(kind: .remoteBranch(remote: "origin"), ref: .remoteBranch("fix/b", on: "origin"), name: "origin/fix/b", commit: nil))
         XCTAssertTrue(outline.state.collapsed.isEmpty)
         let all = outline.nodes(from: SidebarContent(refs: listing(refs), remotes: ["origin"])).flatMap { [$0] + $0.children + $0.children.flatMap(\.children) }
         XCTAssertNotNil(all.first { $0.id == local }, "the id it returns is the node's")
@@ -77,14 +79,14 @@ final class SidebarTests: XCTestCase {
         _ = try repo.git("branch", "feature/one")
         _ = try repo.git("branch", "feature/two")
         let fixture = TabFixture(repo)
-        fixture.model.load()
-        try await waitUntil { fixture.model.hasSnapshot && !fixture.model.isLoading }
+        fixture.model.loader.load()
+        try await waitUntil { fixture.model.state.hasSnapshot && !fixture.model.loader.isLoading }
         let sidebar = SidebarView(sessions: fixture.context.app.sessions)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 260, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         sidebar.frame = window.contentView!.bounds
         window.contentView!.addSubview(sidebar)
-        sidebar.reload(from: SidebarModel(model: fixture.model))
+        sidebar.reload(from: SidebarModel(state: fixture.model.state))
         return (fixture, sidebar, window)
     }
 
@@ -110,13 +112,13 @@ final class SidebarTests: XCTestCase {
 
         sidebar.toggle(try XCTUnwrap(sidebar.node(atRow: folder)))
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/one"))
-        XCTAssertEqual(fixture.context.app.sessions.sidebarState(for: fixture.model.worktree.path)?.collapsed.contains("local/feature/"), true)
+        XCTAssertEqual(fixture.context.app.sessions.sidebarState(for: fixture.model.state.worktree.path)?.collapsed.contains("local/feature/"), true)
 
-        sidebar.reload(from: SidebarModel(model: fixture.model))
+        sidebar.reload(from: SidebarModel(state: fixture.model.state))
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/one"), "a reload keeps it collapsed")
 
         let restored = SidebarView(sessions: fixture.context.app.sessions)
-        restored.reload(from: SidebarModel(model: fixture.model))
+        restored.reload(from: SidebarModel(state: fixture.model.state))
         XCTAssertNotNil(restored.row(of: "folder:local/feature/"))
         XCTAssertNil(restored.row(of: "ref:refs/heads/feature/one"), "a new sidebar restores the stored state")
     }
@@ -149,7 +151,7 @@ final class SidebarTests: XCTestCase {
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/two"))
         XCTAssertEqual(sidebar.outline.state.collapsed, ["local"])
 
-        sidebar.reveal(RefJump.Target(kind: .localBranch(isHead: false), name: "feature/two", commit: nil, detail: nil))
+        sidebar.reveal(RefJump.Target(kind: .localBranch(isHead: false), ref: .localBranch("feature/two"), name: "feature/two", commit: nil))
 
         let row = try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two"))
         XCTAssertEqual(sidebar.outlineView.selectedRow, row)
@@ -166,7 +168,7 @@ final class SidebarTests: XCTestCase {
         var shown: [ObjectName] = []
         var checkedOut: [CheckoutTarget] = []
         sidebar.onSelectCommit = { shown.append($0) }
-        sidebar.onCheckout = { target, _ in checkedOut.append(target) }
+        sidebar.onCheckout = { target in checkedOut.append(target) }
         let row = try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/one"))
         sidebar.outlineView.selectRowIndexes([row], byExtendingSelection: false)
         shown = []
@@ -174,7 +176,7 @@ final class SidebarTests: XCTestCase {
         sidebar.outlineView.keyDown(with: key(KeyCode.space, " ", in: window))
         sidebar.outlineView.keyDown(with: key(KeyCode.return, "\r", in: window))
 
-        XCTAssertEqual(shown, [try XCTUnwrap(fixture.model.headSHA)])
+        XCTAssertEqual(shown, [try XCTUnwrap(fixture.model.state.headSHA)])
         XCTAssertEqual(checkedOut, [.localBranch(.localBranch("feature/one"))])
     }
 
@@ -182,7 +184,7 @@ final class SidebarTests: XCTestCase {
         let (_, sidebar, window) = try await sidebar()
         defer { window.close() }
         var checkedOut = 0
-        sidebar.onCheckout = { _, _ in checkedOut += 1 }
+        sidebar.onCheckout = { _ in checkedOut += 1 }
         sidebar.outlineView.selectRowIndexes([try XCTUnwrap(sidebar.row(of: "folder:local/feature/"))], byExtendingSelection: false)
         sidebar.outlineView.keyDown(with: key(KeyCode.return, "\r", in: window))
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/one"), "⏎ does what a click does where there is nothing to go to")
@@ -216,7 +218,7 @@ final class SidebarTests: XCTestCase {
         var shown: [ObjectName] = []
         sidebar.onSelectCommit = { shown.append($0) }
         sidebar.outlineView.selectRowIndexes([try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two"))], byExtendingSelection: false)
-        XCTAssertEqual(shown, [try XCTUnwrap(fixture.model.headSHA)])
+        XCTAssertEqual(shown, [try XCTUnwrap(fixture.model.state.headSHA)])
     }
 
     /// A refresh restores the selected branch without moving the history, which may show another commit meanwhile.
@@ -226,7 +228,7 @@ final class SidebarTests: XCTestCase {
         sidebar.outlineView.selectRowIndexes([try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two"))], byExtendingSelection: false)
         var shown: [ObjectName] = []
         sidebar.onSelectCommit = { shown.append($0) }
-        sidebar.reload(from: SidebarModel(model: fixture.model))
+        sidebar.reload(from: SidebarModel(state: fixture.model.state))
         XCTAssertEqual(sidebar.outlineView.selectedRow, try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two")))
         XCTAssertEqual(shown, [])
     }

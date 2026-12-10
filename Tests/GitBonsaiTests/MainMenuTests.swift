@@ -1,5 +1,6 @@
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// The menu bar as data: its sections place each command once, take what the tab offers, and keep the shortcuts `docs/screens.md` lists.
 @MainActor
@@ -9,7 +10,7 @@ final class MainMenuTests: XCTestCase {
     }
 
     private func command(_ id: String, _ title: String, disabledBecause reason: LocalizedStringResource? = nil) -> Command {
-        Command(id: id, title: .verbatim(title), glyph: .symbol("circle"), disabledReason: reason) {}
+        Command(id: id, title: .verbatim(title), glyph: .symbol("circle"), disabledReason: reason, action: .run {})
     }
 
     /// Every shortcut is taken once across the menu bar; two items with the same key equivalent would leave one unreachable.

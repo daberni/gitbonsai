@@ -64,6 +64,10 @@ public struct OperationProgress: Sendable, Equatable {
     /// Why an interactive rebase waits; nil for the other operations.
     public let stop: RebaseStop?
 
+    package var isEditStop: Bool {
+        if case .edit? = stop { true } else { false }
+    }
+
     public init(kind: Kind, step: Int?, total: Int?, branch: Ref?, onto: ObjectName?, commit: ObjectName?, stop: RebaseStop? = nil) {
         self.kind = kind
         self.step = step

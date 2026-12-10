@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Text previews in the conflict view never wrap: a block of lines sits in a scroll view that only scrolls sideways and is exactly as tall as its lines.

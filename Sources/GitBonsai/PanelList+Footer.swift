@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The scope switch in the title line and the action buttons below the list.
@@ -56,6 +57,6 @@ extension PanelListView {
 
     @objc private func runAction(_ sender: NSButton) {
         guard let id = selectedID, actions.indices.contains(sender.tag) else { return }
-        actions[sender.tag].perform(id)
+        actions[sender.tag].perform(id, sender)
     }
 }

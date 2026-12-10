@@ -1,10 +1,8 @@
 import AppKit
+import GitBonsaiCore
 
-/// Monochrome glyphs: SF Symbols for the generic ones, hand-drawn paths on a 24 pt grid for the bonsai family, the laptop, whose SF Symbol has a filled screen, and the pencil.
-enum Glyph: Hashable {
-    case check, laptop, cloud, tag, document, chevronRight, chevronDown, plus, minus, pencil, staged, branch, xmark, trash, warning
-    case bonsaiMain, bonsaiLinked, bonsaiLocked, bonsaiDetached, bonsaiPrunable, stashBowl
-
+/// Drawing of the glyphs: SF Symbols for the generic ones, hand-drawn paths on a 24 pt grid for the bonsai family, the laptop and the pencil.
+extension Glyph {
     /// The hand-drawn paths are designed on this grid (icons/*.svg) with this stroke, then scaled to the box.
     private static let grid: CGFloat = 24
     private static let gridStroke: CGFloat = 1.6

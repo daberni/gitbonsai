@@ -1,9 +1,6 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
-
-extension FileRowView {
-    static let identifier = NSUserInterfaceItemIdentifier("fileRow")
-}
 
 /// The table under `FileListView`: clicks, arrows and menus go to the list's own rules, Space to staging, everything else (type-select, focus) is the table's.
 final class FileTable: NSTableView {

@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Columns of the interactive rebase list: a fixed handle with the grip and the fold mark, then action, SHA, subject and branches.

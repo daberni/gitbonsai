@@ -44,9 +44,6 @@ public struct Ref: RawRepresentable, Hashable, Comparable, Sendable, Codable, Cu
     /// The branch name of a branch (`main` for `refs/heads/main`), nil for any other ref.
     public var branchName: String? { strip("refs/heads/") }
 
-    /// The name of a tag (`v1` for `refs/tags/v1`), nil for any other ref.
-    public var tagName: String? { strip("refs/tags/") }
-
     /// The name git shows for the ref: `main`, `origin/main`, `v1`; other refs keep their full name.
     public var shortName: String { strip("refs/heads/") ?? strip("refs/remotes/") ?? strip("refs/tags/") ?? rawValue }
 
@@ -62,9 +59,7 @@ public struct Ref: RawRepresentable, Hashable, Comparable, Sendable, Codable, Cu
     public var description: String { rawValue }
 
     public static func < (lhs: Ref, rhs: Ref) -> Bool { lhs.rawValue < rhs.rawValue }
-}
 
-extension Ref {
     /// The ref as a revision, for an operation that also accepts objects and expressions.
     public var revision: Revision { Revision(rawValue: rawValue) }
 }

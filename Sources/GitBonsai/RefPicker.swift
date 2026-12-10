@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -13,11 +14,11 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
     }
 
     let button = RefPickerButton()
-    let search = TextInput(placeholder: String(localized: "refPicker.search.placeholder", defaultValue: "Search branch, tag or SHA", bundle: .module))
-    let table = NSTableView()
+    private let search: TextInput
+    private let table = NSTableView()
     private let scroll = NSScrollView()
     private let popover = NSPopover()
-    private let worktree: Worktree
+    private let worktree: Worktree?
     private var catalog = RefCatalog(refs: RefListing(), current: [])
     private var rows: [Row] = []
     /// Each query starts a new SHA lookup; only the latest one may update the list.
@@ -31,10 +32,11 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
     /// Section headers that read differently here than the defaults, such as "Suggestions" for the current section.
     var sectionTitles: [RefCatalog.Section: String] = [:]
 
-    var isOpen: Bool { popover.isShown }
-
-    init(worktree: Worktree) {
+    /// Without a worktree, only the catalog's refs can be selected.
+    init(worktree: Worktree? = nil) {
         self.worktree = worktree
+        let placeholder = worktree == nil ? String(localized: "checkout.command.searchPlaceholder", defaultValue: "Search Branches", bundle: .module) : String(localized: "refPicker.search.placeholder", defaultValue: "Search branch, tag or SHA", bundle: .module)
+        search = TextInput(placeholder: placeholder)
         super.init()
         button.onOpen = { [weak self] in self?.open() }
         buildPanel()
@@ -54,6 +56,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("ref"))
         table.addTableColumn(column)
+        table.setAccessibilityIdentifier("refPicker.results")
         table.headerView = nil
         table.backgroundColor = .clear
         table.intercellSpacing = .zero
@@ -131,7 +134,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
         resolved = nil
         reload(keepingSelection: false)
         // Any revision git understands can be typed, such as a SHA or HEAD~2; a name the list already shows needs no lookup.
-        guard !text.isEmpty, catalog.item(titled: text) == nil else { return }
+        guard let worktree, !text.isEmpty, catalog.item(titled: text) == nil else { return }
         Task {
             let commit = await worktree.commitSummary(Revision(text))
             guard current == lookup, let commit else { return }
@@ -142,7 +145,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
 
     /// Rebuilds the rows; selects the current choice when it is listed and asked for, otherwise the first item.
     private func reload(keepingSelection: Bool) {
-        rows = catalog.groups(matching: query, resolved: resolved).flatMap { group in [Row.header(group.section)] + group.matches.map(Row.item) }
+        rows = catalog.groups(matching: query, resolved: resolved, noteText: \.text).flatMap { group in [Row.header(group.section)] + group.matches.map(Row.item) }
         table.reloadData()
         table.scroll(.zero)
         let chosen = keepingSelection ? rows.firstIndex { if case .item(let match) = $0 { match.item == selection } else { false } } : nil
@@ -193,7 +196,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
     }
 
     /// Chooses the item in `row` and closes the list.
-    func pick(row: Int) {
+    private func pick(row: Int) {
         guard rows.indices.contains(row), case .item(let match) = rows[row] else { return }
         selection = match.item
         close()

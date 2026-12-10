@@ -1,19 +1,20 @@
+import GitBonsaiCore
 import AppKit
 
-/// Subject, body, co-authors and sign-off, the signing note, amend and the commit button. It only shows and collects; `CommitUseCase` decides what happens.
-final class CommitFormView: BarView, CommitForm, NSTextFieldDelegate, NSTextViewDelegate {
+/// Subject, body, co-authors and sign-off, the signing note, amend and the commit button. The controller binds the form to repository state.
+final class CommitFormView: BarView, NSTextFieldDelegate, NSTextViewDelegate {
     private typealias M = Theme.CommitForm
 
     var onCommit: (() -> Void)?
     /// ⌥⌘⏎: commit as an amend of the last commit, with the message as typed.
     var onAmendCommit: (() -> Void)?
-    /// ⇧⌘⏎, or the button clicked with ⇧: stage every change and commit.
+    /// ⇧⌘⏎ stages every change and commits.
     var onCommitAll: (() -> Void)?
     /// ⇧ was pressed or released while the window is active; the button shows "Commit All" while it is held.
     var onShiftChanged: (() -> Void)?
     private(set) var isShiftHeld = false
     private var flagsMonitor: Any?
-    /// The co-author button was pressed; the controller shows the menu of known authors.
+    /// The Amend checkbox changed.
     var onAmendChanged: ((Bool) -> Void)?
     /// Typing changed subject or body.
     var onEdit: (() -> Void)?
@@ -27,7 +28,7 @@ final class CommitFormView: BarView, CommitForm, NSTextFieldDelegate, NSTextView
     private let signing = NSTextField(labelWithString: "")
     private let amend = LabeledCheckbox(title: String(localized: "commit.form.amend", defaultValue: "Amend", bundle: .module, comment: "Checkbox: amend the last commit instead of making a new one."))
     private let signOff = LabeledCheckbox(title: String(localized: "commit.form.signOff", defaultValue: "Sign off", bundle: .module, comment: "Checkbox: add a Signed-off-by trailer with the committer's name."))
-    private let commit = PrimaryButton(title: String(localized: "commit.form.commit", defaultValue: "Commit", bundle: .module, comment: "Button that commits."))
+    private let commit = PrimaryButton(title: String(localized: CommitFormView.title(of: .commit)))
 
     init() {
         super.init(edge: .top)
@@ -160,10 +161,18 @@ final class CommitFormView: BarView, CommitForm, NSTextFieldDelegate, NSTextView
         set { signOff.isOn = newValue }
     }
 
-    func show(signing format: String?, canCommit: Bool, buttonTitle: LocalizedStringResource) {
+    private static func title(of operation: CommitUseCase.Operation) -> LocalizedStringResource {
+        switch operation {
+        case .commit: LocalizedStringResource("commit.form.commit", defaultValue: "Commit", bundle: .module, comment: "Button that commits.")
+        case .commitAll: LocalizedStringResource("commit.form.commitAll", defaultValue: "Commit All", bundle: .module, comment: "The commit button while Shift is held: stages every change and commits.")
+        case .amend: LocalizedStringResource("commit.form.amend", defaultValue: "Amend", bundle: .module, comment: "Button that amends the last commit.")
+        }
+    }
+
+    func show(signing format: String?, canCommit: Bool, operation: CommitUseCase.Operation) {
         signing.stringValue = format.map { String(localized: "commit.form.signedWith", defaultValue: "Signed with \($0)", bundle: .module, comment: "The signing format, such as ssh or openpgp.") } ?? ""
         commit.isEnabled = canCommit
-        commit.title = buttonTitle.text
+        commit.title = String(localized: Self.title(of: operation))
     }
 
     /// Puts the cursor into the subject, for the command bar's Commit and Amend.
@@ -194,7 +203,7 @@ final class CommitFormView: BarView, CommitForm, NSTextFieldDelegate, NSTextView
     }
 
     @objc private func commitPressed(_ sender: Any?) {
-        if isShiftHeld, !isAmend, let onCommitAll { onCommitAll() } else { onCommit?() }
+        onCommit?()
     }
 
     /// Follows ⇧ through the app's events, wherever the focus is, so the button title changes while it is held.

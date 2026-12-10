@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 import TextViewerModel
@@ -26,7 +27,7 @@ extension DiffViewController: DiffHunkStackDelegate {
 
     func configure(_ header: DiffHunkView, hunk: Int, selectedLines: IndexSet) {
         guard let shown, shown.hunks.indices.contains(hunk) else { return }
-        let onLines = !changedLines(selectedLines, inHunk: hunk).isEmpty
+        let onLines = !selectedLines.isEmpty
         let action: DiffHunkView.ButtonTitle? = if selection?.isUnstageable == true {
             Self.buttonTitle(onLines: onLines, lines: String(localized: "diff.lines.unstage", defaultValue: "Unstage Lines", bundle: .module), hunk: String(localized: "diff.hunk.unstage", defaultValue: "Unstage Hunk", bundle: .module))
         } else if selection?.isStageable == true {
@@ -35,7 +36,7 @@ extension DiffViewController: DiffHunkStackDelegate {
             nil
         }
         let discard: DiffHunkView.ButtonTitle? = selection?.isStageable == true ? Self.buttonTitle(onLines: onLines, lines: String(localized: "diff.lines.discard", defaultValue: "Discard Lines", bundle: .module), hunk: String(localized: "diff.hunk.discard", defaultValue: "Discard Hunk", bundle: .module)) : nil
-        header.show(shown.hunks[hunk], action: action, discard: discard, blockedReason: hunkBlockedReason)
+        header.show(shown.hunks[hunk], action: action, discard: discard, blockedReason: blockedReason(for: selectedLines, inHunk: hunk))
         header.onAction = { [weak self] in self?.runHunkAction(hunk) }
         header.onDiscard = { [weak self] in self?.discardHunk(hunk) }
     }
@@ -44,7 +45,7 @@ extension DiffViewController: DiffHunkStackDelegate {
     func contextMenuItems(hunk: Int, selectedLines: IndexSet) -> [NSMenuItem] {
         guard let selection, selection.isStageable || selection.isUnstageable, !selectedLines.isEmpty else { return [] }
         let lines = changedLines(selectedLines, inHunk: hunk)
-        let reason = hunkBlockedReason ?? (lines.isEmpty ? String(localized: "diff.lines.onlyContext", defaultValue: "Select added or removed lines to stage, unstage or discard them.", bundle: .module, comment: "Tooltip of the disabled line actions while only unchanged lines are selected") : nil)
+        let reason = blockedReason(for: selectedLines, inHunk: hunk)
         var items: [NSMenuItem] = []
         if selection.isUnstageable {
             items.append(LineMenuItem(title: String(localized: "diff.lines.unstage", defaultValue: "Unstage Lines", bundle: .module)) { [weak self] in self?.runLineAction(lines, inHunk: hunk, discarding: false) })
@@ -59,6 +60,12 @@ extension DiffViewController: DiffHunkStackDelegate {
         return items
     }
 
+    private func blockedReason(for selected: IndexSet, inHunk hunk: Int) -> String? {
+        if let hunkBlockedReason { return hunkBlockedReason }
+        guard !selected.isEmpty, changedLines(selected, inHunk: hunk).isEmpty else { return nil }
+        return CommandRules.Blocker.onlyContextSelected.reason.text
+    }
+
     /// The added and removed lines among `lines` of a hunk; context lines take no part in a line action.
     func changedLines(_ lines: IndexSet, inHunk hunk: Int) -> IndexSet {
         guard let shown, shown.hunks.indices.contains(hunk) else { return [] }
@@ -66,18 +73,16 @@ extension DiffViewController: DiffHunkStackDelegate {
         return lines.filteredIndexSet { hunkLines.indices.contains($0) && hunkLines[$0].kind != .context }
     }
 
-    /// Stages, unstages or discards the selected lines. Discarding every line of an untracked file deletes it, which asks as for the whole file.
+    /// Stages, unstages or discards the selected changed lines.
     func runLineAction(_ lines: IndexSet, inHunk hunk: Int, discarding: Bool) {
         guard !style.options.changesHunks, let selection, let diff, diff.hunks.indices.contains(hunk), !lines.isEmpty else { return }
         if discarding {
             guard selection.isStageable else { return }
-            let changed = changedLines(IndexSet(diff.hunks[hunk].lines.indices), inHunk: hunk)
-            if selection.source == .untracked, diff.hunks.count == 1, lines == changed { return staging.discard(diff.hunks[hunk], of: diff, untracked: true) }
             staging.discard(lines: [hunk: lines], of: diff, in: selection.source)
         } else if selection.isUnstageable {
-            staging.apply(lines: [hunk: lines], of: diff, in: selection.source, .unstage)
+            staging.unstage(lines: [hunk: lines], of: diff)
         } else if selection.isStageable {
-            staging.apply(lines: [hunk: lines], of: diff, in: selection.source, .stage)
+            staging.stage(lines: [hunk: lines], of: diff, in: selection.source)
         }
     }
 }

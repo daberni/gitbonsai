@@ -1,36 +1,25 @@
 import AppKit
+import GitBonsaiCore
 
 /// A way forward that a failure sheet offers, such as "Stash changes and try again". The first one is the sheet's default button.
-struct FailureAction {
-    let title: String
-    let isDestructive: Bool
-    let run: @MainActor () -> Void
-
-    init(title: LocalizedStringResource, isDestructive: Bool = false, run: @escaping @MainActor () -> Void) {
-        self.title = title.text
-        self.isDestructive = isDestructive
-        self.run = run
-    }
-}
+typealias FailureAction = Confirmation<@MainActor () -> Void>.Button
 
 /// The sheet of a failed git command: a title, one sentence of what happened, the ways forward as buttons and git's output collapsed below.
 /// Without a way forward it has only "OK"; with one, "Cancel" closes it and the first action is the default button.
 @MainActor
-final class FailureSheet {
+final class FailureSheet<Choice> {
     private typealias M = Theme.Failure
 
-    let window: SheetWindow
-    let title: RefString
-    let summary: RefString
-    let actions: [FailureAction]
-    let details: FailureDetailsView?
-    /// The buttons in their order on screen: cancel or OK first, the default action last.
-    private(set) var buttons: [NSControl] = []
+    private let window: SheetWindow
+    private let title: RefString
+    private let summary: RefString
+    private let actions: [Confirmation<Choice>.Button]
+    private let details: FailureDetailsView?
     /// The action each button stands for; nil for cancel and OK.
-    private var choices: [ObjectIdentifier: Int?] = [:]
-    private var chosen: Int?
+    private var choices: [ObjectIdentifier: Choice] = [:]
+    private var chosen: Choice?
 
-    init(title: RefString, summary: RefString, details: String?, actions: [FailureAction], pasteboard: Pasteboard) {
+    init(title: RefString, summary: RefString, details: String?, actions: [Confirmation<Choice>.Button], pasteboard: Pasteboard) {
         self.title = title
         self.summary = summary
         self.actions = actions
@@ -40,7 +29,7 @@ final class FailureSheet {
         window.title = title.plain
         window.contentView = layout(contentWidth: contentWidth)
         window.onCancel = { [weak self] in self?.finish(nil) }
-        window.onReturn = { [weak self] in self?.finish(self?.actions.isEmpty == false ? 0 : nil) }
+        window.onReturn = { [weak self] in self?.finish(self?.actions.first?.choice) }
         self.details?.onToggle = { [weak self] in self?.fitToContent() }
     }
 
@@ -64,7 +53,7 @@ final class FailureSheet {
         sentence.isSelectable = true
         sentence.preferredMaxLayoutWidth = contentWidth
 
-        var rows: [NSView] = summary.isEmpty ? [header] : [header, sentence]
+        var rows: [NSView] = [header, sentence]
         if let details { rows.append(details) }
         rows.append(buttonRow(contentWidth: contentWidth))
         let stack = NSStackView(views: rows)
@@ -95,14 +84,13 @@ final class FailureSheet {
             controls.append(button(PrimaryButton(title: String(localized: "common.ok", defaultValue: "OK", bundle: .module)), choice: nil))
         } else {
             controls.append(button(SecondaryButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module)), choice: nil))
-            for (index, action) in actions.enumerated().dropFirst() {
+            for action in actions.dropFirst() {
                 let control = SecondaryButton(title: action.title)
                 if action.isDestructive { control.tint = Theme.persimmon }
-                controls.append(button(control, choice: index))
+                controls.append(button(control, choice: action.choice))
             }
-            controls.append(button(PrimaryButton(title: actions[0].title), choice: 0))
+            controls.append(button(PrimaryButton(title: actions[0].title), choice: actions[0].choice))
         }
-        buttons = controls
         let rowWidth = controls.map(\.intrinsicContentSize.width).reduce(0, +) + CGFloat(controls.count - 1) * M.buttonGap
         guard rowWidth > contentWidth else {
             let group = NSStackView(views: controls)
@@ -116,7 +104,7 @@ final class FailureSheet {
         return column
     }
 
-    private func button(_ control: NSControl, choice: Int?) -> NSControl {
+    private func button(_ control: NSControl, choice: Choice?) -> NSControl {
         control.target = self
         control.action = #selector(pressed(_:))
         choices[ObjectIdentifier(control)] = choice
@@ -124,29 +112,22 @@ final class FailureSheet {
     }
 
     @objc private func pressed(_ sender: NSControl) {
-        finish(choices[ObjectIdentifier(sender)] ?? nil)
+        finish(choices[ObjectIdentifier(sender)])
     }
 
-    /// Shows the sheet on `parent` and waits; the chosen action's index, or nil for cancel or OK.
-    func run(on parent: NSWindow) async -> Int? {
+    /// Shows the sheet on `parent` and waits; the button’s value, or nil for cancel or OK.
+    func run(on parent: NSWindow) async -> Choice? {
         fitToContent()
-        _ = await withCheckedContinuation { continuation in
-            parent.beginSheet(window) { continuation.resume(returning: $0) }
-        }
-        return chosen
+        return await window.runSheet(on: parent) == .OK ? chosen : nil
     }
 
-    private func finish(_ index: Int?) {
-        chosen = index
-        window.sheetParent?.endSheet(window, returnCode: index == nil ? .cancel : .OK)
+    private func finish(_ choice: Choice?) {
+        chosen = choice
+        window.endSheet(with: choice == nil ? .cancel : .OK)
     }
 
     /// The sheet takes the height its content needs; its top edge stays where it is.
-    func fitToContent() {
-        guard let content = window.contentView else { return }
-        content.layoutSubtreeIfNeeded()
-        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: content.fittingSize))
-        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
-        window.setFrame(frame, display: true, animate: window.isVisible)
+    private func fitToContent() {
+        window.fitSheetToContent(animate: window.isVisible)
     }
 }

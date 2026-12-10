@@ -1,18 +1,20 @@
+import GitBonsaiTestSupport
 import System
 import AppKit
 import Avatars
 import XCTest
 import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// "Initials only" keeps author addresses off the network; "Pictures" asks the remote's host.
 @MainActor
 final class AvatarStoreTests: XCTestCase {
     private var folders: [URL] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         folders.forEach { try? FileManager.default.removeItem(at: $0) }
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func temporaryFolder() -> URL {

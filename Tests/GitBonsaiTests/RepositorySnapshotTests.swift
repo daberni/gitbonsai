@@ -2,6 +2,7 @@ import System
 import XCTest
 import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// The lookups a snapshot derives: which worktree has which branch or detached HEAD, and which listed worktree a folder is.
 final class RepositorySnapshotTests: XCTestCase {

@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Component tokens of the detail panel: commit header, file lists, commit form, message editor and the diff.

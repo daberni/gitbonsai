@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 import GraphLayout
@@ -9,7 +10,7 @@ extension HistoryViewController {
     func rowsAppended(_ range: Range<Int>) {
         tableView.insertRows(at: IndexSet(integersIn: range), withAnimation: [])
         if range.lowerBound > 0 { tableView.reloadData(forRowIndexes: IndexSet(integer: range.lowerBound - 1), columnIndexes: IndexSet(integer: 0)) }
-        columnsController.update(laneCount: viewModel.history.maxLaneCount)
+        columnsController.update(laneCount: viewModel.state.history.maxLaneCount)
         search.commitsAppended()
     }
 
@@ -33,14 +34,14 @@ extension HistoryViewController {
 
     func rowsShifted() {
         tableView.reloadData()
-        columnsController.update(laneCount: viewModel.history.maxLaneCount)
+        columnsController.update(laneCount: viewModel.state.history.maxLaneCount)
         search.historyChanged()
     }
 
     /// A refresh swapped in new rows. The table takes in only the difference without animation, so unchanged rows stay as they are on screen; a reorder reloads every row once.
     /// The selected commit stays where it was on screen unless the focus moves elsewhere or the commit left the history.
     func rowsRebuilt(_ diff: HistoryRowDiff?, focus: HistoryFocusBehavior) {
-        if case .followSelectedHead(let from?) = focus, let head = viewModel.headSHA, head != from { followRewrite(of: from, to: head) }
+        if case .followSelectedHead(let from?) = focus, let head = viewModel.state.headSHA, head != from { followRewrite(of: from, to: head) }
         let kept: Anchor? = switch focus {
         case .keepSelection, .keepPlace, .followSelectedHead: anchor()
         case .current, .followHead: nil
@@ -61,7 +62,7 @@ extension HistoryViewController {
             tableView.reloadData()
         }
         isApplyingRows = false
-        columnsController.update(laneCount: viewModel.history.maxLaneCount)
+        columnsController.update(laneCount: viewModel.state.history.maxLaneCount)
         search.historyChanged()
         switch focus {
         case .keepSelection where restore(kept), .keepPlace where restore(kept), .followSelectedHead where restore(kept): break
@@ -77,7 +78,7 @@ extension HistoryViewController {
     func metadataChanged() {
         search.refsMayHaveChanged()
         reloadAvailableRows()
-        guard selectedRow < 0, !viewModel.isLoading, !staysUnselected else { return }
+        guard selectedRow < 0, !viewModel.loader.isLoading, !staysUnselected else { return }
         let anchor = focusAfterReload
         focusAfterReload = nil
         let follow = currentAfterReload
@@ -102,8 +103,8 @@ extension HistoryViewController {
     private func restore(_ anchor: Anchor?) -> Bool {
         let rewritten = rewrittenCommits
         rewrittenCommits = [:]
-        guard let anchor, let row = viewModel.history.rowIndex(of: rewritten[anchor.id] ?? anchor.id) else { return false }
-        let others = IndexSet(anchor.others.compactMap { viewModel.history.rowIndex(of: rewritten[$0] ?? $0) })
+        guard let anchor, let row = viewModel.state.history.rowIndex(of: rewritten[anchor.id] ?? anchor.id) else { return false }
+        let others = IndexSet(anchor.others.compactMap { viewModel.state.history.rowIndex(of: rewritten[$0] ?? $0) })
         // One change for all rows: a passing selection of fewer rows would count as navigation.
         tableView.selectRowIndexes(others.union(IndexSet(integer: row)), byExtendingSelection: false)
         guard let clip = tableView.enclosingScrollView?.contentView else { return true }

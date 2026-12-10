@@ -1,7 +1,27 @@
 import AppKit
+import GitBonsaiCore
 import GitEngine
 
-/// One entry of the command bar. Every action the bar offers is declared as a `Command` by the controller that owns it, through `CommandProvider`.
+/// Builds a command group for the active tab when a command surface asks for it.
+@MainActor
+protocol CommandProvider {
+    func commands(_ state: CommandRules.State) -> [Command]
+}
+
+/// A group that needs more than the command state, assembled where those parts are at hand.
+struct CommandGroup: CommandProvider {
+    private let make: @MainActor (CommandRules.State) -> [Command]
+
+    init(_ make: @escaping @MainActor (CommandRules.State) -> [Command]) {
+        self.make = make
+    }
+
+    func commands(_ state: CommandRules.State) -> [Command] {
+        make(state)
+    }
+}
+
+/// An entry assembled by the app for the command bar and the main menu.
 /// A command either runs at once or continues in the bar with a second list of commands, such as the branches to check out.
 @MainActor
 struct Command {
@@ -37,7 +57,18 @@ struct Command {
 
     var isEnabled: Bool { disabledReason == nil }
 
-    init(id: String, title: LocalizedStringResource, keywords: [String] = [], glyph: CommandGlyph, shortcut: CommandShortcut? = nil, scope: Scope = .repository, context: String? = nil, blocker: CommandBlocker? = nil, disabledReason: LocalizedStringResource? = nil, action: Action) {
+    init(
+        id: String,
+        title: LocalizedStringResource,
+        keywords: [String] = [],
+        glyph: CommandGlyph,
+        shortcut: CommandShortcut? = nil,
+        scope: Scope = .repository,
+        context: String? = nil,
+        blocker: CommandRules.Blocker? = nil,
+        disabledReason: LocalizedStringResource? = nil,
+        action: Action
+    ) {
         self.id = id
         self.title = title.text
         self.keywords = keywords
@@ -49,22 +80,19 @@ struct Command {
         self.action = action
     }
 
-    init(id: String, title: LocalizedStringResource, keywords: [String] = [], glyph: CommandGlyph, shortcut: CommandShortcut? = nil, scope: Scope = .repository, context: String? = nil, blocker: CommandBlocker? = nil, disabledReason: LocalizedStringResource? = nil, run: @escaping @MainActor () -> Void) {
-        self.init(id: id, title: title, keywords: keywords, glyph: glyph, shortcut: shortcut, scope: scope, context: context, blocker: blocker, disabledReason: disabledReason, action: .run(run))
+    /// `keywords` add search words that depend on the state, such as the name of the default editor; `title` replaces the spec's for a toggle that names its next state.
+    init(
+        _ spec: CommandSpec,
+        title: LocalizedStringResource? = nil,
+        keywords: [String] = [],
+        context: String? = nil,
+        blocker: CommandRules.Blocker? = nil,
+        disabledReason: LocalizedStringResource? = nil,
+        action: Action
+    ) {
+        self.init(id: spec.id, title: title ?? spec.title, keywords: (spec.keywords.map(Command.searchWords) ?? []) + keywords, glyph: spec.glyph, shortcut: spec.shortcut, scope: spec.scope, context: context, blocker: blocker, disabledReason: disabledReason, action: action)
     }
-}
 
-/// A ref listed by "Go to Ref…": ⏎ runs the command's action, ⌥⏎ the checkout, unless `checkoutBlocked` says why it cannot.
-@MainActor
-struct RefEntry {
-    let target: RefJump.Target
-    let pill: PillModel
-    let strand: NSColor
-    var checkoutBlocked: String? = nil
-    let checkout: @MainActor () -> Void
-}
-
-extension Command {
     /// Splits a comma-separated list of search words from the catalog. The English words always count, so git's own terms find a command in every language; a translation adds its own words.
     static func searchWords(_ list: LocalizedStringResource) -> [String] {
         let english = list.key.split(separator: ",")
@@ -76,9 +104,7 @@ extension Command {
         }
         return words
     }
-}
 
-extension Command {
     /// The entries the bar searches: with a search text, a command that offers `direct` choices is replaced by them; without one the two-step entry stays, which keeps the list short.
     static func searchable(_ commands: [Command], query: String) -> [Command] {
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return commands }
@@ -86,10 +112,14 @@ extension Command {
     }
 }
 
-/// Anything that offers commands: the window for app-wide ones, a tab's controllers for repository ones.
+/// A ref listed by "Go to Ref…": ⏎ runs the command's action, ⌥⏎ the checkout, unless `checkoutBlocked` says why it cannot.
 @MainActor
-protocol CommandProvider {
-    func commands(_ state: RepositoryCommandState) -> [Command]
+struct RefEntry {
+    let target: RefJump.Target
+    let pill: PillModel
+    let strand: NSColor
+    var checkoutBlocked: String? = nil
+    let checkout: @MainActor () -> Void
 }
 
 /// What a command row draws before its title.
@@ -172,7 +202,10 @@ struct CommandShortcut: Equatable {
     static let discardFiles = CommandShortcut("\u{8}")
 }
 
-extension CommandBlocker {
+extension CommandRules.Blocker: LocalizedError {
+    /// A rule the use case checks again inside the write, such as an operation that started meanwhile, fails it with the same reason the disabled command shows.
+    public var errorDescription: String? { String(localized: reason) }
+
     /// The short reason a disabled command shows, in the bar's muted text.
     var reason: LocalizedStringResource {
         switch self {
@@ -183,7 +216,7 @@ extension CommandBlocker {
         case .nothingStaged: LocalizedStringResource("command.blocker.nothingStaged", defaultValue: "Nothing staged", bundle: .module)
         case .nothingToStage: LocalizedStringResource("command.blocker.nothingToStage", defaultValue: "Nothing to stage", bundle: .module)
         case .nothingToUnstage: LocalizedStringResource("command.blocker.nothingToUnstage", defaultValue: "Nothing staged to unstage", bundle: .module)
-        case .noTrackedChanges: LocalizedStringResource("command.blocker.noTrackedChanges", defaultValue: "No changes to tracked files", bundle: .module)
+        case .noUnstagedChanges: LocalizedStringResource("command.blocker.noUnstagedChanges", defaultValue: "No unstaged changes", bundle: .module)
         case .noChanges: LocalizedStringResource("command.blocker.noChanges", defaultValue: "No changes", bundle: .module)
         case .noStash: LocalizedStringResource("command.blocker.noStash", defaultValue: "No stash", bundle: .module)
         case .noClosedTab: LocalizedStringResource("command.blocker.noClosedTab", defaultValue: "No closed tab", bundle: .module)
@@ -211,8 +244,11 @@ extension CommandBlocker {
         case .fileListNotFocused: LocalizedStringResource("command.blocker.fileListNotFocused", defaultValue: "Only while the file list has the focus", bundle: .module)
         case .noHunks: LocalizedStringResource("command.blocker.noHunks", defaultValue: "No hunks", bundle: .module)
         case .wholeFileMode: LocalizedStringResource("command.blocker.wholeFileMode", defaultValue: "Only in the Diff mode", bundle: .module, comment: "Hunks are staged in the diff's Diff mode, not in its Whole file mode")
+        case .onlyContextSelected: LocalizedStringResource("diff.lines.onlyContext", defaultValue: "Select added or removed lines to stage, unstage or discard them.", bundle: .module, comment: "Tooltip of the disabled line actions while only unchanged lines are selected")
         case .hunksChangedByOptions: LocalizedStringResource("command.blocker.hunksChangedByOptions", defaultValue: "Word Diff or Ignore options are on", bundle: .module)
         case .notWorkingDirectory: LocalizedStringResource("command.blocker.notWorkingDirectory", defaultValue: "Not a change in the working directory", bundle: .module)
+        case .notAllStageable: LocalizedStringResource("files.menu.notAllUnstaged", defaultValue: "Not every selected file has unstaged changes", bundle: .module)
+        case .notAllUnstageable: LocalizedStringResource("files.menu.notAllStaged", defaultValue: "Not every selected file is staged", bundle: .module)
         case .stagedChanges: LocalizedStringResource("command.blocker.stagedChanges", defaultValue: "Staged changes are unstaged, not discarded", bundle: .module)
         }
     }

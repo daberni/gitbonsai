@@ -1,4 +1,5 @@
 import Foundation
+import GitBonsaiCore
 import GitEngine
 
 /// The rows of the Tags list with their marks, as the branch labels draw them: laptop for a tag only here, cloud for one on the remote,
@@ -6,20 +7,19 @@ import GitEngine
 struct TagRows {
     let rows: [PanelRow]
     let scopes: [PanelScope]
-    private let statesByName: [Ref: [(remote: Remote, state: TagSyncState)]]
 
-    init(tags: [Tag], remotes: [Remote], states: [(remote: Remote, states: [Ref: TagSyncState])] = []) {
+    /// `tags` in the order of the list; `states` is what each remote that answered has of every tag.
+    init(tags: [Tag], remotes: [Remote], states: [(remote: Remote, states: [Ref: TagSyncState])]) {
         var byName: [Ref: [(remote: Remote, state: TagSyncState)]] = [:]
         for (remote, remoteStates) in states {
             for (name, state) in remoteStates { byName[name, default: []].append((remote, state)) }
         }
-        statesByName = byName
         let labelled = remotes.count > 1
         let localNames = Set(tags.map(\.ref))
-
+        // The tags only remotes have, by name.
+        let remoteOnly = byName.filter { name, states in !localNames.contains(name) && states.contains { if case .remoteOnly = $0.state { true } else { false } } }.keys.sorted()
         let localRows = tags.map { tag in Self.row(tag, states: byName[tag.ref] ?? [], labelled: labelled) }
-        let remoteOnly = byName.filter { name, states in !localNames.contains(name) && states.contains { if case .remoteOnly = $0.state { true } else { false } } }
-        let remoteRows = remoteOnly.keys.sorted().map { name in Self.remoteOnlyRow(name, states: byName[name] ?? [], labelled: labelled) }
+        let remoteRows = remoteOnly.map { name in Self.remoteOnlyRow(name, states: byName[name] ?? [], labelled: labelled) }
         rows = localRows + remoteRows
 
         // The scopes are offered from the start whenever there is a remote, empty until it answers, so the switch in the title line never appears late.
@@ -29,7 +29,7 @@ struct TagRows {
         }
         let onlyLocal = Set(localNames.filter { name in byName[name]?.allSatisfy { $0.state == .localOnly } ?? false })
         let differing = Set(byName.filter { _, states in states.contains { if case .differs = $0.state { true } else { false } } }.keys)
-        let onlyRemote = Set(remoteOnly.keys)
+        let onlyRemote = Set(remoteOnly)
         scopes = [
             PanelScope(title: String(localized: "tag.scope.localOnly", defaultValue: "Local only", bundle: .module, comment: "Tag filter: tags no remote has."), empty: String(localized: "tag.scope.localOnlyEmpty", defaultValue: "No local-only tags", bundle: .module)) { onlyLocal.contains(.tag($0)) },
             PanelScope(title: String(localized: "tag.scope.remoteOnly", defaultValue: "Remote only", bundle: .module, comment: "Tag filter: tags only a remote has."), empty: String(localized: "tag.scope.remoteOnlyEmpty", defaultValue: "No remote-only tags", bundle: .module)) { onlyRemote.contains(.tag($0)) },
@@ -37,40 +37,6 @@ struct TagRows {
         ]
     }
 
-    /// The remotes that have the tag while this repository does not, which "Fetch Tag" offers.
-    func remotesOnlyHaving(_ name: Ref) -> [Remote] {
-        (statesByName[name] ?? []).compactMap { if case .remoteOnly = $0.state { $0.remote } else { nil } }
-    }
-
-    /// "Push Tag" goes straight to the remotes that lack the tag; when none is known to lack it, every remote is offered.
-    func remotesPreferredForPush(_ name: Ref, all remotes: [Remote]) -> [Remote] {
-        let lacking = (statesByName[name] ?? []).filter { $0.state == .localOnly }.map(\.remote)
-        return lacking.isEmpty ? remotes : lacking
-    }
-
-    /// How a local tag can be pushed to one remote: added where the remote lacks it, replaced (a force push) where the remote's differs.
-    enum PushOffer: Equatable {
-        case add, replace
-    }
-
-    /// What a local tag's menu offers for each remote: a push where the remote lacks the tag or has another one, a delete where it has one. A remote that has not answered yet gets both.
-    func remoteOffers(_ name: Ref, remotes: [Remote]) -> [(remote: Remote, push: PushOffer?, canDelete: Bool)] {
-        let states = statesByName[name] ?? []
-        return remotes.map { remote in
-            switch states.first(where: { $0.remote == remote })?.state {
-            case nil: (remote, .add, true)
-            case .same: (remote, nil, true)
-            case .localOnly: (remote, .add, false)
-            case .differs: (remote, .replace, true)
-            case .remoteOnly: (remote, nil, true)
-            }
-        }
-    }
-
-    /// The remotes that deleting a local tag offers to delete it on too, checked where the remote is known to have it; a remote that has not answered is offered unchecked.
-    func remoteDeletions(_ name: Ref, remotes: [Remote]) -> [(remote: Remote, isChecked: Bool)] {
-        remoteOffers(name, remotes: remotes).filter(\.canDelete).map { ($0.remote, $0.push != .add) }
-    }
 
     // MARK: Rows
 

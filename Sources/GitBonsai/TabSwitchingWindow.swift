@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The main window, which takes the tab switching keys before any view sees them.

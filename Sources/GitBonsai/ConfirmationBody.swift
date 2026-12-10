@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// A name as a pill that keeps its full length: a name wider than the line wraps inside the pill instead of being cut. The tooltip carries the full name.
@@ -62,7 +63,7 @@ final class ConfirmationBody: NSView {
         let baseline: CGFloat
     }
 
-    init(names: RefString, info: RefString, width: CGFloat = Theme.Confirmation.width) {
+    init(names: RefString?, info: RefString?, width: CGFloat = Theme.Confirmation.width) {
         super.init(frame: NSRect(x: 0, y: 0, width: width, height: 0))
         let font = Theme.caption
         let gap = Theme.Confirmation.pillGap
@@ -91,7 +92,7 @@ final class ConfirmationBody: NSView {
             line.append(Item(view: view, size: size, baseline: baseline))
             x += size.width + gap
         }
-        for part in names.parts {
+        for part in names?.parts ?? [] {
             switch part {
             case .name(let name, let kind):
                 let pill = RefPillView(name, kind: kind, font: font)
@@ -116,7 +117,7 @@ final class ConfirmationBody: NSView {
             }
         }
         endLine()
-        if !info.isEmpty {
+        if let info {
             if y > 0 { y += Theme.Confirmation.spacing - gap }
             let label = NSTextField(wrappingLabelWithString: "")
             label.font = font

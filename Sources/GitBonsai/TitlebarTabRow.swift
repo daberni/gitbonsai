@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Hosts the tab row in the title bar, beside the traffic lights, and in the window content while in full screen.

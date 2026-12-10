@@ -1,24 +1,23 @@
-import System
+import GitBonsaiCore
 import GitEngine
+import System
 
 /// The sidebar's data: refs, worktrees, the counts of changes and stashes, and the remotes, read from the tab's snapshot and status as plain values.
 @MainActor
 final class SidebarModel {
-    private let source: RepositoryViewModel
-    /// The configured remotes; one without fetched branches still gets its header. The fetch use case keeps them.
-    var remotes: [Remote] = []
+    private let state: RepositoryState
 
-    init(model: RepositoryViewModel) {
-        source = model
+    init(state: RepositoryState) {
+        self.state = state
     }
 
     /// The worktree the tab shows; the sidebar keeps its collapsed sections per worktree.
-    var worktreePath: FilePath { source.worktree.path }
-    var headSHA: ObjectName? { source.headSHA }
+    var worktreePath: FilePath { state.worktree.path }
+    var headSHA: ObjectName? { state.headSHA }
 
     var content: SidebarContent {
-        var content = SidebarContent(refs: source.snapshot.refs, checkedOut: source.currentBranch, worktrees: source.snapshot.worktrees, currentWorktree: worktreePath, changes: source.status?.entries.count ?? 0, stashes: source.snapshot.stashes.count, headSHA: headSHA, remotes: remotes)
-        content.worktreesByBranch = source.snapshot.worktreesByBranch
+        var content = SidebarContent(refs: state.snapshot.refs, checkedOut: state.currentBranch, worktrees: state.snapshot.worktrees, currentWorktree: worktreePath, changes: state.status?.entries.count ?? 0, stashes: state.snapshot.stashes.count, headSHA: headSHA, remotes: state.snapshot.remotes)
+        content.worktreesByBranch = state.snapshot.worktreesByBranch
         return content
     }
 }

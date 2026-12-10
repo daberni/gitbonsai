@@ -32,11 +32,4 @@ public struct RefListing: Sendable, Hashable {
 
     /// The commit `ref` points to, nil when it is none of the listed refs.
     public func commit(of ref: Ref) -> ObjectName? { commits.first { $0.ref == ref }?.commit }
-
-    /// The refs that point to each commit, in listing order.
-    public var refsByCommit: [ObjectName: [Ref]] {
-        var result: [ObjectName: [Ref]] = [:]
-        for (ref, commit) in commits { result[commit, default: []].append(ref) }
-        return result
-    }
 }

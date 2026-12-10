@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// A drawn control that takes the keyboard focus like its system counterpart: while enabled and only with full keyboard access (System Settings → Keyboard → Keyboard navigation), and Space presses it.

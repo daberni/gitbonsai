@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import SwiftUI
 
 /// Part of General: light, dark or the system's choice, applied to every window at once.

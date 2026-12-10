@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 import os
@@ -6,7 +7,7 @@ import os
 /// The "Whole file" mode shows the whole file with the changes in place instead, in the shared `TextViewer`; hunks are staged in the "Diff" mode only.
 /// Embedded in `StackedDiffController` it shows one of several files: as tall as its content, scrolled by the stack around it.
 @MainActor
-final class DiffViewController: NSObject {
+final class DiffViewController: NSObject, CommandProvider {
     let view = DiffRootView()
     var onClose: (() -> Void)?
     /// `n` and `p`: the file list selects the next or previous file.
@@ -165,16 +166,16 @@ final class DiffViewController: NSObject {
     /// Stages or unstages the hunk, or only its selected lines when it has some.
     func runHunkAction(_ index: Int) {
         guard !style.options.changesHunks, let selection, let diff, diff.hunks.indices.contains(index) else { return }
-        let lines = changedLines(hunks.selectedLines(ofHunk: index), inHunk: index)
-        if !lines.isEmpty { return runLineAction(lines, inHunk: index, discarding: false) }
+        let lines = hunks.selectedLines(ofHunk: index)
+        if !lines.isEmpty { return runLineAction(changedLines(lines, inHunk: index), inHunk: index, discarding: false) }
         if selection.isUnstageable { staging.unstage(diff.hunks[index], of: diff) } else { staging.stage(diff.hunks[index], of: diff) }
     }
 
     /// Discards the hunk, or only its selected lines when it has some.
     func discardHunk(_ index: Int) {
         guard !style.options.changesHunks, let selection, selection.isStageable, let diff, diff.hunks.indices.contains(index) else { return }
-        let lines = changedLines(hunks.selectedLines(ofHunk: index), inHunk: index)
-        if !lines.isEmpty { return runLineAction(lines, inHunk: index, discarding: true) }
+        let lines = hunks.selectedLines(ofHunk: index)
+        if !lines.isEmpty { return runLineAction(changedLines(lines, inHunk: index), inHunk: index, discarding: true) }
         staging.discard(diff.hunks[index], of: diff, untracked: selection.source == .untracked)
     }
 
@@ -217,11 +218,88 @@ final class DiffViewController: NSObject {
         return min(max(0, hunks.offset(ofHunk: hunk)), lastOffset)
     }
 
-
     /// Hunks of a word diff or a diff without some whitespace do not match the file; staging or discarding them needs the plain diff.
     var hunkBlockedReason: String? {
         guard style.options.changesHunks else { return nil }
         return String(localized: "diff.hunk.blockedByOptions", defaultValue: "Turn off Word Diff and the Ignore options to stage or discard single hunks. Whole files can still be staged.", bundle: .module, comment: "Tooltip of the disabled hunk buttons while the diff options change the hunks")
+    }
+
+    // MARK: - Commands
+
+    var keyState: DiffKeyState {
+        let showsWholeFile = !fileViewer.isHidden
+        let onlyContext = hunks.selectedHunk.map { changedLines(hunks.selectedLines(ofHunk: $0), inHunk: $0).isEmpty } ?? false
+        return DiffKeyState(hasFocus: DiffRootView.focused(in: view.window) === view, stops: showsWholeFile ? hunkStarts.count : scroll.isHidden ? 0 : hunks.hunkCount, showsWholeFile: showsWholeFile, hunksChanged: style.options.changesHunks, selectsOnlyContext: onlyContext, isStageable: selection?.isStageable == true, isUnstageable: selection?.isUnstageable == true)
+    }
+
+    func stagingCommands() -> [Command] {
+        let keys = keyState
+        guard keys.hasFocus else { return [] }
+        let lines = hunks.selectedHunk != nil
+        return [
+            Command(lines ? .stageLines : .stageHunk, blocker: CommandRules.stageHunk(keys), action: .run { [weak self] in self?.runCurrentHunkAction() }),
+            Command(lines ? .unstageLines : .unstageHunk, blocker: CommandRules.unstageHunk(keys), action: .run { [weak self] in self?.runCurrentHunkAction() }),
+            Command(lines ? .toggleLines : .toggleHunk, blocker: CommandRules.toggleHunk(keys), action: .run { [weak self] in self?.runCurrentHunkAction() }),
+            Command(lines ? .discardLines : .discardHunk, blocker: CommandRules.discardHunk(keys), action: .run { [weak self] in self?.discardCurrentHunk() }),
+        ]
+    }
+
+    func commands(_ state: CommandRules.State) -> [Command] {
+        let keys = keyState
+        return [
+            Command(.nextHunk, blocker: CommandRules.stepHunk(keys), action: .run { [weak self] in self?.stepHunk(forward: true) }),
+            Command(.previousHunk, blocker: CommandRules.stepHunk(keys), action: .run { [weak self] in self?.stepHunk(forward: false) }),
+            Command(.nextFile, blocker: CommandRules.stepFile(keys), action: .run { [weak self] in self?.onStepFile?(1) }),
+            Command(.previousFile, blocker: CommandRules.stepFile(keys), action: .run { [weak self] in self?.onStepFile?(-1) }),
+        ]
+    }
+
+    /// One key typed inside the diff; a key the diff does not use goes on, a used one that cannot act now beeps.
+    func handleKey(_ key: String) -> Bool {
+        let keys = keyState
+        let blocker: CommandRules.Blocker?
+        let run: () -> Void
+        switch key {
+        case "j": (blocker, run) = (CommandRules.stepHunk(keys), { self.stepHunk(forward: true) })
+        case "k": (blocker, run) = (CommandRules.stepHunk(keys), { self.stepHunk(forward: false) })
+        case "n": (blocker, run) = (CommandRules.stepFile(keys), { self.onStepFile?(1) })
+        case "p": (blocker, run) = (CommandRules.stepFile(keys), { self.onStepFile?(-1) })
+        case "s": (blocker, run) = (CommandRules.stageHunk(keys), runCurrentHunkAction)
+        case "u": (blocker, run) = (CommandRules.unstageHunk(keys), runCurrentHunkAction)
+        case " ": (blocker, run) = (CommandRules.toggleHunk(keys), runCurrentHunkAction)
+        case "d": (blocker, run) = (CommandRules.discardHunk(keys), discardCurrentHunk)
+        default: return false
+        }
+        if blocker == nil { run() } else { NSSound.beep() }
+        return true
+    }
+
+    /// `j` and `k`: the next or previous hunk becomes current and moves to the top; in the "Whole file" mode the next or previous change.
+    func stepHunk(forward: Bool) {
+        if !fileViewer.isHidden { return jumpToChange(forward: forward) }
+        let top = hunks.hunk(at: scroll.contentView.bounds.minY)
+        guard let target = HunkNavigation.target(current: hunks.currentHunk, top: top, count: hunks.hunkCount, forward: forward) else { NSSound.beep(); return }
+        hunks.currentHunk = target
+        scrollToTop(hunk: target)
+    }
+
+    /// The hunk with selected lines, else the current one, else the one at the top of the view.
+    private var actionHunk: Int? {
+        guard hunks.hunkCount > 0 else { return nil }
+        return hunks.selectedHunk ?? hunks.currentHunk ?? hunks.hunk(at: scroll.contentView.bounds.minY)
+    }
+
+    /// Staging or unstaging follows the side the diff shows, as the hunk's own button does; the rules keep `s` to unstaged and `u` to staged changes.
+    func runCurrentHunkAction() {
+        guard let hunk = actionHunk else { return }
+        hunks.currentHunk = hunk
+        runHunkAction(hunk)
+    }
+
+    func discardCurrentHunk() {
+        guard let hunk = actionHunk else { return }
+        hunks.currentHunk = hunk
+        discardHunk(hunk)
     }
 }
 

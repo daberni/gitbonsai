@@ -1,4 +1,5 @@
 import AppKit
+import GitBonsaiCore
 import GitEngine
 
 /// What a command is, independent of a tab's state: id, title, search words, glyph and shortcut.
@@ -48,7 +49,7 @@ extension CommandSpec {
     static let editMessage = CommandSpec(id: "commit.reword", title: LocalizedStringResource("command.editMessage.title", defaultValue: "Edit Commit Message", bundle: .module), keywords: LocalizedStringResource("command.editMessage.keywords", defaultValue: "reword, message, edit", bundle: .module), glyph: .glyph(.pencil), shortcut: .editMessage)
     static let stageAll = CommandSpec(id: "stage.all", title: LocalizedStringResource("command.stageAll.title", defaultValue: "Stage all changes", bundle: .module), keywords: LocalizedStringResource("command.stageAll.keywords", defaultValue: "add, stage, index", bundle: .module), glyph: .glyph(.plus))
     static let unstageAll = CommandSpec(id: "unstage.all", title: LocalizedStringResource("command.unstageAll.title", defaultValue: "Unstage all changes", bundle: .module), keywords: LocalizedStringResource("command.unstageAll.keywords", defaultValue: "restore, unstage, index", bundle: .module), glyph: .glyph(.minus))
-    static let discardAll = CommandSpec(id: "discard.all", title: LocalizedStringResource("command.discardAll.title", defaultValue: "Discard all changes…", bundle: .module), keywords: LocalizedStringResource("command.discardAll.keywords", defaultValue: "discard, restore, reset", bundle: .module), glyph: .glyph(.trash))
+    static let discardAll = CommandSpec(id: "discard.all", title: LocalizedStringResource("command.discardAll.title", defaultValue: "Discard all unstaged changes…", bundle: .module), keywords: LocalizedStringResource("command.discardAll.keywords", defaultValue: "discard, restore, reset", bundle: .module), glyph: .glyph(.trash))
 
     // MARK: Diff
 
@@ -57,7 +58,6 @@ extension CommandSpec {
     static let nextFile = CommandSpec(id: "diff.file.next", title: LocalizedStringResource("command.nextFile.title", defaultValue: "Next File", bundle: .module), keywords: LocalizedStringResource("command.stepFile.keywords", defaultValue: "file, diff, jump", bundle: .module), glyph: .symbol("arrow.down.doc"))
     static let previousFile = CommandSpec(id: "diff.file.previous", title: LocalizedStringResource("command.previousFile.title", defaultValue: "Previous File", bundle: .module), keywords: LocalizedStringResource("command.stepFile.keywords", defaultValue: "file, diff, jump", bundle: .module), glyph: .symbol("arrow.up.doc"))
     /// The staging commands of the focused file list, the current hunk and the selected lines; in the views Space, `s`, `u` and `d` run them.
-    static let toggleFile = CommandSpec(id: "staging.file.toggle", title: LocalizedStringResource("command.toggleFile.title", defaultValue: "Stage or Unstage Files", bundle: .module), keywords: LocalizedStringResource("command.toggleFile.keywords", defaultValue: "add, stage, unstage, toggle, file, files", bundle: .module), glyph: .symbol("plusminus"))
     static let discardFile = CommandSpec(id: "staging.file.discard", title: LocalizedStringResource("command.discardFile.title", defaultValue: "Discard Files…", bundle: .module), keywords: LocalizedStringResource("command.discardFile.keywords", defaultValue: "discard, restore, revert, file, files", bundle: .module), glyph: .glyph(.trash), shortcut: .discardFiles)
     static let stageHunk = CommandSpec(id: "staging.hunk.stage", title: LocalizedStringResource("command.stageHunk.title", defaultValue: "Stage Hunk", bundle: .module), keywords: LocalizedStringResource("command.stageHunk.keywords", defaultValue: "add, stage, hunk, index", bundle: .module), glyph: .glyph(.plus))
     static let unstageHunk = CommandSpec(id: "staging.hunk.unstage", title: LocalizedStringResource("command.unstageHunk.title", defaultValue: "Unstage Hunk", bundle: .module), keywords: LocalizedStringResource("command.unstageHunk.keywords", defaultValue: "restore, unstage, hunk, index", bundle: .module), glyph: .glyph(.minus))
@@ -100,15 +100,4 @@ extension CommandSpec {
     }
     static let switchTab = CommandSpec(id: "tab.switch", title: LocalizedStringResource("command.switchTab.title", defaultValue: "Switch to tab…", bundle: .module), keywords: LocalizedStringResource("command.switchTab.keywords", defaultValue: "tab, repository", bundle: .module), glyph: .symbol("square.on.square"), scope: .app)
     static let settings = CommandSpec(id: "settings", title: LocalizedStringResource("command.settings.title", defaultValue: "Settings…", bundle: .module), keywords: LocalizedStringResource("command.settings.keywords", defaultValue: "settings, preferences, editor, terminal", bundle: .module), glyph: .symbol("gearshape"), shortcut: .settings, scope: .app)
-}
-
-extension Command {
-    /// `keywords` add search words that depend on the state, such as the name of the default editor; `title` replaces the spec's for a toggle that names its next state.
-    init(_ spec: CommandSpec, title: LocalizedStringResource? = nil, keywords: [String] = [], context: String? = nil, blocker: CommandBlocker? = nil, disabledReason: LocalizedStringResource? = nil, action: Action) {
-        self.init(id: spec.id, title: title ?? spec.title, keywords: (spec.keywords.map(Command.searchWords) ?? []) + keywords, glyph: spec.glyph, shortcut: spec.shortcut, scope: spec.scope, context: context, blocker: blocker, disabledReason: disabledReason, action: action)
-    }
-
-    init(_ spec: CommandSpec, title: LocalizedStringResource? = nil, keywords: [String] = [], context: String? = nil, blocker: CommandBlocker? = nil, disabledReason: LocalizedStringResource? = nil, run: @escaping @MainActor () -> Void) {
-        self.init(spec, title: title, keywords: keywords, context: context, blocker: blocker, disabledReason: disabledReason, action: .run(run))
-    }
 }

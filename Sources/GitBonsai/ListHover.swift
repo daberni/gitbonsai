@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The pointer's place over one list, kept current while the list scrolls under a still pointer.

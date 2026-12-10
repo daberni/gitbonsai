@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Widths and visibility of the history columns. The commit text is always shown and takes whatever is left.

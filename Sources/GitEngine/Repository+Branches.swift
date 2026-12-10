@@ -36,7 +36,7 @@ extension Repository {
 
     /// Makes `upstream` (a remote branch such as `origin/main`) the branch that `branch` pulls from and compares with; nil removes the upstream.
     public func setUpstream(of branch: Ref, to upstream: Ref?) async throws {
-        let arguments = upstream.map { ["branch", "--set-upstream-to=\($0.shortName)", branch.shortName] } ?? ["branch", "--unset-upstream", branch.shortName]
+        let arguments = upstream.map { ["branch", "--set-upstream-to=\($0.rawValue)", branch.shortName] } ?? ["branch", "--unset-upstream", branch.shortName]
         _ = try await runner.runWrite(arguments)
     }
 

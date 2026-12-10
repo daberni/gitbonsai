@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Covers the window while the command bar is open: a click beside the panel closes it, the panel floats centred `top` below the top edge, under the history header.

@@ -58,8 +58,10 @@ let package = Package(
         .target(name: "TreeSitterScanners", exclude: ["yaml/schema.core.c"], cSettings: [.unsafeFlags(["-w"])]),
         // The text viewer's model: lines, encodings, selection, find and highlighting, without AppKit.
         .target(name: "TextViewerModel", dependencies: ["TreeSitterScanners", "TreeSitterSCSS", "TreeSitterXML", "TreeSitterProperties", .product(name: "TreeSitterLess", package: "tree-sitter-less"), .product(name: "SwiftTreeSitter", package: "swift-tree-sitter"), .product(name: "TreeSitterSwift", package: "tree-sitter-swift"), .product(name: "TreeSitterC", package: "tree-sitter-c"), .product(name: "TreeSitterCPP", package: "tree-sitter-cpp"), .product(name: "TreeSitterCSharp", package: "tree-sitter-c-sharp"), .product(name: "TreeSitterJavaScript", package: "tree-sitter-javascript"), .product(name: "TreeSitterTypeScript", package: "tree-sitter-typescript"), .product(name: "TreeSitterPython", package: "tree-sitter-python"), .product(name: "TreeSitterGo", package: "tree-sitter-go"), .product(name: "TreeSitterRust", package: "tree-sitter-rust"), .product(name: "TreeSitterJava", package: "tree-sitter-java"), .product(name: "TreeSitterKotlin", package: "tree-sitter-kotlin"), .product(name: "TreeSitterRuby", package: "tree-sitter-ruby"), .product(name: "TreeSitterPHP", package: "tree-sitter-php"), .product(name: "TreeSitterBash", package: "tree-sitter-bash"), .product(name: "TreeSitterJSON", package: "tree-sitter-json"), .product(name: "TreeSitterCSS", package: "tree-sitter-css"), .product(name: "TreeSitterHTML", package: "tree-sitter-html"), .product(name: "TreeSitterYAML", package: "tree-sitter-yaml"), .product(name: "TreeSitterMarkdown", package: "tree-sitter-markdown"), .product(name: "TreeSitterDiff", package: "tree-sitter-diff")], resources: [.copy("Resources/queries")]),
+        // Everything that decides what happens in a tab, without AppKit or SwiftUI: tab state, loaders, use cases, command rules and the models of history, detail, diff and conflicts.
+        .target(name: "GitBonsaiCore", dependencies: ["GitEngine", "GraphLayout", "TextViewerModel"]),
         // The app; tests reach it through `@testable import GitBonsai`.
-        .executableTarget(name: "GitBonsai", dependencies: ["GitEngine", "GraphLayout", "Avatars", "TextViewerModel", .product(name: "CodeEditTextView", package: "CodeEditTextView")], exclude: ["Support"], resources: [.process("Resources")], linkerSettings: embedInfoPlist),
+        .executableTarget(name: "GitBonsai", dependencies: ["GitBonsaiCore", "GitEngine", "GraphLayout", "Avatars", "TextViewerModel", .product(name: "CodeEditTextView", package: "CodeEditTextView")], exclude: ["Support"], resources: [.process("Resources")], linkerSettings: embedInfoPlist),
         // Performance budgets: `swift run -c release Benchmarks`, kept out of `swift test`. Engine work runs in process; the app's own paths are measured from outside through its signposts.
         .executableTarget(name: "Benchmarks", dependencies: ["GitEngine", "GraphLayout", "TextViewerModel"], path: "Benchmarks", exclude: ["baseline.json"]),
         .testTarget(name: "GitEngineTests", dependencies: ["GitEngine", "GraphLayout", "GitBonsaiTestSupport"]),
@@ -68,7 +70,8 @@ let package = Package(
         .testTarget(name: "TextViewerModelTests", dependencies: ["TextViewerModel"]),
         .testTarget(name: "LocalizationTests"),
         .testTarget(name: "GitBonsaiTestSupport", dependencies: ["GitEngine"]),
-        .testTarget(name: "GitBonsaiTests", dependencies: ["GitBonsai", "GitEngine", "Avatars"]),
+        .testTarget(name: "GitBonsaiCoreTests", dependencies: ["GitBonsaiCore", "GitBonsaiTestSupport", "GitEngine"]),
+        .testTarget(name: "GitBonsaiTests", dependencies: ["GitBonsai", "GitBonsaiCore", "GitBonsaiTestSupport", "GitEngine", "Avatars"]),
     ],
     swiftLanguageModes: [.v6]
 )

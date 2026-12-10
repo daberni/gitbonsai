@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// What a ⌘- or ⇧-click makes of the history selection. ⌘ adds a row or takes it out, ⇧ selects every row from the anchor to it.

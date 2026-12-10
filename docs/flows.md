@@ -48,7 +48,7 @@ Errors: git's complete output in the failure sheet; a diverged branch on pull as
 4. A remote branch that a local branch tracks checks out the local branch and fast-forwards it (`git merge --ff-only`). If they diverged, the app asks, naming the local commits that would be lost: reset to the remote branch (`git switch -C`), check out as it is, or cancel.
 5. Every checkout carries local changes: with changes it runs `git stash push --include-untracked -m "GitBonsai: …"`, the switch, then `git stash pop --index`.
 
-Errors: a failed switch pops the stash at once; a conflicting pop keeps the stash and lists the conflicts. A branch checked out in another worktree moves the tab to that worktree instead.
+Errors: a failed switch pops the stash at once; a conflicting pop keeps the stash, says so in a toast and selects the working directory, which lists the conflicts. A branch checked out in another worktree moves the tab to that worktree instead.
 
 ## 6. Merge, cherry-pick, revert, reset
 
@@ -83,7 +83,7 @@ Preconditions: no merge between base and HEAD, otherwise the entry is disabled w
 2. The sheet lists the commits with pick, reword, edit, squash, fixup and drop as popups or the keys p, r, e, s, f, d, reorders by dragging or ⌥↑/⌥↓, edits messages for reword and squash groups, and shows the result as a small graph with the stacked branches that move along. Options: "update refs" (`--update-refs`) and "autostash".
 3. Start writes the todo list and prepared messages into `git rev-parse --git-path gitbonsai-rebase` and runs `git -c commit.cleanup=whitespace rebase --interactive --no-autosquash --empty=drop … <base>`. `GIT_SEQUENCE_EDITOR` and `GIT_EDITOR` are scripts that write the app's list and messages; no editor opens, also when continuing after a stop or a restart of the app.
 4. A stop shows the banner with step n of m: at `edit` with "Amend Commit…", at a failed `exec` with the command, at conflicts with their number; plus Continue, Skip and Abort.
-5. Single steps in a commit's menu (Move up, Move down, Drop Commit…) run the same machinery from the commit below. "Edit Message" (commit menu, Repository › Edit Commit Message, double-click on the subject, the pencil in the detail panel, or ⌘E) edits subject and body in place in the detail panel; ⌘↩ saves, Esc cancels. HEAD alone is amended with `git commit --amend --only`; older commits take the one-step rebase.
+5. Single steps in a commit's menu (Move up, Move down, Drop Commit…) run the same machinery from the commit below. "Edit Commit Message" (commit menu, Repository menu, double-click on the subject, the pencil in the detail panel, or ⌘E) edits subject and body in place in the detail panel; ⌘↩ saves, Esc cancels. HEAD alone is amended with `git commit --amend --only`; older commits take the one-step rebase.
 6. After a rebase the status line offers Undo while HEAD, its branch and `ORIG_HEAD` are where the rebase left them: `git reset --keep <ORIG_HEAD>`, with moved stacked branches restored in one `git update-ref --stdin` transaction.
 
 Errors: commits already on the base are dropped and counted in a toast; rewriting published commits shows a quiet hint instead of a question; dropping every commit asks first.

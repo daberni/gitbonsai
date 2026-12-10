@@ -20,14 +20,6 @@ public struct Worktree: Sendable, Identifiable {
             case .detached(let commit): commit
             }
         }
-
-        /// The branch while one is checked out, else the commit.
-        public var revision: Revision {
-            switch self {
-            case .branch(let branch, _): branch.revision
-            case .detached(let commit): commit.revision
-            }
-        }
     }
 
     public var id: FilePath { path }
@@ -78,11 +70,6 @@ public struct Worktree: Sendable, Identifiable {
 
     /// The git binary it runs.
     public var gitPath: FilePath { runner.gitPath }
-
-    /// The git calls run in this worktree, newest last.
-    public var commandLog: [GitCommandLogEntry] {
-        get async { await runner.commandLog }
-    }
 }
 
 /// Worktrees compare by what was listed; the repository they belong to is no part of it.

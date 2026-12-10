@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import System
 import AppKit
 import GitEngine
@@ -70,14 +71,6 @@ enum SidebarMenuSubject {
     case worktree(WorktreeInfo, isCurrent: Bool)
     /// A remote's header.
     case remote(Remote)
-
-    var menuSubject: MenuSubject {
-        switch self {
-        case .branch(let ref): .branch(ref)
-        case .worktree(let info, let isCurrent): .worktree(info, isCurrent: isCurrent)
-        case .remote(let name): .remote(name)
-        }
-    }
 }
 
 /// One item of the sidebar's outline. A class, because `NSOutlineView` tells items apart by identity.
@@ -164,12 +157,12 @@ struct SidebarOutline {
 
         let locals = content.refs.branches.map(\.ref)
         // The uncommitted changes of this worktree; a click selects their row in the history, or HEAD when there are none.
-        let workingDirectory = SidebarNode(.row(SidebarRow(text: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"), value: "\(content.changes)", icon: .pencil, target: (content.changes > 0 ? HistoryModel.wipID : content.headSHA)?.rawValue)), id: "workingDirectory")
+        let workingDirectory = SidebarNode(.row(SidebarRow(text: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"), value: "\(content.changes)", icon: .pencil, target: (content.changes > 0 ? HistoryRows.wipID : content.headSHA)?.rawValue)), id: "workingDirectory")
         let stashes = SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.stashes", defaultValue: "Stashes", bundle: .module, comment: "Sidebar row that opens the stash list."), value: "\(content.stashes)", icon: .stashBowl, slot: .chevronRight, target: SidebarPanel.stashes.target)), id: SidebarPanel.stashes.target)
-        result.append(section("local", title: String(localized: "sidebar.section.local", defaultValue: "Local", bundle: .module, comment: "Sidebar section of local branches."), count: locals.count, icon: .laptop, plus: true, children: [workingDirectory, stashes] + branches(locals, display: { $0.shortName }, section: "local")))
+        result.append(section("local", title: String(localized: "sidebar.section.local", defaultValue: "Local", bundle: .module, comment: "Sidebar section of local branches."), count: locals.count, icon: .laptop, plus: CommandRules.newBranch(head: content.headSHA) == nil, children: [workingDirectory, stashes] + branches(locals, display: { $0.shortName }, section: "local")))
 
         var remotes = Dictionary(uniqueKeysWithValues: content.remotes.map { ($0, [Ref]()) })
-        for branch in content.refs.remoteTrackingBranches where !branch.name.hasSuffix("/HEAD") { remotes[branch.remote, default: []].append(branch.ref) }
+        for branch in content.refs.remoteTrackingBranches { remotes[branch.remote, default: []].append(branch.ref) }
         for (index, remote) in remotes.keys.sorted(by: { $0.name == "origin" ? true : $1.name == "origin" ? false : $0 < $1 }).enumerated() {
             let refs = remotes[remote]!
             let key = SidebarItem.remotePrefix + remote.name
@@ -183,12 +176,12 @@ struct SidebarOutline {
     @discardableResult
     mutating func expand(toShow target: RefJump.Target) -> String? {
         let section: String
-        let display: String
+        let branch: Ref?
         switch target.kind {
         case .localBranch:
-            (section, display) = ("local", target.name)
+            (section, branch) = ("local", target.ref)
         case .remoteBranch(let remote):
-            (section, display) = (SidebarItem.remotePrefix + remote.name, String(target.name.dropFirst(remote.name.count + 1)))
+            (section, branch) = (SidebarItem.remotePrefix + remote.name, target.ref?.branch(on: remote))
         case .worktree(let path, _):
             setCollapsed("worktrees", false)
             return "worktree:" + path.string
@@ -196,6 +189,7 @@ struct SidebarOutline {
             return nil
         }
         setCollapsed(section, false)
+        let display = branch?.shortName ?? target.name
         if let slash = display.firstIndex(of: "/") { setCollapsed(section + "/" + display[...slash], false) }
         return "ref:" + target.id
     }

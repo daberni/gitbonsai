@@ -1,6 +1,6 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
-import GitBonsaiTestSupport
 
 final class FileActionsTests: XCTestCase {
     private func commit(_ id: ObjectName, in fixture: FixtureRepo) async throws -> Commit {
@@ -23,7 +23,7 @@ final class FileActionsTests: XCTestCase {
 
         let clean = try await repo.hasLocalChanges(at: ["file.txt"])
         XCTAssertFalse(clean)
-        try await repo.restore(["file.txt"], of: try await commit(old, in: fixture))
+        try await repo.restore(try await repo.restoreSources(for: ["file.txt"], of: try await commit(old, in: fixture)))
 
         XCTAssertEqual(try read(fixture, "file.txt"), "one\n")
         XCTAssertEqual(try fixture.git("status", "--porcelain"), " M file.txt")
@@ -51,7 +51,7 @@ final class FileActionsTests: XCTestCase {
         try fixture.git("add", "file.txt")
         let staged = try await repo.hasLocalChanges(at: ["file.txt"])
         XCTAssertTrue(staged)
-        try await repo.restore(["file.txt"], of: try await commit(old, in: fixture))
+        try await repo.restore(try await repo.restoreSources(for: ["file.txt"], of: try await commit(old, in: fixture)))
         XCTAssertEqual(try read(fixture, "file.txt"), "one\n")
         XCTAssertEqual(try fixture.git("show", ":file.txt"), "local edit")
 
@@ -70,9 +70,9 @@ final class FileActionsTests: XCTestCase {
         let deletion = try await commit(try fixture.objectName("HEAD"), in: fixture)
         let repo = fixture.worktree
 
-        let revision = try await repo.restoreRevision(for: "gone.txt", of: deletion)
-        XCTAssertEqual(revision, deletion.parents.first)
-        try await repo.restore(["gone.txt"], of: deletion)
+        let sources = try await repo.restoreSources(for: ["gone.txt"], of: deletion)
+        XCTAssertEqual(sources.map(\.revision), [try XCTUnwrap(deletion.parents.first)])
+        try await repo.restore(sources)
         XCTAssertEqual(try read(fixture, "gone.txt"), "last words\n")
     }
 
@@ -86,9 +86,9 @@ final class FileActionsTests: XCTestCase {
         try fixture.write("after.txt", "edited\n")
         let repo = fixture.worktree
 
-        let revision = try await repo.restoreRevision(for: "after.txt", of: rename)
-        XCTAssertEqual(revision, rename.id)
-        try await repo.restore(["after.txt"], of: rename)
+        let sources = try await repo.restoreSources(for: ["after.txt"], of: rename)
+        XCTAssertEqual(sources.map(\.revision), [rename.id])
+        try await repo.restore(sources)
         XCTAssertEqual(try read(fixture, "after.txt"), "content\n")
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.url.appendingPathComponent("before.txt").path), "the old path stays gone")
     }
@@ -112,7 +112,7 @@ final class FileActionsTests: XCTestCase {
 
         let touched = try await repo.hasLocalChanges(at: ["gone.txt", "über/naïve.txt"])
         XCTAssertFalse(touched)
-        try await repo.restore(["gone.txt", "über/naïve.txt"], of: change)
+        try await repo.restore(try await repo.restoreSources(for: ["gone.txt", "über/naïve.txt"], of: change))
 
         XCTAssertEqual(try read(fixture, "gone.txt"), "last words\n", "a deleted file comes from the parent")
         XCTAssertEqual(try read(fixture, "über/naïve.txt"), "two\n")

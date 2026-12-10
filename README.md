@@ -22,7 +22,7 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 - One graph for the whole history: branches, merges and stashes in lanes, laid out in a single pass — 100,000 commits in about a tenth of a second.
 - A graph wider than its column scrolls sideways, and author pictures of lanes out of view stay pinned at its edges.
 - Three history orders: by commit date, by author date, or branches kept together. Choose it in the column header or in Settings.
-- **Go to Ref…** (⇧⌘O) jumps to any branch, remote branch, tag, worktree or stash; ⌥⏎ checks it out.
+- **Go to Ref…** (⇧⌘O) jumps to any branch, remote branch, tag, worktree or stash; ⌥⏎ checks a branch out or switches to the worktree.
 - **Go to parent or child** with ⌘↓ and ⌘↑; a picker opens when there are several.
 - **Search commits** (⌘F) by subject, body, author, co-author, ref name or SHA prefix, and step from match to match.
 - Select several commits with ⌘- or ⇧-click to compare them: two commits directly or from their merge base, a run of commits as one combined change. Select the working directory with one commit to compare it with all uncommitted changes, untracked files included. The detail panel shows the git command behind the comparison.
@@ -30,7 +30,7 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 ### Index and working tree
 
 - Staged and unstaged changes in separate lists, with the working directory as the first row of the history.
-- Stage, unstage or discard single files, several selected files, single hunks, selected lines or everything; discarding moves untracked files to the Trash. "Discard all" in the working directory's title takes back staged and unstaged changes, and can move untracked files to the Trash. Several selected files show their diffs one below the other. The text of a diff and of a whole file can be selected and copied without its line numbers and signs.
+- Stage, unstage or discard single files, several selected files, single hunks, selected lines or everything. Discarding all lines of an untracked file removes it after confirmation. The working directory’s “Discard all staged and unstaged changes…” can also remove untracked files. Several selected files show their diffs one below the other. The text of a diff and of a whole file can be selected and copied without its line numbers and signs.
 - A commit form with subject and body, amend and sign-off. **Commit** ⌘⏎, **Commit all** (stages everything first) ⇧⌘⏎, **Amend** ⌥⌘⏎.
 - Stash ⇧⌘S and pop ⌥⇧⌘S, with Undo right after stashing.
 
@@ -50,7 +50,7 @@ The sidebar is ordered by how often you need things:
 
 - **Worktrees** — every worktree with its branch and how many changes it has; click shows its HEAD in the history, double-click switches to it. The + creates a new worktree.
 - **Tags** and **Stashes** — lists in a popover with a filter, to jump to, check out, push, apply, pop or drop; tags switch between all, local only, remote only and diverging. A stash shows its staged and unstaged changes, untracked files included.
-- **Local** — your branches with ahead/behind counts, grouped into folders by their prefix (`feature/`, `fix/`, …). A branch checked out in another worktree is marked. Click shows the branch, double-click checks it out. The + creates a branch.
+- **Local** — your branches with ahead/behind counts, grouped into folders by their prefix (`feature/`, `fix/`, …). A branch checked out in another worktree is marked. Click shows the branch, double-click checks it out. Its context menu lets you choose a remote branch as its upstream or remove the current upstream. The + creates a branch.
 - **One section per remote** — its branches, likewise in folders, plus **Add Remote…**.
 
 Every row has a context menu with what it offers: fast-forward, checkout, merge, rebase, pull, push, rename, upstream, create worktree, delete, edit or remove a remote, lock or remove a worktree, and more.
@@ -66,7 +66,7 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 - Fast-forward and rebase carry uncommitted changes along, as pull does.
 - **Delete Branches…** removes a branch everywhere at once, locally and on its remotes, and shows whether its commits exist anywhere else.
 - Add, edit and remove remotes.
-- Create lightweight or annotated tags, push, fetch and delete them; one Delete removes a tag here and, where a remote has it, offers to remove it there too. The menus offer per remote only what applies, and replace a differing tag after asking.
+- Create lightweight or annotated tags, push, fetch and delete them; one Delete removes a tag here and, where a remote has it, offers to remove it there too. The tag panel and its menus offer the same remotes. If Git rejects a push because the remote tag already exists, GitBonsai asks before replacing it.
 
 ### Rebase, history editing and conflicts
 
@@ -81,7 +81,7 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 
 ### Worktrees
 
-- Create a worktree from the sidebar, from a branch, or from any commit, with a new branch if you like.
+- The Worktrees + starts at the commit currently shown as HEAD in this worktree. Enter a new branch name to check it out in the new worktree, or leave the name blank for a detached worktree. Choose a remote branch in the sidebar or a history pill that identifies a single remote branch to start the worktree there. The form suggests the branch name if it is available locally.
 - Switching to another worktree keeps the tab and only changes what it shows, so it is instant; a tab that already shows that worktree comes to the front.
 - The sidebar shows at a glance which branch is checked out where, and checking out such a branch switches to its worktree instead.
 - Lock, unlock and remove worktrees, removing their branch along with them if you want; a worktree whose folder is gone is removed from its own menu.

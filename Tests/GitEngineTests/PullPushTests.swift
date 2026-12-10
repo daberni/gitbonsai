@@ -1,6 +1,6 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
-import GitBonsaiTestSupport
 
 final class PullPushTests: XCTestCase {
     /// A bare remote with one commit on main, the clone under test, and a second clone that moves the remote on its own.
@@ -11,6 +11,22 @@ final class PullPushTests: XCTestCase {
         var bare: String { remote.path + "/bare.git" }
 
         func remove() { [remote, local, other].forEach { $0.remove() } }
+    }
+
+    func testPushRejectionUsesOnlyTheReasonOnTheStatusLine() {
+        let diagnostic = "remote: previous attempts reported (already exists), (fetch first), (non-fast-forward) and (stale info)"
+        let status = " ! [rejected]        main -> main"
+        let failure = "error: failed to push some refs"
+        func kind(_ reason: String) -> GitError.Kind {
+            GitError.Kind(stderr: "\(diagnostic)\n\(status) (\(reason))\n\(failure)")
+        }
+
+        XCTAssertEqual(kind("already exists"), .tagAlreadyExists)
+        XCTAssertEqual(kind("fetch first"), .rejectedNonFastForward)
+        XCTAssertEqual(kind("non-fast-forward"), .rejectedNonFastForward)
+        XCTAssertEqual(kind("stale info"), .staleLease)
+        XCTAssertEqual(kind("needs force"), .message("failed to push some refs"))
+        XCTAssertEqual(GitError.Kind(stderr: "\(diagnostic)\n\(failure)"), .message("failed to push some refs"))
     }
 
     private func setUpRemote() throws -> Setup {

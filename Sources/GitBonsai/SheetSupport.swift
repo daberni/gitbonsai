@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Parts that the clone sheet, the new-branch sheet and the action forms share.

@@ -1,7 +1,9 @@
+import GitBonsaiTestSupport
+import GitEngine
 import System
 import XCTest
-import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// The working directory's file list: untracked files read as added ones, with their line count, and sort in by path among the changed files.
 @MainActor
@@ -16,8 +18,9 @@ final class WorkingDirectoryFilesTests: XCTestCase {
         try repo.commit("first", file: "z.txt", contents: "zed\n")
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         repo.remove()
+        try await super.tearDown()
     }
 
     func testUntrackedFilesSortInAsAddedFilesWithTheirLineCount() async throws {

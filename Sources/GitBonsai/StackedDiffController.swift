@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -81,7 +82,7 @@ final class StackedDiffController {
     func show(_ selections: [FileSelection], ready: (() -> Void)? = nil) {
         let isSame = selections == files
         files = selections
-        bar.show(count: selections.count, actions: Self.sharedActions(of: selections))
+        bar.show(count: selections.count, actions: sharedActions(of: selections))
         if isSame { return reload() }
         clearParts()
         let stacks = selections.count <= Theme.Diff.maximumStacked
@@ -138,17 +139,20 @@ final class StackedDiffController {
         parts.remove(at: index)
         let gone = files.filter { file in !parts.contains { $0.selection == file } }
         files.removeAll { gone.contains($0) }
-        bar.show(count: files.count, actions: Self.sharedActions(of: files))
+        bar.show(count: files.count, actions: sharedActions(of: files))
         if parts.isEmpty { onClose?() } else { onFilesGone?(gone) }
     }
 
     // MARK: Actions
 
     /// What fits every file: working directory files that all have unstaged changes, or that are all staged.
-    static func sharedActions(of files: [FileSelection]) -> [StackedDiffBar.Action] {
-        if !files.isEmpty, files.allSatisfy(\.isStageable) { return [.discard, .stage] }
-        if !files.isEmpty, files.allSatisfy(\.isUnstageable) { return [.unstage] }
-        return []
+    private func sharedActions(of files: [FileSelection]) -> [StackedDiffBar.Action] {
+        let state = staging.fileKeyState(for: files)
+        var actions: [StackedDiffBar.Action] = []
+        if CommandRules.discardFiles(state) == nil { actions.append(.discard) }
+        if CommandRules.stageFiles(state) == nil { actions.append(.stage) }
+        if CommandRules.unstageFiles(state) == nil { actions.append(.unstage) }
+        return actions
     }
 
     private func run(_ action: StackedDiffBar.Action) {

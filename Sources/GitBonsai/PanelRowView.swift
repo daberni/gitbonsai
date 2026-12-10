@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Selection as the sidebar shows it: a rounded moss wash instead of the system accent.

@@ -134,6 +134,10 @@ public struct TextDocument: Sendable {
         let range = range(ofLine: line)
         return range.location + min(max(position.column, 0), range.length)
     }
+
+    public func selection(of range: NSRange) -> TextSelection {
+        TextSelection(start: position(atOffset: range.location), end: position(atOffset: NSMaxRange(range)))
+    }
 }
 
 /// A place in the text: zero-based line and UTF-16 column.
@@ -167,11 +171,5 @@ public struct TextSelection: Sendable, Hashable {
     public var lines: ClosedRange<Int> {
         let last = end.column == 0 && end.line > start.line ? end.line - 1 : end.line
         return start.line...last
-    }
-}
-
-extension TextDocument {
-    public func selection(of range: NSRange) -> TextSelection {
-        TextSelection(start: position(atOffset: range.location), end: position(atOffset: NSMaxRange(range)))
     }
 }

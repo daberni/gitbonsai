@@ -2,11 +2,11 @@ import GitEngine
 import XCTest
 @testable import GitBonsai
 
-/// The one sentence a failed git command is reported with, and which failures offer a retry or pass as a toast.
+/// The one sentence a failed git command is reported with, and which failures offer a retry.
 @MainActor
 final class GitFailureTextTests: XCTestCase {
     private func summary(_ stderr: String, exitCode: Int32 = 1) -> String {
-        GitFailureText.summary(of: GitError(arguments: ["test"], exitCode: exitCode, stderr: stderr)).plain
+        GitError(arguments: ["test"], exitCode: exitCode, stderr: stderr).summary.plain
     }
 
     func testConflictsNameThreePathsAndCountTheRest() {
@@ -36,18 +36,9 @@ final class GitFailureTextTests: XCTestCase {
         XCTAssertEqual(summary("", exitCode: 128), "git reports an error (exit code 128).")
     }
 
-    func testOnlyLocalChangesOfferARetryAndOnlyPassingFailuresAreToasts() {
-        func error(_ stderr: String) -> GitError { GitError(arguments: ["test"], exitCode: 1, stderr: stderr) }
-        XCTAssertTrue(GitFailureText.isBlockedByLocalChanges(error("error: Your local changes to the following files would be overwritten by merge:\n\ta.txt")))
-        XCTAssertTrue(GitFailureText.isBlockedByLocalChanges(error("error: cannot rebase: You have unstaged changes.")))
-        XCTAssertFalse(GitFailureText.isBlockedByLocalChanges(error("CONFLICT (content): Merge conflict in a.txt")))
-        XCTAssertTrue(GitFailureText.isPassing(error("fatal: unable to access 'https://example.invalid/': Could not resolve host: example.invalid")))
-        XCTAssertFalse(GitFailureText.isPassing(error("fatal: Authentication failed for 'https://example.com/'")))
-    }
-
-    func testAnErrorThatIsNotGitsKeepsItsOwnDescription() {
-        struct Failure: LocalizedError { var errorDescription: String? { "The folder is gone." } }
-        XCTAssertEqual(GitFailureText.summary(of: Failure()).plain, "The folder is gone.")
-        XCTAssertNil(GitFailureText.details(of: Failure()))
+    func testDetailsShowTheOutputAsATerminalWould() {
+        let error = GitError(arguments: ["fetch"], exitCode: 128, stderr: "\nReceiving objects:  10%\rReceiving objects: 100%\nfatal: early EOF\n\n")
+        XCTAssertEqual(error.details, "Receiving objects: 100%\nfatal: early EOF")
+        XCTAssertNil(GitError(arguments: ["test"], exitCode: 1, stderr: "").details)
     }
 }

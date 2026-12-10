@@ -2,6 +2,7 @@ import AppKit
 import XCTest
 import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// The detail panel's file list creates views only for the rows on screen, so a huge commit opens as fast as a small one; the `files.10k.firstRows` benchmark measures how fast.
 @MainActor

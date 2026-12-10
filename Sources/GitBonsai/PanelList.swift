@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The content of a sidebar popover: title with counter, a filter once the list is long, the entries, and the actions for the selected one.

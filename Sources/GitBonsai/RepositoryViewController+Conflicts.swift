@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -7,7 +8,7 @@ extension RepositoryViewController {
 
     /// Whether a file chosen in the detail panel is one of the working directory's unresolved conflicts.
     func isConflict(_ selection: FileSelection) -> Bool {
-        selection.source == .unstaged && viewModel.status?.conflicted.contains { $0.path == selection.path } == true
+        selection.source == .unstaged && viewModel.state.status?.conflicted.contains { $0.path == selection.path } == true
     }
 
     func showConflict(_ path: String) {
@@ -20,14 +21,9 @@ extension RepositoryViewController {
         }
     }
 
-    /// The ours and theirs names for the operation that stopped.
-    func conflictSides() -> ConflictSides {
-        ConflictSides.of(operationBanner.progress, branch: viewModel.status?.head?.branch, head: viewModel.headSHA) { [operationBanner] sha in operationBanner.name(of: sha).marked }
-    }
-
     /// The next unresolved file opens; with none left the graph comes back, where the banner offers Continue.
     func conflictResolved(_ path: String) {
-        let remaining = viewModel.status?.conflicted.map(\.path).filter { $0 != path } ?? []
+        let remaining = viewModel.state.status?.conflicted.map(\.path).filter { $0 != path } ?? []
         guard let next = remaining.first else {
             conflicts.close()
             historyPane.show(history.view)
@@ -41,17 +37,9 @@ extension RepositoryViewController {
     }
 
     func wireConflicts() {
+        conflicts.onFilesDidChange = { [weak self] in self?.filesDidChange() }
         conflicts.onClose = { [weak self] in self?.showGraph() }
         conflicts.onResolved = { [weak self] path in self?.conflictResolved(path) }
-        conflictActions.sides = { [weak self] in self?.conflictSides() ?? ConflictSides(ours: "HEAD", theirs: "MERGE_HEAD") }
-        conflictActions.onOpen = { [weak self] path in
-            self?.detail.files.selectedFiles = [FileSelection(path: path, originalPath: nil, source: .unstaged)]
-            self?.showConflict(path)
-        }
-        conflictActions.onChange = { [weak self] in
-            self?.reloadDiffs()
-            self?.refreshWorkingDirectoryCounts()
-        }
-        detail.files.resolveAllMenu = { [weak self] in MenuAdapter.menu(self?.conflictActions.resolveAllGroups() ?? []) }
+        detail.files.resolveAllMenu = { [weak self] in MenuAdapter.menu(self?.resolveAllConflictsMenu() ?? []) }
     }
 }

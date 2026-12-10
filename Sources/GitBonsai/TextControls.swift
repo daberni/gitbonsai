@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// A rounded field background in `surface-2` with a hairline border that turns moss while its field has focus, and persimmon while its value is invalid.

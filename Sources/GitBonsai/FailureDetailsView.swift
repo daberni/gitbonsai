@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// git's output under a failure: a "Git Output" disclosure with "Copy" beside it, and below it, collapsed by default, a selectable monospace box in the text field style.
@@ -6,9 +7,9 @@ import AppKit
 final class FailureDetailsView: NSView {
     private typealias M = Theme.Failure
 
-    private(set) lazy var disclosure = LinkButton(target: self, action: #selector(toggle(_:)))
-    private(set) lazy var copyButton = LinkButton(target: self, action: #selector(copy(_:)))
-    let output = NSTextView()
+    private lazy var disclosure = LinkButton(target: self, action: #selector(toggle(_:)))
+    private lazy var copyButton = LinkButton(target: self, action: #selector(copy(_:)))
+    private let output = NSTextView()
     private let box = FieldBox()
     private let scroll = NSScrollView()
     private let details: String
@@ -28,6 +29,7 @@ final class FailureDetailsView: NSView {
         disclosure.imagePosition = .imageLeading
         disclosure.imageHugsTitle = true
         disclosure.setAccessibilityLabel(Self.outputTitle)
+        disclosure.setAccessibilityIdentifier("failure.output")
         copyButton.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: M.copyGlyph, weight: .regular))
         copyButton.imagePosition = .imageLeading
         copyButton.imageHugsTitle = true
@@ -89,7 +91,7 @@ final class FailureDetailsView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    var isExpanded: Bool {
+    private var isExpanded: Bool {
         get { !box.isHidden }
         set {
             box.isHidden = !newValue

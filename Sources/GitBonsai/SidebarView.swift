@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import System
 import AppKit
 import GitEngine
@@ -8,8 +9,7 @@ final class SidebarView: NSView {
     private typealias M = Theme.Sidebar
 
     var onSelectCommit: ((ObjectName) -> Void)?
-    /// Double click on a branch. `worktreePath` is set when the branch is checked out in another worktree.
-    var onCheckout: ((CheckoutTarget, _ worktreePath: FilePath?) -> Void)?
+    var onCheckout: ((CheckoutTarget) -> Void)?
     /// Double click on a worktree other than the one shown.
     var onSwitchWorktree: ((WorktreeInfo) -> Void)?
     /// The Tags or Stashes row was clicked; `anchor` is the row's rectangle in `outlineView`, which a popover follows while the sidebar scrolls.
@@ -216,7 +216,7 @@ final class SidebarView: NSView {
             return true
         case .row(let row):
             guard let checkout = row.checkout else { return false }
-            onCheckout?(checkout, row.linkedWorktree)
+            onCheckout?(checkout)
             return true
         case .header:
             return false

@@ -1,7 +1,9 @@
+import GitBonsaiTestSupport
 import System
 import XCTest
 import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// The panel view models own their loads: they report what to show through events, keep what never changes, and report nothing for a load that a newer one replaced or that was cancelled.
 @MainActor
@@ -17,8 +19,9 @@ final class PanelViewModelTests: XCTestCase {
         worktree = try await Worktree.open(containing: FilePath(repo.path))
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         repo.remove()
+        try await super.tearDown()
     }
 
     private func commit(_ revision: String) async throws -> Commit {

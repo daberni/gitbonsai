@@ -1,31 +1,22 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
+import Foundation
 
 /// The toolbar of a repository tab in three parts: fetch status on the left, the actions centred in the window, search on the right.
 final class RepositoryToolbar: BarView {
-    /// Runs when the Fetch button has no menu of variants.
-    var onFetch: (() -> Void)?
     /// Each action button is enabled once its handler is set.
     var onBranch: (() -> Void)? { didSet { branch.isEnabled = onBranch != nil } }
     var onPop: (() -> Void)? { didSet { pop.isEnabled = onPop != nil } }
-    /// The variants in the fetch button's menu, the first enabled one its default; without them the button only runs `onFetch`.
-    var fetchMenu: (() -> NSMenu)? { didSet { applyRemoteState() } }
+    /// The variants in the fetch button's menu, the first enabled one its default.
+    var fetchMenu: (() -> NSMenu)?
     /// Cancels the running fetch, pull or push; the running button offers it.
-    var onCancelRemote: (() -> Void)?
-    /// The menus of Pull and Push, the first enabled entry each button's default; the buttons start disabled until `showUpstream` enables them.
+    var onCancelRemote: ((RemoteActivity.Kind) -> Void)?
+    /// The menus of Pull and Push, the first enabled entry each button's default; the buttons start disabled until the repository state enables them.
     var pullMenu: (() -> NSMenu)?
     var pushMenu: (() -> NSMenu)?
-    /// The Stash menu, its first entry stashing everything at once; the button is enabled while it is set, and says otherwise that there is nothing to stash.
-    var stashMenu: (() -> NSMenu)? {
-        didSet {
-            stash.isEnabled = stashMenu != nil
-            stash.toolTip = stashMenu == nil ? String(localized: "toolbar.stash.noChanges", defaultValue: "No changes to stash", bundle: .module, comment: "Tooltip of the disabled Stash button.") : nil
-        }
-    }
-    /// Why Fetch cannot run, shown as the disabled button's tooltip; nil enables it.
-    var fetchBlocked: String? { didSet { if fetchBlocked != oldValue { applyRemoteState() } } }
-
-    private lazy var fetchButton = MenuButton(LocalizedStringResource("toolbar.fetch.title", defaultValue: "Fetch", bundle: .module, comment: "Toolbar button."), "arrow.down.to.line", enabled: true) { [weak self] in self?.fetchMenu?() ?? self?.singleFetchMenu() ?? NSMenu() }
+    var stashMenu: (() -> NSMenu)?
+    private lazy var fetchButton = MenuButton(LocalizedStringResource("toolbar.fetch.title", defaultValue: "Fetch", bundle: .module, comment: "Toolbar button."), "arrow.down.to.line", enabled: true) { [weak self] in self?.fetchMenu?() ?? NSMenu() }
     private lazy var pull = MenuButton(LocalizedStringResource("toolbar.pull.title", defaultValue: "Pull", bundle: .module, comment: "Toolbar button."), "arrow.down", enabled: false) { [weak self] in self?.pullMenu?() ?? NSMenu() }
     private lazy var push = MenuButton(LocalizedStringResource("toolbar.push.title", defaultValue: "Push", bundle: .module, comment: "Toolbar button."), "arrow.up", enabled: false) { [weak self] in self?.pushMenu?() ?? NSMenu() }
     private lazy var branch = button(LocalizedStringResource("toolbar.branch.title", defaultValue: "Branch", bundle: .module, comment: "Toolbar button that creates a branch."), "arrow.triangle.branch", #selector(runBranch(_:)))
@@ -39,12 +30,6 @@ final class RepositoryToolbar: BarView {
     /// Turns beside the fetch state while a fetch runs.
     private let fetchSpinner = NSProgressIndicator()
     private var showsSpinner = false
-    /// What `showUpstream` last set, combined with the running operation in `applyRemoteState`.
-    private var pullBlocked: String? = ""
-    private var pushBlocked: String? = ""
-    private var pullToolTip: String?
-    private var pushToolTip: String?
-    private var activity: RemoteActivity.Running?
     let searchField = CommitSearchField()
 
     init() {
@@ -110,14 +95,17 @@ final class RepositoryToolbar: BarView {
     @objc func runBranch(_ sender: Any?) { onBranch?() }
     @objc private func runPop(_ sender: Any?) { onPop?() }
 
-    /// Enables Pull and Push and badges them with the commits each would move; without counts (no upstream, or never fetched) the badges stay hidden.
-    /// A button with a reason in `pullBlocked` or `pushBlocked` is disabled and shows the reason as its tooltip. `lacksUpstream` marks a branch that could be pushed but has no upstream yet.
-    func showUpstream(pullBlocked: String?, pushBlocked: String?, branch: Branch?, lacksUpstream: Bool) {
+    func showStash(blocker: CommandRules.Blocker?) {
+        stash.isEnabled = blocker == nil
+        stash.toolTip = blocker?.reason.text
+    }
+
+    /// The action on a running button cancels that specific operation.
+    func showRemoteActions(_ state: CommandRules.State, branch: Branch?, lacksUpstream: Bool, running: Set<RemoteActivity.Kind>) {
         let upstream = branch?.upstream
-        self.pullBlocked = pullBlocked
-        self.pushBlocked = pushBlocked
         behindBadge.show(branch?.behind.map(CornerBadge.Content.count))
-        pullToolTip = upstream.flatMap { up in branch?.behind.map { Self.behind($0, up.trackingBranch.shortName) } }
+        let pullToolTip = upstream.flatMap { up in branch?.behind.map { Self.behind($0, up.trackingBranch.shortName) } }
+        let pushToolTip: String?
         if lacksUpstream {
             aheadBadge.show(.symbol("exclamationmark"), tone: .danger)
             pushToolTip = String(localized: "toolbar.push.noUpstreamToolTip", defaultValue: "No upstream: the first push creates the branch on the remote and sets it as upstream.", bundle: .module)
@@ -125,41 +113,22 @@ final class RepositoryToolbar: BarView {
             aheadBadge.show(branch?.ahead.map(CornerBadge.Content.count))
             pushToolTip = upstream.flatMap { up in branch?.ahead.map { Self.ahead($0, up.trackingBranch.shortName) } }
         }
-        applyRemoteState()
-    }
-
-    /// Shows the running fetch, pull or push on its button; a background one, such as the automatic fetch, shows only in the fetch state, so the buttons do not flicker.
-    func showRemoteActivity(_ running: RemoteActivity.Running?) {
-        activity = running?.isBackground == true ? nil : running
-        applyRemoteState()
-    }
-
-    /// While an operation runs its button spins and offers Cancel, and the other remote buttons wait with a tooltip naming it.
-    private func applyRemoteState() {
-        let fetchToolTip = fetchMenu == nil ? nil : String(localized: "toolbar.fetch.toolTip", defaultValue: "Fetch all remotes; more options behind the arrow", bundle: .module)
-        let states: [(MenuButton, RemoteActivity.Kind, String?, String?)] = [
-            (fetchButton, .fetch, fetchBlocked, fetchToolTip),
-            (pull, .pull, pullBlocked, pullToolTip),
-            (push, .push, pushBlocked, pushToolTip),
+        let fetchToolTip = String(localized: "toolbar.fetch.toolTip", defaultValue: "Fetch all remotes; more options behind the arrow", bundle: .module)
+        let actions: [(MenuButton, RemoteActivity.Kind, CommandRules.Blocker?, String?)] = [
+            (fetchButton, .fetch, CommandRules.fetch(state), fetchToolTip),
+            (pull, .pull, CommandRules.pull(state), pullToolTip),
+            (push, .push, CommandRules.push(state), pushToolTip),
         ]
-        for (button, kind, blocked, toolTip) in states {
-            guard let activity else {
-                button.isRunning = false
-                button.isEnabled = blocked == nil
-                button.toolTip = blocked ?? toolTip
-                continue
+        for (button, kind, blocker, toolTip) in actions {
+            button.isRunning = running.contains(kind)
+            // A blocked push still leaves its variants, such as pushing tags from a detached HEAD.
+            let offersOnlyVariants = kind == .push && blocker != nil && CommandRules.pushToRemote(state) == nil
+            button.isEnabled = button.isRunning || blocker == nil || offersOnlyVariants
+            if button.isRunning {
+                button.toolTip = CommandRules.Blocker.remoteRunning(kind).reason.text
+            } else {
+                button.toolTip = offersOnlyVariants ? nil : blocker?.reason.text ?? toolTip
             }
-            button.isRunning = activity.kind == kind
-            button.isEnabled = activity.kind == kind
-            button.toolTip = Self.runningToolTip(activity.kind)
-        }
-    }
-
-    private static func runningToolTip(_ kind: RemoteActivity.Kind) -> String {
-        switch kind {
-        case .fetch: String(localized: "toolbar.remote.fetchRunning", defaultValue: "Fetch is running", bundle: .module, comment: "Tooltip of the toolbar's remote buttons while a fetch runs.")
-        case .pull: String(localized: "toolbar.remote.pullRunning", defaultValue: "Pull is running", bundle: .module, comment: "Tooltip of the toolbar's remote buttons while a pull runs.")
-        case .push: String(localized: "toolbar.remote.pushRunning", defaultValue: "Push is running", bundle: .module, comment: "Tooltip of the toolbar's remote buttons while a push runs.")
         }
     }
 
@@ -170,7 +139,7 @@ final class RepositoryToolbar: BarView {
         case .push: LocalizedStringResource("toolbar.push.cancel", defaultValue: "Cancel Push", bundle: .module, comment: "Menu item of the running Push button.")
         }
         let menu = NSMenu()
-        menu.addItem(ActionMenuItem(title) { [weak self] in self?.onCancelRemote?() })
+        menu.addItem(ActionMenuItem(title) { [weak self] in self?.onCancelRemote?(kind) })
         return menu
     }
 
@@ -220,11 +189,5 @@ final class RepositoryToolbar: BarView {
             fetchLabel.toolTip = nil
         }
         fetchLabel.stringValue = "\(remote) · \(state)"
-    }
-
-    private func singleFetchMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.addItem(ActionMenuItem(LocalizedStringResource("toolbar.fetch.title", defaultValue: "Fetch", bundle: .module, comment: "Menu item that fetches the only remote.")) { [weak self] in self?.onFetch?() })
-        return menu
     }
 }

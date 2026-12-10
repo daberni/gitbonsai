@@ -1,5 +1,6 @@
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// Launch arguments mix folders with `-Key value` preferences for the launch; only the folders open as tabs.
 final class LaunchArgumentsTests: XCTestCase {

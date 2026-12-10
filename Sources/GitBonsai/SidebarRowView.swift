@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The backgrounds of a sidebar row: the checked-out branch and the current worktree, the hover, the worktree a hovered branch is checked out in, and the selection.

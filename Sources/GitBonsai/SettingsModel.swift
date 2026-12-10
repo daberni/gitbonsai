@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import System
 import AppKit
 import Avatars
@@ -45,7 +46,7 @@ final class SettingsModel {
         set { settings.appearance = newValue }
     }
 
-    var language: AppLanguage.Choice {
+    var language: AppSettings.Language {
         get { read { settings.language } }
         set { settings.language = newValue }
     }

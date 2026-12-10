@@ -1,21 +1,39 @@
 import Foundation
 import XCTest
 
-/// Guards the String Catalog: semantic keys, English and German for every key, the code's English equal to the catalog's, no duplicated meaning, and no user-facing literal outside the catalog.
+/// Guards the app's String Catalog: semantic keys, English and German for every key, the code's English equal to the catalog's, no duplicated meaning, and no user-facing literal outside the catalog.
 /// The literal scan is a heuristic over the source text (no type information); `LiteralScanner` lists what it can and cannot see.
 final class LocalizationTests: XCTestCase {
-    private static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    private static let appSources = root.appendingPathComponent("Sources/GitBonsai")
-    private static let catalogURL = appSources.appendingPathComponent("Resources/Localizable.xcstrings")
+    fileprivate static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    /// The only target with a catalog; its call sites name `bundle: .module`.
+    static let target = "GitBonsai"
+    static let sources = root.appendingPathComponent("Sources/\(target)")
+    static var catalog: Catalog { get throws { try Catalog(url: sources.appendingPathComponent("Resources/Localizable.xcstrings")) } }
 
     func testKeysFollowTheScheme() throws {
-        let catalog = try Catalog(url: Self.catalogURL)
-        let outside = catalog.entries.keys.filter { !Catalog.followsScheme($0) }.sorted()
-        XCTAssert(outside.isEmpty, "Keys are dotted lowerCamelCase segments starting with one of the areas in AGENTS.md (\(Catalog.areas.sorted().joined(separator: ", "))):\n" + outside.joined(separator: "\n"))
+        let outside = try Self.catalog.entries.keys.filter { !Catalog.followsScheme($0) }.sorted()
+        XCTAssert(outside.isEmpty, "Keys of \(Self.target) are dotted lowerCamelCase segments starting with one of the areas in AGENTS.md (\(Catalog.areas.sorted().joined(separator: ", "))):\n" + outside.joined(separator: "\n"))
+    }
+
+    /// GitEngine, GraphLayout and GitBonsaiCore import neither AppKit nor SwiftUI; Core also leaves every user-facing text to the app.
+    func testModelTargetsHaveNoPresentationDependencies() throws {
+        let presentationImport = #"(?m)^\s*(?:(?:@\w+|public|package|internal|private)\s+)*import\s+(?:AppKit|SwiftUI)\b"#
+        let localization = #"\b(?:LocalizedStringResource|LocalizedError|localizedDescription)\b|\blocalized\s*:"#
+        for target in ["GitEngine", "GraphLayout", "GitBonsaiCore"] {
+            let sources = Self.root.appendingPathComponent("Sources/\(target)")
+            let paths = try FileManager.default.subpathsOfDirectory(atPath: sources.path)
+            let forbidden = target == "GitBonsaiCore" ? presentationImport + "|" + localization : presentationImport
+            XCTAssertFalse(target == "GitBonsaiCore" && paths.contains { $0.hasSuffix(".xcstrings") })
+            for path in paths where path.hasSuffix(".swift") {
+                let code = try String(contentsOf: sources.appendingPathComponent(path), encoding: .utf8)
+                XCTAssertNil(code.range(of: forbidden, options: .regularExpression), "Presentation dependency in \(target): \(path)")
+            }
+        }
     }
 
     func testEveryKeyHasEnglishAndGerman() throws {
-        let catalog = try Catalog(url: Self.catalogURL)
+        let catalog = try Self.catalog
         var problems: [String] = []
         for (key, entry) in catalog.entries.sorted(by: { $0.key < $1.key }) {
             if entry.isStale { problems.append("stale, no longer in the code: \(key)") }
@@ -34,26 +52,26 @@ final class LocalizationTests: XCTestCase {
                 problems.append("German placeholders differ from the English: \(key) → \(value)")
             }
         }
-        XCTAssert(problems.isEmpty, "Localizable.xcstrings (run scripts/sync-strings.sh, then translate):\n" + problems.joined(separator: "\n"))
+        XCTAssert(problems.isEmpty, "\(Self.target)'s Localizable.xcstrings (run scripts/sync-strings.sh, then translate):\n" + problems.joined(separator: "\n"))
     }
 
-    /// Compares the catalog with what the compiler extracted in the last build. Skips when no build output is there, for example on a clean checkout that only built the tests.
+    /// Compares each catalog with what the compiler extracted from its target in the last build. Skips when no build output is there, for example on a clean checkout that only built the tests.
     func testCatalogMatchesTheKeysTheCodeUses() throws {
-        let extracted = try ExtractedKeys.load(root: Self.root)
-        guard !extracted.isEmpty else { throw XCTSkip("No .stringsdata of GitBonsai under .build/out; build the app first.") }
-        let catalog = try Catalog(url: Self.catalogURL)
+        let extracted = try ExtractedKeys.load(root: Self.root, target: Self.target)
+        guard !extracted.isEmpty else { throw XCTSkip("No .stringsdata of \(Self.target) under .build/out; build the app first.") }
+        let catalog = try Self.catalog
         let used = Set(extracted.keys)
         let missing = used.subtracting(catalog.entries.keys).sorted()
         let unused = Set(catalog.entries.keys).subtracting(used).sorted()
-        XCTAssert(missing.isEmpty, "Used in the code but not in Localizable.xcstrings (run scripts/sync-strings.sh):\n" + missing.joined(separator: "\n"))
-        XCTAssert(unused.isEmpty, "In Localizable.xcstrings but no longer used (delete them):\n" + unused.joined(separator: "\n"))
+        XCTAssert(missing.isEmpty, "Used in \(Self.target) but not in its Localizable.xcstrings (run scripts/sync-strings.sh):\n" + missing.joined(separator: "\n"))
+        XCTAssert(unused.isEmpty, "In \(Self.target)'s Localizable.xcstrings but no longer used there (delete them):\n" + unused.joined(separator: "\n"))
     }
 
     /// The `defaultValue` in the code is what a reader takes for the English text, so it has to be the catalog's English; a plural key matches its `other` variant.
     func testEnglishInTheCodeMatchesTheCatalog() throws {
-        let extracted = try ExtractedKeys.load(root: Self.root)
-        guard !extracted.isEmpty else { throw XCTSkip("No .stringsdata of GitBonsai under .build/out; build the app first.") }
-        let catalog = try Catalog(url: Self.catalogURL)
+        let extracted = try ExtractedKeys.load(root: Self.root, target: Self.target)
+        guard !extracted.isEmpty else { throw XCTSkip("No .stringsdata of \(Self.target) under .build/out; build the app first.") }
+        let catalog = try Self.catalog
         var problems: [String] = []
         for (key, values) in extracted.sorted(by: { $0.key < $1.key }) {
             guard let entry = catalog.entries[key], entry.shouldTranslate else { continue }
@@ -66,7 +84,7 @@ final class LocalizationTests: XCTestCase {
                 if Catalog.positionless(value) != english { problems.append("\(key): code says “\(value)”, catalog says “\(english ?? "nothing")”") }
             }
         }
-        XCTAssert(problems.isEmpty, "English in the code and in Localizable.xcstrings differ (run scripts/sync-strings.sh, then review the German):\n" + problems.joined(separator: "\n"))
+        XCTAssert(problems.isEmpty, "English in \(Self.target) and in its Localizable.xcstrings differ (run scripts/sync-strings.sh, then review the German):\n" + problems.joined(separator: "\n"))
     }
 
     /// One meaning, one key. Whether two texts mean the same is not machine-readable, so two cheap rules stand in for it:
@@ -74,8 +92,8 @@ final class LocalizationTests: XCTestCase {
     /// The same text elsewhere is allowed: a toolbar label and a command title may need different translations later, which is why the keys are semantic.
     /// Texts count as equal only when English and German both match; a different German proves a different meaning.
     func testNoDuplicatedMeaning() throws {
-        let catalog = try Catalog(url: Self.catalogURL)
-        let texts = catalog.entries.filter { $0.value.shouldTranslate }.compactMapValues(\.fingerprint)
+        let entries = try Self.catalog.entries
+        let texts = entries.filter { $0.value.shouldTranslate }.compactMapValues(\.fingerprint)
         let byText = Dictionary(grouping: texts.keys, by: { texts[$0]! })
         var problems: [String] = []
         for keys in byText.values where keys.count > 1 {
@@ -92,7 +110,7 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testNoUserFacingLiteralOutsideTheCatalog() throws {
-        let files = try FileManager.default.contentsOfDirectory(at: Self.appSources, includingPropertiesForKeys: nil).filter { $0.pathExtension == "swift" }
+        let files = try FileManager.default.contentsOfDirectory(at: Self.sources, includingPropertiesForKeys: nil).filter { $0.pathExtension == "swift" }
         XCTAssertFalse(files.isEmpty)
         let findings = try files.flatMap { try LiteralScanner.findings(in: $0) }
         XCTAssert(findings.isEmpty, "User-facing text must go through String(localized:defaultValue:bundle:) or LocalizedStringResource(_:defaultValue:bundle:) (or LiteralScanner.allowed):\n" + findings.joined(separator: "\n"))
@@ -220,13 +238,15 @@ struct Catalog {
     }
 }
 
-/// The keys the compiler extracted from `String(localized:)` and `LocalizedStringResource` literals in the last build of the app, each with the `defaultValue` of every call site (nil where a site gives none).
+/// The keys the compiler extracted from `String(localized:)` and `LocalizedStringResource` literals in the last build of one target, each with the `defaultValue` of every call site (nil where a site gives none).
 enum ExtractedKeys {
-    static func load(root: URL) throws -> [String: [String?]] {
+    static func load(root: URL, target: String) throws -> [String: [String?]] {
         let intermediates = root.appendingPathComponent(".build/out/Intermediates.noindex/GitBonsai.build")
         guard let enumerator = FileManager.default.enumerator(at: intermediates, includingPropertiesForKeys: nil) else { return [:] }
         var keys: [String: [String?]] = [:]
-        for case let url as URL in enumerator where url.pathExtension == "stringsdata" && url.path.contains(/\/GitBonsai-[a-z]+\.build\//) && url.path.contains("/Debug/") {
+        // Each target's intermediates sit in `<target>-<suffix>.build`, so the app's never pick up Core's.
+        let ownFolder = { (component: String) in component.hasPrefix(target + "-") && component.hasSuffix(".build") && component.dropFirst(target.count + 1).dropLast(".build".count).allSatisfy(\.isLowercase) }
+        for case let url as URL in enumerator where url.pathExtension == "stringsdata" && url.pathComponents.contains(where: ownFolder) && url.path.contains("/Debug/") {
             // The build writes them as JSON; xcstringstool may write binary property lists.
             let data = try Data(contentsOf: url)
             let plist = try (try? JSONSerialization.jsonObject(with: data)) ?? PropertyListSerialization.propertyList(from: data, format: nil)

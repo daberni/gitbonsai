@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The body of a commit message in the detail panel: selectable text as tall as it is, up to the inline editor's maximum, and scrolling inside beyond it, so a long message neither pushes the files down nor moves anything when it turns into the editor.
@@ -48,6 +49,4 @@ final class MessageBodyView: NSScrollView {
         manager.ensureLayout(for: container)
         return ceil(manager.usedRect(for: container).height)
     }
-
-    var string: String { text.string }
 }

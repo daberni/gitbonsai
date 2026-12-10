@@ -26,8 +26,9 @@ extension Worktree {
             continuation.onTermination = { _ in task.cancel() }
         }
     }
-    public func status() async throws -> RepositoryStatus {
-        let result = try await runner.run(["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all"])
+    public func status(includeUntracked: Bool = true) async throws -> RepositoryStatus {
+        let untracked = includeUntracked ? "all" : "no"
+        let result = try await runner.run(["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=\(untracked)"])
         return MergeToolRuns.hidingTemporaryFiles(in: try StatusParser.parse(result.stdout), repositoryPath: path)
     }
     /// The IDs of the history in the order the history's `git log` lists them, for the stash commits and worktree HEADs it adds. Cheaper than the log: no message is read.

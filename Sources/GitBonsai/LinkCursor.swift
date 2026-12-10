@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The macOS convention for the pointer: things that look like links or bare clickable text and icons show the pointing hand,

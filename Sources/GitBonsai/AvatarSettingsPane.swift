@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import Avatars
 import SwiftUI
 

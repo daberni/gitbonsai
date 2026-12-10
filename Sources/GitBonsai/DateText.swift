@@ -1,4 +1,5 @@
 import Foundation
+import GitBonsaiCore
 
 /// The app's shared date formatters, in the app language.
 @MainActor

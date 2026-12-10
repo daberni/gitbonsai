@@ -3,6 +3,7 @@ import AppKit
 import GitEngine
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// A question of a tab in the background waits for the tab to be shown; closing the tab must answer it, or the question's task hangs for good.
 @MainActor

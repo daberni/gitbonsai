@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -35,7 +36,7 @@ enum RefItemStyle {
 
     /// The muted text after a commit's SHA: why it is offered, then its subject.
     static func commitText(of item: RefCatalog.Item) -> String {
-        ([item.note].compactMap { $0 } + [item.commit.subject]).joined(separator: " · ")
+        ([item.note?.text].compactMap { $0 } + [item.commit.subject]).joined(separator: " · ")
     }
 
     static func sectionTitle(_ section: RefCatalog.Section) -> String {
@@ -66,7 +67,21 @@ final class RefPickerRowView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
-        if case .item = content { onPress?() }
+        _ = accessibilityPerformPress()
+    }
+
+    override func accessibilityLabel() -> String? {
+        switch content {
+        case .header(let title): title
+        case .item(let match): match.item.title
+        case nil: nil
+        }
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard case .item = content, let onPress else { return false }
+        onPress()
+        return true
     }
 
     override func draw(_ dirtyRect: NSRect) {

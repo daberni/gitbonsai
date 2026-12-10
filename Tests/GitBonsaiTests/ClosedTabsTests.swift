@@ -2,6 +2,7 @@ import System
 import GitEngine
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 final class ClosedTabsTests: XCTestCase {
     func testRepeatedPopsGoFurtherBack() {
@@ -39,7 +40,7 @@ final class ClosedTabsTests: XCTestCase {
     }
 
     func testTheRuleBlocksWithoutAReopenableTab() {
-        XCTAssertEqual(CommandRules.reopenTab(reopenableCount: 0), .noClosedTab)
-        XCTAssertNil(CommandRules.reopenTab(reopenableCount: 1))
+        XCTAssertEqual(TabRules.reopenTab(reopenableCount: 0), .noClosedTab)
+        XCTAssertNil(TabRules.reopenTab(reopenableCount: 1))
     }
 }

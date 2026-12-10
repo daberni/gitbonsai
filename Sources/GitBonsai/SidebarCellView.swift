@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -232,11 +233,9 @@ final class SidebarCellView: NSView {
         guard let node else { return }
         setAccessibilityLabel(Self.accessibilityLabel(of: node, expanded: isExpanded))
     }
-}
 
-extension SidebarCellView {
     /// The round plus of the Local and Worktrees headers; the button shows it as its image, since a borderless button without title or image does not take clicks.
-    static let plusImage: NSImage = {
+    private static let plusImage: NSImage = {
         let size = M.slot
         return NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }

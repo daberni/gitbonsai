@@ -1,74 +1,44 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
+
+@MainActor
+protocol OperationBannerDelegate: AnyObject {
+    func operationBannerDidRequestAmend()
+    func operationBannerDidStopOnConflicts(_ kind: OperationProgress.Kind, count: Int)
+}
 
 /// The banner above the history while git is in the middle of a rebase, cherry-pick, revert or merge, and its actions.
 /// It follows the repository: it appears on every refresh that finds the operation, also right after the app opens, and goes away once git has finished.
 @MainActor
-final class OperationBannerController {
+final class OperationBannerController: CommandProvider {
     let view = OperationBannerView()
     private let viewModel: RepositoryViewModel
     private let prompter: any Prompting
-    private(set) var progress: OperationProgress?
-    /// Each update starts a new read; only the latest one may change the banner.
-    private var generation = 0
     private var isRunning = false
-    /// "Amend Commit" at an edit stop: opens the commit form with amend.
-    var onAmend: (() -> Void)?
-    /// The banner shows another state; the commit form follows whether git waits at an edit stop.
-    var onStateChange: (() -> Void)?
-    /// The operation is over, finished or aborted, however it got there; the tab selects HEAD and leaves the conflict state behind.
-    var onEnded: (() -> Void)?
+    weak var delegate: (any OperationBannerDelegate)?
 
-    init(context: RepositoryContext) {
+    init(context: TabContext) {
         viewModel = context.model
         prompter = context.prompter
         view.isHidden = true
         view.onContinue = { [weak self] in self?.perform(.continue) }
         view.onSkip = { [weak self] in self?.perform(.skip) }
         view.onAbort = { [weak self] in self?.perform(.abort) }
-        view.onAmend = { [weak self] in self?.onAmend?() }
+        view.onAmend = { [weak self] in self?.delegate?.operationBannerDidRequestAmend() }
     }
 
-    /// Reads git's state again; called whenever the tab's status or refs changed.
     func update() {
-        generation += 1
-        let current = generation
-        let worktree = viewModel.worktree
-        Task {
-            let progress = await worktree.operationInProgress()
-            guard current == generation else { return }
-            show(progress)
-        }
-    }
-
-    /// The status changed, for instance after staging a resolved file: the conflict count follows without asking git about the operation again.
-    func statusChanged() {
-        guard let progress else { return }
-        show(progress)
-    }
-
-    private func show(_ progress: OperationProgress?) {
-        let wasEditStop = isEditStop
-        let wasRunning = self.progress != nil
-        self.progress = progress
-        defer {
-            if wasEditStop != isEditStop { onStateChange?() }
-            if wasRunning, progress == nil { onEnded?() }
-        }
-        guard let progress else {
+        guard let progress = viewModel.state.operationProgress else {
             view.isHidden = true
             return
         }
-        let conflicts = viewModel.status?.conflicted.count ?? 0
+        let conflicts = viewModel.state.status?.conflicted.count ?? 0
         // A merge names what it brings in, a rebase where it replays onto.
         let target = progress.kind == .merge ? progress.commit : progress.onto
-        view.show(text: { [weak self] limit in Self.describe(progress, conflicts: conflicts, ontoName: target.map { self?.name(of: $0, limit: limit) ?? RefString(marked: $0.pill.marked) }, nameLimit: limit) }, conflicts: conflicts, canContinue: conflicts == 0 && !isRunning, canSkip: progress.kind.canSkip, canAmend: isEditStop, isEnabled: !isRunning)
+        let state = viewModel.state.commandState
+        view.show(text: { [weak self] limit in Self.describe(progress, conflicts: conflicts, ontoName: target.map { self?.name(of: $0, limit: limit) ?? RefString(marked: $0.pill.marked) }, nameLimit: limit) }, conflicts: conflicts, canContinue: blocker(for: .continue, in: state) == nil, canSkip: progress.kind.canSkip, canAmend: progress.isEditStop, isEnabled: blocker(for: .abort, in: state) == nil)
         view.isHidden = false
-    }
-
-    /// True while an interactive rebase waits at an `edit` step for the commit to be amended.
-    var isEditStop: Bool {
-        if case .edit? = progress?.stop { true } else { false }
     }
 
     /// What the banner says: the operation, which may shorten, and its state, which always shows whole.
@@ -119,18 +89,24 @@ final class OperationBannerController {
 
     /// The branch, remote branch or tag at a commit, or its short SHA; `limit` shortens the name as `describe` does.
     func name(of sha: ObjectName, limit: Int? = nil) -> RefString {
-        // origin/HEAD only repeats the branch it points at.
-        let refs = (viewModel.snapshot.refsByCommit[sha] ?? []).filter { !$0.shortName.hasSuffix("/HEAD") }
-        let order: (Ref) -> Int = { ref in ref.kind == .branch ? 0 : ref.kind == .remoteTrackingBranch ? 1 : 2 }
-        guard let ref = refs.min(by: { order($0) < order($1) }) else { return RefString(marked: sha.pill.marked) }
+        guard let ref = viewModel.state.snapshot.preferredRef(at: sha) else { return RefString(sha) }
         let kind: RefKind = ref.kind == .branch ? .branch : ref.kind == .tag ? .tag : .remoteBranch
-        return RefString(marked: Pill(text: Self.shortened(ref.shortName, to: limit), kind: kind).marked)
+        return RefString(Pill(text: Self.shortened(ref.shortName, to: limit), kind: kind))
     }
 
     enum Action { case `continue`, skip, abort }
 
+    private func blocker(for action: Action, in state: CommandRules.State) -> CommandRules.Blocker? {
+        if isRunning, let kind = state.operation { return .operationInProgress(kind) }
+        switch action {
+        case .continue: return CommandRules.continueOperation(state)
+        case .skip, .abort: return CommandRules.abortOperation(state)
+        }
+    }
+
     func perform(_ action: Action) {
-        guard let progress, !isRunning else { return }
+        guard let progress = viewModel.state.operationProgress, blocker(for: action, in: viewModel.state.commandState) == nil else { return }
+        let worktree = viewModel.state.worktree
         let kind = progress.kind
         let label = kind.label
         Task {
@@ -140,12 +116,16 @@ final class OperationBannerController {
                 let keep = Confirmation<Bool>.Button(title: String(localized: "operation.abort.keepResolving", defaultValue: "Keep resolving", bundle: .module), choice: nil)
                 guard await prompter.confirm(Confirmation(title: RefString(verbatim: title), buttons: [abort, keep])).isConfirmed else { return }
             }
+            guard blocker(for: action, in: viewModel.state.commandState) == nil, viewModel.state.worktree.path == worktree.path, viewModel.state.operationProgress == progress else { return }
             isRunning = true
-            show(progress)
-            let worktree = viewModel.worktree
+            update()
+            defer {
+                isRunning = false
+                update()
+            }
             let command = "git \(kind.command) --\(action == .continue ? "continue" : action == .skip ? "skip" : "abort")"
             do {
-                let report: OperationReport? = try await viewModel.write(operation: command) {
+                let report: OperationReport? = try await viewModel.loader.repositoryContext.write(operation: command) {
                     switch action {
                     case .continue: return try await worktree.continueOperation(kind)
                     case .skip: return try await worktree.skipOperation(kind)
@@ -154,19 +134,44 @@ final class OperationBannerController {
                         return nil
                     }
                 }
-                isRunning = false
                 // Continuing a step that the resolution left empty skips it; the toast says so.
-                await viewModel.refresh(note: report?.skippedEmptyStep == true ? "git \(kind.command) --skip" : command, focus: .followHead)
-                if let toast = GitFailureText.toast(for: report) { prompter.toast(toast) }
+                let completedCommand = report?.skippedEmptyStep == true ? "git \(kind.command) --skip" : command
+                await viewModel.loader.refresh(notes: [.command(completedCommand)], focus: .followHead)
+                if let toast = report?.skippedStepsText { prompter.toast(toast) }
             } catch {
-                isRunning = false
                 let report = (error as? GitError).map { OperationReport(output: $0.stderr) }
-                await viewModel.refresh(note: nil, focus: .followHead)
-                if let toast = GitFailureText.toast(for: report) { prompter.toast(toast) }
-                await prompter.reportUnlessStopped(error, title: LocalizedStringResource("failure.operation.failed", defaultValue: "\(command) failed", bundle: .module), stop: .operation(kind), actions: [], in: worktree)
+                await viewModel.loader.refresh(notes: [], focus: .followHead)
+                if let toast = report?.skippedStepsText { prompter.toast(toast) }
+                if let gitError = error as? GitError, gitError.stoppedOnConflict {
+                    let count = (try? await worktree.status())?.conflicted.count ?? 0
+                    delegate?.operationBannerDidStopOnConflicts(kind, count: count)
+                } else {
+                    prompter.report(error, title: LocalizedStringResource("failure.operation.failed", defaultValue: "\(command) failed", bundle: .module))
+                }
             }
-            update()
         }
+    }
+
+    // MARK: - Commands
+
+    /// Only while a rebase, cherry-pick, revert or merge waits; outside one these commands have nothing to act on and are not listed.
+    func commands(_ state: CommandRules.State) -> [Command] {
+        guard let kind = state.operation else { return [] }
+        let label = kind.label
+        let continueTitle = LocalizedStringResource("operation.command.continue", defaultValue: "Continue \(label)", bundle: .module)
+        let continueKeywords = Command.searchWords(LocalizedStringResource("operation.command.continueKeywords", defaultValue: "continue, resume", bundle: .module))
+        var commands = [Command(id: "operation.continue", title: continueTitle, keywords: continueKeywords, glyph: .symbol("play"), blocker: blocker(for: .continue, in: state), action: .run { [weak self] in self?.perform(.continue) })]
+
+        if kind.canSkip {
+            let skipTitle = LocalizedStringResource("operation.command.skip", defaultValue: "Skip \(label)", bundle: .module)
+            let skipKeywords = Command.searchWords(LocalizedStringResource("operation.command.skipKeywords", defaultValue: "skip", bundle: .module))
+            commands.append(Command(id: "operation.skip", title: skipTitle, keywords: skipKeywords, glyph: .symbol("forward"), blocker: blocker(for: .skip, in: state), action: .run { [weak self] in self?.perform(.skip) }))
+        }
+
+        let abortTitle = LocalizedStringResource("operation.command.abort", defaultValue: "Abort \(label)…", bundle: .module)
+        let abortKeywords = Command.searchWords(LocalizedStringResource("operation.command.abortKeywords", defaultValue: "abort, cancel", bundle: .module))
+        commands.append(Command(id: "operation.abort", title: abortTitle, keywords: abortKeywords, glyph: .glyph(.xmark), blocker: blocker(for: .abort, in: state), action: .run { [weak self] in self?.perform(.abort) }))
+        return commands
     }
 }
 

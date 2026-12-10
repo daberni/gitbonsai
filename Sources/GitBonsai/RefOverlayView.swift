@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// A history row's ref pills at full length, floating above the rows like a popover. It is a subview of the table, so it shares the rows' coordinates and never moves them.

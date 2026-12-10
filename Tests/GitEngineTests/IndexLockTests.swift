@@ -1,6 +1,6 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
-import GitBonsaiTestSupport
 
 /// A working-tree diff rewrites the index under `index.lock` when stat information is stale, whatever `GIT_OPTIONAL_LOCKS` says.
 /// Running next to a checkout of the same working tree, from the same or another `Repository`, it must not make the checkout fail.
@@ -23,7 +23,7 @@ final class IndexLockTests: XCTestCase {
             async let unstaged = reader.workingStats(staged: false)
             async let fileDiff = reader.diff(of: "files/0.txt", in: .unstaged)
             do {
-                try await writer.checkout(.localBranch(.localBranch(target)), stashMessage: "carried by the test")
+                try await writer.switchTo(.localBranch(.localBranch(target)))
             } catch {
                 failures.append("round \(round): \(error)")
             }

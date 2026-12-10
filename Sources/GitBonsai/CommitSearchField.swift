@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The toolbar's commit search: reports each change of the text, ⏎ and ⇧⏎ as steps, Esc as clearing, and shows the match counter inside the field in front of its clear button.

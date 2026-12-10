@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// A sentence above the lines about the file as a whole, such as "Line endings: LF → CRLF".

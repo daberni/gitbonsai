@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import System
 import AppKit
 import GitEngine
@@ -7,7 +8,7 @@ extension MainWindowController {
     // MARK: Opening
 
     /// Opens the launch arguments, or else the tabs of the last session, or else an empty tab; `folders` opened from Finder at launch join the session and the last one becomes active.
-    func openInitialTabs(arguments: [FilePath], folders: [FilePath] = []) {
+    func openInitialTabs(arguments: [FilePath], folders: [FilePath]) {
         let paths = (arguments.isEmpty ? store.openTabs : arguments) + folders
         let active = folders.isEmpty ? (arguments.isEmpty ? store.activeTab : 0) : paths.count - 1
         Task {
@@ -70,7 +71,7 @@ extension MainWindowController {
 
     private func makeTab(for worktree: Worktree) -> WindowTab {
         let model = RepositoryViewModel(worktree: worktree, settings: context.settings)
-        let controller = RepositoryViewController(context: RepositoryContext(app: context, model: model))
+        let controller = RepositoryViewController(context: TabContext(app: context, model: model))
         controller.commandBar = commandBar
         controller.panelWidths = panelWidths
         let tab = WindowTab(repository: controller)
@@ -87,7 +88,7 @@ extension MainWindowController {
     private func showWorktree(_ worktree: Worktree, inTab index: Int) -> RepositoryViewController? {
         if let existing = tabs.index(showing: worktree.path) {
             activate(existing)
-            if let model = tabs[existing].repository?.viewModel { model.setNote(model.worktreeShownNote(path: worktree.path)) }
+            tabs[existing].repository?.viewModel.loader.setNotes([.showingWorktree(worktree.path.name)])
             return tabs[existing].repository
         }
         tabs[index].repository?.switchWorktree(to: worktree)

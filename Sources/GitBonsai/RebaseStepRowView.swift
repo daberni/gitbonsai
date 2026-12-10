@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -82,7 +83,7 @@ final class RebaseStepRowView: NSTableCellView, NSTextFieldDelegate {
         }
     }
 
-    func configure(with model: InteractiveRebaseModel, at index: Int) {
+    func configure(with model: InteractiveRebaseUseCase.Model, at index: Int) {
         let step = model.steps[index]
         let folded = model.isFolded(index)
         fold.isHidden = !folded
@@ -114,7 +115,7 @@ final class RebaseStepRowView: NSTableCellView, NSTextFieldDelegate {
         }
         let names = model.branches(at: index)
         let applied = model.isAlreadyOnTarget(index)
-        let target = model.targetName.plain
+        let target = InteractiveRebaseUseCase.Model.targetName(model.namedRef).plain
         branches.stringValue = applied ? String(localized: "rebase.step.alreadyOn", defaultValue: "already on \(target)", bundle: .module, comment: "Rebase row: the commit's changes are already on the target branch.") : names.joined(separator: ", ")
         branches.textColor = applied ? Theme.ochre : Theme.moss
         branches.toolTip = applied ? String(localized: "rebase.step.alreadyOnToolTip", defaultValue: "This commit’s changes are already on \(target) (same patch-id), so it starts as drop.", bundle: .module) : names.joined(separator: "\n")

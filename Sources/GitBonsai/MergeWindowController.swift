@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -11,10 +12,12 @@ final class MergeWindowController: NSWindowController, NSWindowDelegate {
     /// Mark resolved: the tab writes the result and stages it.
     var onMarkResolved: (() -> Void)?
     var onClosed: (() -> Void)?
+    private let preferences: DiffPreferences
     private var observation: UUID?
 
-    init(session: ConflictSession, parent: NSWindow?) {
+    init(session: ConflictSession, preferences: DiffPreferences, parent: NSWindow?) {
         self.session = session
+        self.preferences = preferences
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: Theme.Conflict.windowSize), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         window.minSize = Theme.Conflict.windowMinimumSize
         window.title = String(localized: "conflict.window.title", defaultValue: "Resolve \(session.path)", bundle: .module, comment: "Title of the merge window; the argument is the file's path")
@@ -69,7 +72,7 @@ final class MergeWindowController: NSWindowController, NSWindowDelegate {
 
     private func update() {
         let resolution = session.resolution
-        columns.show(resolution, sides: session.sides, path: session.path, showsInvisibles: DiffPreferences(defaults: .standard).options.showsInvisibles)
+        columns.show(resolution, sides: session.sides, path: session.path, showsInvisibles: preferences.options.showsInvisibles)
         columns.select(session.current, scroll: false)
         header.showProgress(open: resolution.openConflicts, changes: resolution.changes.count, untaken: [.ours: resolution.untakenNonConflicting(.ours), .theirs: resolution.untakenNonConflicting(.theirs)])
     }

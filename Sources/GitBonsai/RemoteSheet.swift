@@ -1,8 +1,9 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
 /// The "Add Remote" and "Edit Remote" sheet: name and URL with live validation and, when adding, whether to fetch afterwards.
-/// It validates and collects; `RemoteActions` runs git.
+/// It validates and collects; `EditRemoteUseCase` runs git.
 @MainActor
 final class RemoteSheet: NSViewController {
     private typealias R = Theme.RemoteForm
@@ -13,17 +14,16 @@ final class RemoteSheet: NSViewController {
     let confirmButton: PrimaryButton
     let cancelButton = SecondaryButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
     let nameMessage = NSTextField(wrappingLabelWithString: "")
-    private(set) var window: SheetWindow!
 
-    private let mode: RemoteQuestion.Mode
+    private let mode: EditRemoteUseCase.Question.Mode
     private let repository: Repository
     private let existing: Set<Remote>
     /// Each edit of the name starts a new check; only the latest one may update the form.
     private var check = 0
     private(set) var isNameValid = false
-    private var request: RemoteRequest?
+    private var request: EditRemoteUseCase.Request?
 
-    init(_ question: RemoteQuestion) {
+    init(_ question: EditRemoteUseCase.Question) {
         mode = question.mode
         repository = question.repository
         existing = question.existing
@@ -63,7 +63,7 @@ final class RemoteSheet: NSViewController {
         cancelButton.target = self
         cancelButton.action = #selector(cancelPressed(_:))
 
-        let name = field(caption: String(localized: "common.name", defaultValue: "Name", bundle: .module, comment: "Caption of the branch name field."), control: nameInput, message: nameMessage)
+        let name = field(caption: String(localized: "common.name", defaultValue: "Name", bundle: .module), control: nameInput, message: nameMessage)
         let url = field(caption: String(localized: "sidebar.remote.form.url", defaultValue: "URL", bundle: .module, comment: "Caption of the field with the remote's address."), control: urlInput, message: nil)
         let buttons = NSStackView(views: [cancelButton, confirmButton])
         buttons.spacing = R.buttonGap
@@ -106,33 +106,20 @@ final class RemoteSheet: NSViewController {
     // MARK: Running
 
     /// Shows the sheet on `parent` and waits for the answer; nil when it was cancelled or nothing changed.
-    func run(on parent: NSWindow) async -> RemoteRequest? {
+    func run(on parent: NSWindow) async -> EditRemoteUseCase.Request? {
         let window = SheetWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: R.width, height: R.width / 2)), styleMask: [.titled, .docModalWindow], backing: .buffered, defer: false)
         window.contentViewController = self
         window.title = sheetTitle
         window.onCancel = { [weak self] in self?.cancel() }
         window.onReturn = { [weak self] in self?.confirm() }
-        self.window = window
-        fitToContent()
+        window.fitSheetToContent()
         window.initialFirstResponder = mode == .add ? nameInput.field : urlInput.field
-        let response = await withCheckedContinuation { continuation in
-            parent.beginSheet(window) { continuation.resume(returning: $0) }
-        }
-        return response == .OK ? request : nil
+        return await window.runSheet(on: parent) == .OK ? request : nil
     }
 
-    private func finish(_ request: RemoteRequest?) {
+    private func finish(_ request: EditRemoteUseCase.Request?) {
         self.request = request
-        window.sheetParent?.endSheet(window, returnCode: request == nil ? .cancel : .OK)
-    }
-
-    /// The sheet takes the height its form needs; its top edge stays where it is.
-    private func fitToContent() {
-        guard let content = window.contentView else { return }
-        content.layoutSubtreeIfNeeded()
-        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: content.fittingSize))
-        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
-        window.setFrame(frame, display: true, animate: false)
+        view.window?.endSheet(with: request == nil ? .cancel : .OK)
     }
 
     // MARK: Validation
@@ -167,12 +154,12 @@ final class RemoteSheet: NSViewController {
     }
 
     private func show(_ message: RefString?) {
-        nameMessage.setText(message ?? RefString(verbatim: ""))
+        if let message { nameMessage.setText(message) }
         let changed = nameMessage.isHidden != (message == nil)
         nameMessage.isHidden = message == nil
         nameInput.isInvalid = message != nil
         updateState()
-        if changed, window != nil { fitToContent() }
+        if changed { view.window?.fitSheetToContent() }
     }
 
     private func updateState() {
@@ -201,7 +188,7 @@ final class RemoteSheet: NSViewController {
 
     func confirm() {
         guard confirmButton.isEnabled else { return }
-        finish(RemoteRequest(name: name, url: url, fetch: mode == .add && fetchBox.isOn))
+        finish(EditRemoteUseCase.Request(name: name, url: url, fetch: mode == .add && fetchBox.isOn))
     }
 
     func cancel() { finish(nil) }

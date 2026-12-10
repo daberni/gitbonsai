@@ -67,7 +67,6 @@ public struct GraphLayout: Sendable {
     public private(set) var maxLaneCount: Int = 0
 
     private struct ActiveLane {
-        var expected: ObjectName
         var color: Int
         var isSideStrand = false
     }
@@ -87,7 +86,7 @@ public struct GraphLayout: Sendable {
     /// Above the pinned commit the lane stays empty; children of the pinned commit join it from their own lanes.
     public init(pinned: ObjectName?) {
         guard let pinned else { return }
-        lanes = [ActiveLane(expected: pinned, color: 0)]
+        lanes = [ActiveLane(color: 0)]
         lanesExpecting[pinned] = [0]
         nextColor = 1
         reservedFor = pinned
@@ -132,7 +131,7 @@ public struct GraphLayout: Sendable {
                 color = nextColor
                 nextColor += 1
             }
-            lanes[lane] = ActiveLane(expected: commit.id, color: color)
+            lanes[lane] = ActiveLane(color: color)
         }
 
         for (index, active) in lanes.enumerated() where index != lane {
@@ -147,7 +146,7 @@ public struct GraphLayout: Sendable {
         }
 
         if let firstParent = parents.first {
-            lanes[lane] = ActiveLane(expected: firstParent, color: color, isSideStrand: isSideStrand)
+            lanes[lane] = ActiveLane(color: color, isSideStrand: isSideStrand)
             lanesExpecting[firstParent, default: []].append(lane)
             edges.append(GraphEdge(fromLane: lane, toLane: lane, kind: .straight, color: color, isSideStrand: isSideStrand))
         } else {
@@ -163,7 +162,7 @@ public struct GraphLayout: Sendable {
                 let target = allocateLane(after: lane)
                 let parentColor = nextColor
                 nextColor += 1
-                lanes[target] = ActiveLane(expected: parent, color: parentColor)
+                lanes[target] = ActiveLane(color: parentColor)
                 lanesExpecting[parent, default: []].append(target)
                 edges.append(GraphEdge(fromLane: lane, toLane: target, kind: .toParent, color: parentColor))
             }

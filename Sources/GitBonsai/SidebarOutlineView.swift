@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The sidebar's outline: one full-width column without the outline's own disclosure triangles, since the rows draw their chevrons on the sidebar's grid.

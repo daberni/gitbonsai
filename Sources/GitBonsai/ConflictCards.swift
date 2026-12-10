@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -61,20 +62,20 @@ final class ConflictChoiceView: NSView {
 
     /// Binary and too large files offer both sides; a file one side deleted can be kept as the other side has it, or deleted.
     static func actions(for conflict: Conflict) -> [ConflictFileAction] {
-        switch conflict.kind {
-        case .bothModified, .bothAdded: [.take(.ours), .take(.theirs)]
-        case .deletedByThem, .addedByUs: [.take(.ours), .delete]
-        case .deletedByUs, .addedByThem: [.take(.theirs), .delete]
-        case .bothDeleted: [.delete]
+        switch (conflict.stages.ours, conflict.stages.theirs) {
+        case (.some, .some): [.take(.ours), .take(.theirs)]
+        case (.some, nil): [.take(.ours), .delete]
+        case (nil, .some): [.take(.theirs), .delete]
+        case (nil, nil): [.delete]
         }
     }
 
     static func title(of action: ConflictFileAction, conflict: Conflict) -> String {
         switch (action, conflict.kind) {
-        case (.delete, _): String(localized: "conflict.action.delete", defaultValue: "Delete File", bundle: .module, comment: "Resolve a conflict by deleting the file")
+        case (.delete, _): String(localized: "conflict.menu.deleteFile", defaultValue: "Delete File", bundle: .module, comment: "Resolves a conflict by deleting the file.")
         case (.take(.ours), .bothModified), (.take(.ours), .bothAdded): String(localized: "conflict.action.useOurs", defaultValue: "Use Ours", bundle: .module, comment: "Resolve a binary conflict with our whole file")
         case (.take(.theirs), .bothModified), (.take(.theirs), .bothAdded): String(localized: "conflict.action.useTheirs", defaultValue: "Use Theirs", bundle: .module, comment: "Resolve a binary conflict with their whole file")
-        case (.take, _): String(localized: "conflict.action.keep", defaultValue: "Keep File", bundle: .module, comment: "Resolve a conflict by keeping the file the other side deleted")
+        case (.take, _): String(localized: "conflict.menu.keepFile", defaultValue: "Keep File", bundle: .module, comment: "Resolves a conflict where one side deleted the file by keeping the other side's file.")
         }
     }
 

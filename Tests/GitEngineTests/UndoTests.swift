@@ -1,7 +1,7 @@
+import GitBonsaiTestSupport
 import Foundation
 import XCTest
 @testable import GitEngine
-import GitBonsaiTestSupport
 
 final class UndoTests: XCTestCase {
     private var fixture: FixtureRepo!
@@ -100,7 +100,7 @@ extension UndoTests {
         try fixture.git("update-ref", "refs/remotes/origin/topic", first)
         let worktree = fixture.worktree
         let point = await worktree.undoPoint(watching: ["refs/heads/topic"])
-        try await worktree.checkout(.remoteBranch(remote: "origin", branch: .localBranch("topic")), stashMessage: "test")
+        try await worktree.switchTo(.remoteBranch(remote: "origin", branch: .localBranch("topic")))
         let finished = await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
@@ -117,7 +117,7 @@ extension UndoTests {
         try fixture.git("branch", "other", second)
         let worktree = fixture.worktree
         let point = await worktree.undoPoint(watching: ["refs/heads/topic", "refs/heads/other"])
-        try await worktree.checkout(.remoteBranch(remote: "origin", branch: .localBranch("topic")), stashMessage: "test")
+        try await worktree.switchTo(.remoteBranch(remote: "origin", branch: .localBranch("topic")))
         try fixture.git("branch", "-f", "other", first)
         let finished = await worktree.finishUndoPoint(point)
         return try XCTUnwrap(finished)

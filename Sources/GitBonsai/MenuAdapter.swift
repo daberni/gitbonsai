@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Turns menu data into `NSMenuItem`s: non-empty groups with a separator between neighbours.

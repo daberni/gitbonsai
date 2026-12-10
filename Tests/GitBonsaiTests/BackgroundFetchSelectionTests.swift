@@ -1,7 +1,9 @@
+import GitBonsaiTestSupport
 import AppKit
 import XCTest
 import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// A fetch the user did not start must leave the history where the user left it.
 @MainActor
@@ -25,26 +27,26 @@ final class BackgroundFetchSelectionTests: XCTestCase {
         _ = try other.git(["push", "-q", "origin", "main"])
 
         let fixture = TabFixture(repo)
-        let controller = RepositoryViewController(context: fixture.context)
+        let controller = fixture.controller
         let window = Snapshot.window(for: controller.view, size: CGSize(width: 1200, height: 500), appearance: .aqua)
         defer { window.close() }
-        fixture.model.load()
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
+        fixture.model.loader.load()
+        try await waitUntil { !fixture.model.loader.isLoading && fixture.model.state.history.commitCount > 0 }
         controller.history.select(row: 0, scroll: true)
         for _ in 0..<40 {
             let row = try XCTUnwrap(controller.history.selectedRows.first)
-            let parent = try XCTUnwrap(fixture.model.history.commits[row].parents.first)
+            let parent = try XCTUnwrap(fixture.model.state.history.commits[row].parents.first)
             controller.detail.onNavigate?(parent)
         }
         let selected = try XCTUnwrap(controller.history.selectedID)
         let clip = try XCTUnwrap(controller.history.tableView.enclosingScrollView?.contentView)
         let offset = clip.bounds.minY
 
-        let error = await fixture.model.fetch(.allRemotes, background: true)
+        let error = await fixture.fetch.fetch(.allRemotes, background: true)
         XCTAssertNil(error)
         try await Task.sleep(for: .milliseconds(300))
 
-        XCTAssertNotNil(fixture.model.snapshot.refs.remoteTrackingBranches.first { $0.name == "origin/main" && $0.commit != fixture.model.headSHA }, "the fetch brought a new commit")
+        XCTAssertNotNil(fixture.model.state.snapshot.refs.remoteTrackingBranches.first { $0.name == "origin/main" && $0.commit != fixture.model.state.headSHA }, "the fetch brought a new commit")
         XCTAssertEqual(controller.history.selectedID, selected)
         XCTAssertEqual(clip.bounds.minY, offset, accuracy: Theme.Graph.rowHeight * 1.5, "the rows move by the new commit at most")
     }
@@ -69,11 +71,11 @@ final class BackgroundFetchSelectionTests: XCTestCase {
         let only = try repo.objectName("origin/gone")
 
         let fixture = TabFixture(repo)
-        let controller = RepositoryViewController(context: fixture.context)
+        let controller = fixture.controller
         let window = Snapshot.window(for: controller.view, size: CGSize(width: 1200, height: 500), appearance: .aqua)
         defer { window.close() }
-        fixture.model.load()
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
+        fixture.model.loader.load()
+        try await waitUntil { !fixture.model.loader.isLoading && fixture.model.state.history.commitCount > 0 }
         controller.history.navigate(to: only)
         XCTAssertEqual(controller.history.selectedID, only)
         let clip = try XCTUnwrap(controller.history.tableView.enclosingScrollView?.contentView)
@@ -81,11 +83,11 @@ final class BackgroundFetchSelectionTests: XCTestCase {
         XCTAssertGreaterThan(offset, Theme.Graph.rowHeight * 5, "the selected commit is far from HEAD")
 
         _ = try repo.git(["-C", remote.path, "branch", "-D", "gone"])
-        let error = await fixture.model.fetch(.allRemotes, background: true)
+        let error = await fixture.fetch.fetch(.allRemotes, background: true)
         XCTAssertNil(error)
         try await Task.sleep(for: .milliseconds(300))
 
-        XCTAssertNil(fixture.model.history.rowIndex(of: only), "the prune took the commit out of the history")
+        XCTAssertNil(fixture.model.state.history.rowIndex(of: only), "the prune took the commit out of the history")
         XCTAssertNil(controller.history.selectedID)
         XCTAssertEqual(clip.bounds.minY, offset, accuracy: Theme.Graph.rowHeight * 1.5)
     }

@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import System
 import AppKit
 import GitEngine
@@ -17,7 +18,7 @@ final class TabReconciler {
     private static let gatherDelay: Duration = .milliseconds(30)
 
     private let name: String
-    private let refresh: () async -> RepositoryViewModel.Reconciliation
+    private let refresh: () async -> RepositoryLoader.Reconciliation
     private let isVisible: () -> Bool
     /// Called after every run that reconciled the tab.
     var onReconciled: (() -> Void)?
@@ -29,7 +30,7 @@ final class TabReconciler {
     /// Counts the watchers started, so a scope that is read after the tab moved on is dropped.
     private var watchGeneration = 0
 
-    init(name: String, refresh: @escaping () async -> RepositoryViewModel.Reconciliation, isVisible: @escaping () -> Bool, trace: TraceSink) {
+    init(name: String, refresh: @escaping () async -> RepositoryLoader.Reconciliation, isVisible: @escaping () -> Bool, trace: TraceSink) {
         self.trace = trace
         self.name = name
         self.refresh = refresh
@@ -96,9 +97,9 @@ final class TabReconciler {
         if coalescer.request() { schedule() }
     }
 
-    private func schedule(after delay: Duration = gatherDelay) {
+    private func schedule() {
         Task { [weak self] in
-            try? await Task.sleep(for: delay)
+            try? await Task.sleep(for: Self.gatherDelay)
             await self?.run()
         }
     }

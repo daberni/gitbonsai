@@ -2,31 +2,33 @@ import AppKit
 import GitEngine
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 final class TabSwitchingTests: XCTestCase {
     func testSwitchingNeedsAnotherTab() {
-        XCTAssertEqual(CommandRules.switchTab(tabCount: 1), .onlyOneTab)
-        XCTAssertNil(CommandRules.switchTab(tabCount: 2))
-        XCTAssertNil(CommandRules.adjacentTab(from: 0, count: 1, forward: true))
+        XCTAssertEqual(TabRules.switchTab(tabCount: 1), .onlyOneTab)
+        XCTAssertNil(TabRules.switchTab(tabCount: 2))
+        XCTAssertNil(TabRules.adjacentTab(from: 0, count: 1, forward: true))
     }
 
     func testAdjacentTabWrapsAroundBothEnds() {
-        XCTAssertEqual(CommandRules.adjacentTab(from: 0, count: 3, forward: true), 1)
-        XCTAssertEqual(CommandRules.adjacentTab(from: 2, count: 3, forward: true), 0)
-        XCTAssertEqual(CommandRules.adjacentTab(from: 0, count: 3, forward: false), 2)
-        XCTAssertEqual(CommandRules.adjacentTab(from: 2, count: 3, forward: false), 1)
+        XCTAssertEqual(TabRules.adjacentTab(from: 0, count: 3, forward: true), 1)
+        XCTAssertEqual(TabRules.adjacentTab(from: 2, count: 3, forward: true), 0)
+        XCTAssertEqual(TabRules.adjacentTab(from: 0, count: 3, forward: false), 2)
+        XCTAssertEqual(TabRules.adjacentTab(from: 2, count: 3, forward: false), 1)
     }
 
     func testNumberedTabsSelectByPlaceAndNineTheLast() {
-        XCTAssertEqual(CommandRules.numberedTab(1, count: 3), 0)
-        XCTAssertEqual(CommandRules.numberedTab(3, count: 3), 2)
-        XCTAssertNil(CommandRules.numberedTab(4, count: 3))
-        XCTAssertEqual(CommandRules.numberedTab(9, count: 3), 2)
-        XCTAssertEqual(CommandRules.numberedTab(9, count: 12), 11)
-        XCTAssertEqual(CommandRules.numberedTab(8, count: 12), 7)
-        XCTAssertNil(CommandRules.numberedTab(9, count: 0))
+        XCTAssertEqual(TabRules.numberedTab(1, count: 3), 0)
+        XCTAssertEqual(TabRules.numberedTab(3, count: 3), 2)
+        XCTAssertNil(TabRules.numberedTab(4, count: 3))
+        XCTAssertEqual(TabRules.numberedTab(9, count: 3), 2)
+        XCTAssertEqual(TabRules.numberedTab(9, count: 12), 11)
+        XCTAssertEqual(TabRules.numberedTab(8, count: 12), 7)
+        XCTAssertNil(TabRules.numberedTab(9, count: 0))
     }
 
+    @MainActor
     func testWindowRecognisesTheTabSwitchingKeys() {
         func key(_ modifiers: NSEvent.ModifierFlags, code: UInt16 = KeyCode.tab, characters: String = "\t") -> NSEvent {
             NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!

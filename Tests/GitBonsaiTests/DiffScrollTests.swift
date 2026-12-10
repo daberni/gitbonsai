@@ -1,7 +1,9 @@
+import GitBonsaiTestSupport
 import AppKit
 import XCTest
 import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// Where the diff starts when another file is selected.
 @MainActor
@@ -26,7 +28,7 @@ final class DiffScrollTests: XCTestCase {
         try repo.write("d.txt", long.enumerated().map { index, line in [20, 120, 220].contains { (index - $0) >= 0 && (index - $0) < 30 } ? line + " changed" : line }.joined(separator: "\n") + "\n")
         tab = TabFixture(repo)
         try await tab.load()
-        controller = RepositoryViewController(context: tab.context)
+        controller = tab.controller
         window = Snapshot.window(for: controller.view, size: CGSize(width: 1000, height: 600), appearance: .aqua)
         controller.history.select(row: 0, scroll: true)
         try await Task.sleep(for: .milliseconds(600))

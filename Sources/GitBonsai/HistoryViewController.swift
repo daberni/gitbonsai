@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 import GraphLayout
@@ -13,6 +14,18 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     var selectedRow = -1
     /// Several rows when commits are compared (⌘-click, ⇧-click); never the working directory among them.
     var selectedRows = IndexSet()
+    /// The selected row and its kind while exactly one is selected; nil while the rows are rebuilt and the selection points past them.
+    var singleSelection: (row: Int, kind: HistoryRows.Kind)? {
+        guard selectedRows.count == 1, let row = selectedRows.first, viewModel.state.history.kinds.indices.contains(row) else { return nil }
+        return (row, viewModel.state.history.kinds[row])
+    }
+
+    /// The one commit selected, when it is a commit and not the working directory or a stash.
+    var selectedCommitForMessage: Commit? {
+        guard let selection = singleSelection, selection.kind == .commit || selection.kind == .merge else { return nil }
+        return viewModel.state.history.commits[selection.row]
+    }
+
     /// The commit of the selected row. Rows are rebuilt before the table hears of it, so the index alone no longer names the commit then.
     var selectedID: ObjectName?
     /// The commits of the other selected rows, kept by ID for the same reason.
@@ -61,11 +74,11 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     /// Pictures for the authors' nodes.
     private let avatars: AvatarStore
 
-    init(context: RepositoryContext) {
+    init(context: TabContext) {
         viewModel = context.model
         avatars = context.app.avatars
         columnsController = HistoryColumnsController(header: header, table: tableView, guide: guide, store: ColumnStore(persistence: context.app.persistence), settings: context.settings)
-        search = CommitSearchViewModel(viewModel: viewModel)
+        search = CommitSearchViewModel(state: viewModel.state)
         refOverlay = RefOverlayController(table: tableView)
         super.init()
         tableView.onCancel = { [weak self] in self?.cancel() ?? false }
@@ -148,7 +161,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     // MARK: Selection and navigation
 
     func navigate(to sha: ObjectName) {
-        guard let index = viewModel.history.rowIndex(of: sha) else { NSSound.beep(); return }
+        guard let index = viewModel.state.history.rowIndex(of: sha) else { NSSound.beep(); return }
         search.userSelected()
         select(row: index, scroll: true)
     }
@@ -157,7 +170,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     func selectCurrentRow(scrollToHead: Bool) {
         guard let row = viewModel.currentRow else { return }
         select(row: row, scroll: false)
-        guard scrollToHead, let head = viewModel.headSHA, let headRow = viewModel.history.rowIndex(of: head) else { return }
+        guard scrollToHead, let head = viewModel.state.headSHA, let headRow = viewModel.state.history.rowIndex(of: head) else { return }
         scrollWithContext(to: headRow)
         // The working directory row sits at the top, possibly far above HEAD; the selection always ends up on screen.
         if row != headRow { tableView.scrollRowToVisible(row) }
@@ -184,7 +197,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     /// Read from the click's own flags, so posted clicks select the same way as real ones.
     private func extendSelection(to row: Int, flags: NSEvent.ModifierFlags) -> Bool {
-        guard let rows = multiSelection.rows(afterClickOn: row, flags: flags, selected: tableView.selectedRowIndexes, lastSelected: selectedRow, wipRow: viewModel.history.kinds.firstIndex(of: .wip)) else { return true }
+        guard let rows = multiSelection.rows(afterClickOn: row, flags: flags, selected: tableView.selectedRowIndexes, lastSelected: selectedRow, wipRow: viewModel.state.history.kinds.firstIndex(of: .wip)) else { return true }
         search.userSelected()
         isExtendingRange = true
         tableView.selectRowIndexes(rows, byExtendingSelection: false)
@@ -194,7 +207,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     /// Leaves a few rows of context above the target.
     private func scrollWithContext(to row: Int) {
-        let context = tableView.rect(ofRow: max(row - 3, 0)).union(tableView.rect(ofRow: min(row + 6, viewModel.history.rows.count - 1)))
+        let context = tableView.rect(ofRow: max(row - 3, 0)).union(tableView.rect(ofRow: min(row + 6, viewModel.state.history.rows.count - 1)))
         guard let clipView = tableView.enclosingScrollView?.contentView else { return }
         let visible = clipView.documentVisibleRect
         guard !visible.contains(context) else { return }
@@ -224,7 +237,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     private func updateSearchCounter() {
-        searchField?.counterText = search.counter(selectedRow: selectedRow)
+        searchField?.counterText = search.counter(selectedRow: selectedRow)?.text
     }
 
     /// While several rows are selected a double click only adds to the comparison: ⌘-clicking quickly must not check anything out.
@@ -246,7 +259,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     /// The commit, stash or working directory a row shows.
     private func commitID(at row: Int) -> ObjectName? {
-        viewModel.history.commits.indices.contains(row) ? viewModel.history.commits[row].id : nil
+        viewModel.state.history.commits.indices.contains(row) ? viewModel.state.history.commits[row].id : nil
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -257,12 +270,12 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     // MARK: Table
 
-    func numberOfRows(in tableView: NSTableView) -> Int { viewModel.history.rows.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { viewModel.state.history.rows.count }
 
     /// Asked for clicks and arrow keys only, not for selections made in code. The working directory is no commit to compare, so it leaves a selection of several rows.
     func tableView(_ tableView: NSTableView, selectionIndexesForProposedSelection proposed: IndexSet) -> IndexSet {
         search.userSelected()
-        guard proposed.count > 1, let wip = viewModel.history.kinds.firstIndex(of: .wip) else { return proposed }
+        guard proposed.count > 1, let wip = viewModel.state.history.kinds.firstIndex(of: .wip) else { return proposed }
         var rows = proposed
         rows.remove(wip)
         return rows
@@ -277,8 +290,8 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
         let previous = selectedRows
         selectedRow = tableView.selectedRow
         selectedRows = tableView.selectedRowIndexes
-        selectedID = viewModel.history.commits.indices.contains(selectedRow) ? viewModel.history.commits[selectedRow].id : nil
-        otherSelectedIDs = selectedRows.filter { $0 != selectedRow && viewModel.history.commits.indices.contains($0) }.map { viewModel.history.commits[$0].id }
+        selectedID = viewModel.state.history.commits.indices.contains(selectedRow) ? viewModel.state.history.commits[selectedRow].id : nil
+        otherSelectedIDs = selectedRows.filter { $0 != selectedRow && viewModel.state.history.commits.indices.contains($0) }.map { viewModel.state.history.commits[$0].id }
         // A choice made while a reload runs replaces what the reload would have restored.
         if selectedRow >= 0 {
             focusAfterReload = nil
@@ -286,14 +299,14 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
             staysUnselected = false
         }
         if !isExtendingRange { multiSelection.anchor = selectedRow >= 0 ? selectedRow : nil }
-        let changed = previous.symmetricDifference(selectedRows).filteredIndexSet { $0 < viewModel.history.rows.count }
+        let changed = previous.symmetricDifference(selectedRows).filteredIndexSet { $0 < viewModel.state.history.rows.count }
         tableView.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integer: 0))
         updateSearchCounter()
         onSelect?(selectedRows)
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row index: Int) -> NSView? {
-        guard index < viewModel.history.rows.count else { return nil }
+        guard index < viewModel.state.history.rows.count else { return nil }
         let identifier = NSUserInterfaceItemIdentifier("row")
         let view = (tableView.makeView(withIdentifier: identifier, owner: nil) as? GraphRowView) ?? GraphRowView()
         view.identifier = identifier

@@ -1,4 +1,5 @@
 import AppKit
+import GitBonsaiCore
 
 /// The one thing a toast offers to do, such as undoing what it reports or showing details.
 struct ToastAction {
@@ -49,7 +50,7 @@ final class Toast {
     func show(_ text: RefString, action: ToastAction? = nil) {
         generation += 1
         let current = generation
-        view.text = text
+        view.setText(text)
         view.action = action.map { action in
             ToastAction(verbatim: action.title) { [weak self] in
                 self?.hide()
@@ -99,11 +100,9 @@ final class ToastView: NSView {
         }
     }
 
-    var text = RefString(verbatim: "") {
-        didSet {
-            label.setText(text)
-            setAccessibilityLabel(text.plain)
-        }
+    func setText(_ text: RefString) {
+        label.setText(text)
+        setAccessibilityLabel(text.plain)
     }
 
     init() {

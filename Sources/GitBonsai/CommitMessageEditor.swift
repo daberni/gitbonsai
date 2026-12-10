@@ -1,3 +1,5 @@
+import GitBonsaiCore
+import GitEngine
 import AppKit
 
 /// The commit header of the detail panel while its message is edited in place: subject and body in the commit form's style, Save and Cancel right under them, and one quiet line on what saving rewrites.
@@ -74,8 +76,26 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
     var isChanged: Bool { message != original.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// What saving rewrites, in one line.
-    func showNote(_ text: RefString) {
-        note.setText(text)
+    func showNote(_ note: RewordUseCase.Note) {
+        self.note.font = Theme.caption
+        self.note.isSelectable = false
+        self.note.setText(note.text)
+    }
+
+    func showProblem(_ error: Error) {
+        note.font = Theme.caption
+        note.isSelectable = false
+        if let gitError = error as? GitError {
+            if let output = gitError.details {
+                note.font = Theme.monoSmall
+                note.isSelectable = true
+                note.stringValue = output
+            } else {
+                note.setText(gitError.summary)
+            }
+        } else {
+            note.setText(RefString(verbatim: error.localizedDescription))
+        }
     }
 
     /// The subject takes the focus with the cursor at its end.
@@ -230,5 +250,19 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
 
     @objc private func cancelPressed(_ sender: Any?) {
         onCancel?()
+    }
+}
+
+private extension RewordUseCase.Note {
+    /// "Rewrites 3 commits · 3 already on origin/develop", with what happens to uncommitted changes and branches that move along.
+    var text: RefString {
+        var parts: [LocalizedStringResource] = [LocalizedStringResource("commit.reword.rewrites", defaultValue: "Rewrites \(commits) commits", bundle: .module)]
+        if published > 0 {
+            parts.append(upstream.map { LocalizedStringResource("commit.reword.alreadyOnRemote", defaultValue: "\(published) already on \(Pill(text: $0, kind: .remoteBranch))", bundle: .module) } ?? LocalizedStringResource("commit.reword.alreadyOnUpstream", defaultValue: "\(published) already on the upstream", bundle: .module))
+        }
+        if !moving.isEmpty { parts.append(LocalizedStringResource("commit.reword.alsoMoves", defaultValue: "also moves \(moving.map(\.pill.marked).joined(separator: ", "))", bundle: .module)) }
+        if stagedStayOut { parts.append(LocalizedStringResource("commit.reword.stagedStayOut", defaultValue: "staged changes stay out (--only)", bundle: .module)) }
+        if autostash { parts.append(LocalizedStringResource("commit.reword.autostash", defaultValue: "local changes are set aside (--autostash)", bundle: .module)) }
+        return RefString(marked: parts.map { String(localized: $0) }.joined(separator: " · "))
     }
 }

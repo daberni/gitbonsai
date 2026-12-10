@@ -1,13 +1,15 @@
+import GitBonsaiTestSupport
 import System
 import AppKit
 import Avatars
 import GitEngine
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// Answers a tab's questions in code and records what was asked.
 @MainActor
-final class FakePrompter: Prompting {
+final class FakePrompter: Prompting, InteractiveRebaseDelegate {
     /// How the next confirmation is answered.
     enum Reply {
         /// The first button, the one Return or a click on the default confirms with.
@@ -20,29 +22,60 @@ final class FakePrompter: Prompting {
 
     /// The title of every confirmation and form, in order.
     private(set) var asked: [String] = []
+    private(set) var lastNames: String?
     private(set) var reports: [String] = []
+    private(set) var failureActions: [FailureAction] = []
     private(set) var toasts: [String] = []
-    /// The last form asked, for snapshots of the real sheets.
-    private(set) var lastForm: ActionForm?
     /// The button titles of the last confirmation, first (the default) to last.
     private(set) var lastButtons: [String] = []
     /// Answers for `confirm`, taken in order; a missing answer cancels.
     var replies: [Reply] = []
-    /// Answers for `ask`, filled into the form in order; a missing answer cancels.
-    var formAnswers: [[String: String]] = []
+    enum FormReply {
+        case confirm
+        case confirmWithCheckbox(Bool)
+    }
 
-    var showConflictsAction: ToastAction { ToastAction(title: LocalizedStringResource("common.cancel", defaultValue: "Cancel"), run: {}) }
+    var formReplies: [FormReply] = []
+    /// A snapshot drives its own form while it is attached to this window.
+    weak var formParent: NSWindow?
+    private(set) var isPresentingSnapshotForm = false
 
-    func ask(_ form: ActionForm) async -> ActionForm.Values? {
-        lastForm = form
-        asked.append(form.alert.messageText)
-        guard !formAnswers.isEmpty else { return nil }
-        form.fill(formAnswers.removeFirst())
-        return form.values
+    func ask(_ form: FormSheet) async -> FormSheet.Values? {
+        if let formParent {
+            isPresentingSnapshotForm = true
+            defer { isPresentingSnapshotForm = false }
+            return await form.run(on: formParent)
+        }
+
+        let parent = Snapshot.window(for: NSView(), size: Theme.Window.defaultSize, appearance: .aqua)
+        defer { parent.close() }
+        let presentation = Task { await form.run(on: parent) }
+        do {
+            let window = try await SheetUI.presented(on: parent)
+            let heading = SheetUI.find(NSTextField.self, identifiedBy: "confirmation.heading", in: window)
+            let nativeTitle = window.contentView.flatMap {
+                SheetUI.descendants(of: $0).compactMap { $0 as? NSTextField }.first { !$0.isEditable && !$0.stringValue.isEmpty }
+            }
+            asked.append(heading?.accessibilityLabel() ?? nativeTitle?.stringValue ?? "")
+            if formReplies.isEmpty {
+                try SheetUI.control(NSButton.self, identifiedBy: "formSheet.cancel", in: window).performClick(nil)
+            } else {
+                if case .confirmWithCheckbox(let checked) = formReplies.removeFirst() {
+                    let checkbox = try SheetUI.control(NSButton.self, identifiedBy: "formSheet.checkbox.0", in: window)
+                    if (checkbox.state == .on) != checked { checkbox.performClick(nil) }
+                }
+                try SheetUI.control(NSButton.self, identifiedBy: "formSheet.confirm", in: window).performClick(nil)
+            }
+        } catch {
+            XCTFail("Could not drive the form: \(error)")
+            SheetUI.dismiss(on: parent)
+        }
+        return await presentation.value
     }
 
     func confirm<Choice>(_ confirmation: Confirmation<Choice>) async -> Confirmation<Choice>.Answer {
         asked.append(confirmation.title.plain)
+        lastNames = confirmation.names?.plain
         lastButtons = confirmation.buttons.map(\.title)
         let initial = confirmation.option?.isChecked ?? false
         switch replies.isEmpty ? .cancel : replies.removeFirst() {
@@ -59,120 +92,103 @@ final class FakePrompter: Prompting {
         }
     }
 
-    /// Answers the "New Branch" sheet; nil cancels it. Receives what the sheet would offer.
-    var newBranchAnswer: (NewBranchQuestion) -> NewBranchRequest? = { _ in nil }
     /// Edits the interactive rebase sheet's model and returns whether to start; false cancels.
-    var rebaseTodoAnswer: (RebaseTodoQuestion) -> Bool = { _ in false }
-    var remoteAnswer: (RemoteQuestion) -> RemoteRequest? = { _ in nil }
-    var deletionAnswer: (BranchDeletion) -> [BranchDeletion.Target]? = { _ in nil }
+    var rebaseTodoAnswer: (InteractiveRebaseUseCase.Question) -> Bool = { _ in false }
+    weak var rebaseDelegate: (any InteractiveRebaseDelegate)?
 
-    func askNewBranch(_ question: NewBranchQuestion) async -> NewBranchRequest? {
-        asked.append("New Branch")
-        return newBranchAnswer(question)
-    }
-
-    func askRebaseTodo(_ question: RebaseTodoQuestion) async -> RebasePlan? {
+    func interactiveRebasePlan(for question: InteractiveRebaseUseCase.Question) async -> RebasePlan? {
         asked.append("Interactive Rebase")
         return rebaseTodoAnswer(question) ? question.model.plan : nil
     }
 
-    func askRemote(_ question: RemoteQuestion) async -> RemoteRequest? {
-        asked.append("Remote")
-        return remoteAnswer(question)
+    func interactiveRebaseDidStop(onFailedCommand command: String, output: String) {
+        rebaseDelegate?.interactiveRebaseDidStop(onFailedCommand: command, output: output)
     }
 
-    func askDeletion(_ deletion: BranchDeletion) async -> [BranchDeletion.Target]? {
-        asked.append("Delete everywhere")
-        return deletionAnswer(deletion)
+    func interactiveRebaseDidFail(_ operation: InteractiveRebaseUseCase.Operation, _ failure: ActionRunner.Failure) {
+        rebaseDelegate?.interactiveRebaseDidFail(operation, failure)
+    }
+
+    func changesLeftInStash(_ left: ChangesLeftInStash) {
+        rebaseDelegate?.changesLeftInStash(left)
     }
 
     func saveLocation(title: LocalizedStringResource, suggestedName: String) async -> URL? { nil }
-    func reportFailure(_ error: Error, title: LocalizedStringResource, summary: LocalizedStringResource?, actions: [FailureAction]) { reports.append("\(title.text): \(error)") }
-    /// How often the working directory was selected to show conflicts.
-    private(set) var conflictsShown = 0
-    func showConflicts() { conflictsShown += 1 }
-    func showSheet(title: LocalizedStringResource, summary: LocalizedStringResource, details: String?, actions: [FailureAction]) { reports.append(title.text) }
-    func toast(_ text: RefString, action: ToastAction?) { toasts.append(text.plain) }
+    func reportFailure(_ error: Error, title: LocalizedStringResource, actions: [FailureAction]) {
+        reports.append("\(title.text): \(error)")
+        failureActions = actions
+    }
+    func chooseFailureAction<Choice>(title: LocalizedStringResource, summary: LocalizedStringResource, details: String?, buttons: [Confirmation<Choice>.Button]) async -> Choice? {
+        reports.append(title.text)
+        lastButtons = buttons.map(\.title)
+        guard !buttons.isEmpty else { return nil }
+        switch replies.isEmpty ? .cancel : replies.removeFirst() {
+        case .confirm: return buttons.first?.choice
+        case .cancel: return nil
+        case .button(let title, _): return buttons.first { $0.title == title }?.choice
+        }
+    }
+
+    private(set) var lastToastAction: ToastAction?
+
+    func toast(_ text: RefString, action: ToastAction?) {
+        toasts.append(text.plain)
+        lastToastAction = action
+    }
 }
 
-/// One repository tab without a window: the view model loaded from a fixture repository and the actions and menu builder the tab assembles.
+/// One real repository tab with a fixture repository and scripted prompt answers.
 @MainActor
 final class TabFixture {
     let repo: FixtureRepo
     let prompter = FakePrompter()
-    let context: RepositoryContext
-    let checkout: CheckoutUseCase
-    let commitActions: CommitActions
-    let branches: BranchActions
-    let tags: TagActions
-    let stashes: StashActions
-    let worktrees: WorktreeActions
-    let menus: MenuBuilder
-    let upstream: UpstreamStatus
-    let fetch: FetchUseCase
-    let pull: PullUseCase
-    let push: PushUseCase
-    let files: FileActions
-    let conflicts: ConflictActions
+    /// The real tab with its prompts answered by the fixture.
+    let controller: RepositoryViewController
+    let context: TabContext
 
     var model: RepositoryViewModel { context.model }
+    var checkout: CheckoutUseCase { controller.checkout }
+    var interactiveRebase: InteractiveRebaseUseCase { controller.interactiveRebase }
+    /// A remote was asked for its tags and has not answered yet.
+    var isAskingRemoteTags: Bool { model.state.remoteTags.isAsking(model.state.snapshot.remotes) }
+    func remoteTagDeletions(_ name: Ref) -> [(remote: Remote, isChecked: Bool)] { TagRules.remoteDeletions(model.state.remoteStates(ofTag: name)) }
+    var fileMenus: FileMenus { controller.fileMenus }
+    var fetch: FetchUseCase { controller.fetch }
+    var push: PushUseCase { controller.push }
 
-    init(_ repo: FixtureRepo) {
+    var isWorkingDirectorySelected: Bool {
+        guard let row = model.state.history.kinds.firstIndex(of: .wip) else { return false }
+        return controller.history.singleSelection?.row == row
+    }
+
+    init(_ repo: FixtureRepo, configureDefaults: (UserDefaults) -> Void = { _ in }) {
         self.repo = repo
         let suite = "app.gitbonsai.tests.\(UUID().uuidString)"
         let persistence = Persistence(defaults: UserDefaults(suiteName: suite)!)
         UserDefaults().removePersistentDomain(forName: suite)
+        configureDefaults(persistence.defaults)
         let settings = AppSettings(persistence: persistence)
         let app = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name(suite))), avatarCacheDirectory: repo.url.appendingPathComponent(".avatars"), avatarTransport: NoAvatars(), trace: TraceSink(subsystem: "app.gitbonsai.tests"))
         let model = RepositoryViewModel(worktree: Worktree(path: FilePath(repo.path), head: nil, isMain: true, repository: Repository(commonDirectory: FilePath(repo.url.appendingPathComponent(".git").path))), settings: settings)
-        context = RepositoryContext(app: app, model: model, prompter: prompter)
-        checkout = CheckoutUseCase(context: context)
-        commitActions = CommitActions(context: context)
-        upstream = UpstreamStatus(model: model)
-        pull = PullUseCase(context: context, status: upstream)
-        push = PushUseCase(context: context, status: upstream, pull: pull)
-        fetch = FetchUseCase(context: context)
-        let staging = StagingUseCase(context: context)
-        conflicts = ConflictActions(context: context)
-        files = FileActions(context: context, staging: staging, conflicts: conflicts)
-        let fastForward = FastForwardUseCase(context: context)
-        let checkout = checkout
-        let pull = pull
-        let push = push
-        branches = BranchActions(context: context, pull: pull, push: push, fastForward: fastForward, rebaseOnto: commitActions.rebaseOnto) { target, path in checkout.perform(target, worktreePath: path) }
-        tags = TagActions(context: context)
-        stashes = StashActions(context: context)
-        worktrees = WorktreeActions(context: context)
-        menus = MenuBuilder(context: context, checkout: checkout, commitActions: commitActions, branches: branches, tags: tags, fastForward: fastForward, stashes: stashes, worktrees: worktrees, remotes: RemoteActions(context: context), fetch: fetch, pull: pull, push: push, files: files, staging: staging)
+        context = TabContext(app: app, model: model, prompter: prompter)
+        controller = RepositoryViewController(context: context)
+        controller.interactiveRebase.delegate = prompter
+        prompter.rebaseDelegate = controller
     }
 
-    /// Loads the tab, the upstream state the branch menus read and the tags with their remotes, as the tab does once it shows.
+    /// Loads the tab and the remote tags.
     func load() async throws {
-        model.load()
-        try await waitUntil { !self.model.isLoading }
-        await upstream.refresh().value
-        await tags.reload()
-        let remotes = try repo.git("remote").split(separator: "\n").map { Remote(String($0)) }
-        fetch.refreshRemotes()
-        try await waitUntil { self.fetch.remotes == remotes }
+        model.loader.load()
+        try await waitUntil { !self.model.loader.isLoading }
+        await model.loader.reloadRemoteTags()
     }
 
     func row(of sha: ObjectName) throws -> Int {
-        try XCTUnwrap(model.history.rowIndex(of: sha), "no row for \(sha)")
+        try XCTUnwrap(model.state.history.rowIndex(of: sha), "no row for \(sha)")
     }
 
     func ref(_ name: String) throws -> Ref {
-        try XCTUnwrap(model.snapshot.refs.refs.first { $0.shortName == name }, "no ref \(name)")
-    }
-}
-
-/// Polls `condition` on the main actor until it holds; actions start their git work in tasks of their own.
-@MainActor
-func waitUntil(timeout: Duration = .seconds(10), _ condition: @MainActor () -> Bool) async throws {
-    let deadline = ContinuousClock.now + timeout
-    while !condition() {
-        guard ContinuousClock.now < deadline else { throw XCTSkip("condition not reached in time") }
-        try await Task.sleep(for: .milliseconds(20))
+        try XCTUnwrap(model.state.snapshot.refs.refs.first { $0.shortName == name }, "no ref \(name)")
     }
 }
 
@@ -207,4 +223,11 @@ extension MenuEntry {
 /// Avatars are never fetched in these tests.
 private struct NoAvatars: AvatarFetching {
     func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) { throw URLError(.notConnectedToInternet) }
+}
+
+extension TabFixture {
+    /// Reports a runner's failure in this tab, as a delegate does.
+    func told(_ title: LocalizedStringResource) -> ActionRunner.FailureHandler {
+        { [controller] failure in controller.report(failure, title: title) }
+    }
 }

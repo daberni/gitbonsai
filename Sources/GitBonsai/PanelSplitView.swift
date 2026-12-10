@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The widths the user gave the sidebar and the detail panel. One instance belongs to the window and is shared by every tab, so switching tabs keeps the panels where they were.
@@ -57,7 +58,6 @@ final class PanelSplitView: NSSplitView, NSSplitViewDelegate {
 
     required init?(coder: NSCoder) { nil }
 
-    var sidebarWidth: CGFloat { sidebar.frame.width }
     var showsSidebar: Bool { widths.showsSidebar }
     var showsDetail: Bool { widths.showsDetail }
 
@@ -71,8 +71,6 @@ final class PanelSplitView: NSSplitView, NSSplitViewDelegate {
         widths.showsDetail.toggle()
         layoutPanels()
     }
-    var detailWidth: CGFloat { detail.frame.width }
-    var historyWidth: CGFloat { history.frame.width }
 
     /// Where a divider sits, in this view's coordinates.
     func dividerFrame(at index: Int) -> NSRect {

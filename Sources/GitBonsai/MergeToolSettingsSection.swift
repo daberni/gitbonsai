@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import GitEngine
 import SwiftUI
 
@@ -12,7 +13,7 @@ struct MergeToolSettingsSection: View {
     @Environment(SettingsModel.self) private var model
     @State private var tools: [MergeTool] = []
     @State private var globalTool: String?
-    @State private var failure: String?
+    @State private var failure: Error?
 
     var body: some View {
         Section {
@@ -30,7 +31,11 @@ struct MergeToolSettingsSection: View {
             }
             .accessibilityIdentifier("settings.git.mergeTool")
             if let failure {
-                Text(verbatim: failure).font(.themeCaption).foregroundStyle(.persimmon).lineLimit(2)
+                if let gitError = failure as? GitError, let details = gitError.details {
+                    Text(verbatim: details).font(.themeMonoSmall).foregroundStyle(.persimmon).textSelection(.enabled)
+                } else {
+                    Text(verbatim: failure.localizedDescription).font(.themeCaption).foregroundStyle(.persimmon).lineLimit(2)
+                }
             }
         } footer: {
             SettingsCaption(LocalizedStringResource("settings.git.mergeTool.caption", defaultValue: "Another tool is stored as merge.guitool in your global git config, so git mergetool --gui opens it as well. A repository that sets its own merge.guitool uses that one.", bundle: .module))
@@ -69,7 +74,7 @@ struct MergeToolSettingsSection: View {
             failure = nil
             model.conflictResolver = .mergeTool
         } catch {
-            failure = (error as? GitError)?.stderr.trimmingCharacters(in: .whitespacesAndNewlines) ?? error.localizedDescription
+            failure = error
         }
     }
 

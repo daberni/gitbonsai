@@ -2,6 +2,7 @@ import AppKit
 import TextViewerModel
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 @MainActor
 final class TextViewerWidthTests: XCTestCase {

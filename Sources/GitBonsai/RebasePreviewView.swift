@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -31,7 +32,7 @@ final class RebasePreviewView: NSView {
         String(localized: "rebase.preview.dropped", defaultValue: "Dropped: \(dropped.joined(separator: ", "))", bundle: .module, comment: "Rebase preview: short SHAs of the dropped commits.")
     }
 
-    func show(_ model: InteractiveRebaseModel) {
+    func show(_ model: InteractiveRebaseUseCase.Model) {
         let plan = model.plan
         let result = plan.result
         var rows: [Row] = []

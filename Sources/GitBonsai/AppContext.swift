@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import Avatars
 import os
@@ -26,16 +27,8 @@ final class AppContext {
     }
 }
 
-/// The defaults domain the app keeps its preferences, layouts and session state in.
-struct Persistence {
-    let defaults: UserDefaults
-
-    init(defaults: UserDefaults) {
-        self.defaults = defaults
-    }
-}
-
 /// Copy and paste of plain text.
+@MainActor
 struct Pasteboard {
     let pasteboard: NSPasteboard
 
@@ -50,13 +43,5 @@ struct Pasteboard {
     func copy(_ text: String) {
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
-    }
-}
-
-extension AvatarStore {
-    /// Next to the app's other support files.
-    static var defaultCacheDirectory: URL {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
-        return support.appendingPathComponent("GitBonsai/Avatars", isDirectory: true)
     }
 }

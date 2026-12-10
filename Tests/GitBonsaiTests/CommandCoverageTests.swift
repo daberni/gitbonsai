@@ -1,17 +1,19 @@
+import GitBonsaiTestSupport
 import AppKit
 import GitEngine
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// The menu bar and the tab's command providers agree: every repository command the menu bar places is built by some provider of a loaded tab.
-/// A provider left out of `RepositoryViewController.commandProviders` would leave its menu items disabled for good, with no error anywhere.
+/// Commands missing from the tab's assembled list would leave their menu items disabled.
 @MainActor
 final class CommandCoverageTests: XCTestCase {
     func testEveryRepositoryCommandOfTheMenuBarHasAProvider() async throws {
-        let fixture = try MenuFixtureRepo()
+        let fixture = try RepositoryFixture()
         defer { fixture.remove() }
         let tab = TabFixture(fixture.repo)
-        let controller = RepositoryViewController(context: tab.context)
+        let controller = tab.controller
         let window = Snapshot.window(for: controller.view, size: CGSize(width: 1200, height: 600), appearance: .aqua)
         defer {
             window.close()

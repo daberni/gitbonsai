@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The title row: one tab per repository next to the traffic lights, then the button that opens another one.

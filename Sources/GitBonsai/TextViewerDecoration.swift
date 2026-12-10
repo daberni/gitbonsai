@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// How the caller wants one line to look: washes behind it and in the gutter, marked parts and markers for what is not visible.

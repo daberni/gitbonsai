@@ -42,24 +42,3 @@ final class DiffRootView: NSView {
         }
     }
 }
-
-/// What the diff's single-key commands depend on; `CommandRules.diffKeys` decides from it.
-struct DiffKeyState: Equatable {
-    var hasFocus = false
-    /// Hunks in the "Diff" mode, changes in the "Whole file" mode.
-    var stops = 0
-    var showsWholeFile = false
-    /// Word diff or ignored whitespace: the hunks shown do not match the file.
-    var hunksChanged = false
-    var isStageable = false
-    var isUnstageable = false
-}
-
-/// What the staging keys depend on while the file list has the focus; `CommandRules` decides from it.
-struct FileKeyState: Equatable {
-    var count = 0
-    /// Every selected file has unstaged changes.
-    var allStageable = false
-    var allUnstageable = false
-    var hasConflicts = false
-}

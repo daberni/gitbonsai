@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -6,19 +7,21 @@ import GitEngine
 /// "Resolve…" opens the three columns in their own window, on the same decisions, or the merge tool chosen in the settings; "Mark resolved" in the pane or the window writes the result and stages it.
 /// Other conflicts offer whole sides or deleting the file, which act at once. Decisions not yet marked resolved survive closing the view while the file's stages stay the same.
 @MainActor
-final class ConflictViewController: NSObject {
+final class ConflictViewController: NSObject, CommandProvider {
     let view = NSView()
     let header = ConflictHeaderView(mode: .pane)
     var onClose: (() -> Void)?
     /// The path no longer has a conflict, resolved here, in a merge window or in the merge tool; the status is read again already.
     var onResolved: ((String) -> Void)?
 
-    private var model: ConflictModel
-    private let sides: () -> ConflictSides
-    private let refresh: () async -> Void
-    let prompter: any Prompting
-    private let settings: AppSettings
+    var onFilesDidChange: (() -> Void)?
+
     private let resolver: ConflictResolutionUseCase
+    private let tools: ConflictToolsUseCase
+    private var model: ConflictModel
+    private let prompter: any Prompting
+    private let settings: AppSettings
+    private let state: RepositoryState
     private let scroll = NSScrollView()
     private let content = FlippedStack()
     let unified = UnifiedConflictView()
@@ -34,17 +37,18 @@ final class ConflictViewController: NSObject {
     /// Sessions with decisions not yet marked resolved, per path and stages; a merge window shares the one of its file.
     private var sessions: [String: ConflictSession] = [:]
     private(set) var windows: [String: MergeWindowController] = [:]
+    private let diffPreferences: DiffPreferences
 
     var path: String? { conflict?.path }
 
-    init(context: RepositoryContext, sides: @escaping () -> ConflictSides) {
-        let viewModel = context.model
-        resolver = ConflictResolutionUseCase(viewModel: viewModel, prompter: context.prompter)
-        model = ConflictModel(worktree: viewModel.worktree)
-        self.sides = sides
-        refresh = { await viewModel.refresh(note: nil) }
+    init(context: TabContext, resolver: ConflictResolutionUseCase, tools: ConflictToolsUseCase) {
+        self.resolver = resolver
+        self.tools = tools
+        state = context.model.state
+        model = ConflictModel(worktree: state.worktree)
         prompter = context.prompter
         settings = context.settings
+        diffPreferences = DiffPreferences(defaults: context.app.persistence.defaults)
         super.init()
         model.onEvent = { [weak self] event in self?.handle(event) }
         header.onBack = { [weak self] in self?.close(); self?.onClose?() }
@@ -57,12 +61,19 @@ final class ConflictViewController: NSObject {
         }
         unified.onLink = { [weak self] link in self?.follow(link) }
         layout()
-        observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.header.showResolveTool(self?.resolvingTool) }
+        observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.updateResolveButton() }
     }
 
     /// The merge tool "Resolve…" opens: only when the settings choose one over the merge window and git names one here.
     var resolvingTool: String? {
-        settings.conflictResolver == .mergeTool ? mergeTool : nil
+        guard settings.conflictResolver == .mergeTool else { return nil }
+        if case .binary? = conflict?.content { return nil }
+        return mergeTool
+    }
+
+    private func updateResolveButton() {
+        header.showResolveTool(resolvingTool)
+        header.resolve.isEnabled = resolvingTool == nil || path.map(tools.isMerging) != true
     }
 
     private func layout() {
@@ -120,7 +131,7 @@ final class ConflictViewController: NSObject {
         case .failed(let path, let error):
             let ready = pendingReady
             pendingReady = nil
-            let retry = FailureAction(title: LocalizedStringResource("failure.action.retry", defaultValue: "Retry", bundle: .module)) { [weak self] in self?.show(path: path, ready: ready) }
+            let retry = FailureAction(title: String(localized: "failure.action.retry", defaultValue: "Retry", bundle: .module), choice: { [weak self] in self?.show(path: path, ready: ready) })
             prompter.report(error, title: LocalizedStringResource("failure.conflict.notRead", defaultValue: "Conflict could not be read", bundle: .module), actions: [retry])
         case .resolved(let path):
             resolved(path)
@@ -160,7 +171,7 @@ final class ConflictViewController: NSObject {
         switch conflict.content {
         case .text(let document):
             let key = Self.key(for: conflict)
-            let session = sessions[key] ?? ConflictSession(conflict: conflict, document: document, sides: sides(), states: [])
+            let session = sessions[key] ?? ConflictSession(conflict: conflict, document: document, sides: state.conflictSides, states: [])
             if sessions[key] == nil {
                 sessions[key] = session
                 model.findWordMerges(for: session)
@@ -172,7 +183,7 @@ final class ConflictViewController: NSObject {
             header.show(path: conflict.path, kind: conflict.kind, changes: session.resolution.changes.count, mergeTool: resolvingTool)
             showSession()
         case .binary, .oneSided, .none:
-            let card = ConflictChoiceView(conflict: conflict, sides: sides())
+            let card = ConflictChoiceView(conflict: conflict, sides: state.conflictSides)
             card.onAction = { [weak self] action in self?.perform(action) }
             choiceView = card
             content.addArrangedSubview(card)
@@ -181,6 +192,7 @@ final class ConflictViewController: NSObject {
             unified.isHidden = true
             header.show(path: conflict.path, kind: conflict.kind, changes: nil, mergeTool: resolvingTool)
         }
+        updateResolveButton()
         scrollToTop()
     }
 
@@ -237,7 +249,7 @@ final class ConflictViewController: NSObject {
 
     /// "Resolve…": the merge tool when the settings choose one, otherwise the merge window.
     func resolve() {
-        if resolvingTool != nil { openMergeTool() } else { openWindow() }
+        if resolvingTool != nil, let path { openMergeTool(for: path) } else { openWindow() }
     }
 
     func openWindow() {
@@ -246,7 +258,7 @@ final class ConflictViewController: NSObject {
             existing.showWindow(nil)
             return
         }
-        let controller = MergeWindowController(session: session, parent: view.window)
+        let controller = MergeWindowController(session: session, preferences: diffPreferences, parent: view.window)
         controller.onMarkResolved = { [weak self, weak session] in
             guard let self, let session else { return }
             markResolved(session)
@@ -277,7 +289,11 @@ final class ConflictViewController: NSObject {
 
     private func run(_ resolution: ConflictResolutionUseCase.Resolution, for path: String) {
         Task { [weak self, resolver] in
-            await resolver.resolve(resolution)
+            do {
+                try await resolver.resolve(resolution)
+            } catch {
+                self?.prompter.report(error, title: LocalizedStringResource("failure.conflict.notResolved", defaultValue: "Conflict not resolved", bundle: .module))
+            }
             self?.model.checkResolved(path)
         }
     }
@@ -291,16 +307,41 @@ final class ConflictViewController: NSObject {
     }
 
     /// Waits for the merge tool. Resolved there, the view gives way; otherwise the conflict is read again, as the tool may have changed the file.
-    func openMergeTool() {
-        guard let path else { return }
-        header.resolve.isEnabled = false
-        Task { [weak self, resolver] in
-            await resolver.openMergeTool(for: path)
-            self?.header.resolve.isEnabled = true
-            await self?.refresh()
-            // The user may have moved on to another file while the tool was open.
-            guard self?.path == path else { return }
-            self?.show(path: path)
+    func openMergeTool(for path: String) {
+        let currentModel = model
+        Task { [weak self] in
+            guard let self, model === currentModel, !tools.isMerging(path) else { return }
+            if self.path == path, resolvingTool != nil { header.resolve.isEnabled = false }
+            do {
+                try await tools.merge(path)
+            } catch {
+                prompter.report(error, title: LocalizedStringResource("failure.conflict.mergeToolFailed", defaultValue: "Merge tool failed", bundle: .module))
+            }
+            guard model === currentModel else { return }
+            onFilesDidChange?()
+            if self.path == path {
+                header.resolve.isEnabled = true
+                show(path: path)
+            }
         }
+    }
+
+    // MARK: - Commands
+
+    /// Only while the conflict view shows a file. Both ways to resolve it stay at hand here, whichever one "Resolve…" opens.
+    func commands(_ state: CommandRules.State) -> [Command] {
+        guard let conflict else { return [] }
+        let keywords = Command.searchWords(LocalizedStringResource("conflict.command.keywords", defaultValue: "conflict, merge, resolve, mergetool", bundle: .module))
+        var commands: [Command] = []
+        if case .text = conflict.content {
+            commands.append(Command(id: "conflict.window", title: LocalizedStringResource("conflict.command.window", defaultValue: "Resolve in merge window", bundle: .module, comment: "Command that opens the conflicted file in the app's merge window"), keywords: keywords, glyph: .symbol("rectangle.split.3x1"), action: .run { [weak self] in self?.openWindow() }))
+        }
+        if let mergeTool {
+            let path = conflict.path
+            let reason = tools.mergeToolBlocker(for: path, isBinary: conflict.content == .binary)
+            let title = LocalizedStringResource("conflict.command.mergeTool", defaultValue: "Open in \(mergeTool)", bundle: .module, comment: "Command that opens the conflicted file in git's merge tool; the argument is git's name of the tool")
+            commands.append(Command(id: "conflict.mergeTool", title: title, keywords: keywords, glyph: .symbol("arrow.up.forward.app"), disabledReason: reason, action: .run { [weak self] in self?.openMergeTool(for: path) }))
+        }
+        return commands
     }
 }

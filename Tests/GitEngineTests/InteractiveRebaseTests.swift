@@ -1,6 +1,6 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
-import GitBonsaiTestSupport
 
 final class InteractiveRebaseTests: XCTestCase {
     /// main: base - a - b - c - d, each commit adding its own file.
@@ -174,7 +174,7 @@ final class InteractiveRebaseTests: XCTestCase {
         XCTAssertEqual(progress.total, 4)
         try fixture.write("b.txt", "b amended\n")
         try fixture.git("add", "b.txt")
-        try await repo.commit(message: "b geändert", amend: true)
+        try await repo.commit(message: "b geändert", amend: try fixture.objectName("HEAD"))
         try await repo.continueOperation(.rebase)
 
         let after = await repo.operationInProgress()

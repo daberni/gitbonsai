@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Component tokens of the window chrome: tabs, toolbar, sidebar, the empty tab, empty panes, settings and the command bar.

@@ -1,35 +1,47 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
 /// Connects the tab's parts and controllers to each other.
 extension RepositoryViewController {
+    func sidebarMenu(for subject: SidebarMenuSubject) -> [[MenuEntry]] {
+        switch subject {
+        case .branch(let ref): menuGuardingHeadMoves(branchMenuSections(ref, in: .sidebar).groups)
+        case .worktree(let info, let isCurrent): menuGuardingHeadMoves(worktreeMenuSections(info.worktree, isShown: isCurrent, in: .sidebar).groups)
+        case .remote(let remote): remoteMenu(remote)
+        }
+    }
+
+    func menuGuardingHeadMoves(_ groups: [[MenuEntry]]) -> [[MenuEntry]] {
+        let reason = CommandRules.movingHead(operation: viewModel.state.operationProgress?.kind)?.reason.text
+        return MenuEntry.blockingHeadMoves(groups, because: reason)
+    }
+
     // MARK: Wiring
 
     func wire() {
-        toolbar.onFetch = { [weak self] in self?.fetchUseCase.fetch(.allRemotes) }
-        toolbar.fetchMenu = { [weak self] in MenuAdapter.menu(self?.menuBuilder.toolbarMenu(.fetch) ?? []) }
-        fetchUseCase.onRemotesChanged = { [weak self] in
-            guard let self else { return }
-            showFetchState()
-            sidebarModel.remotes = fetchUseCase.remotes
-            sidebar.reload(from: sidebarModel)
+        toolbar.fetchMenu = { [weak self] in
+            guard let self else { return MenuAdapter.menu([]) }
+            return MenuAdapter.menu(fetch.toolbarMenu(commandState))
         }
-        toolbar.pullMenu = { [weak self] in MenuAdapter.menu(self?.menuBuilder.toolbarMenu(.pull) ?? []) }
-        toolbar.pushMenu = { [weak self] in MenuAdapter.menu(self?.menuBuilder.toolbarMenu(.push) ?? []) }
-        upstreamStatus.onChange = { [weak self] in
-            guard let self else { return }
-            toolbar.showUpstream(pullBlocked: upstreamStatus.pullBlocked, pushBlocked: upstreamStatus.pushBlocked, branch: upstreamStatus.branchState, lacksUpstream: upstreamStatus.lacksUpstream)
-            showFetchState()
+        toolbar.pullMenu = { [weak self] in
+            guard let self else { return NSMenu() }
+            return MenuAdapter.menu(pull.toolbarMenu(commandState))
         }
-        viewModel.remoteActivity.onChange = { [weak self] in
-            guard let self else { return }
-            toolbar.showRemoteActivity(viewModel.remoteActivity.running)
+        toolbar.pushMenu = { [weak self] in
+            guard let self else { return NSMenu() }
+            return MenuAdapter.menu(push.toolbarMenu(commandState))
         }
-        toolbar.onCancelRemote = { [weak self] in self?.viewModel.remoteActivity.cancel() }
+        toolbar.stashMenu = { [weak self] in
+            guard let self else { return NSMenu() }
+            return MenuAdapter.menu(createStash.toolbarMenu(commandState))
+        }
+        viewModel.state.remoteActivity.onChange = { [weak self] in self?.showRemoteState() }
+        toolbar.onCancelRemote = { [weak self] kind in self?.viewModel.state.remoteActivity.cancel(kind) }
         history.connect(searchField: toolbar.searchField)
 
         sidebar.onSelectCommit = { [weak self] sha in self?.history.navigate(to: sha) }
-        sidebar.onCheckout = { [weak self] target, worktreePath in self?.checkoutUseCase.perform(target, worktreePath: worktreePath) }
+        sidebar.onCheckout = { [weak self] target in self?.checkout.perform(target) }
         sidebar.onSwitchWorktree = { [weak self] info in _ = self?.onSwitchWorktree?(info.worktree) }
         sidebar.onOpenPanel = { [weak self] panel, anchor in
             guard let self else { return }
@@ -38,54 +50,57 @@ extension RepositoryViewController {
             case .stashes: stashPanel.show(relativeTo: anchor, of: sidebar.outlineView)
             }
         }
-        tagActions.onNavigate = { [weak self] sha in self?.history.navigate(to: sha) }
-        tagActions.onCheckout = { [weak self] target in self?.checkoutUseCase.perform(target, worktreePath: nil) }
-        stashActions.onNavigate = { [weak self] sha in self?.history.navigate(to: sha) }
-        stashActions.onShowDiff = { [weak self] stash in self?.showStash(stash) }
-        sidebar.menuItems = { [weak self] subject in MenuAdapter.items(self?.menuBuilder.menu(for: subject.menuSubject, in: .sidebar) ?? []) }
-        tagPanel.list.menuItems = { [weak self] name in MenuAdapter.items(self?.menuBuilder.menu(for: .tag(.tag(name)), in: .sidebar) ?? []) }
-        stashPanel.list.menuItems = { [weak self] id in MenuAdapter.items(self?.menuBuilder.menu(for: .stash(ObjectName(id)), in: .sidebar) ?? []) }
-        worktreeActions.onSwitchWorktree = { [weak self] worktree in _ = self?.onSwitchWorktree?(worktree) }
-        sidebar.onNewBranch = { [weak self] in self?.createBranch.show() }
-        sidebar.onNewWorktree = { [weak self] in self?.createBranch.show(worktree: true) }
-        sidebar.onAddRemote = { [weak self] in self?.remoteActions.showAdd() }
-        toolbar.onBranch = { [weak self] in self?.createBranch.show() }
+        sidebar.menuItems = { [weak self] subject in MenuAdapter.items(self?.sidebarMenu(for: subject) ?? []) }
+        tagPanel.list.menuItems = { [weak self] name in MenuAdapter.items(self?.tagMenu(.tag(name)) ?? []) }
+        stashPanel.list.menuItems = { [weak self] id in MenuAdapter.items(self?.stashMenu(ObjectName(id)) ?? []) }
+        sidebar.onNewBranch = { [weak self] in self?.showBranchCreation(from: nil) }
+        sidebar.onNewWorktree = { [weak self] in self?.showWorktreeCreation(from: nil) }
+        sidebar.onAddRemote = { [weak self] in self?.editRemote.add() }
 
         history.onSelect = { [weak self] row in self?.selectionChanged(to: row) }
-        history.onActivate = { [weak self] id, pill in self?.checkoutUseCase.activate(commit: id, pill: pill) }
-        menuBuilder.operation = { [weak self] in self?.operationBanner.progress?.kind }
-        commitActions.squash.operation = { [weak self] in self?.operationBanner.progress?.kind }
-        history.menuItems = { [weak self] id in MenuAdapter.items(self?.menuBuilder.rowMenu(for: id) ?? []) }
-        commitActions.squash.selectedCommitIDs = { [weak self] in
-            guard let self else { return [] }
-            return history.selectedRows.filter { self.viewModel.history.commits.indices.contains($0) && (self.viewModel.history.kinds[$0] == .commit || self.viewModel.history.kinds[$0] == .merge) }.map { self.viewModel.history.commits[$0].id }
+        history.onActivate = { [weak self] id, pill in
+            guard let self else { return }
+            switch pill {
+            case nil: checkout.activate(commit: id, branch: nil)
+            case .branch(let name)?: checkout.activate(commit: id, branch: name)
+            case .worktree(let path)?: switchToWorktree(at: path)
+            case .tag?, .detachedHead?, .other?: break
+            }
         }
-        history.tableView.onRelative = { [weak self] parent in self?.goToRelative(parent ? .parent : .child) }
-        history.pillMenuItems = { [weak self] id, ref in MenuAdapter.items(self?.menuBuilder.pillMenu(for: id, ref: ref) ?? []) }
+        history.menuItems = { [weak self] id in MenuAdapter.items(self?.rowMenu(for: id) ?? []) }
+        squash.selectedCommitIDs = { [weak self] in
+            guard let self else { return [] }
+            return history.selectedRows.filter { self.viewModel.state.history.commits.indices.contains($0) && (self.viewModel.state.history.kinds[$0] == .commit || self.viewModel.state.history.kinds[$0] == .merge) }.map { self.viewModel.state.history.commits[$0].id }
+        }
+        history.tableView.onRelative = { [weak self] parent in self?.history.goToRelative(parent ? .parent : .child, commandBar: self?.commandBar) }
+        history.pillMenuItems = { [weak self] id, ref in MenuAdapter.items(self?.pillMenu(for: id, ref: ref) ?? []) }
 
         detail.onNavigate = { [weak self] sha in self?.history.navigate(to: sha) }
         detail.files.onSelectFiles = { [weak self] files in self?.showDiff(files) }
         detail.files.onStage = { [weak self] paths in self?.staging.stage(paths) }
         detail.files.onUnstage = { [weak self] paths in self?.staging.unstage(paths) }
-        detail.files.onToggleFiles = { [weak self] in self?.toggleFocusedFiles() }
+        detail.files.onToggleFiles = { [weak self] in
+            guard let self else { return }
+            staging.toggleFiles(detail.files.focusedFiles)
+        }
         detail.files.onDiscard = { [weak self] files in self?.staging.discard(files) }
         detail.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }
         detail.files.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }
-        detail.files.fileMenuItems = { [weak self] files in MenuAdapter.items(self?.menuBuilder.fileMenu(for: files.map(\.target)) ?? []) }
-        detail.messageAccess = { [weak self] commit in self?.commitActions.interactiveRebase.rewordAccess(for: commit) }
-        detail.onEditMessage = { [weak self] in self?.editSelectedCommitMessage() }
-        commitActions.interactiveRebase.onReword = { [weak self] commit in self?.editMessage(of: commit) }
+        detail.files.fileMenuItems = { [weak self] files in MenuAdapter.items(self?.fileMenus.fileMenu(for: files.map(\.target)) ?? []) }
+        detail.messageAccess = { [weak self] commit in self?.interactiveRebase.rewordAccess(for: commit) }
+        detail.onEditMessage = { [weak self] in
+            guard let self else { return }
+            guard let commit = history.selectedCommitForMessage else { return NSSound.beep() }
+            inlineReword.begin(commit)
+        }
+        inlineReword.reveal = { [weak self] commit in
+            guard let history = self?.history, history.selectedCommitForMessage?.id != commit.id else { return }
+            history.navigate(to: commit.id)
+        }
         inlineReword.onRewritten = { [weak self] old, new in self?.history.followRewrite(of: old, to: new) }
         inlineReword.onClosed = { [weak self] in self?.messageEditingClosed() }
-        fileActions.onChange = { [weak self] in
-            self?.reloadDiffs()
-            self?.refreshWorkingDirectoryCounts()
-        }
         detail.showNothing()
-        staging.onChange = { [weak self] in
-            self?.reloadDiffs()
-            self?.refreshWorkingDirectoryCounts()
-        }
+        staging.onChange = { [weak self] in self?.filesDidChange() }
         diff.onClose = { [weak self] in self?.showGraph() }
         diff.onStepFile = { [weak self] offset in self?.detail.files.list?.moveSelection(by: offset) }
         stackedDiff.onClose = { [weak self] in self?.showGraph() }
@@ -94,16 +109,39 @@ extension RepositoryViewController {
             detail.files.selectedFiles.removeAll { gone.contains($0) }
         }
         wireConflicts()
-        operationBanner.onAmend = { [weak self] in self?.amendAtEditStop() }
-        operationBanner.onEnded = { [weak self] in self?.operationEnded() }
-        commitActions.onRebaseEnded = { [weak self] in self?.operationEnded() }
-        commitActions.onNewBranch = { [weak self] start in self?.createBranch.show(start: start) }
-        commitActions.onCompareWithWorkingDirectory = { [weak self] commit in self?.compareWithWorkingDirectory(commit) }
-        pullUseCase.onSwitchWorktree = { [weak self] worktree in _ = self?.onSwitchWorktree?(worktree) }
-        context.onShowConflicts = { [weak self] in self?.showWorkingDirectory() }
-        operationBanner.onStateChange = { [weak self] in
-            guard let self else { return }
-            rightColumn.showsBar = showsCommitForm(at: singleSelectedRow)
-        }
+        operationBanner.delegate = self
+        fetch.delegate = self
+        pull.delegate = self
+        push.delegate = self
+        checkout.delegate = self
+        checkout.upstreamUpdateDelegate = self
+        fastForward.delegate = self
+        createBranch.delegate = self
+        createWorktree.delegate = self
+        mergeBranch.delegate = self
+        renameBranch.delegate = self
+        setBranchUpstream.delegate = self
+        deleteBranch.delegate = self
+        interactiveRebase.delegate = self
+        cherryPick.delegate = self
+        revertCommit.delegate = self
+        reset.delegate = self
+        savePatch.delegate = self
+        squash.delegate = self
+        rebaseOnto.delegate = self
+        inlineReword.delegate = self
+        staging.delegate = self
+        createTag.delegate = self
+        syncTag.delegate = self
+        deleteTag.delegate = self
+        createStash.delegate = self
+        applyStash.delegate = self
+        dropStash.delegate = self
+        branchFromStash.delegate = self
+        editRemote.delegate = self
+        removeRemote.delegate = self
+        lockWorktree.delegate = self
+        removeWorktree.delegate = self
+        undo.history.delegate = self
     }
 }

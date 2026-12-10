@@ -78,52 +78,30 @@ extension Worktree {
         return nil
     }
 
-    /// Runs `body` with the working tree's changes, untracked files included, set aside in a stash, and puts them back afterwards. Returns whether putting them back conflicted; the stash then stays.
-    /// When `body` fails without leaving an operation in progress, the changes are put back before the error is thrown. When it stopped on conflicts, they stay in the stash, named by `message`, for after the operation.
-    public func withLocalChangesStashed(message: String, _ body: () async throws -> Void) async throws -> Bool {
-        guard let created = try await stash(message: message, scope: .includingUntracked) else {
-            try await body()
-            return false
-        }
-        do {
-            try await body()
-        } catch {
-            if await operationInProgress() == nil { throw await putBack(created.stash, after: error) }
-            throw error
-        }
-        return try await popBack(created.stash)
+    /// Stashes tracked and untracked changes under `message`; nil when there was nothing to stash.
+    /// The status ignores submodules: git cannot stash a dirty submodule and would exit successfully without a stash.
+    package func stashLocalChanges(message: String) async throws -> StashEntry? {
+        let status = try await runner.run(["status", "--porcelain", "-z", "--untracked-files=normal", "--ignore-submodules=all"])
+        guard !status.stdout.isEmpty else { return nil }
+        return try await stash(message: message, scope: .includingUntracked)?.stash
     }
 
-    /// Puts a stash back after the operation it was made for failed, and returns the error to throw: `error` itself once the changes are back,
-    /// otherwise a `GitError` that leads with the stash keeping them and ends with the operation's own message.
-    func putBack(_ stash: StashEntry, after error: Error) async -> Error {
-        let reason: String
-        var popOutput = ""
+    /// Pops a stash with its index if possible. When the pop leaves conflicts, returns their paths; git keeps the stash.
+    package func restoreStash(_ stash: StashEntry) async throws -> [String] {
+        let selector = try await repository.currentSelector(of: stash)
         do {
-            guard try await popBack(stash) else { return error }
-            reason = "putting the local changes back conflicted"
-        } catch {
-            reason = "the local changes could not be put back"
-            popOutput = (error as? GitError)?.stderr ?? String(describing: error)
-        }
-        let original = error as? GitError
-        let note = "error: \(reason); they stay in the stash \"\(stash.text)\" (\(stash.commitID.short))."
-        let details = [note, original?.stderr ?? String(describing: error), popOutput].filter { !$0.isEmpty }.joined(separator: "\n")
-        return GitError(arguments: original?.arguments ?? ["stash", "pop"], exitCode: original?.exitCode ?? 1, stderr: details)
-    }
-
-    /// Pops a stash, with its index unless `index` is false; true when that conflicted, which git answers by keeping the stash.
-    func popBack(_ stash: StashEntry, index: Bool = true) async throws -> Bool {
-        do {
-            _ = try await runner.runWrite(["stash", "pop"] + (index ? ["--index"] : []) + [try await repository.currentSelector(of: stash)])
-            return false
+            do {
+                _ = try await runner.runWrite(["stash", "pop", "--index", selector])
+            } catch let error as GitError where error.kind == .indexNotRestorable {
+                // When the saved index no longer applies, a plain pop can still bring the changes back unstaged.
+                _ = try await runner.runWrite(["stash", "pop", selector])
+            }
+            return []
         } catch let error as GitError {
-            // `--index` gives up when the staged part no longer applies; the plain pop still brings the changes back, unstaged.
-            if index, error.kind == .indexNotRestorable { return try await popBack(stash, index: false) }
-            // A conflicting pop names the conflicts on stdout only ("Index was not unstashed." on stderr), so the working tree tells.
-            let unmerged = await conflictedPaths()
-            guard error.stoppedOnConflict || !unmerged.isEmpty else { throw error }
-            return true
+            // A conflicting pop can report its paths on stdout while stderr only says "Index was not unstashed."
+            let conflicts = await conflictedPaths()
+            guard !conflicts.isEmpty else { throw error }
+            return conflicts
         }
     }
 

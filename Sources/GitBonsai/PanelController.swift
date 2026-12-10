@@ -1,21 +1,23 @@
+import GitBonsaiCore
 import AppKit
 
-/// Shows the panel of a `PanelSource` as a popover next to its sidebar row.
+/// Shows the panel of a `PanelDescribing` source as a popover next to its sidebar row.
 @MainActor
-final class PanelController: PanelPresenting {
-    let popover: PanelPopover
-    private let source: any PanelSource
+final class PanelController {
+    private let source: any PanelDescribing
 
-    init(source: any PanelSource) {
-        let spec = source.panelSpec
+    init(source: any PanelDescribing) {
+        self.source = source
+    }
+
+    private lazy var popover: PanelPopover = {
+        let spec = source.panelSpec()
         let list = PanelListView(title: spec.title, empty: spec.empty, noMatch: spec.noMatch, filterPlaceholder: spec.filterPlaceholder)
         list.onSelect = spec.onSelect
         list.onActivate = spec.onActivate
         list.actions = spec.actions
-        popover = PanelPopover(list: list)
-        self.source = source
-        source.panel = self
-    }
+        return PanelPopover(list: list)
+    }()
 
     var list: PanelListView { popover.list }
     var isShown: Bool { popover.isShown }
@@ -25,11 +27,13 @@ final class PanelController: PanelPresenting {
         Task {
             await source.loadPanel()
             guard view.window?.isVisible == true, !popover.isShown else { return }
+            contentChanged()
             popover.show(relativeTo: rect, of: view)
         }
     }
 
-    func show(_ content: PanelContent) {
+    func contentChanged() {
+        let content = source.panelContent
         list.scopes = content.scopes
         list.note = content.note
         list.isBusy = content.isBusy
@@ -43,11 +47,5 @@ final class PanelController: PanelPresenting {
 
     func stayingOpen<T>(_ body: () async -> T) async -> T {
         await popover.stayingOpen(body)
-    }
-
-    func offer(_ entries: [MenuEntry], below action: LocalizedStringResource) -> Bool {
-        guard let button = list.footerButtons.first(where: { $0.title == action.text }) else { return false }
-        MenuAdapter.menu([entries]).popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + Theme.Space.xs), in: button)
-        return true
     }
 }

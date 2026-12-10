@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -5,6 +6,8 @@ import GitEngine
 /// A click selects one file, or deselects it when it is the only one; ⌘-click toggles a file, ⇧-click selects the range from the last clicked one.
 /// The table has no scroll view of its own: it is as tall as its rows and scrolls with the detail panel, which still limits the views to the visible ones.
 final class FileListView: NSView {
+    private static let fileRowIdentifier = NSUserInterfaceItemIdentifier("fileRow")
+
     struct Section {
         /// A link on the right of the header; a destructive one reads in the warning colour.
         struct Action {
@@ -291,12 +294,12 @@ extension FileListView: NSTableViewDataSource, NSTableViewDelegate {
         case let .file(index):
             let model = models[index]
             let cell: FileRowView
-            if let reused = tableView.makeView(withIdentifier: FileRowView.identifier, owner: nil) as? FileRowView {
+            if let reused = tableView.makeView(withIdentifier: Self.fileRowIdentifier, owner: nil) as? FileRowView {
                 cell = reused
                 cell.model = model
             } else {
                 cell = FileRowView(model: model)
-                cell.identifier = FileRowView.identifier
+                cell.identifier = Self.fileRowIdentifier
             }
             cell.isSelected = selection.contains(model.selection)
             cell.setHover(hover(of: cell, at: row))

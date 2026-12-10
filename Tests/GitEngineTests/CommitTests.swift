@@ -1,6 +1,6 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
-import GitBonsaiTestSupport
 
 final class CommitTests: XCTestCase {
     func testMessageKeepsHashLinesAndAmendRewritesIt() async throws {
@@ -12,16 +12,32 @@ final class CommitTests: XCTestCase {
         let repo = fixture.worktree
 
         let message = "Füge Datei hinzu 🌳\n\n#123 references an issue\nSecond line"
-        try await repo.commit(message: message, amend: false)
-        let first = await repo.lastCommitMessage()
-        XCTAssertEqual(first, message, "a line starting with # is part of the message, not a comment")
+        try await repo.commit(message: message)
+        let first = await repo.lastCommit()
+        XCTAssertEqual(first?.message, message, "a line starting with # is part of the message, not a comment")
 
         try fixture.write("b.txt", "b\n")
         try fixture.git("add", "b.txt")
-        try await repo.commit(message: "Rewritten", amend: true)
+        let head = try XCTUnwrap(first?.id)
+        XCTAssertEqual(head, try fixture.objectName("HEAD"))
+        try await repo.commit(message: "Rewritten", amend: head)
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%s"), "Rewritten")
         XCTAssertEqual(try fixture.objectName("HEAD~1"), base, "amend replaces the commit instead of adding one")
         XCTAssertEqual(try fixture.git("show", "--name-only", "--format=", "HEAD").split(separator: "\n").sorted(), ["a.txt", "b.txt"])
+    }
+
+    func testAmendRefusesACommitMadeSinceTheMessageWasRead() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        let shown = try fixture.commit("Shown in the form")
+        let newer = try fixture.commit("Made elsewhere", file: "elsewhere.txt")
+
+        do {
+            try await fixture.worktree.commit(message: "Shown in the form, edited", amend: shown)
+            XCTFail("The amend should refuse to replace the newer commit")
+        } catch is GitError { }
+        XCTAssertEqual(try fixture.objectName("HEAD"), newer)
+        XCTAssertEqual(try fixture.git("log", "-1", "--format=%s"), "Made elsewhere")
     }
 
     func testCommitAllTakesStagedUnstagedUntrackedAndDeletedFiles() async throws {

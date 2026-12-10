@@ -1,7 +1,7 @@
 import AppKit
 
 /// A toolbar action with several variants, split in two like a macOS split button: the main part runs the default variant, the chevron behind a divider opens all variants below the button.
-/// The default is the menu's first enabled entry, so the menus list it first. The chevron part adds a fixed width, so the button never changes size with the menu's contents.
+/// The default is the menu's first entry; while that one is disabled, the main part opens the variants as well, so a press never runs a variant nobody chose. The chevron part adds a fixed width, so the button never changes size with the menu's contents.
 /// While its operation runs, a spinner takes the glyph's place, the button stays pressed and every click opens `runningMenu` instead.
 final class MenuButton: NSButton, NSMenuDelegate {
     private let entries: () -> NSMenu
@@ -128,7 +128,10 @@ final class MenuButton: NSButton, NSMenuDelegate {
             return
         }
         let menu = entries()
-        guard let index = menu.items.firstIndex(where: { $0.isEnabled && !$0.isSeparatorItem && $0.action != nil }) else { return }
+        guard let index = menu.items.firstIndex(where: { !$0.isSeparatorItem }), menu.items[index].isEnabled, menu.items[index].action != nil else {
+            open(menu)
+            return
+        }
         menu.performActionForItem(at: index)
     }
 }

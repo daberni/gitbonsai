@@ -44,11 +44,6 @@ public enum RebaseSingleStep: Sendable, Equatable {
     case moveDown
 }
 
-extension RebasePlan {
-    /// The plan touches HEAD and nothing else: no commit above it and no other branch that would have to move along.
-    public var rewordsHeadAlone: Bool { onto == nil && steps.count == 1 && branches.isEmpty }
-}
-
 extension Worktree {
     /// The commits `base..HEAD`, oldest first, which an interactive rebase from `base` replays. Refuses a base outside HEAD's history and a range with merges that bring in commits the base lacks.
     public func rebaseCommits(after base: ObjectName) async throws -> [Commit] {
@@ -141,31 +136,6 @@ extension Worktree {
             plan.steps.swapAt(0, 1)
         }
         return plan
-    }
-
-    /// Gives the commit a plan of `singleStepPlan(.reword(_:), commit:)` starts with the new `message`.
-    /// HEAD alone is amended with `git commit --amend --only`, which leaves the index out, so staged changes stay staged and outside the commit; it can be undone like a rebase.
-    /// Everything else runs the plan; uncommitted changes are stashed for it and brought back with their staged state when `plan.autostash` is on.
-    public func reword(_ plan: RebasePlan, message: String) async throws -> InteractiveRebaseOutcome {
-        guard let commit = plan.steps.first?.commit else { throw RebasePlanError.nothingToRebase }
-        if plan.rewordsHeadAlone, await operationInProgress() == nil {
-            return .finished(firstCommit: try await amendHeadMessage(message))
-        }
-        var plan = plan
-        plan.steps[0].action = .reword
-        plan.messages[commit.id] = message
-        return try await startInteractiveRebase(plan)
-    }
-
-    /// Rewrites only HEAD's message and leaves `ORIG_HEAD` and an undo record as a finished rebase does; returns the new HEAD.
-    private func amendHeadMessage(_ message: String) async throws -> ObjectName {
-        let before = try await commit(of: .head)
-        let branch = await currentHead()?.branch
-        _ = try await runner.runWrite(["commit", "--amend", "--only", "--cleanup=whitespace", "-F", "-"], stdin: Data(message.utf8))
-        let after = try await commit(of: .head)
-        _ = try await runner.runWrite(["update-ref", "ORIG_HEAD", before.rawValue])
-        try await rebaseSession().finish(with: RebaseUndo(branch: branch, before: before, after: after, stacked: []))
-        return after
     }
 
     /// Runs `git rebase --interactive` with the todo list and messages of `plan`. git stopping at an `edit`, a conflict or a failed `exec` is no error: the rebase stays in progress and the banner takes over.

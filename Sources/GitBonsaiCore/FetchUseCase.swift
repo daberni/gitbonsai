@@ -1,0 +1,58 @@
+import Foundation
+import GitEngine
+
+@MainActor
+package protocol FetchDelegate: AnyObject {
+    func fetchDidFail(_ error: Error)
+}
+
+/// Fetches remote refs and refreshes the tab's repository state and history.
+@MainActor
+package final class FetchUseCase {
+    package weak var delegate: (any FetchDelegate)?
+    package private(set) var lastFailure: Error?
+    private let context: RepositoryContext
+
+    private var remoteActivity: RemoteActivity { context.state.remoteActivity }
+
+    package init(context: RepositoryContext) {
+        self.context = context
+    }
+
+    /// A fetch the user asked for: its failure goes to the delegate.
+    package func run(_ variant: FetchVariant) {
+        Task {
+            guard let error = await fetch(variant) else { return }
+            delegate?.fetchDidFail(error)
+        }
+    }
+
+    /// Runs one fetch variant; the status line names the command and its duration. Returns git's error so the caller can show its message.
+    /// New remote commits only enter the history through the log, so the fetch ends with an in-place refresh, which reads it when a ref points at a commit that is not loaded. A failed fetch may still have moved some refs.
+    /// A background fetch updates the fetch status without becoming the fetch the user can cancel. A cancelled fetch is no failure and returns nil.
+    package func fetch(_ variant: FetchVariant, background: Bool = false) async -> Error? {
+        if !background, remoteActivity.isRunning(.fetch) { return nil }
+        return await remoteActivity.run(.fetch, background: background) { [self] in await performFetch(variant) }
+    }
+
+    private func performFetch(_ variant: FetchVariant) async -> Error? {
+        context.loader?.setNotes([.command("\(variant.commandLine) …")])
+        let interval = Signposts.begin("fetch", variant.commandLine)
+        defer { interval.end() }
+        let start = ContinuousClock.now
+        do {
+            try await context.repository.fetch(variant)
+            lastFailure = nil
+            // A fetch moves no local branch and no HEAD, so it never takes the view to HEAD, whether the user or the timer started it.
+            await context.loader?.fetchDidFinish(.completed(variant.commandLine, elapsed: start.duration(to: .now)))
+            return nil
+        } catch is CancellationError {
+            await Task { await context.loader?.fetchDidFinish(.cancelled(variant.commandLine)) }.value
+            return nil
+        } catch {
+            lastFailure = error
+            await context.loader?.fetchDidFinish(.failed(variant.commandLine, elapsed: start.duration(to: .now), error: error))
+            return error
+        }
+    }
+}

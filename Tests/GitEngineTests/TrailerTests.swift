@@ -1,8 +1,8 @@
+import GitBonsaiTestSupport
 import Foundation
 import XCTest
 import GraphLayout
 @testable import GitEngine
-import GitBonsaiTestSupport
 
 final class TrailerTests: XCTestCase {
     func testParsesInterpretTrailersOutputWithFoldedAndUnicodeValues() {
@@ -48,10 +48,10 @@ final class TrailerTests: XCTestCase {
         try fixture.write("a.txt", "a\n")
         try fixture.git("add", "a.txt")
         let ada = CommitTrailer(key: CommitTrailer.coAuthorKey, value: "Ada <ada@example.com>")
-        try await fixture.worktree.commit(message: "Pair work\n\nBody.", amend: false, trailers: [ada], signOff: true)
+        try await fixture.worktree.commit(message: "Pair work\n\nBody.", trailers: [ada], signOff: true)
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%B"), "Pair work\n\nBody.\n\nCo-authored-by: Ada <ada@example.com>\nSigned-off-by: Fixture <fixture@example.com>")
 
-        try await fixture.worktree.commit(message: try fixture.git("log", "-1", "--format=%B"), amend: true, trailers: [ada], signOff: true)
+        try await fixture.worktree.commit(message: try fixture.git("log", "-1", "--format=%B"), amend: try fixture.objectName("HEAD"), trailers: [ada], signOff: true)
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%(trailers:only,unfold)").split(separator: "\n").count, 2, "amending with the same trailers does not repeat them")
     }
 

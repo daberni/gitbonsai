@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// A pane with nothing to show: a centred title with optional detail lines, and the bonsai drawing quietly at the lower right.

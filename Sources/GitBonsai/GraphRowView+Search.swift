@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// How a history row shows the commit search: rows that do not match fade except for their strands, and matched text gets a highlight.

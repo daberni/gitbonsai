@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The bar above the text for find (⌘F, ⌘G, ⇧⌘G) and go to line (⌘L); Esc or Done closes it.

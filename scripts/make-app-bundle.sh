@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds the app bundle from the `GitBonsai` product: release binary, its resource bundle with the compiled String Catalog, Info.plist, the compiled app icon (Assets.car plus a classic .icns) and a signature.
+# Builds the app bundle from the `GitBonsai` product: release binary, the resource bundles with the compiled String Catalogs of the app and GitBonsaiCore, Info.plist, the compiled app icon (Assets.car plus a classic .icns) and a signature.
 # Usage: scripts/make-app-bundle.sh [--release] [output directory, default .build/app]
 #   Without --release it builds "GitBonsai Dev.app" with bundle id app.gitbonsai.dev, so a bundle built for trying out never shares defaults, open tabs or settings with an installed release.
 #   --release builds GitBonsai.app with bundle id app.gitbonsai.
@@ -41,7 +41,7 @@ bin=$(swift build --package-path $root -c release --show-bin-path)
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp $bin/GitBonsai "$app/Contents/MacOS/GitBonsai"
-# Bundle.module looks for SwiftPM's resource bundle in Contents/Resources; it holds en.lproj and de.lproj compiled from Localizable.xcstrings.
+# Bundle.module looks for SwiftPM's resource bundles in Contents/Resources; the app's bundle holds en.lproj and de.lproj compiled from their own Localizable.xcstrings.
 cp -R $bin/GitBonsai_GitBonsai.bundle "$app/Contents/Resources/"
 # The text viewer's highlight queries.
 cp -R $bin/GitBonsai_TextViewerModel.bundle "$app/Contents/Resources/"

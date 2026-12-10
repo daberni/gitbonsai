@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// A small opaque capsule pinned to a corner of a control, such as the commit counts on the toolbar's Pull and Push buttons.

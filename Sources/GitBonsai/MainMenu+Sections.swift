@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The menu bar's layout: its menus in order and where each command, family and AppKit action sits.
@@ -79,7 +80,6 @@ extension MainMenu {
             .command(.unstageAll),
             .command(.discardAll),
             .separator,
-            .command(.toggleFile),
             .command(.discardFile),
             .family("staging.hunk."),
             .family("staging.lines."),

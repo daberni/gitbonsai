@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Column captions above the history, aligned with the columns the rows draw. The boundaries can be dragged, and a right click picks the columns.

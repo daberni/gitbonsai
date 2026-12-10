@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -19,14 +20,13 @@ final class ComparisonDetail: NSObject {
     var onFilesReplaced: (([FileRowView.Model]) -> Void)?
     private(set) var comparison: CommitComparison?
     private(set) var sinceMergeBase = false
-    private let worktree: Worktree
-    private var repository: Repository { worktree.repository }
+    private let model: ComparisonModel
     private var loadTask: Task<Void, Never>?
 
-    init(commits: [Commit], workingTreeBase: Commit? = nil, worktree: Worktree, label: (_ font: NSFont, _ color: NSColor) -> NSTextField) {
+    init(commits: [Commit], workingTreeBase: Commit?, worktree: Worktree, label: (_ font: NSFont, _ color: NSColor) -> NSTextField) {
         self.commits = commits
         self.workingTreeBase = workingTreeBase
-        self.worktree = worktree
+        model = ComparisonModel(worktree: worktree)
         headline = label(Theme.title, Theme.ink)
         command = label(Theme.monoSmall, Theme.inkMuted)
         note = label(Theme.caption, Theme.inkMuted)
@@ -47,10 +47,10 @@ final class ComparisonDetail: NSObject {
             loadTask = Task { [weak self] in await self?.loadWorkingTreeFiles(against: base, replacing: false) }
             return
         }
-        let repository = repository
+        let model = model
         let commits = commits
         loadTask = Task { [weak self] in
-            let comparison = await repository.comparison(of: commits)
+            let comparison = await model.comparison(of: commits)
             guard let self, !Task.isCancelled else { return }
             self.comparison = comparison
             describe()
@@ -114,51 +114,26 @@ final class ComparisonDetail: NSObject {
     // MARK: Files
 
     private func loadWorkingTreeFiles(against base: Commit, replacing: Bool) async {
-        guard let comparison = try? await worktree.workingTreeComparison(with: base.id), !Task.isCancelled else { return }
-        let source = DiffSource.workingTree(base: base.id)
-        var sections = [FileListView.Section(title: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list"), rows: comparison.tracked.map { Self.row($0, source: source) })]
-        if !comparison.untracked.isEmpty {
-            sections.append(FileListView.Section(title: String(localized: "detail.comparison.untracked", defaultValue: "Untracked", bundle: .module, comment: "Section header of the untracked files in a comparison with the working directory"), rows: comparison.untracked.map { Self.row($0, source: source) }))
-        }
-        show(sections, files: comparison.tracked + comparison.untracked, replacing: replacing)
+        guard let files = await model.files(against: base.id), !Task.isCancelled else { return }
+        show(files, replacing: replacing)
     }
 
     private func loadFiles(replacing: Bool) async {
-        guard let comparison else { return }
-        var sections: [FileListView.Section] = []
-        var all: [ChangedFile] = []
-        switch comparison {
-        case .pair(let older, let newer, let base):
-            let from = sinceMergeBase ? base ?? older.id : older.id
-            let files = (try? await repository.changedFiles(from: from, to: newer.id)) ?? []
-            all = files
-            sections = [FileListView.Section(title: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list"), rows: files.map { Self.row($0, source: .revisions(base: from, target: newer.id)) })]
-        case .run(let run):
-            guard let oldest = run.last, let from = try? await repository.base(before: oldest) else { return }
-            let files = (try? await repository.changedFiles(from: from, to: run[0].id)) ?? []
-            all = files
-            sections = [FileListView.Section(title: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list"), rows: files.map { Self.row($0, source: .revisions(base: from, target: run[0].id)) })]
-        case .separate(let commits):
-            let repository = repository
-            let perCommit = await withTaskGroup(of: (Int, [ChangedFile]).self) { group in
-                for (index, commit) in commits.enumerated() {
-                    group.addTask { (index, (try? await repository.changedFiles(of: commit)) ?? []) }
-                }
-                var result = [[ChangedFile]](repeating: [], count: commits.count)
-                for await (index, files) in group { result[index] = files }
-                return result
-            }
-            all = perCommit.flatMap { $0 }
-            sections = zip(commits, perCommit).map { commit, files in
-                FileListView.Section(title: "\(commit.shortID)  \(commit.subject)", rows: files.map { Self.row($0, source: .commit(commit)) })
-            }
-        }
-        guard !Task.isCancelled else { return }
-        show(sections, files: all, replacing: replacing)
+        guard let comparison, let files = await model.files(in: comparison, sinceMergeBase: sinceMergeBase), !Task.isCancelled else { return }
+        show(files, replacing: replacing)
     }
 
-    private func show(_ sections: [FileListView.Section], files all: [ChangedFile], replacing: Bool) {
+    private func show(_ files: [ComparisonModel.Files], replacing: Bool) {
         guard let list else { return }
+        let sections = files.map { group in
+            let title = switch group.group {
+            case .files: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list")
+            case .untracked: String(localized: "detail.comparison.untracked", defaultValue: "Untracked", bundle: .module, comment: "Section header of the untracked files in a comparison with the working directory")
+            case .commit(let commit): "\(commit.shortID)  \(commit.subject)"
+            }
+            return FileListView.Section(title: title, rows: group.changed.map { Self.row($0, source: group.source) })
+        }
+        let all = files.flatMap(\.changed)
         let total = all.compactMap(\.stat).reduce(DiffStat(added: 0, removed: 0)) { DiffStat(added: $0.added + $1.added, removed: $0.removed + $1.removed) }
         let summary = NSMutableAttributedString(string: String(localized: "detail.files.count", defaultValue: "\(all.count) files", bundle: .module) + " · ", attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted])
         summary.append(FileRowView.statText(total))
@@ -175,7 +150,7 @@ final class ComparisonDetail: NSObject {
 
 extension DetailView {
     /// Several selected commits, or one with the working directory: what they compare and the files that differ.
-    func showComparison(of commits: [Commit], workingTreeBase: Commit? = nil, worktree: Worktree) -> ComparisonDetail {
+    func showComparison(of commits: [Commit], workingTreeBase: Commit?, worktree: Worktree) -> ComparisonDetail {
         reset(title: String(localized: "detail.comparison.title", defaultValue: "Comparison", bundle: .module, comment: "Detail panel title while several commits are selected"))
         let panel = ComparisonDetail(commits: commits, workingTreeBase: workingTreeBase, worktree: worktree) { [unowned self] font, color in label("", font: font, color: color, wraps: true) }
         add(panel.headline)

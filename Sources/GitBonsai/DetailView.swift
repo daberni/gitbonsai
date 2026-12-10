@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -146,14 +147,15 @@ final class DetailView: NSView {
     /// The pencil after the subject, where editing the message belongs; disabled with the reason as tooltip where the message cannot be edited.
     func editButton(access: InteractiveRebaseUseCase.RewordAccess) -> NSButton {
         let button = LinkButton(target: self, action: #selector(editMessagePressed(_:)))
-        button.image = Glyph.pencil.templateImage(size: Theme.MessageEditor.pencil, accessibilityDescription: String(localized: "commit.action.editMessage", defaultValue: "Edit Message", bundle: .module))
+        button.image = Glyph.pencil.templateImage(size: Theme.MessageEditor.pencil, accessibilityDescription: CommandSpec.editMessage.title.text)
         button.imagePosition = .imageOnly
         button.contentTintColor = Theme.inkMuted
         switch access {
         case .allowed:
             button.toolTip = String(localized: "detail.commit.editToolTip", defaultValue: "Edit message (\(CommandShortcut.editMessage.display))", bundle: .module)
-        case let .disabled(reason):
+        case let .disabled(blocker):
             button.isEnabled = false
+            let reason = blocker.reason
             button.toolTip = String(localized: "detail.commit.editDisabledToolTip", defaultValue: "Can’t edit the message: \(reason)", bundle: .module)
         }
         return button
@@ -185,11 +187,12 @@ final class DetailView: NSView {
         guard let lead = titleRow?.lead, let titleLabel = lead.arrangedSubviews.first, let box = lead.superview else { return }
         let button = LinkButton(target: self, action: #selector(discardAllPressed(_:)))
         let configuration = NSImage.SymbolConfiguration(pointSize: Theme.Detail.DiscardAll.symbol, weight: .regular)
-        let title = String(localized: "detail.workingDirectory.discardAll", defaultValue: "Discard all Changes…", bundle: .module, comment: "Tooltip of the trash in the working directory's title")
+        let title = String(localized: "detail.workingDirectory.discardAll", defaultValue: "Discard all staged and unstaged changes…", bundle: .module)
         button.image = NSImage(systemSymbolName: "trash", accessibilityDescription: title)?.withSymbolConfiguration(configuration)
         button.imagePosition = .imageOnly
         button.contentTintColor = Theme.inkMuted
         button.toolTip = title
+        button.setAccessibilityLabel(title)
         button.setAccessibilityIdentifier("detail.discardAll")
         button.translatesAutoresizingMaskIntoConstraints = false
         // Centred on the title's capitals rather than on its baseline, which would sit the icon low.

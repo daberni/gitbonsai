@@ -1,7 +1,9 @@
+import GitBonsaiTestSupport
 import AppKit
 import XCTest
 import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// Popping or applying a stash brings its changes back into the working directory, so the history selects that row.
 @MainActor
@@ -14,21 +16,22 @@ final class StashSelectionTests: XCTestCase {
         _ = try repo.git(["stash", "push", "-u", "-q", "-m", "Aside"])
 
         let fixture = TabFixture(repo)
-        let controller = RepositoryViewController(context: fixture.context)
+        let controller = fixture.controller
         let window = Snapshot.window(for: controller.view, size: CGSize(width: 1200, height: 500), appearance: .aqua)
         defer { window.close() }
-        fixture.model.load()
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
+        fixture.model.loader.load()
+        try await waitUntil { !fixture.model.loader.isLoading && fixture.model.state.history.commitCount > 0 }
 
-        for (name, run) in [("apply", controller.stashActions.apply), ("pop", controller.stashActions.pop)] {
+        for title in ["Apply Stash", "Pop Stash"] {
             // The applied changes go away again so the pop does not collide with them.
-            if name == "pop" { _ = try repo.git(["clean", "-fdq"]) }
+            if title == "Pop Stash" { _ = try repo.git(["clean", "-fdq"]) }
             controller.history.navigate(to: try repo.objectName("HEAD~3"))
-            let stash = try XCTUnwrap(fixture.model.snapshot.stashes.first)
-            run(stash.commitID)
-            try await waitUntil { controller.history.selectedID == HistoryModel.wipID }
-            XCTAssertEqual(controller.history.selectedID, HistoryModel.wipID, name)
+            let stash = try XCTUnwrap(fixture.model.state.snapshot.stashes.first)
+            let menu = fixture.controller.stashMenu(stash.commitID)
+            try XCTUnwrap(menu.entry(title)).run()
+            try await waitUntil { controller.history.selectedID == HistoryRows.wipID }
+            XCTAssertEqual(controller.history.selectedID, HistoryRows.wipID, title)
         }
-        XCTAssertTrue(fixture.model.snapshot.stashes.isEmpty, "the pop removed the stash")
+        XCTAssertTrue(fixture.model.state.snapshot.stashes.isEmpty, "the pop removed the stash")
     }
 }

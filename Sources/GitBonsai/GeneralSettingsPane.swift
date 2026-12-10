@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import GitEngine
 import SwiftUI
 
@@ -23,7 +24,7 @@ struct GeneralSettingsPane: View {
         }
         Section {
             Picker(selection: $model.language) {
-                ForEach(AppLanguage.Choice.allCases, id: \.self) { language in
+                ForEach(AppSettings.Language.allCases, id: \.self) { language in
                     Text(Self.title(language)).tag(language)
                 }
             } label: {
@@ -36,7 +37,7 @@ struct GeneralSettingsPane: View {
     }
 
     /// Each language is named in itself, so it can be found whatever the interface shows now.
-    private static func title(_ language: AppLanguage.Choice) -> LocalizedStringResource {
+    private static func title(_ language: AppSettings.Language) -> LocalizedStringResource {
         switch language {
         case .system: LocalizedStringResource("settings.general.language.system", defaultValue: "System Language", bundle: .module, comment: "Interface language that follows the system's language order.")
         case .de: .verbatim("Deutsch")

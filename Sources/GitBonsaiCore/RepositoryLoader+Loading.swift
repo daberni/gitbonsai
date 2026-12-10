@@ -1,0 +1,86 @@
+import Foundation
+import GitEngine
+import GraphLayout
+
+/// The first read of the repository: the history streams in while the snapshot is read beside it.
+extension RepositoryLoader {
+    /// Streams history from scratch. An explicit focus applies even if the previous load has yet to produce a row.
+    package func load(focus: HistoryFocusBehavior? = nil) {
+        loadTask?.cancel()
+        worktreeStatusTask?.cancel()
+        runningRefresh?.task.cancel()
+        runningRefresh = nil
+        // Start the read before the caller goes on building its views. The read leaves the main actor before it can finish.
+        loadTask = Task.immediate { [weak self] in await self?.loadHistory(focus: focus) }
+    }
+
+    private func loadHistory(focus: HistoryFocusBehavior?) async {
+        var attemptFocus = focus ?? (history.rows.isEmpty ? nil : .keepSelection)
+        let result = await readWorktree { worktree in
+            if let attemptFocus {
+                history.reset()
+                onChange?(.reset(attemptFocus))
+            }
+            let previousOperation = operationProgress
+            let outcome = await loadHistory(in: worktree, order: history.order)
+            attemptFocus = history.rows.isEmpty ? nil : .current
+            return (previousOperation, outcome)
+        }
+        guard let (previousOperation, outcome) = result, !Task.isCancelled else { return }
+        history.computeReachability(head: headSHA)
+        loadTask = nil
+        onChange?(.repositoryRead(previousOperation: previousOperation))
+        switch outcome {
+        case .finished: onActivity?(.historyLoaded(refresh: nil))
+        case .failed(let error): onActivity?(.logFailed(error))
+        case .cancelled: break
+        }
+        history.writeCommitGraphOnce(of: repository)
+    }
+
+    private nonisolated func loadHistory(in worktree: Worktree, order: HistoryOrder) async -> LogLoader.Outcome {
+        let load = Signposts.begin("history.load", worktree.path.string)
+        defer { load.end(Task.isCancelled ? "cancelled" : "finished") }
+        let opening = Signposts.begin("repository.open", worktree.path.string)
+        let prelude = await RepositorySnapshot.Prelude.read(worktree)
+        guard !Task.isCancelled else {
+            opening.end("cancelled")
+            return .cancelled
+        }
+        let log = LogLoader(worktree: worktree, stashesByCommit: prelude.stashesByCommit, head: prelude.status?.head?.commit, worktreeHeads: prelude.worktreeHeads, order: order).start()
+        async let snapshotTask: Void = completeSnapshot(prelude, in: worktree)
+        async let fetchTask: Void = loadLastFetch()
+        let outcome = await streamLog(log, prelude: prelude, opening: opening)
+        _ = await (snapshotTask, fetchTask)
+        return outcome
+    }
+
+    /// Adds the refs to what the prelude read and swaps the result in as the first snapshot, without waiting for the log; the worktrees' counters follow into it.
+    private func completeSnapshot(_ prelude: RepositorySnapshot.Prelude, in worktree: Worktree) async {
+        async let progress = worktree.operationInProgress()
+        async let configuredRemotes = try? worktree.repository.remotes()
+        async let pullMode = worktree.repository.defaultPullMode()
+        let refs = await Result { try await repository.refListing() }
+        let (operationProgress, remotes, defaultPullMode) = await (progress, configuredRemotes, pullMode)
+        guard !Task.isCancelled else { return }
+        apply(prelude.snapshot(refs: (try? refs.get()) ?? RefListing(), remotes: remotes ?? snapshot.remotes, defaultPullMode: defaultPullMode), status: prelude.status, operationProgress: operationProgress)
+        if case .failure(let error) = refs { onActivity?(.refsFailed(error)) }
+        gatherWorktreeStatuses()
+    }
+
+    private func streamLog(_ running: LogLoader.Running, prelude: RepositorySnapshot.Prelude, opening: Signposts.Interval) async -> LogLoader.Outcome {
+        guard !Task.isCancelled else {
+            running.producer.cancel()
+            opening.end("cancelled")
+            return .cancelled
+        }
+        return await history.stream(running, head: prelude.status?.head?.commit, status: prelude.status, opening: opening, onChange: { change in
+            switch change {
+            case .appended(let range): onChange?(.rowsAppended(range))
+            case .shifted: onChange?(.rowsShifted)
+            }
+        }, onProgress: { duration in
+            onActivity?(.historyReading(duration))
+        })
+    }
+}

@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -78,7 +79,7 @@ extension SidebarView: NSOutlineViewDelegate {
         case .worktree(let info, _):
             if let head = info.worktree.headSHA { onSelectCommit?(head) }
         case .row(let row):
-            if let target = row.target.map({ ObjectName($0) }), row.ref != nil || target == HistoryModel.wipID || target == model?.headSHA, !node.isExpandable { onSelectCommit?(target) }
+            if let target = row.target.map({ ObjectName($0) }), row.ref != nil || target == HistoryRows.wipID || target == model?.headSHA, !node.isExpandable { onSelectCommit?(target) }
         case .header:
             break
         }

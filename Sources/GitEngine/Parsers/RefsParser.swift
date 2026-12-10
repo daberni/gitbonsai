@@ -2,7 +2,7 @@ import Foundation
 
 /// Parses `git for-each-ref` output in the format produced by `formatArgument` into a `RefListing`.
 enum RefsParser {
-    /// `--format=` argument: refname, objecttype, objectname, peeled objectname (`*objectname`), upstream, upstream track (`[ahead 1, behind 2]`), peeled objecttype, creator date and subject, and the date and subject of the commit an annotated tag points to.
+    /// `--format=` argument: refname, objecttype, objectname, peeled objectname (`*objectname`), upstream, upstream track (`[ahead 1, behind 2]`), peeled objecttype, creator date and subject, the date and subject of the commit an annotated tag points to, and the upstream's remote and its ref there.
     static let fields = ["%(refname)", "%(objecttype)", "%(objectname)", "%(*objectname)", "%(upstream)", "%(upstream:track)", "%(*objecttype)", "%(creatordate:unix)", "%(contents:subject)", "%(*committerdate:unix)", "%(*subject)", "%(upstream:remotename)", "%(upstream:remoteref)"]
     static var formatArgument: String { FieldRecords.formatArgument(fields, terminator: "%00") }
 
@@ -21,7 +21,10 @@ enum RefsParser {
                 listing.branches.append(Branch(ref: ref, commit: ObjectName(fields[2]), upstream: upstream, ahead: ahead, behind: behind))
                 listing.commitSummaries[ref] = summary(ObjectName(fields[2]), date: fields[7], subject: fields[8])
             case .remoteTrackingBranch:
-                listing.remoteTrackingBranches.append(RemoteTrackingBranch(ref: ref, commit: ObjectName(fields[2]), remote: remote(of: ref, among: remotes)))
+                let branch = RemoteTrackingBranch(ref: ref, commit: ObjectName(fields[2]), remote: remote(of: ref, among: remotes))
+                // `<remote>/HEAD` is the remote's alias for its default branch, not a branch of its own.
+                guard branch.branchOnRemote.branchName != "HEAD" else { continue }
+                listing.remoteTrackingBranches.append(branch)
                 listing.commitSummaries[ref] = summary(ObjectName(fields[2]), date: fields[7], subject: fields[8])
             case .tag:
                 let isAnnotated = fields[1] == "tag"

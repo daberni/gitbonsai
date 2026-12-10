@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The standard About panel with the licensing summary, the purchase link and the licensee as credits.

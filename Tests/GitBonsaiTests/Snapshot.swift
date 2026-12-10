@@ -2,6 +2,7 @@ import AppKit
 import CoreImage
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// Renders views off screen in light and dark and compares them with reference PNGs in `Tests/__Snapshots__`, outside the test target, which stay on the machine and out of the repository.
 /// A missing reference is recorded on the first run and compared on later ones; delete the folder to record anew after an intended change or an OS update. The references belong to the machine and OS build that recorded them (`machine.txt`); on another the comparison is skipped.

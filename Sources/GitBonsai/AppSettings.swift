@@ -1,6 +1,7 @@
 import System
 import AppKit
 import Avatars
+import GitBonsaiCore
 import GitEngine
 
 /// User preferences shared across the app. The settings window edits them; features read them where they need them.
@@ -114,8 +115,12 @@ final class AppSettings {
 
     /// The interface language from the next launch on. A choice other than the system's is stored as the app's own `AppleLanguages`, the way the system settings store a language per app;
     /// it goes into the same domain as every preference, so a domain other than the app's own never changes its language.
-    var language: AppLanguage.Choice {
-        get { defaults.string(forKey: "language").flatMap(AppLanguage.Choice.init) ?? .system }
+    enum Language: String, CaseIterable {
+        case system, de, en
+    }
+
+    var language: Language {
+        get { defaults.string(forKey: "language").flatMap(Language.init) ?? .system }
         set {
             store(newValue == .system ? nil : newValue.rawValue, forKey: "language")
             if newValue == .system { defaults.removeObject(forKey: "AppleLanguages") } else { defaults.set([newValue.rawValue], forKey: "AppleLanguages") }
@@ -153,11 +158,6 @@ final class AppSettings {
         set { defaults.set(newValue, forKey: "lastSettingsSection") }
     }
 
-    /// Hands the stored appearance to AppKit; called once at launch, before the first window.
-    func apply() {
-        NSApp.appearance = appearance.nsAppearance
-    }
-
     private func store(_ value: Any?, forKey key: String) {
         if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
         NotificationCenter.default.post(name: Self.didChange, object: self)
@@ -172,17 +172,4 @@ extension ExternalApps.Kind {
         case .terminal: "Terminal"
         }
     }
-}
-
-/// The stand-in for an author without avatar, derived from the address so it looks the same in every repository and the detail panel.
-enum AvatarFallbackStyle: String, CaseIterable {
-    /// Muted initials on the node's background; the only stand-in with "Initials only".
-    case initials
-    /// Initials in a palette colour picked by the address hash, on a wash of the same colour.
-    case tintedInitials
-    /// A mirrored 5×5 pattern in a palette colour picked by the address hash.
-    case pattern
-
-    /// The stand-in drawn while pictures are shown.
-    static let preferred: AvatarFallbackStyle = .tintedInitials
 }

@@ -30,23 +30,23 @@ extension Repository {
         }
     }
 
-    /// Tags are the same when their refs name the same object; for annotated tags that is the tag object, so a tag recreated on the same commit still differs.
-    /// `otherLocal` are the local tags of trees and blobs: the remote may have them too, and they are no tags only the remote has.
-    public static func compareTags(local: [Tag], otherLocal: [Ref: ObjectName] = [:], remote: [Ref: RemoteTag]) -> [Ref: TagSyncState] {
+    /// How one tag name compares with one remote, nil when neither side has it as a tag. Tags are the same when their refs name the same object; for annotated tags that is the tag object, so a tag recreated on the same commit still differs.
+    /// `otherLocal` is the object of a local tag of a tree or a blob: the remote may have it too, and it is no tag only the remote has.
+    public static func compareTag(local: Tag?, otherLocal: ObjectName?, remote: RemoteTag?) -> TagSyncState? {
+        if let local {
+            guard let remote else { return .localOnly }
+            return remote.object == local.object ? .same : .differs(local: local, remote: remote)
+        }
+        if let otherLocal { return remote?.object == otherLocal ? .same : nil }
+        return remote.map(TagSyncState.remoteOnly)
+    }
+
+    /// `compareTag` for every tag name either side has.
+    public static func compareTags(local: [Tag], otherLocal: [Ref: ObjectName], remote: [Ref: RemoteTag]) -> [Ref: TagSyncState] {
+        let localByName = Dictionary(local.map { ($0.ref, $0) }) { first, _ in first }
         var states: [Ref: TagSyncState] = [:]
-        for tag in local {
-            if let remoteTag = remote[tag.ref] {
-                states[tag.ref] = remoteTag.object == tag.object ? .same : .differs(local: tag, remote: remoteTag)
-            } else {
-                states[tag.ref] = .localOnly
-            }
-        }
-        for (name, object) in otherLocal where remote[name]?.object == object {
-            states[name] = .same
-        }
-        let names = Set(local.map(\.ref)).union(otherLocal.keys)
-        for (name, target) in remote where !names.contains(name) {
-            states[name] = .remoteOnly(target)
+        for name in Set(localByName.keys).union(otherLocal.keys).union(remote.keys) {
+            states[name] = compareTag(local: localByName[name], otherLocal: otherLocal[name], remote: remote[name])
         }
         return states
     }

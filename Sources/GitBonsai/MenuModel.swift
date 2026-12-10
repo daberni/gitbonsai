@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import Foundation
 import GitEngine
 
@@ -109,10 +110,82 @@ enum MenuContext: Equatable {
     case sidebar
     /// The menu of one ref pill of a history row.
     case historyPill
-    /// The menu of a whole history row; `refs` are the pills it shows.
-    case historyRow(refs: [PillRef])
 
     var isHistory: Bool { self != .sidebar }
+}
+
+@MainActor
+protocol BranchMenuContributing {
+    func sections(for menu: BranchMenuContext) -> MenuSections
+}
+
+@MainActor
+struct BranchMenuContext {
+    let ref: Ref
+    let place: MenuContext
+    let state: RepositoryState
+    var snapshot: RepositorySnapshot { state.snapshot }
+    let remote: RemoteTrackingBranch?
+    /// The local branch already supplies shared actions on this history pill.
+    let sharesLocalPill: Bool
+    /// Merge and rebase share the same history reachability check.
+    let integrationTarget: Ref?
+
+    init(ref: Ref, place: MenuContext, state: RepositoryState) {
+        self.ref = ref
+        self.place = place
+        self.state = state
+        remote = ref.kind == .branch ? nil : state.snapshot.refs.remoteTrackingBranch(ref)
+        sharesLocalPill = place.isHistory && remote.map(state.snapshot.hasLocalCounterpart(of:)) == true
+        let offersIntegration = ref.kind == .branch ? !state.isCheckedOut(ref) : remote != nil && !sharesLocalPill
+        integrationTarget = offersIntegration ? state.branchIntegrationTarget(for: ref) : nil
+    }
+}
+
+enum WorktreeMenuPlace {
+    case sidebar
+    /// The worktree shares a menu with a commit, so Remove names the worktree explicitly.
+    case historyPill
+    /// The enclosing branch menu already offers the switch.
+    case branchSubmenu
+}
+
+@MainActor
+protocol TagMenuContributing {
+    func sections(for name: Ref, commit: ObjectName?, state: RepositoryState) -> MenuSections
+}
+
+@MainActor
+protocol WorktreeMenuContributing {
+    func sections(for worktree: Worktree, isShown: Bool, in place: WorktreeMenuPlace) -> MenuSections
+}
+
+@MainActor
+protocol StashMenuContributing {
+    func sections(for id: ObjectName, state: RepositoryState) -> MenuSections
+}
+
+@MainActor
+protocol CommitMenuContributing {
+    func sections(for row: CommitMenuContext, subject: PillRef?) -> MenuSections
+}
+
+/// A commit row of the history a commit menu is built for.
+@MainActor
+struct CommitMenuContext {
+    let commit: Commit
+    let pills: [PillRef]
+    let state: RepositoryState
+    var snapshot: RepositorySnapshot { state.snapshot }
+    let isHead: Bool
+    let isReachableFromHead: Bool
+
+    func branches(named name: String) -> (local: Ref?, remotes: [Ref]) {
+        let refs = snapshot.refsByCommit[commit.id] ?? []
+        let local = refs.first { $0.kind == .branch && $0.shortName == name }
+        let remotes = refs.filter { snapshot.refs.remoteTrackingBranch($0)?.branchOnRemote.shortName == name }
+        return (local, remotes)
+    }
 }
 
 /// The groups every ref and commit menu shares, in the order they show. Ref and commit sections fill the same groups, so a combined menu zips them by meaning instead of stacking one section above the other.
@@ -140,12 +213,5 @@ struct MenuSections {
 
     static func + (lhs: MenuSections, rhs: MenuSections) -> MenuSections {
         MenuSections(refs: lhs.refs + rhs.refs, goThere: lhs.goThere + rhs.goThere, sync: lhs.sync + rhs.sync, integrate: lhs.integrate + rhs.integrate, remove: lhs.remove + rhs.remove, create: lhs.create + rhs.create, change: lhs.change + rhs.change, copy: lhs.copy + rhs.copy)
-    }
-}
-
-/// "Copy <SHA>", copying the full SHA.
-extension MenuEntry {
-    @MainActor static func copySHA(_ sha: ObjectName, to pasteboard: Pasteboard) -> MenuEntry {
-        MenuEntry(LocalizedStringResource("commit.menu.copySHA", defaultValue: "Copy \(sha.pill)", bundle: .module)) { pasteboard.copy(sha.rawValue) }
     }
 }

@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Component tokens of the history: search, rows, ref labels, and the lists of the sidebar panels.

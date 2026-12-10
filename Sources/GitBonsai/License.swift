@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// The licensing model: free for personal and noncommercial use, a paid license for commercial use, on trust. Nothing here checks or limits anything.

@@ -2,6 +2,7 @@ import Foundation
 import GitEngine
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 final class OutlineStateStoreTests: XCTestCase {
     private var defaults: UserDefaults!

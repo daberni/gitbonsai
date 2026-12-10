@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -73,7 +74,12 @@ extension DiffViewController {
             words = read.words
             apply(read.diff, full: read.full, encoding: read.encoding, onlyLeftOut: read.onlyLeftOut, scrolling: load.scroll)
         case .failure(let error):
-            let message = DiffViewModel.failureMessage(error)
+            let message: String
+            if let gitError = error as? GitError {
+                message = gitError.details ?? gitError.localizedDescription
+            } else {
+                message = error.localizedDescription
+            }
             // A reload that fails, such as on a lock held for a moment, says nothing about the file and keeps what is shown.
             if load.closesWhenGone, self.selection == selection { return }
             self.selection = selection

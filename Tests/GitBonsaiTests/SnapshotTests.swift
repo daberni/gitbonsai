@@ -1,8 +1,10 @@
+import GitBonsaiTestSupport
 import System
 import AppKit
 import XCTest
 import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// The main screens rendered off screen in light and dark, against references in `__Snapshots__` (see `Snapshot`).
 @MainActor
@@ -38,14 +40,15 @@ final class SnapshotTests: XCTestCase {
 
     /// A loaded tab in an off-screen window, with the newest commit selected.
     private func tab(in repo: FixtureRepo, appearance: NSAppearance.Name, size: CGSize = SnapshotTests.size, prepare: (UserDefaults) -> Void = { _ in }) async throws -> (TabFixture, RepositoryViewController, NSWindow) {
-        let fixture = TabFixture(repo)
-        prepare(fixture.context.app.persistence.defaults)
-        // The history draws its dates itself, where `Snapshot` cannot blank them; they would change as the fixed dates age.
-        fixture.context.app.persistence.defaults.set(["date"], forKey: "hiddenColumns")
-        let controller = RepositoryViewController(context: fixture.context)
+        let fixture = TabFixture(repo) { defaults in
+            prepare(defaults)
+            // The history draws its dates itself. Hide them so the fixed dates do not age between runs.
+            defaults.set(["date"], forKey: "hiddenColumns")
+        }
+        let controller = fixture.controller
         let window = Snapshot.window(for: controller.view, size: size, appearance: appearance)
-        if fixture.model.history.loaded.commitCount == 0 { fixture.model.load() }
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
+        if fixture.model.state.history.commitCount == 0 { fixture.model.loader.load() }
+        try await waitUntil { !fixture.model.loader.isLoading && fixture.model.state.history.commitCount > 0 }
         controller.history.select(row: 0, scroll: true)
         try await settle()
         return (fixture, controller, window)
@@ -93,7 +96,7 @@ final class SnapshotTests: XCTestCase {
         let repo = try repository()
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
-            let head = try XCTUnwrap(fixture.model.history.commits.first)
+            let head = try XCTUnwrap(fixture.model.state.history.commits.first)
             controller.openFile(FileSelection(path: "Leaves.swift", originalPath: nil, source: .commit(head)))
             try await settle()
             // Syntax colours come in off the main thread; under load they can take longer than the settle.
@@ -202,7 +205,7 @@ final class SnapshotTests: XCTestCase {
             try await waitUntil { controller.historyPane.current === controller.conflicts.view }
             try await settle()
             let bar = CommandBarController(persistence: fixture.context.app.persistence)
-            bar.open(in: window, commands: [Command(id: "probe", title: .verbatim("Open in Editor"), glyph: .symbol("chevron.left.forwardslash.chevron.right"), context: "repo · Visual Studio Code") {}])
+            bar.open(in: window, commands: [Command(id: "probe", title: .verbatim("Open in Editor"), glyph: .symbol("chevron.left.forwardslash.chevron.right"), context: "repo · Visual Studio Code", action: .run {})])
             let panel = try XCTUnwrap(window.contentView?.subviews.compactMap { ($0 as? CommandBarOverlay)?.panel }.first)
             window.contentView?.layoutSubtreeIfNeeded()
             let paneTop = controller.historyPane.convert(controller.historyPane.bounds, to: nil).maxY
@@ -254,69 +257,76 @@ final class SnapshotTests: XCTestCase {
         let repo = try repository()
         for (name, look) in Self.looks {
             let (fixture, _, window) = try await tab(in: repo, appearance: look)
-            try XCTUnwrap(fixture.menus.rowMenu(for: fixture.model.history.commits[0].id).entry("Create Tag…")).run()
-            try await waitUntil { fixture.prompter.lastForm != nil }
-            let form = try XCTUnwrap(fixture.prompter.lastForm)
-            form.fill(["name": "v0.2"])
-            form.prepare()
-            form.alert.window.appearance = NSAppearance(named: look)
-            form.alert.applyRefText()
-            try Snapshot.assert(sheet: form.alert.window, named: "form-createTag-\(name)")
-            window.close()
+            defer { SheetUI.dismiss(on: window); window.close() }
+            fixture.prompter.formParent = window
+            try XCTUnwrap(fixture.controller.rowMenu(for: fixture.model.state.history.commits[0].id).entry("Create Tag…")).run()
+            let sheet = try await SheetUI.presented(on: window)
+            sheet.appearance = NSAppearance(named: look)
+            let field = try SheetUI.control(NSTextField.self, identifiedBy: "formSheet.name", in: sheet)
+            SheetUI.enter("v0.2", in: field)
+            try Snapshot.assert(sheet: sheet, named: "form-createTag-attached-\(name)")
+            try SheetUI.control(NSButton.self, identifiedBy: "formSheet.cancel", in: sheet).performClick(nil)
+            try await waitUntil { !fixture.prompter.isPresentingSnapshotForm }
         }
     }
 
     /// Deleting a tag that origin has offers origin, checked, and says the remote deletion has no Undo.
     func testDeleteTagForm() async throws {
-        let menus = try MenuFixtureRepo()
+        let menus = try RepositoryFixture()
         defer { menus.remove() }
         _ = try menus.repo.git("push", "-q", "origin", "v1")
         for (name, look) in Self.looks {
             let (fixture, _, window) = try await tab(in: menus.repo, appearance: look)
-            await fixture.tags.reload()
-            try await waitUntil { fixture.tags.isSettled }
-            fixture.tags.delete(.tag("v1"))
-            try await waitUntil { fixture.prompter.lastForm != nil }
-            let form = try XCTUnwrap(fixture.prompter.lastForm)
-            form.prepare()
-            form.alert.window.appearance = NSAppearance(named: look)
-            form.alert.applyRefText()
-            try Snapshot.assert(sheet: form.alert.window, named: "form-deleteTag-\(name)")
-            window.close()
+            await fixture.model.loader.reloadRemoteTags()
+            try await waitUntil { !fixture.isAskingRemoteTags }
+            defer { SheetUI.dismiss(on: window); window.close() }
+            fixture.prompter.formParent = window
+            let menu = fixture.controller.tagMenu(.tag("v1"))
+            try XCTUnwrap(menu.entry("Delete v1…")).run()
+            let sheet = try await SheetUI.presented(on: window)
+            sheet.appearance = NSAppearance(named: look)
+            try Snapshot.assert(sheet: sheet, named: "form-deleteTag-attached-\(name)")
+            try SheetUI.control(NSButton.self, identifiedBy: "formSheet.cancel", in: sheet).performClick(nil)
+            try await waitUntil { !fixture.prompter.isPresentingSnapshotForm }
         }
     }
 
     /// The worktree's pill and the checkbox with the branch pill each keep their own line, also with long names.
-    func testRemoveWorktreeForm() throws {
+    func testRemoveWorktreeForm() async throws {
         for (name, look) in Self.looks {
-            let form = ActionForm(title: LocalizedStringResource("worktree.remove.title", defaultValue: "Remove Worktree?", bundle: .module), names: RefString(marked: Pill.worktree("engineering-docs-domain-with-a-much-longer-folder-name").marked), confirm: LocalizedStringResource("worktree.remove.confirm", defaultValue: "Remove", bundle: .module))
+            let form = FormSheet(title: LocalizedStringResource("worktree.remove.title", defaultValue: "Remove Worktree?", bundle: .module), names: RefString(marked: Pill.worktree("engineering-docs-domain-with-a-much-longer-folder-name").marked), confirm: LocalizedStringResource("common.remove", defaultValue: "Remove", bundle: .module))
             form.addCheckbox(LocalizedStringResource("worktree.remove.deleteBranch", defaultValue: "Also delete branch \(Ref.localBranch("codex/engineering-docs-domain-with-a-much-longer-branch-name").pill)", bundle: .module), checked: true)
-            form.prepare()
-            form.alert.window.appearance = NSAppearance(named: look)
-            form.alert.applyRefText()
-            try Snapshot.assert(sheet: form.alert.window, named: "form-removeWorktree-\(name)")
+            try await snapshot(form, appearance: look, named: "form-removeWorktree-attached-\(name)")
         }
     }
 
     /// A long squash message opens at its first line, inset from the border, in a box that grows to its limit and scrolls.
-    func testSquashForm() throws {
+    func testSquashForm() async throws {
         let paragraph = "Nothing follows the parent links in the title line any more, so they sit in the same place for commits, merges, stashes and the working directory."
         let message = "Keep the parent links at the right end of the title line\n\n" + Array(repeating: paragraph, count: 4).joined(separator: "\n\n")
         for (name, look) in Self.looks {
-            let form = ActionForm(title: LocalizedStringResource("rebase.squash.sheet.title", defaultValue: "Squash \(2) Commits", bundle: .module), confirm: LocalizedStringResource("rebase.squash.sheet.confirm", defaultValue: "Squash", bundle: .module))
+            let form = FormSheet(title: LocalizedStringResource("rebase.squash.sheet.title", defaultValue: "Squash \(2) Commits", bundle: .module), confirm: LocalizedStringResource("rebase.squash.sheet.confirm", defaultValue: "Squash", bundle: .module))
             form.addMessage(label: LocalizedStringResource("rebase.squash.sheet.message", defaultValue: "Message", bundle: .module), value: message)
-            form.prepare()
-            form.alert.window.appearance = NSAppearance(named: look)
-            form.alert.applyRefText()
-            try Snapshot.assert(sheet: form.alert.window, named: "form-squash-\(name)")
+            try await snapshot(form, appearance: look, named: "form-squash-attached-\(name)")
         }
+    }
+
+    private func snapshot(_ form: FormSheet, appearance: NSAppearance.Name, named name: String) async throws {
+        let parent = Snapshot.window(for: NSView(), size: Theme.Window.defaultSize, appearance: appearance)
+        defer { SheetUI.dismiss(on: parent); parent.close() }
+        let presentation = Task { await form.run(on: parent) }
+        let sheet = try await SheetUI.presented(on: parent)
+        sheet.appearance = NSAppearance(named: appearance)
+        try Snapshot.assert(sheet: sheet, named: name)
+        try SheetUI.control(NSButton.self, identifiedBy: "formSheet.cancel", in: sheet).performClick(nil)
+        _ = await presentation.value
     }
 
     /// A confirmation with two long names wraps them as full pills above its sentence.
     func testLongNameConfirmation() throws {
         for (name, look) in Self.looks {
             let alert = NSAlert()
-            alert.setConfirmation(LocalizedStringResource("branch.deleteWithWorktree.title", defaultValue: "Delete Branch and Worktree?", bundle: .module), names: RefString(marked: Ref.localBranch("task/TIMR-13355-migrate-existing-requests-to-the-new-approval-flow").pill.marked + " " + Pill.worktree("timr-backend-TIMR-13355-migrate-existing-requests").marked))
+            alert.setConfirmation(RefString(LocalizedStringResource("branch.deleteWithWorktree.title", defaultValue: "Delete Branch and Worktree?", bundle: .module)), names: RefString(marked: Ref.localBranch("task/TIMR-13355-migrate-existing-requests-to-the-new-approval-flow").pill.marked + " " + Pill.worktree("timr-backend-TIMR-13355-migrate-existing-requests").marked))
             alert.addButton(withTitle: "Delete Worktree and Branch")
             alert.addButton(withTitle: "Cancel")
             alert.window.appearance = NSAppearance(named: look)
@@ -326,13 +336,23 @@ final class SnapshotTests: XCTestCase {
     }
 
     /// A failure sheet with its actions and git's output.
-    func testFailureSheet() throws {
+    func testFailureSheet() async throws {
         for (name, look) in Self.looks {
-            let sheet = FailureSheet(title: RefString(verbatim: "Push rejected"), summary: RefString(verbatim: "The remote has commits that main does not have."), details: "! [rejected]        main -> main (fetch first)\nerror: failed to push some refs", actions: [FailureAction(title: "Pull") {}], pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name("snapshots"))))
-            sheet.window.appearance = NSAppearance(named: look)
-            sheet.details?.isExpanded = true
-            sheet.fitToContent()
-            try Snapshot.assert(sheet: sheet.window, named: "failure-\(name)")
+            let sheet = FailureSheet(title: RefString(verbatim: "Push rejected"), summary: RefString(verbatim: "The remote has commits that main does not have."), details: "! [rejected]        main -> main (fetch first)\nerror: failed to push some refs", actions: [Confirmation<Bool>.Button(title: "Pull", choice: true)], pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name("snapshots"))))
+            let parent = Snapshot.window(for: NSView(), size: Theme.Window.defaultSize, appearance: look)
+            defer {
+                SheetUI.dismiss(on: parent)
+                parent.close()
+            }
+            let presentation = Task { await sheet.run(on: parent) }
+            let window = try await SheetUI.presented(on: parent)
+            window.appearance = NSAppearance(named: look)
+            let disclosure = try SheetUI.control(NSButton.self, identifiedBy: "failure.output", in: window)
+            disclosure.performClick(nil)
+            XCTAssertTrue(disclosure.isAccessibilityExpanded())
+            try Snapshot.assert(sheet: window, named: "failure-\(name)")
+            SheetUI.dismiss(on: parent)
+            _ = await presentation.value
         }
     }
 
@@ -341,7 +361,7 @@ final class SnapshotTests: XCTestCase {
         let repo = try repository()
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look) { DiffPreferences(defaults: $0).options = DiffOptions(showsInvisibles: true) }
-            let head = try XCTUnwrap(fixture.model.history.commits.first)
+            let head = try XCTUnwrap(fixture.model.state.history.commits.first)
             controller.openFile(FileSelection(path: "Leaves.swift", originalPath: nil, source: .commit(head)))
             try await settle()
             // Syntax colours come in off the main thread; under load they can take longer than the settle.
@@ -443,7 +463,7 @@ final class SnapshotTests: XCTestCase {
         _ = try repo.git(["worktree", "add", "-q", linked.path, "feature/leaves"])
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
-            try await waitUntil { fixture.model.snapshot.worktrees.count == 2 && fixture.model.snapshot.worktrees.allSatisfy { $0.status != nil } }
+            try await waitUntil { fixture.model.state.snapshot.worktrees.count == 2 && fixture.model.state.snapshot.worktrees.allSatisfy { $0.status != nil } }
             try await settle()
             let sidebar = controller.sidebar
             if let folder = sidebar.row(of: "folder:remote:origin/feature/"), let node = sidebar.node(atRow: folder) { sidebar.toggle(node) }
@@ -461,7 +481,7 @@ final class SnapshotTests: XCTestCase {
                 preferences.mode = .file
                 preferences.options = DiffOptions(showsInvisibles: true)
             }
-            let head = try XCTUnwrap(fixture.model.history.commits.first)
+            let head = try XCTUnwrap(fixture.model.state.history.commits.first)
             controller.openFile(FileSelection(path: "Leaves.swift", originalPath: nil, source: .commit(head)))
             try await settle()
             try Snapshot.assert(controller.view, named: "whole-file-\(name)")
@@ -487,7 +507,7 @@ final class SnapshotTests: XCTestCase {
         _ = try repo.git(["commit", "-q", "-am", "Prune and graft"], date: date)
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look) { DiffPreferences(defaults: $0).mode = .file }
-            let head = try XCTUnwrap(fixture.model.history.commits.first)
+            let head = try XCTUnwrap(fixture.model.state.history.commits.first)
             controller.openFile(FileSelection(path: "Branches.swift", originalPath: nil, source: .commit(head)))
             try await settle()
             let ruler = controller.diff.fileOverview
@@ -508,8 +528,9 @@ final class SnapshotTests: XCTestCase {
         _ = try repo.git(["tag", "-a", "v0.2", "-m", "Second release", "HEAD~1"])
         for (name, look) in Self.looks {
             let fixture = TabFixture(repo)
-            let panel = PanelController(source: fixture.tags)
+            let panel = fixture.controller.tagPanel
             try await fixture.load()
+            await fixture.model.loader.reloadRemoteTags()
             let list = panel.list
             let window = Snapshot.window(for: list, size: list.fittingSize, appearance: look)
             try Snapshot.assert(list, named: "panel-tags-\(name)")
@@ -530,10 +551,11 @@ final class SnapshotTests: XCTestCase {
         _ = try repo.git(["tag", "v0.2", "HEAD~1"])
         for (name, look) in Self.looks {
             let fixture = TabFixture(repo)
-            let panel = PanelController(source: fixture.tags)
+            let panel = fixture.controller.tagPanel
             try await fixture.load()
+            await fixture.model.loader.reloadRemoteTags()
             // The remote answers on its own; the list shows its marks only once it has.
-            try await waitUntil { fixture.tags.isSettled && !panel.list.isBusy }
+            try await waitUntil { !fixture.isAskingRemoteTags && !panel.list.isBusy }
             let list = panel.list
             let window = Snapshot.window(for: list, size: list.fittingSize, appearance: look)
             try Snapshot.assert(list, named: "panel-tags-remote-\(name)")
@@ -566,7 +588,7 @@ final class SnapshotTests: XCTestCase {
         _ = try repo.git(["stash", "push", "-u", "-q", "-m", "Half a tree"], date: "2024-01-01T08:00:00+0000")
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
-            let stash = try XCTUnwrap(fixture.model.snapshot.stashes.first)
+            let stash = try XCTUnwrap(fixture.model.state.snapshot.stashes.first)
             controller.history.select(row: try fixture.row(of: stash.commitID), scroll: true)
             try await settle()
             try Snapshot.assert(controller.view, named: "stash-\(name)")
@@ -594,8 +616,8 @@ final class SnapshotTests: XCTestCase {
         let first = try repo.git(["rev-list", "--max-parents=0", "main"]).trimmingCharacters(in: .whitespacesAndNewlines)
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
-            let commit = try XCTUnwrap(fixture.model.history.commits.first { $0.id.rawValue == first })
-            controller.compareWithWorkingDirectory(commit)
+            let commit = try XCTUnwrap(fixture.model.state.history.commits.first { $0.id.rawValue == first })
+            controller.history.compareWithWorkingDirectory(commit)
             try await settle()
             XCTAssertEqual(controller.comparison?.headline.stringValue, "\(commit.shortID) → Working Directory")
             try Snapshot.assert(controller.view, named: "compare-workdir-\(name)")
@@ -612,14 +634,22 @@ final class SnapshotTests: XCTestCase {
             let refs = try await repository.refListing()
             let head = await worktree.commitSummary(.head)
             let current: [RefCatalog.Item] = head.map { [.head(branch: .localBranch("main"), commit: $0)] } ?? []
+            let catalog = RefCatalog(refs: refs, current: current)
+            let question = BranchWorktreeSheet.Question(worktree: worktree, purpose: .branch, checkoutBlocker: nil, existingBranches: ["main", "feature/leaves"], catalog: catalog, selection: current.first, suggestedName: nil)
             let picker = RefPicker(worktree: worktree)
-            picker.setCatalog(RefCatalog(refs: refs, current: current), selection: current.first)
-            let form = NewBranchViewController(repository: repository, existingBranches: ["main", "feature/leaves"], picker: picker) { FilePath("/tmp/\($0)") }
-            let sheet = NewBranchSheet(form: form)
-            sheet.window.appearance = NSAppearance(named: look)
-            form.nameInput.stringValue = "feature/roots"
-            sheet.window.setContentSize(form.view.fittingSize)
-            try Snapshot.assert(sheet: sheet.window, named: "sheet-newBranch-\(name)")
+            picker.setCatalog(catalog, selection: question.selection)
+            let form = BranchWorktreeSheet(question: question, picker: picker, pasteboard: Pasteboard(pasteboard: NSPasteboard.withUniqueName()))
+            let parent = Snapshot.window(for: NSView(), size: Theme.Window.defaultSize, appearance: look)
+            defer { SheetUI.dismiss(on: parent); parent.close() }
+            let presentation = Task { await form.run(on: parent) { _ in } }
+            let window = try await SheetUI.presented(on: parent)
+            window.appearance = NSAppearance(named: look)
+            let field = try SheetUI.control(NSTextField.self, identifiedBy: "branchWorktree.name", in: window)
+            SheetUI.enter("feature/roots", in: field)
+            try await waitUntil { SheetUI.find(NSControl.self, identifiedBy: "branchWorktree.create", in: window)?.isEnabled == true }
+            try Snapshot.assert(sheet: window, named: "sheet-newBranch-attached-\(name)")
+            SheetUI.dismiss(on: parent)
+            await presentation.value
         }
     }
 

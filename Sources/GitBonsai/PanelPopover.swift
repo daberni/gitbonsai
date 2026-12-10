@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// A transient popover that shows a `PanelListView` next to the sidebar row it belongs to.
@@ -19,9 +20,6 @@ final class PanelPopover: NSObject, NSPopoverDelegate {
     }
 
     var isShown: Bool { popover.isShown }
-
-    /// The window AppKit hosts the popover in, while it is shown.
-    var window: NSWindow? { isShown ? list.window : nil }
 
     func show(relativeTo rect: NSRect, of view: NSView) {
         list.layoutSubtreeIfNeeded()

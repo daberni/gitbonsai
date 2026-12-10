@@ -1,6 +1,7 @@
 import AppKit
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// The working directory joins a ⌘-click selection only as the partner of one commit, which compares that commit with the working tree.
 final class HistoryMultiSelectionTests: XCTestCase {

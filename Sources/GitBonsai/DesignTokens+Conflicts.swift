@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Component tokens of the conflict view in the history pane.

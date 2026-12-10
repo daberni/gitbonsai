@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import Avatars
 
@@ -6,7 +7,9 @@ let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 let persistence = Persistence(defaults: .standard)
 let settings = AppSettings(persistence: persistence)
-let context = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: .general), avatarCacheDirectory: AvatarStore.defaultCacheDirectory, avatarTransport: URLSessionAvatarFetcher(), trace: TraceSink(subsystem: "app.gitbonsai"))
+let supportDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
+let avatarCacheDirectory = supportDirectory.appendingPathComponent("GitBonsai/Avatars", isDirectory: true)
+let context = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: .general), avatarCacheDirectory: avatarCacheDirectory, avatarTransport: URLSessionAvatarFetcher(), trace: TraceSink(subsystem: "app.gitbonsai"))
 let delegate = AppDelegate(context: context)
 app.delegate = delegate
 app.run()

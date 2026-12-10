@@ -1,5 +1,6 @@
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// Where a commit's avatar sits when the graph is wider than its column.
 @MainActor

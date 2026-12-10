@@ -1,0 +1,47 @@
+import AppKit
+
+/// A sheet window that answers Esc and ⏎ itself when no control took the key, wherever the focus is.
+/// Tab follows its controls top to bottom and left to right; setting `initialFirstResponder` would otherwise leave it without a key view loop.
+final class SheetWindow: NSWindow {
+    var onCancel: (() -> Void)?
+    var onReturn: (() -> Void)?
+
+    override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask, backing backingStoreType: NSWindow.BackingStoreType, defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: style, backing: backingStoreType, defer: flag)
+        autorecalculatesKeyViewLoop = true
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        onCancel?()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        switch event.keyCode {
+        case KeyCode.escape: onCancel?()
+        case KeyCode.return, KeyCode.keypadEnter: onReturn?()
+        default: super.keyDown(with: event)
+        }
+    }
+}
+
+extension NSWindow {
+    /// Presents this window as a sheet and waits for the modal response.
+    func runSheet(on parent: NSWindow) async -> NSApplication.ModalResponse {
+        await withCheckedContinuation { continuation in
+            parent.beginSheet(self) { continuation.resume(returning: $0) }
+        }
+    }
+
+    /// Fits the sheet to its content while keeping its top edge fixed.
+    func fitSheetToContent(animate: Bool = false) {
+        guard let content = contentView else { return }
+        content.layoutSubtreeIfNeeded()
+        var frame = frameRect(forContentRect: NSRect(origin: .zero, size: content.fittingSize))
+        frame.origin = NSPoint(x: self.frame.minX, y: self.frame.maxY - frame.height)
+        setFrame(frame, display: true, animate: animate)
+    }
+
+    func endSheet(with response: NSApplication.ModalResponse) {
+        sheetParent?.endSheet(self, returnCode: response)
+    }
+}

@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -35,7 +36,11 @@ enum ImageDiffLoader {
         guard case .sides(let old, let new) = sides else { return .lfsPointer }
         let (oldState, newState) = (state(of: old), state(of: new))
         // A text diff exists only for text images such as SVG; a binary diff has none to offer.
-        guard diff.isBinary || oldState.isImage || newState.isImage else { return nil }
+        switch (oldState, newState) {
+        case (.image, _), (_, .image): break
+        case _ where diff.isBinary: break
+        default: return nil
+        }
         return .images(old: oldState, new: newState, offersText: !diff.isBinary)
     }
 
@@ -54,12 +59,5 @@ enum ImageDiffLoader {
         let bitmap = image.representations.first as? NSBitmapImageRep
         let pixelSize = bitmap.map { CGSize(width: $0.pixelsWide, height: $0.pixelsHigh) }
         return .image(ImagePreview(image: image, pixelSize: pixelSize, byteCount: data.count))
-    }
-}
-
-private extension ImageSideState {
-    var isImage: Bool {
-        if case .image = self { return true }
-        return false
     }
 }

@@ -1,6 +1,7 @@
 import AppKit
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// A message that wraps to one more line once a legacy scroller takes its width must still settle on one height; a launch with such a message selected crashed with AppKit's "more Layout Window passes than there are views" exception.
 @MainActor

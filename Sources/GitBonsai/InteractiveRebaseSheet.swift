@@ -1,5 +1,7 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
+import Foundation
 
 /// The interactive rebase sheet: "from <old base> to <target>" at the top, the steps newest on top and the resulting history side by side on one grid, the message of the selected step
 /// below both, hints and options at the bottom. Sizes come from `Theme.InteractiveRebase` and hold through Auto Layout at any size between the sheet's limits. It returns the plan to run, or nil when cancelled.
@@ -7,41 +9,42 @@ import GitEngine
 final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     private typealias M = Theme.InteractiveRebase
 
-    let model: InteractiveRebaseModel
-    let window: NSWindow
-    let list: RebaseStepList
-    let preview = RebasePreviewView()
-    let basePicker: RebaseBasePicker
-    let messageView: NSTextView
+    private let model: InteractiveRebaseUseCase.Model
+    private let window: NSWindow
+    private let list: RebaseStepList
+    private let preview = RebasePreviewView()
+    private let basePicker: RebaseBasePicker
+    private let messageView: NSTextView
     private let messageScroll: TextArea
     private let messageCaption = NSTextField(labelWithString: "")
     private let summary = NSTextField(labelWithString: "")
     private let problem = NSTextField(labelWithString: "")
     /// Published commits are only mentioned, quietly: the push asks before `--force-with-lease`.
     private let hint = NSTextField(labelWithString: "")
-    private(set) var updateRefsBox: NSButton?
-    private(set) var autostashBox: NSButton?
-    let startButton = NSButton(title: String(localized: "rebase.sheet.start", defaultValue: "Start Rebase", bundle: .module), target: nil, action: nil)
-    let cancelButton = NSButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module), target: nil, action: nil)
+    private var updateRefsBox: NSButton?
+    private var autostashBox: NSButton?
+    private let startButton = NSButton(title: String(localized: "rebase.sheet.start", defaultValue: "Start Rebase", bundle: .module), target: nil, action: nil)
+    private let cancelButton = NSButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module), target: nil, action: nil)
     /// The step whose message the editor shows.
     private var messageIndex: Int?
-    /// Says whether the commits above HEAD would be published, for the current old base.
-    var publishedHint: (Int) -> RefString? = { _ in nil }
 
-    init(model: InteractiveRebaseModel, basePicker: RebaseBasePicker, columnStore: ColumnStore) {
+    init(model: InteractiveRebaseUseCase.Model, basePicker: RebaseBasePicker, columnStore: ColumnStore) {
         self.model = model
         self.basePicker = basePicker
         list = RebaseStepList(model: model, store: columnStore)
         messageScroll = TextArea()
         messageView = messageScroll.textView
+
         window = NSWindow(contentRect: NSRect(origin: .zero, size: M.size), styleMask: [.titled, .resizable, .docModalWindow], backing: .buffered, defer: false)
         super.init()
         window.contentMinSize = M.minimumSize
         window.contentMaxSize = M.maximumSize
         window.title = String(localized: "rebase.sheet.title", defaultValue: "Interactive Rebase", bundle: .module)
         window.contentView = FillView(color: Theme.surface0)
+
         build()
         model.onChange = { [weak self] in self?.modelChanged() }
+        basePicker.onSelectionChange = { [weak self] in self?.updateStartButton() }
         model.onReload = { [weak self] in self?.reload() }
         list.onSelect = { [weak self] index in self?.showMessage(of: index) }
         reload()
@@ -50,10 +53,9 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     /// Shows the sheet on `parent` and waits for the answer.
     func run(on parent: NSWindow) async -> RebasePlan? {
         window.initialFirstResponder = list.table
-        let response = await withCheckedContinuation { continuation in
-            parent.beginSheet(window) { continuation.resume(returning: $0) }
-        }
-        return response == .OK ? model.plan : nil
+        let response = await window.runSheet(on: parent)
+        basePicker.cancelPendingLoad()
+        return response == .OK && basePicker.hasAppliedSelection ? model.plan : nil
     }
 
     // MARK: Layout
@@ -129,7 +131,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         buttons.spacing = Theme.Space.s
 
         let root = window.contentView!
-        let parts: [NSView] = [title, basePicker.view, keys, listFrame, previewFrame, messageCaption, messageScroll, notes, buttons]
+        let parts: [NSView] = [title, basePicker, keys, listFrame, previewFrame, messageCaption, messageScroll, notes, buttons]
         for part in parts {
             part.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(part)
@@ -140,10 +142,10 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
             title.topAnchor.constraint(equalTo: root.topAnchor, constant: M.inset),
             title.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: M.inset),
             title.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -M.inset),
-            basePicker.view.topAnchor.constraint(equalTo: title.bottomAnchor, constant: Theme.Space.s),
-            basePicker.view.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            basePicker.view.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -M.inset),
-            keys.topAnchor.constraint(equalTo: basePicker.view.bottomAnchor, constant: Theme.Space.s),
+            basePicker.topAnchor.constraint(equalTo: title.bottomAnchor, constant: Theme.Space.s),
+            basePicker.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            basePicker.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -M.inset),
+            keys.topAnchor.constraint(equalTo: basePicker.bottomAnchor, constant: Theme.Space.s),
             keys.leadingAnchor.constraint(equalTo: title.leadingAnchor),
             keys.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -M.inset),
 
@@ -183,6 +185,35 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         autostashBox?.state = model.plan.autostash ? .on : .off
     }
 
+    /// "3 commits afterwards, 1 dropped"; for an unchanged list onto another commit, how many move there.
+    private var summaryText: RefString {
+        let unchanged = model.isUnchanged
+        if unchanged && model.plan.movesBase {
+            return RefString(LocalizedStringResource("rebase.summary.moveOnto", defaultValue: "\(model.original.count) commits move onto \(InteractiveRebaseUseCase.Model.targetName(model.namedRef).marked)", bundle: .module))
+        }
+        if unchanged {
+            return RefString(LocalizedStringResource("rebase.sheet.nothingChanged", defaultValue: "Nothing changed", bundle: .module))
+        }
+        let dropped = model.plan.steps.filter { $0.action == .drop }.count
+        let resulting = model.plan.result.count
+        // Each count is a complete item of its own, listed like a status line.
+        var parts = [String(localized: "rebase.summary.commitsAfterwards", defaultValue: "\(resulting) commits afterwards", bundle: .module, comment: "Rebase sheet summary: how many commits the branch has after the rebase.")]
+        if dropped > 0 { parts.append(String(localized: "rebase.summary.dropped", defaultValue: "\(dropped) dropped", bundle: .module, comment: "Rebase sheet summary: how many commits are dropped.")) }
+        let folded = model.plan.steps.filter { $0.action.foldsIntoPrevious }.count
+        if folded > 0 { parts.append(String(localized: "rebase.summary.combined", defaultValue: "\(folded) combined", bundle: .module, comment: "Rebase sheet summary: how many commits squash or fixup into the commit below.")) }
+        return RefString(verbatim: parts.joined(separator: ", "))
+    }
+
+    /// Why the plan cannot start, in the sheet's words.
+    private var planProblemText: RefString? {
+        switch model.plan.problem {
+        case let .nothingToFoldInto(commit)?: RefString(LocalizedStringResource("rebase.error.cannotFold", defaultValue: "\(commit.id.pill) can’t fold into the commit below: no commit stays below it.", bundle: .module))
+        case let .emptyMessage(commit)?: RefString(LocalizedStringResource("rebase.error.emptyMessage", defaultValue: "The commit from \(commit.id.pill) needs a message.", bundle: .module))
+        // A plan reports only the two above; the other errors come from reading or running a rebase.
+        default: nil
+        }
+    }
+
     // MARK: Updates
 
     /// A new range: new rows, the first one selected.
@@ -193,7 +224,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         let merges = model.range.flattenedMerges
         let flattened = merges == 0 ? nil : String(localized: "rebase.sheet.mergesFlattened", defaultValue: "\(merges) merges in the range are flattened, as git rebase does without --rebase-merges", bundle: .module)
         // Two independent hints, each a complete sentence.
-        let hintText = RefString(marked: [publishedHint(model.published)?.marked, flattened].compactMap { $0 }.joined(separator: " · "))
+        let hintText = RefString(marked: [model.published?.text.marked, flattened].compactMap { $0 }.joined(separator: " · "))
         hint.setText(hintText)
         hint.toolTip = hintText.plain
         updateRefsBox?.isEnabled = !model.plan.branches.isEmpty
@@ -204,12 +235,14 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     private func modelChanged() {
         list.refresh()
         preview.show(model)
-        summary.setText(model.isUnchanged && !model.plan.movesBase ? RefString(LocalizedStringResource("rebase.sheet.nothingChanged", defaultValue: "Nothing changed", bundle: .module)) : model.summary)
-        let problemText = model.problemText ?? (model.plan.dropsEverything ? RefString(LocalizedStringResource("rebase.sheet.allDropped", defaultValue: "All commits dropped: \(model.branch.pill) will be reset to \(model.targetCommit.id.pill).", bundle: .module)) : nil)
+        summary.setText(summaryText)
+        updateStartButton()
+
+        let problemText = planProblemText ?? (model.plan.dropsEverything ? RefString(LocalizedStringResource("rebase.sheet.allDropped", defaultValue: "All commits dropped: \(model.branch.pill) will be reset to \(model.targetCommit.id.pill).", bundle: .module)) : nil)
         problem.textColor = model.plan.problem == nil ? Theme.ochre : Theme.persimmon
         problem.setText(problemText ?? RefString(verbatim: " "))
         problem.toolTip = problemText?.plain
-        startButton.isEnabled = model.canStart
+
         // The editor keeps what is being typed; a change elsewhere, such as squash on another row, shows the new group message.
         if window.firstResponder !== messageView { showMessage(of: list.selectedIndex) }
     }
@@ -257,13 +290,17 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     @objc private func updateRefsChanged(_ sender: NSButton) { model.setUpdateRefs(sender.state == .on) }
     @objc private func autostashChanged(_ sender: NSButton) { model.setAutostash(sender.state == .on) }
 
+    private func updateStartButton() {
+        startButton.isEnabled = model.canStart && basePicker.hasAppliedSelection
+    }
+
     @objc private func start() {
         guard startButton.isEnabled else { return }
-        window.sheetParent?.endSheet(window, returnCode: .OK)
+        window.endSheet(with: .OK)
     }
 
     @objc private func cancel() {
-        window.sheetParent?.endSheet(window, returnCode: .cancel)
+        window.endSheet(with: .cancel)
     }
 }
 

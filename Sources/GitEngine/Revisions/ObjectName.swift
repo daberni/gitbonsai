@@ -15,14 +15,14 @@ public struct ObjectName: RawRepresentable, Hashable, Comparable, Sendable, Coda
     }
 
     /// The abbreviation the app shows; git's own `--abbrev` may differ.
-    public var short: String { String(rawValue.prefix(7)) }
+    public static let shortLength = 7
+
+    public var short: String { String(rawValue.prefix(Self.shortLength)) }
 
     public var description: String { rawValue }
 
     public static func < (lhs: ObjectName, rhs: ObjectName) -> Bool { lhs.rawValue < rhs.rawValue }
-}
 
-extension ObjectName {
     /// The object as a revision, for an operation that also accepts refs and expressions.
     public var revision: Revision { Revision(rawValue: rawValue) }
 }

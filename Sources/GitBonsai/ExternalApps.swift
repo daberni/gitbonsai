@@ -1,6 +1,4 @@
-import System
 import AppKit
-import UniformTypeIdentifiers
 
 /// An editor or terminal the app knows how to open a folder in.
 struct ExternalApp: Equatable {
@@ -17,12 +15,9 @@ struct ExternalApp: Equatable {
     let name: String
     let bundleID: String
     var opening: Opening = .document
-
-    /// Where the app is installed, or nil.
-    @MainActor var url: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) }
 }
 
-/// Finds editors and terminals and opens files and folders in them, as chosen in the settings.
+/// The editors and terminals the app knows, and how each takes a file or folder.
 @MainActor
 enum ExternalApps {
     static let terminalBundleID = "com.apple.Terminal"
@@ -103,16 +98,24 @@ enum ExternalApps {
         let isShown: Bool
     }
 
-    /// Installed apps of the catalog, then apps the system lists as able to run a shell script file (terminals only; for editors that list is mostly browsers and office apps), then the ones added in the settings.
+    /// The app at `url` as an entry, with the catalog's way of opening when it is a known app.
+    static func app(at url: URL) -> ExternalApp? {
+        guard let bundle = Bundle(url: url), let id = bundle.bundleIdentifier else { return nil }
+        let known = Kind.allCases.flatMap(\.catalog).first { $0.bundleID == id }
+        return known ?? ExternalApp(name: FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""), bundleID: id)
+    }
+
+    /// Installed apps of the catalog, then apps the system lists as able to run a shell script file (terminals only; for editors that list is mostly browsers and office apps), then the ones added in the settings, once per bundle ID.
     static func choices(_ kind: Kind, settings: AppSettings) -> [Choice] {
+        let workspace = NSWorkspace.shared
         let hidden = Set(settings.hiddenApps(kind))
-        var found: [(ExternalApp, URL)] = kind.catalog.compactMap { app in app.url.map { (app, $0) } }
-        func add(_ url: URL) {
-            guard let app = app(at: url), !found.contains(where: { $0.0.bundleID == app.bundleID }) else { return }
+        var found: [(ExternalApp, URL)] = kind.catalog.compactMap { app in workspace.urlForApplication(withBundleIdentifier: app.bundleID).map { (app, $0) } }
+        var ids = Set(found.map { $0.0.bundleID })
+        let discovered = kind == .terminal ? workspace.urlsForApplications(toOpen: .unixExecutable) : []
+        for url in discovered + settings.addedApps(kind) {
+            guard let app = app(at: url), ids.insert(app.bundleID).inserted else { continue }
             found.append((app, url))
         }
-        if kind == .terminal { NSWorkspace.shared.urlsForApplications(toOpen: .unixExecutable).forEach(add) }
-        settings.addedApps(kind).forEach(add)
         return found.map { Choice(app: $0.0, url: $0.1, isShown: !hidden.contains($0.0.bundleID)) }
     }
 
@@ -128,20 +131,12 @@ enum ExternalApps {
         return choices.first(where: \.isShown)
     }
 
-    /// The editor for a repository. This is the one place to ask; a per-repository choice (`gitbonsai.editor` in git config) would be looked up here first.
-    static func editor(forRepository path: FilePath?, settings: AppSettings) -> Choice? {
+    static func editor(settings: AppSettings) -> Choice? {
         preferred(.editor, settings: settings)
     }
 
     static func terminal(settings: AppSettings) -> Choice? {
         preferred(.terminal, settings: settings)
-    }
-
-    /// The app at `url` as an entry, with the catalog's way of opening when it is a known app.
-    static func app(at url: URL) -> ExternalApp? {
-        guard let bundle = Bundle(url: url), let id = bundle.bundleIdentifier else { return nil }
-        let known = Kind.allCases.flatMap(\.catalog).first { $0.bundleID == id }
-        return known ?? ExternalApp(name: FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""), bundleID: id)
     }
 
     static func openInTerminal(_ folder: URL, settings: AppSettings) {
@@ -163,54 +158,25 @@ enum ExternalApps {
 
     /// Hands the file or folder to the app the way it supports.
     static func open(_ item: URL, in app: ExternalApp, at appURL: URL, completion: (@MainActor @Sendable (Error?) -> Void)? = nil) {
-        let plan = plan(for: item, in: app, at: appURL)
-        switch plan {
-        case .document(let items, let application):
-            NSWorkspace.shared.open(items, withApplicationAt: application, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-                Task { @MainActor in completion?(error) }
-            }
-        case .url(let url, let application):
-            NSWorkspace.shared.open([url], withApplicationAt: application, configuration: NSWorkspace.OpenConfiguration()) { _, error in
-                Task { @MainActor in completion?(error) }
-            }
-        case .process(let binary, let arguments):
+        let finished: @Sendable (NSRunningApplication?, Error?) -> Void = { _, error in Task { @MainActor in completion?(error) } }
+        switch app.opening {
+        case .document:
+            NSWorkspace.shared.open([item], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration(), completionHandler: finished)
+        case .binary(let name, let arguments):
             let process = Process()
-            process.executableURL = binary
-            process.arguments = arguments
+            process.executableURL = appURL.appendingPathComponent("Contents/MacOS/\(name)")
+            process.arguments = arguments + [item.path]
             do {
                 try process.run()
                 completion?(nil)
             } catch {
                 completion?(error)
             }
-        }
-    }
-
-    enum Plan: CustomStringConvertible {
-        case document([URL], application: URL)
-        case url(URL, application: URL)
-        case process(URL, arguments: [String])
-
-        var description: String {
-            switch self {
-            case .document(let items, let application): "open \(items.map(\.path).joined(separator: " ")) with \(application.path)"
-            case .url(let url, let application): "open \(url.absoluteString) with \(application.path)"
-            case .process(let binary, let arguments): "run \(([binary.path] + arguments).joined(separator: " "))"
-            }
-        }
-    }
-
-    static func plan(for item: URL, in app: ExternalApp, at appURL: URL) -> Plan {
-        switch app.opening {
-        case .document:
-            return .document([item], application: appURL)
-        case .binary(let name, let arguments):
-            return .process(appURL.appendingPathComponent("Contents/MacOS/\(name)"), arguments: arguments + [item.path])
         case .urlScheme(let base):
             var components = URLComponents(string: base)
             components?.queryItems = [URLQueryItem(name: "path", value: item.path)]
-            guard let url = components?.url else { return .document([item], application: appURL) }
-            return .url(url, application: appURL)
+            let url = components?.url
+            NSWorkspace.shared.open(url.map { [$0] } ?? [item], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration(), completionHandler: finished)
         }
     }
 }

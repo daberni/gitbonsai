@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import GitEngine
 
@@ -23,6 +24,11 @@ final class DetailFilesController {
     var fileMenuItems: (([FileRowView.Model]) -> [NSMenuItem])?
     /// Kept across redraws of the same commit or working directory, cleared otherwise.
     var selectedFiles: [FileSelection] = [] { didSet { list?.selection = selectedFiles } }
+
+    var focusedFiles: [FileSelection]? {
+        guard let list, FileTable.isFocused(in: list.window) else { return nil }
+        return list.selection
+    }
 
     /// The list shown now, nil while the panel shows no files.
     private(set) var list: FileListView?

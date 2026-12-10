@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// A changed image shows both of its sides in place of the lines; the header's toggle then picks the image mode.

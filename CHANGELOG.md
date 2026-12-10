@@ -12,11 +12,21 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Changed
 
 - Working directory: Conflicts come first, lists are sorted by path, and untracked files show like added files.
+- Failed actions are always reported in a sheet, and changes left in a stash after an action are reported the same way everywhere.
+- A hard reset says whether it loses commits or only changes, and asks before overwriting untracked files.
+- Undo in the status line takes back a pull.
+- Tag pushes ask about replacing the remote tag only after git refuses.
+- Menus name their targets and scope more clearly, and work the same in the toolbar, command bar and context menus.
 
 ### Fixed
 
+- Checkout: a checkout waiting for a running operation is no longer dropped, and a branch pill checks out the selected branch when several share a commit.
+- Worktrees: “Create Worktree…” starts at the right commit, and fast-forwards, conflicts and opening work for linked worktrees during a Git operation.
+- Rewording or amending HEAD refuses when HEAD moved while editing.
+- Staging: quick successive actions are no longer dropped, Space no longer stages a conflicted file, and discarding untracked files asks first.
+- Push uses the displayed upstream right away and sets an upstream when a local branch has the remote branch's short name.
 - Diffs: line numbers and colours no longer stop after an emoji.
-- A stash's strand stays dashed to its base commit.
+- History opens without waiting for other worktrees, and a stash's strand stays dashed to its base commit.
 
 ## [0.3.0] - 2026-12-01
 

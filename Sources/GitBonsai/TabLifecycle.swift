@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import System
 import AppKit
 import GitEngine
@@ -32,7 +33,7 @@ final class TabLifecycle {
     /// Watches the working tree at `root`, replacing the watcher of the worktree shown before.
     func watch(root: FilePath) {
         guard !isClosed else { return }
-        reconciler?.watch(root: root, commonDirectory: viewModel.commonDirectory, gitPath: viewModel.repository.gitPath)
+        reconciler?.watch(root: root, commonDirectory: viewModel.state.repository.commonDirectory, gitPath: viewModel.state.repository.gitPath)
     }
 
     /// The first full load finished; reconciling and fetching may start.
@@ -65,7 +66,7 @@ final class TabLifecycle {
         reconciler = nil
         autoFetch?.stop()
         autoFetch = nil
-        viewModel.close()
+        viewModel.loader.close()
     }
 
     private func resumeShownWaiters(with window: NSWindow?) {

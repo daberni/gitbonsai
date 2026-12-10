@@ -1,8 +1,8 @@
+import GitBonsaiTestSupport
 import Foundation
 import XCTest
 import GraphLayout
 @testable import GitEngine
-import GitBonsaiTestSupport
 
 final class RefsTests: XCTestCase {
     func testBranchesRemoteTrackingBranchesAndTagsWithUpstream() async throws {
@@ -15,6 +15,8 @@ final class RefsTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.git("remote", "add", "origin", remote.path)
         try fixture.git("fetch", "-q", "origin")
+        try fixture.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+        try fixture.git("update-ref", "refs/remotes/origin/release/HEAD", remoteFirst)
         try fixture.git("checkout", "-q", "-b", "main", "--track", "origin/main")
         try fixture.git("reset", "-q", "--hard", remoteFirst)
         let local = try fixture.commit("local only", file: "local.txt")
@@ -39,6 +41,8 @@ final class RefsTests: XCTestCase {
         XCTAssertEqual(originMain.remote, "origin")
         XCTAssertEqual(originMain.name, "origin/main")
         XCTAssertEqual(originMain.branchOnRemote, "refs/heads/main")
+        XCTAssertNil(refs.remoteTrackingBranch("refs/remotes/origin/HEAD"), "the remote's alias for its default branch is no branch")
+        XCTAssertNotNil(refs.remoteTrackingBranch("refs/remotes/origin/release/HEAD"), "a branch whose last name part is HEAD stays")
 
         let annotated = try XCTUnwrap(refs.tag("refs/tags/v1.0"))
         XCTAssertTrue(annotated.isAnnotated)

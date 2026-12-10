@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// A changed image in place of the diff lines: the canvas, the opacity slider of the onion skin and the button that loads large images.

@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Design tokens from docs/design/tokens.json. Colors resolve per appearance; metrics are the graph and sidebar grid.

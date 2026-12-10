@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import System
 import AppKit
 import GitEngine
@@ -10,7 +11,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     let openSettings: (SettingsWindowController.Section?) -> Void
     let commandBar: CommandBarController
     let opener: RepositoryOpener
-    private let cloner: CloneController
     private let content = TabContentView()
     private let root: FillView
     private let titlebar: TitlebarTabRow
@@ -27,7 +27,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         self.openSettings = openSettings
         opener = RepositoryOpener(settings: context.settings)
         commandBar = CommandBarController(persistence: context.persistence)
-        cloner = CloneController(settings: context.settings, pasteboard: context.pasteboard, trace: context.trace)
         let store = context.sessions
         let saved = store.panelWidths
         panelWidths = saved.map { PanelWidths(sidebar: $0.sidebar, detail: $0.detail) } ?? PanelWidths()
@@ -75,11 +74,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         tabBar.onNew = { [weak self] in self?.newTab() }
         tabBar.onMove = { [weak self] from, to in self?.moveTab(from: from, to: to) }
         content.onDropFolders = { [weak self] paths in self?.open(paths: paths, activate: paths.count - 1) }
-        // A clone below a repository folder belongs in the suggestions at once, not only after the next scan.
-        cloner.onCloned = { [weak self] path in
-            self?.open(paths: [path], activate: 0)
-            self?.context.discovery.refresh()
-        }
     }
 
     // MARK: Tabs
@@ -144,8 +138,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func cloneRepository() {
-        guard let window else { return }
-        cloner.show(on: window)
+        Task { [weak self] in
+            guard let window = self?.window, window.attachedSheet == nil, let context = self?.context else { return }
+            let sheet = CloneSheet(settings: context.settings, pasteboard: context.pasteboard, trace: context.trace)
+            let destination = await sheet.run(on: window)
+            if let destination {
+                self?.open(paths: [destination], activate: 0)
+                // A clone below a repository folder belongs in the suggestions at once, not only after the next scan.
+                self?.context.discovery.refresh()
+            }
+        }
     }
 
     func closeTab() {
@@ -158,16 +160,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func selectNextTab() {
-        CommandRules.adjacentTab(from: tabs.activeIndex, count: tabs.count, forward: true).map(activate)
+        TabRules.adjacentTab(from: tabs.activeIndex, count: tabs.count, forward: true).map(activate)
     }
 
     func selectPreviousTab() {
-        CommandRules.adjacentTab(from: tabs.activeIndex, count: tabs.count, forward: false).map(activate)
+        TabRules.adjacentTab(from: tabs.activeIndex, count: tabs.count, forward: false).map(activate)
     }
 
     /// ⌃⇥ and ⌃⇧⇥ from `TabSwitchingWindow`: handled only while another tab exists and the command bar is closed, so otherwise they keep their key view meaning.
     func switchTab(forward: Bool) -> Bool {
-        guard !commandBar.isOpen, CommandRules.switchTab(tabCount: tabs.count) == nil else { return false }
+        guard !commandBar.isOpen, TabRules.switchTab(tabCount: tabs.count) == nil else { return false }
         forward ? selectNextTab() : selectPreviousTab()
         return true
     }
@@ -228,4 +230,60 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         frameKeeper.fullScreenTransitionEnded()
     }
 
+    // MARK: - Commands
+
+    private func windowCommands() -> [Command] {
+        let (titles, active) = commandTabs
+        let several = TabRules.switchTab(tabCount: titles.count)
+        return [
+            Command(.newTab, action: .run { [weak self] in self?.newTab() }),
+            Command(.openRepository, action: .run { [weak self] in self?.openRepository() }),
+            Command(.clone, action: .run { [weak self] in self?.cloneRepository() }),
+            Command(.closeTab, context: titles.indices.contains(active) ? titles[active] : nil, action: .run { [weak self] in self?.closeTab() }),
+            Command(.reopenClosedTab, blocker: TabRules.reopenTab(reopenableCount: closedTabs.reopenableCount()), action: .run { [weak self] in self?.reopenClosedTab() }),
+            Command(.nextTab, blocker: several, action: .run { [weak self] in self?.selectNextTab() }),
+            Command(.previousTab, blocker: several, action: .run { [weak self] in self?.selectPreviousTab() }),
+        ] + numberedTabCommands(titles: titles) + [
+            Command(.switchTab, blocker: several, action: .choose(placeholder: LocalizedStringResource("window.tabs.searchPlaceholder", defaultValue: "Search tabs", bundle: .module)) { [weak self] in
+                titles.enumerated().map { index, title in
+                    Command(id: "tab.\(index)", title: .verbatim(title), glyph: .symbol("square"), scope: .app, context: index == active ? String(localized: "window.tabs.active", defaultValue: "Active", bundle: .module, comment: "Marks the current tab in the command bar's tab list.") : nil, action: .run { self?.showTab(at: index) })
+                }
+            }),
+            Command(.settings, action: .run { [weak self] in self?.openSettings(nil) }),
+        ]
+    }
+
+    /// ⌘1…⌘9: the first eight carry their tab's name, ⌘9 always says "Last tab".
+    private func numberedTabCommands(titles: [String]) -> [Command] {
+        CommandSpec.numberedTabs.enumerated().map { offset, spec in
+            let number = offset + 1
+            let index = TabRules.numberedTab(number, count: titles.count)
+            let title: LocalizedStringResource? = number < 9 ? index.map { .verbatim(titles[$0]) } : nil
+            return Command(spec, title: title, blocker: index == nil ? .noSuchTab : nil, action: .run { [weak self] in index.map { self?.showTab(at: $0) } })
+        }
+    }
+
+    /// Repository commands of the active tab first, then the window's own. The empty tab only gets the window's.
+    func allCommands() -> [Command] {
+        (activeRepository?.allCommands() ?? []) + windowCommands()
+    }
+
+    func showCommandBar(_ sender: Any?) {
+        guard let window else { return }
+        commandBar.toggle(in: window, commands: allCommands())
+    }
+
+    /// A main-menu item whose `representedObject` is a command id runs that command of the active tab; one that takes an argument opens the command bar at its second list.
+    func runMenuCommand(_ sender: NSMenuItem) {
+        let commands = allCommands()
+        guard let id = sender.representedObject as? String, let command = commands.first(where: { $0.id == id }), let window else { return }
+        guard command.isEnabled else { return NSSound.beep() }
+        switch command.action {
+        case .run(let perform):
+            if commandBar.isOpen { commandBar.close() }
+            perform()
+        case .choose:
+            commandBar.open(in: window, commands: commands, step: command)
+        }
+    }
 }

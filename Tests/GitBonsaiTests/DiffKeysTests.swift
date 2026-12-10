@@ -1,7 +1,9 @@
+import GitBonsaiTestSupport
 import AppKit
 import XCTest
 import GitEngine
 @testable import GitBonsai
+import GitBonsaiCore
 
 /// Which hunk `j` and `k` step to, and what the single-key commands do while the diff has the focus.
 final class HunkNavigationTests: XCTestCase {
@@ -51,7 +53,7 @@ final class DiffKeysTests: XCTestCase {
         try repo.write("b.txt", text.replacingOccurrences(of: "line 10\n", with: "ten\n"))
         tab = TabFixture(repo)
         try await tab.load()
-        controller = RepositoryViewController(context: tab.context)
+        controller = tab.controller
         window = Snapshot.window(for: controller.view, size: CGSize(width: 1000, height: 300), appearance: .aqua)
         controller.history.select(row: 0, scroll: true)
         try await Task.sleep(for: .milliseconds(600))
@@ -85,7 +87,7 @@ final class DiffKeysTests: XCTestCase {
     func testCommandsWaitForTheFocusInTheDiff() throws {
         window.makeFirstResponder(controller.history.tableView)
         XCTAssertNil(DiffRootView.focused(in: window))
-        XCTAssertEqual(try command(.nextHunk).disabledReason, CommandBlocker.diffNotFocused.reason.text)
+        XCTAssertEqual(try command(.nextHunk).disabledReason, CommandRules.Blocker.diffNotFocused.reason.text)
         try focusDiff()
         XCTAssertTrue(DiffRootView.focused(in: window) === diff.view)
         XCTAssertTrue(try command(.nextHunk).isEnabled)
@@ -144,7 +146,6 @@ final class DiffKeysTests: XCTestCase {
         let table = try XCTUnwrap(fileTable)
         XCTAssertTrue(window.makeFirstResponder(table))
         XCTAssertFalse(controller.allCommands().contains { $0.id == CommandSpec.stageHunk.id }, "the hunk commands wait for the diff")
-        XCTAssertTrue(try command(.toggleFile).isEnabled)
         XCTAssertTrue(try command(.discardFile).isEnabled)
         table.keyDown(with: try Self.key(" ", code: 49))
         try await waitUntil { (try? self.repo.git("diff", "--cached", "--name-only")) == "a.txt" }
@@ -154,7 +155,7 @@ final class DiffKeysTests: XCTestCase {
         table.keyDown(with: try Self.key("b", code: 11))
         XCTAssertEqual(controller.detail.files.selectedFiles.map(\.path), ["b.txt"], "letters type-select")
         controller.detail.files.selectedFiles = [FileSelection(path: "a.txt", originalPath: nil, source: .staged)]
-        try await waitUntil { (try? self.command(.toggleFile).isEnabled) == true }
+        try await waitUntil { (try? self.command(.discardFile).isEnabled) == false }
         XCTAssertFalse(try command(.discardFile).isEnabled, "staged changes are not discarded")
         table.keyDown(with: try Self.key(" ", code: 49))
         try await waitUntil { (try? self.repo.git("diff", "--cached", "--name-only")) == "" }
@@ -188,8 +189,11 @@ final class FileKeyRulesTests: XCTestCase {
         XCTAssertNil(CommandRules.toggleFiles(staged))
         XCTAssertNil(CommandRules.discardFiles(unstaged))
         XCTAssertEqual(CommandRules.discardFiles(staged), .stagedChanges)
-        XCTAssertEqual(CommandRules.toggleFiles(mixed), .notWorkingDirectory, "Space needs one side for every selected file")
+        XCTAssertEqual(CommandRules.toggleFiles(mixed), .notAllStageable, "Space needs one side for every selected file")
         XCTAssertEqual(CommandRules.toggleFiles(FileKeyState()), .notWorkingDirectory)
-        XCTAssertEqual(CommandRules.toggleFiles(FileKeyState(count: 1, allStageable: true, hasConflicts: true)), .conflicts)
+        let withConflict = FileKeyState(count: 2, allStageable: true, hasConflicts: true)
+        XCTAssertEqual(CommandRules.toggleFiles(withConflict), .conflicts, "Space does not mark a conflict resolved")
+        XCTAssertNil(CommandRules.stageFiles(withConflict), "the explicit Stage accepts the selected files as they are on disk")
+        XCTAssertEqual(CommandRules.discardFiles(withConflict), .conflicts)
     }
 }

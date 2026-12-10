@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Expands a history row's ref pills when the label column cuts some of them off: after the pointer rests on the row's labels, or at once on a click on its "+n" counter.

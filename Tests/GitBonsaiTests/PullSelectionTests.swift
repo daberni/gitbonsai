@@ -1,7 +1,9 @@
+import GitBonsaiTestSupport
 import AppKit
 import XCTest
 import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// A pull moves HEAD; a selection on the old HEAD follows it, any other selection stays.
 @MainActor
@@ -30,19 +32,19 @@ final class PullSelectionTests: XCTestCase {
         defer { origin.remove(); clone.remove() }
         try origin.commit("Upstream", file: "upstream.txt", contents: "upstream\n")
         let fixture = TabFixture(clone)
-        let controller = RepositoryViewController(context: fixture.context)
+        let controller = fixture.controller
         let window = Snapshot.window(for: controller.view, size: CGSize(width: 1200, height: 500), appearance: .aqua)
         defer { window.close() }
-        fixture.model.load()
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
-        let before = try XCTUnwrap(fixture.model.headSHA)
+        fixture.model.loader.load()
+        try await waitUntil { !fixture.model.loader.isLoading && fixture.model.state.history.commitCount > 0 }
+        let before = try XCTUnwrap(fixture.model.state.headSHA)
         controller.history.navigate(to: before)
         try await waitUntil { controller.history.selectedID == before }
 
         _ = try clone.git("pull", "-q", "--ff-only")
-        await fixture.model.refresh(note: nil)
+        await fixture.model.loader.refresh()
         XCTAssertEqual(controller.history.selectedID, before, "a refresh of its own keeps the selection")
-        await fixture.model.refresh(note: nil, focus: .followSelectedHead(from: before))
+        await fixture.model.loader.refresh(focus: .followSelectedHead(from: before))
         XCTAssertEqual(controller.history.selectedID, try clone.objectName("HEAD"))
     }
 
@@ -59,17 +61,21 @@ final class PullSelectionTests: XCTestCase {
 
     private func assertPull(_ repo: FixtureRepo, mode: PullMode, selectingHead: Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
         let fixture = TabFixture(repo)
-        let controller = RepositoryViewController(context: fixture.context)
+        let controller = fixture.controller
         let window = Snapshot.window(for: controller.view, size: CGSize(width: 1200, height: 500), appearance: .aqua)
         defer { window.close() }
-        fixture.model.load()
-        try await waitUntil { !fixture.model.isLoading && fixture.model.history.loaded.commitCount > 0 }
+        try await fixture.load()
+        let originalHead = try XCTUnwrap(fixture.model.state.headSHA)
         let selected = try repo.objectName(selectingHead ? "HEAD" : "HEAD~1")
         controller.history.navigate(to: selected)
         try await waitUntil { controller.history.selectedID == selected }
 
-        let pulled = await controller.pullUseCase.performPull(PullVariant(mode: mode))
-        XCTAssertTrue(pulled, "\(mode)", file: file, line: line)
+        let id = mode == fixture.model.state.snapshot.defaultPullMode ? CommandSpec.pull.id : "pull.\(mode)"
+        let command = try XCTUnwrap(controller.allCommands().first { $0.id == id })
+        XCTAssertTrue(command.isEnabled, "\(mode)", file: file, line: line)
+        guard case .run(let perform) = command.action else { return XCTFail("Expected a Pull action", file: file, line: line) }
+        perform()
+        try await waitUntil { fixture.model.state.headSHA != originalHead && !fixture.model.state.remoteActivity.isRunning(.pull) }
         let head = try repo.objectName("HEAD")
         XCTAssertNotEqual(head, selected, "\(mode)", file: file, line: line)
         XCTAssertEqual(controller.history.selectedID, selectingHead ? head : selected, "\(mode)", file: file, line: line)

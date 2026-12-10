@@ -2,6 +2,7 @@ import System
 import XCTest
 import GitEngine
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// The first glyph of a history label says where its branch is checked out, with the same glyphs as the sidebar.
 @MainActor
@@ -14,7 +15,7 @@ final class HistoryPillTests: XCTestCase {
         let listing = RefListing(branches: [Branch(ref: .localBranch(branch), commit: ObjectName("sha-" + branch))])
         let listed = ([current].compactMap { $0 } + elsewhere.values).map { WorktreeInfo(worktree: $0, status: nil) }
         let worktrees = RepositorySnapshot(refs: RefListing(), stashes: [], worktrees: listed)
-        let pills = HistoryRowModel.pills(for: [.localBranch(branch)], in: listing, checkedOut: checkedOut.map { .localBranch($0) }, snapshot: worktrees, current: current, at: ObjectName("sha-" + branch), detachedHead: detached)
+        let pills = PillModel.pills(for: [.localBranch(branch)], in: listing, checkedOut: checkedOut.map { .localBranch($0) }, snapshot: worktrees, current: current, at: ObjectName("sha-" + branch), detachedHead: detached)
         return pills.first?.glyphs ?? []
     }
 

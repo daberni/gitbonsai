@@ -48,8 +48,8 @@ public actor AvatarResolver {
     private var inFlight: [String: Task<Outcome, Never>] = [:]
     /// Accounts GitHub's commit lists named, repositories it does not show and the rate limit's reset, read from and written to the disk cache.
     private var gitHub: GitHubLookupState
-    /// Commits GitHub does not have, such as unpushed ones, so no listing starts there again this run.
-    private var unknownCommits: Set<String> = []
+    /// Commits GitHub cannot list in each repository, such as commits pushed to a different fork.
+    private var unknownCommits: [String: Set<String>] = [:]
     private var gitHubListings: [String: Task<Bool, Never>] = [:]
     /// Raised by `discardAll`, so lookups that were running then do not write their results back.
     private var generation = 0
@@ -71,6 +71,7 @@ public actor AvatarResolver {
     public func discardAll() {
         generation += 1
         gitHub = GitHubLookupState()
+        unknownCommits.removeAll()
         cache?.removeAll()
     }
 
@@ -160,7 +161,8 @@ public actor AvatarResolver {
     private func listGitHubCommits(repository: String, from commit: String) async -> Bool {
         let started = generation
         if let blocked = gitHub.blockedUntil, blocked > now() { return false }
-        guard gitHub.unreachableRepositories[GitHubLookupState.key(repository)] == nil, !unknownCommits.contains(commit) else { return false }
+        let repositoryKey = GitHubLookupState.key(repository)
+        guard gitHub.unreachableRepositories[repositoryKey] == nil, unknownCommits[repositoryKey]?.contains(commit) != true else { return false }
         guard let url = URL(string: "https://api.github.com/repos/\(repository)/commits?sha=\(commit)&per_page=100") else { return false }
         guard let (data, response) = await get(url, headers: Self.gitHubHeaders) else { return false }
         switch response.statusCode {
@@ -180,9 +182,10 @@ public actor AvatarResolver {
             return false
         case 404, 422:
             // Either the commit was never pushed or the repository is not public; one look at the repository tells which.
-            unknownCommits.insert(commit)
+            guard generation == started else { return false }
+            unknownCommits[repositoryKey, default: []].insert(commit)
             if let probe = URL(string: "https://api.github.com/repos/\(repository)"), let (_, answer) = await get(probe, headers: Self.gitHubHeaders), answer.statusCode == 404, generation == started {
-                gitHub.unreachableRepositories[GitHubLookupState.key(repository)] = now()
+                gitHub.unreachableRepositories[repositoryKey] = now()
                 saveGitHubState()
             }
             return false

@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import SwiftUI
 
 /// Part of General: the licensing summary, the purchase link and the optional name shown in About as the licensee.

@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import System
 import AppKit
 
@@ -31,10 +32,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Launch Services activates an app bundle, unless it was opened in the background; a bare executable from `swift run` activates itself.
         if Bundle.main.bundleURL.pathExtension != "app" { NSApp.activate(ignoringOtherApps: true) }
-        context.settings.apply()
+
+        NSApp.appearance = context.settings.appearance.nsAppearance
+
         let menu = MainMenu(target: self, runAction: #selector(runMenuCommand(_:)), commandBarAction: #selector(showCommandBar(_:)), openRecentAction: #selector(openRecent(_:)), commands: { [weak self] in self?.currentCommands() ?? [] }, recents: { [weak self] in self?.windowController?.recentRepositories ?? [] })
         menu.install()
         mainMenu = menu
+
         let controller = MainWindowController(context: context, openSettings: { [unowned self] section in settingsWindow.show(section) })
         windowController = controller
         controller.openInitialTabs(arguments: Self.folderArguments(CommandLine.arguments).map { FilePath($0) }, folders: pendingFolders)

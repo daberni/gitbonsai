@@ -2,6 +2,7 @@ import AppKit
 import TextViewerModel
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// Double and triple clicks into read-only text select the word and the line under the pointer, as in a native text view.
 @MainActor

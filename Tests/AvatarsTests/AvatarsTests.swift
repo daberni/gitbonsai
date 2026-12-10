@@ -277,6 +277,27 @@ final class AvatarResolverTests: XCTestCase {
         XCTAssertNil(AvatarDiskCache(directory: directory).read("github|a@example.com|56", now: Date()))
     }
 
+    func testCommitMissingFromOnePublicRepositoryCanResolveInAnother() async {
+        let listing = #"[{"commit":{"author":{"email":"me@example.com"}},"author":{"id":42}}]"#
+        let fetcher = FakeFetcher { url in
+            switch url.path {
+            case "/repos/o/first/commits": return (422, Data(), [:])
+            case "/repos/o/second/commits": return (200, Data(listing.utf8), [:])
+            default: return (200, Data(url.path.utf8), [:])
+            }
+        }
+        let resolver = AvatarResolver(cache: nil, fetcher: fetcher)
+        let first = AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitHub(repository: "o/first"), sources: .remoteHost, pixels: 56)
+        let second = AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitHub(repository: "o/second"), sources: .remoteHost, pixels: 56)
+        let missing = await resolver.image(for: first)
+        let stillMissing = await resolver.image(for: first)
+        let found = await resolver.image(for: second)
+        XCTAssertNil(missing)
+        XCTAssertNil(stillMissing)
+        XCTAssertEqual(found, Data("/u/42".utf8))
+        XCTAssertEqual(fetcher.urls.map(\.path), ["/repos/o/first/commits", "/repos/o/first", "/repos/o/second/commits", "/u/42"])
+    }
+
     func testOfflineIsNotRememberedAsMissing() async {
         let cache = AvatarDiskCache(directory: directory)
         let steps = AvatarPlan.steps(email: "me@example.com", commit: sha, service: .none, sources: .remoteHostAndGravatar, pixels: 56)

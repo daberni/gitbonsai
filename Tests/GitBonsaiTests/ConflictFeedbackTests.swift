@@ -1,6 +1,8 @@
+import GitBonsaiTestSupport
 import GitEngine
 import XCTest
 @testable import GitBonsai
+@testable import GitBonsaiCore
 
 /// An action that stops on conflicts says so with their number and shows the working directory; the banner counts the open conflicts of every operation kind.
 @MainActor
@@ -29,69 +31,122 @@ final class ConflictFeedbackTests: XCTestCase {
         try? FileManager.default.removeItem(at: repo.url)
     }
 
-    private var runner: ActionRunner { ActionRunner(context: tab.model, prompter: tab.prompter) }
+    private var runner: ActionRunner { tab.context.repositoryContext.runner }
 
     private func commit(_ ref: String) async throws -> Commit {
         let sha = try repo.objectName(ref)
-        return try XCTUnwrap(tab.model.history.commits.first { $0.id == sha })
+        return try XCTUnwrap(tab.model.state.history.commits.first { $0.id == sha })
     }
 
-    private func assertStopped(_ toast: String, kind: OperationProgress.Kind) async throws {
+    private func assertStopped(_ toast: String, kind: OperationProgress.Kind) {
         XCTAssertEqual(tab.prompter.toasts, [toast])
         XCTAssertEqual(tab.prompter.reports, [])
-        XCTAssertEqual(tab.prompter.conflictsShown, 1)
-        let operation = await tab.model.worktree.operationInProgress()
-        XCTAssertEqual(operation?.kind, kind)
+        XCTAssertTrue(tab.isWorkingDirectorySelected)
+        XCTAssertEqual(tab.model.state.operationProgress?.kind, kind)
     }
 
     func testMergeStopToastsWithCountAndShowsConflicts() async throws {
-        await runner.perform(failure: "Merge failed", conflict: .operation(.merge), note: "git merge") { try await $0.merge("side") }
-        try await assertStopped("Merge stopped on conflicts in 2 files", kind: .merge)
+        await runner.perform(failed: tab.told("Merge failed"), note: "git merge") { try await $0.merge("side") }
+        assertStopped("Merge stopped on conflicts in 2 files", kind: .merge)
+        let action = try XCTUnwrap(tab.prompter.lastToastAction)
+        XCTAssertEqual(action.title, "Show conflicts")
+        let head = try tab.row(of: repo.objectName("HEAD"))
+        tab.controller.history.select(row: head, scroll: false)
+        XCTAssertFalse(tab.isWorkingDirectorySelected)
+        action.run()
+        XCTAssertTrue(tab.isWorkingDirectorySelected)
+    }
+
+    func testMergeToolCommandStagesTheResolutionAndReportsItsCommand() async throws {
+        try repo.git("config", "merge.guitool", "scripted")
+        try repo.git("config", "mergetool.scripted.cmd", #"printf 'resolved\n' > "$MERGED""#)
+        try repo.git("config", "mergetool.scripted.trustExitCode", "true")
+        XCTAssertThrowsError(try repo.git("merge", "side"))
+        await tab.model.loader.refresh()
+        tab.controller.showConflict("a.txt")
+        try await waitUntil { self.tab.controller.conflicts.path == "a.txt" }
+
+        let command = try XCTUnwrap(tab.controller.allCommands().first { $0.id == "conflict.mergeTool" })
+        guard case .run(let open) = command.action else { return XCTFail("Expected a merge tool action") }
+        open()
+        try await waitUntil { self.tab.model.state.status?.conflicted.map(\.path) == ["b.txt"] }
+        XCTAssertEqual(try repo.git("show", ":a.txt"), "resolved")
+        XCTAssertTrue(tab.controller.statusLabel.stringValue.contains("git mergetool --gui"), tab.controller.statusLabel.stringValue)
     }
 
     func testRebaseStopToastsWithCount() async throws {
-        await runner.perform(failure: "Rebase failed", conflict: .operation(.rebase), note: "git rebase") { [base] in _ = try await $0.rebase(onto: "side", upstream: base, branch: .localBranch("main")) }
-        try await assertStopped("Rebase stopped on conflicts in 2 files", kind: .rebase)
+        await runner.perform(failed: tab.told("Rebase failed"), note: "git rebase") { [base] in _ = try await $0.rebase(onto: "side", upstream: base, branch: .localBranch("main")) }
+        assertStopped("Rebase stopped on conflicts in 2 files", kind: .rebase)
     }
 
     func testCherryPickStopToastsWithCount() async throws {
         let side = try await commit("side")
-        await runner.perform(failure: "Cherry-pick failed", conflict: .operation(.cherryPick), note: "git cherry-pick") { try await $0.cherryPick(side) }
-        try await assertStopped("Cherry-pick stopped on conflicts in 2 files", kind: .cherryPick)
+        await runner.perform(failed: tab.told("Cherry-pick failed"), note: "git cherry-pick") { try await $0.cherryPick(side) }
+        assertStopped("Cherry-pick stopped on conflicts in 2 files", kind: .cherryPick)
     }
 
     func testRevertStopToastsWithCount() async throws {
         // Reverting the base against main's changes conflicts in both files.
         let first = try await commit(base.rawValue)
-        await runner.perform(failure: "Revert failed", conflict: .operation(.revert), note: "git revert") { try await $0.revert(first) }
-        try await assertStopped("Revert stopped on conflicts in 2 files", kind: .revert)
+        await runner.perform(failed: tab.told("Revert failed"), note: "git revert") { try await $0.revert(first) }
+        assertStopped("Revert stopped on conflicts in 2 files", kind: .revert)
     }
 
     /// Without a named stop, the operation git is in names it.
     func testStopWithoutNameTakesTheOperationInProgress() async throws {
-        await runner.perform(failure: "Merge failed", note: "git merge") { try await $0.merge("side") }
+        await runner.perform(failed: tab.told("Merge failed"), note: "git merge") { try await $0.merge("side") }
         XCTAssertEqual(tab.prompter.toasts, ["Merge stopped on conflicts in 2 files"])
     }
 
     /// The banner counts the open conflicts and follows staging and unstaging without a new read of the operation.
     func testBannerCountFollowsStaging() async throws {
-        let banner = OperationBannerController(context: tab.context)
-        await runner.perform(failure: "Merge failed", conflict: .operation(.merge), note: "git merge") { try await $0.merge("side") }
-        banner.update()
-        try await waitUntil { banner.view.text.hasSuffix("2 conflicts") }
+        let banner = tab.controller.operationBanner
+        await runner.perform(failed: tab.told("Merge failed"), note: "git merge") { try await $0.merge("side") }
+        XCTAssertTrue(banner.view.text.hasSuffix("2 conflicts"), banner.view.text)
         XCTAssertFalse(banner.view.isHidden)
 
         try repo.write("a.txt", "resolved\n")
         try repo.git("add", "a.txt")
-        await tab.model.refresh(note: nil)
-        banner.statusChanged()
+        await tab.model.loader.refresh()
         XCTAssertTrue(banner.view.text.hasSuffix("1 conflict"), banner.view.text)
 
         try repo.write("b.txt", "resolved\n")
         try repo.git("add", "b.txt")
-        await tab.model.refresh(note: nil)
-        banner.statusChanged()
+        await tab.model.loader.refresh()
         XCTAssertTrue(banner.view.text.hasSuffix("no open conflicts"), banner.view.text)
+        XCTAssertEqual(tab.model.state.operationProgress?.kind, .merge)
+        XCTAssertEqual(tab.controller.commandState.operation, .merge)
+        try repo.git("merge", "--abort")
+        await tab.model.loader.refresh()
+        XCTAssertNil(tab.model.state.operationProgress)
+        XCTAssertNil(tab.controller.commandState.operation)
+        XCTAssertTrue(banner.view.isHidden)
+    }
+
+    func testOpeningWithAnOperationAndSwitchingWorktreeSharesTheCurrentState() async throws {
+        let path = repo.url.deletingLastPathComponent().appendingPathComponent("gitbonsai-operation-side-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: path) }
+        try repo.git("worktree", "add", path.path, "side")
+        XCTAssertThrowsError(try repo.git("merge", "side"))
+
+        let reopened = TabFixture(repo)
+        defer { reopened.context.lifecycle.close() }
+        try await reopened.load()
+        XCTAssertEqual(reopened.model.state.operationProgress?.kind, .merge)
+        XCTAssertEqual(reopened.controller.commandState.operation, .merge)
+        XCTAssertFalse(reopened.controller.operationBanner.view.isHidden)
+        guard case .ref(let incoming) = reopened.model.state.conflictSides.theirSource else {
+            return XCTFail("Expected the incoming side to name the branch being merged")
+        }
+        XCTAssertEqual(incoming, .localBranch("side"))
+
+        let other = try XCTUnwrap(reopened.model.state.snapshot.worktrees.first { $0.worktree.branch == .localBranch("side") })
+        reopened.controller.switchWorktree(to: other.worktree)
+        XCTAssertNil(reopened.model.state.operationProgress)
+        XCTAssertNil(reopened.controller.commandState.operation)
+        XCTAssertTrue(reopened.controller.operationBanner.view.isHidden)
+        await reopened.model.loader.refresh()
+        XCTAssertNil(reopened.model.state.operationProgress)
     }
 
     /// Each kind shows its count in the banner, a rebase also its step.
@@ -105,14 +160,12 @@ final class ConflictFeedbackTests: XCTestCase {
             ("Revert of", { try await $0.revert(first) }),
         ]
         for (head, run) in runs {
-            let banner = OperationBannerController(context: tab.context)
-            await runner.perform(failure: "failed", note: "git") { try await run($0) }
-            banner.update()
-            try await waitUntil { banner.progress != nil }
+            let banner = tab.controller.operationBanner
+            await runner.perform(failed: tab.told("failed"), note: "git") { try await run($0) }
             XCTAssertTrue(banner.view.text.hasPrefix(head), banner.view.text)
             XCTAssertTrue(banner.view.text.hasSuffix("2 conflicts"), banner.view.text)
-            try await tab.model.worktree.abortOperation(XCTUnwrap(banner.progress?.kind))
-            await tab.model.refresh(note: nil)
+            try await tab.model.state.worktree.abortOperation(XCTUnwrap(tab.model.state.operationProgress?.kind))
+            await tab.model.loader.refresh()
         }
     }
 }

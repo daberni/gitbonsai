@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 import CodeEditTextView
 import TextViewerModel
@@ -39,11 +40,6 @@ extension TextViewer {
     var selections: [TextSelection] {
         guard let document = content?.document else { return [] }
         return textView.selectionManager.textSelections.map { document.selection(of: $0.range) }
-    }
-
-    /// Every line any selection touches.
-    var selectedLines: IndexSet {
-        IndexSet(selections.flatMap { Array($0.lines) })
     }
 
     @objc func selectionChanged() {

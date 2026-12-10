@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Column boundaries that can be dragged over a header or over the rows below it, shared by the history and the interactive rebase list.

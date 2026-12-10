@@ -1,0 +1,59 @@
+import GitEngine
+
+/// The questions before git is forced past its refusal; removing a worktree and deleting a branch ask both.
+@MainActor
+package protocol ForcedRemovalConfirming: AnyObject {
+    func confirmRemovingWithChanges(_ worktree: Worktree) async -> Bool
+    func confirmDeletingUnmerged(_ branch: Ref) async -> Bool
+}
+
+@MainActor
+package protocol RemoveWorktreeDelegate: ForcedRemovalConfirming {
+    func worktreeRemoval(of worktree: Worktree) async -> RemoveWorktreeUseCase.Removal?
+    func worktreeShouldRemoveLocked(_ worktree: Worktree) async -> Bool
+    func worktreeRemovalDidFail(_ failure: ActionRunner.Failure, deletingBranch: Bool)
+}
+
+@MainActor
+package final class RemoveWorktreeUseCase {
+    package weak var delegate: (any RemoveWorktreeDelegate)?
+    private let runner: ActionRunner
+
+    package init(context: RepositoryContext) {
+        runner = context.runner
+    }
+
+    package enum Removal { case worktreeOnly, withBranch }
+
+    private func failed(deletingBranch: Bool = false) -> ActionRunner.FailureHandler {
+        { [weak self] failure in self?.delegate?.worktreeRemovalDidFail(failure, deletingBranch: deletingBranch) }
+    }
+
+    /// Asks first, with the choice to delete the worktree's branch as well; the branch goes only once the worktree is gone.
+    package func remove(_ worktree: Worktree) {
+        Task {
+            guard let removal = await delegate?.worktreeRemoval(of: worktree) else { return }
+            guard await Self.remove(worktree, with: runner, failed: failed(), shouldForce: { await delegate?.confirmRemovingWithChanges(worktree) == true }) else { return }
+            guard removal == .withBranch, let branch = worktree.branch else { return }
+            await DeleteBranchUseCase.delete(branch, with: runner, failed: failed(deletingBranch: true), shouldForce: { await delegate?.confirmDeletingUnmerged(branch) == true })
+        }
+    }
+
+    /// Removes a worktree; when git refuses it for modified or untracked files, asks `shouldForce` before removing it anyway. True when it is gone. Deleting a branch with its worktree removes the worktree the same way.
+    static func remove(_ worktree: Worktree, with runner: ActionRunner, failed: @escaping ActionRunner.FailureHandler, shouldForce: () async -> Bool) async -> Bool {
+        let path = worktree.path
+        return await runner.performOrForce(failed: failed, note: "git worktree remove", forcedNote: "git worktree remove --force", refusedBecause: .dirtyWorktree, shouldForce: shouldForce) { try await $0.repository.removeWorktree(at: path, force: $1) }
+    }
+
+    /// Only git's record is left; `--force` removes it without touching other missing worktrees, as a prune would. A locked one asks first, since the lock was meant to keep it, and needs `-f -f`.
+    package func removeMissing(_ worktree: Worktree) {
+        let path = worktree.path
+        let locked = worktree.isLocked
+        Task {
+            if locked {
+                guard await delegate?.worktreeShouldRemoveLocked(worktree) == true else { return }
+            }
+            runner.run(failed: failed(), note: locked ? "git worktree remove -f -f" : "git worktree remove --force") { try await $0.repository.removeWorktree(at: path, force: true, overridingLock: locked) }
+        }
+    }
+}

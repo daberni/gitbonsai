@@ -1,23 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "branch.createWorktree.title" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Worktree für %@ anlegen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Create Worktree for %@"
-          }
-        }
-      }
-    },
     "branch.deleteBranches.title" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -742,24 +725,6 @@
         }
       }
     },
-    "branch.pull.diverged" : {
-      "comment" : "Status line; the arguments are a local branch and its upstream.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ weicht von %@ ab"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ has diverged from %2$@"
-          }
-        }
-      }
-    },
     "branch.pull.divergedInWorktree" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -867,46 +832,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Fast-forwarded %@ by %lld commits to %@ (in worktree %@)"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "branch.pull.fastForwardedInWorktreeConflicts" : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%@ um %lld Commit auf %@ vorgespult (im Worktree %@), lokale Änderungen mit Konflikten zurückgeholt, Stash „autostash“ bleibt erhalten"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%@ um %lld Commits auf %@ vorgespult (im Worktree %@), lokale Änderungen mit Konflikten zurückgeholt, Stash „autostash“ bleibt erhalten"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Fast-forwarded %@ by %lld commit to %@ (in worktree %@); local changes came back with conflicts, the stash “autostash” stays"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Fast-forwarded %@ by %lld commits to %@ (in worktree %@); local changes came back with conflicts, the stash “autostash” stays"
                 }
               }
             }
@@ -1148,23 +1073,6 @@
         }
       }
     },
-    "checkout.action.asLocalBranch" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ als lokalen Branch auschecken"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Checkout %@ as local Branch"
-          }
-        }
-      }
-    },
     "checkout.action.branch" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1178,57 +1086,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Checkout %@"
-          }
-        }
-      }
-    },
-    "checkout.choice.checkoutAhead" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ auschecken (vor %2$@) …"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Checkout %1$@ (ahead of %2$@)…"
-          }
-        }
-      }
-    },
-    "checkout.choice.checkoutAndFastForward" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ auschecken und auf %@ vorspulen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Checkout %1$@ and Fast-Forward to %2$@"
-          }
-        }
-      }
-    },
-    "checkout.choice.checkoutAndUpdate" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ auschecken und auf %2$@ bringen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Checkout %1$@ and update to %2$@"
           }
         }
       }
@@ -1263,74 +1120,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Fast-Forward %1$@ to %2$@"
-          }
-        }
-      }
-    },
-    "checkout.choice.keepOrReset" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eigene Commits von %1$@ über %2$@ behalten oder verwerfen …"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Keep or drop the own Commits of %1$@ over %2$@…"
-          }
-        }
-      }
-    },
-    "checkout.choice.switchWorktree" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zu Worktree %@ wechseln (%@)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Switch to Worktree %1$@ (%2$@)"
-          }
-        }
-      }
-    },
-    "checkout.choice.switchWorktreeAndUpdate" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zu Worktree %1$@ wechseln und %2$@ auf %3$@ bringen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Switch to Worktree %1$@ and update %2$@ to %3$@"
-          }
-        }
-      }
-    },
-    "checkout.choice.update" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ auf %2$@ bringen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Update %1$@ to %2$@"
           }
         }
       }
@@ -1383,57 +1172,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Search Branches"
-          }
-        }
-      }
-    },
-    "checkout.conflict.info" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Im Arbeitsverzeichnis lösen. Der Stash „%@“ behält die Änderungen, bis er gelöscht wird."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Resolve them in the working directory. The stash “%@” keeps the changes until it is dropped."
-          }
-        }
-      }
-    },
-    "checkout.conflict.infoWithDetails" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Im Arbeitsverzeichnis lösen. Der Stash „%1$@“ behält die Änderungen, bis er gelöscht wird.\n\n%2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Resolve them in the working directory. The stash “%1$@” keeps the changes until it is dropped.\n\n%2$@"
-          }
-        }
-      }
-    },
-    "checkout.conflict.title" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gewechselt, aber die mitgenommenen Änderungen kollidieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Switched, but the carried-over changes conflict"
           }
         }
       }
@@ -2391,19 +2129,19 @@
         }
       }
     },
-    "command.blocker.noTrackedChanges" : {
+    "command.blocker.noUnstagedChanges" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Änderungen an versionierten Dateien"
+            "value" : "Keine ungestagten Änderungen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "No changes to tracked files"
+            "value" : "No unstaged changes"
           }
         }
       }
@@ -3072,13 +2810,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Änderungen verwerfen …"
+            "value" : "Alle nicht gestagten Änderungen verwerfen …"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Discard all changes…"
+            "value" : "Discard all unstaged changes…"
           }
         }
       }
@@ -4514,40 +4252,6 @@
         }
       }
     },
-    "command.toggleFile.keywords" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "stagen, unstagen, umschalten, datei, dateien"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "add, stage, unstage, toggle, file, files"
-          }
-        }
-      }
-    },
-    "command.toggleFile.title" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dateien stagen oder unstagen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Stage or Unstage Files"
-          }
-        }
-      }
-    },
     "command.toggleHunk.keywords" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -4769,23 +4473,6 @@
         }
       }
     },
-    "commit.action.editMessage" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nachricht bearbeiten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Edit Message"
-          }
-        }
-      }
-    },
     "commit.createTag.annotatedTitle" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -4833,57 +4520,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Create Tag at %@"
-          }
-        }
-      }
-    },
-    "commit.createWorktree.branch" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neuer Branch (optional)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "New branch (optional)"
-          }
-        }
-      }
-    },
-    "commit.createWorktree.info" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ohne Branch-Namen bleibt er detached."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Without a branch name it stays detached."
-          }
-        }
-      }
-    },
-    "commit.createWorktree.title" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Worktree aus %@ anlegen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Create Worktree from %@"
           }
         }
       }
@@ -5368,6 +5004,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Subject"
+          }
+        }
+      }
+    },
+    "commit.reset.losesCommits.title" : {
+      "comment" : "Asked before a hard reset after which commits are on no branch any more.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branch zurücksetzen und Commits verlieren?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reset Branch and lose Commits?"
           }
         }
       }
@@ -5913,7 +5567,7 @@
       }
     },
     "common.name" : {
-      "comment" : "Caption of the branch name field.\nLabel of a branch name field.",
+      "comment" : "Label of a branch name field.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -5943,6 +5597,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "common.remove" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove"
           }
         }
       }
@@ -5982,19 +5653,6 @@
         }
       }
     },
-    "common.verbatim" : {
-      "comment" : "Shown as is: git output, a commit subject or text localized elsewhere. Never translated.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%@"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
     "common.workingDirectory" : {
       "comment" : "Detail panel title for uncommitted changes",
       "extractionState" : "extracted_with_value",
@@ -6026,40 +5684,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add this change of %@ below the other side"
-          }
-        }
-      }
-    },
-    "conflict.action.delete" : {
-      "comment" : "Resolve a conflict by deleting the file",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datei löschen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete File"
-          }
-        }
-      }
-    },
-    "conflict.action.keep" : {
-      "comment" : "Resolve a conflict by keeping the file the other side deleted",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datei behalten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep File"
           }
         }
       }
@@ -6310,6 +5934,7 @@
     },
     "conflict.command.mergeTool" : {
       "comment" : "Command that opens the conflicted file in git's merge tool; the argument is git's name of the tool",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6319,7 +5944,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Open in %@"
           }
         }
@@ -6848,6 +6473,23 @@
         }
       }
     },
+    "conflict.menu.mergeToolRunning" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Merge-Tool ist für diese Datei bereits geöffnet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The merge tool is already open for this file"
+          }
+        }
+      }
+    },
     "conflict.menu.oneAtATime" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -7088,6 +6730,7 @@
     },
     "conflict.resolve.mergeToolToolTip" : {
       "comment" : "Tooltip of Resolve… when it opens the merge tool chosen in the settings; the argument is git's name of the tool",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7097,7 +6740,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "new",
             "value" : "Open in %@"
           }
         }
@@ -7909,19 +7552,18 @@
       }
     },
     "detail.workingDirectory.discardAll" : {
-      "comment" : "Tooltip of the trash in the working directory's title",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Änderungen verwerfen …"
+            "value" : "Alle gestagten und nicht gestagten Änderungen verwerfen …"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Discard all Changes…"
+            "value" : "Discard all staged and unstaged changes…"
           }
         }
       }
@@ -9269,23 +8911,6 @@
         }
       }
     },
-    "failure.branch.switchedNotPulled" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gewechselt, aber die mitgenommenen Änderungen kollidieren; nicht gepullt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Switched, but the carried-over changes conflict; not pulled"
-          }
-        }
-      }
-    },
     "failure.carried.conflicts" : {
       "localizations" : {
         "de" : {
@@ -9322,6 +8947,23 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "failure.carried.notRestored" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Änderungen bleiben im Stash „%@“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The changes stay in the stash “%@”."
           }
         }
       }
@@ -9480,23 +9122,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Merge tool failed"
-          }
-        }
-      }
-    },
-    "failure.conflict.mergeToolNotStarted" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Merge-Tool konnte nicht gestartet werden"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Couldn’t Start Merge Tool"
           }
         }
       }
@@ -10550,6 +10175,23 @@
         }
       }
     },
+    "failure.stash.notRestored" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokale Änderungen nicht wiederhergestellt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Local changes not restored"
+          }
+        }
+      }
+    },
     "failure.stash.notUndone" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -10692,23 +10334,6 @@
         }
       }
     },
-    "failure.toast.details" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Details"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Details"
-          }
-        }
-      }
-    },
     "failure.toast.showConflicts" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -10722,24 +10347,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Show conflicts"
-          }
-        }
-      }
-    },
-    "failure.toast.summary" : {
-      "comment" : "Toast of a failure: what failed, then git's reason.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@: %2$@"
           }
         }
       }
@@ -10914,23 +10521,6 @@
         }
       }
     },
-    "files.deleteUntracked.title" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ungetrackte Datei löschen?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Delete untracked File?"
-          }
-        }
-      }
-    },
     "files.diffTool.missingInfo" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -11013,13 +10603,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld ungetrackte Datei kommt in den Papierkorb."
+                  "value" : "%lld ungetrackte Datei wird entfernt."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld ungetrackte Dateien kommen in den Papierkorb."
+                  "value" : "%lld ungetrackte Dateien werden entfernt."
                 }
               }
             }
@@ -11031,13 +10621,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "new",
-                  "value" : "%lld untracked file moves to the Trash."
+                  "value" : "%lld untracked file will be removed."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "new",
-                  "value" : "%lld untracked files move to the Trash."
+                  "value" : "%lld untracked files will be removed."
                 }
               }
             }
@@ -11070,13 +10660,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Auch %lld ungetrackte Datei in den Papierkorb legen"
+                  "value" : "Auch %lld ungetrackte Datei entfernen"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Auch %lld ungetrackte Dateien in den Papierkorb legen"
+                  "value" : "Auch %lld ungetrackte Dateien entfernen"
                 }
               }
             }
@@ -11088,13 +10678,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Also move %lld untracked file to the Trash"
+                  "value" : "Also remove %lld untracked file"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Also move %lld untracked files to the Trash"
+                  "value" : "Also remove %lld untracked files"
                 }
               }
             }
@@ -11135,6 +10725,46 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Staged and unstaged changes to %lld files are lost."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "files.discardAll.removeUntracked" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ungetrackte Datei entfernen?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld ungetrackte Dateien entfernen?"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld untracked file?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld untracked files?"
                 }
               }
             }
@@ -11333,22 +10963,6 @@
         }
       }
     },
-    "files.menu.hasConflicts" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einige ausgewählte Dateien haben ungelöste Konflikte"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Some selected files have unresolved conflicts"
-          }
-        }
-      }
-    },
     "files.menu.notAllOnDisk" : {
       "localizations" : {
         "de" : {
@@ -11494,6 +11108,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Restore from this Commit"
+          }
+        }
+      }
+    },
+    "files.menu.restoreVersions" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewählte Versionen wiederherstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Restore selected Versions"
           }
         }
       }
@@ -12292,6 +11923,47 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%@ cancelled"
+          }
+        }
+      }
+    },
+    "history.status.commitSummary" : {
+      "comment" : "Status line: the commit count followed by the loading duration or completed history statistics.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Commit · %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld Commits · %2$@"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld commit · %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld commits · %2$@"
+                }
+              }
+            }
           }
         }
       }
@@ -13653,24 +13325,6 @@
         }
       }
     },
-    "pull.diverged.upstreamName" : {
-      "comment" : "Stands for the upstream branch when its name is unknown.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upstream"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Upstream"
-          }
-        }
-      }
-    },
     "pull.menu.fastForwardOnly" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -13773,23 +13427,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "local changes brought back with conflicts, stash “autostash” stays"
-          }
-        }
-      }
-    },
-    "pull.toast.doneWithConflicts" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pull fertig, lokale Änderungen mit Konflikten zurückgeholt, Stash „autostash“ bleibt erhalten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Pull done, local changes brought back with conflicts, stash “autostash” stays"
           }
         }
       }
@@ -13936,13 +13573,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ hat Commits, die %2$@ fehlen. Erst pullen oder mit --force-with-lease überschreiben."
+            "value" : "%1$@ hat Commits, die %2$@ fehlen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@ has commits that %2$@ lacks. Pull them first, or overwrite them with --force-with-lease."
+            "value" : "%1$@ has commits that %2$@ lacks."
           }
         }
       }
@@ -14829,6 +14466,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "The repository’s first commit has no parent the rebase could start from."
+          }
+        }
+      }
+    },
+    "rebase.execStopped.info" : {
+      "comment" : "Failure sheet after a command of the rebase todo list failed; the command's output follows as details.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Rebase wartet bei diesem Schritt. Problem beheben, dann fortsetzen, oder den Rebase abbrechen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The rebase waits at this step. Fix the problem, then continue, or abort the rebase."
           }
         }
       }
@@ -17758,23 +17413,6 @@
         }
       }
     },
-    "stash.action.pop" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stash poppen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Pop Stash"
-          }
-        }
-      }
-    },
     "stash.action.showDiff" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -17839,23 +17477,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Stash with Message…"
-          }
-        }
-      }
-    },
-    "stash.command.noStagedChanges" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nichts gestagt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No staged changes"
           }
         }
       }
@@ -18017,24 +17638,6 @@
         }
       }
     },
-    "stash.message.before" : {
-      "comment" : "Message of the stash that carries local changes past a command; the argument is the git command.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GitBonsai: vor %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "GitBonsai: before %@"
-          }
-        }
-      }
-    },
     "stash.message.carriedAlong" : {
       "comment" : "Status line after a command ran with the local changes stashed around it; the argument is the git command.",
       "extractionState" : "extracted_with_value",
@@ -18049,24 +17652,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%@ · local changes carried along in a stash"
-          }
-        }
-      }
-    },
-    "stash.message.switching" : {
-      "comment" : "Message of the stash that carries local changes across a checkout; the argument is the branch or commit switched to.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "GitBonsai: Änderungen beim Wechsel zu %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "GitBonsai: changes when switching to %@"
           }
         }
       }
@@ -18498,23 +18083,6 @@
         }
       }
     },
-    "tag.menu.copyName" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ kopieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Copy %@"
-          }
-        }
-      }
-    },
     "tag.menu.delete" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -18583,23 +18151,6 @@
         }
       }
     },
-    "tag.menu.from" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Von %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "From %@"
-          }
-        }
-      }
-    },
     "tag.menu.jumpToCommit" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -18617,23 +18168,6 @@
         }
       }
     },
-    "tag.menu.pushReplace" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ auf %2$@ pushen (ersetzen) …"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Push %1$@ to %2$@ (replace)…"
-          }
-        }
-      }
-    },
     "tag.menu.pushTo" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -18647,23 +18181,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Push %1$@ to %2$@"
-          }
-        }
-      }
-    },
-    "tag.menu.to" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nach %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "To %@"
           }
         }
       }
@@ -19300,7 +18817,7 @@
       }
     },
     "toolbar.fetch.title" : {
-      "comment" : "Menu item that fetches the only remote.\nToolbar button.",
+      "comment" : "Toolbar button.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -19428,24 +18945,6 @@
         }
       }
     },
-    "toolbar.pull.noUpstream" : {
-      "comment" : "Tooltip of the disabled Pull button; the argument is the branch.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ hat keinen Upstream"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%@ has no upstream"
-          }
-        }
-      }
-    },
     "toolbar.pull.title" : {
       "comment" : "Toolbar button.",
       "extractionState" : "extracted_with_value",
@@ -19553,114 +19052,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Push"
-          }
-        }
-      }
-    },
-    "toolbar.reason.detached" : {
-      "comment" : "Tooltip of a disabled Pull or Push button or entry.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HEAD ist losgelöst"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "HEAD is detached"
-          }
-        }
-      }
-    },
-    "toolbar.reason.noRemote" : {
-      "comment" : "Tooltip of a disabled Fetch or Push button or entry.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein Remote eingerichtet"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No remote configured"
-          }
-        }
-      }
-    },
-    "toolbar.remote.fetchRunning" : {
-      "comment" : "Tooltip of the toolbar's remote buttons while a fetch runs.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fetch läuft"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Fetch is running"
-          }
-        }
-      }
-    },
-    "toolbar.remote.pullRunning" : {
-      "comment" : "Tooltip of the toolbar's remote buttons while a pull runs.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pull läuft"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Pull is running"
-          }
-        }
-      }
-    },
-    "toolbar.remote.pushRunning" : {
-      "comment" : "Tooltip of the toolbar's remote buttons while a push runs.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Push läuft"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Push is running"
-          }
-        }
-      }
-    },
-    "toolbar.stash.noChanges" : {
-      "comment" : "Tooltip of the disabled Stash button.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Änderungen zum Stashen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "No changes to stash"
           }
         }
       }
@@ -20030,23 +19421,6 @@
         }
       }
     },
-    "worktree.folderPanel.title" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ordner für den Worktree"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Folder for the Worktree"
-          }
-        }
-      }
-    },
     "worktree.lock.confirm" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -20150,24 +19524,6 @@
         }
       }
     },
-    "worktree.menu.removeMissing" : {
-      "comment" : "Removes a worktree whose folder is gone; asks nothing.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entfernen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove"
-          }
-        }
-      }
-    },
     "worktree.menu.removeWorktree" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -20181,23 +19537,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Remove Worktree…"
-          }
-        }
-      }
-    },
-    "worktree.menu.switch" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zu diesem Worktree wechseln"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Switch to this Worktree"
           }
         }
       }
@@ -20254,6 +19593,23 @@
         }
       }
     },
+    "worktree.new.detachedInfo" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Branch-Namen bleibt er detached."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Without a branch name it stays detached."
+          }
+        }
+      }
+    },
     "worktree.new.info" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -20303,23 +19659,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "New Worktree"
-          }
-        }
-      }
-    },
-    "worktree.remove.confirm" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entfernen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove"
           }
         }
       }

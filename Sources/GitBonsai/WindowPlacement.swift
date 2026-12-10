@@ -1,3 +1,4 @@
+import GitBonsaiCore
 import AppKit
 
 /// Where the window was and in which state, saved across launches.

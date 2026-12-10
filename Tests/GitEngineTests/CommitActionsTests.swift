@@ -1,7 +1,7 @@
+import GitBonsaiTestSupport
 import System
 import XCTest
 @testable import GitEngine
-import GitBonsaiTestSupport
 
 final class CommitActionsTests: XCTestCase {
     private func commit(_ id: ObjectName, in fixture: FixtureRepo) async throws -> Commit {
@@ -30,7 +30,7 @@ final class CommitActionsTests: XCTestCase {
         XCTAssertEqual(try fixture.objectName("kept"), first)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
 
-        try await repo.checkout(.newBranch(.localBranch("feature"), at: first.revision), stashMessage: "carried by the test")
+        try await repo.switchTo(.newBranch(.localBranch("feature"), at: first.revision))
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "feature")
         XCTAssertEqual(try fixture.objectName("HEAD"), first)
 
