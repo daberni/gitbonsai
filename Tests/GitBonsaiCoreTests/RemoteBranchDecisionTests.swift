@@ -46,7 +46,7 @@ final class RemoteBranchDecisionTests: XCTestCase {
     private func pullFeature(answering wayOut: PullUseCase.DivergedWayOut?) async throws -> PullSpy {
         let spy = PullSpy()
         spy.wayOut = wayOut
-        let pull = PullUseCase(context: loaded.context, checkout: CheckoutUseCase(context: loaded.context))
+        let pull = PullUseCase(context: loaded.context, checkout: loaded.checkout)
         pull.delegate = spy
         await pull.pullBranch(try loaded.ref("feature"))
         return spy
@@ -82,7 +82,7 @@ final class RemoteBranchDecisionTests: XCTestCase {
 
     private func pushUseCase(_ spy: PushSpy) -> PushUseCase {
         let fetch = FetchUseCase(context: loaded.context)
-        let push = PushUseCase(context: loaded.context, fetchUseCase: fetch, pull: PullUseCase(context: loaded.context, checkout: CheckoutUseCase(context: loaded.context)))
+        let push = PushUseCase(context: loaded.context, fetchUseCase: fetch, pull: PullUseCase(context: loaded.context, checkout: loaded.checkout))
         push.delegate = spy
         return push
     }

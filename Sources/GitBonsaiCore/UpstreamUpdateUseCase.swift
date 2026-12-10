@@ -38,7 +38,12 @@ package struct UpstreamUpdateUseCase {
 
     let context: RepositoryContext
     /// Without one, own commits are kept, a refused fast-forward resets nothing and outcomes go untold.
-    weak var delegate: (any UpstreamUpdateDelegate)?
+    package weak var delegate: (any UpstreamUpdateDelegate)?
+
+    package init(context: RepositoryContext, delegate: (any UpstreamUpdateDelegate)? = nil) {
+        self.context = context
+        self.delegate = delegate
+    }
 
     /// Brings `branch`, checked out in this tab's worktree, up to `upstream` like Pull does, in the user's pull mode. With commits of its own the user first chooses between joining and resetting; a join that stops on conflicts goes on in the conflict view, as a pull's does.
     /// `worktreePath` is set when the tab has just moved to that worktree, which the status line then names.

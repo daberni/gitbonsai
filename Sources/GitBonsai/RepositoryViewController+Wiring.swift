@@ -118,7 +118,7 @@ extension RepositoryViewController {
         pull.delegate = self
         push.delegate = self
         checkout.delegate = self
-        checkout.upstreamUpdateDelegate = self
+        checkout.upstreamUpdate.delegate = self
         fastForward.delegate = self
         createBranch.delegate = self
         createWorktree.delegate = self

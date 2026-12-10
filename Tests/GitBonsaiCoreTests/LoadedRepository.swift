@@ -14,7 +14,7 @@ final class LoadedRepository {
 
     var context: RepositoryContext { loader.repositoryContext }
     var state: RepositoryState { loader.state }
-    var checkout: CheckoutUseCase { CheckoutUseCase(context: context) }
+    var checkout: CheckoutUseCase { CheckoutUseCase(context: context, upstreamUpdate: UpstreamUpdateUseCase(context: context)) }
 
     init(_ repo: FixtureRepo) async throws {
         loader = RepositoryLoader(worktree: try await Worktree.open(containing: FilePath(repo.path)), historyOrder: .date)

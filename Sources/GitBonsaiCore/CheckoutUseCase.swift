@@ -28,13 +28,12 @@ package final class CheckoutUseCase {
     private let context: RepositoryContext
     package var state: RepositoryState { context.state }
     package weak var delegate: (any CheckoutDelegate)?
-    /// Brings a checked-out branch up to its remote branch.
-    var upstreamUpdate: UpstreamUpdateUseCase { UpstreamUpdateUseCase(context: context, delegate: upstreamUpdateDelegate) }
-    /// Asks and tells for the update of a checked-out branch to its remote branch.
-    package weak var upstreamUpdateDelegate: (any UpstreamUpdateDelegate)?
+    /// Brings a checked-out branch up to its remote branch; its delegate asks and tells for that update.
+    package var upstreamUpdate: UpstreamUpdateUseCase
 
-    package init(context: RepositoryContext) {
+    package init(context: RepositoryContext, upstreamUpdate: UpstreamUpdateUseCase) {
         self.context = context
+        self.upstreamUpdate = upstreamUpdate
     }
 
     private func choice(for checkout: BranchCheckout) -> Choice {

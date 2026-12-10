@@ -145,7 +145,7 @@ final class RepositoryViewController: NSObject {
         sidebarModel = SidebarModel(state: model.state)
         detail = DetailView(model: DetailViewModel(worktree: model.state.worktree), avatars: context.app.avatars, pasteboard: context.app.pasteboard)
         history = HistoryViewController(context: context)
-        checkout = CheckoutUseCase(context: context.repositoryContext)
+        checkout = CheckoutUseCase(context: context.repositoryContext, upstreamUpdate: UpstreamUpdateUseCase(context: context.repositoryContext))
         interactiveRebase = InteractiveRebaseUseCase(context: context.repositoryContext)
         rebaseOnto = RebaseOntoUseCase(context: context.repositoryContext, interactive: interactiveRebase)
         cherryPick = CherryPickUseCase(context: context.repositoryContext)

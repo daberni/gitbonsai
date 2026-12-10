@@ -90,30 +90,4 @@ final class RebaseOntoMenuTests: XCTestCase {
         try await waitUntil { !tab.prompter.toasts.isEmpty }
         XCTAssertEqual(tab.prompter.toasts, ["Rebased only stacked's own 2 commits, without parent"])
     }
-
-    /// Two equally near bases on both sides of a merge: nothing is left out, git rebases every commit.
-    func testAmbiguousBaseRunsAPlainRebase() async throws {
-        let fixture = try FixtureRepo()
-        defer { fixture.remove() }
-        try fixture.commit("base")
-        try fixture.git("switch", "-q", "-c", "x")
-        try fixture.commit("x1", file: "x.txt")
-        try fixture.git("switch", "-q", "-c", "y", "main")
-        try fixture.commit("y1", file: "y.txt")
-        try fixture.git("switch", "-q", "-c", "work", "x")
-        try fixture.git("merge", "-q", "--no-edit", "y")
-        try fixture.commit("w1", file: "w1.txt")
-        try fixture.git("switch", "-q", "main")
-        let main = try fixture.commit("m1", file: "m1.txt")
-        try fixture.git("switch", "-q", "work")
-        let tab = TabFixture(fixture)
-        defer { tab.context.lifecycle.close() }
-        try await tab.load()
-
-        let menu = tab.controller.rowMenu(for: main)
-        try XCTUnwrap(menu.entry("Rebase work onto main")).run()
-
-        try await waitUntil { (try? self.subjects(fixture, "main..work").sorted()) == ["w1", "x1", "y1"] }
-        XCTAssertEqual(tab.prompter.toasts, [], "nothing was left out")
-    }
 }

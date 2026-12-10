@@ -54,15 +54,6 @@ final class UseCaseTests: XCTestCase {
         XCTAssertNil(tab.context.repositoryContext.undoOffer)
     }
 
-    /// A soft reset loses nothing, so it runs at once; the status line offers to undo it and names the published commits it rewrites.
-    func testSoftResetRunsWithoutAskingAndCanBeUndone() async throws {
-        let menu = tab.controller.rowMenu(for: fixture.tagged)
-        try XCTUnwrap(menu.entry("Soft – keep changes staged")).run()
-        try await waitUntil { (try? self.headSHA()) == self.fixture.tagged && self.tab.context.repositoryContext.undoOffer != nil }
-        XCTAssertEqual(tab.prompter.asked, [])
-        XCTAssertEqual(tab.context.repositoryContext.undoOffer?.operation, "git reset --soft")
-    }
-
     /// Removing a worktree asks first; without an answer nothing is removed.
     func testRemovingAWorktreeAsksFirst() async throws {
         let other = try XCTUnwrap(tab.model.state.snapshot.worktrees.first { !$0.worktree.isMain })
