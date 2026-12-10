@@ -4,6 +4,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
 ### Added
 
 - Keyboard staging: Space stages or unstages the selected files and ⌘⌫ discards them, keeping the selection in place; in the diff s, u, Space and d act on the selected lines or the current hunk, j/k step through hunks and n/p through files.
@@ -140,7 +142,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 First release: a native macOS Git client around the commit graph, with history, diff, staging and committing, branches, remotes, tags, stashes and worktrees, all running the `git` command line tool.
 
-[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/daberni/gitbonsai/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/daberni/gitbonsai/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/daberni/gitbonsai/compare/0.1.1...0.2.0
 [0.1.1]: https://github.com/daberni/gitbonsai/compare/0.1.0...0.1.1
