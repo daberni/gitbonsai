@@ -132,13 +132,15 @@ final class TextViewerBackdrop: NSView {
         return convert(rect, from: viewer)
     }
 
-    /// A line selected through its end is filled to the right edge, as in native text views; grey while the text has no focus.
+    /// A line selected through its end is filled to the right edge, as in native text views, and shows `⏎` for its line break, so a selected blank line is visible too; grey while the text has no focus.
     private func drawSelection(in lines: [(line: Int, y: CGFloat, height: CGFloat)], document: TextDocument) {
         guard let viewer else { return }
         let selections = viewer.textView.selectionManager.textSelections.map(\.range).filter { $0.length > 0 }
         guard !selections.isEmpty else { return }
         let focused = viewer.window?.firstResponder === viewer.textView && viewer.window?.isKeyWindow == true
-        (focused ? Theme.sky : Theme.inkFaint).withAlphaComponent(Theme.TextViewer.selectionWash).setFill()
+        let wash = (focused ? Theme.sky : Theme.inkFaint).withAlphaComponent(Theme.TextViewer.selectionWash)
+        let lineBreak = NSAttributedString(string: "⏎", attributes: [.font: Theme.mono, .foregroundColor: Theme.inkFaint])
+        let carriageReturnWidth = NSAttributedString(string: "␍", attributes: [.font: Theme.mono]).size().width
         let textLeft = convert(viewer.scroll.frame, from: viewer).minX
         for row in lines {
             let lineRange = document.range(ofLine: row.line)
@@ -151,7 +153,13 @@ final class TextViewerBackdrop: NSView {
                 let to = throughEnd ? bounds.maxX : (rect(of: NSRange(location: NSMaxRange(selection), length: 0))?.minX ?? from.minX)
                 let minX = max(from.minX, textLeft)
                 guard to > minX else { continue }
+                wash.setFill()
                 CGRect(x: minX, y: y, width: to - minX, height: row.height).fill()
+                guard throughEnd, let end = rect(of: NSRange(location: NSMaxRange(lineRange), length: 0)) else { continue }
+                // After the `␍` that invisibles draw for a CR LF line.
+                let decoration = viewer.content?.decorations[row.line]
+                let shift = decoration.map { $0.showsInvisibles && $0.carriageReturn } == true ? carriageReturnWidth : 0
+                lineBreak.draw(at: CGPoint(x: max(end.minX, textLeft) + shift, y: y + (row.height - lineBreak.size().height) / 2))
             }
         }
     }

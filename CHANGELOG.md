@@ -17,6 +17,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Colours follow macOS: system backgrounds instead of the warm paper tone, stronger text and separators, a clearer selection and active tab.
 - A running fetch shows as a soft glow on its repository's tab instead of a spinner in the toolbar; the fetch state moved from the toolbar to the sidebar.
 - Working directory: Conflicts come first, lists are sorted by path, and untracked files show like added files.
+- Selected lines in a diff show a faint ⏎ for their line break, so selected blank lines are visible.
 - Failed actions are always reported in a sheet, and changes left in a stash after an action are reported the same way everywhere.
 - A hard reset says whether it loses commits or only changes, and asks before overwriting untracked files.
 - Undo in the status line takes back a pull.
