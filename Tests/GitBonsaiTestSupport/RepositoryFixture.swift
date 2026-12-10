@@ -11,8 +11,28 @@ package struct RepositoryFixture {
     package let feature: ObjectName
     package let worktreePath: String
 
+    /// Built once per test process; every fixture is a copy of it, which costs four git calls instead of the thirty that build it.
+    nonisolated(unsafe) private static let template: Result<RepositoryFixture, Error> = Result { try RepositoryFixture(buildingIn: FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-template-\(UUID().uuidString)", isDirectory: true)) }
+
     package init() throws {
+        let template = try Self.template.get()
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-repository-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.copyItem(at: template.repo.url.deletingLastPathComponent(), to: base)
+        origin = FixtureRepo(existing: base.appendingPathComponent("origin.git"))
+        repo = FixtureRepo(existing: base.appendingPathComponent("repo"))
+        worktreePath = base.appendingPathComponent("wt").path
+        root = template.root
+        tagged = template.tagged
+        head = template.head
+        feature = template.feature
+        // The copy still names the template's folders in the remote URL and in the worktree links, and its indexes hold the template files' stat data, which commands such as `reset --keep` trust without refreshing.
+        try repo.git("remote", "set-url", "origin", origin.path)
+        try repo.git("worktree", "repair", worktreePath)
+        try repo.git("update-index", "-q", "--refresh")
+        try FixtureRepo(existing: URL(fileURLWithPath: worktreePath)).git("update-index", "-q", "--refresh")
+    }
+
+    private init(buildingIn base: URL) throws {
         origin = try FixtureRepo(at: base.appendingPathComponent("origin.git"))
         try origin.git("config", "receive.denyCurrentBranch", "ignore")
         repo = try FixtureRepo(at: base.appendingPathComponent("repo"))

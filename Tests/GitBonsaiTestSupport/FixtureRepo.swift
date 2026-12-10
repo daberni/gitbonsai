@@ -16,10 +16,8 @@ package final class FixtureRepo {
         TestGitEnvironment.isolate()
         self.url = url
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        // Identity, signing and the default branch come from the isolated global config.
         try git("init", "-q", "-b", "main", "--object-format=\(objectFormat)")
-        try git("config", "user.name", "Fixture")
-        try git("config", "user.email", "fixture@example.com")
-        try git("config", "commit.gpgsign", "false")
     }
 
     /// A repository that already exists, such as a clone, to run git in.
