@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 import GraphLayout
 @testable import GitEngine
+import GitBonsaiTestSupport
 
 final class RefsTests: XCTestCase {
     func testBranchesRemoteTrackingBranchesAndTagsWithUpstream() async throws {

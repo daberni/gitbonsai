@@ -1,5 +1,6 @@
 import XCTest
 @testable import GitEngine
+import GitBonsaiTestSupport
 
 final class InteractiveRebaseTests: XCTestCase {
     /// main: base - a - b - c - d, each commit adding its own file.

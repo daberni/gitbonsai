@@ -1,3 +1,4 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
 
@@ -48,7 +49,7 @@ final class LinePatchTests: XCTestCase {
 
     private func diff(_ path: String, _ source: DiffSource, originalPath: String? = nil) async throws -> FileDiff {
         self.source = source
-        return try await XCTUnwrapAsync(await fixture.worktree.diff(of: path, originalPath: originalPath, in: source))
+        return try XCTUnwrapAsync(await fixture.worktree.diff(of: path, originalPath: originalPath, in: source))
     }
 
     func testStagesPartOfOneHunkWithAddedAndRemovedLinesMixed() async throws {

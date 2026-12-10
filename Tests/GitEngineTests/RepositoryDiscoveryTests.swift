@@ -1,3 +1,4 @@
+import GitBonsaiTestSupport
 import System
 import Foundation
 import XCTest

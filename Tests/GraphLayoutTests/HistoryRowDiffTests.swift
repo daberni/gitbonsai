@@ -1,3 +1,4 @@
+import GitBonsaiTestSupport
 import XCTest
 import GitEngine
 import GraphLayout

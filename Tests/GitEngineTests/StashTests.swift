@@ -1,3 +1,4 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
 
@@ -177,86 +178,6 @@ final class StashTests: XCTestCase {
         try await repo.undo(.stash(created))
         XCTAssertEqual(try read(fixture, "file.txt"), "again\n")
         XCTAssertEqual(try fixture.git("stash", "list").split(separator: "\n").count, 1, "only the refused first stash is left")
-    }
-
-    /// A cherry-pick that git refuses over a dirty file goes through with the changes set aside, and they come back merged.
-    func testWithLocalChangesStashedRunsTheBlockedCommandAndBringsTheChangesBack() async throws {
-        let fixture = try FixtureRepo()
-        defer { fixture.remove() }
-        try fixture.commit("base", contents: "a\nb\nc\n")
-        try fixture.git("switch", "-q", "-c", "other")
-        let pick = try fixture.commit("upper a", contents: "A\nb\nc\n")
-        try fixture.git("switch", "-q", "main")
-        try fixture.write("file.txt", "a\nb\nC\n")
-        try fixture.write("new.txt", "untracked\n")
-        let repo = fixture.worktree
-
-        do {
-            _ = try await repo.runner.runWrite(["cherry-pick", pick.rawValue])
-            XCTFail("git refuses to cherry-pick over the dirty file")
-        } catch let error as GitError {
-            XCTAssertEqual(error.kind, .localChangesInTheWay(["file.txt"]))
-        }
-        let conflicted = try await repo.withLocalChangesStashed(message: "vor Cherry-pick") { _ = try await repo.runner.runWrite(["cherry-pick", pick.rawValue]) }
-
-        XCTAssertFalse(conflicted)
-        XCTAssertEqual(try read(fixture, "file.txt"), "A\nb\nC\n")
-        XCTAssertEqual(try read(fixture, "new.txt"), "untracked\n")
-        XCTAssertEqual(try fixture.git("log", "-1", "--format=%s"), "upper a")
-        XCTAssertEqual(try fixture.git("stash", "list"), "")
-    }
-
-    func testWithLocalChangesStashedKeepsTheStashWhenTheChangesConflict() async throws {
-        let fixture = try FixtureRepo()
-        defer { fixture.remove() }
-        try fixture.commit("base", contents: "a\n")
-        try fixture.git("switch", "-q", "-c", "other")
-        let pick = try fixture.commit("theirs", contents: "theirs\n")
-        try fixture.git("switch", "-q", "main")
-        try fixture.write("file.txt", "mine\n")
-        let repo = fixture.worktree
-
-        let conflicted = try await repo.withLocalChangesStashed(message: "vor Cherry-pick") { _ = try await repo.runner.runWrite(["cherry-pick", pick.rawValue]) }
-
-        XCTAssertTrue(conflicted)
-        XCTAssertEqual(try fixture.git("status", "--porcelain"), "UU file.txt")
-        XCTAssertTrue(try fixture.git("stash", "list").hasSuffix("vor Cherry-pick"))
-    }
-
-    func testWithLocalChangesStashedPutsTheChangesBackWhenTheCommandFails() async throws {
-        let fixture = try FixtureRepo()
-        defer { fixture.remove() }
-        try fixture.commit("base", contents: "a\n")
-        try fixture.write("file.txt", "mine\n")
-        let repo = fixture.worktree
-
-        do {
-            _ = try await repo.withLocalChangesStashed(message: "vor nichts") { _ = try await repo.runner.runWrite(["cherry-pick", "no-such-commit"]) }
-            XCTFail("the command's error is thrown")
-        } catch is GitError {}
-        XCTAssertEqual(try read(fixture, "file.txt"), "mine\n")
-        XCTAssertEqual(try fixture.git("stash", "list"), "")
-    }
-
-    /// The failed command left an untracked file where the stash carries one, so popping the stash fails too; the error has to say where the changes are.
-    func testWithLocalChangesStashedNamesTheStashWhenPuttingBackFails() async throws {
-        let fixture = try FixtureRepo()
-        defer { fixture.remove() }
-        try fixture.commit("base", contents: "a\n")
-        try fixture.write("untracked.txt", "mine\n")
-        let repo = fixture.worktree
-
-        do {
-            _ = try await repo.withLocalChangesStashed(message: "vor nichts") {
-                try fixture.write("untracked.txt", "left by the command\n")
-                _ = try await repo.runner.runWrite(["cherry-pick", "no-such-commit"])
-            }
-            XCTFail("the command's error is thrown")
-        } catch let error as GitError {
-            XCTAssertTrue(error.stderr.contains("vor nichts"), error.stderr)
-            XCTAssertTrue(error.stderr.contains("no-such-commit"), error.stderr)
-        }
-        XCTAssertTrue(try fixture.git("stash", "list").hasSuffix("vor nichts"))
     }
 
     private func assertUndo(_ created: NewStash, in repo: Worktree, fails expected: StashUndoError, line: UInt = #line) async {

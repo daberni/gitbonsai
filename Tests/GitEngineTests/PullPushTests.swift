@@ -1,5 +1,6 @@
 import XCTest
 @testable import GitEngine
+import GitBonsaiTestSupport
 
 final class PullPushTests: XCTestCase {
     /// A bare remote with one commit on main, the clone under test, and a second clone that moves the remote on its own.

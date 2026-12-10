@@ -62,11 +62,12 @@ let package = Package(
         .executableTarget(name: "GitBonsai", dependencies: ["GitEngine", "GraphLayout", "Avatars", "TextViewerModel", .product(name: "CodeEditTextView", package: "CodeEditTextView")], exclude: ["Support"], resources: [.process("Resources")], linkerSettings: embedInfoPlist),
         // Performance budgets: `swift run -c release Benchmarks`, kept out of `swift test`. Engine work runs in process; the app's own paths are measured from outside through its signposts.
         .executableTarget(name: "Benchmarks", dependencies: ["GitEngine", "GraphLayout", "TextViewerModel"], path: "Benchmarks", exclude: ["baseline.json"]),
-        .testTarget(name: "GitEngineTests", dependencies: ["GitEngine", "GraphLayout"]),
-        .testTarget(name: "GraphLayoutTests", dependencies: ["GraphLayout", "GitEngine"]),
+        .testTarget(name: "GitEngineTests", dependencies: ["GitEngine", "GraphLayout", "GitBonsaiTestSupport"]),
+        .testTarget(name: "GraphLayoutTests", dependencies: ["GraphLayout", "GitEngine", "GitBonsaiTestSupport"]),
         .testTarget(name: "AvatarsTests", dependencies: ["Avatars"]),
         .testTarget(name: "TextViewerModelTests", dependencies: ["TextViewerModel"]),
         .testTarget(name: "LocalizationTests"),
+        .testTarget(name: "GitBonsaiTestSupport", dependencies: ["GitEngine"]),
         .testTarget(name: "GitBonsaiTests", dependencies: ["GitBonsai", "GitEngine", "Avatars"]),
     ],
     swiftLanguageModes: [.v6]

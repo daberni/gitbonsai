@@ -1,3 +1,4 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
 
@@ -70,7 +71,7 @@ final class RebaseTests: XCTestCase {
         let repo = fixture.worktree
         let before = try fixture.objectName("stacked")
 
-        try? await repo.rebase(onto: main, upstream: parent, branch: .localBranch("stacked"))
+        _ = try? await repo.rebase(onto: main, upstream: parent, branch: .localBranch("stacked"))
         try await repo.abortOperation(.rebase)
         XCTAssertEqual(try fixture.objectName("stacked"), before)
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "stacked")
@@ -78,7 +79,7 @@ final class RebaseTests: XCTestCase {
         let aborted = await repo.operationInProgress()
         XCTAssertNil(aborted)
 
-        try? await repo.rebase(onto: main, upstream: parent, branch: .localBranch("stacked"))
+        _ = try? await repo.rebase(onto: main, upstream: parent, branch: .localBranch("stacked"))
         try await repo.skipOperation(.rebase)
         XCTAssertEqual(try subjects(fixture, "main..stacked"), ["s1"])
     }

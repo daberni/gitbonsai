@@ -1,5 +1,6 @@
 import XCTest
 @testable import GitEngine
+import GitBonsaiTestSupport
 
 final class CommitTests: XCTestCase {
     func testMessageKeepsHashLinesAndAmendRewritesIt() async throws {

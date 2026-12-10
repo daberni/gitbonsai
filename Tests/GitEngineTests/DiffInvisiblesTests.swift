@@ -1,3 +1,4 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
 
@@ -21,7 +22,7 @@ final class DiffInvisiblesTests: XCTestCase {
 
     private func headDiff(_ fixture: FixtureRepo, _ path: String) async throws -> FileDiff {
         let history = try await fixture.worktree.collectLog()
-        return try await XCTUnwrapAsync(await fixture.worktree.diff(of: path, in: .commit(history[0])))
+        return try XCTUnwrapAsync(await fixture.worktree.diff(of: path, in: .commit(history[0])))
     }
 
     /// The commit from the report: an Eclipse `.classpath` from git-svn with CR LF endings, two entries moved. The CR used to stay in the text and AppKit laid each line out as two.
@@ -46,7 +47,7 @@ final class DiffInvisiblesTests: XCTestCase {
         defer { fixture.remove() }
         try commitBytes(fixture, "win.txt", Data("one\r\ntwo\r\nthree\r\n".utf8), message: "base")
         try writeBytes(fixture, "win.txt", Data("one\r\nzwei\r\nthree\r\n".utf8))
-        let diff = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "win.txt", in: .unstaged))
+        let diff = try XCTUnwrapAsync(await fixture.worktree.diff(of: "win.txt", in: .unstaged))
         XCTAssertEqual(diff.hunks.flatMap(\.lines).filter { $0.kind == .added }.map(\.text), ["zwei"])
         try await fixture.worktree.apply(diff.hunks[0], of: diff, .stage)
         XCTAssertEqual(try fixture.objectName(":win.txt"), ObjectName(try fixture.git("hash-object", "win.txt")), "the index holds the working tree's bytes, CRs included")
@@ -66,7 +67,7 @@ final class DiffInvisiblesTests: XCTestCase {
         XCTAssertEqual(encoding?.workingTreeEncoding, "UTF-16LE-BOM")
 
         try writeBytes(fixture, "wide.txt", utf16("Hallo schöne Welt\r\n"))
-        let unstaged = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "wide.txt", in: .unstaged))
+        let unstaged = try XCTUnwrapAsync(await fixture.worktree.diff(of: "wide.txt", in: .unstaged))
         let unstagedEncoding = await fixture.worktree.wideTextEncoding(of: unstaged, in: .unstaged)
         XCTAssertEqual(unstagedEncoding, .utf16LE(bom: true), "the working tree file is read directly")
 

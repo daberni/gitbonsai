@@ -1,3 +1,4 @@
+import GitBonsaiTestSupport
 import Foundation
 import XCTest
 @testable import GitEngine

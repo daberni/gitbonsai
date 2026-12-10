@@ -1,5 +1,6 @@
 import XCTest
 @testable import GitEngine
+import GitBonsaiTestSupport
 
 final class RewordTests: XCTestCase {
     /// main: base - a - b - c, each commit adding its own file.

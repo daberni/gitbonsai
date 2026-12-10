@@ -1,6 +1,7 @@
 import System
 import XCTest
 @testable import GitEngine
+import GitBonsaiTestSupport
 
 final class CommitActionsTests: XCTestCase {
     private func commit(_ id: ObjectName, in fixture: FixtureRepo) async throws -> Commit {

@@ -1,5 +1,6 @@
 import XCTest
 @testable import GitEngine
+import GitBonsaiTestSupport
 
 final class CheckoutTests: XCTestCase {
     private func currentBranch(_ fixture: FixtureRepo) throws -> String {

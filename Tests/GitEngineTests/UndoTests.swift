@@ -1,6 +1,7 @@
 import Foundation
 import XCTest
 @testable import GitEngine
+import GitBonsaiTestSupport
 
 final class UndoTests: XCTestCase {
     private var fixture: FixtureRepo!

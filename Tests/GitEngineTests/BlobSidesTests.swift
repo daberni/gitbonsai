@@ -1,3 +1,4 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
 
@@ -31,7 +32,7 @@ final class BlobSidesTests: XCTestCase {
         let worktree = fixture.worktree
 
         let history = try await worktree.collectLog()
-        let committed = try await XCTUnwrapAsync(await worktree.diff(of: "logo.png", in: .commit(history[0])))
+        let committed = try XCTUnwrapAsync(await worktree.diff(of: "logo.png", in: .commit(history[0])))
         XCTAssertTrue(committed.isBinary)
         let commitSides = worktree.blobSides(of: committed, in: .commit(history[0]))
         let commitOld = try await read(commitSides.old, in: worktree)
@@ -39,14 +40,14 @@ final class BlobSidesTests: XCTestCase {
         XCTAssertEqual(commitOld, first)
         XCTAssertEqual(commitNew, second)
 
-        let staged = try await XCTUnwrapAsync(await worktree.diff(of: "logo.png", in: .staged))
+        let staged = try XCTUnwrapAsync(await worktree.diff(of: "logo.png", in: .staged))
         let stagedSides = worktree.blobSides(of: staged, in: .staged)
         let stagedOld = try await read(stagedSides.old, in: worktree)
         let stagedNew = try await read(stagedSides.new, in: worktree)
         XCTAssertEqual(stagedOld, second)
         XCTAssertEqual(stagedNew, third)
 
-        let unstaged = try await XCTUnwrapAsync(await worktree.diff(of: "logo.png", in: .unstaged))
+        let unstaged = try XCTUnwrapAsync(await worktree.diff(of: "logo.png", in: .unstaged))
         let unstagedSides = worktree.blobSides(of: unstaged, in: .unstaged)
         XCTAssertEqual(unstagedSides.new, .workingTree("logo.png"))
         let unstagedOld = try await read(unstagedSides.old, in: worktree)
@@ -71,26 +72,26 @@ final class BlobSidesTests: XCTestCase {
         let worktree = fixture.worktree
         let history = try await worktree.collectLog()
 
-        let added = try await XCTUnwrapAsync(await worktree.diff(of: "old.png", in: .commit(history[1])))
+        let added = try XCTUnwrapAsync(await worktree.diff(of: "old.png", in: .commit(history[1])))
         let addedSides = worktree.blobSides(of: added, in: .commit(history[1]))
         XCTAssertNil(addedSides.old)
         let addedNew = try await read(addedSides.new, in: worktree)
         XCTAssertEqual(addedNew, first)
 
-        let deleted = try await XCTUnwrapAsync(await worktree.diff(of: "gone.png", in: .commit(history[0])))
+        let deleted = try XCTUnwrapAsync(await worktree.diff(of: "gone.png", in: .commit(history[0])))
         let deletedSides = worktree.blobSides(of: deleted, in: .commit(history[0]))
         XCTAssertNil(deletedSides.new)
         let deletedOld = try await read(deletedSides.old, in: worktree)
         XCTAssertEqual(deletedOld, second)
 
-        let renamed = try await XCTUnwrapAsync(await worktree.diff(of: "new.png", originalPath: "old.png", in: .commit(history[0])))
+        let renamed = try XCTUnwrapAsync(await worktree.diff(of: "new.png", originalPath: "old.png", in: .commit(history[0])))
         let renamedSides = worktree.blobSides(of: renamed, in: .commit(history[0]))
         let renamedOld = try await read(renamedSides.old, in: worktree)
         let renamedNew = try await read(renamedSides.new, in: worktree)
         XCTAssertEqual(renamedOld, first)
         XCTAssertEqual(renamedNew, first)
 
-        let untracked = try await XCTUnwrapAsync(await worktree.diff(of: "fresh.png", in: .untracked))
+        let untracked = try XCTUnwrapAsync(await worktree.diff(of: "fresh.png", in: .untracked))
         let untrackedSides = worktree.blobSides(of: untracked, in: .untracked)
         XCTAssertNil(untrackedSides.old)
         let untrackedNew = try await read(untrackedSides.new, in: worktree)
@@ -106,7 +107,7 @@ final class BlobSidesTests: XCTestCase {
         let worktree = fixture.worktree
         let history = try await worktree.collectLog()
 
-        let diff = try await XCTUnwrapAsync(await worktree.diff(of: "photo.png", in: .commit(history[0])))
+        let diff = try XCTUnwrapAsync(await worktree.diff(of: "photo.png", in: .commit(history[0])))
         XCTAssertFalse(diff.isBinary)
         let data = try await read(worktree.blobSides(of: diff, in: .commit(history[0])).new, in: worktree)
         let parsed = try XCTUnwrap(LFSPointer(try XCTUnwrap(data)))

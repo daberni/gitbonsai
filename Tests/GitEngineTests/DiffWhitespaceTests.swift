@@ -1,3 +1,4 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
 
@@ -8,7 +9,7 @@ final class DiffWhitespaceTests: XCTestCase {
         try fixture.commit("base", file: "text.txt", contents: "one two three\nkeep\nüber alles\n")
         try fixture.write("text.txt", "one TWO three\nkeep\nübel straße alles\nnew line\n")
 
-        let diff = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "text.txt", in: .unstaged, words: true))
+        let diff = try XCTUnwrapAsync(await fixture.worktree.diff(of: "text.txt", in: .unstaged, words: true))
         let lines = try XCTUnwrap(diff.hunks.first?.lines)
         XCTAssertEqual(lines.count, 4)
         XCTAssertEqual(lines[0].kind, .context)
@@ -30,12 +31,12 @@ final class DiffWhitespaceTests: XCTestCase {
         try fixture.write("a.txt", "first\nthird\n")
         try FileManager.default.removeItem(at: fixture.url.appendingPathComponent("b.txt"))
 
-        let removed = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "a.txt", in: .unstaged, words: true))
+        let removed = try XCTUnwrapAsync(await fixture.worktree.diff(of: "a.txt", in: .unstaged, words: true))
         XCTAssertEqual(removed.hunks[0].lines.map(\.kind), [.context, .removed, .context])
         XCTAssertEqual(removed.hunks[0].lines.map(\.newNumber), [1, nil, 2])
         XCTAssertEqual(removed.hunks[0].lines.map(\.oldNumber), [1, 2, 3])
 
-        let deleted = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "b.txt", in: .unstaged, words: true))
+        let deleted = try XCTUnwrapAsync(await fixture.worktree.diff(of: "b.txt", in: .unstaged, words: true))
         XCTAssertTrue(deleted.isDeleted)
         XCTAssertEqual(deleted.hunks[0].lines, [DiffLine(kind: .removed, text: "only", oldNumber: 1, newNumber: nil)])
     }
@@ -72,11 +73,11 @@ final class DiffWhitespaceTests: XCTestCase {
         try fixture.commit("base", file: "code.txt", contents: "if x {\n\tcall()\n}\n")
         try fixture.write("code.txt", "if  x {\r\n    call ()\n\n}\n")
 
-        let plain = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "code.txt", in: .unstaged))
+        let plain = try XCTUnwrapAsync(await fixture.worktree.diff(of: "code.txt", in: .unstaged))
         XCTAssertEqual(plain.stat, DiffStat(added: 3, removed: 2))
-        let changes = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "code.txt", in: .unstaged, whitespace: DiffWhitespace(ignoring: .changes)))
+        let changes = try XCTUnwrapAsync(await fixture.worktree.diff(of: "code.txt", in: .unstaged, whitespace: DiffWhitespace(ignoring: .changes)))
         XCTAssertEqual(changes.stat, DiffStat(added: 2, removed: 1), "-b still sees whitespace where there was none, and the blank line")
-        let all = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "code.txt", in: .unstaged, whitespace: DiffWhitespace(ignoring: .all)))
+        let all = try XCTUnwrapAsync(await fixture.worktree.diff(of: "code.txt", in: .unstaged, whitespace: DiffWhitespace(ignoring: .all)))
         XCTAssertEqual(all.stat, DiffStat(added: 1, removed: 0), "only the blank line is left")
         let none = try await fixture.worktree.diff(of: "code.txt", in: .unstaged, whitespace: DiffWhitespace(ignoring: .all, ignoresBlankLines: true))
         XCTAssertNil(none, "a file whose only changes are whitespace has no diff")
@@ -88,7 +89,7 @@ final class DiffWhitespaceTests: XCTestCase {
         try fixture.commit("base")
         try fixture.write("new.txt", "\n\nhello  world\n")
 
-        let diff = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "new.txt", in: .untracked, whitespace: DiffWhitespace(ignoring: .all), words: true))
+        let diff = try XCTUnwrapAsync(await fixture.worktree.diff(of: "new.txt", in: .untracked, whitespace: DiffWhitespace(ignoring: .all), words: true))
         XCTAssertTrue(diff.isNew)
         XCTAssertEqual(diff.hunks[0].lines.last?.text, "hello  world")
         XCTAssertEqual(diff.hunks[0].lines.last?.kind, .added)

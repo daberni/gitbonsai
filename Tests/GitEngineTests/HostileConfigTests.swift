@@ -1,3 +1,4 @@
+import GitBonsaiTestSupport
 import XCTest
 @testable import GitEngine
 
@@ -46,7 +47,7 @@ final class HostileConfigTests: XCTestCase {
         try fixture.commit("base", file: "numbers.txt", contents: numbered())
         try fixture.write("numbers.txt", numbered(changing: [8: "line eight", 18: "line eighteen"]))
 
-        let diff = try await XCTUnwrapAsync(await fixture.worktree.diff(of: "numbers.txt", in: .unstaged))
+        let diff = try XCTUnwrapAsync(await fixture.worktree.diff(of: "numbers.txt", in: .unstaged))
 
         XCTAssertEqual(diff.path, "numbers.txt")
         XCTAssertEqual(diff.hunks.count, 2)
@@ -67,7 +68,7 @@ final class HostileConfigTests: XCTestCase {
         try fixture.commit("base", file: "alt.txt", contents: numbered())
         try fixture.git("mv", "alt.txt", "neu ü.txt")
         let id = try fixture.commit("rename", file: "other.txt", contents: "x\n")
-        let commit = try await XCTUnwrapAsync(try await fixture.worktree.collectLog().first)
+        let commit = try XCTUnwrapAsync(try await fixture.worktree.collectLog().first)
         XCTAssertEqual(commit.id, id)
 
         let files = try await fixture.worktree.repository.changedFiles(of: commit)
@@ -108,7 +109,7 @@ final class HostileConfigTests: XCTestCase {
         try fixture.configureHostile()
         try fixture.commit("base", file: "numbers.txt", contents: numbered())
         try fixture.commit("change", file: "numbers.txt", contents: numbered(changing: [2: "line two"]))
-        let commit = try await XCTUnwrapAsync(try await fixture.worktree.collectLog().first)
+        let commit = try XCTUnwrapAsync(try await fixture.worktree.collectLog().first)
 
         try await fixture.worktree.revertChanges(of: commit, paths: ["numbers.txt"])
 
