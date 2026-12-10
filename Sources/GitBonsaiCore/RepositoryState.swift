@@ -6,6 +6,7 @@ import GitEngine
 package final class RepositoryState {
     package let history: HistoryModel
     package let remoteActivity = RemoteActivity()
+    package let remoteFetch = RemoteFetchStates()
     package let repository: Repository
     package private(set) var worktree: Worktree
     package private(set) var snapshot = RepositorySnapshot.empty

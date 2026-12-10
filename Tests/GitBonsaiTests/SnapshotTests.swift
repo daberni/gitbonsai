@@ -442,6 +442,13 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// Dates origin's last fetch three hours back, in FETCH_HEAD and in the tab, so the sidebar's relative time stays the same from run to run.
+    private func pinLastFetch(in repo: FixtureRepo, state: RepositoryState?) throws {
+        let date = Date().addingTimeInterval(-3 * 3600)
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: repo.url.appendingPathComponent(".git/FETCH_HEAD").path)
+        state?.remoteFetch.finished([Remote("origin")], at: date, failure: nil)
+    }
+
     /// The sidebar with every kind of row: worktrees, a folder of branches, a branch ahead of its upstream, a remote and a collapsed folder.
     func testSidebar() async throws {
         let repo = try repository()
@@ -456,6 +463,7 @@ final class SnapshotTests: XCTestCase {
         _ = try repo.git(["clone", "-q", "--bare", repo.url.path, remote.path])
         _ = try repo.git(["remote", "add", "origin", remote.path])
         _ = try repo.git(["fetch", "-q", "origin"])
+        try pinLastFetch(in: repo, state: nil)
         _ = try repo.git(["branch", "-q", "--set-upstream-to=origin/main", "main"])
         _ = try repo.git(["commit", "-q", "--allow-empty", "-m", "Water the tree"], date: "2024-01-01T08:00:00+0000")
         _ = try repo.git(["branch", "bugfix/roots"])
@@ -468,6 +476,27 @@ final class SnapshotTests: XCTestCase {
             let sidebar = controller.sidebar
             if let folder = sidebar.row(of: "folder:remote:origin/feature/"), let node = sidebar.node(atRow: folder) { sidebar.toggle(node) }
             try Snapshot.assert(sidebar, named: "sidebar-\(name)")
+            window.close()
+        }
+    }
+
+    /// The remotes' fetch states after a fetch of all remotes: origin fetched, backup unreachable with its warning.
+    func testSidebarRemoteFetchStates() async throws {
+        let repo = try repository()
+        let remote = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-fetch-remote.git", isDirectory: true)
+        try? FileManager.default.removeItem(at: remote)
+        defer { try? FileManager.default.removeItem(at: remote) }
+        _ = try repo.git(["clone", "-q", "--bare", repo.url.path, remote.path])
+        _ = try repo.git(["remote", "add", "origin", remote.path])
+        _ = try repo.git(["remote", "add", "backup", remote.path + "-missing"])
+        for (name, look) in Self.looks {
+            let (fixture, controller, window) = try await tab(in: repo, appearance: look)
+            try await waitUntil { fixture.model.state.snapshot.remotes.count == 2 }
+            _ = await controller.fetch.fetch(.allRemotes)
+            try await waitUntil { fixture.model.state.remoteFetch[Remote("backup")].failure != nil }
+            try pinLastFetch(in: repo, state: fixture.model.state)
+            try await settle()
+            try Snapshot.assert(controller.sidebar, named: "sidebar-remote-fetch-\(name)")
             window.close()
         }
     }

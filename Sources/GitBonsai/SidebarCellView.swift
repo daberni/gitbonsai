@@ -14,6 +14,8 @@ final class SidebarCellView: NSView {
     var isExpanded = false { didSet { if isExpanded != oldValue { needsDisplay = true; updateAccessibility() } } }
     /// The plus of the Local and Worktrees headers.
     let plusButton = LinkButton(frame: .zero)
+    /// Spins in a remote's slot while that remote is fetched.
+    private let fetchSpinner = NSProgressIndicator()
 
     init() {
         super.init(frame: .zero)
@@ -25,6 +27,10 @@ final class SidebarCellView: NSView {
         plusButton.refusesFirstResponder = true
         plusButton.isHidden = true
         addSubview(plusButton)
+        fetchSpinner.style = .spinning
+        fetchSpinner.controlSize = .mini
+        fetchSpinner.isDisplayedWhenStopped = false
+        addSubview(fetchSpinner)
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
     }
@@ -36,7 +42,7 @@ final class SidebarCellView: NSView {
     func show(_ node: SidebarNode, expanded: Bool) {
         self.node = node
         isExpanded = expanded
-        if case .header(let key, _, _, _, let plus) = node.item, plus {
+        if case .header(let key, _, _, _, let plus, _) = node.item, plus {
             plusButton.isHidden = false
             plusButton.toolTip = key == "worktrees"
                 ? String(localized: "worktree.new.title", defaultValue: "New Worktree", bundle: .module, comment: "Title of the sheet that creates a worktree.")
@@ -45,6 +51,9 @@ final class SidebarCellView: NSView {
         } else {
             plusButton.isHidden = true
         }
+        let fetch: RemoteFetchStates.State? = if case .header(_, _, _, _, _, let fetch) = node.item { fetch } else { nil }
+        if fetch?.isRunning == true { fetchSpinner.startAnimation(nil) } else { fetchSpinner.stopAnimation(nil) }
+        toolTip = fetch.flatMap(Self.fetchToolTip)
         updateAccessibility()
         needsLayout = true
         needsDisplay = true
@@ -73,6 +82,7 @@ final class SidebarCellView: NSView {
     override func layout() {
         super.layout()
         plusButton.frame = slotRect.insetBy(dx: -Theme.Space.xs, dy: -Theme.Space.xs)
+        fetchSpinner.frame = slotRect.insetBy(dx: M.slotInset, dy: M.slotInset)
     }
 
     /// A reused cell can be laid out before it is in the outline, where the slot falls back to the full width; place the button again once the scroller reserve is known.
@@ -106,10 +116,24 @@ final class SidebarCellView: NSView {
         }
 
         switch node.item {
-        case .header(_, let title, let count, let icon, _):
+        case .header(_, let title, let count, let icon, _, let fetch):
             (isExpanded ? Glyph.chevronDown : .chevronRight).draw(in: columnA.insetBy(dx: M.chevronInset, dy: M.chevronInset), color: Theme.inkMuted, context: context)
             icon.draw(in: columnB.insetBy(dx: M.iconInset, dy: M.iconInset), color: Theme.inkMuted, context: context)
-            let limit = drawValue("\(count)", atY: rect.midY)
+            var limit = drawValue("\(count)", atY: rect.midY)
+            if let fetch {
+                // A running fetch spins in the slot and covers a failure from before.
+                if fetch.failure != nil, !fetch.isRunning {
+                    Glyph.warning.draw(in: slot.insetBy(dx: M.slotInset, dy: M.slotInset), color: Theme.clay, context: context)
+                }
+                if let lastFetched = fetch.lastFetched {
+                    let time = NSAttributedString(string: DateText.shortRelativeToNow(lastFetched), attributes: [.font: Theme.caption, .foregroundColor: Theme.inkFaint])
+                    let x = limit - time.size().width
+                    if x > textX + M.remoteNameMinimum {
+                        time.draw(at: CGPoint(x: x, y: rect.midY - time.size().height / 2))
+                        limit = x - Theme.Space.s
+                    }
+                }
+            }
             let label = NSAttributedString(string: title.uppercased(with: AppLanguage.locale), attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
             label.draw(with: CGRect(x: textX, y: rect.midY - label.size().height / 2, width: limit - textX, height: label.size().height), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
 
@@ -204,14 +228,31 @@ final class SidebarCellView: NSView {
         return detail
     }
 
+    /// git's message after a failed fetch, then the exact time of the last one.
+    private static func fetchToolTip(_ fetch: RemoteFetchStates.State) -> String? {
+        let last = fetch.lastFetched.map { date in String(localized: "sidebar.remote.lastFetchToolTip", defaultValue: "Last fetch: \(DateText.exact(date))", bundle: .module, comment: "Tooltip of a remote's header.") }
+        let failure = fetch.failure.map { String(localized: "sidebar.remote.fetchFailedToolTip", defaultValue: "Fetch failed: \($0)", bundle: .module, comment: "Tooltip of a remote's header after a failed fetch, with git's message.") }
+        let lines = [failure, last].compactMap(\.self)
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
+    private static func fetchAccessibility(_ fetch: RemoteFetchStates.State) -> [String] {
+        var parts: [String] = []
+        if fetch.isRunning { parts.append(String(localized: "sidebar.accessibility.fetching", defaultValue: "fetching", bundle: .module, comment: "VoiceOver: the remote is being fetched.")) }
+        if fetch.failure != nil { parts.append(String(localized: "sidebar.accessibility.fetchFailed", defaultValue: "last fetch failed", bundle: .module, comment: "VoiceOver: the remote's last fetch failed.")) }
+        if let date = fetch.lastFetched { parts.append(String(localized: "sidebar.accessibility.fetched", defaultValue: "fetched \(DateText.relative(min(date, Date())))", bundle: .module, comment: "VoiceOver: when the remote was last fetched, such as “5 minutes ago”.")) }
+        return parts
+    }
+
     // MARK: Accessibility
 
     /// What VoiceOver reads for the row: its name first, then the state the right-hand columns show.
     static func accessibilityLabel(of node: SidebarNode, expanded: Bool) -> String {
         var parts: [String] = []
         switch node.item {
-        case .header(_, let title, let count, _, _):
+        case .header(_, let title, let count, _, _, let fetch):
             parts = [title, "\(count)"]
+            if let fetch { parts += fetchAccessibility(fetch) }
         case .worktree(let info, let isCurrent):
             parts = [name(of: info), detail(of: info)]
             if isCurrent { parts.append(String(localized: "sidebar.accessibility.current", defaultValue: "current", bundle: .module, comment: "VoiceOver: the worktree this window shows.")) }

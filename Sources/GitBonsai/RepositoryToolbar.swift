@@ -26,15 +26,10 @@ final class RepositoryToolbar: BarView {
     /// Commits to pull and to push as badges on their buttons; the push badge also warns of a missing upstream.
     private let behindBadge = CornerBadge()
     private let aheadBadge = CornerBadge()
-    private let fetchLabel = NSTextField(labelWithString: "")
     let searchField = CommitSearchField()
 
     init() {
         super.init(edge: .bottom)
-        fetchLabel.font = Theme.caption
-        fetchLabel.textColor = Theme.inkMuted
-        fetchLabel.translatesAutoresizingMaskIntoConstraints = false
-
         let actions = NSStackView(views: [
             fetchButton,
             pull,
@@ -52,7 +47,7 @@ final class RepositoryToolbar: BarView {
             button.runningMenu = { [weak self] in self?.cancelMenu(kind) ?? NSMenu() }
         }
 
-        for view in [fetchLabel, actions, searchField, behindBadge, aheadBadge] { addSubview(view) }
+        for view in [actions, searchField, behindBadge, aheadBadge] { addSubview(view) }
         for (badge, button) in [(behindBadge, pull), (aheadBadge, push)] {
             NSLayoutConstraint.activate([
                 badge.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: Theme.Badge.overhang),
@@ -60,8 +55,6 @@ final class RepositoryToolbar: BarView {
             ])
         }
         NSLayoutConstraint.activate([
-            fetchLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Window.toolbarInset),
-            fetchLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             actions.centerXAnchor.constraint(equalTo: centerXAnchor),
             actions.centerYAnchor.constraint(equalTo: centerYAnchor),
             searchField.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
@@ -144,36 +137,5 @@ final class RepositoryToolbar: BarView {
 
     private static func upToDate(_ upstream: String) -> String {
         String(localized: "toolbar.sync.upToDate", defaultValue: "Up to date with \(upstream)", bundle: .module)
-    }
-
-    /// What the fetch state names: the upstream's remote, the only remote, or all of them, which is what Fetch reaches.
-    enum FetchTarget: Equatable {
-        case none
-        case remote(Remote)
-        case allRemotes
-    }
-
-    /// "origin · fetched 5 minutes ago", after a failed fetch "origin · fetch failed" with git's message as tooltip; a running fetch shows as the tab's glow.
-    func showFetchState(target: FetchTarget, lastFetch: Date?, failure: String?) {
-        let remote = switch target {
-        case .none: String(localized: "toolbar.fetch.noRemote", defaultValue: "no remote", bundle: .module, comment: "Start of the toolbar's fetch status, in place of the remote name.")
-        case .remote(let name): name.name
-        case .allRemotes: String(localized: "toolbar.fetch.allRemotes", defaultValue: "all remotes", bundle: .module, comment: "Start of the toolbar's fetch status when there are several remotes and the branch has no upstream.")
-        }
-        let exact = lastFetch.map { DateText.exact($0) }
-        let lastFetchTip = exact.map { String(localized: "toolbar.fetch.lastFetchToolTip", defaultValue: "Last fetch: \($0)", bundle: .module) }
-        let state: String
-        if let failure {
-            state = String(localized: "toolbar.fetch.failed", defaultValue: "fetch failed", bundle: .module, comment: "The toolbar's fetch status after the remote name when the last fetch failed.")
-            fetchLabel.toolTip = ([failure] + (lastFetchTip.map { [$0] } ?? [])).joined(separator: "\n")
-        } else if let lastFetch {
-            let relative = DateText.relative(lastFetch)
-            state = String(localized: "toolbar.fetch.fetched", defaultValue: "fetched \(relative)", bundle: .module, comment: "The toolbar's fetch status after the remote name, with a relative time such as “5 minutes ago”.")
-            fetchLabel.toolTip = lastFetchTip
-        } else {
-            state = String(localized: "toolbar.fetch.notFetched", defaultValue: "not fetched yet", bundle: .module, comment: "The toolbar's fetch status after the remote name.")
-            fetchLabel.toolTip = nil
-        }
-        fetchLabel.stringValue = "\(remote) · \(state)"
     }
 }

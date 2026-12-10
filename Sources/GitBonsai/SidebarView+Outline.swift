@@ -87,7 +87,7 @@ extension SidebarView: NSOutlineViewDelegate {
 
     func outlineView(_ outlineView: NSOutlineView, typeSelectStringFor tableColumn: NSTableColumn?, item: Any) -> String? {
         switch (item as? SidebarNode)?.item {
-        case .header(_, let title, _, _, _): title
+        case .header(_, let title, _, _, _, _): title
         case .worktree(let info, _): info.worktree.path.name
         case .row(let row): row.text
         case nil: nil

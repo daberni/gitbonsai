@@ -65,6 +65,7 @@ extension RepositoryLoader {
         guard !Task.isCancelled else { return }
         apply(prelude.snapshot(refs: (try? refs.get()) ?? RefListing(), remotes: remotes ?? snapshot.remotes, defaultPullMode: defaultPullMode), status: prelude.status, operationProgress: operationProgress)
         if case .failure(let error) = refs { onActivity?(.refsFailed(error)) }
+        seedRemoteFetchTimes()
         gatherWorktreeStatuses()
     }
 

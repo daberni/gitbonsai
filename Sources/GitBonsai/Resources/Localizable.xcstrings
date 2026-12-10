@@ -17044,6 +17044,60 @@
         }
       }
     },
+    "sidebar.accessibility.fetchFailed" : {
+      "comment" : "VoiceOver: the remote's last fetch failed.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "letzter Fetch fehlgeschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "last fetch failed"
+          }
+        }
+      }
+    },
+    "sidebar.accessibility.fetched" : {
+      "comment" : "VoiceOver: when the remote was last fetched, such as “5 minutes ago”.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gefetcht %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fetched %@"
+          }
+        }
+      }
+    },
+    "sidebar.accessibility.fetching" : {
+      "comment" : "VoiceOver: the remote is being fetched.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetch läuft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fetching"
+          }
+        }
+      }
+    },
     "sidebar.accessibility.label" : {
       "comment" : "VoiceOver name of the repository sidebar.",
       "localizations" : {
@@ -17132,6 +17186,24 @@
         }
       }
     },
+    "sidebar.remote.fetchFailedToolTip" : {
+      "comment" : "Tooltip of a remote's header after a failed fetch, with git's message.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetch fehlgeschlagen: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetch failed: %@"
+          }
+        }
+      }
+    },
     "sidebar.remote.form.exists" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -17215,6 +17287,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "URL"
+          }
+        }
+      }
+    },
+    "sidebar.remote.lastFetchToolTip" : {
+      "comment" : "Tooltip of a remote's header.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzter Fetch: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last fetch: %@"
           }
         }
       }
@@ -18690,24 +18780,6 @@
         }
       }
     },
-    "toolbar.fetch.allRemotes" : {
-      "comment" : "Start of the toolbar's fetch status when there are several remotes and the branch has no upstream.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "alle Remotes"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "all remotes"
-          }
-        }
-      }
-    },
     "toolbar.fetch.cancel" : {
       "comment" : "Menu item of the running Fetch button.",
       "extractionState" : "extracted_with_value",
@@ -18722,95 +18794,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Cancel Fetch"
-          }
-        }
-      }
-    },
-    "toolbar.fetch.failed" : {
-      "comment" : "The toolbar's fetch status after the remote name when the last fetch failed.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fetch fehlgeschlagen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "fetch failed"
-          }
-        }
-      }
-    },
-    "toolbar.fetch.fetched" : {
-      "comment" : "The toolbar's fetch status after the remote name, with a relative time such as “5 minutes ago”.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "gefetcht %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "fetched %@"
-          }
-        }
-      }
-    },
-    "toolbar.fetch.lastFetchToolTip" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Letzter Fetch: %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Last fetch: %@"
-          }
-        }
-      }
-    },
-    "toolbar.fetch.noRemote" : {
-      "comment" : "Start of the toolbar's fetch status, in place of the remote name.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "kein Remote"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "no remote"
-          }
-        }
-      }
-    },
-    "toolbar.fetch.notFetched" : {
-      "comment" : "The toolbar's fetch status after the remote name.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "noch nicht gefetcht"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "not fetched yet"
           }
         }
       }

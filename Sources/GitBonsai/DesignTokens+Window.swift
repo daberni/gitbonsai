@@ -18,8 +18,6 @@ extension Theme {
         /// How long a moved or resized window waits before its frame is saved.
         static let frameSaveDelay: Duration = .milliseconds(500)
         static let searchWidth: CGFloat = 260
-        /// Leading inset of the fetch status in the toolbar.
-        static let toolbarInset: CGFloat = 14
     }
 
     /// Split buttons of the repository toolbar: actions with several variants.
@@ -97,6 +95,8 @@ extension Theme {
         /// The bonsai glyph of a worktree sits one point left of the icon column, so its pot lines up with the icons below.
         static let worktreeGlyphShift: CGFloat = 1
         static let minimumText: CGFloat = 10
+        /// Room a remote's name keeps before its last fetch time gives way.
+        static let remoteNameMinimum: CGFloat = 48
         /// Optical insets that give the glyphs in the grid the same visual weight.
         static let chevronInset: CGFloat = 2.5
         static let iconInset: CGFloat = 1

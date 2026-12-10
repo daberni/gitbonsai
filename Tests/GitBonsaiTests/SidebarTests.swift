@@ -94,7 +94,7 @@ final class SidebarTests: XCTestCase {
     func testHeaderPlusTakesAMouseClick() async throws {
         let (_, sidebar, window) = try await sidebar()
         defer { window.close() }
-        let row = try XCTUnwrap((0..<sidebar.outlineView.numberOfRows).first { if case .header("local", _, _, _, _) = sidebar.node(atRow: $0)?.item { true } else { false } })
+        let row = try XCTUnwrap((0..<sidebar.outlineView.numberOfRows).first { if case .header("local", _, _, _, _, _) = sidebar.node(atRow: $0)?.item { true } else { false } })
         let cell = try XCTUnwrap(sidebar.outlineView.view(atColumn: 0, row: row, makeIfNecessary: true) as? SidebarCellView)
         cell.layoutSubtreeIfNeeded()
         let button = cell.plusButton

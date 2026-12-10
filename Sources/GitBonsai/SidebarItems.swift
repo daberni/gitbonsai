@@ -17,7 +17,8 @@ enum SidebarPanel: String {
 
 /// One line of the sidebar.
 enum SidebarItem {
-    case header(key: String, title: String, count: Int, icon: Glyph, plus: Bool)
+    /// `fetch` is set on a remote's header: when it was fetched, whether a fetch runs and why the last one failed.
+    case header(key: String, title: String, count: Int, icon: Glyph, plus: Bool, fetch: RemoteFetchStates.State? = nil)
     case worktree(WorktreeInfo, isCurrent: Bool)
     case row(SidebarRow)
 
@@ -26,7 +27,7 @@ enum SidebarItem {
         switch self {
         case .worktree(let info, let isCurrent): .worktree(info, isCurrent: isCurrent)
         case .row(let row): row.ref.map(SidebarMenuSubject.branch)
-        case .header(let key, _, _, _, _): key.hasPrefix(Self.remotePrefix) ? .remote(Remote(String(key.dropFirst(Self.remotePrefix.count)))) : nil
+        case .header(let key, _, _, _, _, _): key.hasPrefix(Self.remotePrefix) ? .remote(Remote(String(key.dropFirst(Self.remotePrefix.count)))) : nil
         }
     }
 
@@ -117,10 +118,10 @@ struct SidebarOutline {
     mutating func nodes(from content: SidebarContent) -> [SidebarNode] {
         var result: [SidebarNode] = []
 
-        func section(_ key: String, title: String, count: Int, icon: Glyph, plus: Bool = false, startCollapsed: Bool = false, children: [SidebarNode]) -> SidebarNode {
+        func section(_ key: String, title: String, count: Int, icon: Glyph, plus: Bool = false, fetch: RemoteFetchStates.State? = nil, startCollapsed: Bool = false, children: [SidebarNode]) -> SidebarNode {
             // A section seen before keeps the user's choice; only a new one takes its default.
             if state.known.insert(key).inserted, startCollapsed { state.collapsed.insert(key) }
-            return SidebarNode(.header(key: key, title: title, count: count, icon: icon, plus: plus), id: "section:" + key, expansionKey: key, children: children)
+            return SidebarNode(.header(key: key, title: title, count: count, icon: icon, plus: plus, fetch: fetch), id: "section:" + key, expansionKey: key, children: children)
         }
         /// Branches grouped into folders by their first path segment; folders and branches sorted together by name.
         func branches(_ refs: [Ref], display: (Ref) -> String, section key: String) -> [SidebarNode] {
@@ -166,7 +167,7 @@ struct SidebarOutline {
         for (index, remote) in remotes.keys.sorted(by: { $0.name == "origin" ? true : $1.name == "origin" ? false : $0 < $1 }).enumerated() {
             let refs = remotes[remote]!
             let key = SidebarItem.remotePrefix + remote.name
-            result.append(section(key, title: remote.name, count: refs.count, icon: .cloud, startCollapsed: index > 0 || refs.count > Self.expandedRemoteLimit, children: branches(refs, display: { String($0.shortName.dropFirst(remote.name.count + 1)) }, section: key)))
+            result.append(section(key, title: remote.name, count: refs.count, icon: .cloud, fetch: content.remoteFetch[remote] ?? RemoteFetchStates.State(), startCollapsed: index > 0 || refs.count > Self.expandedRemoteLimit, children: branches(refs, display: { String($0.shortName.dropFirst(remote.name.count + 1)) }, section: key)))
         }
         result.append(SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.addRemote", defaultValue: "Add Remote…", bundle: .module), expander: .plus, ghost: true, target: SidebarItem.addRemoteTarget)), id: SidebarItem.addRemoteTarget))
         return result

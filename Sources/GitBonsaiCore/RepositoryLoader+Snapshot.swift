@@ -5,6 +5,14 @@ import GitEngine
 extension RepositoryLoader {
     func loadLastFetch() async {
         lastFetch = RefLoader.lastFetch(of: repository)
+        seedRemoteFetchTimes()
+    }
+
+    /// The remotes FETCH_HEAD names were fetched at its time; the snapshot has to know the remotes' URLs for that.
+    func seedRemoteFetchTimes() {
+        guard let lastFetch, !snapshot.remotes.isEmpty else { return }
+        let fetched = RefLoader.remotesInFetchHead(of: repository, among: snapshot.remotes)
+        state.remoteFetch.seed(Dictionary(uniqueKeysWithValues: fetched.map { ($0, lastFetch) }))
     }
 
     /// Gathers the worktrees' change counters, which are slow and nothing waits for, into the current snapshot.

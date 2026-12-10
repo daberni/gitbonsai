@@ -37,6 +37,10 @@ extension RepositoryViewController {
             return MenuAdapter.menu(createStash.toolbarMenu(commandState))
         }
         viewModel.state.remoteActivity.onChange = { [weak self] in self?.showRemoteState() }
+        viewModel.state.remoteFetch.onChange = { [weak self] in
+            guard let self else { return }
+            sidebar.reload(from: sidebarModel)
+        }
         toolbar.onCancelRemote = { [weak self] kind in self?.viewModel.state.remoteActivity.cancel(kind) }
         history.connect(searchField: toolbar.searchField)
 

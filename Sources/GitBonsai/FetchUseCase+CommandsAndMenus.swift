@@ -21,14 +21,18 @@ extension FetchUseCase: CommandProvider {
     }
 
     func toolbarMenu(_ state: CommandRules.State) -> [[MenuEntry]] {
-        let reason = CommandRules.fetch(state)?.reason.text
-        return options(for: state.remotes).map { group in
-            group.map { spec, variant in
-                var entry = MenuEntry(spec.title) { [weak self] in self?.run(variant) }
-                entry.toolTip = variant.commandLine
-                entry.disabledReason = reason
-                return entry
-            }
-        }
+        options(for: state.remotes).map { group in group.map { menuEntry($0.spec, $0.variant, state) } }
+    }
+
+    /// The fetches of one remote, with and without pruning, as the toolbar menu lists them.
+    func remoteMenu(_ remote: Remote, _ state: CommandRules.State) -> [MenuEntry] {
+        options(for: [remote])[1].map { menuEntry($0.spec, $0.variant, state) }
+    }
+
+    private func menuEntry(_ spec: CommandSpec, _ variant: FetchVariant, _ state: CommandRules.State) -> MenuEntry {
+        var entry = MenuEntry(spec.title) { [weak self] in self?.run(variant) }
+        entry.toolTip = variant.commandLine
+        entry.disabledReason = CommandRules.fetch(state)?.reason.text
+        return entry
     }
 }

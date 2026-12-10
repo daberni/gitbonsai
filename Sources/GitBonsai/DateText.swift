@@ -14,6 +14,11 @@ enum DateText {
         shortRelativeFormatter.localizedString(for: date, relativeTo: Date())
     }
 
+    /// "now", "5 min. ago" for a moment that has just passed, such as a remote's last fetch, which the numeric style would call "in 0 sec.".
+    static func shortRelativeToNow(_ date: Date) -> String {
+        shortNamedFormatter.localizedString(for: min(date, Date()), relativeTo: Date())
+    }
+
     /// The exact date in tooltips.
     static func exact(_ date: Date) -> String {
         exactFormatter.string(from: date)
@@ -21,6 +26,11 @@ enum DateText {
 
     private static let fullRelative = relativeFormatter(.full)
     private static let shortRelativeFormatter = relativeFormatter(.short)
+    private static let shortNamedFormatter: RelativeDateTimeFormatter = {
+        let formatter = relativeFormatter(.short)
+        formatter.dateTimeStyle = .named
+        return formatter
+    }()
 
     private static func relativeFormatter(_ style: RelativeDateTimeFormatter.UnitsStyle) -> RelativeDateTimeFormatter {
         let formatter = RelativeDateTimeFormatter()

@@ -23,7 +23,7 @@ extension RepositoryViewController: EditRemoteDelegate, RemoveRemoteDelegate {
     }
 
     func remoteMenu(_ remote: Remote) -> [[MenuEntry]] {
-        [[editRemote.remoteMenuEntry(remote)], [removeRemote.remoteMenuEntry(remote)]]
+        [fetch.remoteMenu(remote, commandState), [editRemote.remoteMenuEntry(remote)], [removeRemote.remoteMenuEntry(remote)]]
     }
 }
 

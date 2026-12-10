@@ -10,7 +10,6 @@ package protocol FetchDelegate: AnyObject {
 @MainActor
 package final class FetchUseCase {
     package weak var delegate: (any FetchDelegate)?
-    package private(set) var lastFailure: Error?
     private let context: RepositoryContext
 
     private var remoteActivity: RemoteActivity { context.state.remoteActivity }
@@ -40,19 +39,29 @@ package final class FetchUseCase {
         let interval = Signposts.begin("fetch", variant.commandLine)
         defer { interval.end() }
         let start = ContinuousClock.now
+        let remotes = RemoteFetchStates.remotes(of: variant, configured: context.state.snapshot.remotes)
+        let remoteFetch = context.state.remoteFetch
+        remoteFetch.began(remotes)
         do {
             try await context.repository.fetch(variant)
-            lastFailure = nil
+            remoteFetch.finished(remotes, at: Date(), failure: nil)
             // A fetch moves no local branch and no HEAD, so it never takes the view to HEAD, whether the user or the timer started it.
             await context.loader?.fetchDidFinish(.completed(variant.commandLine, elapsed: start.duration(to: .now)))
             return nil
         } catch is CancellationError {
+            remoteFetch.cancelled(remotes)
             await Task { await context.loader?.fetchDidFinish(.cancelled(variant.commandLine)) }.value
             return nil
         } catch {
-            lastFailure = error
+            remoteFetch.finished(remotes, at: Date(), failure: Self.message(of: error))
             await context.loader?.fetchDidFinish(.failed(variant.commandLine, elapsed: start.duration(to: .now), error: error))
             return error
         }
+    }
+
+    /// git's own words where it gave some; the remote's tooltip shows them.
+    private static func message(of error: Error) -> String {
+        if let gitError = error as? GitError, !gitError.visibleText.isEmpty { return gitError.visibleText }
+        return String(describing: error)
     }
 }

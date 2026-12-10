@@ -231,7 +231,7 @@ final class SidebarView: NSView {
 
     @objc func plusClicked(_ sender: NSButton) {
         let row = outlineView.row(for: sender)
-        guard case .header(let key, _, _, _, _) = node(atRow: row)?.item else { return }
+        guard case .header(let key, _, _, _, _, _) = node(atRow: row)?.item else { return }
         if key == "local" { onNewBranch?() } else if key == "worktrees" { onNewWorktree?() }
     }
 

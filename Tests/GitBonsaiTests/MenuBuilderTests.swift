@@ -407,7 +407,7 @@ final class MenuBuilderTests: XCTestCase {
 
     func testRemoteMenuRemovesRemoteAndOffersUndo() async throws {
         let menu = tab.controller.sidebarMenu(for: .remote("origin"))
-        XCTAssertEqual(menu.outline, [["Edit Remote…"], ["Remove Remote"]])
+        XCTAssertEqual(menu.outline, [["Fetch origin", "Fetch origin and Prune deleted Branches"], ["Edit Remote…"], ["Remove Remote"]])
         let remove = try XCTUnwrap(menu.entry("Remove Remote"))
         XCTAssertEqual(remove.toolTip, "git remote remove origin")
         remove.run()

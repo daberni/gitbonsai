@@ -257,25 +257,11 @@ final class RepositoryViewController: NSObject {
         let branch = viewModel.state.currentBranchState
         let lacksUpstream = branch != nil && branch?.upstream == nil && !viewModel.state.snapshot.remotes.isEmpty
         toolbar.showRemoteActions(commandState, branch: branch, lacksUpstream: lacksUpstream, running: viewModel.state.remoteActivity.runningKinds)
-        let failure = fetch.lastFailure.map { error in
-            if let gitError = error as? GitError, let details = gitError.details { return details }
-            return String(describing: error)
-        }
         let fetching = viewModel.state.remoteActivity.isActive(.fetch)
-        toolbar.showFetchState(target: fetchTarget, lastFetch: viewModel.loader.lastFetch, failure: failure)
         if fetching != isFetching {
             isFetching = fetching
             onFetchingChange?()
         }
-    }
-
-    private var fetchTarget: RepositoryToolbar.FetchTarget {
-        let remotes = viewModel.state.snapshot.remotes
-        if let upstream = viewModel.state.currentBranchState?.upstream, remotes.isEmpty || remotes.contains(upstream.remote) { return .remote(upstream.remote) }
-        if remotes.count > 1 { return .allRemotes }
-        if let only = remotes.first { return .remote(only) }
-        let hasRemoteBranch = !viewModel.state.snapshot.refs.remoteTrackingBranches.isEmpty
-        return hasRemoteBranch ? .allRemotes : .none
     }
 
     private func autoFetchSituation() async -> AutoFetchPolicy.Situation {
