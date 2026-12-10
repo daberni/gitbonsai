@@ -13345,16 +13345,16 @@
     "pull.menu.merge" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Merge %1$@ into %2$@"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Merge %1$@ in %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Merge %1$@ into %2$@"
           }
         }
       }
@@ -13362,16 +13362,16 @@
     "pull.menu.rebase" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Rebase %1$@ onto %2$@"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rebase %1$@ auf %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Rebase %1$@ onto %2$@"
           }
         }
       }
@@ -17046,7 +17046,6 @@
     },
     "sidebar.accessibility.fetchFailed" : {
       "comment" : "VoiceOver: the remote's last fetch failed.",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17064,7 +17063,6 @@
     },
     "sidebar.accessibility.fetched" : {
       "comment" : "VoiceOver: when the remote was last fetched, such as “5 minutes ago”.",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17082,7 +17080,6 @@
     },
     "sidebar.accessibility.fetching" : {
       "comment" : "VoiceOver: the remote is being fetched.",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17188,7 +17185,6 @@
     },
     "sidebar.remote.fetchFailedToolTip" : {
       "comment" : "Tooltip of a remote's header after a failed fetch, with git's message.",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17293,7 +17289,6 @@
     },
     "sidebar.remote.lastFetchToolTip" : {
       "comment" : "Tooltip of a remote's header.",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19450,6 +19445,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Lock %@"
+          }
+        }
+      }
+    },
+    "worktree.menu.copyPath" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pfad kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Copy Path"
           }
         }
       }

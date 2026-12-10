@@ -3,7 +3,7 @@ import GitBonsaiCore
 import GitEngine
 
 @MainActor
-struct CopyCommands: CommandProvider, BranchMenuContributing, CommitMenuContributing, TagMenuContributing, StashMenuContributing {
+struct CopyCommands: CommandProvider, BranchMenuContributing, CommitMenuContributing, TagMenuContributing, StashMenuContributing, WorktreeMenuContributing {
     private let pasteboard: Pasteboard
 
     init(pasteboard: Pasteboard) {
@@ -48,6 +48,12 @@ struct CopyCommands: CommandProvider, BranchMenuContributing, CommitMenuContribu
         let name = MenuEntry(LocalizedStringResource("branch.menu.copyName", defaultValue: "Copy \(ref.pill.marked)", bundle: .module)) { [pasteboard] in pasteboard.copy(ref.shortName) }
         guard menu.place == .sidebar, let commit = menu.remote?.commit ?? menu.snapshot.refs.branch(ref)?.commit else { return MenuSections(copy: [name]) }
         return MenuSections(copy: [name, sha(commit)])
+    }
+
+    func sections(for worktree: Worktree, isShown _: Bool, in _: WorktreeMenuPlace) -> MenuSections {
+        guard !worktree.isPrunable else { return MenuSections() }
+        let path = worktree.path.string
+        return MenuSections(copy: [MenuEntry(LocalizedStringResource("worktree.menu.copyPath", defaultValue: "Copy Path", bundle: .module)) { [pasteboard] in pasteboard.copy(path) }])
     }
 
     func otherRef(_ name: String) -> MenuSections {

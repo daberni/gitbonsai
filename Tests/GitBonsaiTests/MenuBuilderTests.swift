@@ -230,9 +230,9 @@ final class MenuBuilderTests: XCTestCase {
     func testWorktreeMenusProtectTheShownAndTheMainWorktree() throws {
         let main = try XCTUnwrap(tab.model.state.snapshot.worktrees.first { $0.worktree.isMain })
         let other = try XCTUnwrap(tab.model.state.snapshot.worktrees.first { !$0.worktree.isMain })
-        XCTAssertEqual(tab.controller.sidebarMenu(for: .worktree(main, isCurrent: true)).outline, [["Show in Finder", "Open in Terminal"]])
-        XCTAssertEqual(tab.controller.sidebarMenu(for: .worktree(other, isCurrent: false)).outline, [["Switch to Worktree wt", "Show in Finder", "Open in Terminal"], ["Remove…"], ["Lock…"]])
-        XCTAssertEqual(tab.controller.sidebarMenu(for: .worktree(other, isCurrent: true)).outline, [["Show in Finder", "Open in Terminal"], ["Remove… (Currently open)"], ["Lock…"]])
+        XCTAssertEqual(tab.controller.sidebarMenu(for: .worktree(main, isCurrent: true)).outline, [["Show in Finder", "Open in Terminal"], ["Copy Path"]])
+        XCTAssertEqual(tab.controller.sidebarMenu(for: .worktree(other, isCurrent: false)).outline, [["Switch to Worktree wt", "Show in Finder", "Open in Terminal"], ["Remove…"], ["Lock…"], ["Copy Path"]])
+        XCTAssertEqual(tab.controller.sidebarMenu(for: .worktree(other, isCurrent: true)).outline, [["Show in Finder", "Open in Terminal"], ["Remove… (Currently open)"], ["Lock…"], ["Copy Path"]])
     }
 
     /// A branch checked out in another worktree leads with that worktree's menu, which can remove it; the branch's own section switches there, so the submenu does not.
@@ -240,7 +240,7 @@ final class MenuBuilderTests: XCTestCase {
         let menu = tab.controller.pillMenu(for: fixture.head, ref: .branch("other"))
         let leading = try XCTUnwrap(menu.first?.first)
         XCTAssertEqual(leading.plainTitle, "wt")
-        XCTAssertEqual(leading.submenu?.outline, [["Show in Finder", "Open in Terminal"], ["Remove…"], ["Lock…"]])
+        XCTAssertEqual(leading.submenu?.outline, [["Show in Finder", "Open in Terminal"], ["Remove…"], ["Lock…"], ["Copy Path"]])
         XCTAssertNotNil(menu.entry("Switch to Worktree wt"))
         XCTAssertNotNil(menu.entry("Copy \(short(fixture.head))"), "the commit section follows")
     }
@@ -257,6 +257,7 @@ final class MenuBuilderTests: XCTestCase {
         XCTAssertEqual(removeGroup.first, "Remove Worktree…")
         XCTAssertTrue(menu.entry("Remove Worktree…")?.isEnabled ?? false)
         XCTAssertNotNil(menu.entry("Lock…"))
+        XCTAssertNotNil(menu.entry("Copy Path"))
         XCTAssertEqual(menu.outline.last?.contains("Copy \(short(fixture.tagged))"), true)
         XCTAssertEqual(menu.joined().filter { $0.plainTitle.hasPrefix("Switch to") }.count, 1)
     }

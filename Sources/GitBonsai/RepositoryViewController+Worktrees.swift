@@ -46,7 +46,7 @@ extension RepositoryViewController: WorktreeLockDelegate, RemoveWorktreeDelegate
 
 extension RepositoryViewController: BranchMenuContributing, WorktreeMenuContributing {
     func worktreeMenuSections(_ worktree: Worktree, isShown: Bool, in place: WorktreeMenuPlace) -> MenuSections {
-        let contributors: [any WorktreeMenuContributing] = [self, openRepository, removeWorktree, lockWorktree]
+        let contributors: [any WorktreeMenuContributing] = [self, openRepository, removeWorktree, lockWorktree, copyCommands]
         return contributors.reduce(MenuSections()) { $0 + $1.sections(for: worktree, isShown: isShown, in: place) }
     }
 

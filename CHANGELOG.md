@@ -9,6 +9,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Keyboard staging: Space stages or unstages the selected files and ⌘⌫ discards them; in the diff s, u, Space and d act on the selected lines or the current hunk, j/k step through hunks and n/p through files.
 - The hunk header at the top of a diff stays pinned while scrolling, with its buttons.
 - Each remote in the sidebar shows its last fetch, a spinner while fetching and a warning when it failed; its menu fetches just that remote.
+- Copy Path in a worktree's context menu.
 
 ### Changed
 
