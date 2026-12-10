@@ -115,12 +115,8 @@ final class RebaseColumnHeaderView: NSTableHeaderView {
         ColumnDividers.followDrag(in: self) { onDrag?(divider, $0) }
     }
 
+    // Captions only, on the card's ground: no bar, no rule beneath.
     override func draw(_ dirtyRect: NSRect) {
-        Theme.surface1.setFill()
-        bounds.fill()
-        Theme.hairline.setFill()
-        NSRect(x: 0, y: bounds.height - Theme.Stroke.hairline, width: bounds.width, height: Theme.Stroke.hairline).fill()
-        for (_, x) in dividers { NSRect(x: x.rounded() - Theme.Stroke.hairline / 2, y: Theme.ColumnHeader.dividerInset, width: Theme.Stroke.hairline, height: bounds.height - 2 * Theme.ColumnHeader.dividerInset).fill() }
         let attributes: [NSAttributedString.Key: Any] = [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern]
         for (column, range) in columns.layout(in: visibleWidth) {
             let string = NSAttributedString(string: column.title.uppercased(with: AppLanguage.locale), attributes: attributes)
@@ -132,17 +128,13 @@ final class RebaseColumnHeaderView: NSTableHeaderView {
     }
 }
 
-/// The caption bar above the result preview, as tall as the list's header so both lists start on the same line.
+/// The caption above the result preview, as tall as the list's header so both lists start on the same line.
 final class CaptionBarView: NSView {
     var title = "" { didSet { needsDisplay = true } }
 
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
-        Theme.surface1.setFill()
-        bounds.fill()
-        Theme.hairline.setFill()
-        NSRect(x: 0, y: bounds.height - Theme.Stroke.hairline, width: bounds.width, height: Theme.Stroke.hairline).fill()
         let string = NSAttributedString(string: title.uppercased(with: AppLanguage.locale), attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
         string.draw(at: CGPoint(x: Theme.Cell.leading, y: bounds.midY - string.size().height / 2))
     }

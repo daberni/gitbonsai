@@ -3,69 +3,43 @@ import GitEngine
 
 extension InteractiveRebaseUseCase {
     /// The state an interactive rebase is planned in: the plan from the old base onto the target, the commits as they were, and what each row shows.
-    /// The old base can change while it is planned; the list then starts over with the new range.
+    /// git has started the rebase and waits before its first step (`Worktree.beginPlannedRebase`): the list starts as git proposes it with the user's configuration, `fixup!` commits sorted in with `rebase.autoSquash`.
     @MainActor
     package final class Model {
         package let branch: Ref
         /// The commit the steps land on, and how it is named: main or a short SHA.
         package let targetCommit: Commit
         package let namedRef: Ref?
-        package let hasLocalChanges: Bool
-        package private(set) var range: RebaseRange
-        package private(set) var original: [Commit]
+        package let range: RebaseRange
+        package let original: [Commit]
         /// The commits of the range that are already in the upstream; nil when there are none.
-        package private(set) var published: PublishedRewrite?
-        private let upstream: String?
+        package let published: PublishedRewrite?
+        /// The target commit that squash-merged the oldest commits of the range, which start as drop.
+        package let squashedInto: ObjectName?
         package private(set) var plan: RebasePlan
         package var onChange: (() -> Void)?
-        /// The range was replaced: the rows are new.
-        package var onReload: (() -> Void)?
 
-        init(branch: Ref, range: RebaseRange, target: Commit, namedRef: Ref?, branches: [ObjectName: [Ref]], published: Int, upstream: String?, hasLocalChanges: Bool) {
+        init(branch: Ref, range: RebaseRange, target: Commit, namedRef: Ref?, branches: [ObjectName: [Ref]], published: Int, upstream: String?, planned: PlannedRebase, squashed: Squashed?) {
             self.branch = branch
             self.targetCommit = target
             self.namedRef = namedRef
-            self.hasLocalChanges = hasLocalChanges
             self.range = range
             self.original = range.commits
-            self.upstream = upstream
             self.published = PublishedRewrite(published, upstream: upstream)
-            var plan = RebasePlan(range: range, branches: branches)
-            plan.autostash = hasLocalChanges
-            self.plan = plan
-        }
-
-        /// Loads another old base and applies it only while its selection task is still current.
-        package func changeBase(to revision: Revision, in worktree: Worktree) async -> BaseChange {
-            do {
-                try Task.checkCancellation()
-                guard let base = await worktree.repository.readCommit(revision) else {
-                    try Task.checkCancellation()
-                    return .notACommit(revision)
-                }
-                let range = try await worktree.rebaseRange(from: base.id, onto: targetCommit.id)
-                let branches = await worktree.repository.stackedBranches(in: range.commits)
-                let published = await worktree.publishedCommitCount(rewrittenBy: range.base)
-                try Task.checkCancellation()
-                replace(range: range, branches: branches, published: published)
-                return .applied(inPlace: range.isInPlace)
-            } catch is CancellationError {
-                return .cancelled
-            } catch {
-                return .failed(error)
+            squashedInto = squashed?.into
+            var plan = RebasePlan(range: range, branches: branches, proposal: planned.proposal)
+            for index in plan.steps.indices where plan.steps[index].commit.map({ squashed?.commits.contains($0.id) ?? false }) ?? false {
+                plan.steps[index].action = .drop
             }
-        }
-
-        private func replace(range: RebaseRange, branches: [ObjectName: [Ref]], published: Int) {
-            var plan = RebasePlan(range: range, branches: branches)
-            plan.autostash = self.plan.autostash
-            if !branches.isEmpty, !self.plan.branches.isEmpty { plan.updateRefs = self.plan.updateRefs }
-            self.range = range
-            self.original = range.commits
-            self.published = PublishedRewrite(published, upstream: upstream)
+            // A fixup or squash of a dropped commit has nothing left to fold into, but its change is not in the target: it stays as a commit of its own.
+            var hasTarget = false
+            for index in plan.steps.indices {
+                guard let commit = plan.steps[index].commit else { continue }
+                if squashed?.commits.contains(commit.id) ?? false { hasTarget = false; continue }
+                if plan.steps[index].action.foldsIntoPrevious, !hasTarget { plan.steps[index].action = .pick }
+                if plan.steps[index].action != .drop { hasTarget = true }
+            }
             self.plan = plan
-            onReload?()
-            changed()
         }
 
         package func isAlreadyOnTarget(_ index: Int) -> Bool {
@@ -113,11 +87,6 @@ extension InteractiveRebaseUseCase {
 
         package func setUpdateRefs(_ on: Bool) {
             plan.updateRefs = on
-            changed()
-        }
-
-        package func setAutostash(_ on: Bool) {
-            plan.autostash = on
             changed()
         }
 
@@ -172,34 +141,17 @@ extension InteractiveRebaseUseCase {
         package var isUnchanged: Bool { plan.isUnchanged(from: original) }
     }
 
-    package enum BaseChange {
-        case applied(inPlace: Bool)
-        case notACommit(Revision)
-        case failed(Error)
-        case cancelled
+    /// Branches other than the rebased one in the range. While the rebase waits HEAD is detached, so git no longer counts the rebased branch as checked out here.
+    static func stackedBranches(in range: RebaseRange, of planned: PlannedRebase, worktree: Worktree) async -> [ObjectName: [Ref]] {
+        await worktree.repository.stackedBranches(in: range.commits).compactMapValues { refs in
+            let others = refs.filter { $0 != planned.branch }
+            return others.isEmpty ? nil : others
+        }
     }
 
-    /// How the old base of an interactive rebase was found; the app words it.
-    package enum BaseNote: Equatable {
-        /// The commits stay on their base and only the list is edited.
-        case inPlace
-        case detected
-        /// Several bases fit equally well.
-        case ambiguous
-        /// The merge base, nothing better detected.
-        case plain
-    }
-
-    /// What planning an interactive rebase edits and offers: the plan as `model`, the old bases to pick from and what each choice loads.
-    @MainActor
-    package struct Question {
-        package let model: Model
-        /// The old base chosen first; `catalog` lists it with the other candidates under its current section.
-        package let base: RefCatalog.Item
-        package let catalog: RefCatalog
-        /// The worktree whose history the base picker reads.
-        package let worktree: Worktree
-        /// Says how the old base was found, next to the picker.
-        package let initialNote: BaseNote
+    /// The oldest commits of a range that one target commit squash-merged.
+    struct Squashed {
+        let into: ObjectName
+        let commits: Set<ObjectName>
     }
 }

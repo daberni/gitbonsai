@@ -50,7 +50,7 @@ final class RebaseOntoMenuTests: XCTestCase {
 
         let tag = tab.controller.pillMenu(for: target, ref: .tag("release"))
         XCTAssertNotNil(tag.entry("Rebase stacked onto release"))
-        XCTAssertNotNil(tag.entry("Rebase stacked interactively onto release…"))
+        XCTAssertNotNil(tag.entry("Interactive Rebase stacked onto release…"))
         let shared = tab.controller.pillMenu(for: target, ref: .branch("shared"))
         XCTAssertNotNil(shared.entry("Rebase stacked onto this Commit"))
         XCTAssertNil(shared.entry("Rebase stacked onto origin/shared"))

@@ -5,6 +5,10 @@ extension RepositoryViewController: OperationBannerDelegate {
         amendAtEditStop()
     }
 
+    func operationBannerDidRequestPlan() {
+        interactiveRebase.resumePlan()
+    }
+
     func operationBannerDidStopOnConflicts(_ kind: OperationProgress.Kind, count: Int) {
         reportConflicts(kind.conflictTitle(count: count))
     }

@@ -28,9 +28,9 @@ final class HistoryRewriteTests: XCTestCase {
 
     // MARK: Interactive rebase
 
-    private func dropB(_ question: InteractiveRebaseUseCase.Question) -> Bool {
-        guard let index = question.model.steps.indices.first(where: { question.model.subject(at: $0) == "b" }) else { return false }
-        question.model.setAction(.drop, at: index)
+    private func dropB(_ model: InteractiveRebaseUseCase.Model) -> Bool {
+        guard let index = model.steps.indices.first(where: { model.subject(at: $0) == "b" }) else { return false }
+        model.setAction(.drop, at: index)
         return true
     }
 
@@ -46,6 +46,102 @@ final class HistoryRewriteTests: XCTestCase {
         XCTAssertTrue(spy.failures.isEmpty)
     }
 
+    /// The sheet shows git's own list: with `rebase.autoSquash` a `fixup!` commit starts under its target; started as shown, it melts in.
+    func testInteractiveRebaseShowsGitsAutosquashedList() async throws {
+        _ = try repo.commit("fixup! b", file: "b.txt", contents: "fixed\n")
+        try repo.git("config", "rebase.autoSquash", "true")
+        loaded.loader.close()
+        loaded = try await LoadedRepository(repo)
+        let spy = InteractiveRebaseSpy()
+        var shown: [String] = []
+        spy.answer = { model in
+            shown = model.steps.map { "\($0.action.rawValue) \($0.commit?.subject ?? "")" }
+            return true
+        }
+        let rebase = InteractiveRebaseUseCase(context: loaded.context)
+        rebase.delegate = spy
+        rebase.planRebase(branch: .localBranch("main"), onto: try loaded.commit(subject: "a"), namedRef: nil, detection: .plain(moving: 0))
+        try await waitUntil { (try? self.subjects()) == ["c", "b", "a"] }
+        XCTAssertEqual(shown, ["pick b", "fixup fixup! b", "pick c"])
+        XCTAssertEqual(try repo.git("show", "HEAD~1:b.txt"), "fixed")
+        XCTAssertTrue(spy.failures.isEmpty)
+    }
+
+    /// A parent branch squash-merged into main: git lists its commits from the merge base on, and the sheet starts them as drop, so only the branch's own commit lands on main.
+    func testSquashMergedParentCommitsStartAsDrop() async throws {
+        try repo.git("checkout", "-q", "-b", "parent")
+        _ = try repo.commit("p1", file: "p1.txt")
+        _ = try repo.commit("p2", file: "p2.txt")
+        try repo.git("checkout", "-q", "-b", "topic")
+        _ = try repo.commit("t1", file: "t1.txt")
+        try repo.git("checkout", "-q", "main")
+        try repo.git("merge", "-q", "--squash", "parent")
+        try repo.git("commit", "-q", "-m", "Squash parent")
+        try repo.git("checkout", "-q", "topic")
+        loaded.loader.close()
+        loaded = try await LoadedRepository(repo)
+        let target = try loaded.commit(subject: "Squash parent")
+        let detection = await loaded.context.repository.detectRebaseBase(of: .localBranch("topic"), onto: target.id, targetRef: .localBranch("main"))
+        let spy = InteractiveRebaseSpy()
+        var shown: [String] = []
+        spy.answer = { model in
+            shown = model.steps.map { "\($0.action.rawValue) \($0.commit?.subject ?? "")" }
+            return true
+        }
+        let rebase = InteractiveRebaseUseCase(context: loaded.context)
+        rebase.delegate = spy
+        rebase.planRebase(branch: .localBranch("topic"), onto: target, namedRef: .localBranch("main"), detection: detection)
+        try await waitUntil { (try? self.subjects()) == ["t1", "Squash parent", "c", "b", "a"] }
+        XCTAssertEqual(shown, ["drop p1", "drop p2", "pick t1"])
+        XCTAssertTrue(spy.failures.isEmpty)
+    }
+
+    /// A fixup of a squash-merged commit has nothing to fold into once that commit is dropped; its change is not on the target, so it starts as a pick and the plan can start.
+    func testFixupOfSquashMergedCommitStartsAsPick() async throws {
+        try repo.git("config", "rebase.autoSquash", "true")
+        try repo.git("checkout", "-q", "-b", "topic")
+        _ = try repo.commit("p1", file: "p1.txt")
+        try repo.git("checkout", "-q", "main")
+        try repo.git("merge", "-q", "--squash", "topic")
+        try repo.git("commit", "-q", "-m", "Squash p1")
+        try repo.git("checkout", "-q", "topic")
+        _ = try repo.commit("t1", file: "t1.txt")
+        _ = try repo.commit("fixup! p1", file: "p1-fix.txt")
+        loaded.loader.close()
+        loaded = try await LoadedRepository(repo)
+        let target = try loaded.commit(subject: "Squash p1")
+        let detection = await loaded.context.repository.detectRebaseBase(of: .localBranch("topic"), onto: target.id, targetRef: .localBranch("main"))
+        let spy = InteractiveRebaseSpy()
+        var shown: [String] = []
+        var canStart = false
+        spy.answer = { model in
+            shown = model.steps.map { "\($0.action.rawValue) \($0.commit?.subject ?? "")" }
+            canStart = model.canStart
+            return true
+        }
+        let rebase = InteractiveRebaseUseCase(context: loaded.context)
+        rebase.delegate = spy
+        rebase.planRebase(branch: .localBranch("topic"), onto: target, namedRef: .localBranch("main"), detection: detection)
+        try await waitUntil { (try? self.subjects()) == ["t1", "fixup! p1", "Squash p1", "c", "b", "a"] }
+        XCTAssertEqual(shown, ["drop p1", "pick fixup! p1", "pick t1"])
+        XCTAssertTrue(canStart)
+        XCTAssertTrue(spy.failures.isEmpty)
+    }
+
+    /// A rebase left waiting for its plan, as after a restart with the sheet open, opens the sheet again and runs what it is answered.
+    func testWaitingPlanOpensAgainAndRuns() async throws {
+        let base = try repo.objectName("HEAD~2")
+        _ = try await loaded.context.worktree.beginPlannedRebase(from: base, onto: base, targetRef: nil)
+        let spy = InteractiveRebaseSpy()
+        spy.answer = dropB
+        let rebase = InteractiveRebaseUseCase(context: loaded.context)
+        rebase.delegate = spy
+        rebase.resumePlan()
+        try await waitUntil { (try? self.subjects()) == ["c", "a"] }
+        XCTAssertEqual(try repo.git("symbolic-ref", "HEAD"), "refs/heads/main")
+        XCTAssertTrue(spy.failures.isEmpty)
+    }
+
     /// A plan left unanswered runs nothing.
     func testCancelledInteractiveRebaseLeavesTheHistory() async throws {
         let head = try repo.objectName("HEAD")
@@ -56,7 +152,9 @@ final class HistoryRewriteTests: XCTestCase {
         try await waitUntil { spy.outcomes.count == 1 }
         XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(spy.asked, 1)
+        XCTAssertEqual(try repo.git("symbolic-ref", "HEAD"), "refs/heads/main")
         XCTAssertEqual(try repo.objectName("HEAD"), head)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: repo.path + "/.git/rebase-merge"), "leaving the sheet aborts git's rebase")
     }
 
     // MARK: Reword

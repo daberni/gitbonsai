@@ -89,6 +89,8 @@ public enum RebaseStop: Sendable, Equatable {
     case exec(String)
     /// A `break` or another command that only waits.
     case other(String)
+    /// The app's interactive rebase waits before its first step for the user's plan: git has written its todo list and nothing ran yet.
+    case planning
 
     /// `amend` is git's marker of an edit stop: it holds the commit that `--continue` may amend.
     static func read(done: String?, amendMarkerExists: Bool) -> RebaseStop? {
@@ -182,7 +184,8 @@ extension Worktree {
             if name == "rebase-apply", let directory, FileManager.default.fileExists(atPath: directory + "/applying") { continue }
             let head = read(directory, "head-name")
             let branch = head.flatMap { $0.hasPrefix("refs/heads/") ? Ref($0) : nil }
-            let stop = name == "rebase-merge" ? RebaseStop.read(done: read(directory, "done"), amendMarkerExists: directory.map { FileManager.default.fileExists(atPath: $0 + "/amend") } ?? false) : nil
+            var stop = name == "rebase-merge" ? RebaseStop.read(done: read(directory, "done"), amendMarkerExists: directory.map { FileManager.default.fileExists(atPath: $0 + "/amend") } ?? false) : nil
+            if stop == .other("break"), read(directory, "done").map(RebaseTodoLine.parseList)?.count == 1, let directory, RebaseSession.isPlanning(rebaseDirectory: directory) { stop = .planning }
             return OperationProgress(kind: .rebase, step: read(directory, stepFile).flatMap(Int.init), total: read(directory, totalFile).flatMap(Int.init), branch: branch, onto: read(directory, "onto").map { ObjectName($0) }, commit: nil, stop: stop)
         }
         for (name, kind) in [("CHERRY_PICK_HEAD", OperationProgress.Kind.cherryPick), ("REVERT_HEAD", .revert), ("MERGE_HEAD", .merge)] where exists(name) {

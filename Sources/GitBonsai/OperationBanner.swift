@@ -5,6 +5,8 @@ import GitEngine
 @MainActor
 protocol OperationBannerDelegate: AnyObject {
     func operationBannerDidRequestAmend()
+    /// The rebase waits for its plan; the sheet opens again.
+    func operationBannerDidRequestPlan()
     func operationBannerDidStopOnConflicts(_ kind: OperationProgress.Kind, count: Int)
 }
 
@@ -39,7 +41,7 @@ final class OperationBannerController: CommandProvider {
         // A merge names what it brings in, a rebase where it replays onto.
         let target = progress.kind == .merge ? progress.commit : progress.onto
         let state = viewModel.state.commandState
-        view.show(text: { [weak self] limit in Self.describe(progress, conflicts: conflicts, ontoName: target.map { self?.name(of: $0, limit: limit) ?? RefString(marked: $0.pill.marked) }, nameLimit: limit) }, conflicts: conflicts, canContinue: blocker(for: .continue, in: state) == nil, canSkip: progress.kind.canSkip, canAmend: progress.isEditStop, isEnabled: blocker(for: .abort, in: state) == nil)
+        view.show(text: { [weak self] limit in Self.describe(progress, conflicts: conflicts, ontoName: target.map { self?.name(of: $0, limit: limit) ?? RefString(marked: $0.pill.marked) }, nameLimit: limit) }, conflicts: conflicts, canContinue: blocker(for: .continue, in: state) == nil, canSkip: progress.kind.canSkip && progress.stop != .planning, canAmend: progress.isEditStop, isEnabled: blocker(for: .abort, in: state) == nil)
         setHidden(false)
     }
 
@@ -73,11 +75,13 @@ final class OperationBannerController: CommandProvider {
         case .merge: onto.map { RefString(LocalizedStringResource("operation.banner.of", defaultValue: "\(label) of \($0)", bundle: .module)) } ?? RefString(verbatim: label)
         }
         let head = nameLimit == 0 ? RefString(verbatim: label) : full
-        let step = progress.step.flatMap { step in progress.total.map { RefString(LocalizedStringResource("operation.banner.step", defaultValue: "Step \(step) of \($0)", bundle: .module)) } }
+        // Nothing ran yet while the rebase waits for its plan; git's count would read as progress.
+        let step = progress.stop == .planning ? nil : progress.step.flatMap { step in progress.total.map { RefString(LocalizedStringResource("operation.banner.step", defaultValue: "Step \(step) of \($0)", bundle: .module)) } }
         // A stop that waits for the user leads, so a narrow banner still says why it waits. The parts are complete on their own and only listed.
         let stop: RefString? = switch (progress.stop, conflicts) {
         case let (.edit(commit, subject)?, 0): RefString(LocalizedStringResource("operation.banner.stoppedToEdit", defaultValue: "Stopped to edit \(Pill.abbreviatedCommit(commit)) “\(shortened(subject, to: nameLimit))”", bundle: .module))
         case let (.exec(command)?, 0): RefString(LocalizedStringResource("operation.banner.execFailed", defaultValue: "“\(command)” failed", bundle: .module))
+        case (.planning?, _): RefString(LocalizedStringResource("operation.banner.planning", defaultValue: "Waiting for the plan", bundle: .module, comment: "An interactive rebase started and waits before its first step until the user edits and starts its todo list; Continue opens it."))
         default: nil
         }
         if let stop {
@@ -113,6 +117,11 @@ final class OperationBannerController: CommandProvider {
 
     func perform(_ action: Action) {
         guard let progress = viewModel.state.operationProgress, blocker(for: action, in: viewModel.state.commandState) == nil else { return }
+        // A rebase that waits for its plan continues through the sheet, which runs the list the user leaves.
+        if progress.stop == .planning, action != .abort {
+            if action == .continue { delegate?.operationBannerDidRequestPlan() }
+            return
+        }
         let worktree = viewModel.state.worktree
         let kind = progress.kind
         let label = kind.label

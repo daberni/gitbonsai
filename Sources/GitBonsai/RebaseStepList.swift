@@ -28,7 +28,7 @@ final class RebaseStepList: NSObject, NSTableViewDataSource, NSTableViewDelegate
         table.rowHeight = Theme.InteractiveRebase.rowHeight
         table.style = .plain
         table.intercellSpacing = .zero
-        table.backgroundColor = Theme.surface2
+        table.backgroundColor = .clear
         table.columnAutoresizingStyle = .noColumnAutoresizing
         table.dataSource = self
         table.delegate = self
@@ -47,8 +47,7 @@ final class RebaseStepList: NSObject, NSTableViewDataSource, NSTableViewDelegate
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
-        scrollView.drawsBackground = true
-        scrollView.backgroundColor = Theme.surface2
+        scrollView.drawsBackground = false
         // The guide lies over the visible rows and does not scroll; its boundaries are shifted by the sideways scroll.
         guide.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(guide)
@@ -157,6 +156,10 @@ final class RebaseStepList: NSObject, NSTableViewDataSource, NSTableViewDelegate
         return view
     }
 
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        RebaseStepSelectionRowView()
+    }
+
     func tableViewSelectionDidChange(_ notification: Notification) {
         onSelect?(selectedIndex)
     }
@@ -226,5 +229,22 @@ final class RebaseStepTable: NSTableView {
             return
         }
         super.keyDown(with: event)
+    }
+}
+
+/// The selection inside the card: a rounded moss wash that keeps clear of the card's edges.
+final class RebaseStepSelectionRowView: NSTableRowView {
+    override var isSelected: Bool { didSet { needsDisplay = true } }
+
+    override func drawSelection(in dirtyRect: NSRect) {}
+
+    override func drawBackground(in dirtyRect: NSRect) {
+        guard isSelected else { return }
+        let inset = Theme.InteractiveRebase.selectionInset
+        Theme.surfaceSelected.setFill()
+        // The row can be wider than the card when the columns scroll sideways; the wash keeps to the visible part.
+        let visible = superview.map { convert($0.visibleRect, from: $0) } ?? bounds
+        let rect = NSRect(x: max(bounds.minX, visible.minX), y: bounds.minY, width: min(bounds.maxX, visible.maxX) - max(bounds.minX, visible.minX), height: bounds.height)
+        NSBezierPath(roundedRect: rect.insetBy(dx: inset, dy: Theme.Stroke.hairline), xRadius: Theme.Radius.md, yRadius: Theme.Radius.md).fill()
     }
 }

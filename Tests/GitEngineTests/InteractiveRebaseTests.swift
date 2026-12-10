@@ -474,4 +474,83 @@ final class InteractiveRebaseTests: XCTestCase {
             }
         }
     }
+
+    // MARK: Planned rebase
+
+    /// main: base - A - B - fixup! A (lower) - C - amend! C, with a local change.
+    private func autosquashFixture() throws -> (fixture: FixtureRepo, base: ObjectName) {
+        let fixture = try FixtureRepo(name: "irebase-planned")
+        let base = try fixture.commit("base", file: "base.txt")
+        try fixture.commit("A", file: "a.txt")
+        try fixture.commit("B", file: "b.txt")
+        try fixture.commit("fixup! A", file: "a.txt", contents: "fixed\n")
+        try fixture.git("branch", "lower")
+        try fixture.commit("C", file: "c.txt")
+        try fixture.commit("amend! C\n\nC better", file: "c.txt", contents: "amended\n")
+        try fixture.write("base.txt", "local\n")
+        return (fixture, base)
+    }
+
+    func testPlannedRebaseWaitsWithGitsOwnListAndCancelRestoresEverything() async throws {
+        let (fixture, base) = try autosquashFixture()
+        defer { fixture.remove() }
+        try fixture.git("config", "rebase.autoSquash", "true")
+        let head = try fixture.objectName("HEAD")
+        let repo = fixture.worktree
+
+        let planned = try await repo.beginPlannedRebase(from: base, onto: base, targetRef: nil)
+
+        XCTAssertEqual(planned.originalHead, head)
+        XCTAssertEqual(planned.branch, "refs/heads/main")
+        XCTAssertEqual(RebaseTodoLine.parseList(planned.proposal).compactMap { if case let .commit(action, _, subject) = $0 { "\(action.rawValue) \(subject)" } else { nil } }, ["pick A", "fixup fixup! A", "pick B", "pick C", "fixup amend! C"])
+        XCTAssertTrue(planned.proposal.contains("fixup -C "), "git's own amend! handling")
+        let progress = await repo.operationInProgress()
+        XCTAssertEqual(progress?.stop, .planning)
+        XCTAssertEqual(try fixture.git("status", "--porcelain", "--untracked-files=no"), "", "git stashed the local change when it started")
+        let found = await repo.plannedRebase()
+        XCTAssertEqual(found, planned, "found again as after a restart")
+
+        try await repo.cancelPlannedRebase()
+
+        XCTAssertEqual(try fixture.objectName("HEAD"), head)
+        XCTAssertEqual(try fixture.git("symbolic-ref", "HEAD"), "refs/heads/main")
+        XCTAssertEqual(try fixture.git("status", "--porcelain", "--untracked-files=no"), " M base.txt")
+        let after = await repo.operationInProgress()
+        XCTAssertNil(after)
+    }
+
+    func testPlanFromGitsProposalKeepsItsOrderAndShowsLeftOutCommitsAsDrops() {
+        let commits = ["a1", "b2", "c3", "d4"].map { Commit(id: ObjectName($0 + String(repeating: "0", count: 38)), parents: [], message: $0 == "d4" ? "amend! a\n\nbetter a" : $0) }
+        let range = RebaseRange(base: "base", target: "target", commits: commits, alreadyOnTarget: [commits[1].id])
+        let proposal = "pick a1 # a\nfixup -C d4 # amend! a\nupdate-ref refs/heads/stacked\npick c3 # c\n\n# Rebase …\n"
+        let plan = RebasePlan(range: range, branches: [commits[2].id: ["refs/heads/stacked"]], proposal: proposal)
+        XCTAssertEqual(plan.steps.map { "\($0.action.rawValue) \($0.commit!.id.rawValue.prefix(2))" }, ["reword a1", "fixup d4", "drop b2", "pick c3"])
+        XCTAssertEqual(plan.messages[commits[0].id], "better a")
+        XCTAssertTrue(plan.updateRefs)
+        XCTAssertEqual(plan.onto, "target")
+    }
+
+    /// A lower branch ends in a `fixup!` commit: started with git's autosquashed list, it ends at the commit the fixup melted into.
+    func testPlannedRebaseRunsTheListAndMovesALowerBranchWithItsFixup() async throws {
+        let (fixture, base) = try autosquashFixture()
+        defer { fixture.remove() }
+        try fixture.git("config", "rebase.autoSquash", "true")
+        try fixture.git("config", "rebase.updateRefs", "true")
+        let repo = fixture.worktree
+        let range = try await repo.rebaseRange(from: base, onto: base)
+        let planned = try await repo.beginPlannedRebase(from: base, onto: base, targetRef: nil)
+        let plan = RebasePlan(range: range, branches: await repo.repository.stackedBranches(in: range.commits).filter { !$0.value.contains("refs/heads/main") }, proposal: planned.proposal)
+        XCTAssertTrue(plan.updateRefs)
+
+        let outcome = try await repo.continuePlannedRebase(plan)
+
+        guard case .finished = outcome else { return XCTFail("\(outcome)") }
+        XCTAssertEqual(try subjects(fixture, "\(base)..main"), ["A", "B", "C better"])
+        XCTAssertEqual(try subjects(fixture, "\(base)..lower"), ["A"])
+        XCTAssertEqual(try fixture.git("show", "main~2:a.txt"), "fixed")
+        XCTAssertEqual(try fixture.git("show", "main:c.txt"), "amended")
+        XCTAssertEqual(try fixture.git("status", "--porcelain", "--untracked-files=no"), " M base.txt")
+        let undo = await repo.finishedInteractiveRebase()
+        XCTAssertEqual(undo?.stacked.map(\.ref), ["refs/heads/lower"])
+    }
 }

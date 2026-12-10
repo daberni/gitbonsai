@@ -343,6 +343,44 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// The interactive rebase sheet opens on git's own list: with `rebase.autoSquash` the `fixup!`, `squash!` and `amend!` commits sit under their targets.
+    func testInteractiveRebaseSheetWithGitsAutosquashedList() async throws {
+        let folder = Self.folder("gitbonsai-snapshots-rebase-sheet")
+        try? FileManager.default.removeItem(at: folder)
+        let repo = try FixtureRepo(at: folder)
+        defer { repo.remove() }
+        let date = "2024-01-01T08:00:00+0000"
+        for (message, file) in [("Initial layout", "base"), ("Add parser", "parser"), ("Add renderer", "renderer"), ("fixup! Add parser", "parser"), ("Add exporter", "exporter"), ("squash! Add renderer\n\nCache glyphs", "renderer"), ("amend! Add exporter\n\nAdd exporter with PNG output", "exporter")] {
+            try repo.write("\(file).txt", message + "\n")
+            _ = try repo.git(["add", "-A"], date: date)
+            _ = try repo.git(["commit", "-q", "-m", message], date: date)
+            if message == "fixup! Add parser" { _ = try repo.git(["branch", "lower"]) }
+        }
+        _ = try repo.git(["config", "rebase.autoSquash", "true"])
+        _ = try repo.git(["config", "rebase.updateRefs", "true"])
+        let worktree = Worktree(path: FilePath(repo.path), head: nil, isMain: true, repository: Repository(commonDirectory: FilePath(repo.path + "/.git")))
+        let base = try repo.objectName("HEAD~6")
+        for (name, look) in Self.looks {
+            let range = try await worktree.rebaseRange(from: base, onto: base)
+            let planned = try await worktree.beginPlannedRebase(from: base, onto: base, targetRef: nil)
+            let read = await worktree.repository.readCommit(base.revision)
+            let target = try XCTUnwrap(read)
+            let branches = await InteractiveRebaseUseCase.stackedBranches(in: range, of: planned, worktree: worktree)
+            let model = InteractiveRebaseUseCase.Model(branch: .localBranch("main"), range: range, target: target, namedRef: nil, branches: branches, published: 0, upstream: nil, planned: planned, squashed: nil)
+            let sheet = InteractiveRebaseSheet(model: model, columnStore: ColumnStore(persistence: Persistence(defaults: UserDefaults(suiteName: "gitbonsai-snapshots-rebase-sheet.\(getpid())")!)))
+            let parent = Snapshot.window(for: NSView(), size: Theme.Window.defaultSize, appearance: look)
+            let presentation = Task { await sheet.run(on: parent) }
+            let window = try await SheetUI.presented(on: parent)
+            window.appearance = NSAppearance(named: look)
+            try await settle()
+            try Snapshot.assert(sheet: window, named: "interactiveRebase-autosquash-\(name)")
+            SheetUI.dismiss(on: parent)
+            _ = await presentation.value
+            parent.close()
+            try await worktree.cancelPlannedRebase()
+        }
+    }
+
     private func snapshot(_ form: FormSheet, appearance: NSAppearance.Name, named name: String) async throws {
         let parent = Snapshot.window(for: NSView(), size: Theme.Window.defaultSize, appearance: appearance)
         defer { SheetUI.dismiss(on: parent); parent.close() }

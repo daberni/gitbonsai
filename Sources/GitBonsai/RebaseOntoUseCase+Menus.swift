@@ -26,7 +26,7 @@ extension RebaseOntoUseCase: BranchMenuContributing, CommitMenuContributing {
         }
         let place = namedRef.map { RefString($0) }
         let name = branch.pill.marked
-        let interactiveTitle: LocalizedStringResource = if let place { LocalizedStringResource("rebase.onto.interactive", defaultValue: "Rebase \(name) interactively onto \(place.marked)…", bundle: .module) } else { LocalizedStringResource("rebase.onto.interactiveHere", defaultValue: "Rebase \(name) interactively onto this Commit…", bundle: .module) }
+        let interactiveTitle: LocalizedStringResource = if let place { LocalizedStringResource("rebase.onto.interactive", defaultValue: "Interactive Rebase \(name) onto \(place.marked)…", bundle: .module) } else { LocalizedStringResource("rebase.onto.interactiveHere", defaultValue: "Interactive Rebase \(name) onto this Commit…", bundle: .module) }
         switch offer {
         case .inPlace(let blocker):
             if let blocker { return MenuSections(integrate: [.action(interactiveTitle, disabledBecause: blocker.reason) {}]) }

@@ -24,9 +24,8 @@ extension Theme {
         static let captionClearance: CGFloat = 2
     }
 
-    /// Column boundaries in the history header and the bar that shows the visible part of a wider graph.
+    /// The bar in the history header that shows the visible part of a wider graph.
     enum ColumnHeader {
-        static let dividerInset: CGFloat = 9
         static let scrollTrack: CGFloat = 2
         static let scrollTrackInset = Space.xs
         static let minimumKnob = Space.m

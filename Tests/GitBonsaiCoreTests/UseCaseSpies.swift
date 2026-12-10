@@ -167,14 +167,14 @@ final class FastForwardSpy: FastForwardDelegate {
 
 @MainActor
 final class InteractiveRebaseSpy: InteractiveRebaseDelegate {
-    /// Edits the question's model and returns whether to start; false cancels.
-    var answer: (InteractiveRebaseUseCase.Question) -> Bool = { _ in false }
+    /// Edits the model and returns whether to start; false cancels.
+    var answer: (InteractiveRebaseUseCase.Model) -> Bool = { _ in false }
     private(set) var asked = 0
     private(set) var failures: [ActionRunner.Failure] = []
 
-    func interactiveRebasePlan(for question: InteractiveRebaseUseCase.Question) async -> RebasePlan? {
+    func interactiveRebasePlan(for model: InteractiveRebaseUseCase.Model) async -> RebasePlan? {
         asked += 1
-        return answer(question) ? question.model.plan : nil
+        return answer(model) ? model.plan : nil
     }
 
     func interactiveRebaseDidFail(_ operation: InteractiveRebaseUseCase.Operation, _ failure: ActionRunner.Failure) { failures.append(failure) }

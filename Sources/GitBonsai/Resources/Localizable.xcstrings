@@ -13102,6 +13102,24 @@
         }
       }
     },
+    "operation.banner.planning" : {
+      "comment" : "An interactive rebase started and waits before its first step until the user edits and starts its todo list; Continue opens it.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartet auf den Plan"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Waiting for the plan"
+          }
+        }
+      }
+    },
     "operation.banner.skip" : {
       "comment" : "Skips the current step of a rebase, cherry-pick or revert.",
       "extractionState" : "extracted_with_value",
@@ -14145,59 +14163,6 @@
         }
       }
     },
-    "rebase.base.ambiguous" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mehrdeutig: bitte die Basis prüfen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "ambiguous: please check the base"
-          }
-        }
-      }
-    },
-    "rebase.base.detected" : {
-      "comment" : "Next to the old base of an interactive rebase: the app found it.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "erkannt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "detected"
-          }
-        }
-      }
-    },
-    "rebase.base.inPlace" : {
-      "comment" : "Next to the old base of an interactive rebase: the commits stay on their base and only the list is edited.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "an Ort und Stelle"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "in place"
-          }
-        }
-      }
-    },
     "rebase.base.mergeBase" : {
       "comment" : "Why the base picker offers a commit: it is the merge base.",
       "extractionState" : "extracted_with_value",
@@ -14212,128 +14177,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "merge base"
-          }
-        }
-      }
-    },
-    "rebase.base.notACommit" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„%@“ ist kein Commit"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "“%@” is not a commit"
-          }
-        }
-      }
-    },
-    "rebase.base.plain" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Merge-Base, nichts Besseres erkannt"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "merge base, nothing better detected"
-          }
-        }
-      }
-    },
-    "rebase.basePicker.accessibility" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bisherige Basis"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Old base"
-          }
-        }
-      }
-    },
-    "rebase.basePicker.from" : {
-      "comment" : "Rebase sheet, before the old base picker: from <old base> to <target>.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "von"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "from"
-          }
-        }
-      }
-    },
-    "rebase.basePicker.suggestions" : {
-      "comment" : "Section of the base picker with the detected old bases.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vorschläge"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Suggestions"
-          }
-        }
-      }
-    },
-    "rebase.basePicker.to" : {
-      "comment" : "Rebase sheet, before the target: from <old base> to <target>.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "nach"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "to"
-          }
-        }
-      }
-    },
-    "rebase.basePicker.toolTip" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die bisherige Basis: ihre Commits und alles davor bleiben zurück"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The old base: its commits and everything before them stay behind"
           }
         }
       }
@@ -14828,13 +14671,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rebase %@ interaktiv auf %@ …"
+            "value" : "Interaktiver Rebase %1$@ auf %2$@ …"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Rebase %1$@ interactively onto %2$@…"
+            "value" : "Interactive Rebase %1$@ onto %2$@…"
           }
         }
       }
@@ -14845,13 +14688,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rebase %@ interaktiv auf diesen Commit …"
+            "value" : "Interaktiver Rebase %@ auf diesen Commit …"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Rebase %@ interactively onto this Commit…"
+            "value" : "Interactive Rebase %@ onto this Commit…"
           }
         }
       }
@@ -15118,36 +14961,19 @@
         }
       }
     },
-    "rebase.sheet.autostash" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lokale Änderungen vorher stashen und danach zurückholen (--autostash)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Stash local changes before and restore them afterwards (--autostash)"
-          }
-        }
-      }
-    },
     "rebase.sheet.heading" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rebase %@ interaktiv"
+            "value" : "Interaktiver Rebase %1$@ auf %2$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Rebase %@ interactively"
+            "value" : "Interactive Rebase %1$@ onto %2$@"
           }
         }
       }
@@ -15410,6 +15236,23 @@
         }
       }
     },
+    "rebase.sheet.squashedDropped" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@ per Squash gemergte Commits starten als drop"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Commits squash-merged in %@ start as drop"
+          }
+        }
+      }
+    },
     "rebase.sheet.start" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -15423,23 +15266,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Start Rebase"
-          }
-        }
-      }
-    },
-    "rebase.sheet.target" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %@ „%@“"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$@ “%3$@”"
           }
         }
       }

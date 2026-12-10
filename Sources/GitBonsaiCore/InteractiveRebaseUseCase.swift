@@ -5,7 +5,7 @@ import GitEngine
 @MainActor
 package protocol InteractiveRebaseDelegate: ChangesLeftInStashReporting, UseCaseDelegate {
     /// The plan as the user left `question.model`; nil leaves it.
-    func interactiveRebasePlan(for question: InteractiveRebaseUseCase.Question) async -> RebasePlan?
+    func interactiveRebasePlan(for model: InteractiveRebaseUseCase.Model) async -> RebasePlan?
     /// The rebase stopped because `command` of its todo list failed; `output` is what git printed.
     func interactiveRebaseDidStop(onFailedCommand command: String, output: String)
     /// The rebase finished without stopping.
@@ -145,28 +145,22 @@ package final class InteractiveRebaseUseCase {
 
     // MARK: Sheet
 
-    /// Asks for the plan of a rebase of `branch` onto `target`: in place on an ancestor of HEAD, otherwise from the detected base, which the plan can change.
+    /// Asks for the plan of a rebase of `branch` onto `target`: in place on an ancestor of HEAD, otherwise every commit since the merge base, or since the fork point git finds in the target's reflog.
+    /// git starts the rebase first and waits before its first step, so the sheet shows git's own list; leaving the sheet aborts it. Commits of a parent branch that the target squash-merged start as drop.
     package func planRebase(branch: Ref, onto target: Commit, namedRef: Ref?, detection: RebaseBaseDetection) {
-        let repository = context.repository
         let worktree = context.worktree
-        let hasLocalChanges = context.state.status?.entries.contains { !$0.isUntracked && !$0.isIgnored } ?? false
-        let upstream = context.state.currentUpstream?.shortName
         guard !isPlanning else { return finish(.declined) }
         isPlanning = true
         Task { [self] in
             defer { isPlanning = false }
             do {
-                let range = try await worktree.rebaseRange(onto: target.id, detection: detection)
-                guard let targetCommit = await worktree.repository.readCommit(target.id.revision) else { throw RebasePlanError.baseNotInHistory }
-                let branches = await worktree.repository.stackedBranches(in: range.commits)
-                let published = await worktree.publishedCommitCount(rewrittenBy: range.base)
-                let model = Model(branch: branch, range: range, target: targetCommit, namedRef: namedRef, branches: branches, published: published, upstream: upstream, hasLocalChanges: hasLocalChanges)
-                let suggestions = await Self.suggestions(of: detection, range: range, target: target.id, namedRef: namedRef, in: worktree)
-                let refs = (try? await repository.refListing()) ?? RefListing()
-                let catalog = RefCatalog(refs: refs, current: suggestions.items, leavingOut: [branch], worktreesByBranch: context.state.snapshot.worktreesByBranch)
-                let question = Question(model: model, base: suggestions.initial, catalog: catalog, worktree: worktree, initialNote: Self.note(for: detection, range: range))
-                guard let plan = await delegate?.interactiveRebasePlan(for: question) else { return finish(.declined) }
-                start(plan, command: Self.command(plan), published: model.published, ended: finish)
+                let base = try await Self.widestBase(onto: target.id, detection: detection, in: worktree)
+                let range = try await worktree.rebaseRange(from: base, onto: target.id)
+                let planned = try await context.write(operation: Self.command(base: base, target: target.id)) {
+                    try await worktree.beginPlannedRebase(from: base, onto: target.id, targetRef: namedRef)
+                }
+                await context.refresh()
+                await ask(planned: planned, branch: branch, range: range, squashed: Self.squashed(in: range, detection: detection))
             } catch {
                 report(error, .plan)
                 finish(.failed)
@@ -174,40 +168,68 @@ package final class InteractiveRebaseUseCase {
         }
     }
 
+    /// Opens the sheet again for a rebase that waits for its plan, such as one left when the app quit with the sheet open.
+    package func resumePlan() {
+        let worktree = context.worktree
+        guard !isPlanning else { return finish(.declined) }
+        isPlanning = true
+        Task { [self] in
+            defer { isPlanning = false }
+            do {
+                guard let planned = await worktree.plannedRebase(), let branch = planned.branch else { throw RebasePlanError.notOnCurrentBranch }
+                let range = try await worktree.rebaseRange(from: planned.base, onto: planned.target, head: planned.originalHead.revision)
+                // The branch still points where the rebase started, so the squash merge is found again as before.
+                let detection = range.isInPlace ? RebaseBaseDetection.plain(moving: 0) : await worktree.repository.detectRebaseBase(of: branch, onto: planned.target, targetRef: planned.targetRef?.kind == .tag ? nil : planned.targetRef)
+                await ask(planned: planned, branch: branch, range: range, squashed: Self.squashed(in: range, detection: detection))
+            } catch {
+                report(error, .plan)
+                finish(.failed)
+            }
+        }
+    }
+
+    /// Where git's list starts: the target itself in place; otherwise the fork point when the target was rewritten, else the merge base, so every commit that may be the branch's own is listed.
+    private static func widestBase(onto target: ObjectName, detection: RebaseBaseDetection, in worktree: Worktree) async throws -> ObjectName {
+        if try await worktree.isAncestorOfHead(target) { return target }
+        if case .detected(let base) = detection, case .forkPoint = base.reason { return base.commit }
+        guard let mergeBase = await worktree.mergeBase(target.revision, .head) else { throw RebasePlanError.baseNotInHistory }
+        return mergeBase
+    }
+
+    /// The oldest commits of the range that the target squash-merged as one commit: git keeps them in its list, since no single target commit has their patch.
+    private static func squashed(in range: RebaseRange, detection: RebaseBaseDetection) -> Squashed? {
+        guard case .detected(let base) = detection, case .squashed(let into) = base.reason, let last = range.commits.firstIndex(where: { $0.id == base.commit }) else { return nil }
+        return Squashed(into: into, commits: Set(range.commits[...last].map(\.id)))
+    }
+
+    /// Shows the plan of the waiting rebase and runs it as the user leaves it, or aborts it.
+    private func ask(planned: PlannedRebase, branch: Ref, range: RebaseRange, squashed: Squashed?) async {
+        let worktree = context.worktree
+        do {
+            guard let targetCommit = await worktree.repository.readCommit(planned.target.revision) else { throw RebasePlanError.baseNotInHistory }
+            let branches = await Self.stackedBranches(in: range, of: planned, worktree: worktree)
+            let published = await worktree.publishedCommitCount(rewrittenBy: range.base, planned: planned)
+            let model = Model(branch: branch, range: range, target: targetCommit, namedRef: planned.targetRef, branches: branches, published: published, upstream: context.state.currentUpstream?.shortName, planned: planned, squashed: squashed)
+            guard let plan = await delegate?.interactiveRebasePlan(for: model) else {
+                try await context.write(operation: "git rebase --abort") { try await worktree.cancelPlannedRebase() }
+                await context.refresh(focus: .followHead)
+                return finish(.declined)
+            }
+            start(plan, command: Self.command(plan), published: model.published, planned: true, ended: finish)
+        } catch {
+            await context.refresh(focus: .followHead)
+            report(error, .plan)
+            finish(.failed)
+        }
+    }
+
+    private static func command(base: ObjectName, target: ObjectName) -> String {
+        base == target ? "git rebase -i \(base.short)" : "git rebase -i --onto \(target.short) \(base.short)"
+    }
+
     /// "git rebase -i 1a2b3c4" in place, "git rebase -i --onto 4d5e6f7 1a2b3c4" otherwise.
     package static func command(_ plan: RebasePlan) -> String {
         plan.onto.map { "git rebase -i --onto \($0.short) \(plan.base.short)" } ?? "git rebase -i \(plan.base.short)"
-    }
-
-    /// The bases the picker suggests: the detected ones described by why they were found, then the merge base; `initial` is the base the range starts from, listed among them.
-    private static func suggestions(of detection: RebaseBaseDetection, range: RebaseRange, target: ObjectName, namedRef: Ref?, in worktree: Worktree) async -> (items: [RefCatalog.Item], initial: RefCatalog.Item) {
-        var items: [RefCatalog.Item] = []
-        if !range.isInPlace {
-            let bases: [RebaseBase] = switch detection {
-            case .detected(let base): [base]
-            case .tie(let bases): bases
-            case .plain: []
-            }
-            for base in bases {
-                if let commit = await worktree.commitSummary(base.commit.revision) { items.append(.commit(commit, note: .leavesOut(base.reason))) }
-            }
-            if let mergeBase = await worktree.mergeBase(target.revision, .head), !items.contains(where: { $0.revision == mergeBase.revision }), let commit = await worktree.commitSummary(mergeBase.revision) {
-                items.append(.commit(commit, note: .mergeBase))
-            }
-        }
-        if let initial = items.first(where: { $0.revision == range.base.revision }) { return (items, initial) }
-        let commit = await worktree.commitSummary(range.base.revision) ?? CommitSummary(id: range.base, date: Date(), subject: "")
-        let initial = RefCatalog.Item.commit(commit, note: range.isInPlace ? .onTarget(namedRef) : nil)
-        return ([initial] + items, initial)
-    }
-
-    private static func note(for detection: RebaseBaseDetection, range: RebaseRange) -> BaseNote {
-        if range.isInPlace { return .inPlace }
-        return switch detection {
-        case .detected: .detected
-        case .tie: .ambiguous
-        case .plain: .plain
-        }
     }
 
     // MARK: Single steps
@@ -231,13 +253,16 @@ package final class InteractiveRebaseUseCase {
 
     /// Runs the plan. An `edit` stop or a conflict is the operation in progress, which says what comes next; a failed command is also reported.
     /// `finished` runs when the rebase went through without stopping and brought the local changes back cleanly. `ended` hears last how it ended: a stop on a failed command as failed, a stop on a conflict or an edit as succeeded, since the operation goes on from there.
-    func start(_ plan: RebasePlan, command: String, published: PublishedRewrite?, step: StatusLine.Note? = nil, finished: (@MainActor () -> Void)? = nil, ended: (@MainActor (UseCaseOutcome) -> Void)? = nil) {
+    /// `planned` continues the rebase git started for the sheet instead of starting one.
+    func start(_ plan: RebasePlan, command: String, published: PublishedRewrite?, step: StatusLine.Note? = nil, planned: Bool = false, finished: (@MainActor () -> Void)? = nil, ended: (@MainActor (UseCaseOutcome) -> Void)? = nil) {
         let worktree = context.worktree
         Task { [self] in
             var result = UseCaseOutcome.succeeded
             defer { ended?(result) }
             do {
-                let outcome = try await context.write(operation: command) { try await Signposts.measure("rebase.interactive", command) { try await worktree.startInteractiveRebase(plan) } }
+                let outcome = try await context.write(operation: command) {
+                    try await Signposts.measure("rebase.interactive", command) { planned ? try await worktree.continuePlannedRebase(plan) : try await worktree.startInteractiveRebase(plan) }
+                }
                 await context.refresh(notes: StatusLine.notes(command: step ?? .command(command), published: published), focus: .followHead)
                 switch outcome {
                 case .finished:

@@ -72,7 +72,7 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 
 ### Rebase, history editing and conflicts
 
-- **Interactive rebase** in a sheet: reorder by drag or ⌥↑/⌥↓, pick, reword, edit, squash, fixup or drop with a single key, and watch the result in a live preview. Optionally move dependent branches along (`--update-refs`) and stash local changes for the rebase.
+- **Interactive rebase** in a sheet: reorder by drag or ⌥↑/⌥↓, pick, reword, edit, squash, fixup or drop with a single key, and watch the result in a live preview. The list starts as Git proposes it with your configuration, `fixup!` commits sorted in with `rebase.autoSquash`; dependent branches move along (`--update-refs`) and local changes are stashed for the rebase.
 - **Rebase onto a commit with a detected base.** For a branch whose base was rewritten or merged, GitBonsai finds where its own commits start — the tip of the branch it was stacked on, commits that already arrived squashed upstream, or the fork point of a rewritten upstream — and rebases only those with `git rebase --onto`. When the base is ambiguous it falls back to a plain rebase; a toast names the commits it left out, and the interactive sheet shows every choice.
 - **Edit Commit Message** (⌘E) in place, **Squash Commits…**, **Move up/down**, **Drop Commit…**, reset (soft, mixed, hard), cherry-pick onto the current branch and revert from the commit menu.
 - A toast when an action stops on conflicts, naming how many files conflict, with the working directory selected to list them; while conflicts are open, the working directory row stands out in the history and the file list offers "Resolve all".

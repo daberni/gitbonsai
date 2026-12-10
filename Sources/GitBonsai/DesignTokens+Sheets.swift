@@ -161,6 +161,10 @@ extension Theme {
         static let previewNode: CGFloat = 6
         static let previewStrandX: CGFloat = 18
         static let previewTextX: CGFloat = 36
+        /// The ground of the list and the result: a faint ink wash over the sheet's ground.
+        static let cardWash = Wash.hover
+        /// Between the card's edges and a selected row's rounded wash.
+        static let selectionInset = Space.xs
     }
 
     /// The banner above the history while git is mid-rebase, cherry-pick or revert.

@@ -78,8 +78,16 @@ final class RebasePreviewView: NSView {
         }
         for (row, center) in zip(rows, centers) {
             let node = CGRect(x: M.previewStrandX - M.previewNode, y: center - M.previewNode, width: M.previewNode * 2, height: M.previewNode * 2)
-            context.setFillColor((row.isBase ? Theme.inkFaint : Theme.surface2).cgColor)
-            context.fillEllipse(in: node)
+            if row.isBase {
+                context.setFillColor(Theme.inkFaint.cgColor)
+                context.fillEllipse(in: node)
+            } else {
+                context.saveGState()
+                context.addEllipse(in: node)
+                context.clip()
+                RebaseCardView.fill(node)
+                context.restoreGState()
+            }
             if !row.isBase {
                 context.setStrokeColor(Theme.moss.cgColor)
                 context.setLineWidth(Theme.Stroke.strand)

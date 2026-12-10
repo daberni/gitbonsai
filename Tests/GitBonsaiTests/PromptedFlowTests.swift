@@ -284,9 +284,9 @@ final class PromptedFlowTests: XCTestCase {
 
     /// The rebase rewrote HEAD: whatever was selected before, the history shows the new HEAD afterwards.
     func testInteractiveRebaseSelectsTheNewHead() async throws {
-        tab.prompter.rebaseTodoAnswer = { question in
-            guard let index = question.model.steps.indices.first(where: { question.model.subject(at: $0) == "b" }) else { return false }
-            question.model.setAction(.drop, at: index)
+        tab.prompter.rebaseTodoAnswer = { model in
+            guard let index = model.steps.indices.first(where: { model.subject(at: $0) == "b" }) else { return false }
+            model.setAction(.drop, at: index)
             return true
         }
         let base = try XCTUnwrap(tab.model.state.history.commits.first { $0.subject == "a" })
@@ -319,100 +319,4 @@ final class PromptedFlowTests: XCTestCase {
         SheetUI.dismiss(on: parent)
         _ = await presentation.value
     }
-
-    func testRebasePickerShowsSuccessfulInPlaceSelectionAsANote() async throws {
-        let (picker, model, _, inPlace) = try await rebaseBasePicker()
-        let window = Snapshot.window(for: picker, size: Theme.Window.defaultSize, appearance: .aqua)
-        defer { window.close() }
-        window.orderFront(nil)
-        let button = try SheetUI.control(RefPickerButton.self, identifiedBy: "rebase.base", in: window)
-        let status = try SheetUI.control(NSTextField.self, identifiedBy: "rebase.baseStatus", in: window)
-        let initialNote = status.stringValue
-
-        try selectBase(inPlace.title, using: button)
-        XCTAssertFalse(picker.hasAppliedSelection)
-
-        try await waitUntil { model.range.base == inPlace.commit.id && status.stringValue != initialNote }
-        XCTAssertTrue(picker.hasAppliedSelection)
-        XCTAssertEqual(model.plan.base, inPlace.commit.id)
-        XCTAssertEqual(status.textColor, Theme.inkMuted)
-    }
-
-    func testRebasePickerKeepsAppliedBaseWhenANewSelectionIsSuperseded() async throws {
-        let files = FileManager.default
-        let directory = files.temporaryDirectory.appendingPathComponent("gitbonsai-ref-picker-\(UUID().uuidString)")
-        try files.createDirectory(at: directory, withIntermediateDirectories: false)
-        defer { try? files.removeItem(at: directory) }
-        let git = directory.appendingPathComponent("git")
-        let hold = git.appendingPathExtension("hold")
-        let started = git.appendingPathExtension("started")
-        // Keep the first read pending while AppKit closes and reopens the popover.
-        let script = """
-        #!/bin/sh
-        : > "$0.started"
-        while [ -e "$0.hold" ]; do sleep 0.02; done
-        exec /usr/bin/git "$@"
-        """
-        try script.write(to: git, atomically: true, encoding: .utf8)
-        try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: git.path)
-        try Data().write(to: hold)
-
-        let (picker, model, applied, inPlace) = try await rebaseBasePicker(gitPath: FilePath(git.path))
-        let window = Snapshot.window(for: picker, size: Theme.Window.defaultSize, appearance: .aqua)
-        defer { window.close() }
-        window.orderFront(nil)
-        let button = try SheetUI.control(RefPickerButton.self, identifiedBy: "rebase.base", in: window)
-        let staleReload = expectation(description: "The superseded selection must not reload the plan")
-        staleReload.isInverted = true
-        model.onReload = { staleReload.fulfill() }
-
-        try selectBase(inPlace.title, using: button)
-        try? await waitUntil { files.fileExists(atPath: started.path) && !button.isOpen }
-        XCTAssertTrue(files.fileExists(atPath: started.path))
-        XCTAssertFalse(picker.hasAppliedSelection)
-        try? await waitUntil {
-            button.performClick(nil)
-            return self.visibleRefTable() != nil
-        }
-        try selectBase(applied.title, using: button)
-        try files.removeItem(at: hold)
-
-        await fulfillment(of: [staleReload], timeout: 1)
-        XCTAssertTrue(picker.hasAppliedSelection)
-        XCTAssertEqual(model.plan.base, applied.commit.id)
-        XCTAssertEqual(button.accessibilityValue() as? String, applied.title)
-    }
-
-    private func selectBase(_ title: String, using button: RefPickerButton) throws {
-        button.performClick(nil)
-        let table = try XCTUnwrap(visibleRefTable(), "The ref picker did not open")
-        let row = (0..<table.numberOfRows).lazy.compactMap {
-            table.view(atColumn: 0, row: $0, makeIfNecessary: true)
-        }.first { $0.accessibilityLabel() == title }
-        XCTAssertTrue(try XCTUnwrap(row, "Missing base \(title)").accessibilityPerformPress())
-    }
-
-    private func visibleRefTable() -> NSTableView? {
-        NSApp.windows.lazy.filter(\.isVisible).compactMap {
-            SheetUI.find(NSTableView.self, identifiedBy: "refPicker.results", in: $0)
-        }.first
-    }
-
-    private func rebaseBasePicker(gitPath: FilePath? = nil) async throws -> (RebaseBasePicker, InteractiveRebaseUseCase.Model, RefCatalog.Item, RefCatalog.Item) {
-        let base = try XCTUnwrap(tab.model.state.history.commits.first { $0.subject == "a" })
-        let target = try XCTUnwrap(tab.model.state.history.commits.first { $0.subject == "b" })
-        let worktree = tab.model.state.worktree
-        let range = try await worktree.rebaseRange(from: base.id, onto: target.id)
-        let model = InteractiveRebaseUseCase.Model(branch: .localBranch("main"), range: range, target: target, namedRef: nil, branches: [:], published: 0, upstream: nil, hasLocalChanges: false)
-        let applied = RefCatalog.Item.commit(CommitSummary(id: base.id, date: base.committerDate, subject: base.subject))
-        let inPlace = RefCatalog.Item.commit(CommitSummary(id: target.id, date: target.committerDate, subject: target.subject))
-        let catalog = RefCatalog(refs: RefListing(), current: [applied, inPlace])
-        let pickerWorktree = gitPath.map {
-            let repository = Repository(commonDirectory: worktree.repository.commonDirectory, gitPath: $0)
-            return Worktree(path: worktree.path, head: worktree.head, isMain: worktree.isMain, repository: repository)
-        } ?? worktree
-        let picker = RebaseBasePicker(base: applied, catalog: catalog, worktree: pickerWorktree, initialNote: .plain, model: model)
-        return (picker, model, applied, inPlace)
-    }
-
 }

@@ -173,6 +173,47 @@ public struct RebasePlan: Sendable, Equatable {
         self.init(base: range.base, onto: range.isInPlace ? nil : range.target, steps: steps, branches: branches, updateRefs: !branches.isEmpty)
     }
 
+    /// The plan as git proposes it in `todo`, the list it wrote for `range` with the user's configuration: its order and actions, `update-ref` lines turning on `updateRefs`.
+    /// Commits of the range git left out, because the target already has their changes, stay in the list as drops after the commit before them. A `fixup -C` (git's `amend!` handling) becomes a fixup whose message the commit it melts into takes, as a reword the user can still change.
+    public init(range: RebaseRange, branches: [ObjectName: [Ref]] = [:], proposal todo: String) {
+        let lines = todo.split(whereSeparator: \.isNewline)
+        var steps: [RebaseStep] = []
+        var messages: [ObjectName: String] = [:]
+        var listed = Set<ObjectName>()
+        var updateRefs = false
+        for raw in lines {
+            guard let line = RebaseTodoLine.parse(raw) else { continue }
+            switch line {
+            case let .commit(action, sha, _):
+                guard let commit = range.commits.first(where: { $0.id.rawValue.hasPrefix(sha) }), !listed.contains(commit.id) else { continue }
+                listed.insert(commit.id)
+                steps.append(RebaseStep(action, commit))
+                let words = raw.split(separator: " ", omittingEmptySubsequences: true)
+                guard action == .fixup, words.count > 1, words[1] == "-C" || words[1] == "-c" else { continue }
+                if let head = steps.dropLast().last(where: { $0.commit != nil && !$0.action.foldsIntoPrevious && $0.action != .drop }), let index = steps.firstIndex(of: head), let id = head.commit?.id {
+                    if steps[index].action == .pick { steps[index].action = .reword }
+                    let body = commit.message.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).dropFirst().first ?? ""
+                    messages[id] = body.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            case let .exec(command):
+                steps.append(RebaseStep(exec: command))
+            case .updateRef:
+                updateRefs = true
+            case .other:
+                continue
+            }
+        }
+        for (offset, commit) in range.commits.enumerated() where !listed.contains(commit.id) {
+            let before = range.commits[..<offset].last { listed.contains($0.id) }
+            var position = before.flatMap { previous in steps.firstIndex { $0.commit?.id == previous.id } }.map { $0 + 1 } ?? 0
+            // Behind the commits that melt into that one, so a fold chain stays together.
+            while steps.indices.contains(position), steps[position].action.foldsIntoPrevious { position += 1 }
+            steps.insert(RebaseStep(.drop, commit), at: position)
+            listed.insert(commit.id)
+        }
+        self.init(base: range.base, onto: range.isInPlace ? nil : range.target, steps: steps, messages: messages, branches: branches, updateRefs: updateRefs && !branches.isEmpty)
+    }
+
     /// Whether the steps land somewhere other than their base, so that even an unchanged list rewrites the branch.
     public var movesBase: Bool { onto != nil }
 

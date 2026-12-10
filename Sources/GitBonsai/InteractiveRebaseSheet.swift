@@ -3,7 +3,7 @@ import AppKit
 import GitEngine
 import Foundation
 
-/// The interactive rebase sheet: "from <old base> to <target>" at the top, the steps newest on top and the resulting history side by side on one grid, the message of the selected step
+/// The interactive rebase sheet: the branch and its target in the title, the steps newest on top and the resulting history side by side on one grid, the message of the selected step
 /// below both, hints and options at the bottom. Sizes come from `Theme.InteractiveRebase` and hold through Auto Layout at any size between the sheet's limits. It returns the plan to run, or nil when cancelled.
 @MainActor
 final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
@@ -13,7 +13,6 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     private let window: NSWindow
     private let list: RebaseStepList
     private let preview = RebasePreviewView()
-    private let basePicker: RebaseBasePicker
     private let messageView: NSTextView
     private let messageScroll: TextArea
     private let messageCaption = NSTextField(labelWithString: "")
@@ -22,15 +21,13 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     /// Published commits are only mentioned, quietly: the push asks before `--force-with-lease`.
     private let hint = NSTextField(labelWithString: "")
     private var updateRefsBox: NSButton?
-    private var autostashBox: NSButton?
     private let startButton = NSButton(title: String(localized: "rebase.sheet.start", defaultValue: "Start Rebase", bundle: .module), target: nil, action: nil)
     private let cancelButton = NSButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module), target: nil, action: nil)
     /// The step whose message the editor shows.
     private var messageIndex: Int?
 
-    init(model: InteractiveRebaseUseCase.Model, basePicker: RebaseBasePicker, columnStore: ColumnStore) {
+    init(model: InteractiveRebaseUseCase.Model, columnStore: ColumnStore) {
         self.model = model
-        self.basePicker = basePicker
         list = RebaseStepList(model: model, store: columnStore)
         messageScroll = TextArea()
         messageView = messageScroll.textView
@@ -40,12 +37,10 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         window.contentMinSize = M.minimumSize
         window.contentMaxSize = M.maximumSize
         window.title = String(localized: "rebase.sheet.title", defaultValue: "Interactive Rebase", bundle: .module)
-        window.contentView = FillView(color: Theme.surface0)
+        window.contentView = FillView(color: Theme.surface1)
 
         build()
         model.onChange = { [weak self] in self?.modelChanged() }
-        basePicker.onSelectionChange = { [weak self] in self?.updateStartButton() }
-        model.onReload = { [weak self] in self?.reload() }
         list.onSelect = { [weak self] index in self?.showMessage(of: index) }
         reload()
     }
@@ -54,8 +49,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     func run(on parent: NSWindow) async -> RebasePlan? {
         window.initialFirstResponder = list.table
         let response = await window.runSheet(on: parent)
-        basePicker.cancelPendingLoad()
-        return response == .OK && basePicker.hasAppliedSelection ? model.plan : nil
+        return response == .OK ? model.plan : nil
     }
 
     // MARK: Layout
@@ -64,27 +58,30 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         let title = NSTextField(labelWithString: "")
         title.font = Theme.title
         title.textColor = Theme.ink
-        title.setText(LocalizedStringResource("rebase.sheet.heading", defaultValue: "Rebase \(model.branch.pill) interactively", bundle: .module))
+        // Reads like the menu entry the sheet comes from; the target is named, as "this Commit" would say nothing here.
+        let target = model.namedRef?.pill ?? model.targetCommit.id.pill
+        title.setText(LocalizedStringResource("rebase.sheet.heading", defaultValue: "Interactive Rebase \(model.branch.pill) onto \(target)", bundle: .module))
+        title.lineBreakMode = .byTruncatingTail
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let keys = NSTextField(labelWithString: String(localized: "rebase.sheet.hint", defaultValue: "Newest on top · drag or ⌥↑ ⌥↓ to move, p r e s f d to choose the action · column edges can be dragged", bundle: .module))
         keys.font = Theme.caption
         keys.textColor = Theme.inkMuted
         keys.lineBreakMode = .byTruncatingTail
         keys.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        let listFrame = HairlineFrameView(content: list.scrollView)
+        let listFrame = RebaseCardView(content: list.scrollView)
         let caption = CaptionBarView()
         caption.title = String(localized: "rebase.sheet.resultCaption", defaultValue: "Result, newest on top", bundle: .module, comment: "Caption above the preview of the history after the rebase.")
         let previewScroll = NSScrollView()
         previewScroll.documentView = preview
         previewScroll.hasVerticalScroller = true
         previewScroll.autohidesScrollers = true
-        previewScroll.drawsBackground = true
-        previewScroll.backgroundColor = Theme.surface2
+        previewScroll.drawsBackground = false
         preview.translatesAutoresizingMaskIntoConstraints = false
         let previewStack = NSStackView(views: [caption, previewScroll])
         previewStack.orientation = .vertical
         previewStack.spacing = 0
-        let previewFrame = HairlineFrameView(content: previewStack)
+        let previewFrame = RebaseCardView(content: previewStack)
 
         messageCaption.font = Theme.caption
         messageCaption.textColor = Theme.inkMuted
@@ -110,11 +107,6 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
             updateRefsBox = box
             options.append(box)
         }
-        if model.hasLocalChanges {
-            let box = NSButton(checkboxWithTitle: String(localized: "rebase.sheet.autostash", defaultValue: "Stash local changes before and restore them afterwards (--autostash)", bundle: .module), target: self, action: #selector(autostashChanged(_:)))
-            autostashBox = box
-            options.append(box)
-        }
         let notes = NSStackView(views: [summary, problem, hint] + options)
         notes.orientation = .vertical
         notes.alignment = .leading
@@ -131,7 +123,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         buttons.spacing = Theme.Space.s
 
         let root = window.contentView!
-        let parts: [NSView] = [title, basePicker, keys, listFrame, previewFrame, messageCaption, messageScroll, notes, buttons]
+        let parts: [NSView] = [title, keys, listFrame, previewFrame, messageCaption, messageScroll, notes, buttons]
         for part in parts {
             part.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(part)
@@ -142,10 +134,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
             title.topAnchor.constraint(equalTo: root.topAnchor, constant: M.inset),
             title.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: M.inset),
             title.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -M.inset),
-            basePicker.topAnchor.constraint(equalTo: title.bottomAnchor, constant: Theme.Space.s),
-            basePicker.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            basePicker.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -M.inset),
-            keys.topAnchor.constraint(equalTo: basePicker.bottomAnchor, constant: Theme.Space.s),
+            keys.topAnchor.constraint(equalTo: title.bottomAnchor, constant: Theme.Space.s),
             keys.leadingAnchor.constraint(equalTo: title.leadingAnchor),
             keys.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -M.inset),
 
@@ -153,7 +142,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
             listFrame.topAnchor.constraint(equalTo: keys.bottomAnchor, constant: M.spacing),
             listFrame.leadingAnchor.constraint(equalTo: title.leadingAnchor),
             listFrame.widthAnchor.constraint(greaterThanOrEqualToConstant: M.minimumListWidth),
-            listFrame.heightAnchor.constraint(greaterThanOrEqualToConstant: M.headerHeight + M.minimumVisibleRows * M.rowHeight + 2 * Theme.Stroke.hairline),
+            listFrame.heightAnchor.constraint(greaterThanOrEqualToConstant: M.headerHeight + M.minimumVisibleRows * M.rowHeight),
             previewFrame.topAnchor.constraint(equalTo: listFrame.topAnchor),
             previewFrame.bottomAnchor.constraint(equalTo: listFrame.bottomAnchor),
             previewFrame.leadingAnchor.constraint(equalTo: listFrame.trailingAnchor, constant: M.spacing),
@@ -182,7 +171,6 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
             buttons.bottomAnchor.constraint(equalTo: notes.bottomAnchor),
         ])
         updateRefsBox?.state = model.plan.updateRefs ? .on : .off
-        autostashBox?.state = model.plan.autostash ? .on : .off
     }
 
     /// "3 commits afterwards, 1 dropped"; for an unchanged list onto another commit, how many move there.
@@ -216,7 +204,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
 
     // MARK: Updates
 
-    /// A new range: new rows, the first one selected.
+    /// Fills the rows and selects the newest one.
     private func reload() {
         list.table.reloadData()
         list.applyColumns()
@@ -224,7 +212,8 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         let merges = model.range.flattenedMerges
         let flattened = merges == 0 ? nil : String(localized: "rebase.sheet.mergesFlattened", defaultValue: "\(merges) merges in the range are flattened, as git rebase does without --rebase-merges", bundle: .module)
         // Two independent hints, each a complete sentence.
-        let hintText = RefString(marked: [model.published?.text.marked, flattened].compactMap { $0 }.joined(separator: " · "))
+        let squashed = model.squashedInto.map { RefString(LocalizedStringResource("rebase.sheet.squashedDropped", defaultValue: "Commits squash-merged in \($0.pill) start as drop", bundle: .module)).marked }
+        let hintText = RefString(marked: [squashed, model.published?.text.marked, flattened].compactMap { $0 }.joined(separator: " · "))
         hint.setText(hintText)
         hint.toolTip = hintText.plain
         updateRefsBox?.isEnabled = !model.plan.branches.isEmpty
@@ -288,10 +277,9 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     }
 
     @objc private func updateRefsChanged(_ sender: NSButton) { model.setUpdateRefs(sender.state == .on) }
-    @objc private func autostashChanged(_ sender: NSButton) { model.setAutostash(sender.state == .on) }
 
     private func updateStartButton() {
-        startButton.isEnabled = model.canStart && basePicker.hasAppliedSelection
+        startButton.isEnabled = model.canStart
     }
 
     @objc private func start() {
@@ -304,27 +292,35 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     }
 }
 
-/// A hairline frame around one view, drawn outside the view so the content never covers it.
-final class HairlineFrameView: NSView {
+/// A list of the sheet as a soft card: rounded, on its own ground and without a frame, its content clipped to the corners.
+final class RebaseCardView: NSView {
     init(content: NSView) {
         super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = Theme.Radius.lg
+        layer?.cornerCurve = .continuous
+        layer?.masksToBounds = true
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
-        let line = Theme.Stroke.hairline
         NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: topAnchor, constant: line),
-            content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -line),
-            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: line),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -line),
+            content.topAnchor.constraint(equalTo: topAnchor),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
     }
 
     required init?(coder: NSCoder) { nil }
 
     override func draw(_ dirtyRect: NSRect) {
-        Theme.hairline.setStroke()
-        let path = NSBezierPath(rect: bounds.insetBy(dx: Theme.Stroke.hairline / 2, dy: Theme.Stroke.hairline / 2))
-        path.lineWidth = Theme.Stroke.hairline
-        path.stroke()
+        Self.fill(bounds)
+    }
+
+    /// The card's ground, also for what is drawn hollow on it.
+    static func fill(_ rect: NSRect) {
+        Theme.surface1.setFill()
+        rect.fill()
+        Theme.ink.withAlphaComponent(Theme.InteractiveRebase.cardWash).setFill()
+        rect.fill(using: .sourceOver)
     }
 }

@@ -108,8 +108,8 @@ extension Worktree {
             for (sha, message) in plan.editorMessages {
                 try Data(message.utf8).write(to: messagesDirectory.appendingPathComponent(sha))
             }
-            try write(script: Self.sequenceEditorScript(todo: todoFile.path), to: sequenceEditor)
-            try write(script: Self.messageEditorScript(done: rebaseDirectory.appendingPathComponent("done").path, messages: messagesDirectory.path), to: messageEditor)
+            try writeScript(Self.sequenceEditorScript(todo: todoFile.path), to: sequenceEditor)
+            try writeScript(Self.messageEditorScript(done: rebaseDirectory.appendingPathComponent("done").path, messages: messagesDirectory.path), to: messageEditor)
             try JSONEncoder().encode(state).write(to: stateFile)
         }
 
@@ -138,7 +138,7 @@ extension Worktree {
             return try? JSONDecoder().decode(RebaseUndo.self, from: data)
         }
 
-        private func write(script: String, to url: URL) throws {
+        func writeScript(_ script: String, to url: URL) throws {
             try Data(script.utf8).write(to: url)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         }

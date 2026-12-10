@@ -51,14 +51,14 @@ extension Worktree {
     }
 
     /// The first-parent line `base..HEAD` without its merges, and how many merges it drops. A merge whose other parents only bring in what `base` already has (the target pulled in earlier) is flattened like `git rebase -i` does; any other merge is refused with the commits it brings in.
-    private func inPlaceRange(after base: ObjectName) async throws -> (commits: [Commit], merges: Int) {
-        guard try await isAncestor(base.revision, of: .head) else { throw RebasePlanError.baseNotInHistory }
+    private func inPlaceRange(after base: ObjectName, head: Revision = .head) async throws -> (commits: [Commit], merges: Int) {
+        guard try await isAncestor(base.revision, of: head) else { throw RebasePlanError.baseNotInHistory }
         let format = LogFormat.formatArgument
-        let line = LogParser.parse(try await runner.run(["log", "--reverse", "--first-parent", format, "\(base)..HEAD"]).stdout)
+        let line = LogParser.parse(try await runner.run(["log", "--reverse", "--first-parent", format, "\(base)..\(head)"]).stdout)
         let merges = line.filter { $0.parents.count > 1 }
         if !merges.isEmpty {
             // Commits of the range off the first-parent line came in through a merge and are not in the base.
-            let all = LogParser.parse(try await runner.run(["log", "--reverse", "--topo-order", "--no-merges", format, "\(base)..HEAD"]).stdout)
+            let all = LogParser.parse(try await runner.run(["log", "--reverse", "--topo-order", "--no-merges", format, "\(base)..\(head)"]).stdout)
             let onLine = Set(line.map(\.id))
             let broughtIn = all.filter { !onLine.contains($0.id) }
             if !broughtIn.isEmpty { throw RebasePlanError.mergeInRange(bringsIn: broughtIn) }
@@ -70,18 +70,19 @@ extension Worktree {
 
     /// The commits an interactive rebase of the current branch onto `target` replays, from `base` on. With `base == target` it is the in-place rebase of `rebaseCommits(after:)`;
     /// otherwise `base` need not be an ancestor of HEAD (a branch whose commits stay behind, say), merges are flattened, and commits whose changes the target already has are marked by `git cherry`.
-    public func rebaseRange(from base: ObjectName, onto target: ObjectName) async throws -> RebaseRange {
+    /// `head` is the tip being rebased: HEAD, or while a planned rebase waits the commit it started from.
+    public func rebaseRange(from base: ObjectName, onto target: ObjectName, head: Revision = .head) async throws -> RebaseRange {
         guard base != target else {
-            let range = try await inPlaceRange(after: base)
+            let range = try await inPlaceRange(after: base, head: head)
             return RebaseRange(base: base, target: target, commits: range.commits, alreadyOnTarget: [], flattenedMerges: range.merges)
         }
         // Like a plain `git rebase` without --rebase-merges, merges in the range are flattened: only their commits are replayed, in topological order.
-        let result = try await runner.run(["log", "--reverse", "--topo-order", "--no-merges", LogFormat.formatArgument, "\(base)..HEAD"])
+        let result = try await runner.run(["log", "--reverse", "--topo-order", "--no-merges", LogFormat.formatArgument, "\(base)..\(head)"])
         let commits = LogParser.parse(result.stdout)
         if commits.isEmpty { throw RebasePlanError.nothingToRebase }
-        let merges = try Self.count(in: try await runner.run(["rev-list", "--count", "--merges", "\(base)..HEAD"]))
+        let merges = try Self.count(in: try await runner.run(["rev-list", "--count", "--merges", "\(base)..\(head)"]))
         // `git cherry <upstream> <head> <limit>` marks with "-" each commit of limit..head whose patch-id the upstream has.
-        let cherry = try await runner.run(["cherry", target.rawValue, "HEAD", base.rawValue]).stdoutString
+        let cherry = try await runner.run(["cherry", target.rawValue, head.rawValue, base.rawValue]).stdoutString
         let applied = Set(cherry.split(separator: "\n").filter { $0.hasPrefix("- ") }.map { ObjectName(String($0.dropFirst(2))) })
         return RebaseRange(base: base, target: target, commits: commits, alreadyOnTarget: applied, flattenedMerges: merges)
     }
@@ -165,7 +166,7 @@ extension Worktree {
     }
 
     /// Where the plan's first commit landed. The new commits sit on HEAD's first-parent line in the plan's order, unless git left out some it found already applied; then the place is unknown.
-    private func landing(of plan: RebasePlan) async -> ObjectName? {
+    func landing(of plan: RebasePlan) async -> ObjectName? {
         let result = plan.result
         guard let first = result.first, first.head.id == plan.steps.first?.commit?.id else { return nil }
         guard (try? await countCommits(from: (plan.onto ?? plan.base).revision, to: .head)) == result.count else { return nil }
