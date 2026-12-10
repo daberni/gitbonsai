@@ -2,7 +2,9 @@ import Foundation
 import System
 import GitEngine
 
-/// What a diff view reads for one file: the diff, the whole file or the word diff by the mode and options, the raw sides of an image, and the syntax colours. One read runs at a time; a newer one replaces it.
+/// What the diff pane reads for the files it shows, one file or several stacked: the diffs with one git call per source, and per file the whole file or the word diff by the mode and options, the raw sides of an image, and the syntax colours.
+/// It owns the mode and the options, which hold for every file shown and are remembered for the next one, and the rules every diff view follows: a new selection shows each file even without changes, a reload drops files whose changes are gone and keeps what a file shows when its read fails.
+/// One read runs at a time; a newer one replaces it and keeps what the older one promised.
 @MainActor
 package final class DiffViewModel {
     /// The raw bytes of one side of a changed image, or why there are none. The app decodes them.
@@ -31,98 +33,246 @@ package final class DiffViewModel {
         package var onlyLeftOut = false
     }
 
+    /// Where a view goes after a read.
+    package enum Scroll: Comparable, Sendable {
+        /// The same files read again stay where they are.
+        case keep
+        /// To the top, or in the "Whole file" mode to the first change; `sideways` also back to the left edge, for other files.
+        case start(sideways: Bool)
+
+        /// The stronger reset wins when reads replace each other.
+        private var strength: Int {
+            switch self {
+            case .keep: 0
+            case .start(let sideways): sideways ? 2 : 1
+            }
+        }
+
+        package static func < (lhs: Scroll, rhs: Scroll) -> Bool { lhs.strength < rhs.strength }
+    }
+
+    /// One read of every file shown.
+    package struct Update {
+        /// What each file shows now. A file whose reload failed keeps what it shows and has no entry.
+        package var results: [FileSelection: Result<Read, Error>] = [:]
+        /// Files whose changes are gone since the last read; they no longer belong to `files`.
+        package var gone: [FileSelection] = []
+        package var scroll: Scroll
+    }
+
+    package enum Event {
+        /// A read finished; the model has traced it.
+        case read(Update)
+        case syntax(FileSelection, DiffSyntax)
+        /// The options changed only how lines are drawn; nothing is read again.
+        case redraw(DiffOptions)
+    }
+
     /// Sides up to this size load with the diff; larger ones wait until asked for.
     nonisolated static let automaticImageLimit = 32 << 20
 
-    package enum Event {
-        /// A read finished with the diff or the original error. The model has traced it.
-        case read(FileSelection, Result<Read, Error>)
-        case syntax(FileSelection, DiffSyntax)
-    }
-
     package var onEvent: ((Event) -> Void)?
 
-    /// The worktree the panel shows; another worktree gets new models.
-    let worktree: Worktree
-    private let trace: TraceSink
-    /// The trace of the running read; a read stopped before it reports ends as cancelled.
-    private var runningTrace: DiffLoadTrace?
-    private var readTask: Task<Void, Never>?
-    private var highlightTask: Task<Void, Never>?
+    /// The worktree the panel shows; another worktree gets a new model.
+    package let worktree: Worktree
+    package private(set) var files: [FileSelection] = []
+    package private(set) var mode: DiffMode
+    package private(set) var options: DiffOptions
+    /// The image mode is the views' own choice, remembered like the mode.
+    package var imageMode: ImageDiffMode {
+        get { preferences.imageMode }
+        set { preferences.imageMode = newValue }
+    }
+    package var isReading: Bool { readTask != nil }
 
-    package init(worktree: Worktree, trace: TraceSink) {
+    private let preferences: DiffPreferences
+    private let trace: TraceSink
+    /// Images over the automatic limit load for these files once asked for.
+    private var largeImages: Set<FileSelection> = []
+    /// What the running read promises: its scroll, and whether files without changes leave, which only a reload does.
+    private var promise: (scroll: Scroll, dropsGone: Bool)?
+    /// The traces of the running read; a read stopped before it reports ends as cancelled.
+    private var runningTraces: [DiffLoadTrace] = []
+    private var readTask: Task<Void, Never>?
+    private var highlightTasks: [FileSelection: Task<Void, Never>] = [:]
+
+    package init(worktree: Worktree, trace: TraceSink, preferences: DiffPreferences) {
         self.worktree = worktree
         self.trace = trace
+        self.preferences = preferences
+        mode = preferences.mode
+        options = preferences.options
     }
 
-    /// A model of its own on the same worktree, for another diff shown at the same time.
-    package func sibling() -> DiffViewModel {
-        DiffViewModel(worktree: worktree, trace: trace)
-    }
+    // MARK: Reading
 
-    /// Reads the diff, and in the "Whole file" mode also the whole file; all are read before `.read` reports. A binary file is checked for UTF-16 text.
-    /// A changed image also reads both of its sides. Under the options the word diff is read beside the diff, whose hunks the actions apply; in the "Whole file" mode the whole file is the word diff.
-    /// A read still running stops and reports nothing, and so does the highlight of the file before.
-    package func load(_ selection: FileSelection, mode: DiffMode, options: DiffOptions, loadingLargeImages: Bool) {
+    /// Shows these files. Other files start at the top left and show even without changes; the same files again are read in place.
+    package func show(_ newFiles: [FileSelection]) {
+        if newFiles == files { return read(scroll: .keep, dropsGone: false) }
         cancel()
-        let worktree = worktree
-        let started = DiffLoadTrace(selection: selection, repository: worktree.path)
-        started.record(.started, to: trace)
-        runningTrace = started
+        files = newFiles
+        largeImages = []
+        read(scroll: .start(sideways: true), dropsGone: false)
+    }
+
+    /// After the index or the working tree changed: files without changes left leave, a read that fails keeps what a file shows.
+    package func reload() {
+        guard !files.isEmpty else { return }
+        read(scroll: .keep, dropsGone: true)
+    }
+
+    /// The new mode holds for every file shown and every file after them.
+    package func setMode(_ newMode: DiffMode) {
+        guard newMode != mode else { return }
+        mode = newMode
+        preferences.mode = newMode
+        read(scroll: .start(sideways: false), dropsGone: false)
+    }
+
+    /// Word diff and whitespace read the files again; invisibles only change how lines are drawn.
+    package func setOptions(_ newOptions: DiffOptions) {
+        guard newOptions != options else { return }
+        let readsAgain = newOptions.readsDifferently(from: options)
+        options = newOptions
+        preferences.options = newOptions
+        if readsAgain { read(scroll: .keep, dropsGone: false) } else { onEvent?(.redraw(newOptions)) }
+    }
+
+    package func loadLargeImages(of file: FileSelection) {
+        largeImages.insert(file)
+        read(scroll: .keep, dropsGone: false)
+    }
+
+    /// Reads the files again after a failed read.
+    package func retry() {
+        read(scroll: .keep, dropsGone: false)
+    }
+
+    /// The pane closed or moved on: running reads stop and report nothing, and a later reload has nothing to read.
+    package func close() {
+        cancel()
+        files = []
+    }
+
+    private func read(scroll: Scroll, dropsGone: Bool) {
+        guard !files.isEmpty else { return }
+        let promised = promise.map { (max($0.scroll, scroll), $0.dropsGone && dropsGone) } ?? (scroll, dropsGone)
+        cancelRead()
+        promise = promised
+        let (files, mode, options, largeImages, worktree) = (files, mode, options, largeImages, worktree)
+        let traces = files.map { DiffLoadTrace(selection: $0, repository: worktree.path) }
+        traces.forEach { $0.record(.started, to: trace) }
+        runningTraces = traces
         readTask = Task { [weak self] in
             let start = ContinuousClock.now
-            let result: Result<Read, Error>
-            do { result = .success(try await Self.read(selection, mode: mode, options: options, loadingLargeImages: loadingLargeImages, from: worktree)) } catch { result = .failure(error) }
+            let results = await Self.read(files, mode: mode, options: options, largeImages: largeImages, from: worktree)
             guard let self, !Task.isCancelled else { return }
-            let duration = start.duration(to: .now)
-            runningTrace = nil
-            switch result {
-            case .success(let read): started.record(.finished(read.diff == nil ? "no changes" : "\(read.diff?.hunks.count ?? 0) hunks", duration), to: trace)
-            case .failure(let error):
-                let diagnostic = if let gitError = error as? GitError, !gitError.stderr.isEmpty {
-                    gitError.visibleText
-                } else {
-                    String(describing: error)
-                }
-                started.record(.failed(diagnostic, duration), to: trace)
-            }
-            onEvent?(.read(selection, result))
+            finish(files, results: results, traces: traces, duration: start.duration(to: .now))
         }
     }
 
-    /// Parses both versions of the shown hunks off the main thread; reports nothing for a language without a grammar or when neither side can be read.
+    private func finish(_ read: [FileSelection], results: [FileSelection: Result<Read, Error>], traces: [DiffLoadTrace], duration: Duration) {
+        let promised = promise ?? (.keep, false)
+        promise = nil
+        readTask = nil
+        runningTraces = []
+        var update = Update(scroll: promised.scroll)
+        for (file, trace) in zip(read, traces) {
+            guard let result = results[file] else { continue }
+            Self.record(result, of: trace, duration: duration, to: self.trace)
+            switch result {
+            case .success(let fileRead) where fileRead.diff == nil && promised.dropsGone: update.gone.append(file)
+            // A reload that fails, such as on a lock held for a moment, says nothing about the file.
+            case .failure where promised.dropsGone: continue
+            default: update.results[file] = result
+            }
+        }
+        files.removeAll { update.gone.contains($0) }
+        onEvent?(.read(update))
+    }
+
+    private static func record(_ result: Result<Read, Error>, of started: DiffLoadTrace, duration: Duration, to trace: TraceSink) {
+        switch result {
+        case .success(let read): started.record(.finished(read.diff == nil ? "no changes" : "\(read.diff?.hunks.count ?? 0) hunks", duration), to: trace)
+        case .failure(let error):
+            let diagnostic = if let gitError = error as? GitError, !gitError.stderr.isEmpty {
+                gitError.visibleText
+            } else {
+                String(describing: error)
+            }
+            started.record(.failed(diagnostic, duration), to: trace)
+        }
+    }
+
+    // MARK: Highlighting
+
+    /// Parses both versions of a file's shown hunks off the main thread; reports nothing for a language without a grammar or when neither side can be read.
     package func highlight(_ diff: FileDiff, of selection: FileSelection) {
-        cancelHighlight()
+        cancelHighlight(of: selection)
         let worktree = worktree
-        highlightTask = Task { [weak self] in
+        highlightTasks[selection] = Task { [weak self] in
             let syntax = await Task.detached(priority: .userInitiated) { await DiffSyntax.load(diff, path: selection.path, source: selection.source, from: worktree) }.value
             guard let self, !Task.isCancelled, let syntax else { return }
             onEvent?(.syntax(selection, syntax))
         }
     }
 
-    /// The hunks are no longer shown: their colours are not needed.
-    package func cancelHighlight() {
-        highlightTask?.cancel()
-        highlightTask = nil
+    /// The file's hunks are no longer shown: their colours are not needed.
+    package func cancelHighlight(of selection: FileSelection) {
+        highlightTasks[selection]?.cancel()
+        highlightTasks[selection] = nil
     }
 
-    /// The view closed or moved on: running reads stop and report nothing.
-    package func cancel() {
+    private func cancelRead() {
         readTask?.cancel()
         readTask = nil
-        runningTrace?.record(.cancelled, to: trace)
-        runningTrace = nil
-        highlightTask?.cancel()
-        highlightTask = nil
+        runningTraces.forEach { $0.record(.cancelled, to: trace) }
+        runningTraces = []
     }
 
-    private nonisolated static func read(_ selection: FileSelection, mode: DiffMode, options: DiffOptions, loadingLargeImages: Bool, from worktree: Worktree) async throws -> Read {
+    private func cancel() {
+        cancelRead()
+        promise = nil
+        highlightTasks.values.forEach { $0.cancel() }
+        highlightTasks = [:]
+    }
+
+    // MARK: Git
+
+    /// Every file's read: the diffs with one git call per source, then for each file what its mode and options add. When the call for a source fails, its files fail with that error.
+    private nonisolated static func read(_ files: [FileSelection], mode: DiffMode, options: DiffOptions, largeImages: Set<FileSelection>, from worktree: Worktree) async -> [FileSelection: Result<Read, Error>] {
+        var diffs: [FileSelection: Result<FileDiff?, Error>] = [:]
+        for (source, group) in Dictionary(grouping: files, by: \.source) {
+            do {
+                let found = try await worktree.diffs(of: group.map { ($0.path, $0.originalPath) }, in: source, whitespace: options.whitespace)
+                for file in group { diffs[file] = .success(found[file.path]) }
+            } catch {
+                for file in group { diffs[file] = .failure(error) }
+            }
+        }
+        return await withTaskGroup(of: (FileSelection, Result<Read, Error>).self) { group in
+            for file in files {
+                guard let diff = diffs[file] else { continue }
+                group.addTask {
+                    do {
+                        return (file, .success(try await complete(file, diff: diff.get(), mode: mode, options: options, loadingLargeImages: largeImages.contains(file), from: worktree)))
+                    } catch {
+                        return (file, .failure(error))
+                    }
+                }
+            }
+            var results: [FileSelection: Result<Read, Error>] = [:]
+            for await (file, result) in group { results[file] = result }
+            return results
+        }
+    }
+
+    /// What the mode and options add to a file's diff. A file without a diff under a whitespace filter is checked with the plain diff, which tells changes the filter leaves out from no changes.
+    private nonisolated static func complete(_ selection: FileSelection, diff readDiff: FileDiff?, mode: DiffMode, options: DiffOptions, loadingLargeImages: Bool, from worktree: Worktree) async throws -> Read {
         let whitespace = options.whitespace
-        async let diff = worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, whitespace: whitespace)
         async let full = mode == .file ? worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, whitespace: whitespace, words: options.wordDiff) : nil
         async let words = mode == .diff && options.wordDiff ? worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, whitespace: whitespace, words: true) : nil
-        let (readDiff, readFull, readWords) = try await (diff, full, words)
+        let (readFull, readWords) = try await (full, words)
         guard let readDiff else {
             // git prints nothing for a file whose every change is left out; the plain diff tells it from a file without changes.
             guard whitespace.isFiltering, let plain = try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source) else { return Read() }

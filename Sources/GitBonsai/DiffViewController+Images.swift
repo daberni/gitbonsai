@@ -31,7 +31,7 @@ extension DiffViewController {
     func switchImageMode(to newMode: ImageDiffMode) {
         guard newMode != imageMode, let selection else { return }
         imageMode = newMode
-        preferences.imageMode = newMode
+        model.imageMode = newMode
         header.show(selection, diff: diff, mode: mode, options: style.options)
         scroll.isHidden = applyImages() || !emptyState.isHidden
         hunksOverview.isHidden = isEmbedded || scroll.isHidden
@@ -40,7 +40,6 @@ extension DiffViewController {
 
     func loadLargeImages() {
         guard let selection else { return }
-        loadsLargeImages = true
-        load(selection, scroll: .keep, closesWhenGone: false)
+        model.loadLargeImages(of: selection)
     }
 }

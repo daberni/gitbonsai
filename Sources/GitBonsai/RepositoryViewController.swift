@@ -182,8 +182,8 @@ final class RepositoryViewController: NSObject {
         lockWorktree = WorktreeLockUseCase(context: context.repositoryContext)
         removeWorktree = RemoveWorktreeUseCase(context: context.repositoryContext)
         let preferences = DiffPreferences(defaults: context.app.persistence.defaults)
-        diff = DiffViewController(staging: staging, model: DiffViewModel(worktree: model.state.worktree, trace: context.app.trace), preferences: preferences)
-        stackedDiff = StackedDiffController(staging: staging, model: DiffViewModel(worktree: model.state.worktree, trace: context.app.trace), preferences: preferences)
+        diff = DiffViewController(staging: staging, model: DiffViewModel(worktree: model.state.worktree, trace: context.app.trace, preferences: preferences))
+        stackedDiff = StackedDiffController(staging: staging, model: DiffViewModel(worktree: model.state.worktree, trace: context.app.trace, preferences: preferences))
         super.init()
         commit.delegate = self
         context.lifecycle.view = view
@@ -331,8 +331,9 @@ final class RepositoryViewController: NSObject {
     /// The panels' models belong to one worktree; another one gets new ones, and what the panels showed closes.
     private func panelsShow(_ worktree: Worktree) {
         detail.use(DetailViewModel(worktree: worktree))
-        diff.use(DiffViewModel(worktree: worktree, trace: context.app.trace))
-        stackedDiff.use(DiffViewModel(worktree: worktree, trace: context.app.trace))
+        let preferences = DiffPreferences(defaults: context.app.persistence.defaults)
+        diff.use(DiffViewModel(worktree: worktree, trace: context.app.trace, preferences: preferences))
+        stackedDiff.use(DiffViewModel(worktree: worktree, trace: context.app.trace, preferences: preferences))
         conflicts.use(ConflictModel(worktree: worktree))
     }
 

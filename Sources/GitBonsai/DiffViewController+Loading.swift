@@ -6,18 +6,21 @@ import GitEngine
 extension DiffViewController {
     // MARK: Loading
 
-    /// Reads the file's diff and only then replaces what is shown, so the previous diff never flashes up. `ready` runs once the new one is in place.
-    /// Another file starts at the top left; the same file again keeps its place.
+    /// Shows the file once its diff is read, so the previous diff never flashes up; `ready` runs once it is in place. Standalone only: a stack hands its parts their reads.
     func show(_ selection: FileSelection, ready: (() -> Void)? = nil) {
-        let isNewFile = selection != (pending?.selection ?? self.selection)
-        if isNewFile { loadsLargeImages = false }
-        load(selection, scroll: isNewFile ? .start(sideways: true) : .keep, closesWhenGone: false, ready: ready)
+        if let ready { readyActions.append(ready) }
+        model.show([selection])
+    }
+
+    /// After the index changed: the file is read again, and the diff closes once it has no changes left.
+    func reload() {
+        model.reload()
     }
 
     /// The history moved on: a diff still loading must not appear, and a later reload has nothing to read again.
     func close() {
-        model.cancel()
-        pending = nil
+        model.close()
+        readyActions = []
         selection = nil
     }
 
@@ -29,50 +32,51 @@ extension DiffViewController {
         newModel.onEvent = { [weak self] event in self?.handle(event) }
     }
 
-    /// After the index changed: the same file, read again. Once it has no changes left on the side shown, the diff closes; a read that failed keeps what is shown.
-    func reload() {
-        guard let selection = pending?.selection ?? selection else { return }
-        load(selection, scroll: .keep, closesWhenGone: true)
-    }
-
-    /// The new mode holds for this file right away and for every file after it.
     func switchMode(to newMode: DiffMode) {
-        guard newMode != mode, let selection = pending?.selection ?? selection else { return }
-        mode = newMode
-        preferences.mode = newMode
-        load(selection, scroll: .start(sideways: false), closesWhenGone: false)
+        model.setMode(newMode)
     }
 
-    /// Every read goes through here. A load that replaces one still pending keeps what that one promised: its scroll reset, its `ready` and that it shows the file even without changes.
-    func load(_ selection: FileSelection, scroll: PendingLoad.Scroll, closesWhenGone: Bool, ready: (() -> Void)? = nil) {
-        let previous = pending?.selection == selection ? pending : nil
-        pending = PendingLoad(selection: selection, scroll: max(scroll, previous?.scroll ?? .keep), closesWhenGone: previous.map { $0.closesWhenGone && closesWhenGone } ?? closesWhenGone, ready: (previous?.ready ?? []) + (ready.map { [$0] } ?? []))
-        model.load(selection, mode: mode, options: style.options, loadingLargeImages: loadsLargeImages)
+    func changeOptions(to newOptions: DiffOptions) {
+        model.setOptions(newOptions)
     }
 
+    func retry() {
+        model.retry()
+    }
+
+    /// The events of the standalone diff's own model; a stack routes its model's events to its parts.
     func handle(_ event: DiffViewModel.Event) {
         switch event {
-        case .read(let selection, let result):
-            guard let load = pending, load.selection == selection else { return }
-            finish(load, result: result)
+        case .read(let update):
+            if !update.gone.isEmpty { onClose?(); return }
+            guard let (file, result) = update.results.first else { return }
+            apply(result, of: file, scroll: update.scroll)
+            let ready = readyActions
+            readyActions = []
+            ready.forEach { $0() }
         case .syntax(let selection, let syntax):
-            guard self.selection == selection else { return }
-            style.syntax = syntax
-            hunks.recolour()
+            applySyntax(syntax, of: selection)
+        case .redraw(let options):
+            redraw(options: options)
         }
     }
 
-    private func finish(_ load: PendingLoad, result: Result<DiffViewModel.Read, Error>) {
-        let selection = load.selection
-        pending = nil
+    func applySyntax(_ syntax: DiffSyntax, of selection: FileSelection) {
+        guard self.selection == selection else { return }
+        style.syntax = syntax
+        hunks.recolour()
+    }
+
+    /// Shows what the model read for the file.
+    func apply(_ result: Result<DiffViewModel.Read, Error>, of selection: FileSelection, scroll: DiffViewModel.Scroll) {
+        mode = model.mode
+        style.options = model.options
+        self.selection = selection
         switch result {
         case .success(let read):
-            // Only a diff that is gone closes the view.
-            if load.closesWhenGone, read.diff == nil { onClose?(); return }
-            self.selection = selection
             images = read.images.flatMap { sides in read.diff.flatMap { ImageDiffLoader.content(of: sides, diff: $0) } }
             words = read.words
-            apply(read.diff, full: read.full, encoding: read.encoding, onlyLeftOut: read.onlyLeftOut, scrolling: load.scroll)
+            apply(read.diff, full: read.full, encoding: read.encoding, onlyLeftOut: read.onlyLeftOut, scrolling: scroll)
         case .failure(let error):
             let message: String
             if let gitError = error as? GitError {
@@ -80,20 +84,10 @@ extension DiffViewController {
             } else {
                 message = error.localizedDescription
             }
-            // A reload that fails, such as on a lock held for a moment, says nothing about the file and keeps what is shown.
-            if load.closesWhenGone, self.selection == selection { return }
-            self.selection = selection
             images = nil
             words = nil
-            apply(nil, full: nil, encoding: nil, onlyLeftOut: false, scrolling: load.scroll, failure: message)
+            apply(nil, full: nil, encoding: nil, onlyLeftOut: false, scrolling: scroll, failure: message)
         }
-        load.ready.forEach { $0() }
-    }
-
-    /// Reads the shown file again after a failed read.
-    func retry() {
-        guard let selection = pending?.selection ?? selection else { return }
-        load(selection, scroll: .keep, closesWhenGone: false)
     }
 
     private static func failureContent(_ message: String) -> EmptyStateView.Content {
@@ -101,21 +95,14 @@ extension DiffViewController {
         return EmptyStateView.Content(title: String(localized: "diff.failed.title", defaultValue: "The diff could not be read", bundle: .module), detail: [message], detailIsCode: true, toolTip: message, action: retry)
     }
 
-    /// Invisibles change how the lines are drawn; word diff and whitespace read the file again.
-    func changeOptions(to newOptions: DiffOptions) {
-        guard newOptions != style.options else { return }
-        let readsAgain = newOptions.readsDifferently(from: style.options)
-        style.options = newOptions
-        preferences.options = newOptions
-        if readsAgain, let selection = pending?.selection ?? selection {
-            load(selection, scroll: .keep, closesWhenGone: false)
-            return
-        }
+    /// The options changed only how lines are drawn.
+    func redraw(options: DiffOptions) {
+        style.options = options
         hunks.reload(notices: hunks.notices, lineCounts: shownLineCounts, lines: shownTexts, force: true)
         if mode == .file, !fileViewer.isHidden, let diff { showWholeFile(diff, notice: fileNotice.text.isEmpty ? nil : fileNotice.text) }
     }
 
-    private func apply(_ diff: FileDiff?, full: FileDiff?, encoding: WideTextEncoding?, onlyLeftOut: Bool, scrolling: PendingLoad.Scroll, failure: String? = nil) {
+    private func apply(_ diff: FileDiff?, full: FileDiff?, encoding: WideTextEncoding?, onlyLeftOut: Bool, scrolling: DiffViewModel.Scroll, failure: String? = nil) {
         guard let selection else { return }
         self.diff = diff
         fileLines = full?.hunks.flatMap(\.lines) ?? []
@@ -166,7 +153,7 @@ extension DiffViewController {
 
     /// Colours the hunks' lines once both versions are parsed; until then they show plain.
     private func highlightHunks(selection: FileSelection, show: Bool) {
-        guard show, let shown else { return model.cancelHighlight() }
+        guard show, let shown else { return model.cancelHighlight(of: selection) }
         model.highlight(shown, of: selection)
     }
 

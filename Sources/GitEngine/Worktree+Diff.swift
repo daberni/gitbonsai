@@ -25,31 +25,11 @@ extension Worktree {
     /// `whitespace` leaves out whitespace differences; a file whose only changes are left out has no diff then. With `words` changed words are marked within their line (`--word-diff=porcelain`); such hunks cannot be applied.
     public func diff(of path: String, originalPath: String? = nil, in source: DiffSource, fullFile: Bool = false, whitespace: DiffWhitespace = DiffWhitespace(), words: Bool = false) async throws -> FileDiff? {
         let paths = [originalPath, path].compactMap { $0 }
-        // git takes the context length as a C int.
-        var machineDiff = MachineDiff(.patch)
-        machineDiff.textconv = true
-        if fullFile { machineDiff.context = Int32.max }
-        machineDiff.whitespace = whitespace
-        machineDiff.words = words
-        let diffOptions = machineDiff.arguments
+        let arguments = Self.diffArguments(fullFile: fullFile, whitespace: whitespace, words: words)
         let result: GitCommandResult
         switch source {
-        case .commit(let commit):
-            if let parent = commit.parents.first {
-                result = try await runner.run(["diff"] + diffOptions + [parent.rawValue, commit.id.rawValue, "--"] + paths)
-            } else {
-                result = try await runner.run(["diff-tree", "-r", "--root", "--no-commit-id"] + diffOptions + [commit.id.rawValue, "--"] + paths)
-            }
-        case .revisions(let base, let target):
-            result = try await runner.run(["diff"] + diffOptions + [base.rawValue, target.rawValue, "--"] + paths)
-        case .added(let commit):
-            result = try await runner.run(["diff-tree", "-r", "--root", "--no-commit-id"] + diffOptions + [commit.rawValue, "--"] + paths)
-        case .unstaged:
-            result = try await runner.runRefreshingIndex(["diff"] + diffOptions + ["--"] + paths)
-        case .staged:
-            result = try await runner.run(["diff", "--cached"] + diffOptions + ["--"] + paths)
         case .workingTree(let base):
-            result = try await runner.runRefreshingIndex(["diff"] + diffOptions + [base.rawValue, "--"] + paths)
+            result = try await runner.runRefreshingIndex(["diff"] + arguments + [base.rawValue, "--"] + paths)
             // `git diff <base>` leaves untracked files out.
             if result.stdout.isEmpty { return try await diff(of: path, in: .untracked, fullFile: fullFile, whitespace: whitespace, words: words) }
         case .untracked:
@@ -57,9 +37,61 @@ extension Worktree {
             let tracked = try await runner.run(["ls-files", "--cached", "-z", "--", path])
             guard tracked.stdout.isEmpty else { return nil }
             // Exits with 1 because the files differ.
-            result = try await runner.run(["diff", "--no-index"] + diffOptions + ["--", "/dev/null", path], accepting: [0, 1])
+            result = try await runner.run(["diff", "--no-index"] + arguments + ["--", "/dev/null", path], accepting: [0, 1])
+        default:
+            result = try await pathLimitedDiff(paths, in: source, arguments: arguments)
         }
         return DiffParser.parse(result.stdout, words: words).first
+    }
+
+    /// The diffs of several files of one source, keyed by their path; a file without changes has no entry. For a renamed or copied file pass its `originalPath` too.
+    /// Most sources read all files with one git call, which matters for many files; untracked files and a comparison with the working tree read file by file.
+    public func diffs(of files: [(path: String, originalPath: String?)], in source: DiffSource, whitespace: DiffWhitespace = DiffWhitespace()) async throws -> [String: FileDiff] {
+        var found: [String: FileDiff] = [:]
+        switch source {
+        case .untracked, .workingTree:
+            for file in files {
+                if let diff = try await diff(of: file.path, originalPath: file.originalPath, in: source, whitespace: whitespace) { found[file.path] = diff }
+            }
+        default:
+            guard !files.isEmpty else { return [:] }
+            let paths = files.flatMap { [$0.originalPath, $0.path].compactMap { $0 } }
+            let result = try await pathLimitedDiff(paths, in: source, arguments: Self.diffArguments(fullFile: false, whitespace: whitespace, words: false))
+            let wanted = Set(files.map(\.path))
+            for diff in DiffParser.parse(result.stdout) where wanted.contains(diff.path) { found[diff.path] = diff }
+        }
+        return found
+    }
+
+    private static func diffArguments(fullFile: Bool, whitespace: DiffWhitespace, words: Bool) -> [String] {
+        var machineDiff = MachineDiff(.patch)
+        machineDiff.textconv = true
+        // git takes the context length as a C int.
+        if fullFile { machineDiff.context = Int32.max }
+        machineDiff.whitespace = whitespace
+        machineDiff.words = words
+        return machineDiff.arguments
+    }
+
+    /// The diff of the sources that one git call reads for any number of paths.
+    private func pathLimitedDiff(_ paths: [String], in source: DiffSource, arguments: [String]) async throws -> GitCommandResult {
+        switch source {
+        case .commit(let commit):
+            if let parent = commit.parents.first {
+                return try await runner.run(["diff"] + arguments + [parent.rawValue, commit.id.rawValue, "--"] + paths)
+            }
+            return try await runner.run(["diff-tree", "-r", "--root", "--no-commit-id"] + arguments + [commit.id.rawValue, "--"] + paths)
+        case .revisions(let base, let target):
+            return try await runner.run(["diff"] + arguments + [base.rawValue, target.rawValue, "--"] + paths)
+        case .added(let commit):
+            return try await runner.run(["diff-tree", "-r", "--root", "--no-commit-id"] + arguments + [commit.rawValue, "--"] + paths)
+        case .unstaged:
+            return try await runner.runRefreshingIndex(["diff"] + arguments + ["--"] + paths)
+        case .staged:
+            return try await runner.run(["diff", "--cached"] + arguments + ["--"] + paths)
+        case .untracked, .workingTree:
+            preconditionFailure("\(source) is read file by file")
+        }
     }
 
     /// For a file git shows as binary: the UTF-16 or UTF-32 encoding of its newer side (the older one when it was deleted), or nil when it is no such text.

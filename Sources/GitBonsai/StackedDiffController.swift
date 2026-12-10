@@ -12,10 +12,14 @@ final class StackedDiffController {
     /// Files left the stack because a reload found no changes on their side any more.
     var onFilesGone: (([FileSelection]) -> Void)?
     private(set) var files: [FileSelection] = []
-    private(set) var parts: [DiffViewController] = []
+    /// One part per file, in the order of `files`.
+    private var entries: [(file: FileSelection, part: DiffViewController)] = []
+    var parts: [DiffViewController] { entries.map(\.part) }
+    /// Runs once the parts show their first read.
+    private var ready: (() -> Void)?
 
     private let staging: StagingUseCase
-    /// Each file gets a model of its own from this one, so their reads do not replace each other.
+    /// Reads every file of the stack together; the parts share it for their mode and options.
     private var model: DiffViewModel
     let bar = StackedDiffBar()
     private let scroll = NSScrollView()
@@ -23,14 +27,12 @@ final class StackedDiffController {
     private let countState = EmptyStateView()
     private let observers = NotificationObservers()
 
-    private let preferences: DiffPreferences
-
-    init(staging: StagingUseCase, model: DiffViewModel, preferences: DiffPreferences) {
+    init(staging: StagingUseCase, model: DiffViewModel) {
         self.staging = staging
         self.model = model
-        self.preferences = preferences
         bar.onClose = { [weak self] in self?.onClose?() }
         bar.onAction = { [weak self] action in self?.run(action) }
+        model.onEvent = { [weak self] event in self?.handle(event) }
         layout()
     }
 
@@ -78,46 +80,57 @@ final class StackedDiffController {
 
     // MARK: Showing
 
-    /// Each file reads its own diff; the stack is in place once all of them are in, so it never shows half filled.
+    /// The stack is in place once every file's diff is read, so it never shows half filled.
     func show(_ selections: [FileSelection], ready: (() -> Void)? = nil) {
         let isSame = selections == files
         files = selections
         bar.show(count: selections.count, actions: sharedActions(of: selections))
-        if isSame { return reload() }
-        clearParts()
+        if !isSame { clearParts() }
         let stacks = selections.count <= Theme.Diff.maximumStacked
         scroll.isHidden = !stacks
         countState.isHidden = stacks
         guard stacks else {
+            model.close()
             countState.show(EmptyStateView.Content(title: String(localized: "diff.stack.count", defaultValue: "\(selections.count) files selected", bundle: .module), detail: [String(localized: "diff.stack.tooMany", defaultValue: "Too many to show their diffs one below the other", bundle: .module)]))
             ready?()
             return
         }
-        var waiting = selections.count
-        for file in selections {
-            let part = DiffViewController(staging: staging, model: model.sibling(), preferences: preferences, embedded: true)
-            part.onClose = { [weak self, weak part] in
-                guard let self, let part else { return }
-                remove(part)
+        if let ready { self.ready = ready }
+        if !isSame {
+            for file in selections {
+                let part = DiffViewController(staging: staging, model: model, embedded: true)
+                entries.append((file, part))
+                stack.addArrangedSubview(part.view)
+                part.view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
             }
-            parts.append(part)
-            stack.addArrangedSubview(part.view)
-            part.view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-            part.show(file) {
-                waiting -= 1
-                if waiting == 0 { ready?() }
-            }
+            scroll.contentView.scroll(to: .zero)
         }
-        scroll.contentView.scroll(to: .zero)
+        model.show(selections)
     }
 
-    /// After the index or the working tree changed: every file is read again, and files without changes left drop out.
     func reload() {
-        parts.forEach { $0.reload() }
+        model.reload()
+    }
+
+    private func handle(_ event: DiffViewModel.Event) {
+        switch event {
+        case .read(let update):
+            remove(entries.filter { update.gone.contains($0.file) }.map(\.part))
+            for (file, part) in entries {
+                if let result = update.results[file] { part.apply(result, of: file, scroll: update.scroll) }
+            }
+            let ready = self.ready
+            self.ready = nil
+            ready?()
+        case .syntax(let file, let syntax):
+            entries.first { $0.file == file }?.part.applySyntax(syntax, of: file)
+        case .redraw(let options):
+            parts.forEach { $0.redraw(options: options) }
+        }
     }
 
     func close() {
-        parts.forEach { $0.close() }
+        model.close()
         clearParts()
         files = []
     }
@@ -125,22 +138,27 @@ final class StackedDiffController {
     /// The tab shows another worktree: the stack closes and new files read from the new one.
     func use(_ newModel: DiffViewModel) {
         close()
+        model.onEvent = nil
         model = newModel
+        newModel.onEvent = { [weak self] event in self?.handle(event) }
     }
 
     private func clearParts() {
-        parts.forEach { $0.close(); $0.view.removeFromSuperview() }
-        parts = []
+        entries.forEach { $0.part.view.removeFromSuperview() }
+        entries = []
+        ready = nil
     }
 
-    private func remove(_ part: DiffViewController) {
-        guard let index = parts.firstIndex(where: { $0 === part }) else { return }
-        part.view.removeFromSuperview()
-        parts.remove(at: index)
-        let gone = files.filter { file in !parts.contains { $0.selection == file } }
-        files.removeAll { gone.contains($0) }
+    /// Takes several parts out at once, so the stack, the bar and the file list's selection change once rather than once per file.
+    private func remove(_ gone: [DiffViewController]) {
+        let removed = entries.filter { entry in gone.contains { $0 === entry.part } }
+        guard !removed.isEmpty else { return }
+        let goneFiles = removed.map(\.file)
+        removed.forEach { $0.part.view.removeFromSuperview() }
+        entries.removeAll { entry in gone.contains { $0 === entry.part } }
+        files.removeAll { goneFiles.contains($0) }
         bar.show(count: files.count, actions: sharedActions(of: files))
-        if parts.isEmpty { onClose?() } else { onFilesGone?(gone) }
+        if parts.isEmpty { onClose?() } else { onFilesGone?(goneFiles) }
     }
 
     // MARK: Actions

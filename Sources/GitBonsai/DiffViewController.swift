@@ -33,8 +33,6 @@ final class DiffViewController: NSObject, CommandProvider {
     /// Both sides of a changed image, or nil for any other file.
     var images: ImageDiffContent?
     var imageMode: ImageDiffMode
-    /// Images over the automatic limit load once asked for, for the file shown.
-    var loadsLargeImages = false
     /// The diff git applies hunks from, under the whitespace options.
     var diff: FileDiff?
     /// The same changes as a word diff, read in the "Diff" mode while that option is on.
@@ -43,8 +41,6 @@ final class DiffViewController: NSObject, CommandProvider {
     var shown: FileDiff? { words ?? diff }
     var mode: DiffMode
     var style: DiffLineStyle
-    /// Where the mode and options chosen here are remembered for the next file and launch.
-    let preferences: DiffPreferences
     /// Every line of the file, read only in the "Whole file" mode.
     var fileLines: [DiffLine] = []
     /// The whole file in the "Whole file" mode, below a notice about the file when there is one.
@@ -53,23 +49,22 @@ final class DiffViewController: NSObject, CommandProvider {
     var fileNoticeHeight: NSLayoutConstraint?
     /// The viewer's line each hunk starts with in the "Whole file" mode, where hunk navigation stops.
     var hunkStarts: [Int] = []
-    /// Parses both versions of the shown file for the hunks' syntax colours.
-    /// The read under way and what it does once it is in.
-    var pending: PendingLoad?
+    /// What runs once the file asked for by `show` is in place.
+    var readyActions: [() -> Void] = []
 
-    init(staging: StagingUseCase, model: DiffViewModel, preferences: DiffPreferences, embedded: Bool = false) {
+    /// The model reads the files and holds the mode and options. A standalone diff has its own; the parts of a stack share the stack's, which routes its events to them.
+    init(staging: StagingUseCase, model: DiffViewModel, embedded: Bool = false) {
         self.staging = staging
         self.model = model
-        self.preferences = preferences
-        imageMode = preferences.imageMode
-        mode = preferences.mode
-        style = DiffLineStyle(options: preferences.options)
+        imageMode = model.imageMode
+        mode = model.mode
+        style = DiffLineStyle(options: model.options)
         isEmbedded = embedded
         view.takesKeys = !embedded
         scroll = embedded ? NestedScrollView() : NSScrollView()
         fileViewer = TextViewer(placement: embedded ? .nested : .standalone)
         super.init()
-        model.onEvent = { [weak self] event in self?.handle(event) }
+        if !embedded { model.onEvent = { [weak self] event in self?.handle(event) } }
         view.onKey = { [weak self] key in self?.handleKey(key) ?? false }
         header.isEmbedded = embedded
         header.onClose = { [weak self] in self?.onClose?() }
@@ -308,32 +303,6 @@ final class NestedScrollView: NSScrollView {
     override func scrollWheel(with event: NSEvent) {
         NSEvent.split(event, sideways: { super.scrollWheel(with: $0) }, vertical: { nextResponder?.scrollWheel(with: $0) })
     }
-}
-
-/// A diff being read for a file, and what happens once it is in.
-struct PendingLoad {
-    enum Scroll: Comparable {
-        /// The same file read again stays where it is.
-        case keep
-        /// To the top, or in the "Whole file" mode to the first change; `sideways` also back to the left edge, for another file.
-        case start(sideways: Bool)
-
-        /// The stronger reset wins when two loads merge.
-        private var strength: Int {
-            switch self {
-            case .keep: 0
-            case .start(let sideways): sideways ? 2 : 1
-            }
-        }
-
-        static func < (lhs: Scroll, rhs: Scroll) -> Bool { lhs.strength < rhs.strength }
-    }
-
-    let selection: FileSelection
-    let scroll: Scroll
-    /// Only a reload closes the diff once the file has no changes left; a new file shows "No changes" instead.
-    let closesWhenGone: Bool
-    let ready: [() -> Void]
 }
 
 /// A line's place on both sides of the comparison; nil on the side it does not exist.

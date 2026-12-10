@@ -125,20 +125,24 @@ final class PanelViewModelTests: XCTestCase {
     // MARK: Diff
 
     private func diffModel(_ recorder: Recorder<DiffViewModel.Event>) -> DiffViewModel {
-        let model = DiffViewModel(worktree: worktree, trace: TraceSink(subsystem: "app.gitbonsai.tests"))
+        let defaults = UserDefaults(suiteName: "app.gitbonsai.tests.\(UUID().uuidString)")!
+        let model = DiffViewModel(worktree: worktree, trace: TraceSink(subsystem: "app.gitbonsai.tests"), preferences: DiffPreferences(defaults: defaults))
         model.onEvent = { recorder.record($0) }
         return model
     }
 
     private func reads(_ events: [DiffViewModel.Event]) -> [(FileSelection, DiffViewModel.Read)] {
-        events.compactMap { if case .read(let selection, .success(let read)) = $0 { (selection, read) } else { nil } }
+        events.flatMap { event -> [(FileSelection, DiffViewModel.Read)] in
+            guard case .read(let update) = event else { return [] }
+            return update.results.compactMap { file, result in (try? result.get()).map { (file, $0) } }
+        }
     }
 
     func testDiffReads() async throws {
         let recorder = Recorder<DiffViewModel.Event>(expecting: 1)
         let selection = FileSelection(path: "a.txt", originalPath: nil, source: .commit(try await commit("HEAD")))
         let model = diffModel(recorder)
-        model.load(selection, mode: .diff, options: DiffOptions(), loadingLargeImages: false)
+        model.show([selection])
         await settle(recorder)
         let added = reads(recorder.events).first?.1.diff?.hunks.flatMap(\.lines).filter { $0.kind == .added }.map(\.text)
         XCTAssertEqual(added, ["more"])
@@ -149,8 +153,8 @@ final class PanelViewModelTests: XCTestCase {
         let recorder = Recorder<DiffViewModel.Event>(expecting: 1)
         let model = diffModel(recorder)
         let head = try await commit("HEAD")
-        model.load(FileSelection(path: "a.txt", originalPath: nil, source: .commit(head)), mode: .diff, options: DiffOptions(), loadingLargeImages: false)
-        model.load(FileSelection(path: "b.txt", originalPath: nil, source: .commit(head)), mode: .diff, options: DiffOptions(), loadingLargeImages: false)
+        model.show([FileSelection(path: "a.txt", originalPath: nil, source: .commit(head))])
+        model.show([FileSelection(path: "b.txt", originalPath: nil, source: .commit(head))])
         await settle(recorder)
         XCTAssertEqual(reads(recorder.events).map(\.0.path), ["b.txt"])
     }
