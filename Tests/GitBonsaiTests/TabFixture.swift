@@ -1,3 +1,4 @@
+import Hosting
 import GitBonsaiTestSupport
 import System
 import AppKit
@@ -161,15 +162,15 @@ final class TabFixture {
         return controller.history.singleSelection?.row == row
     }
 
-    init(_ repo: FixtureRepo, configureDefaults: (UserDefaults) -> Void = { _ in }) {
+    init(_ repo: FixtureRepo, pullRequests: (any PullRequestSource)? = nil, configureDefaults: (UserDefaults) -> Void = { _ in }) {
         self.repo = repo
         let suite = "app.gitbonsai.tests.\(UUID().uuidString)"
         let persistence = Persistence(defaults: UserDefaults(suiteName: suite)!)
         UserDefaults().removePersistentDomain(forName: suite)
         configureDefaults(persistence.defaults)
         let settings = AppSettings(persistence: persistence)
-        let app = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name(suite))), avatarCacheDirectory: repo.url.appendingPathComponent(".avatars"), avatarTransport: NoAvatars(), trace: TraceSink(subsystem: "app.gitbonsai.tests"), updater: nil)
-        let model = RepositoryViewModel(worktree: Worktree(path: FilePath(repo.path), head: nil, isMain: true, repository: Repository(commonDirectory: FilePath(repo.url.appendingPathComponent(".git").path))), settings: settings)
+        let app = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name(suite))), avatarCacheDirectory: repo.url.appendingPathComponent(".avatars"), avatarTransport: NoAvatars(), accounts: HostingAccounts(tokens: NoTokens(), providers: [GitHubProvider(transport: NoNetwork())]), trace: TraceSink(subsystem: "app.gitbonsai.tests"), updater: nil)
+        let model = RepositoryViewModel(worktree: Worktree(path: FilePath(repo.path), head: nil, isMain: true, repository: Repository(commonDirectory: FilePath(repo.url.appendingPathComponent(".git").path))), settings: settings, pullRequests: pullRequests)
         context = TabContext(app: app, model: model, prompter: prompter)
         controller = RepositoryViewController(context: context)
         controller.interactiveRebase.delegate = prompter
@@ -230,4 +231,16 @@ extension TabFixture {
     func told(_ title: LocalizedStringResource) -> ActionRunner.FailureHandler {
         { [controller] failure in controller.report(failure, title: title) }
     }
+}
+
+/// No signed-in accounts and no network, so a tab under test never asks a hosting service.
+struct NoTokens: TokenStore {
+    func accounts() throws -> [HostingAccount] { [] }
+    func token(for account: HostingAccount) throws -> String? { nil }
+    func save(_ token: String, for account: HostingAccount) throws {}
+    func remove(_ account: HostingAccount) throws {}
+}
+
+struct NoNetwork: HTTPTransport {
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) { throw URLError(.notConnectedToInternet) }
 }

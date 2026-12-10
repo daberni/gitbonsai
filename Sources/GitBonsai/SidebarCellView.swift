@@ -1,6 +1,7 @@
 import GitBonsaiCore
 import AppKit
 import GitEngine
+import Hosting
 
 /// One sidebar row's content, drawn on the sidebar's five-column grid: expander, icon, text, value, status slot.
 ///
@@ -166,13 +167,24 @@ final class SidebarCellView: NSView {
                 let inset = icon == .chevronDown || icon == .chevronRight ? M.chevronInset : M.iconInset
                 icon.draw(in: columnB.insetBy(dx: inset, dy: inset).applying(shift), color: Theme.inkMuted, context: context)
             }
+            if let worktreeGlyph = row.worktreeGlyph {
+                worktreeGlyph.draw(in: CGRect(x: columnB.minX - M.worktreeGlyphShift, y: rect.midY - M.slot / 2, width: M.slot, height: M.slot).insetBy(dx: M.slotInset, dy: M.slotInset), color: Theme.inkMuted, context: context)
+            }
+            if row.slot == nil, let pullRequest = row.pullRequest {
+                pullRequest.state.drawGlyph(in: slot.insetBy(dx: M.slotInset, dy: M.slotInset), ground: Theme.surface0, context: context)
+            }
             if let slotGlyph = row.slot {
                 let inset = slotGlyph == .chevronRight ? M.slotChevronInset : M.slotInset
                 slotGlyph.draw(in: slot.insetBy(dx: inset, dy: inset), color: row.slotColor ?? Theme.inkMuted, context: context)
             }
             // A folder counts its branches only while they are hidden.
             let value = node.isExpandable && isExpanded ? "" : row.value
-            let limit = row.ahead > 0 || row.behind > 0 ? drawSyncBadges(behind: row.behind, ahead: row.ahead, right: valueRight, midY: rect.midY) : drawValue(value, atY: rect.midY)
+            var limit = row.ahead > 0 || row.behind > 0 ? drawSyncBadges(behind: row.behind, ahead: row.ahead, right: valueRight, midY: rect.midY) : drawValue(value, atY: rect.midY)
+            if row.slot != nil, let pullRequest = row.pullRequest {
+                let glyph = CGRect(x: limit - M.column, y: rect.midY - M.column / 2, width: M.column, height: M.column).insetBy(dx: M.iconInset, dy: M.iconInset)
+                pullRequest.state.drawGlyph(in: glyph, ground: Theme.surface0, context: context)
+                limit = glyph.minX - Theme.Space.xs
+            }
             // The add-remote row is the one exception to the grid: its text starts right after the plus.
             let x = row.ghost ? columnB.minX : textX + row.indent
             drawText(row.text, font: row.strong ? Theme.bodyStrong : Theme.body, color: row.ghost ? Theme.inkFaint : Theme.ink, x: x, midY: rect.midY, maxX: limit)

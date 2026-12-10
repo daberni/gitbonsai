@@ -215,3 +215,14 @@ Joins and resets run with an undo point. A rebase or merge that stops on conflic
 | First push | `git push -u <remote> refs/heads/<b>:refs/heads/<name>` | Sets the upstream. From the toolbar for the checked-out branch, and as "Push <branch>…" in the menu of any local branch without upstream, also one that is not checked out |
 | Push after a non-fast-forward rejection | `git push --force-with-lease <remote> refs/heads/<b>:refs/heads/<upstream branch>` | Only after a confirmation; never `--force`. When the lease is stale, `git fetch --no-prune <remote>` follows, so the history shows the remote's new commits |
 | Push tags | `git push <remote> --tags` | |
+
+## Hosting services
+
+Not git: requests to a hosting service's API with a signed-in account's token, through `HostingAccounts` in the `Hosting` module. Each writes one line to the unified log (category `network`): method, host, status and duration public, the path private, never a header or token.
+
+| Operation | Request | Notes |
+|---|---|---|
+| Sign in to GitHub | `POST https://github.com/login/device/code` (client id, scope `repo`), then `POST https://github.com/login/oauth/access_token` every few seconds until the user entered the code, then `GET https://api.github.com/user` for the login | Device flow: no client secret in the app. The token goes into the login Keychain (service `app.gitbonsai.hosting`, account `<host>/<login>`) and nowhere else |
+| Sign out | none; the Keychain item is deleted | The tabs forget the account's pull requests |
+| Pull requests of the shown branches | `POST https://api.github.com/graphql`: one query per GitHub repository among the remotes, with an aliased `pullRequests(headRefName:)` field per branch name (up to 50 per request) | After the tab's first read and whenever its branches change, at most every five minutes otherwise; again after a fetch, when the app becomes active (at most every 20 s) and after a sign-in. A branch matches the pull request whose head is that branch on its remote's owner, so pull requests from a fork are found through the project's remote. The account named like the repository's owner asks, else the first one signed in. Failures keep the last answer; a refused token marks the account in Settings › Accounts |
+

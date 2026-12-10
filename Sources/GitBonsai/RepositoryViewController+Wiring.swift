@@ -1,6 +1,7 @@
 import GitBonsaiCore
 import AppKit
 import GitEngine
+import Hosting
 
 /// Connects the tab's parts and controllers to each other.
 extension RepositoryViewController {
@@ -92,6 +93,9 @@ extension RepositoryViewController {
         detail.files.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }
         detail.files.fileMenuItems = { [weak self] files in MenuAdapter.items(self?.fileMenus.fileMenu(for: files.map(\.target)) ?? []) }
         detail.messageAccess = { [weak self] commit in self?.interactiveRebase.rewordAccess(for: commit) }
+        detail.pullRequestsAt = { [weak self] commit in self?.pullRequests(at: commit) ?? [] }
+        pullRequestObservers.observe(AccountsModel.didChange, object: context.app.accounts) { [weak self] in self?.viewModel.loader.reloadPullRequests() }
+        pullRequestObservers.observe(NSApplication.didBecomeActiveNotification) { [weak self] in self?.viewModel.loader.refreshPullRequests(force: true) }
         detail.onEditMessage = { [weak self] in
             guard let self else { return }
             guard let commit = history.selectedCommitForMessage else { return NSSound.beep() }
@@ -149,5 +153,15 @@ extension RepositoryViewController {
         lockWorktree.delegate = self
         removeWorktree.delegate = self
         undo.history.delegate = self
+    }
+}
+
+// MARK: - Pull requests
+
+extension RepositoryViewController {
+    /// The pull requests of the branches at `commit`, local and remote, each once.
+    func pullRequests(at commit: ObjectName) -> [PullRequest] {
+        var seen: Set<URL> = []
+        return (viewModel.state.snapshot.refsByCommit[commit] ?? []).compactMap(viewModel.state.pullRequest(for:)).filter { seen.insert($0.url).inserted }
     }
 }

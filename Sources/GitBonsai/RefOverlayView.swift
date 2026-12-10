@@ -62,61 +62,63 @@ final class RefOverlayView: NSView, PointerOverlay {
         }
     }
 
-    /// Lays the pills out at full length. A line that fits stays in place: right-aligned where the row's pills end, in the row's order, growing leftwards and over the graph when the label column is too narrow.
-    /// A line wider than `maxWidth` or the visible area becomes a card with one pill per line, most important label first, anchored to the row and opening downwards, or upwards near the bottom.
-    static func layout(_ pills: [PillModel], row: Int, rowRect: CGRect, anchorRight: CGFloat, visible: CGRect, strand: NSColor) -> Content {
+    /// Lays the pills out at full length, a pill with a pull request on two lines with its number and title below the name. A line that fits stays in place: right-aligned where the row's pills end, in the row's order, growing leftwards and over the graph when the label column is too narrow.
+    /// A line wider than `maxWidth` or the visible area becomes a card with one pill per line, most important label first. Both anchor their first line to the row and open downwards, or upwards near the bottom.
+    static func layout(_ pills: [PillModel], row: Int, rowRect: CGRect, anchorRight: CGFloat, anchorLeft: CGFloat? = nil, visible: CGRect, strand: NSColor) -> Content {
         typealias O = Theme.RefOverlay
         typealias P = Theme.Pill
-        let widths = pills.map(RefPills.naturalWidth)
+        let sizes = pills.map(RefPills.expandedSize)
+        let naturals = pills.map(RefPills.naturalWidth)
         let minX = visible.minX + O.edgeInset
         let maxRight = visible.maxX - O.edgeInset
         let limit = min(O.maxWidth, maxRight - minX)
-        let lineWidth = widths.reduce(0, +) + P.spacing * CGFloat(max(pills.count - 1, 0)) + 2 * O.padding
-        var placements: [RefPills.Placement] = []
-
-        if lineWidth <= limit {
-            var left = min(anchorRight + O.padding, maxRight) - lineWidth
-            left = max(left, minX)
-            let height = P.height + 2 * O.padding
-            let card = CGRect(x: left, y: rowRect.midY - height / 2, width: lineWidth, height: height)
-            var right = card.maxX - O.padding
-            for (index, pill) in pills.enumerated() {
-                let rect = CGRect(x: right - widths[index], y: rowRect.midY - P.height / 2, width: widths[index], height: P.height)
-                placements.append(RefPills.Placement(index: index, rect: rect, textWidth: widths[index] - RefPills.chrome(pill), isTruncated: false))
-                right = rect.minX - P.spacing
-            }
-            return Content(row: row, pills: pills, strand: strand, card: card, placements: placements, isWrapped: false)
-        }
-
+        let spacing = P.spacing * CGFloat(max(pills.count - 1, 0))
+        // Whether the names fit on one line decides the layout; a pull request's second line is cut to the room left instead.
+        let naturalLine = naturals.reduce(0, +) + spacing + 2 * O.padding
+        let isWrapped = naturalLine > limit
         let inner = limit - 2 * O.padding
-        var x: CGFloat = 0
-        var line = 0
-        var slots: [(line: Int, x: CGFloat, width: CGFloat)] = []
-        // One pill per line: a list keeps each pill where the eye finds it, unlike a wrapped paragraph.
-        for width in widths {
-            let fitted = min(width, inner)
-            if !slots.isEmpty {
-                line += 1
-                x = 0
+        // A line starts where the row's leftmost pill starts, so names cut short in the row grow rightwards; with labels left out of the row it starts where they all would.
+        let lineLeft = anchorLeft.map { $0 - O.padding } ?? min(anchorRight + O.padding, maxRight) - naturalLine
+
+        // Each pill's frame relative to the card's inner top-left corner.
+        var frames: [CGRect] = []
+        if isWrapped {
+            // One pill per line: a list keeps each pill where the eye finds it, unlike a wrapped paragraph.
+            var y: CGFloat = 0
+            for size in sizes {
+                frames.append(CGRect(x: 0, y: y, width: min(size.width, inner), height: size.height))
+                y += size.height + O.lineSpacing
             }
-            slots.append((line, x, fitted))
-            x += fitted + P.spacing
+        } else {
+            var room = max(min(O.maxWidth, maxRight - max(lineLeft, visible.minX)) - naturalLine, 0)
+            var x: CGFloat = 0
+            var placed = Array(repeating: CGRect.zero, count: sizes.count)
+            for index in sizes.indices.reversed() {
+                let extra = min(sizes[index].width - naturals[index], room)
+                room -= extra
+                placed[index] = CGRect(x: x, y: 0, width: naturals[index] + extra, height: sizes[index].height)
+                x += placed[index].width + P.spacing
+            }
+            frames = placed
         }
-        let lines = CGFloat(line + 1)
-        let height = lines * P.height + (lines - 1) * O.lineSpacing + 2 * O.padding
         // As wide as its longest line, so short lines leave no empty band on the right.
-        let width = (slots.map { $0.x + $0.width }.max() ?? 0) + 2 * O.padding
-        let left = max(min(anchorRight + O.padding, maxRight) - width, minX)
-        // The first line sits on the row; near the bottom of the view the card opens upwards with its last line on the row instead.
+        let width = (frames.map(\.maxX).max() ?? 0) + 2 * O.padding
+        let height = (frames.map(\.maxY).max() ?? P.height) + 2 * O.padding
+        let anchoredLeft = isWrapped ? min(anchorRight + O.padding, maxRight) - width : lineLeft
+        // Anchored to the row's pills, the card may reach the history's edge: keeping its inset there would move the names.
+        let floor = anchorLeft == nil ? minX : visible.minX
+        let left = max(min(anchoredLeft, maxRight - width), floor)
+        // A single line keeps its first line exactly on the row's pills, even at the view's edges; only a card opens upwards near the bottom and stays inside the view.
         var top = rowRect.midY - P.height / 2 - O.padding
-        if top + height > visible.maxY - O.edgeInset { top = rowRect.midY + P.height / 2 + O.padding - height }
-        top = max(top, visible.minY + O.edgeInset)
-        let card = CGRect(x: left, y: top, width: width, height: height)
-        for (index, slot) in slots.enumerated() {
-            let rect = CGRect(x: card.minX + O.padding + slot.x, y: card.minY + O.padding + CGFloat(slot.line) * (P.height + O.lineSpacing), width: slot.width, height: P.height)
-            let textWidth = slot.width - RefPills.chrome(pills[index])
-            placements.append(RefPills.Placement(index: index, rect: rect, textWidth: textWidth, isTruncated: slot.width < widths[index]))
+        if isWrapped {
+            if top + height > visible.maxY - O.edgeInset { top = rowRect.midY + P.height / 2 + O.padding - height }
+            top = max(top, visible.minY + O.edgeInset)
         }
-        return Content(row: row, pills: pills, strand: strand, card: card, placements: placements, isWrapped: true)
+        let card = CGRect(x: left, y: top, width: width, height: height)
+        let placements = frames.enumerated().map { index, frame in
+            let rect = frame.offsetBy(dx: card.minX + O.padding, dy: card.minY + O.padding)
+            return RefPills.Placement(index: index, rect: rect, textWidth: rect.width - RefPills.chrome(pills[index]), isTruncated: rect.width < naturals[index])
+        }
+        return Content(row: row, pills: pills, strand: strand, card: card, placements: placements, isWrapped: isWrapped)
     }
 }

@@ -7,6 +7,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Added
 
 - A right-click on a diff line without a selection offers Stage, Unstage or Discard for that line.
+- Sign in to GitHub in Settings › Accounts; the token stays in the Keychain.
+- Branches with a GitHub pull request show its state on their pill, and the detail panel links to it.
 
 ### Changed
 

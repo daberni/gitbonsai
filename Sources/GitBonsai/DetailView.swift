@@ -1,6 +1,7 @@
 import GitBonsaiCore
 import AppKit
 import GitEngine
+import Hosting
 
 /// The right panel. It has no tabs: it follows the selection in the history (a commit, or the working directory).
 final class DetailView: NSView {
@@ -12,6 +13,11 @@ final class DetailView: NSView {
     var messageAccess: ((Commit) -> InteractiveRebaseUseCase.RewordAccess?)?
     /// The pencil or a double click on the subject asks to edit the shown commit's message.
     var onEditMessage: (() -> Void)?
+    /// The pull requests of the branches that point at a commit.
+    var pullRequestsAt: ((ObjectName) -> [PullRequest])?
+    /// The shown commit's pull request rows, rebuilt in place when the pull requests change.
+    var pullRequestBlock: (commitID: ObjectName, stack: NSStackView)?
+    var pullRequestTargets: [URL] = []
     /// The file sections below the header, their list and their loading.
     private(set) var model: DetailViewModel
     let files: DetailFilesController

@@ -1,4 +1,5 @@
 import Foundation
+import Hosting
 
 /// Where the avatars of a repository's authors come from, chosen from the host of one of its remotes.
 public enum AvatarService: Sendable, Hashable {
@@ -13,7 +14,7 @@ public enum AvatarService: Sendable, Hashable {
 
     /// The service behind a remote URL in any form git accepts: `https://host/owner/name.git`, `ssh://git@host:22/owner/name` or `git@host:owner/name.git`.
     public init(remoteURL: String) {
-        guard let (host, path) = Self.hostAndPath(of: remoteURL) else {
+        guard let (host, path) = RemoteAddress.hostAndPath(of: remoteURL) else {
             self = .none
             return
         }
@@ -25,28 +26,6 @@ public enum AvatarService: Sendable, Hashable {
         } else {
             self = .none
         }
-    }
-
-    /// The lower-cased host and the path without leading slash, trailing slash or `.git`; nil for local paths.
-    static func hostAndPath(of remoteURL: String) -> (host: String, path: String)? {
-        let text = remoteURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        var host: String
-        var path: String
-        if text.contains("://") {
-            guard let components = URLComponents(string: text), let parsedHost = components.host, !parsedHost.isEmpty else { return nil }
-            host = parsedHost
-            path = components.path
-        } else {
-            // scp-like `[user@]host:path`; a slash before the colon makes it a local path.
-            guard let colon = text.firstIndex(of: ":"), !text[..<colon].contains("/") else { return nil }
-            host = String(text[..<colon])
-            if let at = host.lastIndex(of: "@") { host = String(host[host.index(after: at)...]) }
-            path = String(text[text.index(after: colon)...])
-            guard !host.isEmpty else { return nil }
-        }
-        path = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        if path.hasSuffix(".git") { path.removeLast(4) }
-        return (host.lowercased(), path)
     }
 
     /// The remote whose host serves the avatars: the current branch's upstream remote, else `origin`, else the first one in configuration order.

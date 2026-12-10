@@ -1,5 +1,6 @@
 import Foundation
 import GitEngine
+import Hosting
 
 /// The latest repository read for this tab, shared by actions and their presentation.
 @MainActor
@@ -16,12 +17,15 @@ package final class RepositoryState {
     private(set) var hasSnapshot = false
     /// What the remotes answered about their tags; the loader asks them.
     package let remoteTags: RemoteTagCache
+    /// The pull requests of the shown branches; the loader asks for them.
+    package let pullRequests: PullRequestCache
 
-    init(worktree: Worktree, order: HistoryOrder) {
+    init(worktree: Worktree, order: HistoryOrder, pullRequests source: (any PullRequestSource)?) {
         self.worktree = worktree
         repository = worktree.repository
         remoteTags = RemoteTagCache(repository: worktree.repository)
         history = HistoryModel(order: order)
+        pullRequests = PullRequestCache(source: source)
     }
 
     /// Status and operation progress belong to the worktree that produced them.
@@ -51,6 +55,11 @@ package final class RepositoryState {
     package var currentBranch: Ref? { status?.head?.branch }
     package var currentBranchState: Branch? { currentBranch.flatMap(snapshot.refs.branch) }
     package var currentUpstream: Ref? { currentBranchState?.upstream?.trackingBranch }
+
+    /// The pull request of a local or remote branch, when its remote's host has one.
+    package func pullRequest(for ref: Ref) -> PullRequest? {
+        pullRequests.pullRequest(for: ref, in: snapshot)
+    }
 
     package var conflictSides: ConflictSides {
         ConflictSides.of(operationProgress, branch: currentBranch, head: headSHA, refAt: snapshot.preferredRef(at:))

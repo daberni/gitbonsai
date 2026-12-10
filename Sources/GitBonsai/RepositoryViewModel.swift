@@ -1,6 +1,7 @@
 import Foundation
 import GitBonsaiCore
 import GitEngine
+import Hosting
 import System
 
 /// Presents a repository tab’s current state and combines read progress with the last action’s feedback.
@@ -19,8 +20,8 @@ final class RepositoryViewModel {
 
     /// Shared by every worktree, so git still runs there after the shown worktree was removed.
 
-    init(worktree: Worktree, settings: AppSettings) {
-        loader = RepositoryLoader(worktree: worktree, historyOrder: settings.historyOrder)
+    init(worktree: Worktree, settings: AppSettings, pullRequests: (any PullRequestSource)? = nil) {
+        loader = RepositoryLoader(worktree: worktree, historyOrder: settings.historyOrder, pullRequests: pullRequests)
         repositoryName = worktree.repository.name
         loader.onActivity = { [weak self] activity in self?.show(activity) }
         // Only its own settings: another instance, such as a test's, changing its order is none of this tab's business.

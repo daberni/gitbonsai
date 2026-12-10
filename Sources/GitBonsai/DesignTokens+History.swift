@@ -40,7 +40,9 @@ extension Theme {
         private static func scaled(_ value: CGFloat) -> CGFloat { (value * scale).rounded() }
         static let glyph = scaled(13)
         static let padding = scaled(6)
-        static let glyphGap = scaled(Space.xs)
+        static let glyphGap = scaled(Space.xs / 2)
+        /// Between the glyphs and the name, and between the name and a pull request's glyph at the end.
+        static let glyphTextGap = scaled(Space.xs)
         /// Room kept for the "+n" counter while more labels follow.
         static let counterReserve = scaled(34)
         static let minimumText: CGFloat = 24
@@ -48,6 +50,8 @@ extension Theme {
         static let trailing: CGFloat = 14
         static let spacing = Space.xs
         static let textGap = scaled(2)
+        /// What a pill with a pull request grows by on hover for its second line, number and title.
+        static let secondLine = scaled(14)
         static let trailingPadding = scaled(Space.s)
         @MainActor static let font = NSFont.systemFont(ofSize: scaled(11), weight: .medium)
         @MainActor static let fontStrong = NSFont.systemFont(ofSize: scaled(11), weight: .semibold)

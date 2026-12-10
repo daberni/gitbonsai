@@ -2,6 +2,7 @@ import GitBonsaiCore
 import System
 import AppKit
 import GitEngine
+import Hosting
 
 /// Lists that open from a sidebar row in a popover instead of in the tree.
 enum SidebarPanel: String {
@@ -54,6 +55,10 @@ struct SidebarRow {
     var indent: CGFloat = 0
     var strong = false
     var isCheckedOut = false
+    /// The worktree that has the branch checked out, drawn left of the name where the Worktrees section draws its glyphs.
+    var worktreeGlyph: Glyph?
+    /// Shown as its state's glyph in the status slot, or left of the value when the slot holds the checked-out mark.
+    var pullRequest: PullRequest?
     /// Faint, for an entry that adds something.
     var ghost = false
     /// What a click selects or opens: a commit, a panel or a folder.
@@ -152,9 +157,9 @@ struct SidebarOutline {
                 let isHead = ref == content.checkedOut
                 let linked = isHead ? nil : content.worktreesByBranch[ref]
                 let branch = content.refs.branch(ref)
-                let slot: Glyph? = isHead ? .check : linked.map(Glyph.worktree)
+                let slot: Glyph? = isHead ? .check : nil
                 let checkout: CheckoutTarget? = if ref.kind == .branch { .localBranch(ref) } else if let remote = content.refs.remoteTrackingBranch(ref) { .remoteBranch(remote: remote.remote, branch: remote.branchOnRemote) } else { nil }
-                let row = SidebarRow(text: name, ahead: branch?.ahead ?? 0, behind: branch?.behind ?? 0, slot: slot, slotColor: isHead ? Theme.moss : nil, indent: indent, strong: isHead, isCheckedOut: isHead, target: content.refs.commit(of: ref)?.rawValue, linkedWorktree: linked?.path, checkout: isHead ? nil : checkout, ref: ref)
+                let row = SidebarRow(text: name, ahead: branch?.ahead ?? 0, behind: branch?.behind ?? 0, slot: slot, slotColor: isHead ? Theme.moss : nil, indent: indent, strong: isHead, isCheckedOut: isHead, worktreeGlyph: linked.map(Glyph.worktree), pullRequest: content.pullRequests[ref], target: content.refs.commit(of: ref)?.rawValue, linkedWorktree: linked?.path, checkout: isHead ? nil : checkout, ref: ref)
                 return SidebarNode(.row(row), id: "ref:" + ref.rawValue)
             }
             return BranchTree.entries(refs.map { (name: display($0), item: $0) }).map { entry in

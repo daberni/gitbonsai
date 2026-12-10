@@ -1,4 +1,5 @@
 import GitEngine
+import Hosting
 
 /// The current worktree and the queue shared by actions in one tab. Its loader reads the repository again after writes.
 @MainActor
@@ -12,8 +13,8 @@ package final class RepositoryContext {
     package var repository: Repository { state.repository }
     package var worktree: Worktree { state.worktree }
 
-    package init(worktree: Worktree, historyOrder: HistoryOrder) {
-        state = RepositoryState(worktree: worktree, order: historyOrder)
+    package init(worktree: Worktree, historyOrder: HistoryOrder, pullRequests: (any PullRequestSource)? = nil) {
+        state = RepositoryState(worktree: worktree, order: historyOrder, pullRequests: pullRequests)
     }
 
     package func write<T>(undo scope: UndoScope? = nil, operation: String, _ body: () async throws -> T) async throws -> T {

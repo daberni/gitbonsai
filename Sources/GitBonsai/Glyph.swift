@@ -23,6 +23,10 @@ enum Glyph: Hashable {
     case bonsaiDetached
     case bonsaiPrunable
     case stashBowl
+    case pullRequestOpen
+    case pullRequestDraft
+    case pullRequestMerged
+    case pullRequestClosed
 
     // MARK: - Ref and worktree glyphs
 

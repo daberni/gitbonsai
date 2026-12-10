@@ -82,6 +82,8 @@ final class RepositoryViewController: NSObject {
     private var status: RepositoryStatus?
     /// The working directory panel was shown afresh during the reconcile under way, so its end need not read it again.
     private var workingDirectoryShownDuringReconcile = false
+    /// Sign-ins and app activations that ask for the pull requests again.
+    let pullRequestObservers = NotificationObservers()
 
     // MARK: - Local operations
 
@@ -319,6 +321,10 @@ final class RepositoryViewController: NSObject {
             onWorktreeReplaced?()
         case .remoteTagsChanged:
             tagPanel.contentChanged()
+        case .pullRequestsChanged:
+            sidebar.reload(from: sidebarModel)
+            history.metadataChanged()
+            detail.pullRequestsChanged()
         }
     }
 
@@ -369,6 +375,7 @@ final class RepositoryViewController: NSObject {
         toolbar.showStash(blocker: CommandRules.stash(commandState))
         toolbar.onPop = CommandRules.pop(commandState) == nil ? { [weak self] in self?.applyStash.popNewest() } : nil
         if tagPanel.isShown { Task { await viewModel.loader.reloadRemoteTags() } }
+        viewModel.loader.refreshPullRequests(force: false)
         if stashPanel.isShown { stashPanel.contentChanged() }
         reportLoadedOnce()
     }

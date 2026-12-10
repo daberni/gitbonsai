@@ -3,6 +3,7 @@ import System
 import AppKit
 import XCTest
 import GitEngine
+import Hosting
 @testable import GitBonsai
 @testable import GitBonsaiCore
 
@@ -39,8 +40,8 @@ final class SnapshotTests: XCTestCase {
     }
 
     /// A loaded tab in an off-screen window, with the newest commit selected.
-    private func tab(in repo: FixtureRepo, appearance: NSAppearance.Name, size: CGSize = SnapshotTests.size, prepare: (UserDefaults) -> Void = { _ in }) async throws -> (TabFixture, RepositoryViewController, NSWindow) {
-        let fixture = TabFixture(repo) { defaults in
+    private func tab(in repo: FixtureRepo, appearance: NSAppearance.Name, size: CGSize = SnapshotTests.size, pullRequests: (any PullRequestSource)? = nil, prepare: (UserDefaults) -> Void = { _ in }) async throws -> (TabFixture, RepositoryViewController, NSWindow) {
+        let fixture = TabFixture(repo, pullRequests: pullRequests) { defaults in
             prepare(defaults)
             // The history draws its dates itself. Hide them so the fixed dates do not age between runs.
             defaults.set(["date"], forKey: "hiddenColumns")
@@ -55,8 +56,9 @@ final class SnapshotTests: XCTestCase {
     }
 
     /// Lets loads started by a selection, such as the commit details, finish.
+    /// Long enough for loads and for the diff overview strip's knob, which flashes when a file loads, to fade back to rest.
     private func settle() async throws {
-        try await Task.sleep(for: .milliseconds(600))
+        try await Task.sleep(for: .seconds(Theme.Overview.knobLinger + Theme.Overview.knobFade + 0.1))
     }
 
     func testHistoryWithCommitDetails() async throws {
@@ -607,6 +609,29 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// A branch with a pull request on GitHub: the PR glyph on its pill in the state's colour, and the pull request's line in the commit's details.
+    func testPullRequestAtBranch() async throws {
+        let repo = try repository()
+        _ = try repo.git(["remote", "add", "origin", "git@github.com:acme/bonsai.git"])
+        _ = try repo.git(["update-ref", "refs/remotes/origin/feature/leaves", "feature/leaves"])
+        _ = try repo.git(["branch", "-q", "--set-upstream-to=origin/feature/leaves", "feature/leaves"])
+        let leaves = try repo.objectName("feature/leaves")
+        let source = FixedPullRequests([PullRequest(number: 42, title: "Grow and measure the leaves", url: URL(string: "https://github.com/acme/bonsai/pull/42")!, state: .checksFailed, head: PullRequest.Head(owner: "acme", branch: "feature/leaves"))])
+        for (name, look) in Self.looks {
+            let (fixture, controller, window) = try await tab(in: repo, appearance: look, pullRequests: source)
+            try await waitUntil { fixture.model.state.pullRequest(for: .localBranch("feature/leaves")) != nil }
+            controller.history.select(row: try fixture.row(of: leaves), scroll: true)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "pull-request-\(name)")
+            // Hovering the pill shows the pull request's number and title on a second line.
+            controller.history.refOverlay.open(try fixture.row(of: leaves))
+            XCTAssertNotNil(controller.history.refOverlay.shownRow)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "pull-request-hover-\(name)")
+            window.close()
+        }
+    }
+
     /// A stash with staged, unstaged and untracked changes: two areas like the working directory, one parent, no helper commits in the history.
     func testStashDetails() async throws {
         let repo = try repository()
@@ -688,13 +713,18 @@ final class SnapshotTests: XCTestCase {
             let suite = "app.gitbonsai.snapshots.\(UUID().uuidString)"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            let settings = SettingsWindowController(settings: AppSettings(persistence: Persistence(defaults: defaults)), updater: nil)
+            let settings = SettingsWindowController(settings: AppSettings(persistence: Persistence(defaults: defaults)), accounts: AccountsModel(source: HostingAccounts(tokens: NoTokens(), providers: [GitHubProvider(transport: NoNetwork())]), pasteboard: Pasteboard(pasteboard: NSPasteboard.withUniqueName())), updater: nil)
             let window = try XCTUnwrap(settings.window)
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named: look)
             for section in SettingsWindowController.Section.allCases {
                 settings.select(section)
-                try await Task.sleep(for: .milliseconds(300))
+                // The window animates to each pane's height; a fixed pause can catch it midway, with the pane centred in the old height.
+                var frame = NSRect.zero
+                for _ in 0..<30 where window.frame != frame {
+                    frame = window.frame
+                    try await Task.sleep(for: .milliseconds(150))
+                }
                 try Snapshot.assert(sheet: window, named: "settings-\(section.rawValue)-\(name)")
             }
             window.close()
@@ -717,4 +747,11 @@ final class SnapshotTests: XCTestCase {
             window.close()
         }
     }
+}
+
+/// Answers every repository with the same pull requests.
+private struct FixedPullRequests: PullRequestSource {
+    let pullRequests: [PullRequest]
+    init(_ pullRequests: [PullRequest]) { self.pullRequests = pullRequests }
+    func pullRequests(in repository: HostedRepository, branches: [String]) async throws -> [PullRequest]? { pullRequests }
 }

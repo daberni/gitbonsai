@@ -38,7 +38,7 @@ final class RefOverlayController {
     func hover(at point: NSPoint?) {
         guard let point else { return collapse() }
         if let card = overlay.content?.card, card.contains(point) { return cancelPending() }
-        guard let target = target(at: point), target.compact.hidesSomething else { return collapse() }
+        guard let target = target(at: point), target.expands else { return collapse() }
         if shownRow == target.row { return }
         // Once one row is expanded the pointer is reading labels, so the next row follows without a delay.
         if shownRow != nil { return open(target.row) }
@@ -120,6 +120,9 @@ final class RefOverlayController {
         let model: GraphRowContent
         let compact: RefPills.CompactLayout
         let labelEnd: CGFloat
+
+        /// Expanding shows something the row does not: a label left out or cut short, or a pull request's number and title.
+        var expands: Bool { compact.hidesSomething || model.pills.contains { $0.pullRequest != nil } }
     }
 
     /// The row whose label area is under `point`, with its pills as the row draws them.
@@ -130,15 +133,17 @@ final class RefOverlayController {
     }
 
     private func target(row: Int) -> Target? {
-        guard let view = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? GraphRowView, let model = view.model, !model.pills.isEmpty, let label = model.columns.layout(in: table.bounds.width).label else { return nil }
-        let compact = RefPills.compactLayout(model.pills, labelEnd: label.upperBound, midY: table.rect(ofRow: row).midY)
-        return Target(row: row, model: model, compact: compact, labelEnd: label.upperBound)
+        guard let view = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? GraphRowView, let model = view.model, !model.pills.isEmpty, let label = model.columns.layout(in: view.bounds.width).label else { return nil }
+        // The row view sits inset in the table; its pills are laid out in its own width and moved into the table's coordinates.
+        let labelEnd = view.convert(NSPoint(x: label.upperBound, y: 0), to: table).x
+        let compact = RefPills.compactLayout(model.pills, labelEnd: labelEnd, midY: table.rect(ofRow: row).midY)
+        return Target(row: row, model: model, compact: compact, labelEnd: labelEnd)
     }
 
     func open(_ row: Int) {
-        guard let target = target(row: row), target.compact.hidesSomething else { return collapse() }
+        guard let target = target(row: row), target.expands else { return collapse() }
         let anchor = target.labelEnd - Theme.Pill.trailing
-        overlay.content = RefOverlayView.layout(target.model.pills, row: row, rowRect: table.rect(ofRow: row), anchorRight: anchor, visible: table.visibleRect, strand: Theme.strand(target.model.row.color))
+        overlay.content = RefOverlayView.layout(target.model.pills, row: row, rowRect: table.rect(ofRow: row), anchorRight: anchor, anchorLeft: target.compact.counter == nil ? target.compact.placements.map(\.rect.minX).min() : nil, visible: table.visibleRect, strand: Theme.strand(target.model.row.color))
         if overlay.superview !== table || table.subviews.last !== overlay {
             table.addSubview(overlay, positioned: .above, relativeTo: nil)
         }

@@ -2,6 +2,7 @@ import System
 import Foundation
 import GitEngine
 import GraphLayout
+import Hosting
 
 /// Streams, refreshes and replaces the reads that populate one tab’s repository state.
 @MainActor
@@ -35,6 +36,8 @@ package final class RepositoryLoader {
         case worktreeReplaced(FilePath)
         /// A remote answered what tags it has, or is being asked again.
         case remoteTagsChanged
+        /// The pull requests of the branches arrived or changed.
+        case pullRequestsChanged
     }
 
     package var onChange: ((Change) -> Void)?
@@ -63,10 +66,12 @@ package final class RepositoryLoader {
     /// The gathering of the other worktrees' change counters still running; a newer one replaces it, so older counters never land after newer ones.
     var worktreeStatusTask: Task<Void, Never>?
 
-    package init(worktree: Worktree, historyOrder: HistoryOrder) {
-        repositoryContext = RepositoryContext(worktree: worktree, historyOrder: historyOrder)
+    /// `pullRequests` answers for the branches' pull requests; without one the tab shows none.
+    package init(worktree: Worktree, historyOrder: HistoryOrder, pullRequests: (any PullRequestSource)? = nil) {
+        repositoryContext = RepositoryContext(worktree: worktree, historyOrder: historyOrder, pullRequests: pullRequests)
         repositoryContext.loader = self
         state.remoteTags.onChange = { [weak self] in self?.onChange?(.remoteTagsChanged) }
+        state.pullRequests.onChange = { [weak self] in self?.onChange?(.pullRequestsChanged) }
     }
 
     /// Reads the history again in another order; the same order changes nothing.
@@ -88,6 +93,17 @@ package final class RepositoryLoader {
         guard !Task.isCancelled else { return }
         state.remoteTags.refresh(remotes: snapshot.remotes, commandLog: log)
         onChange?(.remoteTagsChanged)
+    }
+
+    /// Asks for the branches' pull requests when they are due; `force` after events that may have changed them, such as a fetch, the app's activation or a sign-in.
+    package func refreshPullRequests(force: Bool) {
+        state.pullRequests.refresh(snapshot, force: force)
+    }
+
+    /// The accounts changed: what the old ones answered goes, and the new ones are asked.
+    package func reloadPullRequests() {
+        state.pullRequests.discard()
+        refreshPullRequests(force: true)
     }
 
     /// The tab closed: a log still streaming and a refresh under way stop.
@@ -152,5 +168,6 @@ extension RepositoryLoader {
     func fetchDidFinish(_ note: StatusLine.Note) async {
         await loadLastFetch()
         await refresh(notes: [note], focus: .keepPlace)
+        refreshPullRequests(force: true)
     }
 }

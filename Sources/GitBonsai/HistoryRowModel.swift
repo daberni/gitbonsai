@@ -30,7 +30,7 @@ enum HistoryRowModel {
             previousKind: index > 0 ? viewModel.state.history.kinds[index - 1] : nil,
             wipLaneAbove: viewModel.state.history.wipStrand.flatMap { index >= 1 && index <= $0.headRow ? $0.lane : nil },
             wipLaneBelow: viewModel.state.history.wipStrand.flatMap { index < $0.headRow ? $0.lane : nil },
-            pills: PillModel.pills(for: refs, in: viewModel.state.snapshot.refs, checkedOut: viewModel.state.currentBranch, snapshot: viewModel.state.snapshot, current: viewModel.state.worktree, at: kind == .wip ? nil : commit.id, detachedHead: isDetachedHead),
+            pills: PillModel.pills(for: refs, in: viewModel.state.snapshot.refs, checkedOut: viewModel.state.currentBranch, snapshot: viewModel.state.snapshot, current: viewModel.state.worktree, at: kind == .wip ? nil : commit.id, detachedHead: isDetachedHead, pullRequest: viewModel.state.pullRequest(for:)),
             isHead: isDetachedHead || refs.contains { viewModel.state.isCheckedOut($0) },
             dimmed: kind != .stash && !viewModel.state.history.isReachableFromHead(commit.id),
             isSelected: isSelected,

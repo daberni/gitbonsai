@@ -13,6 +13,7 @@ extension DetailView {
     func show(commit: Commit, strand: NSColor, isStash: Bool = false) {
         let repository = model.repository
         let previous = files.commitSection
+        pullRequestBlock = nil
         reset(title: String(localized: "detail.commit.title", defaultValue: "Commit", bundle: .module, comment: "Detail panel title for one commit"))
         let access = messageAccess?(commit)
         addMeta(commit: (commit.id, commit.shortID), parents: isStash ? Array(commit.parents.prefix(1)) : commit.parents)
@@ -58,6 +59,7 @@ extension DetailView {
             let identity = coAuthor.person
             add(person(identity.name, role: String(localized: "detail.commit.coAuthored", defaultValue: "Co-Author", bundle: .module, comment: "Detail panel: role of a person named in a Co-authored-by trailer"), date: nil, ring: Theme.hairline, avatar: AvatarView.Source(email: identity.email, commit: commit.id, repository: repository, store: avatars)))
         }
+        addPullRequests(of: commit.id)
 
         add(divider())
 

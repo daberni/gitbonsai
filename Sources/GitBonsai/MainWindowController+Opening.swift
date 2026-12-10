@@ -70,7 +70,7 @@ extension MainWindowController {
     }
 
     private func makeTab(for worktree: Worktree) -> WindowTab {
-        let model = RepositoryViewModel(worktree: worktree, settings: context.settings)
+        let model = RepositoryViewModel(worktree: worktree, settings: context.settings, pullRequests: context.accounts.source)
         let controller = RepositoryViewController(context: TabContext(app: context, model: model))
         controller.commandBar = commandBar
         controller.panelWidths = panelWidths

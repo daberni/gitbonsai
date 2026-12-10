@@ -3,7 +3,7 @@ import AppKit
 import GitEngine
 
 /// The tooltips of history rows, one per cell rather than one for the whole row: the exact date over the date column, the working directory's hint over its counts,
-/// and the full text of a subject or author only where the row cuts it off. Cut-off ref pills need none; hovering them expands them in place.
+/// the full text of a subject or author only where the row cuts it off, and the pull request of a pill that has one. Cut-off ref pills need no other; hovering them expands them in place.
 /// The widths follow the same column layout and fonts `GraphRowView` draws with.
 @MainActor
 final class HistoryRowToolTips {

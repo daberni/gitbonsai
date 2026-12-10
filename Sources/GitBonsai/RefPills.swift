@@ -1,5 +1,6 @@
 import AppKit
 import GitBonsaiCore
+import Hosting
 
 /// Where the ref pills of one history row go and how one pill looks; shared by the row and its expansion.
 @MainActor
@@ -50,17 +51,49 @@ enum RefPills {
     }
 
     static func title(_ pill: PillModel) -> NSAttributedString {
-        NSAttributedString(string: pill.name, attributes: [.font: pill.isHead ? P.fontStrong : P.font, .foregroundColor: Theme.ink])
+        NSAttributedString(string: pill.name, attributes: [.font: pill.isHead ? P.fontStrong : P.font, .foregroundColor: Theme.ink, .paragraphStyle: untightened])
     }
 
-    /// Width of everything but the name: padding, glyphs and the gap before the text.
+    /// Cut with "…" at the same letter spacing: AppKit's default tightens a line before cutting it, so a name cut short in the row would look smaller than the same name expanded on hover.
+    private static let untightened: NSParagraphStyle = {
+        let style = NSMutableParagraphStyle()
+        style.allowsDefaultTighteningForTruncation = false
+        return style
+    }()
+
+    /// Width of everything but the name: padding, the ref's glyphs before it, a pull request's glyph after it.
     static func chrome(_ pill: PillModel) -> CGFloat {
-        P.padding + CGFloat(pill.glyphs.count) * (P.glyph + P.glyphGap) + P.textGap + P.trailingPadding
+        leading(pill) + trailing(pill)
+    }
+
+    /// From the pill's left edge to its name.
+    static func leading(_ pill: PillModel) -> CGFloat {
+        let glyphs = CGFloat(pill.glyphs.count)
+        guard glyphs > 0 else { return P.padding + P.textGap }
+        return P.padding + glyphs * P.glyph + (glyphs - 1) * P.glyphGap + P.glyphTextGap + P.textGap
+    }
+
+    /// From the end of the name to the pill's right edge; a pull request's glyph sits at the end so the name stays where it was before the pull request loaded.
+    static func trailing(_ pill: PillModel) -> CGFloat {
+        pill.pullRequest == nil ? P.trailingPadding : P.glyphTextGap + P.glyph + P.padding
     }
 
     /// Width of the pill with its whole name.
     static func naturalWidth(_ pill: PillModel) -> CGFloat {
         chrome(pill) + ceil(title(pill).size().width)
+    }
+
+    /// The second line a pill with a pull request shows when it expands on hover: number and title.
+    static func pullRequestLine(_ pill: PillModel) -> NSAttributedString? {
+        guard let pullRequest = pill.pullRequest else { return nil }
+        return NSAttributedString(string: "\(pullRequest.reference) \(pullRequest.title)", attributes: [.font: P.font, .foregroundColor: Theme.inkMuted, .paragraphStyle: untightened])
+    }
+
+    /// Size of the expanded pill: whole name, and below it the pull request's line when there is one.
+    static func expandedSize(_ pill: PillModel) -> CGSize {
+        guard let line = pullRequestLine(pill) else { return CGSize(width: naturalWidth(pill), height: P.height) }
+        let lineWidth = ceil(line.size().width)
+        return CGSize(width: max(naturalWidth(pill), P.padding + P.textGap + lineWidth + P.trailingPadding), height: P.height + P.secondLine)
     }
 
     /// Measures only the pills that are drawn, so a row with many refs costs no more than one with a few.
@@ -92,10 +125,11 @@ enum RefPills {
 
     /// Draws one pill into `rect` (flipped coordinates); the name gets `textWidth` and is cut with "…" beyond it. `title` replaces the plain name, such as with search hits highlighted.
     static func draw(_ pill: PillModel, in rect: CGRect, textWidth: CGFloat, strand: NSColor, context: CGContext, title: NSAttributedString? = nil) {
-        let midY = rect.midY
+        let midY = rect.minY + P.height / 2
         let path = shape(of: rect)
         // The ground is opaque (strand mixed into the surface) so the connector never shows through.
-        context.setFillColor(strand.mixed(into: Theme.surface0, fraction: pill.isHead ? P.tint.head : P.tint.plain).cgColor)
+        let ground = strand.mixed(into: Theme.surface0, fraction: pill.isHead ? P.tint.head : P.tint.plain)
+        context.setFillColor(ground.cgColor)
         context.addPath(path)
         context.fillPath()
         if P.stroke > 0 {
@@ -110,7 +144,16 @@ enum RefPills {
             x += P.glyph + P.glyphGap
         }
         let title = title ?? Self.title(pill)
-        let textRect = CGRect(x: x + P.textGap, y: midY - title.size().height / 2, width: textWidth, height: title.size().height)
+        let textRect = CGRect(x: rect.minX + leading(pill), y: midY - title.size().height / 2, width: textWidth, height: title.size().height)
         title.draw(with: textRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        if let pullRequest = pill.pullRequest {
+            let glyphX = textRect.minX + min(textWidth, ceil(title.size().width)) + P.glyphTextGap
+            pullRequest.state.drawGlyph(in: CGRect(x: glyphX, y: midY - P.glyph / 2, width: P.glyph, height: P.glyph), ground: ground, context: context)
+        }
+        guard rect.height > P.height, let line = pullRequestLine(pill) else { return }
+        let lineSize = line.size()
+        // From the pill's left edge, under the glyphs, and centred as far from the bottom as the name is from the top.
+        let left = rect.minX + P.padding + P.textGap
+        line.draw(with: CGRect(x: left, y: rect.maxY - P.height / 2 - lineSize.height / 2, width: rect.maxX - P.trailingPadding - left, height: lineSize.height), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 }

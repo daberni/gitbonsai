@@ -7619,6 +7619,24 @@
         }
       }
     },
+    "detail.pullRequest.openToolTip" : {
+      "comment" : "Tooltip of a pull request button in the detail panel; the argument is the state, such as Checks failed.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Pull Request im Browser öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ · Open the pull request in the browser"
+          }
+        }
+      }
+    },
     "detail.selection.title" : {
       "comment" : "Detail panel title when nothing is selected",
       "extractionState" : "extracted_with_value",
@@ -13534,6 +13552,132 @@
         }
       }
     },
+    "pullRequest.state.checksFailed" : {
+      "comment" : "State of an open pull request with failing checks.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checks fehlgeschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Checks failed"
+          }
+        }
+      }
+    },
+    "pullRequest.state.checksPending" : {
+      "comment" : "State of an open pull request whose checks have not finished.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checks laufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Checks running"
+          }
+        }
+      }
+    },
+    "pullRequest.state.closed" : {
+      "comment" : "State of a pull request closed without merging.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschlossen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Closed"
+          }
+        }
+      }
+    },
+    "pullRequest.state.conflicts" : {
+      "comment" : "State of an open pull request that conflicts with its base branch.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konflikte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Conflicts"
+          }
+        }
+      }
+    },
+    "pullRequest.state.draft" : {
+      "comment" : "State of a pull request.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entwurf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Draft"
+          }
+        }
+      }
+    },
+    "pullRequest.state.merged" : {
+      "comment" : "State of a pull request.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemergt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Merged"
+          }
+        }
+      }
+    },
+    "pullRequest.state.open" : {
+      "comment" : "State of a pull request.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open"
+          }
+        }
+      }
+    },
     "push.command.tags" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -15993,6 +16137,253 @@
         }
       }
     },
+    "settings.accounts.caption" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pull Requests der Remotes des Repositorys bei diesem Dienst erscheinen an ihren Branches. Ein Repository verwendet das Konto, das wie sein Owner heißt, sonst das zuerst angemeldete."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pull requests of the repository's remotes on this service show at their branches. A repository uses the account named like its owner, otherwise the first one signed in."
+          }
+        }
+      }
+    },
+    "settings.accounts.enterCode" : {
+      "comment" : "Explains the device code during sign-in; the argument is the service, such as GitHub.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Code auf %@ eingeben; GitBonsai wartet darauf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Enter this code on %@; GitBonsai waits for it."
+          }
+        }
+      }
+    },
+    "settings.accounts.expired" : {
+      "comment" : "An account whose token its hosting service no longer accepts.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom Dienst abgemeldet: erneut anmelden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Signed out by the service: sign in again."
+          }
+        }
+      }
+    },
+    "settings.accounts.failure.denied" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung wurde auf %@ abgelehnt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The sign-in was declined on %@."
+          }
+        }
+      }
+    },
+    "settings.accounts.failure.expired" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Code ist abgelaufen. Neu beginnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The code expired. Start again."
+          }
+        }
+      }
+    },
+    "settings.accounts.failure.keychain" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schlüsselbund hat das Konto nicht gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The Keychain did not store the account."
+          }
+        }
+      }
+    },
+    "settings.accounts.failure.notConfigured" : {
+      "comment" : "The app has no OAuth App for the service; the argument is the service, such as GitHub.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Build ist keine Anmeldung für %@ eingerichtet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This build has no sign-in for %@ set up."
+          }
+        }
+      }
+    },
+    "settings.accounts.failure.unreachable" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist nicht erreichbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ could not be reached."
+          }
+        }
+      }
+    },
+    "settings.accounts.none" : {
+      "comment" : "Accounts section of a service without any account.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Konto angemeldet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No account signed in."
+          }
+        }
+      }
+    },
+    "settings.accounts.openPage" : {
+      "comment" : "Copies the sign-in code and opens the service's page to enter it; the argument is the service, such as GitHub.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code kopieren und %@ öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Copy Code and Open %@"
+          }
+        }
+      }
+    },
+    "settings.accounts.service" : {
+      "comment" : "Below an account's name; the argument is the host, such as github.com.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angemeldet bei %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Signed in on %@"
+          }
+        }
+      }
+    },
+    "settings.accounts.signIn" : {
+      "comment" : "Starts the sign-in to a hosting service.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmelden…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sign In…"
+          }
+        }
+      }
+    },
+    "settings.accounts.signInAgain" : {
+      "comment" : "Hint when an account's token stopped working.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut anmelden, um Pull Requests zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sign in again to see pull requests."
+          }
+        }
+      }
+    },
+    "settings.accounts.signOut" : {
+      "comment" : "Removes the account and its token from the Keychain.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abmelden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sign Out"
+          }
+        }
+      }
+    },
     "settings.appearance.colorScheme.dark" : {
       "comment" : "Dark appearance.",
       "extractionState" : "extracted_with_value",
@@ -16932,6 +17323,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "git %1$@ is too old. GitBonsai needs git %2$@ or later."
+          }
+        }
+      }
+    },
+    "settings.pane.accounts" : {
+      "comment" : "Settings tab of the hosting accounts, such as GitHub.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Accounts"
           }
         }
       }

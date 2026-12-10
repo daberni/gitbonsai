@@ -111,6 +111,34 @@ extension Glyph {
             line([(4, 9), (20, 9)])
             line([(5, 9), (6.2, 16), (8, 17), (16, 17), (17.8, 16), (19, 9)])
             line([(8, 17), (8, 19)]); line([(16, 17), (16, 19)])
+        // Pull requests in the shapes GitHub uses for them: the base branch on the left; the head on the right, its tip pointing back into the base while open, dashed while a draft, crossed out once closed, joined into the base once merged.
+        case .pullRequestOpen, .pullRequestDraft, .pullRequestClosed:
+            ellipse(6, 5, 2.3, 2.3); ellipse(6, 19, 2.3, 2.3)
+            line([(6, 7.3), (6, 16.7)])
+            ellipse(18, 19, 2.3, 2.3)
+            switch self {
+            case .pullRequestOpen:
+                context.beginPath()
+                context.move(to: CGPoint(x: 18, y: 16.7))
+                context.addLine(to: CGPoint(x: 18, y: 9))
+                context.addQuadCurve(to: CGPoint(x: 15, y: 6), control: CGPoint(x: 18, y: 6))
+                context.addLine(to: CGPoint(x: 11, y: 6))
+                context.strokePath()
+                line([(13.6, 3.4), (11, 6), (13.6, 8.6)])
+            case .pullRequestDraft:
+                line([(18, 13.2), (18, 14.8)]); line([(18, 8.4), (18, 10)]); line([(18, 3.6), (18, 5.2)])
+            default:
+                line([(18, 16.7), (18, 11.5)])
+                line([(15.6, 3.6), (20.4, 8.4)]); line([(20.4, 3.6), (15.6, 8.4)])
+            }
+        case .pullRequestMerged:
+            ellipse(6, 5, 2.3, 2.3); ellipse(6, 19, 2.3, 2.3)
+            line([(6, 7.3), (6, 16.7)])
+            ellipse(18, 13, 2.3, 2.3)
+            context.beginPath()
+            context.move(to: CGPoint(x: 6, y: 7.3))
+            context.addQuadCurve(to: CGPoint(x: 15.7, y: 13), control: CGPoint(x: 6.5, y: 13))
+            context.strokePath()
         default:
             break
         }

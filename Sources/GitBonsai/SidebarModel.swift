@@ -1,5 +1,6 @@
 import GitBonsaiCore
 import GitEngine
+import Hosting
 import System
 
 /// The sidebar's data: refs, worktrees, the counts of changes and stashes, and the remotes, read from the tab's snapshot and status as plain values.
@@ -18,6 +19,8 @@ final class SidebarModel {
     var content: SidebarContent {
         var content = SidebarContent(refs: state.snapshot.refs, checkedOut: state.currentBranch, worktrees: state.snapshot.worktrees, currentWorktree: worktreePath, changes: state.status?.entries.count ?? 0, stashes: state.snapshot.stashes.count, headSHA: headSHA, remotes: state.snapshot.remotes)
         content.worktreesByBranch = state.snapshot.worktreesByBranch
+        let refs = state.snapshot.refs.branches.map(\.ref) + state.snapshot.refs.remoteTrackingBranches.map(\.ref)
+        content.pullRequests = Dictionary(uniqueKeysWithValues: refs.compactMap { ref in state.pullRequest(for: ref).map { (ref, $0) } })
         content.remoteFetch = Dictionary(uniqueKeysWithValues: state.snapshot.remotes.map { ($0, state.remoteFetch[$0]) })
         return content
     }
@@ -39,6 +42,8 @@ struct SidebarContent {
     var remotes: [Remote]
     /// How each configured remote stands after the fetches so far.
     var remoteFetch: [Remote: RemoteFetchStates.State] = [:]
+    /// The pull request each branch shows, local and remote-tracking.
+    var pullRequests: [Ref: PullRequest] = [:]
 
     init(refs: RefListing, checkedOut: Ref? = nil, worktrees: [WorktreeInfo] = [], currentWorktree: FilePath? = nil, changes: Int = 0, stashes: Int = 0, headSHA: ObjectName? = nil, remotes: [Remote] = []) {
         self.refs = refs

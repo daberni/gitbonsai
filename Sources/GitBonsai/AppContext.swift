@@ -1,6 +1,7 @@
 import GitBonsaiCore
 import AppKit
 import Avatars
+import Hosting
 import os
 
 /// What exists once per launch: the app-wide services, built by the composition root in `main.swift` and handed down by initializer. Nothing looks them up globally.
@@ -15,9 +16,11 @@ final class AppContext {
     let discovery: RepositoryDiscoveryStore
     /// Nil in the dev bundle and under `swift run`, which never check for updates.
     let updater: Updater?
+    /// The signed-in hosting accounts; tabs ask them for pull requests.
+    let accounts: AccountsModel
     private let observers = NotificationObservers()
 
-    init(persistence: Persistence, settings: AppSettings, pasteboard: Pasteboard, avatarCacheDirectory: URL, avatarTransport: AvatarFetching, trace: TraceSink, updater: Updater?) {
+    init(persistence: Persistence, settings: AppSettings, pasteboard: Pasteboard, avatarCacheDirectory: URL, avatarTransport: AvatarFetching, accounts: HostingAccounts, trace: TraceSink, updater: Updater?) {
         self.persistence = persistence
         self.settings = settings
         self.pasteboard = pasteboard
@@ -26,6 +29,7 @@ final class AppContext {
         avatars = AvatarStore(cacheDirectory: avatarCacheDirectory, fetcher: avatarTransport) { settings.avatarMode }
         sessions = SessionStore(defaults: persistence.defaults)
         discovery = RepositoryDiscoveryStore(settings: settings, trace: trace)
+        self.accounts = AccountsModel(source: accounts, pasteboard: pasteboard)
         observers.observe(AppSettings.didChange, object: settings) { [weak avatars] in avatars?.settingsChanged() }
     }
 }

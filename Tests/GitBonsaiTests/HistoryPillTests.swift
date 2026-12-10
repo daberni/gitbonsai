@@ -1,6 +1,7 @@
 import System
 import XCTest
 import GitEngine
+import Hosting
 @testable import GitBonsai
 @testable import GitBonsaiCore
 
@@ -30,5 +31,35 @@ final class HistoryPillTests: XCTestCase {
         XCTAssertEqual(glyphs("main", checkedOut: "task", current: linked, elsewhere: [.localBranch("main"): main]), [.bonsaiMain])
         XCTAssertEqual(glyphs("task", checkedOut: "main", current: main, elsewhere: [.localBranch("task"): linked]), [.bonsaiLinked])
         XCTAssertEqual(glyphs("other", checkedOut: "main", current: main, elsewhere: [.localBranch("task"): linked]), [.laptop])
+    }
+}
+
+/// Expanding a row's labels on hover keeps every name where the row draws it.
+@MainActor
+final class RefOverlayLayoutTests: XCTestCase {
+    func testExpandedPillStartsWhereTheRowsPillStartsNearTheLeftEdge() {
+        let pill = PillModel(name: "migration/attachment-upload-improvements", glyphs: [.cloud], isHead: false, ref: .branch("origin/migration/attachment-upload-improvements"))
+        let visible = CGRect(x: 0, y: 0, width: 800, height: 400)
+        let rowLeft = Theme.Pill.padding
+        let content = RefOverlayView.layout([pill], row: 0, rowRect: CGRect(x: 0, y: 0, width: 800, height: 24), anchorRight: 200, anchorLeft: rowLeft, visible: visible, strand: .gray)
+        XCTAssertEqual(content.placements.first?.rect.minX, rowLeft)
+    }
+
+    func testLongPullRequestTitleIsCutInsteadOfMovingTheName() {
+        let title = String(repeating: "Restore useful anchors on the migrated pages ", count: 4)
+        let pullRequest = PullRequest(number: 1178, title: title, url: URL(string: "https://github.com/o/r/pull/1178")!, state: .open, head: PullRequest.Head(owner: "o", branch: "fix/anchors"))
+        let pill = PillModel(name: "fix/anchors", glyphs: [.cloud], isHead: false, ref: .branch("origin/fix/anchors"), pullRequest: pullRequest)
+        let rowLeft: CGFloat = 40
+        let content = RefOverlayView.layout([pill], row: 0, rowRect: CGRect(x: 0, y: 0, width: 800, height: 24), anchorRight: 200, anchorLeft: rowLeft, visible: CGRect(x: 0, y: 0, width: 800, height: 400), strand: .gray)
+        XCTAssertFalse(content.isWrapped)
+        XCTAssertEqual(content.placements.first?.rect.minX, rowLeft)
+        XCTAssertLessThanOrEqual(content.card.width, Theme.RefOverlay.maxWidth)
+    }
+
+    func testExpandedPillOnTheFirstRowStaysOnTheRow() {
+        let pill = PillModel(name: "migration/attachment-upload-improvements", glyphs: [.cloud], isHead: false, ref: .branch("origin/migration/attachment-upload-improvements"))
+        let row = CGRect(x: 0, y: 0, width: 800, height: 24)
+        let content = RefOverlayView.layout([pill], row: 0, rowRect: row, anchorRight: 200, anchorLeft: 40, visible: CGRect(x: 0, y: 0, width: 800, height: 400), strand: .gray)
+        XCTAssertEqual(content.placements.first?.rect.midY, row.midY)
     }
 }

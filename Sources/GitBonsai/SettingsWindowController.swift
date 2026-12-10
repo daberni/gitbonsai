@@ -7,13 +7,14 @@ import SwiftUI
 @MainActor
 final class SettingsWindowController: NSWindowController {
     enum Section: String, CaseIterable {
-        case general, apps, git, avatars
+        case general, apps, git, accounts, avatars
 
         var title: String {
             switch self {
             case .general: String(localized: "settings.pane.general", defaultValue: "General", bundle: .module, comment: "Settings tab.")
             case .apps: String(localized: "settings.pane.apps", defaultValue: "Apps", bundle: .module, comment: "Settings tab of the editors and terminals.")
             case .git: String(localized: "settings.pane.git", defaultValue: "Git", bundle: .module, comment: "Settings tab.")
+            case .accounts: String(localized: "settings.pane.accounts", defaultValue: "Accounts", bundle: .module, comment: "Settings tab of the hosting accounts, such as GitHub.")
             case .avatars: String(localized: "settings.pane.avatars", defaultValue: "Avatars", bundle: .module, comment: "Settings tab.")
             }
         }
@@ -23,6 +24,7 @@ final class SettingsWindowController: NSWindowController {
             case .general: "gearshape"
             case .apps: "square.grid.2x2"
             case .git: "point.3.connected.trianglepath.dotted"
+            case .accounts: "at"
             case .avatars: "person.crop.circle"
             }
         }
@@ -35,6 +37,7 @@ final class SettingsWindowController: NSWindowController {
                 GitSettingsPane()
                 MergeToolSettingsSection()
                 FetchSettingsSection()
+            case .accounts: AccountsSettingsPane()
             case .avatars: AvatarSettingsPane()
             }
         }
@@ -44,11 +47,11 @@ final class SettingsWindowController: NSWindowController {
     private let tabs = SettingsTabs()
 
 
-    init(settings: AppSettings, updater: Updater?) {
+    init(settings: AppSettings, accounts: AccountsModel, updater: Updater?) {
         model = SettingsModel(settings: settings, updater: updater)
         tabs.tabStyle = .toolbar
         for section in Section.allCases {
-            let host = NSHostingController(rootView: SettingsPaneFrame { section.pane }.environment(model))
+            let host = NSHostingController(rootView: SettingsPaneFrame { section.pane }.environment(model).environment(accounts))
             // The window takes each section's height, as the system settings do.
             host.sizingOptions = .preferredContentSize
             host.title = section.title

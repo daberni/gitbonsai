@@ -6,7 +6,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let context: AppContext
     private var windowController: MainWindowController?
-    private lazy var settingsWindow = SettingsWindowController(settings: context.settings, updater: context.updater)
+    private lazy var settingsWindow = SettingsWindowController(settings: context.settings, accounts: context.accounts, updater: context.updater)
     private var mainMenu: MainMenu?
     /// Folders from Finder or `open -a` that arrive before the window exists; launch opens them after the saved session.
     private var pendingFolders: [FilePath] = []
