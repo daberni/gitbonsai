@@ -6,7 +6,7 @@ package enum CreationStart {
 }
 
 @MainActor
-package protocol CreateBranchDelegate: AnyObject {
+package protocol CreateBranchDelegate: UseCaseDelegate {
     func showBranchCreation(from start: CreationStart?)
 }
 
@@ -25,11 +25,13 @@ package final class CreateBranchUseCase {
         let branch = Ref.localBranch(name)
         if checkout {
             try await self.checkout.run(.newBranch(branch, at: start))
+            delegate?.useCaseDidFinish(.succeeded)
             return
         }
         let error = await runner.perform(failed: nil, note: "git branch") { worktree in
             try await worktree.repository.createBranch(branch, at: start)
         }
         if let error { throw error }
+        delegate?.useCaseDidFinish(.succeeded)
     }
 }

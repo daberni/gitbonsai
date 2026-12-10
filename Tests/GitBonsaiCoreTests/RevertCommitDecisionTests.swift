@@ -6,8 +6,10 @@ import XCTest
 @MainActor
 private final class RevertSpy: RevertCommitDelegate {
     private(set) var failures: [ActionRunner.Failure] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
     func revertDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
     func historyOperationDidSkip(_ report: OperationReport) {}
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 /// Reverting a commit: a new commit undoing it, a merge reverted against its first parent, and a stop on conflicts.

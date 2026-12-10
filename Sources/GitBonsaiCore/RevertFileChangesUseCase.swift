@@ -16,7 +16,10 @@ package final class RevertFileChangesUseCase {
 
     /// Writes into the working tree only and never over local edits it cannot merge: git applies the whole patch or nothing.
     package func revertChanges(of commit: Commit, paths: [String]) {
-        guard !paths.isEmpty else { return }
-        context.runner.run(failed: { [weak self] in self?.delegate?.revertFileChangesDidFail($0) }, note: "git apply --reverse", then: { [weak self] in self?.delegate?.filesDidChange() }) { try await $0.revertChanges(of: commit, paths: paths) }
+        guard !paths.isEmpty else {
+            delegate?.useCaseDidFinish(.declined)
+            return
+        }
+        context.runner.run(failed: { self.delegate?.revertFileChangesDidFail($0) }, note: "git apply --reverse", then: { self.delegate?.filesDidChange() }, finished: { self.delegate?.useCaseDidFinish($0) }) { try await $0.revertChanges(of: commit, paths: paths) }
     }
 }

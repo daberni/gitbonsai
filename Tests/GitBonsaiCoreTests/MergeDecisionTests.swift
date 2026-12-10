@@ -6,7 +6,9 @@ import XCTest
 @MainActor
 private final class MergeSpy: MergeDelegate {
     private(set) var failures: [ActionRunner.Failure] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
     func mergeDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 /// Merging a branch into the checked-out one: a merge commit, a stop on conflicts, and a refusal for local changes that offers a retry with them stashed.
@@ -60,6 +62,8 @@ final class MergeDecisionTests: XCTestCase {
         XCTAssertEqual(files, ["b.txt"])
         XCTAssertEqual(try repo.objectName("HEAD"), main, "nothing is committed while the merge stands")
         XCTAssertEqual(loaded.state.operationProgress?.kind, .merge)
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
     }
 
     /// Local changes to a file the merge brings in: git refuses, HEAD stays, and the retry merges with the changes set aside and brought back.

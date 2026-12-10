@@ -1,7 +1,7 @@
 import GitEngine
 
 @MainActor
-package protocol DropStashDelegate: AnyObject {
+package protocol DropStashDelegate: UseCaseDelegate {
     func stashShouldDrop(_ stash: StashEntry) async -> Bool
     func stashDropDidFail(_ failure: ActionRunner.Failure)
 }
@@ -17,8 +17,11 @@ package final class DropStashUseCase {
 
     package func drop(_ stash: StashEntry) {
         Task { [self] in
-            guard await delegate?.stashShouldDrop(stash) == true else { return }
-            runner.run(failed: { [weak self] failure in self?.delegate?.stashDropDidFail(failure) }, note: "git stash drop \(stash.selector)") { try await $0.repository.dropStash(stash) }
+            guard await delegate?.stashShouldDrop(stash) == true else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
+            runner.run(failed: { failure in self.delegate?.stashDropDidFail(failure) }, note: "git stash drop \(stash.selector)", finished: { self.delegate?.useCaseDidFinish($0) }) { try await $0.repository.dropStash(stash) }
         }
     }
 }

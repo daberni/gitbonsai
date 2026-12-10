@@ -12,7 +12,7 @@ package struct DivergedBranch {
 /// The decisions a pull waits for, and how it ended. The caller picks how to tell.
 /// Every method starts with the use case's name, so one type can answer for several use cases.
 @MainActor
-package protocol PullDelegate: ChangesLeftInStashReporting {
+package protocol PullDelegate: ChangesLeftInStashReporting, UseCaseDelegate {
     // MARK: The checked-out branch
 
     /// The pull went through; the local changes conflicted on their way back and stay in git's autostash.
@@ -57,11 +57,18 @@ package final class PullUseCase {
     /// Pulls and refreshes the tab; true when the pull went through. Local changes come along through `--autostash`: when they conflict on the way back, that ends as conflicts to resolve, not as a failure.
     @discardableResult
     package func invoke(_ variant: PullVariant) async -> Bool {
-        guard CommandRules.pull(context.state.commandState) == nil else { return false }
+        let outcome = await pull(variant)
+        delegate?.useCaseDidFinish(outcome)
+        return outcome == .succeeded
+    }
+
+    /// A diverged pull ends as failed once the delegate heard of it; the retry it was offered is a pull of its own.
+    func pull(_ variant: PullVariant) async -> UseCaseOutcome {
+        guard CommandRules.pull(context.state.commandState) == nil else { return .declined }
         return await context.state.remoteActivity.run(.pull) { [self] in await pullAndRefresh(variant) }
     }
 
-    private func pullAndRefresh(_ variant: PullVariant) async -> Bool {
+    private func pullAndRefresh(_ variant: PullVariant) async -> UseCaseOutcome {
         let worktree = context.state.worktree
         let focus = HistoryFocusBehavior.followSelectedHead(from: context.state.headSHA)
         do {
@@ -70,9 +77,10 @@ package final class PullUseCase {
             if result.localChangesConflicted { notes.append(.autostashConflicts) }
             await context.refresh(notes: notes, focus: focus)
             if result.localChangesConflicted { delegate?.changesLeftInStash(await .autostash(in: worktree)) }
-            return true
+            return .succeeded
         } catch is CancellationError {
             await context.refreshAfterCancel(variant.commandLine, focus: focus)
+            return .declined
         } catch let error as GitError where error.kind == .divergedPull {
             await context.refresh(focus: focus)
             await offerRebase(after: error)
@@ -84,7 +92,7 @@ package final class PullUseCase {
                 delegate?.pullDidFail(error)
             }
         }
-        return false
+        return .failed
     }
 
     /// A fast-forward-only pull found commits on both sides; the local ones can go on top of the upstream, or the two can be merged.

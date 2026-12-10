@@ -21,9 +21,6 @@ final class DiscardAndRemovalDecisionTests: XCTestCase {
 
     private var repo: FixtureRepo { fixture.repo }
 
-    /// Lets an answered action run what it started; nothing it runs may happen after this.
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(500)) }
-
     private func branchExists(_ name: String) -> Bool {
         (try? repo.git("rev-parse", "--verify", "-q", "refs/heads/\(name)")) != nil
     }
@@ -51,12 +48,14 @@ final class DiscardAndRemovalDecisionTests: XCTestCase {
         spy.discardAllChoices = [nil, .includingUntracked]
         let staging = await staging(spy)
         staging.discardAll(.everything)
-        try await waitUntil { !spy.discardAllAsked.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(spy.discardAllAsked.map { [$0.files, $0.untracked] }, [[0, 2]])
         XCTAssertTrue(FileManager.default.fileExists(atPath: repo.url.appendingPathComponent("one-new.txt").path))
         staging.discardAll(.everything)
-        try await waitUntil { (try? self.repo.git("status", "--porcelain")) == "" }
+        try await waitUntil { spy.outcomes.count == 2 }
+        XCTAssertEqual(spy.outcomes, [.declined, .succeeded])
+        XCTAssertEqual(try repo.git("status", "--porcelain"), "")
     }
 
     func testDiscardAllKeepsUntrackedFilesWhenTheyAreLeftOut() async throws {
@@ -65,8 +64,9 @@ final class DiscardAndRemovalDecisionTests: XCTestCase {
         spy.discardAllChoices = [.tracked]
         let staging = await staging(spy)
         staging.discardAll(.unstaged)
-        try await waitUntil { (try? self.repo.git("status", "--porcelain", "--", "two.txt")) == "" }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try repo.git("status", "--porcelain", "--", "two.txt"), "")
         XCTAssertTrue(FileManager.default.fileExists(atPath: untracked.path))
         XCTAssertEqual(spy.discardAllAsked.map { [$0.files, $0.untracked] }, [[1, 1]])
         XCTAssertTrue(spy.failures.isEmpty)
@@ -87,8 +87,8 @@ final class DiscardAndRemovalDecisionTests: XCTestCase {
         let spy = StagingSpy()
         let staging = await staging(spy)
         staging.discardAll(.unstaged)
-        try await waitUntil { !spy.discardAllAsked.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(try String(contentsOf: tracked, encoding: .utf8), "edited\n")
         XCTAssertTrue(FileManager.default.fileExists(atPath: untracked.path))
     }
@@ -105,8 +105,8 @@ final class DiscardAndRemovalDecisionTests: XCTestCase {
         let delete = DeleteBranchUseCase(context: loaded.context)
         delete.delegate = spy
         delete.delete(try loaded.ref("other"), worktree: try otherWorktree())
-        try await waitUntil { !spy.askedWithWorktree.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(spy.askedWithWorktree, [.localBranch("other")])
         XCTAssertTrue(branchExists("other"))
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.worktreePath))
@@ -133,8 +133,8 @@ final class DiscardAndRemovalDecisionTests: XCTestCase {
         remove.delegate = spy
         let other = try otherWorktree()
         remove.remove(other)
-        try await waitUntil { !spy.asked.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(spy.asked.map(\.path), [other.path])
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.worktreePath))
     }

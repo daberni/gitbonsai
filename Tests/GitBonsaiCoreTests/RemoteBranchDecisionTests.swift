@@ -21,9 +21,6 @@ final class RemoteBranchDecisionTests: XCTestCase {
 
     private var repo: FixtureRepo { fixture.repo }
 
-    /// Lets an answered action run what it started; nothing it runs may happen after this.
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(500)) }
-
     private func reload() async throws {
         loaded.loader.close()
         loaded = try await LoadedRepository(repo)
@@ -101,7 +98,9 @@ final class RemoteBranchDecisionTests: XCTestCase {
         spy.choice = .forceWithLease
         let push = pushUseCase(spy)
         let (local, _) = try await pushDivergedFeature(push)
-        try await waitUntil { (try? self.fixture.origin.objectName("feature")) == local }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try fixture.origin.objectName("feature"), local)
         XCTAssertEqual(spy.rejections, [false], "pulling first is on offer only for the checked-out branch")
         XCTAssertEqual(spy.failures, [])
     }
@@ -110,8 +109,8 @@ final class RemoteBranchDecisionTests: XCTestCase {
         let spy = PushSpy()
         let push = pushUseCase(spy)
         let (_, remote) = try await pushDivergedFeature(push)
-        try await waitUntil { !spy.rejections.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(try fixture.origin.objectName("feature"), remote)
         XCTAssertEqual(spy.failures, [])
     }
@@ -127,7 +126,8 @@ final class RemoteBranchDecisionTests: XCTestCase {
 
         push.push(branch, to: upstream)
 
-        try await waitUntil { !spy.refusedForce.isEmpty }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
         XCTAssertEqual(spy.refusedForce, [.remoteBranch("feature", on: "origin")])
         XCTAssertEqual(try repo.objectName("origin/feature"), remote)
         XCTAssertNotNil(loaded.state.history.rowIndex(of: remote))

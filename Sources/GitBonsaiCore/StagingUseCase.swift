@@ -3,7 +3,7 @@ import GitEngine
 
 /// What staging and discarding leave to whoever runs them: the questions before something is lost, and what failed.
 @MainActor
-package protocol StagingDelegate: AnyObject {
+package protocol StagingDelegate: UseCaseDelegate {
     func stagingShouldDiscard(_ target: StagingUseCase.DiscardTarget) async -> Bool
     /// Discarding all changes of `scope` loses the changes to `files` tracked files; `untracked` files can go to the Trash along with them. Nil leaves everything.
     func stagingDiscardAllChoice(_ scope: StagingUseCase.DiscardScope, files: Int, untracked: Int) async -> StagingUseCase.DiscardAllChoice?
@@ -33,16 +33,16 @@ package final class StagingUseCase {
     }
 
     func failed(_ operation: Operation) -> ActionRunner.FailureHandler {
-        { [weak self] failure in self?.delegate?.stagingDidFail(operation, failure) }
+        { failure in self.delegate?.stagingDidFail(operation, failure) }
     }
 
     package func stageAll() {
-        guard let status = context.state.status else { return }
+        guard let status = context.state.status else { return finish(.declined) }
         stage(status.unstaged.map(\.path))
     }
 
     package func unstageAll() {
-        guard let status = context.state.status else { return }
+        guard let status = context.state.status else { return finish(.declined) }
         unstage(status.staged.map(\.path))
     }
 
@@ -103,7 +103,7 @@ package final class StagingUseCase {
     }
 
     private func discard(tracked: [String], untracked: [String]) {
-        guard !tracked.isEmpty || !untracked.isEmpty else { return }
+        guard !tracked.isEmpty || !untracked.isEmpty else { return finish(.declined) }
         let root = URL(fileURLWithPath: context.worktree.path.string)
         let trash = untracked.map { root.appendingPathComponent($0) }
         discard(.files(tracked: tracked, untracked: untracked), "git restore \(tracked) \(untracked)") { worktree in
@@ -113,26 +113,33 @@ package final class StagingUseCase {
     }
 
     private func discard(_ target: DiscardTarget, _ name: String, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
-        Task { [weak self] in
-            guard await self?.delegate?.stagingShouldDiscard(target) == true else { return }
-            self?.run(name, .discard, operation)
+        Task {
+            guard await delegate?.stagingShouldDiscard(target) == true else { return finish(.declined) }
+            run(name, .discard, operation)
         }
     }
 
     // MARK: Running
 
+    func finish(_ outcome: UseCaseOutcome) {
+        delegate?.useCaseDidFinish(outcome)
+    }
+
     /// `name` tells this write from the others waiting: the queue drops a write whose name is already waiting, which is right for a repeated request and wrong for the next file or hunk.
     private func run(_ name: String, _ kind: Operation = .changeIndex, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
         let worktree = context.worktree
         let context = context
-        Task { [weak self] in
+        Task {
+            var outcome = UseCaseOutcome.succeeded
             do {
                 try await context.write(operation: name) { try await operation(worktree) }
             } catch {
-                self?.delegate?.stagingDidFail(kind, .failed(error, retryStashed: nil))
+                self.delegate?.stagingDidFail(kind, .failed(error, retryStashed: nil))
+                outcome = .failed
             }
-            await self?.context.refresh()
-            self?.onChange?()
+            await self.context.refresh()
+            self.onChange?()
+            self.finish(outcome)
         }
     }
 }

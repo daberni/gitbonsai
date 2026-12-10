@@ -2,7 +2,7 @@ import Foundation
 import GitEngine
 
 @MainActor
-package protocol SavePatchDelegate: AnyObject {
+package protocol SavePatchDelegate: UseCaseDelegate {
     func savePatchLocation(for commit: Commit, suggestedName: String) async -> URL?
     func savePatchDidFail(_ error: Error)
 }
@@ -18,11 +18,16 @@ package final class SavePatchUseCase {
 
     package func savePatch(_ commit: Commit) {
         Task {
-            guard let url = await delegate?.savePatchLocation(for: commit, suggestedName: Self.patchName(for: commit)) else { return }
+            guard let url = await delegate?.savePatchLocation(for: commit, suggestedName: Self.patchName(for: commit)) else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
             do {
                 try await repository.patch(of: commit.id).write(to: url)
+                delegate?.useCaseDidFinish(.succeeded)
             } catch {
                 delegate?.savePatchDidFail(error)
+                delegate?.useCaseDidFinish(.failed)
             }
         }
     }

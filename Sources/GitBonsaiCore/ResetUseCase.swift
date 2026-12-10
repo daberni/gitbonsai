@@ -1,7 +1,7 @@
 import GitEngine
 
 @MainActor
-package protocol ResetDelegate: AnyObject {
+package protocol ResetDelegate: UseCaseDelegate {
     /// A hard reset would lose something; true goes ahead.
     func resetShouldProceed(losing loss: ResetUseCase.Loss, on branch: Ref, to commit: Commit, hint: PublishedRewrite?) async -> Bool
     func resetDidFail(_ failure: ActionRunner.Failure)
@@ -28,18 +28,22 @@ package final class ResetUseCase {
         let worktree = context.worktree
         Task { [self] in
             let hint = await context.state.publishedRewrite(by: commit.id)
-            guard context.worktree.path == worktree.path else { return }
+            guard context.worktree.path == worktree.path else { return end(.declined) }
             if mode == .hard {
-                guard let head = await worktree.currentHead(), head.branch == branch else { return }
+                guard let head = await worktree.currentHead(), head.branch == branch else { return end(.declined) }
                 if let loss = await loss(in: worktree, head: head, target: commit.id) {
-                    guard await delegate?.resetShouldProceed(losing: loss, on: branch, to: commit, hint: hint) == true else { return }
+                    guard await delegate?.resetShouldProceed(losing: loss, on: branch, to: commit, hint: hint) == true else { return end(.declined) }
                 }
             }
-            context.runner.runHistoryWrite(note: "git reset --\(mode.rawValue)", published: hint, undo: .reset(mode), failed: { [weak self] failure in self?.delegate?.resetDidFail(failure) }) { active in
+            context.runner.runHistoryWrite(note: "git reset --\(mode.rawValue)", published: hint, undo: .reset(mode), failed: { failure in self.delegate?.resetDidFail(failure) }, finished: { self.end($0) }) { active in
                 guard active.path == worktree.path else { throw CancellationError() }
                 try await active.reset(to: commit.id.revision, mode: mode)
             }
         }
+    }
+
+    private func end(_ outcome: UseCaseOutcome) {
+        delegate?.useCaseDidFinish(outcome)
     }
 
     /// A read that fails counts as the loss it would have ruled out.

@@ -36,6 +36,7 @@ final class CommitDecisionTests: XCTestCase {
         XCTAssertEqual(try subjects(), ["b, amended", "a"])
         XCTAssertEqual(try repo.objectName("HEAD~1"), parent)
         XCTAssertEqual(spy.succeeded, 1)
+        XCTAssertEqual(spy.outcomes, [.succeeded])
         XCTAssertEqual(loaded.context.undoOffer?.operation, "git commit --amend")
     }
 
@@ -65,6 +66,7 @@ final class CommitDecisionTests: XCTestCase {
         await commit.run(.commit, message: "empty", signOff: false)
         XCTAssertEqual(spy.failures.map(\.operation), [.commit])
         XCTAssertEqual(spy.succeeded, 0)
+        XCTAssertEqual(spy.outcomes, [.failed])
         XCTAssertEqual(try repo.objectName("HEAD"), head)
     }
 
@@ -80,7 +82,9 @@ final class CommitDecisionTests: XCTestCase {
 private final class CommitSpy: CommitDelegate {
     private(set) var succeeded = 0
     private(set) var failures: [(operation: CommitUseCase.Operation, failure: ActionRunner.Failure)] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func commitDidSucceed() { succeeded += 1 }
     func commitDidFail(_ operation: CommitUseCase.Operation, _ failure: ActionRunner.Failure) { failures.append((operation, failure)) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }

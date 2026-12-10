@@ -1,7 +1,7 @@
 import GitEngine
 
 @MainActor
-package protocol CreateStashDelegate: AnyObject {
+package protocol CreateStashDelegate: UseCaseDelegate {
     // MARK: Decisions
 
     /// The message of a new stash, nil for none, and whether untracked files go along; nil leaves it.
@@ -39,13 +39,19 @@ package final class CreateStashUseCase {
     /// Asks for a message and whether untracked files go along, then stashes.
     package func stashWithMessage() {
         Task {
-            guard let request = await delegate?.stashNewStash() else { return }
+            guard let request = await delegate?.stashNewStash() else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
             await stash(message: request.message, scope: request.includeUntracked ? .includingUntracked : .tracked)
         }
     }
 
     private func stash(message: String?, scope: StashScope) async {
-        guard CommandRules.stash(context.state.commandState, scope: scope) == nil else { return }
+        guard CommandRules.stash(context.state.commandState, scope: scope) == nil else {
+            delegate?.useCaseDidFinish(.declined)
+            return
+        }
         let worktree = context.worktree
         do {
             let created = try await context.write(operation: scope.commandLine) { try await worktree.stash(message: message, scope: scope) }
@@ -54,13 +60,15 @@ package final class CreateStashUseCase {
                 guard let self, let created else { return }
                 undo(created)
             }
+            delegate?.useCaseDidFinish(created == nil ? .declined : .succeeded)
         } catch {
             await context.refresh()
             delegate?.stashDidFail(.stash, .failed(error, retryStashed: nil))
+            delegate?.useCaseDidFinish(.failed)
         }
     }
 
-    /// Pops the stash just made back, as long as nothing changed since; otherwise the delegate hears why it stays.
+    /// Pops the stash just made back, as long as nothing changed since; otherwise the delegate hears why it stays. Undoing is an action of its own and reports its own finish.
     private func undo(_ created: NewStash) {
         let worktree = context.worktree
         Task {
@@ -68,11 +76,14 @@ package final class CreateStashUseCase {
                 try await context.write(operation: "git stash pop --index stash@{0}") { try await worktree.undo(.stash(created)) }
                 await context.refresh(notes: [.command("git stash pop --index stash@{0}")])
                 delegate?.stashDidUndoStash(created)
+                delegate?.useCaseDidFinish(.succeeded)
             } catch let error as StashUndoError {
                 delegate?.stashDidNotUndoStash(created, because: error)
+                delegate?.useCaseDidFinish(.failed)
             } catch {
                 await context.refresh()
                 delegate?.stashDidFail(.undo, .failed(error, retryStashed: nil))
+                delegate?.useCaseDidFinish(.failed)
             }
         }
     }

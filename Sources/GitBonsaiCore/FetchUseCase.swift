@@ -2,7 +2,7 @@ import Foundation
 import GitEngine
 
 @MainActor
-package protocol FetchDelegate: AnyObject {
+package protocol FetchDelegate: UseCaseDelegate {
     func fetchDidFail(_ error: Error)
 }
 
@@ -18,12 +18,17 @@ package final class FetchUseCase {
         self.context = context
     }
 
-    /// A fetch the user asked for: its failure goes to the delegate.
+    /// A fetch the user asked for: its failure goes to the delegate. A fetch already under way or cancelled ends as succeeded too.
     package func run(_ variant: FetchVariant) {
-        Task {
-            guard let error = await fetch(variant) else { return }
+        Task { [self] in
+            guard let error = await fetch(variant) else { return end(.succeeded) }
             delegate?.fetchDidFail(error)
+            end(.failed)
         }
+    }
+
+    private func end(_ outcome: UseCaseOutcome) {
+        delegate?.useCaseDidFinish(outcome)
     }
 
     /// Runs one fetch variant; the status line names the command and its duration. Returns git's error so the caller can show its message.

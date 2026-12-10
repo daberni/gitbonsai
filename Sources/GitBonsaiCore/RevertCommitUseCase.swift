@@ -16,7 +16,7 @@ package final class RevertCommitUseCase {
 
     package func revert(_ commit: Commit) {
         let note = commit.parents.count > 1 ? "git revert -m 1" : "git revert"
-        runner.runHistoryOperation(note: note, failed: { [weak self] failure in self?.delegate?.revertDidFail(failure) }, skipped: { [weak self] report in self?.delegate?.historyOperationDidSkip(report) }) { worktree in
+        runner.runHistoryOperation(note: note, failed: { failure in self.delegate?.revertDidFail(failure) }, skipped: { report in self.delegate?.historyOperationDidSkip(report) }, finished: { self.delegate?.useCaseDidFinish($0) }) { worktree in
             try await worktree.revert(commit)
             return nil
         }

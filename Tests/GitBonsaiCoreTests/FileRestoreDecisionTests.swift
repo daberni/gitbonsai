@@ -11,8 +11,6 @@ final class FileRestoreDecisionTests: XCTestCase {
     private var loaded: LoadedRepository!
     private var first: ObjectName!
     private var second: ObjectName!
-    /// The use cases under test: they report through weak references to themselves, so the test keeps them alive.
-    private var useCases: [AnyObject] = []
 
     override func setUp() async throws {
         repo = try FixtureRepo()
@@ -28,9 +26,6 @@ final class FileRestoreDecisionTests: XCTestCase {
         loaded.loader.close()
         repo.remove()
     }
-
-    /// Lets an answered action run what it started; nothing it runs may happen after this.
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(500)) }
 
     private func read(_ file: String) throws -> String {
         try String(contentsOf: repo.url.appendingPathComponent(file), encoding: .utf8)
@@ -48,7 +43,9 @@ final class FileRestoreDecisionTests: XCTestCase {
     func testRestoreWithoutLocalChangesDoesNotAsk() async throws {
         let spy = RestoreFilesSpy()
         try await restore(["file.txt"], of: first, spy)
-        try await waitUntil { spy.changed == 1 }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(spy.changed, 1)
         XCTAssertEqual(try read("file.txt"), "one\n")
         XCTAssertTrue(spy.asked.isEmpty)
         XCTAssertTrue(spy.failures.isEmpty)
@@ -68,8 +65,8 @@ final class FileRestoreDecisionTests: XCTestCase {
         try repo.write("file.txt", "local\n")
         let spy = RestoreFilesSpy()
         try await restore(["file.txt"], of: first, spy)
-        try await waitUntil { !spy.asked.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(spy.asked.map { $0.map(\.revision) }, [[first]])
         XCTAssertEqual(spy.asked.map { $0.map(\.paths) }, [[["file.txt"]]])
         XCTAssertEqual(try read("file.txt"), "local\n")
@@ -90,8 +87,8 @@ final class FileRestoreDecisionTests: XCTestCase {
         try repo.write("gone.txt", "untracked\n")
         let spy = RestoreFilesSpy()
         try await restore(["gone.txt"], of: second, spy)
-        try await waitUntil { !spy.asked.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(spy.asked.count, 1)
         XCTAssertEqual(try read("gone.txt"), "untracked\n")
     }
@@ -102,7 +99,6 @@ final class FileRestoreDecisionTests: XCTestCase {
         await loaded.loader.refresh()
         let revert = RevertFileChangesUseCase(context: loaded.context)
         revert.delegate = spy
-        useCases.append(revert)
         revert.revertChanges(of: try loaded.commit(commit), paths: paths)
     }
 
@@ -111,7 +107,9 @@ final class FileRestoreDecisionTests: XCTestCase {
         let head = try repo.objectName("HEAD")
         let spy = RevertFileChangesSpy()
         try await revert(["file.txt"], of: second, spy)
-        try await waitUntil { spy.changed == 1 }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(spy.changed, 1)
         XCTAssertEqual(try read("file.txt"), "one\n")
         XCTAssertEqual(try repo.objectName("HEAD"), head)
         XCTAssertEqual(try repo.git("status", "--porcelain"), " M file.txt")
@@ -123,7 +121,9 @@ final class FileRestoreDecisionTests: XCTestCase {
         try repo.write("file.txt", "local\n")
         let spy = RevertFileChangesSpy()
         try await revert(["file.txt", "gone.txt"], of: second, spy)
-        try await waitUntil { !spy.failures.isEmpty }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
+        XCTAssertEqual(spy.failures.count, 1)
         XCTAssertEqual(try read("file.txt"), "local\n")
         XCTAssertFalse(FileManager.default.fileExists(atPath: repo.url.appendingPathComponent("gone.txt").path))
     }
@@ -133,15 +133,14 @@ final class FileRestoreDecisionTests: XCTestCase {
     private func savePatch(of commit: ObjectName, _ spy: SavePatchSpy) throws {
         let save = SavePatchUseCase(repository: loaded.context.repository)
         save.delegate = spy
-        useCases.append(save)
         save.savePatch(try loaded.commit(commit))
     }
 
     func testSavePatchSuggestsANameFromTheSubjectAndWritesNothingWithoutALocation() async throws {
         let spy = SavePatchSpy()
         try savePatch(of: second, spy)
-        try await waitUntil { !spy.suggested.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(spy.suggested, ["\(second.short)-second-change-remove.patch"])
         XCTAssertTrue(spy.failures.isEmpty)
     }
@@ -152,8 +151,8 @@ final class FileRestoreDecisionTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         spy.location = url
         try savePatch(of: second, spy)
-        try await waitUntil { FileManager.default.fileExists(atPath: url.path) }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
         let patch = try String(contentsOf: url, encoding: .utf8)
         XCTAssertTrue(patch.contains("Subject: [PATCH] Second: change & remove!"), patch)
         XCTAssertTrue(patch.contains("+two"), patch)
@@ -163,7 +162,9 @@ final class FileRestoreDecisionTests: XCTestCase {
         let spy = SavePatchSpy()
         spy.location = repo.url.appendingPathComponent("missing/folder/x.patch")
         try savePatch(of: second, spy)
-        try await waitUntil { !spy.failures.isEmpty }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
+        XCTAssertEqual(spy.failures.count, 1)
     }
 }
 
@@ -175,6 +176,7 @@ private final class RestoreFilesSpy: RestoreFilesDelegate {
     private(set) var asked: [[RestoreSource]] = []
     private(set) var failures: [Error] = []
     private(set) var changed = 0
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func restoreFilesShouldOverwrite(_ files: [RestoreSource]) async -> Bool {
         asked.append(files)
@@ -183,15 +185,18 @@ private final class RestoreFilesSpy: RestoreFilesDelegate {
 
     func restoreFilesDidFail(_ error: Error) { failures.append(error) }
     func filesDidChange() { changed += 1 }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
 private final class RevertFileChangesSpy: RevertFileChangesDelegate {
     private(set) var failures: [ActionRunner.Failure] = []
     private(set) var changed = 0
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func revertFileChangesDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
     func filesDidChange() { changed += 1 }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -199,6 +204,7 @@ private final class SavePatchSpy: SavePatchDelegate {
     var location: URL?
     private(set) var suggested: [String] = []
     private(set) var failures: [Error] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func savePatchLocation(for commit: Commit, suggestedName: String) async -> URL? {
         suggested.append(suggestedName)
@@ -206,4 +212,5 @@ private final class SavePatchSpy: SavePatchDelegate {
     }
 
     func savePatchDidFail(_ error: Error) { failures.append(error) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }

@@ -8,8 +8,6 @@ import XCTest
 final class TagDecisionTests: XCTestCase {
     private var fixture: RepositoryFixture!
     private var loaded: LoadedRepository!
-    /// Use cases tell failures through `[weak self]`, so a test keeps the ones it starts alive as a tab does.
-    private var useCases: [AnyObject] = []
 
     override func setUp() async throws {
         fixture = try RepositoryFixture()
@@ -24,9 +22,6 @@ final class TagDecisionTests: XCTestCase {
     private var repo: FixtureRepo { fixture.repo }
     private var origin: FixtureRepo { fixture.origin }
 
-    /// Lets an answered action run what it started; nothing it runs may happen after this.
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(500)) }
-
     private func tags(in repo: FixtureRepo) throws -> [String] {
         try repo.git("tag", "--list").split(separator: "\n").map(String.init)
     }
@@ -38,7 +33,6 @@ final class TagDecisionTests: XCTestCase {
         spy.answer = answer
         let useCase = CreateTagUseCase(context: loaded.context)
         useCase.delegate = spy
-        useCases.append(useCase)
         useCase.createTag(at: target, subject: "c2", annotated: annotated)
         try await waitUntil { spy.asked == 1 }
         return spy
@@ -46,7 +40,9 @@ final class TagDecisionTests: XCTestCase {
 
     func testCreatesALightweightTagAtTheCommit() async throws {
         let spy = try await createTag(at: .commit(fixture.tagged), annotated: false, answering: ("v2", nil))
-        try await waitUntil { (try? self.repo.objectName("refs/tags/v2")) == self.fixture.tagged }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try repo.objectName("refs/tags/v2"), fixture.tagged)
         XCTAssertEqual(try repo.git("cat-file", "-t", "v2"), "commit")
         XCTAssertTrue(spy.failures.isEmpty)
     }
@@ -59,14 +55,17 @@ final class TagDecisionTests: XCTestCase {
     }
 
     func testCreateTagWithoutAnAnswerCreatesNothing() async throws {
-        _ = try await createTag(at: .commit(fixture.root), annotated: false, answering: nil)
-        try await settle()
+        let spy = try await createTag(at: .commit(fixture.root), annotated: false, answering: nil)
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(try tags(in: repo), ["v1"])
     }
 
     func testCreatingAnExistingTagReportsTheFailureAndKeepsIt() async throws {
         let spy = try await createTag(at: .commit(fixture.root), annotated: false, answering: ("v1", nil))
-        try await waitUntil { !spy.failures.isEmpty }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
+        XCTAssertEqual(spy.failures.count, 1)
         XCTAssertEqual(try repo.objectName("v1"), fixture.tagged)
     }
 
@@ -77,7 +76,6 @@ final class TagDecisionTests: XCTestCase {
         spy.remotes = remotes
         let useCase = DeleteTagUseCase(context: loaded.context)
         useCase.delegate = spy
-        useCases.append(useCase)
         useCase.delete(.tag(name), remoteCandidates: candidates)
         return spy
     }
@@ -85,7 +83,8 @@ final class TagDecisionTests: XCTestCase {
     /// A tag whose commits a branch reaches and no remote has goes at once, undoable.
     func testDeletingAMergedLocalTagRunsWithoutAskingAndOffersUndo() async throws {
         let spy = deleteTag("v1", candidates: [], answering: nil)
-        try await waitUntil { self.loaded.context.undoOffer != nil }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
         XCTAssertEqual(try tags(in: repo), [])
         XCTAssertTrue(spy.asked.isEmpty)
         XCTAssertEqual(loaded.context.undoOffer?.operation, "git tag --delete v1")
@@ -97,8 +96,8 @@ final class TagDecisionTests: XCTestCase {
         await loaded.loader.refresh()
 
         let spy = deleteTag("lone", candidates: [], answering: nil)
-        try await waitUntil { !spy.asked.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(spy.asked.map(\.isUnmerged), [true])
         XCTAssertEqual(try repo.objectName("lone"), lone, "no answer keeps it")
     }
@@ -106,7 +105,9 @@ final class TagDecisionTests: XCTestCase {
     func testDeletingATagTheRemoteHasDeletesItOnTheChosenRemoteToo() async throws {
         try repo.git("push", "-q", "origin", "v1")
         let spy = deleteTag("v1", candidates: [(Remote("origin"), true)], answering: [Remote("origin")])
-        try await waitUntil { (try? self.tags(in: self.origin)) == [] }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try tags(in: origin), [])
         XCTAssertEqual(try tags(in: repo), [])
         XCTAssertEqual(spy.asked.map(\.isUnmerged), [false])
         XCTAssertEqual(spy.asked.first?.candidates, ["origin"])
@@ -116,8 +117,9 @@ final class TagDecisionTests: XCTestCase {
     func testDeletingATagWithoutChoosingTheRemoteKeepsItThere() async throws {
         try repo.git("push", "-q", "origin", "v1")
         let spy = deleteTag("v1", candidates: [(Remote("origin"), true)], answering: [])
-        try await waitUntil { (try? self.tags(in: self.repo)) == [] }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try tags(in: repo), [])
         XCTAssertEqual(try tags(in: origin), ["v1"])
         XCTAssertEqual(spy.asked.count, 1)
     }
@@ -125,8 +127,8 @@ final class TagDecisionTests: XCTestCase {
     func testDeletingATagWithoutAnAnswerKeepsItEverywhere() async throws {
         try repo.git("push", "-q", "origin", "v1")
         let spy = deleteTag("v1", candidates: [(Remote("origin"), true)], answering: nil)
-        try await waitUntil { !spy.asked.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(try tags(in: repo), ["v1"])
         XCTAssertEqual(try tags(in: origin), ["v1"])
     }
@@ -135,7 +137,8 @@ final class TagDecisionTests: XCTestCase {
     func testFailedRemoteDeletionIsReportedForThatRemote() async throws {
         try repo.git("remote", "add", "gone", repo.url.appendingPathComponent("missing.git").path)
         let spy = deleteTag("v1", candidates: [(Remote("gone"), false)], answering: [Remote("gone")])
-        try await waitUntil { !spy.failures.isEmpty }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
         XCTAssertEqual(spy.failures, [Remote("gone")])
         XCTAssertEqual(try tags(in: repo), [])
     }
@@ -147,15 +150,11 @@ final class TagDecisionTests: XCTestCase {
             spy.confirmRemote = confirm
             let useCase = DeleteTagUseCase(context: loaded.context)
             useCase.delegate = spy
-            useCases.append(useCase)
             useCase.deleteRemotely(.tag("remote-only"), on: Remote("origin"))
-            try await waitUntil { spy.confirmations == 1 }
-            if confirm {
-                try await waitUntil { (try? self.tags(in: self.origin)) == [] }
-            } else {
-                try await settle()
-                XCTAssertEqual(try tags(in: origin), ["remote-only"])
-            }
+            try await waitUntil { spy.outcomes.count == 1 }
+            XCTAssertEqual(spy.confirmations, 1)
+            XCTAssertEqual(spy.outcomes, [confirm ? .succeeded : .declined])
+            XCTAssertEqual(try tags(in: origin), confirm ? [] : ["remote-only"])
         }
     }
 
@@ -165,7 +164,6 @@ final class TagDecisionTests: XCTestCase {
         let spy = SyncTagSpy()
         let useCase = SyncTagUseCase(context: loaded.context)
         useCase.delegate = spy
-        useCases.append(useCase)
         return (useCase, spy)
     }
 
@@ -173,20 +171,26 @@ final class TagDecisionTests: XCTestCase {
         try origin.git("tag", "remote-only", fixture.root)
         let (useCase, spy) = syncTag()
         useCase.fetch(.tag("remote-only"), from: Remote("origin"))
-        try await waitUntil { (try? self.repo.objectName("refs/tags/remote-only")) == self.fixture.root }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try repo.objectName("refs/tags/remote-only"), fixture.root)
         XCTAssertTrue(spy.fetchFailures.isEmpty)
     }
 
     func testFetchOfATagTheRemoteLacksReportsTheFailure() async throws {
         let (useCase, spy) = syncTag()
         useCase.fetch(.tag("missing"), from: Remote("origin"))
-        try await waitUntil { !spy.fetchFailures.isEmpty }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
+        XCTAssertEqual(spy.fetchFailures.count, 1)
     }
 
     func testPushOfANewTagRunsWithoutAsking() async throws {
         let (useCase, spy) = syncTag()
         useCase.push(.tag("v1"), to: Remote("origin"))
-        try await waitUntil { (try? self.origin.objectName("refs/tags/v1")) == self.fixture.tagged }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try origin.objectName("refs/tags/v1"), fixture.tagged)
         XCTAssertTrue(spy.replaceAsked.isEmpty)
     }
 
@@ -197,8 +201,9 @@ final class TagDecisionTests: XCTestCase {
             let (useCase, spy) = syncTag()
             spy.replace = replace
             useCase.push(.tag("v1"), to: Remote("origin"))
-            try await waitUntil { spy.replaceAsked.count == 1 }
-            try await settle()
+            try await waitUntil { spy.outcomes.count == 1 }
+            XCTAssertEqual(spy.replaceAsked.count, 1)
+            XCTAssertEqual(spy.outcomes, [replace ? .succeeded : .declined])
             XCTAssertEqual(try origin.objectName("refs/tags/v1"), replace ? fixture.tagged : fixture.root)
             XCTAssertTrue(spy.pushFailures.isEmpty, "a declined replacement is no failure")
         }
@@ -210,6 +215,7 @@ private final class CreateTagSpy: CreateTagDelegate {
     var answer: (name: String, message: String?)?
     private(set) var asked = 0
     private(set) var failures: [ActionRunner.Failure] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func createTagDetails(at target: CreateTagUseCase.Target, subject: String?, annotated: Bool) async -> (name: String, message: String?)? {
         asked += 1
@@ -217,6 +223,7 @@ private final class CreateTagSpy: CreateTagDelegate {
     }
 
     func createTagDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -227,6 +234,7 @@ private final class DeleteTagSpy: DeleteTagDelegate {
     private(set) var confirmations = 0
     /// The remote of every failure, nil for the local deletion.
     private(set) var failures: [Remote?] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func tagRemotesToDelete(_ tag: Ref, on candidates: [(remote: Remote, isChecked: Bool)], isUnmerged: Bool) async -> [Remote]? {
         asked.append((candidates.map(\.remote), isUnmerged))
@@ -239,6 +247,7 @@ private final class DeleteTagSpy: DeleteTagDelegate {
     }
 
     func tagDeleteDidFail(_ failure: ActionRunner.Failure, on remote: Remote?) { failures.append(remote) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -247,6 +256,7 @@ private final class SyncTagSpy: SyncTagDelegate {
     private(set) var replaceAsked: [Ref] = []
     private(set) var fetchFailures: [ActionRunner.Failure] = []
     private(set) var pushFailures: [ActionRunner.Failure] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func tagShouldReplace(_ tag: Ref, on remote: Remote) async -> Bool {
         replaceAsked.append(tag)
@@ -255,4 +265,5 @@ private final class SyncTagSpy: SyncTagDelegate {
 
     func tagFetchDidFail(_ failure: ActionRunner.Failure) { fetchFailures.append(failure) }
     func tagPushDidFail(_ failure: ActionRunner.Failure) { pushFailures.append(failure) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }

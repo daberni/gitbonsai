@@ -2,7 +2,7 @@ import System
 import GitEngine
 
 @MainActor
-package protocol WorktreeLockDelegate: AnyObject {
+package protocol WorktreeLockDelegate: UseCaseDelegate {
     func worktreeLock(for worktree: Worktree) async -> WorktreeLockUseCase.Lock?
     func worktreeLockDidFail(_ failure: ActionRunner.Failure, unlocking: Bool)
 }
@@ -26,14 +26,17 @@ package final class WorktreeLockUseCase {
 
     package func lock(_ worktree: Worktree) {
         Task { [self] in
-            guard let lock = await delegate?.worktreeLock(for: worktree) else { return }
-            runner.run(failed: { [weak self] failure in self?.delegate?.worktreeLockDidFail(failure, unlocking: false) }, note: "git worktree lock") {
+            guard let lock = await delegate?.worktreeLock(for: worktree) else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
+            runner.run(failed: { failure in self.delegate?.worktreeLockDidFail(failure, unlocking: false) }, note: "git worktree lock", finished: { self.delegate?.useCaseDidFinish($0) }) {
                 try await $0.repository.lockWorktree(at: worktree.path, reason: lock.reason)
             }
         }
     }
 
     package func unlock(_ path: FilePath) {
-        runner.run(failed: { [weak self] failure in self?.delegate?.worktreeLockDidFail(failure, unlocking: true) }, note: "git worktree unlock") { try await $0.repository.unlockWorktree(at: path) }
+        runner.run(failed: { failure in self.delegate?.worktreeLockDidFail(failure, unlocking: true) }, note: "git worktree unlock", finished: { self.delegate?.useCaseDidFinish($0) }) { try await $0.repository.unlockWorktree(at: path) }
     }
 }

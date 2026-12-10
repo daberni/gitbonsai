@@ -10,8 +10,6 @@ import XCTest
 final class WorktreeDecisionTests: XCTestCase {
     private var fixture: RepositoryFixture!
     private var loaded: LoadedRepository!
-    /// Use cases tell failures through `[weak self]`, so a test keeps the ones it starts alive as a tab does.
-    private var useCases: [AnyObject] = []
 
     override func setUp() async throws {
         fixture = try RepositoryFixture()
@@ -24,9 +22,6 @@ final class WorktreeDecisionTests: XCTestCase {
     }
 
     private var repo: FixtureRepo { fixture.repo }
-
-    /// Lets an answered action run what it started; nothing it runs may happen after this.
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(500)) }
 
     /// A folder next to the repository, removed with the fixture.
     private var linkedPath: FilePath { FilePath(repo.url.deletingLastPathComponent().appendingPathComponent("linked").path) }
@@ -91,7 +86,6 @@ final class WorktreeDecisionTests: XCTestCase {
     private func lockUseCase(_ spy: WorktreeLockSpy) -> WorktreeLockUseCase {
         let useCase = WorktreeLockUseCase(context: loaded.context)
         useCase.delegate = spy
-        useCases.append(useCase)
         return useCase
     }
 
@@ -109,8 +103,9 @@ final class WorktreeDecisionTests: XCTestCase {
     func testLockWithoutAnAnswerLeavesTheWorktreeUnlocked() async throws {
         let spy = WorktreeLockSpy()
         lockUseCase(spy).lock(try await secondWorktree())
-        try await waitUntil { spy.asked == 1 }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.asked, 1)
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(lockLines(), [])
     }
 
@@ -137,6 +132,7 @@ private final class WorktreeLockSpy: WorktreeLockDelegate {
     private(set) var asked = 0
     /// `unlocking` of every failure.
     private(set) var failures: [Bool] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func worktreeLock(for worktree: Worktree) async -> WorktreeLockUseCase.Lock? {
         asked += 1
@@ -144,4 +140,5 @@ private final class WorktreeLockSpy: WorktreeLockDelegate {
     }
 
     func worktreeLockDidFail(_ failure: ActionRunner.Failure, unlocking: Bool) { failures.append(unlocking) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }

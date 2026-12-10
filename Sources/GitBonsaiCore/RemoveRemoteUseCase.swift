@@ -1,7 +1,7 @@
 import GitEngine
 
 @MainActor
-package protocol RemoveRemoteDelegate: AnyObject {
+package protocol RemoveRemoteDelegate: UseCaseDelegate {
     func remoteRemovalDidFail(_ failure: ActionRunner.Failure)
 }
 
@@ -18,7 +18,7 @@ package final class RemoveRemoteUseCase {
     package func remove(_ remote: Remote) {
         let context = context
         let note = "git remote remove \(remote)"
-        context.runner.run(failed: { [weak self] failure in self?.delegate?.remoteRemovalDidFail(failure) }, note: note) { worktree in
+        context.runner.run(failed: { failure in self.delegate?.remoteRemovalDidFail(failure) }, note: note, finished: { self.delegate?.useCaseDidFinish($0) }) { worktree in
             let removed = try await worktree.repository.removeRemoteKeepingConfig(remote)
             await MainActor.run { context.undoOffer = UndoHistory.Offer(step: .remote(removed), operation: note) }
         }

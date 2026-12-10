@@ -20,11 +20,12 @@ package struct ActionRunner {
 
     let context: RepositoryContext
     /// The tab is refreshed after a failure too: a conflicting apply or pop has changed the working tree.
-    /// `focus` is the history's selection after a successful run, `failureFocus` after a failed one: an operation that moved HEAD before it failed follows it. `undo` names what a local operation may move, so the status line can offer to undo it.
-    func run(failed: @escaping FailureHandler, note: String, status: StatusLine.Command? = nil, focus: HistoryFocusBehavior = .keepSelection, failureFocus: HistoryFocusBehavior = .keepSelection, undo: UndoScope? = nil, then: (() -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
+    /// `focus` is the history's selection after a successful run, `failureFocus` after a failed one: an operation that moved HEAD before it failed follows it. `undo` names what a local operation may move, so the status line can offer to undo it. `finished` hears how the run ended, after the refresh and `then`.
+    func run(failed: @escaping FailureHandler, note: String, status: StatusLine.Command? = nil, focus: HistoryFocusBehavior = .keepSelection, failureFocus: HistoryFocusBehavior = .keepSelection, undo: UndoScope? = nil, then: (() -> Void)? = nil, finished: ((UseCaseOutcome) -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
         Task {
-            await perform(failed: failed, note: note, status: status, focus: focus, failureFocus: failureFocus, undo: undo, then: then, operation)
+            let error = await perform(failed: failed, note: note, status: status, focus: focus, failureFocus: failureFocus, undo: undo, then: then, operation)
             then?()
+            finished?(error == nil ? .succeeded : .failed)
         }
     }
 
@@ -59,17 +60,17 @@ package struct ActionRunner {
     }
 
     /// Runs a write that git may refuse for a reason the user can override, such as an unmerged branch or a worktree with changes: on that refusal it asks `shouldForce`, then runs the forced variant.
-    /// Any other failure goes to `failed`. True when the write went through.
+    /// Any other failure goes to `failed`. A refusal the user does not override ends `.declined`.
     @discardableResult
-    func performOrForce(failed: @escaping FailureHandler, note: String, forcedNote: String, undo: UndoScope? = nil, refusedBecause refusal: GitError.Kind, shouldForce: () async -> Bool, _ operation: @escaping @Sendable (Worktree, _ force: Bool) async throws -> Void) async -> Bool {
+    func performOrForce(failed: @escaping FailureHandler, note: String, forcedNote: String, undo: UndoScope? = nil, refusedBecause refusal: GitError.Kind, shouldForce: () async -> Bool, _ operation: @escaping @Sendable (Worktree, _ force: Bool) async throws -> Void) async -> UseCaseOutcome {
         let worktree = context.worktree
         let unforced: @Sendable (Worktree) async throws -> Void = { try await operation($0, false) }
-        guard let error = await perform(failed: nil, note: note, undo: undo, unforced) else { return true }
+        guard let error = await perform(failed: nil, note: note, undo: undo, unforced) else { return .succeeded }
         guard (error as? GitError)?.kind == refusal else {
             failed(await failure(error, failed: failed, note: note, status: nil, undo: undo, then: nil, in: worktree, unforced))
-            return false
+            return .failed
         }
-        guard await shouldForce() else { return false }
-        return await perform(failed: failed, note: forcedNote, undo: undo) { try await operation($0, true) } == nil
+        guard await shouldForce() else { return .declined }
+        return await perform(failed: failed, note: forcedNote, undo: undo) { try await operation($0, true) } == nil ? .succeeded : .failed
     }
 }

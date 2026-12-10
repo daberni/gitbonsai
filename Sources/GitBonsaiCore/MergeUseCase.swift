@@ -1,7 +1,7 @@
 import GitEngine
 
 @MainActor
-package protocol MergeDelegate: AnyObject {
+package protocol MergeDelegate: UseCaseDelegate {
     func mergeDidFail(_ failure: ActionRunner.Failure)
 }
 
@@ -17,6 +17,6 @@ package final class MergeUseCase {
 
     package func merge(_ branch: Ref) {
         // Git uses the provided branch name in the merge commit message.
-        runner.run(failed: { [weak self] failure in self?.delegate?.mergeDidFail(failure) }, note: "git merge", focus: .followHead, undo: .head) { try await $0.merge(Revision(branch.shortName)) }
+        runner.run(failed: { failure in self.delegate?.mergeDidFail(failure) }, note: "git merge", focus: .followHead, undo: .head, finished: { self.delegate?.useCaseDidFinish($0) }) { try await $0.merge(Revision(branch.shortName)) }
     }
 }

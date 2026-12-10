@@ -3,7 +3,7 @@ import GitEngine
 
 /// What squashing leaves to whoever runs it: the message it waits for, and that it could not be planned.
 @MainActor
-package protocol SquashDelegate: AnyObject {
+package protocol SquashDelegate: UseCaseDelegate {
     /// The message of the one commit that `count` commits become, starting from `proposed`; nil leaves it. `hint` is the status line's note on published commits it rewrites.
     func squashMessage(for count: Int, proposed: String, hint: PublishedRewrite?) async -> String?
     func squashDidFail(_ failure: ActionRunner.Failure)
@@ -38,15 +38,22 @@ package final class SquashUseCase {
                 plan = try await worktree.squashPlan(selected)
             } catch {
                 delegate?.squashDidFail(.failed(error, retryStashed: nil))
+                delegate?.useCaseDidFinish(.failed)
                 return
             }
-            guard let oldest = plan.steps.first?.commit else { return }
+            guard let oldest = plan.steps.first?.commit else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
             let count = selected.count
             let hint = await state.publishedRewrite(by: plan.base)
-            guard let message = await delegate?.squashMessage(for: count, proposed: plan.messages[oldest.id] ?? "", hint: hint) else { return }
+            guard let message = await delegate?.squashMessage(for: count, proposed: plan.messages[oldest.id] ?? "", hint: hint) else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
             plan.messages[oldest.id] = message.trimmingCharacters(in: .whitespacesAndNewlines)
             plan.autostash = hasLocalChanges
-            interactiveRebase.start(plan, command: "git rebase -i (squash \(oldest.shortID) +\(count - 1))", published: hint)
+            interactiveRebase.start(plan, command: "git rebase -i (squash \(oldest.shortID) +\(count - 1))", published: hint, ended: { self.delegate?.useCaseDidFinish($0) })
         }
     }
 }

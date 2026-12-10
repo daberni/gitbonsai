@@ -202,7 +202,9 @@ final class CheckoutCarryTests: XCTestCase {
 @MainActor
 private final class LeftInStashSpy: CheckoutDelegate {
     var left: ChangesLeftInStash?
+    private(set) var outcomes: [UseCaseOutcome] = []
     func changesLeftInStash(_ left: ChangesLeftInStash) { self.left = left }
     func checkoutDidFail(_ error: Error, fastForwarding branch: Ref, to upstream: Ref) {}
     func checkoutDidFail(_ error: Error) {}
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }

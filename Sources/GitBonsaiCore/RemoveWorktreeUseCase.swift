@@ -8,7 +8,7 @@ package protocol ForcedRemovalConfirming: AnyObject {
 }
 
 @MainActor
-package protocol RemoveWorktreeDelegate: ForcedRemovalConfirming {
+package protocol RemoveWorktreeDelegate: ForcedRemovalConfirming, UseCaseDelegate {
     func worktreeRemoval(of worktree: Worktree) async -> RemoveWorktreeUseCase.Removal?
     func worktreeShouldRemoveLocked(_ worktree: Worktree) async -> Bool
     func worktreeRemovalDidFail(_ failure: ActionRunner.Failure, deletingBranch: Bool)
@@ -26,21 +26,21 @@ package final class RemoveWorktreeUseCase {
     package enum Removal { case worktreeOnly, withBranch }
 
     private func failed(deletingBranch: Bool = false) -> ActionRunner.FailureHandler {
-        { [weak self] failure in self?.delegate?.worktreeRemovalDidFail(failure, deletingBranch: deletingBranch) }
+        { failure in self.delegate?.worktreeRemovalDidFail(failure, deletingBranch: deletingBranch) }
     }
 
     /// Asks first, with the choice to delete the worktree's branch as well; the branch goes only once the worktree is gone.
     package func remove(_ worktree: Worktree) {
-        Task {
-            guard let removal = await delegate?.worktreeRemoval(of: worktree) else { return }
-            guard await Self.remove(worktree, with: runner, failed: failed(), shouldForce: { await delegate?.confirmRemovingWithChanges(worktree) == true }) else { return }
-            guard removal == .withBranch, let branch = worktree.branch else { return }
-            await DeleteBranchUseCase.delete(branch, with: runner, failed: failed(deletingBranch: true), shouldForce: { await delegate?.confirmDeletingUnmerged(branch) == true })
+        Task { [self] in
+            guard let removal = await delegate?.worktreeRemoval(of: worktree) else { return finish(.declined) }
+            let removed = await Self.remove(worktree, with: runner, failed: failed(), shouldForce: { await delegate?.confirmRemovingWithChanges(worktree) == true })
+            guard removed == .succeeded, removal == .withBranch, let branch = worktree.branch else { return finish(removed) }
+            finish(await DeleteBranchUseCase.delete(branch, with: runner, failed: failed(deletingBranch: true), shouldForce: { await delegate?.confirmDeletingUnmerged(branch) == true }))
         }
     }
 
-    /// Removes a worktree; when git refuses it for modified or untracked files, asks `shouldForce` before removing it anyway. True when it is gone. Deleting a branch with its worktree removes the worktree the same way.
-    static func remove(_ worktree: Worktree, with runner: ActionRunner, failed: @escaping ActionRunner.FailureHandler, shouldForce: () async -> Bool) async -> Bool {
+    /// Removes a worktree; when git refuses it for modified or untracked files, asks `shouldForce` before removing it anyway. Deleting a branch with its worktree removes the worktree the same way.
+    static func remove(_ worktree: Worktree, with runner: ActionRunner, failed: @escaping ActionRunner.FailureHandler, shouldForce: () async -> Bool) async -> UseCaseOutcome {
         let path = worktree.path
         return await runner.performOrForce(failed: failed, note: "git worktree remove", forcedNote: "git worktree remove --force", refusedBecause: .dirtyWorktree, shouldForce: shouldForce) { try await $0.repository.removeWorktree(at: path, force: $1) }
     }
@@ -49,11 +49,15 @@ package final class RemoveWorktreeUseCase {
     package func removeMissing(_ worktree: Worktree) {
         let path = worktree.path
         let locked = worktree.isLocked
-        Task {
+        Task { [self] in
             if locked {
-                guard await delegate?.worktreeShouldRemoveLocked(worktree) == true else { return }
+                guard await delegate?.worktreeShouldRemoveLocked(worktree) == true else { return finish(.declined) }
             }
-            runner.run(failed: failed(), note: locked ? "git worktree remove -f -f" : "git worktree remove --force") { try await $0.repository.removeWorktree(at: path, force: true, overridingLock: locked) }
+            runner.run(failed: failed(), note: locked ? "git worktree remove -f -f" : "git worktree remove --force", finished: { self.finish($0) }) { try await $0.repository.removeWorktree(at: path, force: true, overridingLock: locked) }
         }
+    }
+
+    private func finish(_ outcome: UseCaseOutcome) {
+        delegate?.useCaseDidFinish(outcome)
     }
 }

@@ -53,8 +53,9 @@ final class HistoryRewriteTests: XCTestCase {
         let rebase = InteractiveRebaseUseCase(context: loaded.context)
         rebase.delegate = spy
         rebase.planRebase(branch: .localBranch("main"), onto: try loaded.commit(subject: "a"), namedRef: nil, detection: .plain(moving: 0))
-        try await waitUntil { spy.asked == 1 }
-        try await Task.sleep(for: .milliseconds(300))
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
+        XCTAssertEqual(spy.asked, 1)
         XCTAssertEqual(try repo.objectName("HEAD"), head)
     }
 
@@ -130,7 +131,8 @@ final class HistoryRewriteTests: XCTestCase {
         try repo.git("merge", "--no-ff", "--no-commit", "incoming")
         editor.message = "c, reworded"
         editor.onSave?()
-        try await waitUntil { !reword.isEditing || !spy.failures.isEmpty }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
 
         XCTAssertTrue(reword.isEditing, "a running merge leaves the editor open for another try")
         XCTAssertFalse(editor.isSaving)
@@ -147,8 +149,10 @@ final class HistoryRewriteTests: XCTestCase {
         let editor = try await edit(try loaded.commit(subject: "b"), with: reword, host: host)
         editor.message = "b, reworded"
         editor.onSave?()
-        try await waitUntil { (try? self.subjects()) == ["c", "b, reworded", "a"] }
-        try await waitUntil { !reword.isEditing }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try subjects(), ["c", "b, reworded", "a"])
+        XCTAssertFalse(reword.isEditing)
         XCTAssertEqual(host.refusals, 0)
         XCTAssertTrue(spy.failures.isEmpty)
     }

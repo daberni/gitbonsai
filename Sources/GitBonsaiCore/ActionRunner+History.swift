@@ -1,13 +1,13 @@
 import GitEngine
 
 @MainActor
-package protocol HistoryOperationDelegate: AnyObject {
+package protocol HistoryOperationDelegate: UseCaseDelegate {
     func historyOperationDidSkip(_ report: OperationReport)
 }
 
 extension ActionRunner {
     /// A stopped history edit may already have changed HEAD. Report skipped commits after the refresh, including on failure.
-    func runHistoryOperation(note: String, published: PublishedRewrite? = nil, failed: @escaping FailureHandler, skipped: @escaping (OperationReport) -> Void, completed: ((OperationReport?) -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> OperationReport?) {
+    func runHistoryOperation(note: String, published: PublishedRewrite? = nil, failed: @escaping FailureHandler, skipped: @escaping (OperationReport) -> Void, completed: ((OperationReport?) -> Void)? = nil, finished: ((UseCaseOutcome) -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> OperationReport?) {
         let run = OperationRun()
         let reportFailure: FailureHandler = { failure in
             if let report = run.failureReport { skipped(report) }
@@ -17,7 +17,7 @@ extension ActionRunner {
             defer { run.outcome = nil }
             guard case .success(let report)? = run.outcome else { return }
             if let completed { completed(report) } else if let report { skipped(report) }
-        }) { worktree in
+        }, finished: finished) { worktree in
             do {
                 let report = try await operation(worktree)
                 await run.end(.success(report))
@@ -28,8 +28,8 @@ extension ActionRunner {
         }
     }
 
-    func runHistoryWrite(note: String, published: PublishedRewrite? = nil, undo: UndoScope? = .head, failed: @escaping FailureHandler, then: (() -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
-        run(failed: failed, note: note, status: StatusLine.Command(line: note, published: published), focus: .followHead, failureFocus: .followHead, undo: undo, then: then, operation)
+    func runHistoryWrite(note: String, published: PublishedRewrite? = nil, undo: UndoScope? = .head, failed: @escaping FailureHandler, then: (() -> Void)? = nil, finished: ((UseCaseOutcome) -> Void)? = nil, _ operation: @escaping @Sendable (Worktree) async throws -> Void) {
+        run(failed: failed, note: note, status: StatusLine.Command(line: note, published: published), focus: .followHead, failureFocus: .followHead, undo: undo, then: then, finished: finished, operation)
     }
 }
 

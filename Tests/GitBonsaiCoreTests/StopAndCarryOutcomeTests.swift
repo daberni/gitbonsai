@@ -92,7 +92,7 @@ final class StopAndCarryOutcomeTests: XCTestCase {
         let fastForward = FastForwardUseCase(context: loaded.context)
         fastForward.delegate = spy
         fastForward.fastForward(to: .ref(.localBranch("dev"), at: dev))
-        try await waitUntil { spy.outcomes > 0 }
+        try await waitUntil { spy.outcomes.count > 0 }
         XCTAssertEqual(spy.succeeded, 1)
         XCTAssertEqual(try repo.objectName("HEAD"), dev)
         XCTAssertEqual(try String(contentsOf: repo.url.appendingPathComponent("notes.txt"), encoding: .utf8), "local\n")
@@ -106,7 +106,7 @@ final class StopAndCarryOutcomeTests: XCTestCase {
         let fastForward = FastForwardUseCase(context: loaded.context)
         fastForward.delegate = spy
         fastForward.fastForward(to: .ref(.localBranch("dev"), at: dev))
-        try await waitUntil { spy.outcomes > 0 }
+        try await waitUntil { spy.outcomes.count > 0 }
         XCTAssertEqual(spy.left.map(\.stash), ["autostash"])
         XCTAssertEqual(spy.left.first?.conflictedPaths, ["shared.txt"])
         XCTAssertTrue(spy.failures.isEmpty)
@@ -126,14 +126,14 @@ final class StopAndCarryOutcomeTests: XCTestCase {
         let fastForward = FastForwardUseCase(context: loaded.context)
         fastForward.delegate = spy
         fastForward.fastForward(to: .ref(.localBranch("dev"), at: target))
-        try await waitUntil { spy.outcomes > 0 }
+        try await waitUntil { spy.outcomes.count > 0 }
         guard case .failed(_, let retry?)? = spy.failures.first else { return XCTFail("expected a refusal with a stashed retry, got \(spy.failures)") }
 
         try repo.git("commit", "--allow-empty", "-qm", "local commit")
         let head = try repo.objectName("HEAD")
         retry { _ in XCTFail("the fast-forward tells its own delegate") }
-        try await waitUntil { spy.outcomes > 1 }
-        XCTAssertEqual(spy.outcomes, 2)
+        try await waitUntil { spy.outcomes.count > 1 }
+        XCTAssertEqual(spy.outcomes.count, 2)
         XCTAssertTrue(spy.notMoved == [.diverged] || spy.failures.count == 2, "the retry ends in a refusal: \(spy.notMoved) \(spy.failures)")
         XCTAssertTrue(try repo.git("stash", "list").isEmpty)
         XCTAssertEqual(try repo.objectName("HEAD"), head)

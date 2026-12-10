@@ -8,8 +8,6 @@ import XCTest
 final class BranchDecisionTests: XCTestCase {
     private var fixture: RepositoryFixture!
     private var loaded: LoadedRepository!
-    /// Use cases tell failures through `[weak self]`, so a test keeps the ones it starts alive as a tab does.
-    private var useCases: [AnyObject] = []
 
     override func setUp() async throws {
         fixture = try RepositoryFixture()
@@ -22,9 +20,6 @@ final class BranchDecisionTests: XCTestCase {
     }
 
     private var repo: FixtureRepo { fixture.repo }
-
-    /// Lets an answered action run what it started; nothing it runs may happen after this.
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(500)) }
 
     private func currentBranch() throws -> String { try repo.git("branch", "--show-current") }
 
@@ -74,7 +69,6 @@ final class BranchDecisionTests: XCTestCase {
         spy.name = name
         let rename = RenameBranchUseCase(context: loaded.context)
         rename.delegate = spy
-        useCases.append(rename)
         rename.rename(try loaded.ref(branch))
         try await waitUntil { !spy.asked.isEmpty }
         return spy
@@ -91,7 +85,8 @@ final class BranchDecisionTests: XCTestCase {
     func testRenameWithoutAnAnswerOrToTheSameNameKeepsTheBranch() async throws {
         for answer in [nil, "feature"] {
             let spy = try await rename("feature", answering: answer)
-            try await settle()
+            try await waitUntil { spy.outcomes.count == 1 }
+            XCTAssertEqual(spy.outcomes, [.declined])
             XCTAssertEqual(try repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads/"), "feature\nmain\nother")
             XCTAssertTrue(spy.failures.isEmpty)
         }
@@ -111,7 +106,6 @@ final class BranchDecisionTests: XCTestCase {
         spy.choice = choice
         let useCase = SetBranchUpstreamUseCase(context: loaded.context)
         useCase.delegate = spy
-        useCases.append(useCase)
         useCase.setUpstream(of: try loaded.ref(branch))
         try await waitUntil { !spy.questions.isEmpty }
         return spy
@@ -145,8 +139,9 @@ final class BranchDecisionTests: XCTestCase {
     }
 
     func testUpstreamWithoutAnAnswerKeepsIt() async throws {
-        _ = try await setUpstream(of: "feature", answering: nil)
-        try await settle()
+        let spy = try await setUpstream(of: "feature", answering: nil)
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(upstream(of: "feature"), "origin/feature")
     }
 
@@ -162,6 +157,7 @@ private final class RenameSpy: RenameBranchDelegate {
     var name: String?
     private(set) var asked: [Ref] = []
     private(set) var failures: [ActionRunner.Failure] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func renameBranchNewName(for branch: Ref) async -> String? {
         asked.append(branch)
@@ -169,6 +165,7 @@ private final class RenameSpy: RenameBranchDelegate {
     }
 
     func renameBranchDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -176,6 +173,7 @@ private final class UpstreamSpy: SetBranchUpstreamDelegate {
     var choice: SetBranchUpstreamUseCase.Choice?
     private(set) var questions: [SetBranchUpstreamUseCase.Question] = []
     private(set) var failures: [ActionRunner.Failure] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func branchUpstreamChoice(for question: SetBranchUpstreamUseCase.Question) async -> SetBranchUpstreamUseCase.Choice? {
         questions.append(question)
@@ -183,4 +181,5 @@ private final class UpstreamSpy: SetBranchUpstreamDelegate {
     }
 
     func branchUpstreamDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }

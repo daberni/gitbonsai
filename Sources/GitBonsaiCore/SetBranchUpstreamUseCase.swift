@@ -1,7 +1,7 @@
 import GitEngine
 
 @MainActor
-package protocol SetBranchUpstreamDelegate: AnyObject {
+package protocol SetBranchUpstreamDelegate: UseCaseDelegate {
     func branchUpstreamChoice(for question: SetBranchUpstreamUseCase.Question) async -> SetBranchUpstreamUseCase.Choice?
     func branchUpstreamDidFail(_ failure: ActionRunner.Failure)
 }
@@ -35,15 +35,21 @@ package final class SetBranchUpstreamUseCase {
         let suggested = if let current { catalog.item(for: current) } else { catalog.suggestedUpstream(for: branch) }
         let question = Question(branch: branch, catalog: catalog, suggested: suggested, canRemove: current != nil)
         Task { [self] in
-            guard let choice = await delegate?.branchUpstreamChoice(for: question) else { return }
+            guard let choice = await delegate?.branchUpstreamChoice(for: question) else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
 
             let upstream: Ref? = switch choice {
             case .set(let ref): ref
             case .remove: nil
             }
-            guard upstream != context.state.snapshot.refs.branch(branch)?.upstream?.trackingBranch else { return }
+            guard upstream != context.state.snapshot.refs.branch(branch)?.upstream?.trackingBranch else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
             let note = upstream == nil ? "git branch --unset-upstream" : "git branch --set-upstream-to"
-            context.runner.run(failed: { [weak self] failure in self?.delegate?.branchUpstreamDidFail(failure) }, note: note) { try await $0.repository.setUpstream(of: branch, to: upstream) }
+            context.runner.run(failed: { failure in self.delegate?.branchUpstreamDidFail(failure) }, note: note, finished: { self.delegate?.useCaseDidFinish($0) }) { try await $0.repository.setUpstream(of: branch, to: upstream) }
         }
     }
 }

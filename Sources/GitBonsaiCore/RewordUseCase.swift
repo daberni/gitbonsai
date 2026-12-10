@@ -34,7 +34,7 @@ package protocol MessageEditor: AnyObject {
 
 /// How saving an edited commit message ended, where it did not simply go through.
 @MainActor
-package protocol RewordDelegate: AnyObject {
+package protocol RewordDelegate: UseCaseDelegate {
     /// The rebase behind the reword stopped because `command` of its todo list failed; `output` is what git printed.
     func rewordDidStop(onFailedCommand command: String, output: String)
     func rewordDidFail(_ failure: ActionRunner.Failure)
@@ -83,12 +83,13 @@ package final class RewordUseCase {
 
     /// Turns the header of the shown commit into the editor; refused where the message cannot be edited.
     /// An editor the host dropped on navigation leaves its state behind; a new one starts without it.
+    /// The delegate hears of the end once editing is refused, cancelled, or a save ended; a failed save leaves the editor open for another try.
     package func begin(_ commit: Commit) {
-        guard let host else { return }
-        guard !isEditing, rebase.rewordAccess(for: commit) == .allowed else { return host.refuseEditing() }
+        guard let host else { return finish(.declined) }
+        guard !isEditing, rebase.rewordAccess(for: commit) == .allowed else { return refuse(host) }
         reveal?(commit)
         resetState()
-        guard let editor = host.beginEditingMessage(of: commit.id, message: commit.message) else { return host.refuseEditing() }
+        guard let editor = host.beginEditingMessage(of: commit.id, message: commit.message) else { return refuse(host) }
         editor.onSave = { [weak self] in self?.save() }
         editor.onCancel = { [weak self] in self?.cancel() }
         self.editor = editor
@@ -102,6 +103,16 @@ package final class RewordUseCase {
         self.editor = nil
         host?.endEditingMessage()
         onClosed?()
+        finish(.declined)
+    }
+
+    private func refuse(_ host: MessageEditingHost) {
+        host.refuseEditing()
+        finish(.declined)
+    }
+
+    private func finish(_ outcome: UseCaseOutcome) {
+        delegate?.useCaseDidFinish(outcome)
     }
 
     /// Plans the reword and says what it rewrites, once git has answered.
@@ -132,8 +143,7 @@ package final class RewordUseCase {
         let notes = StatusLine.notes(command: .command(command), published: hint)
         editor.isSaving = true
         let worktree = context.worktree
-        Task { [weak self] in
-            guard let self else { return }
+        Task { [self] in
             do {
                 // A soft reset takes the amend back and leaves what is staged as it is; a rebase leaves its own undo record.
                 let undo: UndoScope? = amend ? .reset(.soft) : nil
@@ -146,6 +156,7 @@ package final class RewordUseCase {
                     plan.messages[commit.id] = message
                     return try await worktree.startInteractiveRebase(plan)
                 }
+                var ended = UseCaseOutcome.succeeded
                 switch outcome {
                 case let .finished(rewritten):
                     if let rewritten { onRewritten?(commit.id, rewritten) }
@@ -155,20 +166,23 @@ package final class RewordUseCase {
                     // A conflict is a state of the operation in progress; only a failed command is worth a message.
                     if case let .exec(command)? = progress.stop {
                         delegate?.rewordDidStop(onFailedCommand: command, output: output)
+                        ended = .failed
                     }
                 }
-                finish(editor)
+                close(editor)
+                finish(ended)
             } catch {
                 // Nothing was rewritten: the editor stays with the text for another try.
                 editor.isSaving = false
                 await context.refresh()
                 delegate?.rewordDidFail(.failed(error, retryStashed: nil))
+                finish(.failed)
             }
         }
     }
 
     /// A save that outlived its editor, because the user moved on and began editing another commit, leaves the newer editor's state alone.
-    private func finish(_ saved: any MessageEditor) {
+    private func close(_ saved: any MessageEditor) {
         guard saved === editor else { return }
         resetState()
         onClosed?()

@@ -25,6 +25,8 @@ final class PullSpy: PullDelegate {
     func pullBranchDidFastForward(_ branch: Ref, by commits: Int, to upstream: Ref, in worktree: Worktree?) {}
     func pullBranchIsUpToDate(_ branch: Ref, with upstream: Ref, ahead: Int) {}
     func changesLeftInStash(_ left: ChangesLeftInStash) {}
+    private(set) var outcomes: [UseCaseOutcome] = []
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -43,6 +45,8 @@ final class PushSpy: PushDelegate {
     func pushDidRefuseForce(to upstream: Ref, _ error: Error) { refusedForce.append(upstream) }
     func pushDidFail(_ operation: PushUseCase.Operation, _ error: Error) { failures.append(operation) }
     func pushUpstream(forFirstPushOf branch: Ref, remotes: [Remote]) async -> (remote: Remote, branch: String)? { nil }
+    private(set) var outcomes: [UseCaseOutcome] = []
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -63,6 +67,8 @@ final class UpstreamUpdateSpy: UpstreamUpdateDelegate {
     func upstreamUpdateDidReset(_ branch: Ref, to upstream: Ref) {}
     func upstreamUpdateDidFail(_ error: Error, resetting branch: Ref, to upstream: Ref) { failures.append(error) }
     func changesLeftInStash(_ left: ChangesLeftInStash) {}
+    private(set) var outcomes: [UseCaseOutcome] = []
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -77,6 +83,8 @@ final class ResetSpy: ResetDelegate {
     }
 
     func resetDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
+    private(set) var outcomes: [UseCaseOutcome] = []
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -93,6 +101,8 @@ final class StagingSpy: StagingDelegate {
 
     func stagingShouldDiscard(_ target: StagingUseCase.DiscardTarget) async -> Bool { false }
     func stagingDidFail(_ operation: StagingUseCase.Operation, _ failure: ActionRunner.Failure) { failures.append(failure) }
+    private(set) var outcomes: [UseCaseOutcome] = []
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -111,6 +121,8 @@ final class DeleteBranchSpy: DeleteBranchDelegate {
     func deleteBranchTargets(_ deletion: BranchDeletion) async -> [BranchDeletion.Target]? { nil }
     func confirmRemovingWithChanges(_ worktree: Worktree) async -> Bool { false }
     func confirmDeletingUnmerged(_ branch: Ref) async -> Bool { false }
+    private(set) var outcomes: [UseCaseOutcome] = []
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -127,6 +139,8 @@ final class RemoveWorktreeSpy: RemoveWorktreeDelegate {
     func worktreeRemovalDidFail(_ failure: ActionRunner.Failure, deletingBranch: Bool) {}
     func confirmRemovingWithChanges(_ worktree: Worktree) async -> Bool { false }
     func confirmDeletingUnmerged(_ branch: Ref) async -> Bool { false }
+    private(set) var outcomes: [UseCaseOutcome] = []
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -136,13 +150,12 @@ final class FastForwardSpy: FastForwardDelegate {
     private(set) var failures: [ActionRunner.Failure] = []
     private(set) var succeeded = 0
 
-    /// Every outcome told so far.
-    var outcomes: Int { left.count + notMoved.count + failures.count + succeeded }
-
     func fastForwardDidSucceed(_ branch: Ref, by commits: Int, to target: FastForwardUseCase.Target) { succeeded += 1 }
     func fastForwardDidNotMove(_ branch: Ref, to target: FastForwardUseCase.Target, because reason: FastForwardUseCase.Refusal) { notMoved.append(reason) }
     func fastForwardDidFail(_ branch: Ref, _ failure: ActionRunner.Failure) { failures.append(failure) }
     func changesLeftInStash(_ left: ChangesLeftInStash) { self.left.append(left) }
+    private(set) var outcomes: [UseCaseOutcome] = []
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -160,6 +173,8 @@ final class InteractiveRebaseSpy: InteractiveRebaseDelegate {
     func interactiveRebaseDidFail(_ operation: InteractiveRebaseUseCase.Operation, _ failure: ActionRunner.Failure) { failures.append(failure) }
     func interactiveRebaseDidStop(onFailedCommand command: String, output: String) {}
     func changesLeftInStash(_ left: ChangesLeftInStash) {}
+    private(set) var outcomes: [UseCaseOutcome] = []
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -168,6 +183,8 @@ final class RewordSpy: RewordDelegate {
 
     func rewordDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
     func rewordDidStop(onFailedCommand command: String, output: String) {}
+    private(set) var outcomes: [UseCaseOutcome] = []
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 /// A detail panel that hands out editors without views.

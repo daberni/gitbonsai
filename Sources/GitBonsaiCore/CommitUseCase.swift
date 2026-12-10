@@ -2,7 +2,7 @@ import GitEngine
 
 /// Reports the commit outcome before the repository state is refreshed.
 @MainActor
-package protocol CommitDelegate: AnyObject {
+package protocol CommitDelegate: UseCaseDelegate {
     func commitDidSucceed()
     func commitDidFail(_ operation: CommitUseCase.Operation, _ failure: ActionRunner.Failure)
 }
@@ -43,6 +43,7 @@ package final class CommitUseCase {
     /// `head` is the commit an amend replaces: the one whose message was loaded for editing.
     package func run(_ operation: Operation, message: String, signOff: Bool, amending head: ObjectName? = nil) async {
         let worktree = context.worktree
+        let outcome: UseCaseOutcome
         do {
             // A soft reset can undo an amend without touching the working tree or index.
             let undo: UndoScope? = operation == .amend ? .reset(.soft) : nil
@@ -58,9 +59,12 @@ package final class CommitUseCase {
                 }
             }
             delegate?.commitDidSucceed()
+            outcome = .succeeded
         } catch {
             delegate?.commitDidFail(operation, .failed(error, retryStashed: nil))
+            outcome = .failed
         }
         await context.refresh()
+        delegate?.useCaseDidFinish(outcome)
     }
 }

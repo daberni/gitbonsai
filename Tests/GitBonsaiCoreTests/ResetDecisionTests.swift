@@ -55,7 +55,8 @@ final class ResetDecisionTests: XCTestCase {
     func testHardResetOverChangesAsksAndDoesNothingOnNo() async throws {
         try repo.write("three.txt", "uncommitted\n")
         try await runReset(to: fixture.root)
-        try await Task.sleep(for: .milliseconds(300))
+        try await waitUntil { self.spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(spy.losses, [.localChanges])
         XCTAssertEqual(try headSHA(), fixture.head)
         XCTAssertNil(loaded.context.undoOffer)

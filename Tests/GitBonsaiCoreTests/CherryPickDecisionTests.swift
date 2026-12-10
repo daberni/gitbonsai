@@ -6,8 +6,10 @@ import XCTest
 @MainActor
 private final class CherryPickSpy: CherryPickDelegate {
     private(set) var failures: [ActionRunner.Failure] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
     func cherryPickDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
     func historyOperationDidSkip(_ report: OperationReport) {}
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 /// Cherry-picking a commit of another branch onto HEAD.

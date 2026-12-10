@@ -3,7 +3,7 @@ import GitEngine
 
 /// What the interactive rebase leaves to whoever runs it: the plan it waits for, and how it ended.
 @MainActor
-package protocol InteractiveRebaseDelegate: ChangesLeftInStashReporting {
+package protocol InteractiveRebaseDelegate: ChangesLeftInStashReporting, UseCaseDelegate {
     /// The plan as the user left `question.model`; nil leaves it.
     func interactiveRebasePlan(for question: InteractiveRebaseUseCase.Question) async -> RebasePlan?
     /// The rebase stopped because `command` of its todo list failed; `output` is what git printed.
@@ -118,7 +118,7 @@ package final class InteractiveRebaseUseCase {
 
     /// Asks for the plan of a rebase of the current branch onto a candidate, with the detected base.
     package func planRebase(onto candidate: Candidate) {
-        guard let branch = context.state.currentBranch, let commit = candidate.commit else { return }
+        guard let branch = context.state.currentBranch, let commit = candidate.commit else { return finish(.declined) }
         guard !candidate.isInPlace else { return planRebase(branch: branch, onto: commit, namedRef: candidate.ref, detection: .plain(moving: 0)) }
         let worktree = context.worktree
         let targetRef = candidate.ref.kind == .tag ? nil : candidate.ref
@@ -151,9 +151,9 @@ package final class InteractiveRebaseUseCase {
         let worktree = context.worktree
         let hasLocalChanges = context.state.status?.entries.contains { !$0.isUntracked && !$0.isIgnored } ?? false
         let upstream = context.state.currentUpstream?.shortName
-        guard !isPlanning else { return }
+        guard !isPlanning else { return finish(.declined) }
         isPlanning = true
-        Task {
+        Task { [self] in
             defer { isPlanning = false }
             do {
                 let range = try await worktree.rebaseRange(onto: target.id, detection: detection)
@@ -165,10 +165,11 @@ package final class InteractiveRebaseUseCase {
                 let refs = (try? await repository.refListing()) ?? RefListing()
                 let catalog = RefCatalog(refs: refs, current: suggestions.items, leavingOut: [branch], worktreesByBranch: context.state.snapshot.worktreesByBranch)
                 let question = Question(model: model, base: suggestions.initial, catalog: catalog, worktree: worktree, initialNote: Self.note(for: detection, range: range))
-                guard let plan = await delegate?.interactiveRebasePlan(for: question) else { return }
-                start(plan, command: Self.command(plan), published: model.published)
+                guard let plan = await delegate?.interactiveRebasePlan(for: question) else { return finish(.declined) }
+                start(plan, command: Self.command(plan), published: model.published, ended: finish)
             } catch {
                 report(error, .plan)
+                finish(.failed)
             }
         }
     }
@@ -213,14 +214,15 @@ package final class InteractiveRebaseUseCase {
 
     package func singleStep(_ step: RebaseSingleStep, _ commit: Commit, branch: Ref) {
         let worktree = context.worktree
-        Task {
+        Task { [self] in
             do {
                 let plan = try await worktree.singleStepPlan(step, commit: commit.id)
                 let hint = await context.state.publishedRewrite(by: plan.base)
                 // Dropping and moving run without asking: the status line's Undo resets the branch to ORIG_HEAD.
-                start(plan, command: Self.command(plan), published: hint, step: .rebaseStep(step, commit.id))
+                start(plan, command: Self.command(plan), published: hint, step: .rebaseStep(step, commit.id), ended: finish)
             } catch {
                 report(error, .singleStep)
+                finish(.failed)
             }
         }
     }
@@ -228,10 +230,12 @@ package final class InteractiveRebaseUseCase {
     // MARK: Running
 
     /// Runs the plan. An `edit` stop or a conflict is the operation in progress, which says what comes next; a failed command is also reported.
-    /// `finished` runs when the rebase went through without stopping and brought the local changes back cleanly.
-    func start(_ plan: RebasePlan, command: String, published: PublishedRewrite?, step: StatusLine.Note? = nil, finished: (@MainActor () -> Void)? = nil) {
+    /// `finished` runs when the rebase went through without stopping and brought the local changes back cleanly. `ended` hears last how it ended: a stop on a failed command as failed, a stop on a conflict or an edit as succeeded, since the operation goes on from there.
+    func start(_ plan: RebasePlan, command: String, published: PublishedRewrite?, step: StatusLine.Note? = nil, finished: (@MainActor () -> Void)? = nil, ended: (@MainActor (UseCaseOutcome) -> Void)? = nil) {
         let worktree = context.worktree
-        Task {
+        Task { [self] in
+            var result = UseCaseOutcome.succeeded
+            defer { ended?(result) }
             do {
                 let outcome = try await context.write(operation: command) { try await Signposts.measure("rebase.interactive", command) { try await worktree.startInteractiveRebase(plan) } }
                 await context.refresh(notes: StatusLine.notes(command: step ?? .command(command), published: published), focus: .followHead)
@@ -247,13 +251,19 @@ package final class InteractiveRebaseUseCase {
                     // A conflict or an edit stop is a state of the operation in progress; only a failed command is worth a message.
                     if case let .exec(command)? = progress.stop {
                         delegate?.interactiveRebaseDidStop(onFailedCommand: command, output: output)
+                        result = .failed
                     }
                 }
             } catch {
                 await context.refresh(focus: .followHead)
                 report(error, .rebase)
+                result = .failed
             }
         }
+    }
+
+    private func finish(_ outcome: UseCaseOutcome) {
+        delegate?.useCaseDidFinish(outcome)
     }
 
     private func report(_ error: Error, _ operation: Operation) {

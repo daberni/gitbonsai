@@ -2,7 +2,7 @@ import GitEngine
 import System
 
 @MainActor
-package protocol CreateWorktreeDelegate: AnyObject {
+package protocol CreateWorktreeDelegate: UseCaseDelegate {
     func showWorktreeCreation(from start: CreationStart?)
 }
 
@@ -36,5 +36,6 @@ package final class CreateWorktreeUseCase {
             operation = { try await $0.repository.addWorktree(at: path, revision: start, newBranch: nil) }
         }
         if let error = await runner.perform(failed: nil, note: note, operation) { throw error }
+        delegate?.useCaseDidFinish(.succeeded)
     }
 }

@@ -8,8 +8,6 @@ import XCTest
 final class RemoteDecisionTests: XCTestCase {
     private var fixture: RepositoryFixture!
     private var loaded: LoadedRepository!
-    /// Use cases tell failures through `[weak self]`, so a test keeps the ones it starts alive as a tab does.
-    private var useCases: [AnyObject] = []
 
     override func setUp() async throws {
         fixture = try RepositoryFixture()
@@ -23,9 +21,6 @@ final class RemoteDecisionTests: XCTestCase {
 
     private var repo: FixtureRepo { fixture.repo }
 
-    /// Lets an answered action run what it started; nothing it runs may happen after this.
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(500)) }
-
     private func remoteURL(_ name: String) -> String? { try? repo.git("remote", "get-url", name) }
 
     private func remotes() throws -> [String] { try repo.git("remote").split(separator: "\n").map(String.init) }
@@ -33,7 +28,6 @@ final class RemoteDecisionTests: XCTestCase {
     private func editRemote(_ spy: EditRemoteSpy) -> EditRemoteUseCase {
         let useCase = EditRemoteUseCase(context: loaded.context)
         useCase.delegate = spy
-        useCases.append(useCase)
         return useCase
     }
 
@@ -44,7 +38,9 @@ final class RemoteDecisionTests: XCTestCase {
         spy.request = EditRemoteUseCase.Request(name: Remote("mirror"), url: fixture.origin.path, fetch: true)
         editRemote(spy).add()
 
-        try await waitUntil { (try? self.repo.objectName("refs/remotes/mirror/feature")) == self.fixture.feature }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try repo.objectName("refs/remotes/mirror/feature"), fixture.feature)
         XCTAssertEqual(spy.questions.map(\.mode), [.add])
         XCTAssertEqual(spy.questions.first?.existing, [Remote("origin")])
         XCTAssertEqual(remoteURL("mirror"), fixture.origin.path)
@@ -56,16 +52,18 @@ final class RemoteDecisionTests: XCTestCase {
         spy.request = EditRemoteUseCase.Request(name: Remote("mirror"), url: fixture.origin.path, fetch: false)
         editRemote(spy).add()
 
-        try await waitUntil { self.remoteURL("mirror") != nil }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(remoteURL("mirror"), fixture.origin.path)
         XCTAssertEqual(try repo.git("for-each-ref", "refs/remotes/mirror/"), "")
     }
 
     func testAddWithoutAnAnswerAddsNothing() async throws {
         let spy = EditRemoteSpy()
         editRemote(spy).add()
-        try await waitUntil { spy.questions.count == 1 }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
+        XCTAssertEqual(spy.questions.count, 1)
         XCTAssertEqual(try remotes(), ["origin"])
     }
 
@@ -73,8 +71,8 @@ final class RemoteDecisionTests: XCTestCase {
         let spy = EditRemoteSpy()
         spy.request = EditRemoteUseCase.Request(name: Remote("origin"), url: "/elsewhere", fetch: true)
         editRemote(spy).add()
-        try await waitUntil { !spy.failures.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
         XCTAssertEqual(spy.failures, [.add])
         XCTAssertEqual(remoteURL("origin"), fixture.origin.path)
     }
@@ -88,9 +86,11 @@ final class RemoteDecisionTests: XCTestCase {
         try await waitUntil { spy.questions.count == 1 }
         useCase.add()
         useCase.edit(Remote("origin"))
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 2 }
+        XCTAssertEqual(spy.outcomes, [.declined, .declined])
         XCTAssertEqual(spy.questions.count, 1)
         spy.answer(nil)
+        try await waitUntil { spy.outcomes.count == 3 }
     }
 
     // MARK: Edit
@@ -100,7 +100,9 @@ final class RemoteDecisionTests: XCTestCase {
         spy.request = EditRemoteUseCase.Request(name: Remote("upstream"), url: "/elsewhere", fetch: false)
         editRemote(spy).edit(Remote("origin"))
 
-        try await waitUntil { self.remoteURL("upstream") == "/elsewhere" }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(remoteURL("upstream"), "/elsewhere")
         XCTAssertEqual(spy.questions.map(\.mode), [.edit(name: Remote("origin"), url: fixture.origin.path)])
         XCTAssertEqual(try remotes(), ["upstream"])
         XCTAssertEqual(try repo.objectName("refs/remotes/upstream/feature"), fixture.feature, "a rename keeps the remote branches")
@@ -111,15 +113,17 @@ final class RemoteDecisionTests: XCTestCase {
         let spy = EditRemoteSpy()
         spy.request = EditRemoteUseCase.Request(name: Remote("origin"), url: "/elsewhere", fetch: false)
         editRemote(spy).edit(Remote("origin"))
-        try await waitUntil { self.remoteURL("origin") == "/elsewhere" }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(remoteURL("origin"), "/elsewhere")
         XCTAssertEqual(try remotes(), ["origin"])
     }
 
     func testEditWithoutAnAnswerChangesNothing() async throws {
         let spy = EditRemoteSpy()
         editRemote(spy).edit(Remote("origin"))
-        try await waitUntil { spy.questions.count == 1 }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(try remotes(), ["origin"])
         XCTAssertEqual(remoteURL("origin"), fixture.origin.path)
     }
@@ -130,8 +134,8 @@ final class RemoteDecisionTests: XCTestCase {
         let spy = EditRemoteSpy()
         spy.request = EditRemoteUseCase.Request(name: Remote("mirror"), url: "/elsewhere", fetch: false)
         editRemote(spy).edit(Remote("origin"))
-        try await waitUntil { !spy.failures.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
         XCTAssertEqual(spy.failures, [.edit])
         XCTAssertEqual(remoteURL("origin"), fixture.origin.path)
         XCTAssertEqual(remoteURL("mirror"), "/mirror")
@@ -144,11 +148,11 @@ final class RemoteDecisionTests: XCTestCase {
         let spy = RemoveRemoteSpy()
         let useCase = RemoveRemoteUseCase(context: loaded.context)
         useCase.delegate = spy
-        useCases.append(useCase)
         useCase.remove(Remote("origin"))
 
-        try await waitUntil { (try? self.remotes()) == [] }
-        try await waitUntil { self.loaded.context.undoOffer != nil }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try remotes(), [])
         let offer = try XCTUnwrap(loaded.context.undoOffer)
         XCTAssertEqual(offer.operation, "git remote remove origin")
         XCTAssertEqual(try repo.git("for-each-ref", "refs/remotes/origin/"), "")
@@ -163,9 +167,10 @@ final class RemoteDecisionTests: XCTestCase {
         let spy = RemoveRemoteSpy()
         let useCase = RemoveRemoteUseCase(context: loaded.context)
         useCase.delegate = spy
-        useCases.append(useCase)
         useCase.remove(Remote("missing"))
-        try await waitUntil { spy.failures == 1 }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
+        XCTAssertEqual(spy.failures, 1)
         XCTAssertNil(loaded.context.undoOffer)
         XCTAssertEqual(try remotes(), ["origin"])
     }
@@ -178,6 +183,7 @@ private final class EditRemoteSpy: EditRemoteDelegate {
     var holdsAnswer = false
     private(set) var questions: [EditRemoteUseCase.Question] = []
     private(set) var failures: [EditRemoteUseCase.Operation] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
     private var pending: CheckedContinuation<EditRemoteUseCase.Request?, Never>?
 
     func remoteDetails(_ question: EditRemoteUseCase.Question) async -> EditRemoteUseCase.Request? {
@@ -192,11 +198,14 @@ private final class EditRemoteSpy: EditRemoteDelegate {
     }
 
     func remoteEditDidFail(_ operation: EditRemoteUseCase.Operation, _ failure: ActionRunner.Failure) { failures.append(operation) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
 private final class RemoveRemoteSpy: RemoveRemoteDelegate {
     private(set) var failures = 0
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func remoteRemovalDidFail(_ failure: ActionRunner.Failure) { failures += 1 }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }

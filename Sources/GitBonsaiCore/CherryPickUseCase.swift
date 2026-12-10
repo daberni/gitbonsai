@@ -16,7 +16,7 @@ package final class CherryPickUseCase {
 
     package func cherryPick(_ commit: Commit) {
         let note = "git cherry-pick"
-        runner.runHistoryOperation(note: note, failed: { [weak self] failure in self?.delegate?.cherryPickDidFail(failure) }, skipped: { [weak self] report in self?.delegate?.historyOperationDidSkip(report) }) { worktree in
+        runner.runHistoryOperation(note: note, failed: { failure in self.delegate?.cherryPickDidFail(failure) }, skipped: { report in self.delegate?.historyOperationDidSkip(report) }, finished: { self.delegate?.useCaseDidFinish($0) }) { worktree in
             try await worktree.cherryPick(commit)
             return nil
         }

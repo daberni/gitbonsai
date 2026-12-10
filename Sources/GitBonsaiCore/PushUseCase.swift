@@ -3,7 +3,7 @@ import GitEngine
 
 /// What a push leaves to whoever runs it: the decisions it waits for, and how it ended when it did not go through. "Pull and Push again" hands the pull to `PullUseCase`, whose delegate answers for it.
 @MainActor
-package protocol PushDelegate: AnyObject {
+package protocol PushDelegate: UseCaseDelegate {
     // MARK: Decisions
 
     /// The remote and the branch's name there for the first push of `branch`, which sets its upstream; nil leaves it.
@@ -81,7 +81,7 @@ package final class PushUseCase {
 
     /// The checked-out branch to its upstream, or its first push when it has none.
     package func pushCurrent() {
-        guard CommandRules.push(context.state.commandState) == nil else { return }
+        guard CommandRules.push(context.state.commandState) == nil else { return finish(.declined) }
         guard case .toUpstream(let branch, let upstream) = offeredForCurrent else { return firstPush() }
         push(branch, to: upstream)
     }
@@ -91,56 +91,66 @@ package final class PushUseCase {
     }
 
     /// A rejection because the remote has other commits offers to pull first and push again, or to overwrite with `--force-with-lease`, which still refuses when the remote moved since the last fetch.
+    /// The push ends after the step the user chose.
     package func push(_ variant: PushVariant, upstream: Ref) {
-        run(variant, .push) { [weak self] error in
-            guard let self, error.kind == .rejectedNonFastForward, case .branch(let branch, let remote, let remoteBranch, let setUpstream, false) = variant else { return false }
+        Task { [self] in finish(await pushOrRecover(variant, upstream: upstream)) }
+    }
+
+    private func pushOrRecover(_ variant: PushVariant, upstream: Ref) async -> UseCaseOutcome {
+        await run(variant, .push) { [self] error in
+            guard error.kind == .rejectedNonFastForward, case .branch(let branch, let remote, let remoteBranch, let setUpstream, false) = variant else { return nil }
             let canPullFirst = branch == context.state.currentBranch && context.state.currentUpstream == upstream && CommandRules.pull(context.state.commandState) == nil
             switch await delegate?.pushChoice(forRejected: branch, upstream: upstream, canPullFirst: canPullFirst, error: error) ?? .leave {
             case .pullAndPushAgain:
-                guard canPullFirst, await pull.invoke(PullVariant(mode: context.state.snapshot.defaultPullMode)) else { break }
-                push(variant, upstream: upstream)
+                guard canPullFirst else { return .declined }
+                // The pull's own delegate hears how it ended.
+                guard await pull.invoke(PullVariant(mode: context.state.snapshot.defaultPullMode)) else { return .failed }
+                return await pushOrRecover(variant, upstream: upstream)
             case .forceWithLease:
-                forcePush(.branch(branch, remote: remote, remoteBranch: remoteBranch, setUpstream: setUpstream, forceWithLease: true), upstream: upstream)
+                return await forcePush(.branch(branch, remote: remote, remoteBranch: remoteBranch, setUpstream: setUpstream, forceWithLease: true), upstream: upstream)
             case .leave:
-                break
+                return .declined
             }
-            return true
         }
     }
 
-    private func forcePush(_ variant: PushVariant, upstream: Ref) {
-        run(variant, .forcePush) { [weak self] error in
-            guard let self, error.kind == .staleLease else { return false }
+    private func forcePush(_ variant: PushVariant, upstream: Ref) async -> UseCaseOutcome {
+        await run(variant, .forcePush) { [self] error in
+            guard error.kind == .staleLease else { return nil }
             // The history shows what is new on the remote, so nothing is overwritten unseen; the status line names the fetch.
             if case .branch(_, let remote, _, _, _) = variant { _ = await fetchUseCase.fetch(.remote(remote, prune: false)) }
             delegate?.pushDidRefuseForce(to: upstream, error)
-            return true
+            return .failed
         }
     }
 
     /// The first push of `branch`, the checked-out one by default, to the remote and under the name the delegate gives; the push sets the upstream.
     package func firstPush(of branch: Ref? = nil) {
-        guard let branch = branch ?? context.state.currentBranch, CommandRules.pushToRemote(context.state.commandState) == nil else { return }
-        Task {
-            guard let target = await delegate?.pushUpstream(forFirstPushOf: branch, remotes: remotes) else { return }
-            push(.branch(branch, remote: target.remote, remoteBranch: .localBranch(target.branch), setUpstream: true, forceWithLease: false), upstream: .remoteBranch(target.branch, on: target.remote))
+        guard let branch = branch ?? context.state.currentBranch, CommandRules.pushToRemote(context.state.commandState) == nil else { return finish(.declined) }
+        Task { [self] in
+            guard let target = await delegate?.pushUpstream(forFirstPushOf: branch, remotes: remotes) else { return finish(.declined) }
+            let variant = PushVariant.branch(branch, remote: target.remote, remoteBranch: .localBranch(target.branch), setUpstream: true, forceWithLease: false)
+            finish(await pushOrRecover(variant, upstream: .remoteBranch(target.branch, on: target.remote)))
         }
     }
 
     package func pushTags(to remote: Remote) {
-        run(.tags(remote: remote), .pushTags) { _ in false }
+        Task { [self] in finish(await run(.tags(remote: remote), .pushTags) { _ in nil }) }
     }
 
-    /// Runs a push and refreshes the tab. `handle` may take over a failure and returns true when it did; otherwise the delegate hears of it.
+    private func finish(_ outcome: UseCaseOutcome) {
+        delegate?.useCaseDidFinish(outcome)
+    }
+
+    /// Runs a push and refreshes the tab. `handle` may take over a failure and returns how it ended when it did; otherwise the delegate hears of it.
     /// The push has ended by then: a question about its failure must not keep a push showing as under way.
-    private func run(_ variant: PushVariant, _ operation: Operation, handle: @escaping (GitError) async -> Bool) {
+    private func run(_ variant: PushVariant, _ operation: Operation, handle: (GitError) async -> UseCaseOutcome?) async -> UseCaseOutcome {
         let repository = context.state.repository
-        Task {
-            guard CommandRules.pushToRemote(context.state.commandState) == nil else { return }
-            guard let error = await context.state.remoteActivity.run(.push, { [self] in await pushAndRefresh(variant, repository: repository) }) else { return }
-            if let gitError = error as? GitError, await handle(gitError) { return }
-            delegate?.pushDidFail(operation, error)
-        }
+        guard CommandRules.pushToRemote(context.state.commandState) == nil else { return .declined }
+        guard let error = await context.state.remoteActivity.run(.push, { [self] in await pushAndRefresh(variant, repository: repository) }) else { return .succeeded }
+        if let gitError = error as? GitError, let outcome = await handle(gitError) { return outcome }
+        delegate?.pushDidFail(operation, error)
+        return .failed
     }
 
     /// The error of a push that failed; nil when it went through or was cancelled.

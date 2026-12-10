@@ -1,7 +1,7 @@
 import GitEngine
 
 @MainActor
-package protocol EditRemoteDelegate: AnyObject {
+package protocol EditRemoteDelegate: UseCaseDelegate {
     func remoteDetails(_ question: EditRemoteUseCase.Question) async -> EditRemoteUseCase.Request?
     func remoteEditDidFail(_ operation: EditRemoteUseCase.Operation, _ failure: ActionRunner.Failure)
 }
@@ -49,38 +49,63 @@ package final class EditRemoteUseCase {
     package enum Operation { case add, fetch, edit }
 
     private func failed(_ operation: Operation) -> ActionRunner.FailureHandler {
-        { [weak self] failure in self?.delegate?.remoteEditDidFail(operation, failure) }
+        { failure in self.delegate?.remoteEditDidFail(operation, failure) }
     }
 
     package func add() {
-        guard !isAsking else { return }
+        guard !isAsking else {
+            delegate?.useCaseDidFinish(.declined)
+            return
+        }
         isAsking = true
         Task {
             let existing = Set((try? await repository.remotes()) ?? [])
             let request = await delegate?.remoteDetails(Question(mode: .add, repository: repository, existing: existing))
             isAsking = false
-            guard let request else { return }
-            guard await runner.perform(failed: failed(.add), note: "git remote add", { try await $0.repository.addRemote(request.name, url: request.url) }) == nil, request.fetch else { return }
+            guard let request else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
+            guard await runner.perform(failed: failed(.add), note: "git remote add", { try await $0.repository.addRemote(request.name, url: request.url) }) == nil else {
+                delegate?.useCaseDidFinish(.failed)
+                return
+            }
+            guard request.fetch else {
+                delegate?.useCaseDidFinish(.succeeded)
+                return
+            }
             let fetch = FetchVariant.remote(request.name, prune: false)
-            await runner.perform(failed: failed(.fetch), note: fetch.commandLine) { try await $0.repository.fetch(fetch) }
+            let error = await runner.perform(failed: failed(.fetch), note: fetch.commandLine) { try await $0.repository.fetch(fetch) }
+            delegate?.useCaseDidFinish(error == nil ? .succeeded : .failed)
         }
     }
 
     package func edit(_ remote: Remote) {
-        guard !isAsking else { return }
+        guard !isAsking else {
+            delegate?.useCaseDidFinish(.declined)
+            return
+        }
         isAsking = true
         Task {
             let remotes = (try? await repository.remotes()) ?? []
             let url = remotes.first { $0 == remote }?.url ?? ""
             let request = await delegate?.remoteDetails(Question(mode: .edit(name: remote, url: url), repository: repository, existing: Set(remotes)))
             isAsking = false
-            guard let request else { return }
+            guard let request, request.name != remote || request.url != url else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
             if request.name != remote {
-                guard await runner.perform(failed: failed(.edit), note: "git remote rename", { try await $0.repository.renameRemote(remote, to: request.name) }) == nil else { return }
+                guard await runner.perform(failed: failed(.edit), note: "git remote rename", { try await $0.repository.renameRemote(remote, to: request.name) }) == nil else {
+                    delegate?.useCaseDidFinish(.failed)
+                    return
+                }
             }
+            var error: Error?
             if request.url != url {
-                await runner.perform(failed: failed(.edit), note: "git remote set-url") { try await $0.repository.setRemoteURL(request.name, url: request.url) }
+                error = await runner.perform(failed: failed(.edit), note: "git remote set-url") { try await $0.repository.setRemoteURL(request.name, url: request.url) }
             }
+            delegate?.useCaseDidFinish(error == nil ? .succeeded : .failed)
         }
     }
 }

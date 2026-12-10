@@ -1,7 +1,7 @@
 import GitEngine
 
 @MainActor
-package protocol RenameBranchDelegate: AnyObject {
+package protocol RenameBranchDelegate: UseCaseDelegate {
     func renameBranchNewName(for branch: Ref) async -> String?
     func renameBranchDidFail(_ failure: ActionRunner.Failure)
 }
@@ -17,8 +17,11 @@ package final class RenameBranchUseCase {
 
     package func rename(_ branch: Ref) {
         Task { [self] in
-            guard let name = await delegate?.renameBranchNewName(for: branch).map(Ref.localBranch), name != branch else { return }
-            runner.run(failed: { [weak self] failure in self?.delegate?.renameBranchDidFail(failure) }, note: "git branch -m") { try await $0.repository.renameBranch(branch, to: name) }
+            guard let name = await delegate?.renameBranchNewName(for: branch).map(Ref.localBranch), name != branch else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
+            runner.run(failed: { failure in self.delegate?.renameBranchDidFail(failure) }, note: "git branch -m", finished: { self.delegate?.useCaseDidFinish($0) }) { try await $0.repository.renameBranch(branch, to: name) }
         }
     }
 }

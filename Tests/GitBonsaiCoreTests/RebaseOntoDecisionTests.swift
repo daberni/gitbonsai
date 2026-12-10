@@ -8,11 +8,13 @@ private final class RebaseOntoSpy: RebaseOntoDelegate {
     private(set) var failures: [ActionRunner.Failure] = []
     private(set) var ownCommits: [(branch: Ref, count: Int, without: RebaseBase.Reason)] = []
     private(set) var left: [ChangesLeftInStash] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func rebaseOntoDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
     func rebaseOntoDidRebaseOwnCommits(of branch: Ref, count: Int, without reason: RebaseBase.Reason) { ownCommits.append((branch, count, reason)) }
     func historyOperationDidSkip(_ report: OperationReport) {}
     func changesLeftInStash(_ left: ChangesLeftInStash) { self.left.append(left) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 /// The one-click rebase of the current branch: which form a commit offers, only the branch's own commits on a clear base, and a plain rebase otherwise.
@@ -125,6 +127,8 @@ final class RebaseOntoDecisionTests: XCTestCase {
         guard case .stoppedOnConflicts(.rebase, let files) = spy.failures[0] else { return XCTFail("expected a stop, got \(spy.failures)") }
         XCTAssertEqual(files, ["a.txt"])
         XCTAssertEqual(try repo.objectName("work"), work, "the branch moves only once the rebase finishes")
+        try await waitUntil { self.spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
     }
 
     /// The plain rebase carries local changes with `--autostash`; when they conflict on the new base they stay in git's autostash and the delegate hears it.
@@ -140,7 +144,8 @@ final class RebaseOntoDecisionTests: XCTestCase {
         try await load()
 
         await use.rebase(.localBranch("work"), onto: main, targetRef: try loaded.ref("main"), detection: .plain(moving: 1))
-        try await waitUntil { !self.spy.left.isEmpty }
+        try await waitUntil { self.spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed], "changes left in the autostash end the rebase as failed")
         XCTAssertEqual(spy.left.first?.stash, "autostash")
         XCTAssertEqual(spy.left.first?.conflictedPaths, ["a.txt"])
         XCTAssertEqual(try subjects("main..work"), ["work"])

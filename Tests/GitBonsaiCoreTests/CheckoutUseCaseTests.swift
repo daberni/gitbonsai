@@ -55,12 +55,14 @@ final class CheckoutUseCaseTests: XCTestCase {
         let checkoutThere = shown.checkout
         var switches = 0
         checkout.onSwitchWorktree = { _ in switches += 1; return checkoutThere }
+        let spy = CheckoutSpy()
+        checkout.delegate = spy
 
         let mergeHead = URL(fileURLWithPath: try linked.git("rev-parse", "--absolute-git-dir")).appendingPathComponent("MERGE_HEAD")
         try (remoteTip.rawValue + "\n").write(to: mergeHead, atomically: true, encoding: .utf8)
         checkout.activate(commit: remoteTip, branch: "main")
         XCTAssertEqual(switches, 1)
-        try await Task.sleep(for: .milliseconds(500))
+        try await waitUntil { spy.outcomes.count == 1 }
         XCTAssertEqual(try linked.objectName("HEAD"), tracking.base, "The merge in that worktree holds the update back.")
 
         try FileManager.default.removeItem(at: mergeHead)
@@ -92,4 +94,13 @@ final class CheckoutUseCaseTests: XCTestCase {
         checkout.perform(.remoteBranch(remote: "origin", branch: .localBranch("lonely")))
         try await waitUntil { (try? self.fixture.git("rev-parse", "--abbrev-ref", "lonely@{upstream}")) == "origin/lonely" }
     }
+}
+
+@MainActor
+private final class CheckoutSpy: CheckoutDelegate {
+    private(set) var outcomes: [UseCaseOutcome] = []
+    func changesLeftInStash(_ left: ChangesLeftInStash) {}
+    func checkoutDidFail(_ error: Error, fastForwarding branch: Ref, to upstream: Ref) {}
+    func checkoutDidFail(_ error: Error) {}
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }

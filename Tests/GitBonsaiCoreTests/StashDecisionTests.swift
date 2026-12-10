@@ -9,8 +9,6 @@ import XCTest
 final class StashDecisionTests: XCTestCase {
     private var repo: FixtureRepo!
     private var loaded: LoadedRepository!
-    /// The use cases under test: they report through weak references to themselves, so the test keeps them alive.
-    private var useCases: [AnyObject] = []
 
     override func setUp() async throws {
         repo = try FixtureRepo()
@@ -22,9 +20,6 @@ final class StashDecisionTests: XCTestCase {
         loaded.loader.close()
         repo.remove()
     }
-
-    /// Lets an answered action run what it started; nothing it runs may happen after this.
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(500)) }
 
     private func read(_ file: String) throws -> String {
         try String(contentsOf: repo.url.appendingPathComponent(file), encoding: .utf8)
@@ -52,7 +47,6 @@ final class StashDecisionTests: XCTestCase {
         await loaded.loader.refresh()
         let create = CreateStashUseCase(context: loaded.context)
         create.delegate = spy
-        useCases.append(create)
         return create
     }
 
@@ -61,8 +55,9 @@ final class StashDecisionTests: XCTestCase {
         let spy = CreateStashSpy()
         let create = await createStash(spy)
         create.stashWithMessage()
-        try await waitUntil { spy.asked == 1 }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
+        XCTAssertEqual(spy.asked, 1)
         XCTAssertEqual(try stashList(), [])
         XCTAssertEqual(try read("file.txt"), "edited\n")
         XCTAssertTrue(spy.stashed.isEmpty)
@@ -97,12 +92,13 @@ final class StashDecisionTests: XCTestCase {
         XCTAssertEqual(try repo.git("status", "--porcelain"), "")
     }
 
-    /// Without changes the rules block the stash before git runs, and the delegate hears nothing.
+    /// Without changes the rules block the stash before git runs, and the delegate hears only that nothing was done.
     func testStashNowDoesNothingWithoutChanges() async throws {
         let spy = CreateStashSpy()
         let create = await createStash(spy)
         create.stashNow(.includingUntracked) { _, subject in subject }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(try stashList(), [])
         XCTAssertTrue(spy.stashed.isEmpty)
         XCTAssertTrue(spy.failures.isEmpty)
@@ -116,7 +112,9 @@ final class StashDecisionTests: XCTestCase {
         try await waitUntil { spy.undo != nil }
         XCTAssertEqual(try stashList(), ["On main: WIP on main: base"])
         spy.undo?()
-        try await waitUntil { spy.undone == 1 }
+        try await waitUntil { spy.outcomes.count == 2 }
+        XCTAssertEqual(spy.outcomes, [.succeeded, .succeeded])
+        XCTAssertEqual(spy.undone, 1)
         XCTAssertEqual(try stashList(), [])
         XCTAssertEqual(try read("file.txt"), "edited\n")
     }
@@ -130,7 +128,8 @@ final class StashDecisionTests: XCTestCase {
         try await waitUntil { spy.undo != nil }
         try repo.write("file.txt", "changed since\n")
         spy.undo?()
-        try await waitUntil { !spy.notUndone.isEmpty }
+        try await waitUntil { spy.outcomes.count == 2 }
+        XCTAssertEqual(spy.outcomes, [.succeeded, .failed])
         XCTAssertEqual(spy.notUndone, [.workingTreeChanged])
         XCTAssertEqual(try stashList().count, 1)
         XCTAssertEqual(try read("file.txt"), "changed since\n")
@@ -142,7 +141,6 @@ final class StashDecisionTests: XCTestCase {
     private func applyStash(_ spy: ApplyStashSpy) -> ApplyStashUseCase {
         let apply = ApplyStashUseCase(context: loaded.context)
         apply.delegate = spy
-        useCases.append(apply)
         return apply
     }
 
@@ -150,14 +148,16 @@ final class StashDecisionTests: XCTestCase {
         let stash = try await makeStash()
         let spy = ApplyStashSpy()
         applyStash(spy).apply(stash)
-        try await waitUntil { (try? self.read("file.txt")) == "stashed\n" }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(try read("file.txt"), "stashed\n")
         XCTAssertEqual(try stashList(), ["On main: saved"])
 
         try repo.git("checkout", "--", "file.txt")
         await loaded.loader.refresh()
         applyStash(spy).popNewest()
-        try await waitUntil { (try? self.stashList()) == [] }
+        try await waitUntil { spy.outcomes.count == 2 }
+        XCTAssertEqual(spy.outcomes, [.succeeded, .succeeded])
+        XCTAssertEqual(try stashList(), [])
         XCTAssertEqual(try read("file.txt"), "stashed\n")
         XCTAssertTrue(spy.failures.isEmpty)
     }
@@ -169,7 +169,8 @@ final class StashDecisionTests: XCTestCase {
         await loaded.loader.refresh()
         let spy = ApplyStashSpy()
         applyStash(spy).pop(stash)
-        try await waitUntil { !spy.failures.isEmpty }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
         XCTAssertEqual(spy.failures.map(\.isPop), [true])
         XCTAssertEqual(try stashList(), ["On main: saved"])
         XCTAssertEqual(try repo.git("status", "--porcelain"), "UU file.txt")
@@ -196,10 +197,9 @@ final class StashDecisionTests: XCTestCase {
         let spy = DropStashSpy()
         let drop = DropStashUseCase(context: loaded.context)
         drop.delegate = spy
-        useCases.append(drop)
         drop.drop(stash)
-        try await waitUntil { !spy.asked.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(spy.asked, [stash])
         XCTAssertEqual(try stashList(), ["On main: saved"])
     }
@@ -210,9 +210,10 @@ final class StashDecisionTests: XCTestCase {
         spy.drop = true
         let drop = DropStashUseCase(context: loaded.context)
         drop.delegate = spy
-        useCases.append(drop)
         drop.drop(stash)
-        try await waitUntil { (try? self.stashList()) == [] }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try stashList(), [])
         XCTAssertTrue(spy.failures.isEmpty)
     }
 
@@ -221,7 +222,6 @@ final class StashDecisionTests: XCTestCase {
     private func branchFromStash(_ spy: BranchFromStashSpy) -> BranchFromStashUseCase {
         let branch = BranchFromStashUseCase(context: loaded.context)
         branch.delegate = spy
-        useCases.append(branch)
         return branch
     }
 
@@ -229,8 +229,9 @@ final class StashDecisionTests: XCTestCase {
         let stash = try await makeStash()
         let spy = BranchFromStashSpy()
         branchFromStash(spy).createBranch(stash)
-        try await waitUntil { !spy.asked.isEmpty }
-        try await settle()
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.declined])
+        XCTAssertEqual(spy.asked, [stash])
         XCTAssertEqual(try repo.git("branch", "--format=%(refname:short)"), "main")
         XCTAssertEqual(try stashList(), ["On main: saved"])
     }
@@ -244,7 +245,9 @@ final class StashDecisionTests: XCTestCase {
         let spy = BranchFromStashSpy()
         spy.name = "from-stash"
         branchFromStash(spy).createBranch(stash)
-        try await waitUntil { (try? self.stashList()) == [] }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(try stashList(), [])
         XCTAssertEqual(try repo.git("symbolic-ref", "--short", "HEAD"), "from-stash")
         XCTAssertEqual(try repo.objectName("HEAD"), base)
         XCTAssertEqual(try read("file.txt"), "stashed\n")
@@ -256,7 +259,9 @@ final class StashDecisionTests: XCTestCase {
         let spy = BranchFromStashSpy()
         spy.name = "main"
         branchFromStash(spy).createBranch(stash)
-        try await waitUntil { !spy.failures.isEmpty }
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.failed])
+        XCTAssertEqual(spy.failures.count, 1)
         XCTAssertEqual(try stashList(), ["On main: saved"])
         XCTAssertEqual(try read("file.txt"), "base\n")
     }
@@ -274,6 +279,7 @@ private final class CreateStashSpy: CreateStashDelegate {
     private(set) var undone = 0
     private(set) var notUndone: [StashUndoError] = []
     private(set) var failures: [CreateStashUseCase.Operation] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func stashNewStash() async -> (message: String?, includeUntracked: Bool)? {
         asked += 1
@@ -288,13 +294,16 @@ private final class CreateStashSpy: CreateStashDelegate {
     func stashDidUndoStash(_ stash: NewStash) { undone += 1 }
     func stashDidNotUndoStash(_ stash: NewStash, because reason: StashUndoError) { notUndone.append(reason) }
     func stashDidFail(_ operation: CreateStashUseCase.Operation, _ failure: ActionRunner.Failure) { failures.append(operation) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
 private final class ApplyStashSpy: ApplyStashDelegate {
     private(set) var failures: [(failure: ActionRunner.Failure, isPop: Bool)] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func stashApplyDidFail(_ failure: ActionRunner.Failure, isPop: Bool) { failures.append((failure, isPop)) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -302,6 +311,7 @@ private final class DropStashSpy: DropStashDelegate {
     var drop = false
     private(set) var asked: [StashEntry] = []
     private(set) var failures: [ActionRunner.Failure] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func stashShouldDrop(_ stash: StashEntry) async -> Bool {
         asked.append(stash)
@@ -309,6 +319,7 @@ private final class DropStashSpy: DropStashDelegate {
     }
 
     func stashDropDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 @MainActor
@@ -316,6 +327,7 @@ private final class BranchFromStashSpy: BranchFromStashDelegate {
     var name: String?
     private(set) var asked: [StashEntry] = []
     private(set) var failures: [ActionRunner.Failure] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func stashBranchName(for stash: StashEntry) async -> String? {
         asked.append(stash)
@@ -323,4 +335,5 @@ private final class BranchFromStashSpy: BranchFromStashDelegate {
     }
 
     func stashBranchDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }

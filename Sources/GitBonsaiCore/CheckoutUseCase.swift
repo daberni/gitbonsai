@@ -3,7 +3,7 @@ import GitEngine
 
 /// How a checkout ended when it did not go through cleanly. It asks nothing itself; the update of a checked-out branch to its remote branch asks through `UpstreamUpdateDelegate`.
 @MainActor
-package protocol CheckoutDelegate: ChangesLeftInStashReporting {
+package protocol CheckoutDelegate: UseCaseDelegate, ChangesLeftInStashReporting {
     /// The switch went through, but the changes carried over stay in a stash.
     /// `branch` could not be moved up to `upstream` ahead of its checkout, which did not run then.
     func checkoutDidFail(_ error: Error, fastForwarding branch: Ref, to upstream: Ref)
@@ -52,9 +52,16 @@ package final class CheckoutUseCase {
 
     /// A row without a branch does nothing: detached checkout requires an explicit command.
     package func activate(commit id: ObjectName, branch: String?) {
-        guard let row = state.history.rowIndex(of: id), state.history.kinds[row] == .commit || state.history.kinds[row] == .merge else { return }
+        guard let row = state.history.rowIndex(of: id), state.history.kinds[row] == .commit || state.history.kinds[row] == .merge else {
+            delegate?.useCaseDidFinish(.declined)
+            return
+        }
         let choices = BranchCheckout.choices(at: id, refs: state.snapshot.refs, checkedOut: state.currentBranch, named: branch)
-        if let checkout = choices.first { perform(choice(for: checkout)) }
+        guard let checkout = choices.first else {
+            delegate?.useCaseDidFinish(.declined)
+            return
+        }
+        perform(choice(for: checkout))
     }
 
     private func choice(for target: CheckoutTarget) -> Choice? {
@@ -86,7 +93,11 @@ package final class CheckoutUseCase {
     }
 
     package func perform(_ target: CheckoutTarget) {
-        if let choice = choice(for: target) { perform(choice) }
+        guard let choice = choice(for: target) else {
+            delegate?.useCaseDidFinish(.declined)
+            return
+        }
+        perform(choice)
     }
 
     package func checkoutBranch(for remote: RemoteTrackingBranch) -> Ref? {
@@ -98,44 +109,64 @@ package final class CheckoutUseCase {
     }
 
     private func perform(_ choice: Choice) {
-        guard blocker(for: choice) == nil else { return }
+        guard blocker(for: choice) == nil else {
+            delegate?.useCaseDidFinish(.declined)
+            return
+        }
         if let upstream = choice.fastForwardTo, let branch = choice.target.branch { return fastForwardAndCheckout(branch, to: upstream) }
         if let worktree = choice.worktree {
             let shown = onSwitchWorktree?(worktree)
-            guard let shown, let upstream = choice.update, let branch = choice.target.branch else { return }
+            guard let shown else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
+            guard let upstream = choice.update, let branch = choice.target.branch else {
+                delegate?.useCaseDidFinish(.succeeded)
+                return
+            }
             // The update uses the Undo and write gate of the tab that now shows the worktree. Its state may still be loading, so the operation is read from git.
             Task {
-                guard CommandRules.movingHead(operation: await worktree.operationInProgress()?.kind) == nil else { return }
-                await shown.upstreamUpdate.update(branch, to: upstream, worktreePath: worktree.path)
+                if CommandRules.movingHead(operation: await worktree.operationInProgress()?.kind) == nil {
+                    await shown.upstreamUpdate.update(branch, to: upstream, worktreePath: worktree.path)
+                }
+                delegate?.useCaseDidFinish(.succeeded)
             }
             return
         }
         guard let upstream = choice.update, let branch = choice.target.branch else {
-            Task { await checkoutReportingFailure(choice.target) }
+            Task {
+                let outcome = await checkoutReportingFailure(choice.target)
+                delegate?.useCaseDidFinish(outcome)
+            }
             return
         }
-        Task { [weak self] in
-            guard let self else { return }
+        Task {
             if branch != state.currentBranch {
-                guard await checkoutReportingFailure(choice.target) else { return }
+                let outcome = await checkoutReportingFailure(choice.target)
+                guard outcome == .succeeded else {
+                    delegate?.useCaseDidFinish(outcome)
+                    return
+                }
             }
             await upstreamUpdate.update(branch, to: upstream, worktreePath: nil)
+            delegate?.useCaseDidFinish(.succeeded)
         }
     }
 
     private func fastForwardAndCheckout(_ branch: Ref, to upstream: Ref) {
         let repository = state.repository
         let command = "git fetch . \(upstream.shortName):\(branch.shortName)"
-        Task { [weak self] in
-            guard let self else { return }
+        Task {
             do {
                 _ = try await context.write(undo: .branch(branch), operation: command) { try await repository.fastForward(branch, to: upstream.revision) }
             } catch {
                 await context.refresh()
                 delegate?.checkoutDidFail(error, fastForwarding: branch, to: upstream)
+                delegate?.useCaseDidFinish(.failed)
                 return
             }
-            _ = await checkoutReportingFailure(.localBranch(branch))
+            let outcome = await checkoutReportingFailure(.localBranch(branch))
+            delegate?.useCaseDidFinish(outcome)
         }
     }
 
@@ -170,14 +201,14 @@ package final class CheckoutUseCase {
         return left
     }
 
-    @discardableResult
-    private func checkoutReportingFailure(_ target: CheckoutTarget) async -> Bool {
+    /// Changes left in a stash count as failed: the delegate has heard of them, and nothing that would follow the switch runs.
+    private func checkoutReportingFailure(_ target: CheckoutTarget) async -> UseCaseOutcome {
         do {
-            return try await run(target) == nil
+            return try await run(target) == nil ? .succeeded : .failed
         } catch {
             delegate?.checkoutDidFail(error)
         }
-        return false
+        return .failed
     }
 
     /// The remote branch a local branch is behind, for the kinds that bring it there.

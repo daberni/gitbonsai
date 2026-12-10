@@ -1,7 +1,7 @@
 import GitEngine
 
 @MainActor
-package protocol CreateTagDelegate: AnyObject {
+package protocol CreateTagDelegate: UseCaseDelegate {
     func createTagDetails(at target: CreateTagUseCase.Target, subject: String?, annotated: Bool) async -> (name: String, message: String?)?
     func createTagDidFail(_ failure: ActionRunner.Failure)
 }
@@ -29,8 +29,11 @@ package final class CreateTagUseCase {
 
     package func createTag(at target: Target, subject: String?, annotated: Bool) {
         Task { [self] in
-            guard let tag = await delegate?.createTagDetails(at: target, subject: subject, annotated: annotated) else { return }
-            runner.run(failed: { [weak self] failure in self?.delegate?.createTagDidFail(failure) }, note: annotated ? "git tag -a" : "git tag") {
+            guard let tag = await delegate?.createTagDetails(at: target, subject: subject, annotated: annotated) else {
+                delegate?.useCaseDidFinish(.declined)
+                return
+            }
+            runner.run(failed: { failure in self.delegate?.createTagDidFail(failure) }, note: annotated ? "git tag -a" : "git tag", finished: { self.delegate?.useCaseDidFinish($0) }) {
                 try await $0.repository.createTag(.tag(tag.name), at: target.revision, message: tag.message)
             }
         }

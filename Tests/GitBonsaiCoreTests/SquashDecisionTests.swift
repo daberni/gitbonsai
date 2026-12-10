@@ -9,6 +9,7 @@ private final class SquashSpy: SquashDelegate {
     var message: String?
     private(set) var asked: [(count: Int, proposed: String)] = []
     private(set) var failures: [ActionRunner.Failure] = []
+    private(set) var outcomes: [UseCaseOutcome] = []
 
     func squashMessage(for count: Int, proposed: String, hint: PublishedRewrite?) async -> String? {
         asked.append((count, proposed))
@@ -16,6 +17,7 @@ private final class SquashSpy: SquashDelegate {
     }
 
     func squashDidFail(_ failure: ActionRunner.Failure) { failures.append(failure) }
+    func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
 
 /// Squashing selected commits on main (a, b, c, d): the message question, what the answer does to the history, cancel, and a selection that cannot be planned.
@@ -65,8 +67,9 @@ final class SquashDecisionTests: XCTestCase {
     func testCancelledMessageLeavesTheHistory() async throws {
         let head = try repo.objectName("HEAD")
         use.squash(try ids("b", "c"))
-        try await waitUntil { self.spy.asked.count == 1 }
-        try await Task.sleep(for: .milliseconds(300))
+        try await waitUntil { self.spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.asked.count, 1)
+        XCTAssertEqual(spy.outcomes, [.declined])
         XCTAssertEqual(try repo.objectName("HEAD"), head)
     }
 
