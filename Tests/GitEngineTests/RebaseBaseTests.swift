@@ -23,13 +23,37 @@ final class RebaseBaseTests: XCTestCase {
         return (fixture, main, parent)
     }
 
-    func testStackedBranchStopsAtTheParentBranchTip() async throws {
-        let (fixture, main, parent) = try stackedFixture()
+    func testStackedBranchStopsAtTheParentBranchTipWhoseCommitsTheTargetHas() async throws {
+        let (fixture, _, parent) = try stackedFixture()
         defer { fixture.remove() }
+        try fixture.git("switch", "-q", "main")
+        try fixture.git("cherry-pick", "main..parent")
+        let main = try fixture.objectName("HEAD")
+        try fixture.git("switch", "-q", "stacked")
 
         let detection = await fixture.worktree.repository.detectRebaseBase(of: .localBranch("stacked"), onto: main, targetRef: .localBranch("main"))
 
         XCTAssertEqual(detection, .detected(RebaseBase(commit: parent, reason: .branch(.localBranch("parent")), moving: 2)))
+    }
+
+    /// #40: another branch on the tip's parent whose commits the target lacks is no base; stopping there would drop them.
+    func testBranchBelowTheTipWithCommitsMissingInTheTargetIsNoBase() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        try fixture.commit("base")
+        try fixture.git("switch", "-q", "-c", "work")
+        try fixture.commit("w1", file: "w1.txt")
+        try fixture.commit("w2", file: "w2.txt")
+        try fixture.commit("w3", file: "w3.txt")
+        try fixture.git("branch", "other")
+        try fixture.commit("w4", file: "w4.txt")
+        try fixture.git("switch", "-q", "main")
+        let main = try fixture.commit("m1", file: "m1.txt")
+        try fixture.git("switch", "-q", "work")
+
+        let detection = await fixture.worktree.repository.detectRebaseBase(of: .localBranch("work"), onto: main, targetRef: .localBranch("main"))
+
+        XCTAssertEqual(detection, .plain(moving: 4))
     }
 
     func testParentThatMovedOnIsFoundThroughItsReflog() async throws {
@@ -151,7 +175,9 @@ final class RebaseBaseTests: XCTestCase {
         try fixture.git("merge", "-q", "--no-edit", "y")
         try fixture.commit("w1", file: "w1.txt")
         try fixture.git("switch", "-q", "main")
-        let main = try fixture.commit("m1", file: "m1.txt")
+        try fixture.commit("m1", file: "m1.txt")
+        try fixture.git("cherry-pick", "x", "y")
+        let main = try fixture.objectName("HEAD")
         try fixture.git("switch", "-q", "work")
 
         let detection = await fixture.worktree.repository.detectRebaseBase(of: .localBranch("work"), onto: main, targetRef: .localBranch("main"))

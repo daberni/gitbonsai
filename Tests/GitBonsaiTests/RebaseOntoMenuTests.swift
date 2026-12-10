@@ -11,7 +11,7 @@ final class RebaseOntoMenuTests: XCTestCase {
         try fixture.git("log", "--format=%s", range).split(separator: "\n").map(String.init)
     }
 
-    /// main: base - m1; parent: base - p1 - p2; stacked: p2 - s1 - s2, checked out.
+    /// main: base - m1 - p1' - p2' (the parent's commits picked); parent: base - p1 - p2; stacked: p2 - s1 - s2, checked out.
     private func stackedFixture() throws -> (fixture: FixtureRepo, main: ObjectName) {
         let fixture = try FixtureRepo()
         try fixture.commit("base")
@@ -22,7 +22,9 @@ final class RebaseOntoMenuTests: XCTestCase {
         try fixture.commit("s1", file: "s1.txt")
         try fixture.commit("s2", file: "s2.txt")
         try fixture.git("switch", "-q", "main")
-        let main = try fixture.commit("m1", file: "m1.txt")
+        try fixture.commit("m1", file: "m1.txt")
+        try fixture.git("cherry-pick", "main..parent")
+        let main = try fixture.objectName("HEAD")
         try fixture.git("switch", "-q", "stacked")
         return (fixture, main)
     }

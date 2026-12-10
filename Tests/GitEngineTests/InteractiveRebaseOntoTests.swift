@@ -52,8 +52,12 @@ final class InteractiveRebaseOntoTests: XCTestCase {
     }
 
     func testStackedParentLeavesItsCommitsBehind() async throws {
-        let (fixture, main, _) = try stackedFixture()
+        let (fixture, _, _) = try stackedFixture()
         defer { fixture.remove() }
+        try fixture.git("switch", "-q", "main")
+        try fixture.git("cherry-pick", "main..parent")
+        let main = try fixture.objectName("HEAD")
+        try fixture.git("switch", "-q", "stacked")
 
         let range = try await rebaseInteractively(fixture, onto: main, targetRef: .localBranch("main"))
 

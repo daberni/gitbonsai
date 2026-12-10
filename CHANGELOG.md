@@ -21,6 +21,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Fixed
 
+- “Rebase onto” no longer drops commits when another local branch points into the branch.
 - Checkout: a checkout waiting for a running operation is no longer dropped, and a branch pill checks out the selected branch when several share a commit.
 - Worktrees: “Create Worktree…” starts at the right commit, and fast-forwards, conflicts and opening work for linked worktrees during a Git operation.
 - Rewording or amending HEAD refuses when HEAD moved while editing.

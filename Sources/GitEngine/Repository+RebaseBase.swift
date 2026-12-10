@@ -45,14 +45,14 @@ extension Repository {
         let plain = RebaseBaseDetection.plain(moving: own.count)
         guard own.count > 1 else { return plain }
         let ownSet = Set(own)
-        if let stacked = await stackedBases(of: branch, ownCommits: ownSet) { return stacked }
+        if let stacked = await stackedBases(of: branch, onto: target, ownCommits: ownSet) { return stacked }
         if let squashed = await squashedBase(of: branch, onto: target) { return .detected(squashed) }
         if let targetRef, let forkPoint = await forkPointBase(of: branch, onto: target, targetRef: targetRef, ownCommits: ownSet) { return .detected(forkPoint) }
         return plain
     }
 
-    /// Rule 1. Candidates are own commits below the tip that some other local branch points at or pointed at; the one leaving the fewest commits to move wins.
-    private func stackedBases(of branch: String, ownCommits: Set<String>) async -> RebaseBaseDetection? {
+    /// Rule 1. Candidates are own commits below the tip that some other local branch points at or pointed at, and whose commits the target already has by patch, so the rebase drops nothing; the one leaving the fewest commits to move wins.
+    private func stackedBases(of branch: String, onto target: ObjectName, ownCommits: Set<String>) async -> RebaseBaseDetection? {
         guard let tip = (try? await commit(of: Revision(branch)))?.rawValue else { return nil }
         var names: [String: [String]] = [:]
         for (commit, name) in await branchTips() where name != branch && commit != tip && ownCommits.contains(commit) {
@@ -60,6 +60,7 @@ extension Repository {
         }
         var bases: [RebaseBase] = []
         for (commit, branches) in names {
+            guard let cherry = try? await runner.run(["cherry", "--", target.rawValue, commit]), !cherry.stdoutString.split(separator: "\n").contains(where: { $0.hasPrefix("+") }) else { continue }
             guard let moving = try? await commitCount(from: Revision(commit), to: Revision(branch)) else { continue }
             bases.append(RebaseBase(commit: ObjectName(commit), reason: .branch(.localBranch(branches[0])), moving: moving))
         }
