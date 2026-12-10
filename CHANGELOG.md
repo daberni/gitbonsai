@@ -11,6 +11,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Changed
 
+- Colours follow macOS: system backgrounds instead of the warm paper tone, stronger text and separators, a clearer selection and active tab.
 - Working directory: Conflicts come first, lists are sorted by path, and untracked files show like added files.
 - Failed actions are always reported in a sheet, and changes left in a stash after an action are reported the same way everywhere.
 - A hard reset says whether it loses commits or only changes, and asks before overwriting untracked files.

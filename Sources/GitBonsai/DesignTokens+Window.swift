@@ -33,6 +33,8 @@ extension Theme {
     }
 
     enum Tabs {
+        /// The tab row's ground, apart from the window background in both appearances, so the active tab, drawn in the window background, joins the toolbar below.
+        @MainActor static let strip = Theme.dynamic(0xdcdcdc, 0x343437)
         /// Tabs sit at the bottom of the title row.
         static let height: CGFloat = 34
         static let radius = Radius.md

@@ -105,7 +105,7 @@ final class TabBarView: NSView, NSViewToolTipOwner {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        Theme.surface0.setFill()
+        Theme.Tabs.strip.setFill()
         bounds.fill()
 
         // The dragged tab follows the mouse and is drawn last, on top of its neighbours.

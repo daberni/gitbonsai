@@ -33,14 +33,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let window = TabSwitchingWindow(contentRect: NSRect(origin: .zero, size: Theme.Window.defaultSize), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.backgroundColor = Theme.surface0
+        window.backgroundColor = Theme.Tabs.strip
         window.tabbingMode = .disallowed
         // An empty compact toolbar makes the title bar exactly as tall as the tab row, so macOS itself centres the traffic lights on it.
         window.toolbar = NSToolbar(identifier: "GitBonsaiTitlebar")
         window.toolbarStyle = .unifiedCompact
         window.titlebarSeparatorStyle = .none
         window.minSize = Theme.Window.minimumSize
-        let root = FillView(color: Theme.surface0)
+        let root = FillView(color: Theme.Tabs.strip)
         self.root = root
         titlebar = TitlebarTabRow(window: window, root: root)
         super.init(window: window)

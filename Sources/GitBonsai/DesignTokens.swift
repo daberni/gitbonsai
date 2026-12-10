@@ -15,14 +15,16 @@ enum Theme {
         NSColor(srgbRed: CGFloat((value >> 16) & 0xff) / 255, green: CGFloat((value >> 8) & 0xff) / 255, blue: CGFloat(value & 0xff) / 255, alpha: alpha)
     }
 
-    static let surface0 = dynamic(0xf8f4ee, 0x1e1a17)
-    static let surface1 = dynamic(0xf1ebe2, 0x26211d)
-    static let surface2 = dynamic(0xffffff, 0x2f2924)
-    static let surfaceSelected = dynamic(0x456f45, 0x8fbe86, lightAlpha: 0.12, darkAlpha: 0.16)
-    static let hairline = dynamic(0xe4dccf, 0x3a332c)
-    static let ink = dynamic(0x2a241e, 0xf1eae1)
-    static let inkMuted = dynamic(0x6b6156, 0xb3a89b)
-    static let inkFaint = dynamic(0x8f857a, 0x857a6e)
+    // Surfaces are the macOS system backgrounds; on macOS 26 all three resolve to white and #1e1e1e, and panels part from the content by hairlines.
+    static let surface0 = NSColor.controlBackgroundColor
+    static let surface1 = NSColor.windowBackgroundColor
+    static let surface2 = NSColor.textBackgroundColor
+    static let surfaceSelected = dynamic(0x456f45, 0x8fbe86, lightAlpha: 0.16, darkAlpha: 0.24)
+    // Opaque counterparts of separatorColor and the label colours, a step stronger: `mixed(into:)` and the washes need opaque inks, and the system colours carry alpha.
+    static let hairline = dynamic(0xd8d8d8, 0x3d3d3d)
+    static let ink = dynamic(0x1d1d1f, 0xf5f5f7)
+    static let inkMuted = dynamic(0x5c5c61, 0xb0b0b5)
+    static let inkFaint = dynamic(0x6e6e73, 0x8e8e93)
     static let moss = dynamic(0x456f45, 0x8fbe86)
     static let onMoss = dynamic(0xffffff, 0x15200f)
     static let clay = dynamic(0x9a4f33, 0xd9906f)
