@@ -53,6 +53,24 @@
         }
       }
     },
+    "branch.deleteBranches.worktreeNote" : {
+      "comment" : "Follows the pill of the worktree that has the branch checked out.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "wird mit dem lokalen Branch entfernt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "is removed with the local Branch"
+          }
+        }
+      }
+    },
     "branch.deleteRemote.confirm" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

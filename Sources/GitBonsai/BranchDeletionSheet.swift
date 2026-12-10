@@ -2,17 +2,19 @@ import GitBonsaiCore
 import AppKit
 import GitEngine
 
-/// Asks before "Delete everywhere": every ref it would delete as a row with a checkbox, its pill, its commit and whether its commits exist nowhere else, then the git commands of the checked rows.
+/// Asks before "Delete everywhere": every ref it would delete as a row with a checkbox, its pill, its commit and whether its commits exist nowhere else, then the git commands of the checked rows. A worktree that has the branch checked out is listed too; it goes with the local branch.
 @MainActor
 final class BranchDeletionSheet: NSObject {
     private typealias M = Theme.Confirmation
     private let deletion: BranchDeletion
+    private let worktree: Worktree?
     private let alert = NSAlert()
     private var boxes: [NSButton] = []
     private let commands = NSTextField(wrappingLabelWithString: "")
 
-    private init(_ deletion: BranchDeletion) {
+    private init(_ deletion: BranchDeletion, worktree: Worktree?) {
         self.deletion = deletion
+        self.worktree = worktree
         super.init()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "branch.deleteBranches.title", defaultValue: "Delete Branches", bundle: .module)
@@ -23,8 +25,8 @@ final class BranchDeletionSheet: NSObject {
     }
 
     /// The checked refs, or nil when cancelled.
-    static func ask(_ deletion: BranchDeletion, on window: NSWindow) async -> [BranchDeletion.Target]? {
-        let sheet = BranchDeletionSheet(deletion)
+    static func ask(_ deletion: BranchDeletion, with worktree: Worktree?, on window: NSWindow) async -> [BranchDeletion.Target]? {
+        let sheet = BranchDeletionSheet(deletion, worktree: worktree)
         guard await sheet.alert.beginSheet(on: window) == .alertFirstButtonReturn else { return nil }
         return sheet.checked
     }
@@ -68,6 +70,19 @@ final class BranchDeletionSheet: NSObject {
             row.alignment = .centerY
             stack.addArrangedSubview(row)
         }
+        if let worktree {
+            let pill = RefPillView(worktree.pill.text, kind: .worktree, font: Theme.caption)
+            let note = NSTextField(labelWithString: String(localized: "branch.deleteBranches.worktreeNote", defaultValue: "is removed with the local Branch", bundle: .module, comment: "Follows the pill of the worktree that has the branch checked out."))
+            note.font = Theme.caption
+            note.textColor = Theme.inkMuted
+            let size = pill.fit(width: width - note.fittingSize.width - M.rowSpacing)
+            pill.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([pill.widthAnchor.constraint(equalToConstant: size.width), pill.heightAnchor.constraint(equalToConstant: size.height)])
+            let row = NSStackView(views: [pill, note])
+            row.spacing = M.rowSpacing
+            row.alignment = .centerY
+            stack.addArrangedSubview(row)
+        }
         stack.setCustomSpacing(M.spacing, after: stack.arrangedSubviews[stack.arrangedSubviews.count - 1])
         commands.font = Theme.monoSmall
         commands.textColor = Theme.inkMuted
@@ -83,7 +98,9 @@ final class BranchDeletionSheet: NSObject {
     }
 
     private func showCommands() {
-        commands.stringValue = checked.map(\.commandLine).joined(separator: "\n")
+        let removesWorktree = worktree != nil && checked.contains { !$0.isRemote }
+        let worktreeCommand = removesWorktree ? worktree.map { ["git worktree remove \($0.path.string)"] } ?? [] : []
+        commands.stringValue = (worktreeCommand + checked.map(\.commandLine)).joined(separator: "\n")
         alert.buttons.first?.isEnabled = !checked.isEmpty
     }
 

@@ -124,6 +124,21 @@ final class DiscardAndRemovalDecisionTests: XCTestCase {
         XCTAssertTrue(spy.failures.isEmpty)
     }
 
+    /// "Delete Branches…" of a branch checked out in another worktree removes the worktree with the local branch and the chosen remote branch.
+    func testDeletingABranchOfAnotherWorktreeOffersItsRemoteBranch() async throws {
+        try repo.git("push", "-q", "-u", "origin", "other")
+        await loaded.loader.refresh()
+        let spy = DeleteBranchSpy()
+        spy.chooseTargets = { $0.targets }
+        let delete = DeleteBranchUseCase(context: loaded.context)
+        delete.delegate = spy
+        delete.deleteEverywhere(try loaded.ref("other"), worktree: try otherWorktree())
+        try await waitUntil { !self.branchExists("other") && (try? self.fixture.origin.git("rev-parse", "--verify", "-q", "refs/heads/other")) == nil }
+        XCTAssertEqual(spy.askedTargetsWithWorktree, [.localBranch("other")])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.worktreePath))
+        XCTAssertTrue(spy.failures.isEmpty)
+    }
+
     // MARK: Removing a worktree
 
     /// Removing a worktree asks first; without an answer nothing is removed.

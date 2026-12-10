@@ -15,8 +15,8 @@ extension DeleteBranchUseCase: BranchMenuContributing {
         let asksBeforeDeleting = worktree != nil || hasOwnCommits
         let title = asksBeforeDeleting ? LocalizedStringResource("branch.menu.deleteAsking", defaultValue: "Delete \(ref.pill)…", bundle: .module) : LocalizedStringResource("branch.menu.delete", defaultValue: "Delete \(ref.pill)", bundle: .module)
         var entries = [MenuEntry(title) { [weak self] in self?.delete(ref, worktree: worktree) }]
-        if worktree == nil, menu.snapshot.hasRemoteCounterpart(of: ref) {
-            entries.append(MenuEntry(LocalizedStringResource("branch.menu.deleteBranches", defaultValue: "Delete Branches…", bundle: .module)) { [weak self] in self?.deleteEverywhere(ref) })
+        if menu.snapshot.hasRemoteCounterpart(of: ref) {
+            entries.append(MenuEntry(LocalizedStringResource("branch.menu.deleteBranches", defaultValue: "Delete Branches…", bundle: .module)) { [weak self] in self?.deleteEverywhere(ref, worktree: worktree) })
         }
         return MenuSections(remove: entries)
     }

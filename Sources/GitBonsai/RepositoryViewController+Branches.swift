@@ -52,9 +52,9 @@ extension RepositoryViewController: MergeDelegate, RenameBranchDelegate, SetBran
         await prompter.confirm(LocalizedStringResource("branch.deleteRemote.title", defaultValue: "Delete Remote Branch?", bundle: .module), names: RefString(Ref.remoteBranch(branch.shortName, on: remote)), button: LocalizedStringResource("branch.deleteRemote.confirm", defaultValue: "Delete on Remote", bundle: .module), destructive: true, style: .informational)
     }
 
-    func deleteBranchTargets(_ deletion: BranchDeletion) async -> [BranchDeletion.Target]? {
+    func deleteBranchTargets(_ deletion: BranchDeletion, with worktree: Worktree?) async -> [BranchDeletion.Target]? {
         guard let window = await context.lifecycle.windowWhenShown() else { return nil }
-        return await BranchDeletionSheet.ask(deletion, on: window)
+        return await BranchDeletionSheet.ask(deletion, with: worktree, on: window)
     }
 
     func removalDidFail(_ operation: DeleteBranchUseCase.Operation, _ failure: ActionRunner.Failure) {

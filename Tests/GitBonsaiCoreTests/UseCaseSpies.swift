@@ -118,7 +118,14 @@ final class DeleteBranchSpy: DeleteBranchDelegate {
 
     func removalDidFail(_ operation: DeleteBranchUseCase.Operation, _ failure: ActionRunner.Failure) { failures.append(failure) }
     func deleteBranchShouldDeleteRemote(_ branch: Ref, on remote: Remote) async -> Bool { false }
-    func deleteBranchTargets(_ deletion: BranchDeletion) async -> [BranchDeletion.Target]? { nil }
+    /// Without a choice, the sheet is cancelled.
+    var chooseTargets: ((BranchDeletion) -> [BranchDeletion.Target])?
+    private(set) var askedTargetsWithWorktree: [Ref] = []
+
+    func deleteBranchTargets(_ deletion: BranchDeletion, with worktree: Worktree?) async -> [BranchDeletion.Target]? {
+        if worktree != nil { askedTargetsWithWorktree.append(deletion.branch) }
+        return chooseTargets?(deletion)
+    }
     func confirmRemovingWithChanges(_ worktree: Worktree) async -> Bool { false }
     func confirmDeletingUnmerged(_ branch: Ref) async -> Bool { false }
     private(set) var outcomes: [UseCaseOutcome] = []

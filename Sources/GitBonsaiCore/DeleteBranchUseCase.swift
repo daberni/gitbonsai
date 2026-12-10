@@ -4,7 +4,8 @@ import GitEngine
 package protocol DeleteBranchDelegate: ForcedRemovalConfirming, UseCaseDelegate {
     func deleteBranchShouldDelete(_ branch: Ref, with worktree: Worktree) async -> Bool
     func deleteBranchShouldDeleteRemote(_ branch: Ref, on remote: Remote) async -> Bool
-    func deleteBranchTargets(_ deletion: BranchDeletion) async -> [BranchDeletion.Target]?
+    /// `worktree` has the branch checked out and goes along with the local branch.
+    func deleteBranchTargets(_ deletion: BranchDeletion, with worktree: Worktree?) async -> [BranchDeletion.Target]?
     func removalDidFail(_ operation: DeleteBranchUseCase.Operation, _ failure: ActionRunner.Failure)
 }
 
@@ -55,8 +56,8 @@ package final class DeleteBranchUseCase {
         }
     }
 
-    /// The local branch and its counterparts on every remote, after the delegate was shown each with its commit and whether it holds commits found nowhere else.
-    package func deleteEverywhere(_ name: Ref) {
+    /// The local branch and its counterparts on every remote, after the delegate was shown each with its commit and whether it holds commits found nowhere else. `worktree` has the branch checked out and is removed first when the local branch is chosen.
+    package func deleteEverywhere(_ name: Ref, worktree: Worktree? = nil) {
         Task { [self] in
             let deletion: BranchDeletion
             do {
@@ -65,7 +66,11 @@ package final class DeleteBranchUseCase {
                 delegate?.removalDidFail(.localBranch, .failed(error, retryStashed: nil))
                 return finish(.failed)
             }
-            guard let targets = await delegate?.deleteBranchTargets(deletion), !targets.isEmpty else { return finish(.declined) }
+            guard let targets = await delegate?.deleteBranchTargets(deletion, with: worktree), !targets.isEmpty else { return finish(.declined) }
+            if let worktree, targets.contains(where: { !$0.isRemote }) {
+                let removal = await RemoveWorktreeUseCase.remove(worktree, with: runner, failed: failed(.worktree), shouldForce: { await delegate?.confirmRemovingWithChanges(worktree) == true })
+                guard removal == .succeeded else { return finish(removal) }
+            }
             let note = targets.map(\.commandLine).joined(separator: " && ")
             runner.run(failed: failed(.branches), note: note, finished: { self.finish($0) }) { try await $0.repository.delete(targets) }
         }
