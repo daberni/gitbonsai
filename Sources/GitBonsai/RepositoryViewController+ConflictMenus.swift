@@ -20,7 +20,7 @@ extension RepositoryViewController {
     }
 
     private func resolutionItems(for paths: [String], sides: ConflictSides) -> [MenuEntry] {
-        ConflictResolutionUseCase.menuItems(for: paths, sides: sides, status: conflictStatus) { [weak self] resolution in
+        [mergeWordsItem(for: paths)] + ConflictResolutionUseCase.menuItems(for: paths, sides: sides, status: conflictStatus) { [weak self] resolution in
             guard let self else { return }
             Task {
                 do {
@@ -30,6 +30,27 @@ extension RepositoryViewController {
                 }
                 filesDidChange()
             }
+        }
+    }
+
+    /// The conflict view's wand for files that need not be open: text conflicts only, as binary ones have no lines to merge.
+    private func mergeWordsItem(for paths: [String]) -> MenuEntry {
+        let textPaths = paths.filter { !conflictStatus.binary.contains($0) }
+        let reason: String? = textPaths.isEmpty ? String(localized: "conflict.menu.binaryReason", defaultValue: "Binary files can only take one side or be deleted", bundle: .module) : nil
+        var item = MenuEntry.action(LocalizedStringResource("conflict.menu.mergeSimple", defaultValue: "Merge simple Conflicts", bundle: .module, comment: "Merges conflicts word by word where both sides changed different words of the same lines, in the chosen files"), disabledBecause: reason) { [weak self] in self?.mergeWords(in: textPaths) }
+        item.toolTip = String(localized: "conflict.mergeWordsToolTip", defaultValue: "Merge simple conflicts: combines changes of both sides to different words of the same lines", bundle: .module, comment: "Tooltip of the wand button that merges conflicts word by word")
+        return item
+    }
+
+    private func mergeWords(in paths: [String]) {
+        Task {
+            do {
+                let resolved = try await conflicts.mergeWords(in: paths).count
+                prompter.toast(RefString(LocalizedStringResource("conflict.mergeWords.done", defaultValue: "\(resolved) of \(paths.count) files resolved", bundle: .module, comment: "Toast after merging simple conflicts from a menu: files without conflicts left out of the text files merged")))
+            } catch {
+                prompter.report(error, title: LocalizedStringResource("failure.conflict.notResolved", defaultValue: "Conflict not resolved", bundle: .module))
+            }
+            filesDidChange()
         }
     }
 

@@ -170,12 +170,9 @@ final class ConflictViewController: NSObject, CommandProvider {
         choiceView = nil
         switch conflict.content {
         case .text(let document):
-            let key = Self.key(for: conflict)
-            let session = sessions[key] ?? ConflictSession(conflict: conflict, document: document, sides: state.conflictSides, states: [])
-            if sessions[key] == nil {
-                sessions[key] = session
-                model.findWordMerges(for: session)
-            }
+            let isNew = sessions[Self.key(for: conflict)] == nil
+            let session = session(for: conflict, document: document)
+            if isNew { model.findWordMerges(for: session) }
             self.session = session
             observation = session.observe { [weak self] in self?.showSession() }
             scroll.isHidden = true
@@ -206,6 +203,22 @@ final class ConflictViewController: NSObject, CommandProvider {
         guard let session else { return }
         unified.show(session)
         header.showProgress(open: session.resolution.openConflicts)
+    }
+
+    /// The session of a conflicted text file, the one the view shows it with; a word merge from a menu keeps its progress here.
+    func session(for conflict: Conflict, document: MergeDocument) -> ConflictSession {
+        let key = Self.key(for: conflict)
+        if let session = sessions[key] { return session }
+        let session = ConflictSession(conflict: conflict, document: document, sides: state.conflictSides, states: [])
+        sessions[key] = session
+        return session
+    }
+
+    /// Word-merges `paths` through the sessions the view shows; resolved files leave the view like after "Mark as resolved".
+    func mergeWords(in paths: [String]) async throws -> [String] {
+        let merged = try await resolver.mergeWords(in: paths) { session(for: $0, document: $1) }
+        merged.forEach(resolved)
+        return merged
     }
 
     private static func key(for conflict: Conflict) -> String {

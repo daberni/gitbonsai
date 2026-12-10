@@ -62,4 +62,23 @@ package struct ConflictResolutionUseCase {
             throw error
         }
     }
+
+    /// Takes git's word merge of every open conflict in each text file of `paths`, as the conflict view's wand does. A file left without conflicts is written and staged like "Mark as resolved"; any other keeps its progress in the session `session` hands out. Binary and one-sided conflicts are left alone. Returns the resolved paths.
+    @MainActor
+    package func mergeWords(in paths: [String], session: (Conflict, MergeDocument) -> ConflictSession) async throws -> [String] {
+        let worktree = context.worktree
+        var resolved: [String] = []
+        for path in paths {
+            let conflict = try await worktree.conflict(at: path)
+            guard case .text(let document) = conflict.content else { continue }
+            let current = session(conflict, document)
+            await current.findWordMerges(in: worktree)
+            current.mergeAllWords()
+            if let text = current.resolution.text {
+                try await resolve(.result(path: path, text: text, encoding: document.encoding))
+                resolved.append(path)
+            }
+        }
+        return resolved
+    }
 }

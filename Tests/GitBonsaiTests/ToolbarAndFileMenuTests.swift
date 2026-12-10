@@ -219,7 +219,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         let sides = ConflictSides(ours: .ref(.localBranch("main")), theirs: .ref(.localBranch("side")))
 
         let both = tab.controller.conflictMenu(for: ["c.txt"], sides: sides)
-        XCTAssertEqual(both.first?.map(\.plainTitle), ["Accept side", "Accept main", "Delete File", "Mark as resolved", "Restore Conflict Markers"])
+        XCTAssertEqual(both.first?.map(\.plainTitle), ["Merge simple Conflicts", "Accept side", "Accept main", "Delete File", "Mark as resolved", "Restore Conflict Markers"])
         let deleted = tab.controller.conflictMenu(for: ["gone.txt", "c.txt"], sides: sides)
         XCTAssertNil(deleted.joined().first { $0.plainTitle == "Keep File" }, "c.txt has both sides")
         let conflictedFile = file("gone.txt", .unstaged, state: .unmerged)
