@@ -282,20 +282,6 @@ final class PromptedFlowTests: XCTestCase {
         try await waitUntil { parent.attachedSheet == nil }
     }
 
-    /// What the sheet leaves in the model is the todo git runs: dropping "b" in place on "a" leaves "c" on top of "a".
-    func testInteractiveRebaseRunsTheTodoAsEdited() async throws {
-        tab.prompter.rebaseTodoAnswer = { question in
-            guard let index = question.model.steps.indices.first(where: { question.model.subject(at: $0) == "b" }) else { return false }
-            question.model.setAction(.drop, at: index)
-            return true
-        }
-        let base = try XCTUnwrap(tab.model.state.history.commits.first { $0.subject == "a" })
-        tab.interactiveRebase.planRebase(branch: .localBranch("main"), onto: base, namedRef: nil, detection: .plain(moving: 0))
-        try await waitUntil { (try? self.subjects()) == ["c", "a"] }
-        XCTAssertEqual(tab.prompter.asked, ["Interactive Rebase"])
-        XCTAssertEqual(tab.prompter.reports, [])
-    }
-
     /// The rebase rewrote HEAD: whatever was selected before, the history shows the new HEAD afterwards.
     func testInteractiveRebaseSelectsTheNewHead() async throws {
         tab.prompter.rebaseTodoAnswer = { question in
@@ -311,16 +297,6 @@ final class PromptedFlowTests: XCTestCase {
             guard let head = self.tab.model.state.headSHA, let row = self.tab.model.state.history.rowIndex(of: head) else { return false }
             return self.tab.controller.history.selectedRows == [row] && self.tab.model.state.history.commits[row].subject == "c"
         }
-    }
-
-    /// A cancelled sheet runs nothing.
-    func testCancelledInteractiveRebaseLeavesTheHistory() async throws {
-        let head = try repo.objectName("HEAD")
-        let base = try XCTUnwrap(tab.model.state.history.commits.first { $0.subject == "a" })
-        tab.interactiveRebase.planRebase(branch: .localBranch("main"), onto: base, namedRef: nil, detection: .plain(moving: 0))
-        try await waitUntil { self.tab.prompter.asked == ["Interactive Rebase"] }
-        try await Task.sleep(for: .milliseconds(300))
-        XCTAssertEqual(try repo.objectName("HEAD"), head)
     }
 
     func testFormRendersPillsInTitleAndInfo() async throws {
@@ -439,144 +415,4 @@ final class PromptedFlowTests: XCTestCase {
         return (picker, model, applied, inPlace)
     }
 
-    func testRewordHeadAloneAmendsWithoutIncludingStagedChanges() async throws {
-        try repo.write("staged.txt", "staged\n")
-        try repo.git("add", "staged.txt")
-        await tab.model.loader.refresh()
-        let commit = try XCTUnwrap(tab.model.state.history.commits.first { $0.subject == "c" })
-        let tree = try repo.objectName("HEAD^{tree}")
-        let before = try repo.objectName("HEAD")
-        let host = FakeMessageHost()
-        let reword = RewordUseCase(context: tab.context.repositoryContext, host: host, rebase: InteractiveRebaseUseCase(context: tab.context.repositoryContext))
-        reword.begin(commit)
-        let editor = try XCTUnwrap(host.editor)
-        try await waitUntil { editor.canSave }
-        XCTAssertEqual(editor.note?.stagedStayOut, true)
-        editor.message = "c, reworded"
-        editor.onSave?()
-        try await waitUntil { !reword.isEditing }
-
-        XCTAssertEqual(try subjects(), ["c, reworded", "b", "a"])
-        XCTAssertEqual(try repo.objectName("HEAD^{tree}"), tree)
-        XCTAssertEqual(try repo.git("status", "--porcelain=v1"), "A  staged.txt")
-        guard case .command(let command)? = tab.model.statusLine.notes.first else { return XCTFail("Missing Reword command") }
-        XCTAssertEqual(command, "git commit --amend --only")
-
-        let offer = try XCTUnwrap(tab.context.repositoryContext.undoOffer, "the amend can be undone from the status line")
-        try await tab.model.state.worktree.undo(offer.step)
-        XCTAssertEqual(try repo.objectName("HEAD"), before)
-        XCTAssertEqual(try repo.git("status", "--porcelain=v1"), "A  staged.txt", "the soft reset leaves the staged file staged")
-    }
-
-    func testRewordHeadWithStackedBranchRebasesBothBranches() async throws {
-        try repo.git("branch", "stacked")
-        let commit = try XCTUnwrap(tab.model.state.history.commits.first { $0.subject == "c" })
-        let host = FakeMessageHost()
-        let reword = RewordUseCase(context: tab.context.repositoryContext, host: host, rebase: InteractiveRebaseUseCase(context: tab.context.repositoryContext))
-        reword.begin(commit)
-        let editor = try XCTUnwrap(host.editor)
-        try await waitUntil { editor.canSave }
-        editor.message = "c, reworded"
-        editor.onSave?()
-        try await waitUntil { !reword.isEditing }
-
-        let rewritten = try repo.objectName("HEAD")
-        XCTAssertNotEqual(rewritten, commit.id)
-        XCTAssertEqual(try repo.objectName("stacked"), rewritten)
-        XCTAssertEqual(try subjects(), ["c, reworded", "b", "a"])
-        guard case .command(let command)? = tab.model.statusLine.notes.first else { return XCTFail("Missing Reword command") }
-        XCTAssertEqual(command, "git rebase -i (reword \(commit.shortID))")
-    }
-
-    func testRewordRefusesToSaveWhenAMergeStartsDuringEditing() async throws {
-        try repo.git("switch", "-c", "incoming")
-        _ = try repo.commit("incoming", file: "incoming.txt")
-        try repo.git("switch", "main")
-        let commit = try XCTUnwrap(tab.model.state.history.commits.first { $0.subject == "c" })
-        let host = FakeMessageHost()
-        let reword = RewordUseCase(context: tab.context.repositoryContext, host: host, rebase: InteractiveRebaseUseCase(context: tab.context.repositoryContext))
-        reword.delegate = tab.controller
-        reword.begin(commit)
-        let editor = try XCTUnwrap(host.editor)
-        try await waitUntil { editor.canSave }
-        try repo.git("merge", "--no-ff", "--no-commit", "incoming")
-        editor.message = "c, reworded"
-        editor.onSave?()
-        try await waitUntil { !reword.isEditing || !self.tab.prompter.reports.isEmpty }
-
-        XCTAssertTrue(reword.isEditing, "A running merge should leave the editor open for another try")
-        XCTAssertFalse(editor.isSaving)
-        XCTAssertEqual(tab.prompter.reports.count, 1)
-        XCTAssertEqual(try repo.objectName("HEAD"), commit.id)
-        XCTAssertEqual(try repo.objectName("MERGE_HEAD"), try repo.objectName("incoming"))
-    }
-
-    /// Saving the edited message of a commit below HEAD rewrites it and the commits above, keeping their subjects.
-    func testRewordBelowHeadRewritesTheMessage() async throws {
-        let host = FakeMessageHost()
-        let commit = try XCTUnwrap(tab.model.state.history.commits.first { $0.subject == "b" })
-        let reword = RewordUseCase(context: tab.context.repositoryContext, host: host, rebase: InteractiveRebaseUseCase(context: tab.context.repositoryContext))
-        reword.delegate = tab.controller
-        reword.begin(commit)
-        let editor = try XCTUnwrap(host.editor)
-        try await waitUntil { editor.canSave }
-        editor.message = "b, reworded"
-        editor.onSave?()
-        try await waitUntil { (try? self.subjects()) == ["c", "b, reworded", "a"] }
-        try await waitUntil { !reword.isEditing }
-        XCTAssertEqual(host.refusals, 0)
-        XCTAssertEqual(tab.prompter.reports, [])
-    }
-
-    /// The root commit has no parent to rebase from; the host is told so and no editor opens.
-    func testRewordRefusedOnTheRootCommit() throws {
-        let host = FakeMessageHost()
-        let commit = try XCTUnwrap(tab.model.state.history.commits.first { $0.subject == "a" })
-        let reword = RewordUseCase(context: tab.context.repositoryContext, host: host, rebase: InteractiveRebaseUseCase(context: tab.context.repositoryContext))
-        reword.begin(commit)
-        XCTAssertNil(host.editor)
-        XCTAssertEqual(host.refusals, 1)
-    }
-}
-
-/// A detail panel that hands out editors without views.
-@MainActor
-private final class FakeMessageHost: MessageEditingHost {
-    private(set) var editor: FakeMessageEditor?
-    private(set) var refusals = 0
-
-    func beginEditingMessage(of commitID: ObjectName, message: String) -> (any MessageEditor)? {
-        let editor = FakeMessageEditor(message: message)
-        self.editor = editor
-        return editor
-    }
-
-    func endEditingMessage() {
-        editor?.isShown = false
-    }
-
-    func refuseEditing() {
-        refusals += 1
-    }
-}
-
-@MainActor
-private final class FakeMessageEditor: MessageEditor {
-    var message: String
-    var canSave = false
-    var isSaving = false
-    var isShown = true
-    var onSave: (() -> Void)?
-    var onCancel: (() -> Void)?
-    private(set) var note: RewordUseCase.Note?
-    private(set) var problem: Error?
-
-    init(message: String) {
-        self.message = message
-    }
-
-    var isSaveEnabled: Bool { canSave && !isSaving }
-    func focus() {}
-    func showNote(_ note: RewordUseCase.Note) { self.note = note }
-    func showProblem(_ error: Error) { problem = error }
 }

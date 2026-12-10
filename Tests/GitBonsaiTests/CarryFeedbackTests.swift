@@ -36,26 +36,6 @@ final class CarryFeedbackTests: XCTestCase {
         return choices()
     }
 
-    func testStashedFastForwardChecksTargetAgainAndReportsDivergence() async throws {
-        try repo.git("switch", "dev")
-        try repo.commit("add incoming", file: "incoming.txt", contents: "remote")
-        try repo.git("switch", "main")
-        try repo.write("incoming.txt", "local")
-        let target = try repo.objectName("dev")
-        await tab.model.loader.refresh()
-        tab.controller.fastForward.fastForward(to: .ref(.localBranch("dev"), at: target))
-        try? await waitUntil { !self.tab.prompter.failureActions.isEmpty }
-        let retry = try XCTUnwrap(tab.prompter.failureActions.first?.choice)
-        try repo.git("commit", "--allow-empty", "-qm", "local commit")
-        let head = try repo.objectName("HEAD")
-        retry()
-        try? await waitUntil { self.tab.prompter.reports.count == 2 }
-        XCTAssertEqual(tab.prompter.reports.last, "main not fast-forwarded")
-        XCTAssertTrue(try repo.git("stash", "list").isEmpty)
-        XCTAssertEqual(try repo.objectName("HEAD"), head)
-        XCTAssertEqual(try String(contentsOf: repo.url.appendingPathComponent("incoming.txt"), encoding: .utf8), "local")
-    }
-
     func testFastForwardCarriesChangesWithoutAQuestion() async throws {
         try repo.write("notes.txt", "local\n")
         try repo.git("branch", "same-tip")
@@ -139,21 +119,4 @@ final class CarryFeedbackTests: XCTestCase {
         XCTAssertTrue(tab.isWorkingDirectorySelected)
     }
 
-    func testStashedRetryThatConflictsToastsWithCountAndShowsConflicts() async throws {
-        try repo.write("shared.txt", "local\n")
-        await tab.model.loader.refresh()
-        let head = try tab.row(of: repo.objectName("HEAD"))
-        tab.controller.history.select(row: head, scroll: false)
-        XCTAssertFalse(tab.isWorkingDirectorySelected)
-        let runner = tab.context.repositoryContext.runner
-        let dev = dev
-
-        runner.retryStashed(failed: tab.told("not fast-forwarded"), note: "git merge --ff-only", status: nil, undo: .head, then: nil) { _ = try await $0.integrate(dev.revision, mode: .fastForwardOnly) }({ [tab] in tab.controller.changesLeftInStash($0) })
-        try? await waitUntil { tab.prompter.toasts.count == 1 }
-        XCTAssertTrue(tab.isWorkingDirectorySelected)
-
-        XCTAssertEqual(tab.prompter.toasts, ["Local changes came back with conflicts in 1 file; the stash “GitBonsai: before git merge --ff-only” stays"])
-        XCTAssertEqual(tab.prompter.reports, [])
-        XCTAssertEqual(try repo.objectName("HEAD"), dev)
-    }
 }

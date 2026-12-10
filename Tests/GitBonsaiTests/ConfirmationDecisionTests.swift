@@ -4,7 +4,7 @@ import XCTest
 @testable import GitBonsai
 @testable import GitBonsaiCore
 
-/// The questions use cases ask before they lose work, answered in code: each button leads to its own git outcome in a real repository, and Cancel changes nothing.
+/// The app's wording of the questions use cases ask before they lose work, and that each button reaches the use case as its answer. Every answer's outcome is tested in GitBonsaiCoreTests.
 @MainActor
 final class ConfirmationDecisionTests: XCTestCase {
     private var fixture: RepositoryFixture!
@@ -64,26 +64,6 @@ final class ConfirmationDecisionTests: XCTestCase {
         XCTAssertEqual(tab.prompter.reports, [])
     }
 
-    func testPullOfADivergedBranchKeepsItOnCancel() async throws {
-        let (local, _) = try await divergeFeature()
-        let menu = tab.controller.sidebarMenu(for: .branch(try tab.ref("feature")))
-        try XCTUnwrap(menu.entry("Pull feature")).run()
-        await expect { !self.tab.prompter.asked.isEmpty }
-        try await settle()
-        XCTAssertEqual(tab.prompter.asked, ["Branch and Upstream have diverged"])
-        XCTAssertEqual(try repo.objectName("feature"), local)
-        XCTAssertEqual(try repo.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
-    }
-
-    func testPullOfADivergedBranchChecksItOutOnCheckoutAndPull() async throws {
-        _ = try await divergeFeature()
-        tab.prompter.replies = [.button("Checkout and Pull…")]
-        let menu = tab.controller.sidebarMenu(for: .branch(try tab.ref("feature")))
-        try XCTUnwrap(menu.entry("Pull feature")).run()
-        await expect { (try? self.repo.git("rev-parse", "--abbrev-ref", "HEAD")) == "feature" }
-        XCTAssertEqual(tab.prompter.asked.first, "Branch and Upstream have diverged")
-    }
-
     // MARK: Push that the remote rejects
 
     /// feature and origin's feature each have a commit the other lacks, and the remote one is fetched, so the lease of a forced push holds.
@@ -102,40 +82,6 @@ final class ConfirmationDecisionTests: XCTestCase {
         XCTAssertEqual(tab.prompter.reports, ["Push rejected"])
         // Pulling first is on offer only for the checked-out branch.
         XCTAssertEqual(tab.prompter.lastButtons, ["Overwrite with --force-with-lease"])
-    }
-
-    func testStaleForcePushFetchesRemoteTipWithoutOverwritingIt() async throws {
-        let (local, remote) = try await divergeFeature()
-        let branch = try tab.ref("feature")
-        let upstream = try XCTUnwrap(tab.model.state.snapshot.refs.branch(branch)?.upstream)
-        XCTAssertNotEqual(try repo.objectName("origin/feature"), remote)
-        tab.prompter.replies = [.button("Overwrite with --force-with-lease")]
-
-        tab.push.push(branch, to: upstream)
-
-        await expect { self.tab.prompter.reports.contains("Force push rejected") }
-        XCTAssertEqual(try repo.objectName("origin/feature"), remote)
-        XCTAssertNotNil(tab.model.state.history.rowIndex(of: remote))
-        XCTAssertEqual(try fixture.origin.objectName("feature"), remote)
-        XCTAssertEqual(try repo.objectName("feature"), local)
-    }
-
-    func testRejectedPushDuringMergeOmitsPullAndPushAgain() async throws {
-        _ = try await divergeFeature()
-        try repo.git("switch", "-q", "feature")
-        try repo.git("merge", "--no-commit", "--no-ff", "main")
-        await tab.model.loader.refresh()
-        XCTAssertEqual(tab.controller.commandState.operation, .merge)
-        tab.push.pushCurrent()
-        await expect { self.tab.prompter.reports == ["Push rejected"] }
-        XCTAssertEqual(tab.prompter.lastButtons, ["Overwrite with --force-with-lease"])
-    }
-
-    func testRejectedPushLeavesTheRemoteBranchWhenDismissed() async throws {
-        let (_, remote) = try await pushDivergedFeature()
-        await expect { self.tab.prompter.reports == ["Push rejected"] }
-        try await settle()
-        XCTAssertEqual(try fixture.origin.objectName("feature"), remote)
     }
 
     // MARK: Bringing a checked-out branch up to its remote branch
@@ -158,23 +104,6 @@ final class ConfirmationDecisionTests: XCTestCase {
         XCTAssertEqual(tab.prompter.reports, [])
     }
 
-    func testUpstreamUpdateKeepsOwnCommitsOnCancel() async throws {
-        let (local, _) = try await divergeMain()
-        await tab.checkout.upstreamUpdate.update(try tab.ref("main"), to: try tab.ref("origin/main"), worktreePath: nil)
-        XCTAssertEqual(try repo.objectName("main"), local)
-        XCTAssertEqual(tab.prompter.asked.count, 1)
-    }
-
-    func testUpstreamUpdateJoinsOnTheJoinButton() async throws {
-        let (local, remote) = try await divergeMain()
-        try repo.git("config", "pull.rebase", "false")
-        await tab.model.loader.refresh()
-        tab.prompter.replies = [.button("Merge origin/main")]
-        await tab.checkout.upstreamUpdate.update(try tab.ref("main"), to: try tab.ref("origin/main"), worktreePath: nil)
-        let parents = try repo.git("rev-list", "--parents", "-n", "1", "main").split(separator: " ").dropFirst().map { ObjectName(String($0)) }
-        XCTAssertEqual(Set(parents), [local, remote], "a merge of both")
-    }
-
     // MARK: Hard reset
 
     func testCleanHardResetAsksBeforeLeavingThePreviousTipWithoutARef() async throws {
@@ -191,41 +120,6 @@ final class ConfirmationDecisionTests: XCTestCase {
         await expect { !self.tab.prompter.asked.isEmpty || (try? self.repo.objectName("HEAD")) != previous }
         XCTAssertEqual(tab.prompter.asked, ["Reset Branch and lose Commits?"])
         XCTAssertEqual(try repo.objectName("HEAD"), previous, "Cancel leaves the previous tip in place")
-    }
-
-    func testCleanHardResetWithPreviousTipKeptByAnotherRefRunsWithoutConfirmation() async throws {
-        let previous = try repo.commit("local commit", file: "local.txt")
-        await tab.model.loader.refresh()
-        let branch = try tab.ref("main")
-        let loaded = await tab.model.state.worktree.repository.readCommit("HEAD^")
-        let target = try XCTUnwrap(loaded)
-        // The confirmation decision must see a ref created after the last tab snapshot.
-        try repo.git("tag", "keep-tip", previous)
-        let reset = ResetUseCase(context: tab.context.repositoryContext)
-        reset.delegate = tab.controller
-        reset.reset(branch, to: target, mode: .hard)
-
-        await expect { (try? self.repo.objectName("HEAD")) == target.id }
-        XCTAssertEqual(tab.prompter.asked, [])
-        XCTAssertEqual(try repo.objectName("keep-tip"), previous)
-    }
-
-    func testCleanHardResetWithPreviousTipKeptByDetachedWorktreeRunsWithoutConfirmation() async throws {
-        let previous = try repo.commit("local commit", file: "local.txt")
-        let linked = repo.url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: linked) }
-        try repo.git("worktree", "add", "--detach", linked.path, previous)
-        await tab.model.loader.refresh()
-        let branch = try tab.ref("main")
-        let loaded = await tab.model.state.worktree.repository.readCommit("HEAD^")
-        let target = try XCTUnwrap(loaded)
-        let reset = ResetUseCase(context: tab.context.repositoryContext)
-        reset.delegate = tab.controller
-        reset.reset(branch, to: target, mode: .hard)
-
-        await expect { (try? self.repo.objectName("HEAD")) == target.id }
-        XCTAssertEqual(tab.prompter.asked, [])
-        XCTAssertEqual(try repo.git("-C", linked.path, "rev-parse", "HEAD"), previous.rawValue)
     }
 
     // MARK: Discarding all changes
@@ -251,16 +145,6 @@ final class ConfirmationDecisionTests: XCTestCase {
         await expect { (try? self.repo.git("status", "--porcelain")) == "" }
     }
 
-    func testDiscardAllKeepsUntrackedFilesWithTheOptionOff() async throws {
-        let (_, untracked) = try await makeChanges()
-        tab.prompter.replies = [.button("Discard", checkingOption: false)]
-        staging.discardAll(.unstaged)
-        await expect { (try? self.repo.git("status", "--porcelain", "--", "two.txt")) == "" }
-        try await settle()
-        XCTAssertTrue(FileManager.default.fileExists(atPath: untracked.path))
-        XCTAssertEqual(tab.prompter.asked, ["Discard all unstaged Changes?"])
-    }
-
     func testDiscardAllMovesUntrackedFilesToTheTrashWithTheOptionOn() async throws {
         let (_, untracked) = try await makeChanges()
         tab.prompter.replies = [.button("Discard", checkingOption: true)]
@@ -269,12 +153,4 @@ final class ConfirmationDecisionTests: XCTestCase {
         XCTAssertEqual(try repo.git("status", "--porcelain", "--", "two.txt"), "")
     }
 
-    func testDiscardAllChangesNothingOnCancel() async throws {
-        let (tracked, untracked) = try await makeChanges()
-        staging.discardAll(.unstaged)
-        await expect { !self.tab.prompter.asked.isEmpty }
-        try await settle()
-        XCTAssertEqual(try String(contentsOf: tracked, encoding: .utf8), "edited\n")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: untracked.path))
-    }
 }

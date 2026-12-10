@@ -74,28 +74,22 @@ final class ConflictFeedbackTests: XCTestCase {
         XCTAssertTrue(tab.controller.statusLabel.stringValue.contains("git mergetool --gui"), tab.controller.statusLabel.stringValue)
     }
 
-    func testRebaseStopToastsWithCount() async throws {
-        await runner.perform(failed: tab.told("Rebase failed"), note: "git rebase") { [base] in _ = try await $0.rebase(onto: "side", upstream: base, branch: .localBranch("main")) }
-        assertStopped("Rebase stopped on conflicts in 2 files", kind: .rebase)
-    }
-
-    func testCherryPickStopToastsWithCount() async throws {
+    /// The toast names each kind of operation; which kind stopped, and on which files, is tested in GitBonsaiCoreTests.
+    func testStopToastNamesEachOperation() async throws {
         let side = try await commit("side")
-        await runner.perform(failed: tab.told("Cherry-pick failed"), note: "git cherry-pick") { try await $0.cherryPick(side) }
-        assertStopped("Cherry-pick stopped on conflicts in 2 files", kind: .cherryPick)
-    }
-
-    func testRevertStopToastsWithCount() async throws {
-        // Reverting the base against main's changes conflicts in both files.
         let first = try await commit(base.rawValue)
-        await runner.perform(failed: tab.told("Revert failed"), note: "git revert") { try await $0.revert(first) }
-        assertStopped("Revert stopped on conflicts in 2 files", kind: .revert)
-    }
-
-    /// Without a named stop, the operation git is in names it.
-    func testStopWithoutNameTakesTheOperationInProgress() async throws {
-        await runner.perform(failed: tab.told("Merge failed"), note: "git merge") { try await $0.merge("side") }
-        XCTAssertEqual(tab.prompter.toasts, ["Merge stopped on conflicts in 2 files"])
+        let runs: [(String, @Sendable (Worktree) async throws -> Void)] = [
+            ("Rebase stopped on conflicts in 2 files", { [base] in _ = try await $0.rebase(onto: "side", upstream: base, branch: .localBranch("main")) }),
+            ("Cherry-pick stopped on conflicts in 2 files", { try await $0.cherryPick(side) }),
+            ("Revert stopped on conflicts in 2 files", { try await $0.revert(first) }),
+        ]
+        for (toast, run) in runs {
+            await runner.perform(failed: tab.told("failed"), note: "git") { try await run($0) }
+            XCTAssertEqual(tab.prompter.toasts.last, toast)
+            try await tab.model.state.worktree.abortOperation(XCTUnwrap(tab.model.state.operationProgress?.kind))
+            await tab.model.loader.refresh()
+        }
+        XCTAssertEqual(tab.prompter.reports, [])
     }
 
     /// The banner counts the open conflicts and follows staging and unstaging without a new read of the operation.
