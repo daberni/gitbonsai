@@ -10,6 +10,8 @@ import os
 final class DiffViewController: NSObject, CommandProvider {
     let view = DiffRootView()
     var onClose: (() -> Void)?
+    /// A reload followed shown files to other selections, such as a new file to its unstaged changes after some of its lines were staged.
+    var onFilesMoved: (([FileSelection: FileSelection]) -> Void)?
     /// `n` and `p`: the file list selects the next or previous file.
     var onStepFile: ((Int) -> Void)?
     var selection: FileSelection?

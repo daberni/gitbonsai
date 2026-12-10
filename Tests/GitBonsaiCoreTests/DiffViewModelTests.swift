@@ -78,6 +78,34 @@ final class DiffViewModelTests: XCTestCase {
         XCTAssertEqual(try update.results[file("spaces.txt")]?.get().onlyLeftOut, true)
     }
 
+    /// Staging some lines of a new file puts it in the index: the diff follows it to its unstaged changes; with every line staged it leaves, as a fully staged file does.
+    func testReloadFollowsANewFileToItsUnstagedChanges() async throws {
+        let new = FileSelection(path: "new.txt", originalPath: nil, source: .untracked)
+        try fixture.write("new.txt", "first\nsecond\n")
+        model.show([new])
+        _ = try await nextUpdate()
+        try fixture.write("new.txt", "first\n")
+        try fixture.git("add", "new.txt")
+        try fixture.write("new.txt", "first\nsecond\n")
+
+        model.reload()
+        let update = try await nextUpdate()
+
+        XCTAssertTrue(update.gone.isEmpty)
+        XCTAssertEqual(update.moved, [new: file("new.txt")])
+        XCTAssertNotNil(try update.results[file("new.txt")]?.get().diff)
+        XCTAssertEqual(model.files, [file("new.txt")])
+
+        model.show([new])
+        _ = try await nextUpdate()
+        try fixture.git("add", "new.txt")
+        model.reload()
+        let staged = try await nextUpdate()
+
+        XCTAssertEqual(staged.gone, [new])
+        XCTAssertTrue(staged.moved.isEmpty)
+    }
+
     /// A reload that replaces the read of a new selection keeps that read's promise: every file shows, from the top.
     func testReloadDuringTheFirstReadDropsNothing() async throws {
         try fixture.git("add", "one.txt")

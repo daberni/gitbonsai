@@ -9,6 +9,7 @@ import GitEngine
 final class StackedDiffController {
     let view = NSView()
     var onClose: (() -> Void)?
+    var onFilesMoved: (([FileSelection: FileSelection]) -> Void)?
     /// Files left the stack because a reload found no changes on their side any more.
     var onFilesGone: (([FileSelection]) -> Void)?
     private(set) var files: [FileSelection] = []
@@ -116,6 +117,11 @@ final class StackedDiffController {
         switch event {
         case .read(let update):
             remove(entries.filter { update.gone.contains($0.file) }.map(\.part))
+            if !update.moved.isEmpty {
+                entries = entries.map { (update.moved[$0.file] ?? $0.file, $0.part) }
+                files = files.map { update.moved[$0] ?? $0 }
+                onFilesMoved?(update.moved)
+            }
             for (file, part) in entries {
                 if let result = update.results[file] { part.apply(result, of: file, scroll: update.scroll) }
             }

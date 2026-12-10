@@ -51,6 +51,7 @@ extension DiffViewController {
             if !update.gone.isEmpty { onClose?(); return }
             guard let (file, result) = update.results.first else { return }
             apply(result, of: file, scroll: update.scroll)
+            if !update.moved.isEmpty { onFilesMoved?(update.moved) }
             let ready = readyActions
             readyActions = []
             ready.forEach { $0() }

@@ -108,6 +108,8 @@ extension RepositoryViewController {
         diff.onClose = { [weak self] in self?.showGraph() }
         diff.onStepFile = { [weak self] offset in self?.detail.files.list?.moveSelection(by: offset) }
         stackedDiff.onClose = { [weak self] in self?.showGraph() }
+        diff.onFilesMoved = { [weak self] moved in self?.filesMoved(moved) }
+        stackedDiff.onFilesMoved = { [weak self] moved in self?.filesMoved(moved) }
         stackedDiff.onFilesGone = { [weak self] gone in
             guard let self else { return }
             detail.files.selectedFiles.removeAll { gone.contains($0) }

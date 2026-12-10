@@ -57,6 +57,8 @@ package final class DiffViewModel {
         package var results: [FileSelection: Result<Read, Error>] = [:]
         /// Files whose changes are gone since the last read; they no longer belong to `files`.
         package var gone: [FileSelection] = []
+        /// Untracked files that are in the index now and still have unstaged changes, such as after staging some of their lines, with the unstaged file that replaces each in `files` and `results`.
+        package var moved: [FileSelection: FileSelection] = [:]
         package var scroll: Scroll
     }
 
@@ -165,19 +167,22 @@ package final class DiffViewModel {
         runningTraces = traces
         readTask = Task { [weak self] in
             let start = ContinuousClock.now
-            let results = await Self.read(files, mode: mode, options: options, largeImages: largeImages, from: worktree)
+            var results = await Self.read(files, mode: mode, options: options, largeImages: largeImages, from: worktree)
+            let isReload = promised.1
+            let moved = isReload ? await Self.followAddedFiles(files, results: &results, mode: mode, options: options, largeImages: largeImages, from: worktree) : [:]
             guard let self, !Task.isCancelled else { return }
-            finish(files, results: results, traces: traces, duration: start.duration(to: .now))
+            finish(files, results: results, moved: moved, traces: traces, duration: start.duration(to: .now))
         }
     }
 
-    private func finish(_ read: [FileSelection], results: [FileSelection: Result<Read, Error>], traces: [DiffLoadTrace], duration: Duration) {
+    private func finish(_ read: [FileSelection], results: [FileSelection: Result<Read, Error>], moved: [FileSelection: FileSelection], traces: [DiffLoadTrace], duration: Duration) {
         let promised = promise ?? (.keep, false)
         promise = nil
         readTask = nil
         runningTraces = []
-        var update = Update(scroll: promised.scroll)
-        for (file, trace) in zip(read, traces) {
+        var update = Update(moved: moved, scroll: promised.scroll)
+        for (shown, trace) in zip(read, traces) {
+            let file = moved[shown] ?? shown
             guard let result = results[file] else { continue }
             Self.record(result, of: trace, duration: duration, to: self.trace)
             switch result {
@@ -187,7 +192,7 @@ package final class DiffViewModel {
             default: update.results[file] = result
             }
         }
-        files.removeAll { update.gone.contains($0) }
+        files = files.compactMap { update.gone.contains($0) ? nil : moved[$0] ?? $0 }
         onEvent?(.read(update))
     }
 
@@ -265,6 +270,25 @@ package final class DiffViewModel {
             for await (file, result) in group { results[file] = result }
             return results
         }
+    }
+
+    /// An untracked file without a diff may only have entered the index; when it still has unstaged changes, those take its place.
+    private nonisolated static func followAddedFiles(_ files: [FileSelection], results: inout [FileSelection: Result<Read, Error>], mode: DiffMode, options: DiffOptions, largeImages: Set<FileSelection>, from worktree: Worktree) async -> [FileSelection: FileSelection] {
+        let added = files.filter { file in
+            guard file.source == .untracked, case .success(let read)? = results[file] else { return false }
+            return read.diff == nil
+        }
+        guard !added.isEmpty else { return [:] }
+        let successors = added.map { FileSelection(path: $0.path, originalPath: nil, source: .unstaged) }
+        let found = await read(successors, mode: mode, options: options, largeImages: largeImages, from: worktree)
+        var moved: [FileSelection: FileSelection] = [:]
+        for (file, successor) in zip(added, successors) {
+            guard case .success(let read)? = found[successor], read.diff != nil else { continue }
+            moved[file] = successor
+            results[file] = nil
+            results[successor] = .success(read)
+        }
+        return moved
     }
 
     /// What the mode and options add to a file's diff. A file without a diff under a whitespace filter is checked with the plain diff, which tells changes the filter leaves out from no changes.
