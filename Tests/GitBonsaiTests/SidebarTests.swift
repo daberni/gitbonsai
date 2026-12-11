@@ -232,4 +232,23 @@ final class SidebarTests: XCTestCase {
         XCTAssertEqual(sidebar.outlineView.selectedRow, try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two")))
         XCTAssertEqual(shown, [])
     }
+
+    /// Refreshes and pull requests reload the sidebar often; the rows the user scrolled to stay where they were.
+    func testAReloadKeepsTheScrollPositionAndOpenFolders() async throws {
+        let (fixture, sidebar, window) = try await sidebar()
+        defer { window.close() }
+        window.setContentSize(NSSize(width: 260, height: 90))
+        sidebar.frame = window.contentView!.bounds
+        sidebar.layoutSubtreeIfNeeded()
+        let clip = try XCTUnwrap(sidebar.outlineView.enclosingScrollView?.contentView)
+        let bottom = sidebar.outlineView.frame.height - clip.bounds.height
+        XCTAssertGreaterThan(bottom, 0, "the rows must not fit")
+        clip.scroll(to: NSPoint(x: 0, y: bottom))
+        let folder = try XCTUnwrap(sidebar.outlineView.item(atRow: try XCTUnwrap(sidebar.row(of: "folder:local/feature/"))) as? SidebarNode)
+
+        sidebar.reload(from: SidebarModel(state: fixture.model.state))
+
+        XCTAssertEqual(clip.bounds.minY, bottom)
+        XCTAssertTrue(sidebar.outlineView.item(atRow: try XCTUnwrap(sidebar.row(of: "folder:local/feature/"))) as? SidebarNode === folder, "the folder keeps its node, so the outline keeps it open")
+    }
 }

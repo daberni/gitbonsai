@@ -14,6 +14,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Fixed
 
+- The sidebar keeps its scroll position and open folders when it refreshes or a checkout switches to another worktree.
 - ⌘C copies text selected with the mouse in a diff or a file again.
 
 ## [0.4.1] - 2026-12-11

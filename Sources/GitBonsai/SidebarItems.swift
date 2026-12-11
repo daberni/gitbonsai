@@ -76,12 +76,12 @@ enum SidebarMenuSubject {
 
 /// One item of the sidebar's outline. A class, because `NSOutlineView` tells items apart by identity.
 final class SidebarNode {
-    let item: SidebarItem
-    /// Stable across reloads: the outline finds the selected row again by it.
+    private(set) var item: SidebarItem
+    /// Stable across reloads: the outline finds the selected row again by it, and a reload keeps the node with it.
     let id: String
     /// The key in `OutlineState` for sections and folders; nil for rows that do not expand.
     let expansionKey: String?
-    let children: [SidebarNode]
+    private(set) var children: [SidebarNode]
 
     init(_ item: SidebarItem, id: String, expansionKey: String? = nil, children: [SidebarNode] = []) {
         self.item = item
@@ -91,6 +91,29 @@ final class SidebarNode {
     }
 
     var isExpandable: Bool { expansionKey != nil }
+
+    /// Every node of `nodes` and below, by id.
+    static func index(_ nodes: [SidebarNode]) -> [String: SidebarNode] {
+        var result: [String: SidebarNode] = [:]
+        func add(_ node: SidebarNode) {
+            result[node.id] = node
+            node.children.forEach(add)
+        }
+        nodes.forEach(add)
+        return result
+    }
+
+    /// The node `previous` holds with this id, now with this content; the outline tells items apart by identity, so a kept node keeps its expansion and the scroll position stays.
+    func reusing(_ previous: [String: SidebarNode]) -> SidebarNode {
+        let children = children.map { $0.reusing(previous) }
+        guard let kept = previous[id], kept.expansionKey == expansionKey else {
+            self.children = children
+            return self
+        }
+        kept.item = item
+        kept.children = children
+        return kept
+    }
 }
 
 /// Turns the view model into the sidebar's tree and remembers which sections and folders are collapsed.

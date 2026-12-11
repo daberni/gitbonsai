@@ -111,10 +111,11 @@ final class SidebarView: NSView {
             outline = SidebarOutline(state: sessions.sidebarState(for: path) ?? OutlineState())
         }
         let selectedID = node(atRow: outlineView.selectedRow)?.id
-        roots = outline.nodes(from: model.content)
+        let previous = SidebarNode.index(roots)
+        roots = outline.nodes(from: model.content).map { $0.reusing(previous) }
         whileRestoring {
             outlineView.reloadData()
-            expandOpenChildren(of: nil)
+            applyExpansion(below: nil)
             if let selectedID, let row = row(of: selectedID) {
                 outlineView.selectRowIndexes([row], byExtendingSelection: false)
             }
@@ -122,11 +123,17 @@ final class SidebarView: NSView {
         updateHover()
     }
 
-    /// Expands what the stored state has open below `parent`, which the outline shows expanded already.
-    private func expandOpenChildren(of parent: SidebarNode?) {
+    /// Opens and closes the sections and folders below `parent` as the stored state has them; kept nodes may come from another worktree's state.
+    private func applyExpansion(below parent: SidebarNode?) {
         for node in parent?.children ?? roots {
-            guard let key = node.expansionKey, !outline.isCollapsed(key) else { continue }
-            outlineView.expandItem(node)
+            guard let key = node.expansionKey else { continue }
+            if outline.isCollapsed(key) {
+                if outlineView.isItemExpanded(node) { outlineView.collapseItem(node) }
+            } else if outlineView.isItemExpanded(node) {
+                applyExpansion(below: node)
+            } else {
+                outlineView.expandItem(node)
+            }
         }
     }
 
@@ -144,7 +151,7 @@ final class SidebarView: NSView {
             guard collapsingItem === node else { return }
             collapsingItem = nil
         } else {
-            expandOpenChildren(of: node)
+            applyExpansion(below: node)
         }
         // Expanding what the stored state has open changes nothing in it, so nothing is saved then.
         guard let key = node.expansionKey, outline.setCollapsed(key, collapsed), let outlinePath else { return }
