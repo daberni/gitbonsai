@@ -117,6 +117,18 @@ final class DiffKeysTests: XCTestCase {
         XCTAssertNil(DiffRootView.focused(in: window))
     }
 
+    /// A click into a hunk's text leaves the focus in that text, so ⌘C and Edit › Copy reach its selection.
+    func testAClickIntoHunkTextKeepsTheFocusThere() throws {
+        window.makeFirstResponder(controller.history.tableView)
+        let viewer = try XCTUnwrap(diff.hunks.viewer(ofHunk: 0))
+        let text = viewer.textView.string as NSString
+        let rect = try XCTUnwrap(viewer.textView.layoutManager.rectForOffset(text.range(of: "changed 4").location))
+        let point = viewer.textView.convert(CGPoint(x: rect.midX + 4, y: rect.midY), to: nil)
+        // Sent to the text itself: a window that is not key drops the click before the view sees it.
+        viewer.textView.mouseDown(with: try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+        XCTAssertTrue(window.firstResponder === viewer.textView)
+    }
+
     func testStepsMarkHunksAndStagingKeepsTheMarkAndTheFocus() async throws {
         try focusDiff()
         try press("j", code: 38)

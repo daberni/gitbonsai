@@ -130,6 +130,12 @@ final class TextViewer: NSView {
         return Theme.TextViewer.lineHeight / (font.ascender - font.descender + font.leading)
     }
 
+    /// CodeEditTextView passes a click into read-only text up the responder chain without taking the focus; taking it here gives ⌘C and the viewer's keys their target, and keeps the click from the views around.
+    override func mouseDown(with event: NSEvent) {
+        guard !isEditable else { return super.mouseDown(with: event) }
+        window?.makeFirstResponder(textView)
+    }
+
     /// ⌘F, ⌘G, ⇧⌘G and ⌘L belong to the viewer while its text or find bar has the focus; elsewhere ⌘F stays the commit search.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard placement != .hunk, window?.firstResponder === textView || findBar.hasFocus else { return super.performKeyEquivalent(with: event) }

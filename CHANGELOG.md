@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- ⌘C copies text selected with the mouse in a diff or a file again.
+
 ## [0.4.1] - 2026-12-11
 
 ### Added
