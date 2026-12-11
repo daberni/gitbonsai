@@ -9,7 +9,7 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 
 - **Native.** A Mac app in AppKit, with the Mac's keyboard handling, menus, light and dark appearance and Liquid Glass.
 - **Plain git.** Every read and write is a run of the `git` command line tool you already have. Your configuration, hooks and credentials apply as they do in a terminal.
-- **No AI, no cloud, no account.** GitBonsai talks to your remotes and, if you allow it, to GitHub, GitLab or Gravatar for author pictures. Nothing else.
+- **No platform of its own.** No GitBonsai account, no GitBonsai cloud and no AI features. GitBonsai connects to what you already use, your remotes and, if you sign in, GitHub, and never makes you sign up for a service of its own.
 - **You see what it runs.** The status line names the git command of the last action, how long it took or why it failed; a failure opens git's own output on request.
 - **Worktrees are first class.** Every worktree of a repository is in the sidebar, one click away.
 - **Fast on large histories.** The history streams in as git delivers it and is laid out in one pass; a repository with 100,000 commits shows its first rows almost at once.
