@@ -95,6 +95,23 @@ jobs:
             echo "SIGNING_NOTE=Developer ID signed and notarized." >> "$GITHUB_ENV"
           fi
 
+      - name: Sign update and write appcast
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          app="$RUNNER_TEMP/out/GitBonsai.app"
+          if [ -z "$SPARKLE_ED_PRIVATE_KEY" ]; then
+            echo "::warning::No SPARKLE_ED_PRIVATE_KEY secret: the release has no appcast.xml, so installed copies are not offered this update."
+            exit 0
+          fi
+          if ! /usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$app/Contents/Info.plist" >/dev/null 2>&1; then
+            echo "::error::SPARKLE_ED_PRIVATE_KEY is set, but scripts/make-app-bundle.sh has no public key, so the app would not check for updates."
+            exit 1
+          fi
+          zip=$(ls "$RUNNER_TEMP"/dist/*.zip)
+          scripts/make-appcast.sh "$app" "$zip" "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$(basename "$zip")" "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" "$RUNNER_TEMP/dist/appcast.xml"
+
       - uses: actions/upload-artifact@v4
         with:
           name: GitBonsai
