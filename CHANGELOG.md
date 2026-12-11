@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- GitBonsai updates itself: Check for Updates… in the app menu, and an automatic daily check in Settings › General.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added

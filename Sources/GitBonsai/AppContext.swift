@@ -13,13 +13,16 @@ final class AppContext {
     let trace: TraceSink
     let sessions: SessionStore
     let discovery: RepositoryDiscoveryStore
+    /// Nil in the dev bundle and under `swift run`, which never check for updates.
+    let updater: Updater?
     private let observers = NotificationObservers()
 
-    init(persistence: Persistence, settings: AppSettings, pasteboard: Pasteboard, avatarCacheDirectory: URL, avatarTransport: AvatarFetching, trace: TraceSink) {
+    init(persistence: Persistence, settings: AppSettings, pasteboard: Pasteboard, avatarCacheDirectory: URL, avatarTransport: AvatarFetching, trace: TraceSink, updater: Updater?) {
         self.persistence = persistence
         self.settings = settings
         self.pasteboard = pasteboard
         self.trace = trace
+        self.updater = updater
         avatars = AvatarStore(cacheDirectory: avatarCacheDirectory, fetcher: avatarTransport) { settings.avatarMode }
         sessions = SessionStore(defaults: persistence.defaults)
         discovery = RepositoryDiscoveryStore(settings: settings, trace: trace)

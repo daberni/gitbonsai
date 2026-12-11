@@ -2,7 +2,7 @@ import GitBonsaiCore
 import GitEngine
 import SwiftUI
 
-/// General: the color scheme, the folders the empty tab suggests repositories from, the order of the history, the interface language, applied on the next launch, and the license.
+/// General: the color scheme, the folders the empty tab suggests repositories from, the order of the history, the interface language, applied on the next launch, the automatic update check of a release build, and the license.
 struct GeneralSettingsPane: View {
     @Environment(SettingsModel.self) private var model
 
@@ -32,6 +32,16 @@ struct GeneralSettingsPane: View {
             }
         } footer: {
             SettingsCaption(LocalizedStringResource("settings.general.language.caption", defaultValue: "Takes effect the next time GitBonsai starts.", bundle: .module))
+        }
+        if model.offersUpdates {
+            Section {
+                Toggle(isOn: $model.automaticallyChecksForUpdates) {
+                    Text(LocalizedStringResource("settings.general.updates.automatic", defaultValue: "Automatically check for updates", bundle: .module, comment: "Toggle for Sparkle's daily update check."))
+                }
+                .accessibilityIdentifier("settings.general.updates.automatic")
+            } footer: {
+                SettingsCaption(LocalizedStringResource("settings.general.updates.caption", defaultValue: "Checks once a day and asks before installing. GitBonsai › Check for Updates… checks now.", bundle: .module))
+            }
         }
         LicenseSettingsSection()
     }

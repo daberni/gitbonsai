@@ -255,7 +255,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 }
             }),
             Command(.settings, action: .run { [weak self] in self?.openSettings(nil) }),
-        ]
+        ] + updateCommands()
+    }
+
+    /// Only a build that can update itself offers the check; elsewhere the menu item stays disabled.
+    private func updateCommands() -> [Command] {
+        guard let updater = context.updater else { return [] }
+        return [Command(.checkForUpdates, action: .run { updater.checkForUpdates() })]
     }
 
     /// ⌘1…⌘9: the first eight carry their tab's name, ⌘9 always says "Last tab".

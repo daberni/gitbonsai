@@ -94,7 +94,7 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 
 ### Settings
 
-- **General:** appearance, history order, language, and the folders whose repositories a new tab suggests.
+- **General:** appearance, history order, language, the folders whose repositories a new tab suggests, and the automatic update check.
 - **Apps:** your editors and terminals, the default one, and which appear in the "Open with" choices.
 - **Git:** which git binary to use, the merge tool, and automatic fetching.
 - **Avatars:** initials only, pictures from the remote host (GitHub, GitLab), or also Gravatar.
@@ -117,6 +117,8 @@ Things that usually take several git commands, done in one step:
 Download the DMG from the [latest release](https://github.com/daberni/gitbonsai/releases/latest), open it and drag GitBonsai into Applications. GitBonsai needs macOS 26 and git 2.38 or later.
 
 Builds that are not notarized are signed ad hoc. macOS then refuses the first launch: open **System Settings › Privacy & Security** and choose **Open Anyway** for GitBonsai once.
+
+GitBonsai updates itself: it checks for a new release once a day, if you allow it on the second launch or in Settings, and **GitBonsai › Check for Updates…** checks right away. Each update is verified against the signing key built into the app before it is installed.
 
 ## License
 

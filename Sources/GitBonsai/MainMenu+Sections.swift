@@ -6,6 +6,7 @@ extension MainMenu {
     static let sections: [Section] = [
         Section(title: .verbatim("GitBonsai"), entries: [
             .standard(LocalizedStringResource("menu.app.about", defaultValue: "About GitBonsai", bundle: .module), #selector(AppDelegate.showAbout(_:)), nil),
+            .command(.checkForUpdates),
             .separator,
             .command(.settings),
             .separator,

@@ -688,7 +688,7 @@ final class SnapshotTests: XCTestCase {
             let suite = "app.gitbonsai.snapshots.\(UUID().uuidString)"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            let settings = SettingsWindowController(settings: AppSettings(persistence: Persistence(defaults: defaults)))
+            let settings = SettingsWindowController(settings: AppSettings(persistence: Persistence(defaults: defaults)), updater: nil)
             let window = try XCTUnwrap(settings.window)
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named: look)

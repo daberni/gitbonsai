@@ -44,8 +44,8 @@ final class SettingsWindowController: NSWindowController {
     private let tabs = SettingsTabs()
 
 
-    init(settings: AppSettings) {
-        model = SettingsModel(settings: settings)
+    init(settings: AppSettings, updater: Updater?) {
+        model = SettingsModel(settings: settings, updater: updater)
         tabs.tabStyle = .toolbar
         for section in Section.allCases {
             let host = NSHostingController(rootView: SettingsPaneFrame { section.pane }.environment(model))

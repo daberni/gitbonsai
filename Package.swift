@@ -44,6 +44,8 @@ let package = Package(
         .package(url: "https://github.com/tree-sitter-grammars/tree-sitter-yaml", exact: "0.7.2"),
         .package(url: "https://github.com/tree-sitter-grammars/tree-sitter-diff", exact: "0.2.0"),
         .package(url: "https://github.com/tree-sitter-grammars/tree-sitter-markdown", exact: "0.5.4"),
+        // Auto-update of the release bundle (binary XCFramework, MIT); scripts/make-app-bundle.sh embeds it in Contents/Frameworks.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
         // No releases yet; pinned to a reviewed commit.
         .package(url: "https://github.com/mdovale/tree-sitter-less", revision: "02988c765d30adb0476657b5d220e8dfde1c07d3"),
     ],
@@ -61,7 +63,7 @@ let package = Package(
         // Everything that decides what happens in a tab, without AppKit or SwiftUI: tab state, loaders, use cases, command rules and the models of history, detail, diff and conflicts.
         .target(name: "GitBonsaiCore", dependencies: ["GitEngine", "GraphLayout", "TextViewerModel"]),
         // The app; tests reach it through `@testable import GitBonsai`.
-        .executableTarget(name: "GitBonsai", dependencies: ["GitBonsaiCore", "GitEngine", "GraphLayout", "Avatars", "TextViewerModel", .product(name: "CodeEditTextView", package: "CodeEditTextView")], exclude: ["Support"], resources: [.process("Resources")], linkerSettings: embedInfoPlist),
+        .executableTarget(name: "GitBonsai", dependencies: ["GitBonsaiCore", "GitEngine", "GraphLayout", "Avatars", "TextViewerModel", .product(name: "CodeEditTextView", package: "CodeEditTextView"), .product(name: "Sparkle", package: "Sparkle")], exclude: ["Support"], resources: [.process("Resources")], linkerSettings: embedInfoPlist),
         // Performance budgets: `swift run -c release Benchmarks`, kept out of `swift test`. Engine work runs in process; the app's own paths are measured from outside through its signposts.
         .executableTarget(name: "Benchmarks", dependencies: ["GitEngine", "GraphLayout", "TextViewerModel"], path: "Benchmarks", exclude: ["baseline.json"]),
         .testTarget(name: "GitEngineTests", dependencies: ["GitEngine", "GraphLayout", "GitBonsaiTestSupport"]),

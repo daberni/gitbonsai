@@ -2449,6 +2449,40 @@
         }
       }
     },
+    "command.checkForUpdates.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update, Aktualisierung, Version, Release"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "update, upgrade, version, release"
+          }
+        }
+      }
+    },
+    "command.checkForUpdates.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Updates suchen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Check for Updates…"
+          }
+        }
+      }
+    },
     "command.checkout.keywords" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -6630,7 +6664,6 @@
     },
     "conflict.mergeWords.done" : {
       "comment" : "Toast after merging simple conflicts from a menu: files without conflicts left out of the text files merged",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16657,6 +16690,41 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Repository folders"
+          }
+        }
+      }
+    },
+    "settings.general.updates.automatic" : {
+      "comment" : "Toggle for Sparkle's daily update check.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch nach Updates suchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Automatically check for updates"
+          }
+        }
+      }
+    },
+    "settings.general.updates.caption" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sucht einmal täglich und fragt vor der Installation. GitBonsai › Nach Updates suchen … sucht sofort."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Checks once a day and asks before installing. GitBonsai › Check for Updates… checks now."
           }
         }
       }

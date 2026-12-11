@@ -99,5 +99,6 @@ extension CommandSpec {
         return CommandSpec(id: "tab.number.\(number)", title: title, keywords: LocalizedStringResource("command.numberedTab.keywords", defaultValue: "tab, switch, go to", bundle: .module), glyph: .symbol("square"), shortcut: .numberedTab(number), scope: .app)
     }
     static let switchTab = CommandSpec(id: "tab.switch", title: LocalizedStringResource("command.switchTab.title", defaultValue: "Switch to tab…", bundle: .module), keywords: LocalizedStringResource("command.switchTab.keywords", defaultValue: "tab, repository", bundle: .module), glyph: .symbol("square.on.square"), scope: .app)
+    static let checkForUpdates = CommandSpec(id: "checkForUpdates", title: LocalizedStringResource("command.checkForUpdates.title", defaultValue: "Check for Updates…", bundle: .module), keywords: LocalizedStringResource("command.checkForUpdates.keywords", defaultValue: "update, upgrade, version, release", bundle: .module), glyph: .symbol("arrow.down.circle"), scope: .app)
     static let settings = CommandSpec(id: "settings", title: LocalizedStringResource("command.settings.title", defaultValue: "Settings…", bundle: .module), keywords: LocalizedStringResource("command.settings.keywords", defaultValue: "settings, preferences, editor, terminal", bundle: .module), glyph: .symbol("gearshape"), shortcut: .settings, scope: .app)
 }

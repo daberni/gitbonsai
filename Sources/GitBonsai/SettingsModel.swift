@@ -14,9 +14,11 @@ final class SettingsModel {
     @ObservationIgnored private let observers = NotificationObservers()
 
     @ObservationIgnored private let settings: AppSettings
+    @ObservationIgnored private let updater: Updater?
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, updater: Updater?) {
         self.settings = settings
+        self.updater = updater
         observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.revision += 1 }
     }
 
@@ -54,6 +56,20 @@ final class SettingsModel {
     var historyOrder: HistoryOrder {
         get { read { settings.historyOrder } }
         set { settings.historyOrder = newValue }
+    }
+
+    /// Whether this build can update itself; the dev bundle and `swift run` cannot.
+    var offersUpdates: Bool {
+        updater != nil
+    }
+
+    /// Sparkle stores the choice itself, so a change bumps `revision` to redraw.
+    var automaticallyChecksForUpdates: Bool {
+        get { read { updater?.automaticallyChecksForUpdates ?? false } }
+        set {
+            updater?.automaticallyChecksForUpdates = newValue
+            revision += 1
+        }
     }
 
     var fetchOnActivation: Bool {
