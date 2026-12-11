@@ -134,13 +134,16 @@ final class RepositoryWatcherTests: XCTestCase {
     @discardableResult
     private func probe(_ fixture: FixtureRepo, _ counter: Counter) async throws -> RepositoryWatcher.Burst {
         var next = counter.count
+        // A probe's burst may arrive after the next attempt began, so any of them counts.
+        var names: [String] = []
         for attempt in 0..<10 {
             let name = "probe-\(UUID().uuidString).txt"
+            names.append(name)
             // Written in place: an atomic write would report its temporary file first.
             try Data("\(attempt)\n".utf8).write(to: fixture.url.appendingPathComponent(name))
             while let burst = await counter.wait(for: next, timeout: 1) {
                 next += 1
-                if burst.firstPath.string.hasSuffix(name) { return burst }
+                if let probed = burst.firstPath.lastComponent?.string, names.contains(probed) { return burst }
             }
         }
         throw XCTSkip("the watcher never reported a probe file")
