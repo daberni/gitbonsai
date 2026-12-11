@@ -1,5 +1,6 @@
 import Foundation
 import GitBonsaiCore
+import GitEngine
 
 extension RepositoryViewController: CreateBranchDelegate, CreateWorktreeDelegate {
     func showBranchCreation(from start: CreationStart?) {
@@ -9,6 +10,10 @@ extension RepositoryViewController: CreateBranchDelegate, CreateWorktreeDelegate
 
     func showWorktreeCreation(from start: CreationStart?) {
         showBranchWorktreeSheet(.worktree, from: start)
+    }
+
+    func worktreeCreated(_ worktree: Worktree) {
+        _ = onSwitchWorktree?(worktree)
     }
 
     private func showBranchWorktreeSheet(_ purpose: BranchWorktreeSheet.Question.Purpose, from start: CreationStart?) {

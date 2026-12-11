@@ -52,6 +52,17 @@ final class WorktreeDecisionTests: XCTestCase {
         XCTAssertEqual(try repo.git("branch", "--show-current"), "main")
     }
 
+    /// The tab switches to the created worktree, so the use case hands over the listed one with its branch.
+    func testCreatedWorktreeIsHandedToTheDelegate() async throws {
+        let delegate = CreatedWorktreeRecorder()
+        let useCase = CreateWorktreeUseCase(context: loaded.context)
+        useCase.delegate = delegate
+        try await useCase.run(at: linkedPath, target: .existingBranch(.localBranch("feature")))
+
+        XCTAssertEqual(delegate.created.map { RealPath.of($0.path) }, [RealPath.of(linkedPath)])
+        XCTAssertEqual(delegate.created.first?.branch, .localBranch("feature"))
+    }
+
     func testDetachedWorktreeChecksOutTheCommitWithoutABranch() async throws {
         let branches = try repo.git("for-each-ref", "refs/heads/")
         try await create(.detached(fixture.tagged.revision))
@@ -141,4 +152,11 @@ private final class WorktreeLockSpy: WorktreeLockDelegate {
 
     func worktreeLockDidFail(_ failure: ActionRunner.Failure, unlocking: Bool) { failures.append(unlocking) }
     func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
+}
+
+@MainActor
+private final class CreatedWorktreeRecorder: CreateWorktreeDelegate {
+    var created: [Worktree] = []
+    func showWorktreeCreation(from start: CreationStart?) {}
+    func worktreeCreated(_ worktree: Worktree) { created.append(worktree) }
 }
