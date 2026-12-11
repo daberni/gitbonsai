@@ -59,7 +59,7 @@ final class DiffLineActionsTests: XCTestCase {
 
     func testDiscardAsksAndKeepsTheOtherChange() async throws {
         let viewer = try select(from: "three", to: "THREE")
-        let discard = try XCTUnwrap(viewer.contextMenuItems?().first { $0.title == "Discard Lines…" })
+        let discard = try XCTUnwrap(viewer.contextMenuItems?(nil).first { $0.title == "Discard Lines…" })
         tab.prompter.replies = [.confirm]
         _ = discard.target?.perform(discard.action, with: discard)
         try await waitUntil { (try? String(contentsOf: self.repo.url.appendingPathComponent("f.txt"), encoding: .utf8)) == "ONE\ntwo\nthree\nfour\n" }
@@ -76,7 +76,7 @@ final class DiffLineActionsTests: XCTestCase {
         let commands = controller.diff.stagingCommands()
         XCTAssertEqual(commands.map(\.id), [CommandSpec.stageLines.id, CommandSpec.unstageLines.id, CommandSpec.toggleLines.id, CommandSpec.discardLines.id])
         XCTAssertTrue(commands.allSatisfy { !$0.isEnabled })
-        XCTAssertEqual(viewer.contextMenuItems?().map(\.isEnabled), [false, false])
+        XCTAssertEqual(viewer.contextMenuItems?(nil).map(\.isEnabled), [false, false])
     }
 
     /// Every hunk takes the sideways offset of the diff, and a hunk scrolled by itself, as a drag past its edge does, moves the others along.

@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- A right-click on a diff line without a selection offers Stage, Unstage or Discard for that line.
+
 ### Fixed
 
 - ⌘C copies text selected with the mouse in a diff or a file again.

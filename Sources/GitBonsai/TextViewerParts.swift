@@ -37,13 +37,15 @@ final class ViewerTextView: TextView {
     /// Read-only text offers Copy and what the caller adds, in place of the library's menu, whose Cut and Paste would do nothing; its `menu(for:)` cannot be overridden.
     override func rightMouseDown(with event: NSEvent) {
         guard let viewer, !viewer.isEditable else { return super.rightMouseDown(with: event) }
-        NSMenu.popUpContextMenu(contextMenu(of: viewer), with: event, for: self)
+        let offset = layoutManager.textOffsetAtPoint(convert(event.locationInWindow, from: nil))
+        let line = offset.flatMap { viewer.content?.document.line(atOffset: $0) }
+        NSMenu.popUpContextMenu(contextMenu(of: viewer, clickedLine: line), with: event, for: self)
     }
 
-    private func contextMenu(of viewer: TextViewer) -> NSMenu {
+    private func contextMenu(of viewer: TextViewer, clickedLine: Int?) -> NSMenu {
         let menu = NSMenu()
         menu.addItem(withTitle: String(localized: "menu.edit.copy", defaultValue: "Copy", bundle: .module), action: #selector(copy(_:)), keyEquivalent: "c").target = self
-        let extra = viewer.contextMenuItems?() ?? []
+        let extra = viewer.contextMenuItems?(clickedLine) ?? []
         if !extra.isEmpty {
             menu.addItem(.separator())
             extra.forEach(menu.addItem)

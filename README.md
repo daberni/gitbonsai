@@ -30,7 +30,7 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 ### Index and working tree
 
 - Staged and unstaged changes in separate lists, with the working directory as the first row of the history.
-- Stage, unstage or discard single files, several selected files, single hunks, selected lines or everything. Discarding all lines of an untracked file removes it after confirmation. The working directory’s “Discard all staged and unstaged changes…” can also remove untracked files. Several selected files show their diffs one below the other. The text of a diff and of a whole file can be selected and copied without its line numbers and signs.
+- Stage, unstage or discard single files, several selected files, single hunks, selected lines or everything; a right-click on a single diff line offers its line actions. Discarding all lines of an untracked file removes it after confirmation. The working directory’s “Discard all staged and unstaged changes…” can also remove untracked files. Several selected files show their diffs one below the other. The text of a diff and of a whole file can be selected and copied without its line numbers and signs.
 - A commit form with subject and body, amend and sign-off. **Commit** ⌘⏎, **Commit all** (stages everything first) ⇧⌘⏎, **Amend** ⌥⌘⏎.
 - Stash ⇧⌘S and pop ⌥⇧⌘S, with Undo right after stashing.
 

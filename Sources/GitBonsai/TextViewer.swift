@@ -27,8 +27,8 @@ final class TextViewer: NSView {
 
     /// The selection as line and column ranges, after every change.
     var onSelectionChange: (([TextSelection]) -> Void)?
-    /// The items of the context menu over the text; Copy comes first by itself.
-    var contextMenuItems: (() -> [NSMenuItem])?
+    /// The items of the context menu over the text, given the line under the pointer; Copy comes first by itself.
+    var contextMenuItems: ((_ clickedLine: Int?) -> [NSMenuItem])?
     /// The text is at least this wide, so viewers that scroll sideways together reach equally far.
     var minimumTextWidth: CGFloat = 0
     /// The text after every edit, for an editable viewer; the caller answers with `follow(_:)`.

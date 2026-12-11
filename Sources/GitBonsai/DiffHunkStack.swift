@@ -170,13 +170,19 @@ final class DiffHunkStack: NSView {
         }
         slot.header.isCurrent = hunk == currentHunk
         slot.viewer.onSelectionChange = { [weak self] _ in self?.selectionChanged(in: hunk) }
-        slot.viewer.contextMenuItems = { [weak self, weak slot] in
+        slot.viewer.contextMenuItems = { [weak self, weak slot] clickedLine in
             guard let self, let slot else { return [] }
-            return delegate?.contextMenuItems(hunk: hunk, selectedLines: slot.viewer.linesWithSelectedText) ?? []
+            return delegate?.contextMenuItems(hunk: hunk, selectedLines: Self.menuLines(selected: slot.viewer.linesWithSelectedText, clicked: clickedLine)) ?? []
         }
         slot.onSideways = { [weak self] x in self?.followSideways(x) }
         addSubview(slot)
         return slot
+    }
+
+    /// A right-click inside the selection acts on the selection; anywhere else on the clicked line alone, as if it were selected.
+    static func menuLines(selected: IndexSet, clicked: Int?) -> IndexSet {
+        guard let clicked, !selected.contains(clicked) else { return selected }
+        return [clicked]
     }
 
     /// A drag that selects past the edge scrolls the hunk's own text; the scroll view around takes that offset over for all hunks.
