@@ -8,6 +8,7 @@
 #   GITBONSAI_BUILD     build number; default: the commit count of HEAD
 #   GITBONSAI_SIGN_IDENTITY  codesign identity ("Developer ID Application: …" or its SHA-1); signs with hardened runtime and a secure timestamp. Unset or "-" signs ad hoc.
 #   GITBONSAI_KEYCHAIN  keychain that holds the identity (CI uses a temporary one)
+#   GITBONSAI_SIGN_LOCAL  set to 1 to sign with GITBONSAI_SIGN_IDENTITY without hardened runtime and timestamp, for an Apple Development identity on one's own Mac (docs/development.md)
 #   GITBONSAI_SPARKLE_PUBLIC_KEY  overrides the public EdDSA key below, for testing an update with a key of one's own
 #   GITBONSAI_FEED_URL  overrides the appcast URL, for testing against a local feed
 set -euo pipefail
@@ -145,6 +146,11 @@ if [[ $identity == - ]]; then
 	echo "› codesign (ad hoc)"
 	for part in $sparkle_parts; do codesign --force --sign - --timestamp=none "$part"; done
 	codesign --force --sign - --timestamp=none "$app"
+elif [[ ${GITBONSAI_SIGN_LOCAL:-} == 1 ]]; then
+	# Installs on one's own Mac need only a signature that stays the same across builds, so the Keychain keeps its access grant; a development identity gets no secure timestamp, and the hardened runtime is for notarization.
+	echo "› codesign ($identity, local)"
+	for part in $sparkle_parts; do codesign --force --sign "$identity" ${GITBONSAI_KEYCHAIN:+--keychain "$GITBONSAI_KEYCHAIN"} --timestamp=none "$part"; done
+	codesign --force --sign "$identity" ${GITBONSAI_KEYCHAIN:+--keychain "$GITBONSAI_KEYCHAIN"} --timestamp=none "$app"
 else
 	# Hardened runtime and a secure timestamp are what notarization requires; the app needs no entitlements, since running /usr/bin/git is allowed under the hardened runtime.
 	echo "› codesign ($identity, hardened runtime)"
