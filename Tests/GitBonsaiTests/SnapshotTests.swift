@@ -183,6 +183,36 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// The conflict view in the history pane on a file whose conflict changed different words of one line: the bar offers the wand beside "Resolve…".
+    func testConflictViewBarWithSimpleConflict() async throws {
+        let folder = Self.folder("gitbonsai-snapshots-conflict-simple")
+        try? FileManager.default.removeItem(at: folder)
+        let repo = try FixtureRepo(at: folder)
+        let date = "2024-01-01T08:00:00+0000"
+        try repo.write("Leaves.swift", "let leaf = Leaf(color: \"green\", size: 1)\n")
+        _ = try repo.git(["add", "-A"], date: date)
+        _ = try repo.git(["commit", "-q", "-m", "Plant the seed"], date: date)
+        _ = try repo.git(["checkout", "-q", "-b", "feature/leaves"])
+        try repo.write("Leaves.swift", "let leaf = Leaf(color: \"red\", size: 1)\n")
+        _ = try repo.git(["commit", "-q", "-am", "Colour the leaves red"], date: date)
+        _ = try repo.git(["checkout", "-q", "main"])
+        try repo.write("Leaves.swift", "let leaf = Leaf(color: \"green\", size: 2)\n")
+        _ = try repo.git(["commit", "-q", "-am", "Grow the leaves"], date: date)
+        _ = try repo.git(["checkout", "-q", "feature/leaves"])
+        _ = try? repo.git(["rebase", "main"], date: date)
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            controller.showConflict("Leaves.swift")
+            // The conflict view can recompute its word merges after the first load, so the wand is checked once the view has settled.
+            let wand = controller.conflicts.header.mergeWords
+            try await settle()
+            try await waitUntil { wand.isEnabled && !wand.isHidden }
+            try await settle()
+            try Snapshot.assert(controller.view, named: "conflict-simple-\(name)")
+            window.close()
+        }
+    }
+
     /// The "Create Tag" form as the commit menu opens it, filled in.
     /// The command bar over the conflict view of a rebase that stopped: it opens below the operation banner, as it opens below the history header, never under the window's title bar.
     func testCommandBarOverConflictView() async throws {

@@ -3,7 +3,7 @@ import AppKit
 import GitEngine
 
 /// The bar above the conflict view: the file and the kind of conflict, the navigation between conflicts, the word merge of simple conflicts, the non-conflicting changes of either side, the choices for every open conflict, "Resolve…", "Mark resolved" and the close button (also Esc), which leads back to the graph.
-/// In the history pane it counts the open conflicts and leads to the merge window or the chosen merge tool; the merge window counts the changes and open conflicts, has the word merge, the non-conflicting changes and the choice for open conflicts, and closes like any window.
+/// In the history pane it counts the open conflicts, has the word merge and leads to the merge window or the chosen merge tool; the merge window counts the changes and open conflicts, has the word merge, the non-conflicting changes and the choice for open conflicts, and closes like any window.
 final class ConflictHeaderView: BarView {
     enum Mode { case pane, window }
 
@@ -83,7 +83,7 @@ final class ConflictHeaderView: BarView {
         mergeWords.imagePosition = .imageOnly
         mergeWords.setAccessibilityLabel(String(localized: "conflict.mergeWords", defaultValue: "Merge simple conflicts", bundle: .module, comment: "Button that merges conflicts word by word where both sides changed different words of the same lines"))
         mergeWords.bezelStyle = .rounded
-        mergeWords.toolTip = String(localized: "conflict.mergeWordsToolTip", defaultValue: "Merge simple conflicts: combines changes of both sides to different words of the same lines", bundle: .module, comment: "Tooltip of the wand button that merges conflicts word by word")
+        mergeWords.toolTip = mergeWordsToolTip
         mergeWords.target = self
         mergeWords.action = #selector(runMergeWords(_:))
         nonConflicting.bezelStyle = .rounded
@@ -159,7 +159,8 @@ final class ConflictHeaderView: BarView {
         counter.isHidden = !isText
         self.changes.isHidden = !isText || !inWindow
         self.isText = isText
-        for control in [mergeWords, nonConflicting, wholeFile] as [NSView] { control.isHidden = !isText || !inWindow }
+        mergeWords.isHidden = !isText
+        for control in [nonConflicting, wholeFile] as [NSView] { control.isHidden = !isText || !inWindow }
         markResolved.isHidden = !isText
         close.isHidden = inWindow
         wanted = Set(optional.filter { !$0.isHidden }.map(ObjectIdentifier.init))
@@ -167,6 +168,7 @@ final class ConflictHeaderView: BarView {
     }
 
     private var isText = true
+    private let mergeWordsToolTip = String(localized: "conflict.mergeWordsToolTip", defaultValue: "Merge simple conflicts: combines changes of both sides to different words of the same lines", bundle: .module, comment: "Tooltip of the wand button that merges conflicts word by word")
 
     /// What "Resolve…" opens, also when the setting changes while the file is shown.
     func showResolveTool(_ mergeTool: String?) {
@@ -201,9 +203,9 @@ final class ConflictHeaderView: BarView {
         }
     }
 
-    /// Mark resolved waits until no conflict is open; the word merge and the choice for open conflicts act on the open ones.
+    /// Mark resolved waits until no conflict is open; the word merge acts on the `mergeable` open conflicts, the choice for open conflicts on all open ones.
     /// `changes` and `untaken` (per side, non-conflicting changes not in the result) are for the merge window.
-    func showProgress(open: Int, changes count: Int = 0, untaken: [ConflictSide: Int] = [:]) {
+    func showProgress(open: Int, mergeable: Int, changes count: Int = 0, untaken: [ConflictSide: Int] = [:]) {
         changes.stringValue = String(localized: "conflict.changeCount", defaultValue: "\(count) changes", bundle: .module, comment: "Header of the merge window: how many places differ from the base")
         let items = nonConflicting.menu?.items ?? []
         if items.count == 4 {
@@ -220,7 +222,8 @@ final class ConflictHeaderView: BarView {
         needsLayout = true
         markResolved.isEnabled = open == 0
         markResolved.toolTip = open == 0 ? nil : String(localized: "conflict.markResolvedWaiting", defaultValue: "Decide every conflict first", bundle: .module, comment: "Tooltip of the disabled Mark resolved button")
-        mergeWords.isEnabled = open > 0
+        mergeWords.isEnabled = mergeable > 0
+        mergeWords.toolTip = mergeable > 0 ? mergeWordsToolTip : String(localized: "conflict.mergeWordsNone", defaultValue: "No open conflict is simple: both sides changed the same words", bundle: .module, comment: "Tooltip of the disabled wand button: no open conflict can be merged word by word")
         wholeFile.isEnabled = open > 0
     }
 

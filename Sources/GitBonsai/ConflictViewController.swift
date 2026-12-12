@@ -55,6 +55,7 @@ final class ConflictViewController: NSObject, CommandProvider {
         header.onPrevious = { [weak self] in self?.go(by: -1) }
         header.onNext = { [weak self] in self?.go(by: 1) }
         header.onResolve = { [weak self] in self?.resolve() }
+        header.onMergeWords = { [weak self] in if self?.session?.mergeAllWords() == false { NSSound.beep() } }
         header.onMarkResolved = { [weak self] in
             guard let self, let session else { return }
             markResolved(session)
@@ -202,7 +203,7 @@ final class ConflictViewController: NSObject, CommandProvider {
     private func showSession() {
         guard let session else { return }
         unified.show(session)
-        header.showProgress(open: session.resolution.openConflicts)
+        header.showProgress(open: session.resolution.openConflicts, mergeable: session.openWordMerges.count)
     }
 
     /// The session of a conflicted text file, the one the view shows it with; a word merge from a menu keeps its progress here.

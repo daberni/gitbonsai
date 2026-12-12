@@ -74,7 +74,7 @@ final class MergeWindowController: NSWindowController, NSWindowDelegate {
         let resolution = session.resolution
         columns.show(resolution, sides: session.sides, path: session.path, showsInvisibles: preferences.options.showsInvisibles)
         columns.select(session.current, scroll: false)
-        header.showProgress(open: resolution.openConflicts, changes: resolution.changes.count, untaken: [.ours: resolution.untakenNonConflicting(.ours), .theirs: resolution.untakenNonConflicting(.theirs)])
+        header.showProgress(open: resolution.openConflicts, mergeable: session.openWordMerges.count, changes: resolution.changes.count, untaken: [.ours: resolution.untakenNonConflicting(.ours), .theirs: resolution.untakenNonConflicting(.theirs)])
     }
 
     private func go(by step: Int) {

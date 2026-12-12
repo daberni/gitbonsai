@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- The conflict view has a wand beside “Resolve…” that merges every simple conflict of the file at once.
+
 ### Changed
 
 - The sidebar and the detail panel are Liquid Glass panels with the history running underneath.

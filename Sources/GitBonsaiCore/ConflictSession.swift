@@ -37,10 +37,13 @@ package final class ConflictSession {
         return true
     }
 
+    /// The open conflicts git found a word merge for.
+    package var openWordMerges: [Int: [String]] { wordMerges.filter { !resolution.isResolved($0.key) } }
+
     /// Takes every word merge of an open conflict; false when there was none.
     @discardableResult
     package func mergeAllWords() -> Bool {
-        let open = wordMerges.filter { !resolution.isResolved($0.key) }
+        let open = openWordMerges
         guard !open.isEmpty else { return false }
         update { resolution in open.forEach { resolution.setMerged($0.value, at: $0.key) } }
         return true

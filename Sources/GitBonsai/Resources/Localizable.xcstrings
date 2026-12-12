@@ -6679,6 +6679,24 @@
         }
       }
     },
+    "conflict.mergeWordsNone" : {
+      "comment" : "Tooltip of the disabled wand button: no open conflict can be merged word by word",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein offener Konflikt ist einfach: Beide Seiten haben dieselben Wörter geändert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No open conflict is simple: both sides changed the same words"
+          }
+        }
+      }
+    },
     "conflict.mergeWordsToolTip" : {
       "comment" : "Tooltip of the wand button that merges conflicts word by word",
       "localizations" : {
