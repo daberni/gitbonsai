@@ -7,6 +7,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Changed
 
 - The sidebar and the detail panel are Liquid Glass panels with the history running underneath.
+- A remote's last fetch time reads “now”, “5 minutes ago” or “3 weeks ago” instead of seconds and abbreviations.
 
 ### Fixed
 

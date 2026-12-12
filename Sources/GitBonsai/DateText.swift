@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import GitBonsaiCore
 
 /// The app's shared date formatters, in the app language.
@@ -14,9 +15,18 @@ enum DateText {
         shortRelativeFormatter.localizedString(for: date, relativeTo: Date())
     }
 
-    /// "now", "5 min. ago" for a moment that has just passed, such as a remote's last fetch, which the numeric style would call "in 0 sec.".
-    static func shortRelativeToNow(_ date: Date) -> String {
-        shortNamedFormatter.localizedString(for: min(date, Date()), relativeTo: Date())
+    /// "now", "5 minutes ago", "yesterday" for a moment that has just passed, such as a remote's last fetch; the system's reference style, without seconds.
+    /// From a week on it counts whole weeks, months or years, which stay as short as the rest where the reference style would name a date.
+    static func reference(_ date: Date) -> String {
+        let now = max(Date(), date)
+        var calendar = Calendar.current
+        calendar.locale = AppLanguage.locale
+        let age = calendar.dateComponents([.year, .month, .day], from: date, to: now)
+        if let years = age.year, years >= 1 { return fullRelative.localizedString(from: DateComponents(year: -years)) }
+        if let months = age.month, months >= 1 { return fullRelative.localizedString(from: DateComponents(month: -months)) }
+        if let days = age.day, days >= 7 { return fullRelative.localizedString(from: DateComponents(weekOfMonth: -(days / 7))) }
+        let style = SystemFormatStyle.DateReference(to: date).locale(AppLanguage.locale)
+        return String(style.format(now).characters)
     }
 
     /// The exact date in tooltips.
@@ -26,11 +36,6 @@ enum DateText {
 
     private static let fullRelative = relativeFormatter(.full)
     private static let shortRelativeFormatter = relativeFormatter(.short)
-    private static let shortNamedFormatter: RelativeDateTimeFormatter = {
-        let formatter = relativeFormatter(.short)
-        formatter.dateTimeStyle = .named
-        return formatter
-    }()
 
     private static func relativeFormatter(_ style: RelativeDateTimeFormatter.UnitsStyle) -> RelativeDateTimeFormatter {
         let formatter = RelativeDateTimeFormatter()

@@ -138,7 +138,7 @@ final class SidebarCellView: NSView {
                     Glyph.warning.draw(in: slot.insetBy(dx: M.slotInset, dy: M.slotInset), color: Theme.clay, context: context)
                 }
                 if let lastFetched = fetch.lastFetched {
-                    let time = NSAttributedString(string: DateText.shortRelativeToNow(lastFetched), attributes: [.font: Theme.caption, .foregroundColor: Theme.inkFaint])
+                    let time = NSAttributedString(string: DateText.reference(lastFetched), attributes: [.font: Theme.caption, .foregroundColor: Theme.inkFaint])
                     let x = limit - time.size().width
                     if x > textX + M.remoteNameMinimum {
                         time.draw(at: CGPoint(x: x, y: rect.midY - time.size().height / 2))
