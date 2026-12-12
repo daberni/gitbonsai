@@ -31,12 +31,12 @@ def token(name, mode):
     return value
 
 
-# Icon-only shades: the bowl rim and bark have no UI token; the background runs from surface-0 to a deeper paper.
+# Icon-only shades: the bowl rim and bark have no UI token; the background is a neutral grey like the tab row in light and darker than the window in dark.
 SHADES = {
     "bark": {"light": "#5b4433", "dark": "#c9b49c"},
     "clay-rim": {"light": "#86432a", "dark": "#c47f60"},
-    "paper-top": {"light": "#fbf8f3", "dark": "#2c2621"},
-    "paper-bottom": {"light": "#efe4d4", "dark": "#191512"},
+    "ground-top": {"light": "#f2f2f4", "dark": "#2a2a2d"},
+    "ground-bottom": {"light": "#d4d4d7", "dark": "#141416"},
 }
 
 
@@ -114,7 +114,7 @@ GROUPS = [
 
 def gradient(mode):
     return {
-        "linear-gradient": [srgb(color("paper-top", mode)), srgb(color("paper-bottom", mode))],
+        "linear-gradient": [srgb(color("ground-top", mode)), srgb(color("ground-bottom", mode))],
         "orientation": {"start": {"x": 0.5, "y": 0}, "stop": {"x": 0.5, "y": 1}},
     }
 

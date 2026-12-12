@@ -13,6 +13,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Changed
 
 - Creating a Worktree switches the tab to it.
+- The app icon sits on a neutral grey that matches the app's system colours, darker in dark mode.
 
 ### Fixed
 

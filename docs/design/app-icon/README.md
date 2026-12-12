@@ -17,18 +17,18 @@ Front to back, as Icon Composer stores them:
 
 | Layer | Content | Translucency |
 | --- | --- | --- |
-| commits | three commit dots with a paper ring | off: nothing shows through |
+| commits | three commit dots with a light ring | off: nothing shows through |
 | bowl | clay bowl with rim and feet; the trunk ends flat at the rim | off |
 | trunk | bark trunk and two branches, drawn as graph lanes | 0.4 |
 | leaves | nine moss leaf pairs | 0.5 |
 
-The background is a vertical gradient of paper. All groups are glass with specular highlight and a neutral shadow; the system derives Clear and Tinted from them.
+The background is a vertical neutral-grey gradient that sits with the app's system colours. All groups are glass with specular highlight and a neutral shadow; the system derives Clear and Tinted from them.
 
 ## Colours
 
 | Part | Light | Dark |
 | --- | --- | --- |
-| Background | `#fbf8f3` → `#efe4d4` (surface-0 into deeper paper) | `#2c2621` → `#191512` (bark) |
+| Background | `#f2f2f4` → `#d4d4d7` (the tab row's grey) | `#2a2a2d` → `#141416` (around the window's `#1e1e1e`) |
 | Leaves | `moss` | `moss` |
 | Bowl | `clay`, rim `#86432a` | `clay`, rim `#c47f60` |
 | Trunk | bark `#5b4433` | bark `#c9b49c` |
