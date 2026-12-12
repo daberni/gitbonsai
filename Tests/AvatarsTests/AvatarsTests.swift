@@ -43,6 +43,14 @@ final class AvatarPlanTests: XCTestCase {
         XCTAssertNil(GitHubNoreply(email: "a/b@users.noreply.github.com"))
     }
 
+    func testOwnerPictureLoadsThroughTheProfileRedirect() {
+        // The by-login address on avatars.githubusercontent.com answers organisations such as troii with the default octocat.
+        let step = AvatarPlan.ownerStep(login: "Troii", on: .gitHub, pixels: 64)
+        XCTAssertEqual(step?.kind, .image(URL(string: "https://github.com/Troii.png?size=64")!))
+        XCTAssertEqual(step?.cacheKey, "github-owner|troii|64")
+        XCTAssertNil(AvatarPlan.ownerStep(login: "a/b", on: .gitHub, pixels: 64))
+    }
+
     func testStepsPerServiceAndSources() {
         let sha = String(repeating: "a", count: 40)
         let noreply = AvatarPlan.steps(email: "1+me@users.noreply.github.com", commit: sha, service: .gitHub(repository: "o/r"), sources: .remoteHost, pixels: 56)

@@ -86,7 +86,7 @@ final class SidebarTests: XCTestCase {
         window.isReleasedWhenClosed = false
         sidebar.frame = window.contentView!.bounds
         window.contentView!.addSubview(sidebar)
-        sidebar.reload(from: SidebarModel(state: fixture.model.state))
+        sidebar.reload(from: SidebarModel(state: fixture.model.state, avatars: fixture.context.app.avatars))
         return (fixture, sidebar, window)
     }
 
@@ -114,11 +114,11 @@ final class SidebarTests: XCTestCase {
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/one"))
         XCTAssertEqual(fixture.context.app.sessions.sidebarState(for: fixture.model.state.worktree.path)?.collapsed.contains("local/feature/"), true)
 
-        sidebar.reload(from: SidebarModel(state: fixture.model.state))
+        sidebar.reload(from: SidebarModel(state: fixture.model.state, avatars: fixture.context.app.avatars))
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/one"), "a reload keeps it collapsed")
 
         let restored = SidebarView(sessions: fixture.context.app.sessions)
-        restored.reload(from: SidebarModel(state: fixture.model.state))
+        restored.reload(from: SidebarModel(state: fixture.model.state, avatars: fixture.context.app.avatars))
         XCTAssertNotNil(restored.row(of: "folder:local/feature/"))
         XCTAssertNil(restored.row(of: "ref:refs/heads/feature/one"), "a new sidebar restores the stored state")
     }
@@ -228,7 +228,7 @@ final class SidebarTests: XCTestCase {
         sidebar.outlineView.selectRowIndexes([try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two"))], byExtendingSelection: false)
         var shown: [ObjectName] = []
         sidebar.onSelectCommit = { shown.append($0) }
-        sidebar.reload(from: SidebarModel(state: fixture.model.state))
+        sidebar.reload(from: SidebarModel(state: fixture.model.state, avatars: fixture.context.app.avatars))
         XCTAssertEqual(sidebar.outlineView.selectedRow, try XCTUnwrap(sidebar.row(of: "ref:refs/heads/feature/two")))
         XCTAssertEqual(shown, [])
     }
@@ -246,7 +246,7 @@ final class SidebarTests: XCTestCase {
         clip.scroll(to: NSPoint(x: 0, y: bottom))
         let folder = try XCTUnwrap(sidebar.outlineView.item(atRow: try XCTUnwrap(sidebar.row(of: "folder:local/feature/"))) as? SidebarNode)
 
-        sidebar.reload(from: SidebarModel(state: fixture.model.state))
+        sidebar.reload(from: SidebarModel(state: fixture.model.state, avatars: fixture.context.app.avatars))
 
         XCTAssertEqual(clip.bounds.minY, bottom)
         XCTAssertTrue(sidebar.outlineView.item(atRow: try XCTUnwrap(sidebar.row(of: "folder:local/feature/"))) as? SidebarNode === folder, "the folder keeps its node, so the outline keeps it open")

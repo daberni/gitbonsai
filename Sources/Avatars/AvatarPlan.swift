@@ -51,6 +51,16 @@ public enum AvatarPlan {
         return steps
     }
 
+    /// The picture of an account or organisation on `service` by its login, such as a remote's owner or a signed-in account; organisations commit under no address, so their picture is only found this way. Nil for something that is no login there.
+    public static func ownerStep(login: String, on service: HostingService, pixels: Int) -> AvatarStep? {
+        switch service {
+        case .gitHub:
+            // GitHub logins are case-insensitive, so `Apple` and `apple` share one picture. The profile's `.png` redirects to the id-based picture; the by-login address on the avatar host answers some accounts, such as organisations, with the default octocat.
+            guard !login.isEmpty, login.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }), let url = URL(string: "https://github.com/\(login).png?size=\(pixels)") else { return nil }
+            return AvatarStep(kind: .image(url), cacheKey: "github-owner|\(login.lowercased())|\(pixels)")
+        }
+    }
+
     /// Trimmed and lower-cased, as Gravatar and the lookups expect; nil for something that is no address.
     public static func normalized(_ email: String) -> String? {
         let address = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

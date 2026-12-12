@@ -119,7 +119,18 @@ final class SidebarCellView: NSView {
         switch node.item {
         case .header(_, let title, let count, let icon, _, let fetch):
             (isExpanded ? Glyph.chevronDown : .chevronRight).draw(in: columnA.insetBy(dx: M.chevronInset, dy: M.chevronInset), color: Theme.inkMuted, context: context)
-            icon.draw(in: columnB.insetBy(dx: M.iconInset, dy: M.iconInset), color: Theme.inkMuted, context: context)
+            let iconRect = columnB.insetBy(dx: M.iconInset, dy: M.iconInset)
+            switch icon {
+            case .glyph(let glyph):
+                glyph.draw(in: iconRect, color: Theme.inkMuted, context: context)
+            case .owner(let owner):
+                owner.draw(in: iconRect, font: M.avatarFont, context: context)
+                // A neutral outline keeps a pale picture from dissolving into the sidebar.
+                let outline = iconRect.insetBy(dx: Theme.Stroke.hairline / 2, dy: Theme.Stroke.hairline / 2)
+                context.setStrokeColor(Theme.hairline.cgColor)
+                context.setLineWidth(Theme.Stroke.hairline)
+                context.strokeEllipse(in: outline)
+            }
             var limit = drawValue("\(count)", atY: rect.midY)
             if let fetch {
                 // A running fetch spins in the slot and covers a failure from before.

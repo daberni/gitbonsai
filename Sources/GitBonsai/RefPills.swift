@@ -61,7 +61,7 @@ enum RefPills {
         return style
     }()
 
-    /// Width of everything but the name: padding, the ref's glyphs before it, a pull request's glyph after it.
+    /// Width of everything but the name: padding, the ref's glyphs before it, a pull request's glyph and the remotes' owners after it.
     static func chrome(_ pill: PillModel) -> CGFloat {
         leading(pill) + trailing(pill)
     }
@@ -73,9 +73,21 @@ enum RefPills {
         return P.padding + glyphs * P.glyph + (glyphs - 1) * P.glyphGap + P.glyphTextGap + P.textGap
     }
 
-    /// From the end of the name to the pill's right edge; a pull request's glyph sits at the end so the name stays where it was before the pull request loaded.
+    /// From the end of the name to the pill's right edge; a pull request's glyph and the remotes' owners sit at the end so the name stays where it was before they loaded.
     static func trailing(_ pill: PillModel) -> CGFloat {
-        pill.pullRequest == nil ? P.trailingPadding : P.glyphTextGap + P.glyph + P.padding
+        let pullRequest = pill.pullRequest == nil ? 0 : P.glyphTextGap + P.glyph
+        guard !pill.remotes.isEmpty else { return pill.pullRequest == nil ? P.trailingPadding : pullRequest + P.padding }
+        return pullRequest + P.glyphTextGap + avatarsWidth(pill)
+    }
+
+    /// The owner pictures side by side, each overlapping the next.
+    private static func avatarsWidth(_ pill: PillModel) -> CGFloat {
+        pill.remotes.isEmpty ? 0 : P.avatar + CGFloat(pill.remotes.count - 1) * P.avatarStep
+    }
+
+    /// The capsule's part of `rect`: it ends under the centre of the last owner picture, which reaches beyond it.
+    private static func capsule(of rect: CGRect, _ pill: PillModel) -> CGRect {
+        pill.remotes.isEmpty ? rect : CGRect(x: rect.minX, y: rect.minY, width: rect.width - P.avatar / 2, height: rect.height)
     }
 
     /// Width of the pill with its whole name.
@@ -93,7 +105,8 @@ enum RefPills {
     static func expandedSize(_ pill: PillModel) -> CGSize {
         guard let line = pullRequestLine(pill) else { return CGSize(width: naturalWidth(pill), height: P.height) }
         let lineWidth = ceil(line.size().width)
-        return CGSize(width: max(naturalWidth(pill), P.padding + P.textGap + lineWidth + P.trailingPadding), height: P.height + P.secondLine)
+        let lineEnd = pill.remotes.isEmpty ? P.trailingPadding : P.trailingPadding + P.avatar / 2
+        return CGSize(width: max(naturalWidth(pill), P.padding + P.textGap + lineWidth + lineEnd), height: P.height + P.secondLine)
     }
 
     /// Measures only the pills that are drawn, so a row with many refs costs no more than one with a few.
@@ -126,7 +139,8 @@ enum RefPills {
     /// Draws one pill into `rect` (flipped coordinates); the name gets `textWidth` and is cut with "…" beyond it. `title` replaces the plain name, such as with search hits highlighted.
     static func draw(_ pill: PillModel, in rect: CGRect, textWidth: CGFloat, strand: NSColor, context: CGContext, title: NSAttributedString? = nil) {
         let midY = rect.minY + P.height / 2
-        let path = shape(of: rect)
+        let capsule = capsule(of: rect, pill)
+        let path = shape(of: capsule)
         // The ground is opaque (strand mixed into the surface) so the connector never shows through.
         let ground = strand.mixed(into: Theme.surface0, fraction: pill.isHead ? P.tint.head : P.tint.plain)
         context.setFillColor(ground.cgColor)
@@ -150,10 +164,18 @@ enum RefPills {
             let glyphX = textRect.minX + min(textWidth, ceil(title.size().width)) + P.glyphTextGap
             pullRequest.state.drawGlyph(in: CGRect(x: glyphX, y: midY - P.glyph / 2, width: P.glyph, height: P.glyph), ground: ground, context: context)
         }
+        // The first remote's owner lies on top; each ring cuts its picture out of the one below.
+        for (index, owner) in pill.remotes.enumerated().reversed() {
+            let x = rect.maxX - P.avatar - CGFloat(pill.remotes.count - 1 - index) * P.avatarStep
+            let disc = CGRect(x: x, y: midY - P.avatar / 2, width: P.avatar, height: P.avatar)
+            context.setFillColor(Theme.surface0.cgColor)
+            context.fillEllipse(in: disc)
+            owner.draw(in: disc.insetBy(dx: P.avatarRing, dy: P.avatarRing), font: P.avatarFont, context: context)
+        }
         guard rect.height > P.height, let line = pullRequestLine(pill) else { return }
         let lineSize = line.size()
         // From the pill's left edge, under the glyphs, and centred as far from the bottom as the name is from the top.
         let left = rect.minX + P.padding + P.textGap
-        line.draw(with: CGRect(x: left, y: rect.maxY - P.height / 2 - lineSize.height / 2, width: rect.maxX - P.trailingPadding - left, height: lineSize.height), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        line.draw(with: CGRect(x: left, y: rect.maxY - P.height / 2 - lineSize.height / 2, width: capsule.maxX - P.trailingPadding - left, height: lineSize.height), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 }

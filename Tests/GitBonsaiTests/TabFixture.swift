@@ -222,7 +222,7 @@ extension MenuEntry {
 }
 
 /// Avatars are never fetched in these tests.
-private struct NoAvatars: AvatarFetching {
+struct NoAvatars: AvatarFetching {
     func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) { throw URLError(.notConnectedToInternet) }
 }
 
@@ -236,6 +236,15 @@ extension TabFixture {
 /// No signed-in accounts and no network, so a tab under test never asks a hosting service.
 struct NoTokens: TokenStore {
     func accounts() throws -> [HostingAccount] { [] }
+    func token(for account: HostingAccount) throws -> String? { nil }
+    func save(_ token: String, for account: HostingAccount) throws {}
+    func remove(_ account: HostingAccount) throws {}
+}
+
+/// One signed-in account without a working token, so the accounts pane lists it while nothing reaches the service.
+struct OneAccount: TokenStore {
+    let login: String
+    func accounts() throws -> [HostingAccount] { [HostingAccount(service: .gitHub, login: login)] }
     func token(for account: HostingAccount) throws -> String? { nil }
     func save(_ token: String, for account: HostingAccount) throws {}
     func remove(_ account: HostingAccount) throws {}

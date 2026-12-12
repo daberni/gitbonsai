@@ -82,8 +82,8 @@ final class RepositoryViewController: NSObject {
     private var status: RepositoryStatus?
     /// The working directory panel was shown afresh during the reconcile under way, so its end need not read it again.
     private var workingDirectoryShownDuringReconcile = false
-    /// Sign-ins and app activations that ask for the pull requests again.
-    let pullRequestObservers = NotificationObservers()
+    /// App-wide notifications the tab follows: sign-ins and activations ask for the pull requests again, arriving avatars redraw the sidebar.
+    let appObservers = NotificationObservers()
 
     // MARK: - Local operations
 
@@ -144,7 +144,7 @@ final class RepositoryViewController: NSObject {
         viewModel = context.model
         let model = context.model
         sidebar = SidebarView(sessions: context.app.sessions)
-        sidebarModel = SidebarModel(state: model.state)
+        sidebarModel = SidebarModel(state: model.state, avatars: context.app.avatars)
         detail = DetailView(model: DetailViewModel(worktree: model.state.worktree), avatars: context.app.avatars, pasteboard: context.app.pasteboard)
         history = HistoryViewController(context: context)
         checkout = CheckoutUseCase(context: context.repositoryContext, upstreamUpdate: UpstreamUpdateUseCase(context: context.repositoryContext))

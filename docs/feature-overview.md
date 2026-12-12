@@ -41,6 +41,7 @@ State: **✓** implemented, **planned** (in the project backlog), **–** not pl
 | Compare two commits, a run of commits or commits with gaps | ✓ |
 | Commit, ref pill, branch, tag, stash, worktree and file context menus | ✓ |
 | Author avatars from the remote host or Gravatar | ✓ |
+| GitHub pictures of remote owners at branch pills and in the sidebar | ✓ |
 | Hide branches and folders | planned |
 | Drag and drop of branches and commits with a preview | planned (design in [design-language.md](design/design-language.md#drag-and-drop)) |
 

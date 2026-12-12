@@ -16,10 +16,16 @@ enum SidebarPanel: String {
     }
 }
 
+/// What a section header shows before its title: a glyph, or for a remote its owner's picture.
+enum SidebarIcon {
+    case glyph(Glyph)
+    case owner(OwnerAvatar)
+}
+
 /// One line of the sidebar.
 enum SidebarItem {
     /// `fetch` is set on a remote's header: when it was fetched, whether a fetch runs and why the last one failed.
-    case header(key: String, title: String, count: Int, icon: Glyph, plus: Bool, fetch: RemoteFetchStates.State? = nil)
+    case header(key: String, title: String, count: Int, icon: SidebarIcon, plus: Bool, fetch: RemoteFetchStates.State? = nil)
     case worktree(WorktreeInfo, isCurrent: Bool)
     case row(SidebarRow)
 
@@ -146,7 +152,7 @@ struct SidebarOutline {
     mutating func nodes(from content: SidebarContent) -> [SidebarNode] {
         var result: [SidebarNode] = []
 
-        func section(_ key: String, title: String, count: Int, icon: Glyph, plus: Bool = false, fetch: RemoteFetchStates.State? = nil, startCollapsed: Bool = false, children: [SidebarNode]) -> SidebarNode {
+        func section(_ key: String, title: String, count: Int, icon: SidebarIcon, plus: Bool = false, fetch: RemoteFetchStates.State? = nil, startCollapsed: Bool = false, children: [SidebarNode]) -> SidebarNode {
             // A section seen before keeps the user's choice; only a new one takes its default.
             if state.known.insert(key).inserted, startCollapsed { state.collapsed.insert(key) }
             return SidebarNode(.header(key: key, title: title, count: count, icon: icon, plus: plus, fetch: fetch), id: "section:" + key, expansionKey: key, children: children)
@@ -179,7 +185,7 @@ struct SidebarOutline {
             info.branch = info.worktree.branch.flatMap(content.refs.branch)
             return SidebarNode(.worktree(info, isCurrent: info.worktree.path == content.currentWorktree), id: "worktree:" + info.worktree.path.string)
         }
-        result.append(section("worktrees", title: String(localized: "sidebar.section.worktrees", defaultValue: "Worktrees", bundle: .module, comment: "Sidebar section."), count: content.worktrees.count, icon: .bonsaiMain, plus: true, children: worktrees))
+        result.append(section("worktrees", title: String(localized: "sidebar.section.worktrees", defaultValue: "Worktrees", bundle: .module, comment: "Sidebar section."), count: content.worktrees.count, icon: .glyph(.bonsaiMain), plus: true, children: worktrees))
 
         let tags = content.refs.tags.count
         result.append(SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.tags", defaultValue: "Tags", bundle: .module, comment: "Sidebar row that opens the tag list."), value: "\(tags)", icon: .tag, slot: .chevronRight, target: SidebarPanel.tags.target)), id: SidebarPanel.tags.target))
@@ -188,14 +194,14 @@ struct SidebarOutline {
         // The uncommitted changes of this worktree; a click selects their row in the history, or HEAD when there are none.
         let workingDirectory = SidebarNode(.row(SidebarRow(text: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"), value: "\(content.changes)", icon: .pencil, target: (content.changes > 0 ? HistoryRows.wipID : content.headSHA)?.rawValue)), id: "workingDirectory")
         let stashes = SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.stashes", defaultValue: "Stashes", bundle: .module, comment: "Sidebar row that opens the stash list."), value: "\(content.stashes)", icon: .stashBowl, slot: .chevronRight, target: SidebarPanel.stashes.target)), id: SidebarPanel.stashes.target)
-        result.append(section("local", title: String(localized: "sidebar.section.local", defaultValue: "Local", bundle: .module, comment: "Sidebar section of local branches."), count: locals.count, icon: .laptop, plus: CommandRules.newBranch(head: content.headSHA) == nil, children: [workingDirectory, stashes] + branches(locals, display: { $0.shortName }, section: "local")))
+        result.append(section("local", title: String(localized: "sidebar.section.local", defaultValue: "Local", bundle: .module, comment: "Sidebar section of local branches."), count: locals.count, icon: .glyph(.laptop), plus: CommandRules.newBranch(head: content.headSHA) == nil, children: [workingDirectory, stashes] + branches(locals, display: { $0.shortName }, section: "local")))
 
         var remotes = Dictionary(uniqueKeysWithValues: content.remotes.map { ($0, [Ref]()) })
         for branch in content.refs.remoteTrackingBranches { remotes[branch.remote, default: []].append(branch.ref) }
         for (index, remote) in remotes.keys.sorted(by: { $0.name == "origin" ? true : $1.name == "origin" ? false : $0 < $1 }).enumerated() {
             let refs = remotes[remote]!
             let key = SidebarItem.remotePrefix + remote.name
-            result.append(section(key, title: remote.name, count: refs.count, icon: .cloud, fetch: content.remoteFetch[remote] ?? RemoteFetchStates.State(), startCollapsed: index > 0 || refs.count > Self.expandedRemoteLimit, children: branches(refs, display: { String($0.shortName.dropFirst(remote.name.count + 1)) }, section: key)))
+            result.append(section(key, title: remote.name, count: refs.count, icon: content.remoteAvatars[remote].map(SidebarIcon.owner) ?? .glyph(.cloud), fetch: content.remoteFetch[remote] ?? RemoteFetchStates.State(), startCollapsed: index > 0 || refs.count > Self.expandedRemoteLimit, children: branches(refs, display: { String($0.shortName.dropFirst(remote.name.count + 1)) }, section: key)))
         }
         result.append(SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.addRemote", defaultValue: "Add Remote…", bundle: .module), expander: .plus, ghost: true, target: SidebarItem.addRemoteTarget)), id: SidebarItem.addRemoteTarget))
         return result

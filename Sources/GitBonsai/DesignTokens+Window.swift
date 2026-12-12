@@ -100,6 +100,8 @@ extension Theme {
         /// Optical insets that give the glyphs in the grid the same visual weight.
         static let chevronInset: CGFloat = 2.5
         static let iconInset: CGFloat = 1
+        /// The initial of a remote owner without picture.
+        @MainActor static let avatarFont = NSFont.systemFont(ofSize: 7, weight: .semibold)
         static let expanderInset: CGFloat = 2
         static let plusInset: CGFloat = 4.5
         static let slotChevronInset = Space.xs
@@ -179,6 +181,9 @@ extension Theme {
         static let columnSpacing = Space.s
         static let pathFieldWidth: CGFloat = 260
         static let appIcon = Icon.regular
+        /// A signed-in account's picture beside its login.
+        static let accountAvatar: CGFloat = 28
+        @MainActor static let accountAvatarFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
     }
 
     /// The command bar (⌘⇧P): a glass panel centred near the top of the window.

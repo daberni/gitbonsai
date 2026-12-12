@@ -29,7 +29,7 @@ final class AppContext {
         avatars = AvatarStore(cacheDirectory: avatarCacheDirectory, fetcher: avatarTransport) { settings.avatarMode }
         sessions = SessionStore(defaults: persistence.defaults)
         discovery = RepositoryDiscoveryStore(settings: settings, trace: trace)
-        self.accounts = AccountsModel(source: accounts, pasteboard: pasteboard)
+        self.accounts = AccountsModel(source: accounts, pasteboard: pasteboard, avatars: avatars)
         observers.observe(AppSettings.didChange, object: settings) { [weak avatars] in avatars?.settingsChanged() }
     }
 }

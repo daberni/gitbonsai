@@ -61,20 +61,41 @@ final class AvatarStore {
     /// `commit` is a commit with that address as author or committer; GitHub's commit list starts there to name the account.
     func image(email: String, commit: String, in repository: Repository) -> NSImage? {
         guard let sources = applied.sources, let personKey = AvatarPlan.personKey(email: email, sources: sources, pixels: Theme.Avatar.pixels) else { return nil }
-        let key = personKey
+        if let image = cached(personKey) { return image }
+        guard let service = service(of: repository), let address = AvatarPlan.normalized(email) else { return nil }
+        lookUp(personKey, label: address) { AvatarPlan.steps(email: address, commit: commit, service: service, sources: sources, pixels: Theme.Avatar.pixels) }
+        return nil
+    }
+
+    /// The picture of an account or organisation on a hosting service by its login, such as a remote's owner or a signed-in account, if it is in memory; otherwise nil, and a lookup starts unless one ran recently.
+    /// Asks only that service, which hosts the remote or the account already, so every setting that shows pictures allows it.
+    func image(owner login: String, on service: HostingService) -> NSImage? {
+        guard applied.sources != nil, let step = AvatarPlan.ownerStep(login: login, on: service, pixels: Theme.Avatar.pixels) else { return nil }
+        if let image = cached(step.cacheKey) { return image }
+        lookUp(step.cacheKey, label: login) { [step] }
+        return nil
+    }
+
+    /// From memory, or from the disk cache once per key and run.
+    private func cached(_ key: String) -> NSImage? {
         if let image = images.value(for: key) { return image }
         if diskRead.insert(key).inserted, case .image(let data) = cache.read(key, now: Date()), let image = NSImage(data: data) {
             images.insert(image, for: key)
             return image
         }
-        guard let service = service(of: repository), let address = AvatarPlan.normalized(email) else { return nil }
-        if let last = attempts[key], Date().timeIntervalSince(last) < Self.retryInterval { return nil }
+        return nil
+    }
+
+    /// Runs `steps` in the background unless `key` was looked up recently; a found picture goes into memory under `key` and the views redraw.
+    private func lookUp(_ key: String, label: String, steps: () -> [AvatarStep]) {
+        if let last = attempts[key], Date().timeIntervalSince(last) < Self.retryInterval { return }
         attempts[key] = Date()
-        let steps = AvatarPlan.steps(email: address, commit: commit, service: service, sources: sources, pixels: Theme.Avatar.pixels)
-        guard !steps.isEmpty else { return nil }
+        let steps = steps()
+        guard !steps.isEmpty else { return }
+        let sources = applied.sources
         let resolver = resolver
         Task {
-            let found = await Signposts.measure("avatar.lookup", address) { await resolver.image(for: steps, personKey: personKey) }
+            let found = await Signposts.measure("avatar.lookup", label) { await resolver.image(for: steps, personKey: key) }
             guard let data = found, let image = NSImage(data: data) else { return }
             // Settings may have changed while the lookup ran.
             guard applied.sources == sources else { return }
@@ -82,7 +103,6 @@ final class AvatarStore {
             attempts[key] = nil
             postChange()
         }
-        return nil
     }
 
     private func service(of repository: Repository) -> AvatarService? {

@@ -503,6 +503,27 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// Local and remote branches of one name share a pill, local glyphs first and the remotes' owners at its end; the owners here have no picture, so their stand-ins show.
+    func testHistoryRemoteOwnerPills() async throws {
+        let repo = try repository()
+        let remote = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-owner-remote.git", isDirectory: true)
+        try? FileManager.default.removeItem(at: remote)
+        defer { try? FileManager.default.removeItem(at: remote) }
+        _ = try repo.git(["clone", "-q", "--bare", repo.url.path, remote.path])
+        for (name, url) in [("origin", "https://github.com/octo-cat/bonsai.git"), ("upstream", "git@github.com:bonsai-org/bonsai.git")] {
+            _ = try repo.git(["remote", "add", name, remote.path])
+            _ = try repo.git(["fetch", "-q", name])
+            _ = try repo.git(["remote", "set-url", name, url])
+        }
+        for (name, look) in Self.looks {
+            let (fixture, controller, window) = try await tab(in: repo, appearance: look)
+            try await waitUntil { fixture.model.state.snapshot.remotes.count == 2 }
+            try await settle()
+            try Snapshot.assert(controller.view, named: "history-remote-owners-\(name)")
+            window.close()
+        }
+    }
+
     /// The "Whole file" mode in the text viewer: old and new numbers, washed changes, the changed part marked, syntax colours and invisibles.
     func testWholeFileViewer() async throws {
         let repo = try repository()
@@ -713,7 +734,10 @@ final class SnapshotTests: XCTestCase {
             let suite = "app.gitbonsai.snapshots.\(UUID().uuidString)"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            let settings = SettingsWindowController(settings: AppSettings(persistence: Persistence(defaults: defaults)), accounts: AccountsModel(source: HostingAccounts(tokens: NoTokens(), providers: [GitHubProvider(transport: NoNetwork())]), pasteboard: Pasteboard(pasteboard: NSPasteboard.withUniqueName())), updater: nil)
+            // An account without its picture, so the pane shows the stand-in beside the login.
+            let avatars = AvatarStore(cacheDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(suite), fetcher: NoAvatars()) { .remoteHost }
+            let accounts = AccountsModel(source: HostingAccounts(tokens: OneAccount(login: "octo-cat"), providers: [GitHubProvider(transport: NoNetwork())]), pasteboard: Pasteboard(pasteboard: NSPasteboard.withUniqueName()), avatars: avatars)
+            let settings = SettingsWindowController(settings: AppSettings(persistence: Persistence(defaults: defaults)), accounts: accounts, updater: nil)
             let window = try XCTUnwrap(settings.window)
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named: look)

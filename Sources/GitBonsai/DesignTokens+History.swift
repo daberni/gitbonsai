@@ -60,6 +60,12 @@ extension Theme {
         /// Share of the strand color in the pill's ground and its border, plain and for HEAD. Without an outline the ground alone has to set the pill off from the row and from the selection.
         static let tint: (plain: CGFloat, head: CGFloat) = stroke > 0 ? (0.16, 0.30) : (0.24, 0.44)
         static let border: (plain: CGFloat, head: CGFloat) = (0.55, 0.75)
+        /// The remotes' owner pictures at a pill's right end: a little taller than the pill, each one overlapping the next, the last centred on the pill's end.
+        static let avatar = height + scaled(Space.xs)
+        static let avatarStep = scaled(13)
+        /// The ground-coloured ring that sets an owner picture off from the pill and the picture it overlaps; it takes up the disc's extra height, so the picture itself is as tall as the pill.
+        static let avatarRing = (avatar - height) / 2
+        @MainActor static let avatarFont = NSFont.systemFont(ofSize: scaled(9), weight: .semibold)
     }
 
     /// Names inside running text (menus, alerts, sheets, command bar, banner, toasts): the ref pill in miniature. Its text has the size of the text around it; height, glyph and padding are these shares of that size.

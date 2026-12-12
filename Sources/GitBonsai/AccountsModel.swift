@@ -43,15 +43,21 @@ final class AccountsModel {
 
     private(set) var entries: [Entry] = []
     private(set) var signIn = SignIn.idle
+    /// Each account's own picture by its id, or its stand-in until the picture arrives.
+    private(set) var avatars: [String: OwnerAvatar] = [:]
 
     @ObservationIgnored let source: HostingAccounts
     @ObservationIgnored private let pasteboard: Pasteboard
     @ObservationIgnored private var signInTask: Task<Void, Never>?
     @ObservationIgnored private var watcher: Task<Void, Never>?
+    @ObservationIgnored private let avatarStore: AvatarStore
+    @ObservationIgnored private let observers = NotificationObservers()
 
-    init(source: HostingAccounts, pasteboard: Pasteboard) {
+    init(source: HostingAccounts, pasteboard: Pasteboard, avatars: AvatarStore) {
         self.source = source
         self.pasteboard = pasteboard
+        avatarStore = avatars
+        observers.observe(AvatarStore.didChange) { [weak self] in self?.updateAvatars() }
         watcher = Task { [weak self, changes = source.changes] in
             for await _ in changes {
                 await self?.reload()
@@ -63,6 +69,11 @@ final class AccountsModel {
 
     func reload() async {
         entries = await source.accounts().map { Entry(account: $0.account, needsSignIn: $0.needsSignIn) }
+        updateAvatars()
+    }
+
+    private func updateAvatars() {
+        avatars = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, avatarStore.ownerAvatar(of: $0.account)) })
     }
 
     /// The services this build can show accounts for.

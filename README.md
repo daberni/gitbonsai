@@ -25,6 +25,7 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 - **Go to Ref…** (⇧⌘O) jumps to any branch, remote branch, tag, worktree or stash; ⌥⏎ checks a branch out or switches to the worktree.
 - **Go to parent or child** with ⌘↓ and ⌘↑; a picker opens when there are several.
 - **Search commits** (⌘F) by subject, body, author, co-author, ref name or SHA prefix, and step from match to match.
+- **One pill per branch name.** A branch and its remote branches at the same commit share one pill without the remote's name: what is local leads (checked out, worktree), what is remote follows — the pull request, then the GitHub picture of each remote's owner. The sidebar's remotes show their owner's picture too.
 - **Pull requests at their branches.** Signed in to GitHub, a branch pill and its row in the sidebar show the state of its pull request: draft, open, checks running or failed, conflicts, merged or closed; hovering the pill shows its number and title, and the commit's details have a button that opens it. Pull requests from a fork into the project are found through the project's remote.
 - Select several commits with ⌘- or ⇧-click to compare them: two commits directly or from their merge base, a run of commits as one combined change. Select the working directory with one commit to compare it with all uncommitted changes, untracked files included. The detail panel shows the git command behind the comparison.
 
@@ -98,7 +99,7 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 - **General:** appearance, history order, language, the folders whose repositories a new tab suggests, and the automatic update check.
 - **Apps:** your editors and terminals, the default one, and which appear in the "Open with" choices.
 - **Git:** which git binary to use, the merge tool, and automatic fetching.
-- **Accounts:** sign in to GitHub with a code entered in the browser; the token stays in the Keychain. Several accounts are possible; a repository uses the one named like its owner, otherwise the first.
+- **Accounts:** sign in to GitHub with a code entered in the browser; the token stays in the Keychain. Several accounts are possible, each shown with its profile picture; a repository uses the one named like its owner, otherwise the first.
 - **Avatars:** initials only, pictures from the remote host (GitHub, GitLab), or also Gravatar.
 
 ## Quality of life

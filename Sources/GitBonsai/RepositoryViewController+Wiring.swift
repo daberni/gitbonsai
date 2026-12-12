@@ -94,8 +94,12 @@ extension RepositoryViewController {
         detail.files.fileMenuItems = { [weak self] files in MenuAdapter.items(self?.fileMenus.fileMenu(for: files.map(\.target)) ?? []) }
         detail.messageAccess = { [weak self] commit in self?.interactiveRebase.rewordAccess(for: commit) }
         detail.pullRequestsAt = { [weak self] commit in self?.pullRequests(at: commit) ?? [] }
-        pullRequestObservers.observe(AccountsModel.didChange, object: context.app.accounts) { [weak self] in self?.viewModel.loader.reloadPullRequests() }
-        pullRequestObservers.observe(NSApplication.didBecomeActiveNotification) { [weak self] in self?.viewModel.loader.refreshPullRequests(force: true) }
+        appObservers.observe(AccountsModel.didChange, object: context.app.accounts) { [weak self] in self?.viewModel.loader.reloadPullRequests() }
+        appObservers.observe(AvatarStore.didChange) { [weak self] in
+            guard let self else { return }
+            sidebar.reload(from: sidebarModel)
+        }
+        appObservers.observe(NSApplication.didBecomeActiveNotification) { [weak self] in self?.viewModel.loader.refreshPullRequests(force: true) }
         detail.onEditMessage = { [weak self] in
             guard let self else { return }
             guard let commit = history.selectedCommitForMessage else { return NSSound.beep() }

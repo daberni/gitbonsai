@@ -32,9 +32,18 @@ private struct AccountsSection: View {
                     }
                     .accessibilityIdentifier("settings.accounts.signOut.\(entry.account.id)")
                 } label: {
-                    Text(verbatim: entry.account.login)
-                    Text(entry.needsSignIn ? Self.expiredText : Self.signedInText(service))
-                        .foregroundStyle(entry.needsSignIn ? .persimmon : .inkMuted)
+                    HStack(spacing: Theme.Settings.columnSpacing) {
+                        if let avatar = model.avatars[entry.id] {
+                            Image(nsImage: avatar.image(size: Theme.Settings.accountAvatar, font: Theme.Settings.accountAvatarFont))
+                                .overlay(Circle().strokeBorder(Color(nsColor: Theme.hairline), lineWidth: Theme.Stroke.hairline))
+                                .accessibilityIdentifier("settings.accounts.avatar.\(entry.account.id)")
+                        }
+                        VStack(alignment: .leading) {
+                            Text(verbatim: entry.account.login)
+                            Text(entry.needsSignIn ? Self.expiredText : Self.signedInText(service))
+                                .foregroundStyle(entry.needsSignIn ? .persimmon : .inkMuted)
+                        }
+                    }
                 }
             }
             signInRow(needsAttention: entries.contains(where: \.needsSignIn))
