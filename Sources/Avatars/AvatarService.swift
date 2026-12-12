@@ -3,24 +3,21 @@ import Hosting
 
 /// Where the avatars of a repository's authors come from, chosen from the host of one of its remotes.
 public enum AvatarService: Sendable, Hashable {
-    /// github.com. A noreply address names the account; other addresses are looked up through the commit API of `repository` (`owner/name`), when known.
-    case gitHub(repository: String?)
+    /// github.com. A noreply address names the account; other addresses are looked up through the commit API of `repository`, when known.
+    case gitHub(repository: HostedRepository?)
     /// gitlab.com or a self-hosted GitLab at `base`, which looks addresses up at `/api/v4/avatar`.
     case gitLab(base: URL)
     /// A host without a public lookup by address, such as Bitbucket, or no remote at all.
     case none
 
-    private static let gitHubHosts: Set<String> = ["github.com", "www.github.com", "ssh.github.com"]
-
     /// The service behind a remote URL in any form git accepts: `https://host/owner/name.git`, `ssh://git@host:22/owner/name` or `git@host:owner/name.git`.
     public init(remoteURL: String) {
-        guard let (host, path) = RemoteAddress.hostAndPath(of: remoteURL) else {
+        guard let (host, _) = RemoteAddress.hostAndPath(of: remoteURL) else {
             self = .none
             return
         }
-        if Self.gitHubHosts.contains(host) {
-            let parts = path.split(separator: "/")
-            self = .gitHub(repository: parts.count >= 2 ? "\(parts[0])/\(parts[1])" : nil)
+        if HostingService(host: host) == .gitHub {
+            self = .gitHub(repository: HostedRepository(remoteURL: remoteURL))
         } else if host == "gitlab.com" || host.split(separator: ".").first?.hasPrefix("gitlab") == true, let base = URL(string: "https://\(host)") {
             self = .gitLab(base: base)
         } else {

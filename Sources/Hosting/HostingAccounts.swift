@@ -3,7 +3,7 @@ import Foundation
 /// The signed-in accounts and their tokens, and the requests made with them through the provider of each account's service:
 /// sign-in, sign-out, and the pull requests of a repository with the account that fits it.
 /// An account whose token its service refused is marked as needing a new sign-in; its requests stop until then, so an expired token never fails every fetch again.
-public actor HostingAccounts: PullRequestSource {
+public actor HostingAccounts: PullRequestSource, HostingAuthorization {
     private let tokens: any TokenStore
     private let providers: [HostingService: any HostingProvider]
     private var expired: Set<HostingAccount> = []
@@ -56,14 +56,27 @@ public actor HostingAccounts: PullRequestSource {
         continuation.yield()
     }
 
+    public func authorized(_ request: URLRequest, for repository: HostedRepository) -> URLRequest? {
+        guard let usable = try? usableAccount(for: repository) else { return nil }
+        var signed = request
+        usable.provider.authorize(&signed, token: usable.token)
+        return signed
+    }
+
     public func pullRequests(in repository: HostedRepository, branches: [String]) async throws -> [PullRequest]? {
-        guard let provider = providers[repository.host], let account = HostingAccount.account(for: repository, among: (try? tokens.accounts()) ?? []), !expired.contains(account), let token = try tokens.token(for: account) else { return nil }
+        guard let usable = try usableAccount(for: repository) else { return nil }
         do {
-            return try await provider.pullRequests(in: repository, branches: branches, token: token)
+            return try await usable.provider.pullRequests(in: repository, branches: branches, token: usable.token)
         } catch HostingError.unauthorized {
-            expired.insert(account)
+            expired.insert(usable.account)
             continuation.yield()
             throw HostingError.unauthorized
         }
+    }
+
+    /// The account that fits `repository` with its provider and token; nil without one, or while it needs a new sign-in.
+    private func usableAccount(for repository: HostedRepository) throws -> (provider: any HostingProvider, account: HostingAccount, token: String)? {
+        guard let provider = providers[repository.host], let account = HostingAccount.account(for: repository, among: (try? tokens.accounts()) ?? []), !expired.contains(account), let token = try tokens.token(for: account) else { return nil }
+        return (provider, account, token)
     }
 }

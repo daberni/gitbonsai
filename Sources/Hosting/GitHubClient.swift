@@ -32,6 +32,10 @@ struct GitHubClient: Sendable {
     }
 
     private func authorize(_ request: inout URLRequest) {
+        Self.authorize(&request, token: token)
+    }
+
+    static func authorize(_ request: inout URLRequest, token: String) {
         request.setValue("bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("GitBonsai", forHTTPHeaderField: "User-Agent")
         request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
@@ -75,5 +79,9 @@ public struct GitHubProvider: HostingProvider {
 
     public func pullRequests(in repository: HostedRepository, branches: [String], token: String) async throws -> [PullRequest] {
         try await GitHubClient(transport: transport, token: token).pullRequests(in: repository, branches: branches)
+    }
+
+    public func authorize(_ request: inout URLRequest, token: String) {
+        GitHubClient.authorize(&request, token: token)
     }
 }

@@ -81,6 +81,13 @@ public struct AvatarDiskCache: Sendable {
         }
     }
 
+    /// Removes every remembered miss and keeps the pictures.
+    public func removeMisses() {
+        let manager = FileManager.default
+        guard let urls = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
+        for url in urls where url.pathExtension == "none" { try? manager.removeItem(at: url) }
+    }
+
     public func removeAll() {
         try? FileManager.default.removeItem(at: directory)
     }

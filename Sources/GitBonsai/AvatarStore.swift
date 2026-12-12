@@ -3,6 +3,7 @@ import System
 import AppKit
 import Avatars
 import GitEngine
+import Hosting
 
 /// Author avatars for the history and the detail panel.
 ///
@@ -34,9 +35,10 @@ final class AvatarStore {
     private var changePending = false
 
     /// `settings` is read again on `settingsChanged()`; tests pass their own instead of the user's preferences.
-    init(cacheDirectory: URL, fetcher: AvatarFetching, settings: @escaping @MainActor () -> AvatarMode) {
+    /// `authorization` lends lookups that read a repository the signed-in account that fits it, so private repositories name their authors.
+    init(cacheDirectory: URL, fetcher: AvatarFetching, authorization: (any HostingAuthorization)? = nil, settings: @escaping @MainActor () -> AvatarMode) {
         cache = AvatarDiskCache(directory: cacheDirectory)
-        resolver = AvatarResolver(cache: cache, fetcher: fetcher)
+        resolver = AvatarResolver(cache: cache, fetcher: fetcher, authorization: authorization)
         self.settings = settings
         applied = settings()
         let resolver = resolver
@@ -133,6 +135,18 @@ final class AvatarStore {
         let remotes = ((try? await repository.remotes()) ?? []).compactMap { remote in remote.url.map { (name: remote.name, url: $0) } }
         let url = AvatarService.remoteURL(in: remotes, upstreamRemote: nil)
         return url.map(AvatarService.init(remoteURL:)) ?? AvatarService.none
+    }
+
+    /// A sign-in or sign-out changes what GitHub shows: authors and repositories found without picture are looked up again.
+    func accountsChanged() {
+        guard showsPictures else { return }
+        attempts.removeAll()
+        diskRead.removeAll()
+        let resolver = resolver
+        Task {
+            await resolver.forgetMisses()
+            postChange()
+        }
     }
 
     /// Reads `settings` again after the preferences changed; the app context calls it for its own `AppSettings`.

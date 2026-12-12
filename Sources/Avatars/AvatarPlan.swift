@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Hosting
 
 /// Which services may learn about an author.
 public enum AvatarSources: String, Sendable, CaseIterable {
@@ -14,8 +15,8 @@ public struct AvatarStep: Sendable, Hashable {
     public enum Kind: Sendable, Hashable {
         /// A picture at a known address; 404 means there is none.
         case image(URL)
-        /// GitHub's commit list of `repository` (`owner/name`) from `commit` on, which names the account behind each author and committer address.
-        case gitHubCommits(repository: String, commit: String, email: String, pixels: Int)
+        /// GitHub's commit list of `repository` from `commit` on, which names the account behind each author and committer address.
+        case gitHubCommits(repository: HostedRepository, commit: String, email: String, pixels: Int)
         /// GitLab's `/api/v4/avatar?email=`, answering with the picture's address.
         case gitLabLookup(URL)
     }

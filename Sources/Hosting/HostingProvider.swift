@@ -14,6 +14,15 @@ public protocol HostingProvider: Sendable {
     func login(token: String) async throws -> String
     /// The pull requests whose head branch is named one of `branches`, from any owner.
     func pullRequests(in repository: HostedRepository, branches: [String], token: String) async throws -> [PullRequest]
+    /// Signs a request to the service's API with `token`, as the service expects it.
+    func authorize(_ request: inout URLRequest, token: String)
+}
+
+/// Signs API requests with the signed-in account that fits a repository, for parts of the app that read from a hosting service without holding tokens, such as avatar lookups.
+/// `HostingAccounts` conforms; each provider says how its service takes a token, so a new service needs no change in its users.
+public protocol HostingAuthorization: Sendable {
+    /// `request` signed for `repository`'s service with the account that fits it; nil when none does or its token needs a new sign-in, and the caller asks anonymously.
+    func authorized(_ request: URLRequest, for repository: HostedRepository) async -> URLRequest?
 }
 
 /// A code the user enters at `verificationURL`, and what the provider waits with (RFC 8628).

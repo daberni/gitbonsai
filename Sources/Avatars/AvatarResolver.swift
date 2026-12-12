@@ -1,4 +1,5 @@
 import Foundation
+import Hosting
 
 /// Performs one HTTP GET. Injected so tests never reach the network.
 public protocol AvatarFetching: Sendable {
@@ -29,8 +30,8 @@ public struct URLSessionAvatarFetcher: AvatarFetching {
 
 /// Runs the steps of `AvatarPlan` against the disk cache and the network: one lookup per cache key at a time, a few requests at once, and no GitHub API calls while its rate limit is used up.
 ///
-/// GitHub's signed-out API only shows public repositories. In a private one every listing answers 404, so authors with their own address get no GitHub avatar (noreply addresses still do, they name the account);
-/// in a public one an address maps to an account only when its owner added it to their GitHub account. Both outcomes are remembered on disk for the miss lifetime and tried again afterwards; avatars from private repositories need a signed-in connection to the host.
+/// A hosting service's API shows anonymous callers only public repositories. Requests that read a repository go through `authorization`, which signs them with the signed-in account that fits it, so private repositories name their authors too; picture downloads always go out unsigned.
+/// In a repository GitHub does not show, authors with their own address get no GitHub avatar (noreply addresses still do, they name the account); an address maps to an account only when its owner added it to their GitHub account. Both outcomes are remembered on disk for the miss lifetime and tried again afterwards, or right after the signed-in accounts change (`forgetMisses`).
 public actor AvatarResolver {
     /// What one step found. Only `image` and `missing` are cached; `unavailable` (offline, rate limit, server error) is tried again later.
     enum Outcome: Sendable, Equatable {
@@ -50,13 +51,16 @@ public actor AvatarResolver {
     private var gitHub: GitHubLookupState
     /// Commits GitHub cannot list in each repository, such as commits pushed to a different fork.
     private var unknownCommits: [String: Set<String>] = [:]
-    private var gitHubListings: [String: Task<Bool, Never>] = [:]
-    /// Raised by `discardAll`, so lookups that were running then do not write their results back.
+    private var gitHubListings: [HostedRepository: Task<Bool, Never>] = [:]
+    /// Raised by `discardAll` and `forgetMisses`, so lookups that were running then do not write their results back.
     private var generation = 0
+    private let authorization: (any HostingAuthorization)?
 
-    public init(cache: AvatarDiskCache?, fetcher: AvatarFetching, maxConcurrent: Int = 4, now: @escaping @Sendable () -> Date = Date.init) {
+    /// `authorization` signs the requests that read a repository with the signed-in account that fits it; without it every request is anonymous.
+    public init(cache: AvatarDiskCache?, fetcher: AvatarFetching, authorization: (any HostingAuthorization)? = nil, maxConcurrent: Int = 4, now: @escaping @Sendable () -> Date = Date.init) {
         self.cache = cache
         self.fetcher = fetcher
+        self.authorization = authorization
         self.maxConcurrent = maxConcurrent
         self.now = now
         gitHub = cache?.readGitHubState(now: now()) ?? GitHubLookupState()
@@ -73,6 +77,16 @@ public actor AvatarResolver {
         gitHub = GitHubLookupState()
         unknownCommits.removeAll()
         cache?.removeAll()
+    }
+
+    /// Forgets every miss and every repository GitHub did not show, so the next lookups ask again with the accounts signed in now.
+    public func forgetMisses() {
+        generation += 1
+        gitHub.accounts = gitHub.accounts.filter { $0.value.id != nil }
+        gitHub.unreachableRepositories.removeAll()
+        unknownCommits.removeAll()
+        cache?.removeMisses()
+        saveGitHubState()
     }
 
     /// The picture's bytes from the first step that has one; nil when none has, or none could be reached now.
@@ -131,7 +145,7 @@ public actor AvatarResolver {
 
     /// Looks the address up in what GitHub's commit lists have named so far; otherwise lists the 100 commits from `commit` on, one listing per repository at a time.
     /// A screenful of history from one author's commit usually holds every other author on it, so one request answers most of them.
-    private func gitHub(repository: String, commit: String, email: String, pixels: Int) async -> Outcome {
+    private func gitHub(repository: HostedRepository, commit: String, email: String, pixels: Int) async -> Outcome {
         var listedOwn = false
         while true {
             if let known = gitHub.accounts[GitHubLookupState.key(email)] {
@@ -158,13 +172,13 @@ public actor AvatarResolver {
 
     /// Records the accounts of the commit list's addresses. False when GitHub could not answer, rate-limited it, or does not know the commit.
     /// A listing still out when `discardAll` ran keeps its accounts to itself.
-    private func listGitHubCommits(repository: String, from commit: String) async -> Bool {
+    private func listGitHubCommits(repository: HostedRepository, from commit: String) async -> Bool {
         let started = generation
         if let blocked = gitHub.blockedUntil, blocked > now() { return false }
-        let repositoryKey = GitHubLookupState.key(repository)
+        let repositoryKey = GitHubLookupState.key(repository.description)
         guard gitHub.unreachableRepositories[repositoryKey] == nil, unknownCommits[repositoryKey]?.contains(commit) != true else { return false }
         guard let url = URL(string: "https://api.github.com/repos/\(repository)/commits?sha=\(commit)&per_page=100") else { return false }
-        guard let (data, response) = await get(url, headers: Self.gitHubHeaders) else { return false }
+        guard let (data, response) = await get(url, headers: Self.gitHubHeaders, reading: repository) else { return false }
         switch response.statusCode {
         case 200:
             guard generation == started else { return true }
@@ -184,7 +198,7 @@ public actor AvatarResolver {
             // Either the commit was never pushed or the repository is not public; one look at the repository tells which.
             guard generation == started else { return false }
             unknownCommits[repositoryKey, default: []].insert(commit)
-            if let probe = URL(string: "https://api.github.com/repos/\(repository)"), let (_, answer) = await get(probe, headers: Self.gitHubHeaders), answer.statusCode == 404, generation == started {
+            if let probe = URL(string: "https://api.github.com/repos/\(repository)"), let (_, answer) = await get(probe, headers: Self.gitHubHeaders, reading: repository), answer.statusCode == 404, generation == started {
                 gitHub.unreachableRepositories[repositoryKey] = now()
                 saveGitHubState()
             }
@@ -207,13 +221,15 @@ public actor AvatarResolver {
         return await download(picture)
     }
 
-    private func get(_ url: URL, headers: [String: String] = [:]) async -> (Data, HTTPURLResponse)? {
-        await acquire()
-        defer { release() }
+    /// `reading` names the repository a request reads, so `authorization` can sign it; requests for pictures name none and stay anonymous.
+    private func get(_ url: URL, headers: [String: String] = [:], reading repository: HostedRepository? = nil) async -> (Data, HTTPURLResponse)? {
         var request = URLRequest(url: url)
         request.httpShouldHandleCookies = false
         request.setValue("GitBonsai", forHTTPHeaderField: "User-Agent")
         for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
+        if let repository, let signed = await authorization?.authorized(request, for: repository) { request = signed }
+        await acquire()
+        defer { release() }
         return try? await fetcher.fetch(request)
     }
 

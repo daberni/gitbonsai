@@ -7,7 +7,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Added
 
 - A right-click on a diff line without a selection offers Stage, Unstage or Discard for that line.
-- Sign in to GitHub in Settings › Accounts, which shows the account's picture; the token stays in the Keychain.
+- Sign in to GitHub in Settings › Accounts, which shows the account's picture; the token stays in the Keychain, and commit authors in private repositories get their GitHub pictures too.
 - Branches with a GitHub pull request show its state on their pill, and the detail panel links to it.
 - Branch pills end with the GitHub picture of each remote's owner instead of a cloud per remote, each picture as tall as the pill inside a ring that stands out from it, and the sidebar's remotes show it too, organisations included.
 

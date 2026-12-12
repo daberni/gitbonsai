@@ -1,12 +1,13 @@
 import Foundation
 import XCTest
+import Hosting
 @testable import Avatars
 
 final class AvatarServiceTests: XCTestCase {
     func testServiceFromRemoteURLForms() {
-        XCTAssertEqual(AvatarService(remoteURL: "https://github.com/apple/swift-argument-parser.git"), .gitHub(repository: "apple/swift-argument-parser"))
-        XCTAssertEqual(AvatarService(remoteURL: "git@github.com:apple/swift.git"), .gitHub(repository: "apple/swift"))
-        XCTAssertEqual(AvatarService(remoteURL: "ssh://git@ssh.github.com:443/Owner/Repo/"), .gitHub(repository: "Owner/Repo"))
+        XCTAssertEqual(AvatarService(remoteURL: "https://github.com/apple/swift-argument-parser.git"), .gitHub(repository: HostedRepository(host: .gitHub, owner: "apple", name: "swift-argument-parser")))
+        XCTAssertEqual(AvatarService(remoteURL: "git@github.com:apple/swift.git"), .gitHub(repository: HostedRepository(host: .gitHub, owner: "apple", name: "swift")))
+        XCTAssertEqual(AvatarService(remoteURL: "ssh://git@ssh.github.com:443/Owner/Repo/"), .gitHub(repository: HostedRepository(host: .gitHub, owner: "Owner", name: "Repo")))
         XCTAssertEqual(AvatarService(remoteURL: "https://user@GitHub.com/o"), .gitHub(repository: nil))
         XCTAssertEqual(AvatarService(remoteURL: "git@gitlab.com:group/sub/project.git"), .gitLab(base: URL(string: "https://gitlab.com")!))
         XCTAssertEqual(AvatarService(remoteURL: "https://gitlab.example.org/team/app"), .gitLab(base: URL(string: "https://gitlab.example.org")!))
@@ -53,11 +54,11 @@ final class AvatarPlanTests: XCTestCase {
 
     func testStepsPerServiceAndSources() {
         let sha = String(repeating: "a", count: 40)
-        let noreply = AvatarPlan.steps(email: "1+me@users.noreply.github.com", commit: sha, service: .gitHub(repository: "o/r"), sources: .remoteHost, pixels: 56)
+        let noreply = AvatarPlan.steps(email: "1+me@users.noreply.github.com", commit: sha, service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "r")), sources: .remoteHost, pixels: 56)
         XCTAssertEqual(noreply.map(\.kind), [.image(URL(string: "https://avatars.githubusercontent.com/u/1?s=56&v=4")!)])
 
-        let other = AvatarPlan.steps(email: " Me@Example.com ", commit: sha, service: .gitHub(repository: "o/r"), sources: .remoteHost, pixels: 56)
-        XCTAssertEqual(other.map(\.kind), [.gitHubCommits(repository: "o/r", commit: sha, email: "me@example.com", pixels: 56)])
+        let other = AvatarPlan.steps(email: " Me@Example.com ", commit: sha, service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "r")), sources: .remoteHost, pixels: 56)
+        XCTAssertEqual(other.map(\.kind), [.gitHubCommits(repository: HostedRepository(host: .gitHub, owner: "o", name: "r"), commit: sha, email: "me@example.com", pixels: 56)])
         XCTAssertEqual(other.first?.cacheKey, "github|me@example.com|56")
 
         let withGravatar = AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitHub(repository: nil), sources: .remoteHostAndGravatar, pixels: 56)
@@ -69,7 +70,7 @@ final class AvatarPlanTests: XCTestCase {
         XCTAssertEqual(gitLab.map(\.kind), [.gitLabLookup(URL(string: "https://gitlab.com/api/v4/avatar?email=me@example.com&size=48")!)])
 
         XCTAssertTrue(AvatarPlan.steps(email: "me@example.com", commit: sha, service: .none, sources: .remoteHost, pixels: 56).isEmpty)
-        XCTAssertTrue(AvatarPlan.steps(email: "not an address", commit: sha, service: .gitHub(repository: "o/r"), sources: .remoteHostAndGravatar, pixels: 56).isEmpty)
+        XCTAssertTrue(AvatarPlan.steps(email: "not an address", commit: sha, service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "r")), sources: .remoteHostAndGravatar, pixels: 56).isEmpty)
     }
 }
 
@@ -154,7 +155,7 @@ final class AvatarCacheCleanupTests: XCTestCase {
         let gate = Gate()
         let fetcher = FakeFetcher(gate: gate) { _ in (200, Data([2]), [:]) }
         let resolver = AvatarResolver(cache: cache, fetcher: fetcher)
-        let steps = AvatarPlan.steps(email: "1+me@users.noreply.github.com", commit: "c", service: .gitHub(repository: "o/r"), sources: .remoteHost, pixels: 56)
+        let steps = AvatarPlan.steps(email: "1+me@users.noreply.github.com", commit: "c", service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "r")), sources: .remoteHost, pixels: 56)
         let lookup = Task { await resolver.image(for: steps) }
         // Discard while the request is out.
         await gate.arrived(1)
@@ -171,7 +172,7 @@ final class AvatarCacheCleanupTests: XCTestCase {
         let gate = Gate()
         let fetcher = FakeFetcher(gate: gate) { url in url.host == "api.github.com" ? (200, Data(listing.utf8), [:]) : (200, Data(url.path.utf8), [:]) }
         let resolver = AvatarResolver(cache: nil, fetcher: fetcher)
-        let steps: @Sendable (String) -> [AvatarStep] = { email in AvatarPlan.steps(email: email, commit: "c", service: .gitHub(repository: "o/r"), sources: .remoteHost, pixels: 56) }
+        let steps: @Sendable (String) -> [AvatarStep] = { email in AvatarPlan.steps(email: email, commit: "c", service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "r")), sources: .remoteHost, pixels: 56) }
         let first = Task { await resolver.image(for: steps("me@example.com")) }
         await gate.arrived(1)
         await resolver.discardAll()
@@ -212,7 +213,7 @@ final class AvatarResolverTests: XCTestCase {
     func testConcurrentRequestsForOneAuthorMakeOneRequest() async {
         let fetcher = FakeFetcher { _ in (200, Data([7]), [:]) }
         let resolver = AvatarResolver(cache: AvatarDiskCache(directory: directory), fetcher: fetcher)
-        let steps = AvatarPlan.steps(email: "1+me@users.noreply.github.com", commit: sha, service: .gitHub(repository: "o/r"), sources: .remoteHost, pixels: 56)
+        let steps = AvatarPlan.steps(email: "1+me@users.noreply.github.com", commit: sha, service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "r")), sources: .remoteHost, pixels: 56)
         let results = await withTaskGroup(of: Data?.self) { group in
             for _ in 0..<8 { group.addTask { await resolver.image(for: steps) } }
             return await group.reduce(into: [Data?]()) { $0.append($1) }
@@ -232,7 +233,7 @@ final class AvatarResolverTests: XCTestCase {
         let resolver = AvatarResolver(cache: cache, fetcher: fetcher)
         let sha = sha
         let steps: @Sendable (String) -> [AvatarStep] = { email in
-            AvatarPlan.steps(email: email, commit: sha, service: .gitHub(repository: "o/r"), sources: .remoteHost, pixels: 56)
+            AvatarPlan.steps(email: email, commit: sha, service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "r")), sources: .remoteHost, pixels: 56)
         }
         let results = await withTaskGroup(of: (String, Data?).self) { group in
             for email in ["me@example.com", "you@example.com", "nobody@example.com"] { group.addTask { (email, await resolver.image(for: steps(email))) } }
@@ -254,6 +255,29 @@ final class AvatarResolverTests: XCTestCase {
         XCTAssertTrue(offline.urls.isEmpty)
     }
 
+    /// A private repository answers only with a signed-in account's token. Signed out its author is a miss; after a sign-in and `forgetMisses` the same lookup finds the picture, and the token went only to the API.
+    func testSignedInAccountFindsAuthorsOfAPrivateRepository() async {
+        let listing = #"[{"commit":{"author":{"email":"me@example.com"},"committer":{"email":"me@example.com"}},"author":{"id":42},"committer":{"id":42}}]"#
+        let fetcher = FakeFetcher { _ in (404, Data(), [:]) }
+        let signedIn = FakeFetcher { url in
+            if url.host == "api.github.com" { return (200, Data(listing.utf8), [:]) }
+            return (200, Data(url.path.utf8), [:])
+        }
+        let token = TokenBox()
+        let current = Switch(signedOut: fetcher, signedIn: signedIn, token: token)
+        let resolver = AvatarResolver(cache: AvatarDiskCache(directory: directory), fetcher: current, authorization: OneRepositoryAuthorization(repository: HostedRepository(host: .gitHub, owner: "o", name: "private"), token: token))
+        let steps = AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "private")), sources: .remoteHost, pixels: 56)
+        let signedOutResult = await resolver.image(for: steps)
+        XCTAssertNil(signedOutResult)
+
+        await token.set("t")
+        await resolver.forgetMisses()
+        let found = await resolver.image(for: steps)
+        XCTAssertEqual(found, Data("/u/42".utf8))
+        XCTAssertEqual(signedIn.authorizedURLs.map(\.host), ["api.github.com"])
+        XCTAssertEqual(signedIn.urls.count, 2)
+    }
+
     /// Authors waiting on another author's listing resume once it finished, instead of finding the finished listing over and over;
     /// an author missing from it, such as one on a side branch, then lists from their own commit.
     func testManyAuthorsWaitingOnOneListingAllResolve() async {
@@ -264,7 +288,7 @@ final class AvatarResolverTests: XCTestCase {
         let sha = sha
         let found = await withTaskGroup(of: Int.self) { group in
             for email in emails + ["side@example.com"] {
-                group.addTask { await resolver.image(for: AvatarPlan.steps(email: email, commit: sha, service: .gitHub(repository: "o/r"), sources: .remoteHost, pixels: 56)) == nil ? 0 : 1 }
+                group.addTask { await resolver.image(for: AvatarPlan.steps(email: email, commit: sha, service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "r")), sources: .remoteHost, pixels: 56)) == nil ? 0 : 1 }
             }
             return await group.reduce(0, +)
         }
@@ -277,7 +301,7 @@ final class AvatarResolverTests: XCTestCase {
         let fetcher = FakeFetcher { _ in (404, Data(), [:]) }
         let resolver = AvatarResolver(cache: AvatarDiskCache(directory: directory), fetcher: fetcher)
         for (email, commit) in [("a@example.com", "c1"), ("b@example.com", "c1"), ("c@example.com", "c2")] {
-            let image = await resolver.image(for: AvatarPlan.steps(email: email, commit: commit, service: .gitHub(repository: "o/private"), sources: .remoteHost, pixels: 56))
+            let image = await resolver.image(for: AvatarPlan.steps(email: email, commit: commit, service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "private")), sources: .remoteHost, pixels: 56))
             XCTAssertNil(image)
         }
         XCTAssertEqual(fetcher.urls.map(\.path), ["/repos/o/private/commits", "/repos/o/private"])
@@ -295,8 +319,8 @@ final class AvatarResolverTests: XCTestCase {
             }
         }
         let resolver = AvatarResolver(cache: nil, fetcher: fetcher)
-        let first = AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitHub(repository: "o/first"), sources: .remoteHost, pixels: 56)
-        let second = AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitHub(repository: "o/second"), sources: .remoteHost, pixels: 56)
+        let first = AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "first")), sources: .remoteHost, pixels: 56)
+        let second = AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "second")), sources: .remoteHost, pixels: 56)
         let missing = await resolver.image(for: first)
         let stillMissing = await resolver.image(for: first)
         let found = await resolver.image(for: second)
@@ -325,7 +349,7 @@ final class AvatarResolverTests: XCTestCase {
         }
         let resolver = AvatarResolver(cache: AvatarDiskCache(directory: directory), fetcher: fetcher, now: { now })
         for email in ["a@example.com", "b@example.com", "c@example.com"] {
-            _ = await resolver.image(for: AvatarPlan.steps(email: email, commit: sha, service: .gitHub(repository: "o/r"), sources: .remoteHostAndGravatar, pixels: 56))
+            _ = await resolver.image(for: AvatarPlan.steps(email: email, commit: sha, service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: "r")), sources: .remoteHostAndGravatar, pixels: 56))
         }
         XCTAssertEqual(fetcher.urls.filter { $0.host == "api.github.com" }.count, 1)
         XCTAssertEqual(fetcher.urls.filter { $0.host == "gravatar.com" }.count, 3)
@@ -360,8 +384,8 @@ final class GitHubLookupMemoryTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    private func steps(_ email: String, repository: String = "o/r") -> [AvatarStep] {
-        AvatarPlan.steps(email: email, commit: "c", service: .gitHub(repository: repository), sources: .remoteHost, pixels: 56)
+    private func steps(_ email: String, repository name: String = "r") -> [AvatarStep] {
+        AvatarPlan.steps(email: email, commit: "c", service: .gitHub(repository: HostedRepository(host: .gitHub, owner: "o", name: name)), sources: .remoteHost, pixels: 56)
     }
 
     private func resolver(_ fetcher: FakeFetcher, at date: Date) -> AvatarResolver {
@@ -414,18 +438,18 @@ final class GitHubLookupMemoryTests: XCTestCase {
     /// A repository signed-out GitHub does not show is not asked again after a launch until a miss would expire.
     func testPrivateRepositorySurvivesALaunch() async {
         let hidden = FakeFetcher { _ in (404, Data(), [:]) }
-        _ = await resolver(hidden, at: start).image(for: steps("a@example.com", repository: "o/private"))
+        _ = await resolver(hidden, at: start).image(for: steps("a@example.com", repository: "private"))
         XCTAssertEqual(hidden.urls.map(\.path), ["/repos/o/private/commits", "/repos/o/private"])
 
         let relaunched = FakeFetcher { _ in (404, Data(), [:]) }
-        _ = await resolver(relaunched, at: start.addingTimeInterval(day)).image(for: steps("b@example.com", repository: "o/private"))
+        _ = await resolver(relaunched, at: start.addingTimeInterval(day)).image(for: steps("b@example.com", repository: "private"))
         XCTAssertTrue(relaunched.urls.isEmpty)
         // Other repositories are still asked.
-        _ = await resolver(relaunched, at: start.addingTimeInterval(day)).image(for: steps("b@example.com", repository: "o/public"))
+        _ = await resolver(relaunched, at: start.addingTimeInterval(day)).image(for: steps("b@example.com", repository: "public"))
         XCTAssertEqual(relaunched.urls.first?.path, "/repos/o/public/commits")
 
         let expired = FakeFetcher { _ in (404, Data(), [:]) }
-        _ = await resolver(expired, at: start.addingTimeInterval(4 * day)).image(for: steps("c@example.com", repository: "o/private"))
+        _ = await resolver(expired, at: start.addingTimeInterval(4 * day)).image(for: steps("c@example.com", repository: "private"))
         XCTAssertEqual(expired.urls.first?.path, "/repos/o/private/commits")
     }
 
@@ -460,6 +484,7 @@ final class FakeFetcher: AvatarFetching, @unchecked Sendable {
     private let gate: Gate?
     private let lock = NSLock()
     private var requested: [URL] = []
+    private var authorized: [URL] = []
 
     init(gate: Gate? = nil, _ answer: @escaping @Sendable (URL) throws -> Answer) {
         self.gate = gate
@@ -467,10 +492,15 @@ final class FakeFetcher: AvatarFetching, @unchecked Sendable {
     }
 
     var urls: [URL] { lock.withLock { requested } }
+    /// The requests that carried an Authorization header.
+    var authorizedURLs: [URL] { lock.withLock { authorized } }
 
     func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let url = request.url!
-        lock.withLock { requested.append(url) }
+        lock.withLock {
+            requested.append(url)
+            if request.value(forHTTPHeaderField: "Authorization") != nil { authorized.append(url) }
+        }
         // Lets concurrent callers overlap, as real requests would.
         await Task.yield()
         await gate?.pass()
@@ -518,5 +548,34 @@ final class AvatarModeTests: XCTestCase {
         XCTAssertEqual(AvatarMode.stored("remoteHostAndGravatar", legacyEnabled: false, legacySources: "remoteHost"), .remoteHostAndGravatar)
         XCTAssertEqual(AvatarMode.stored("initialsOnly", legacyEnabled: true, legacySources: nil), .initialsOnly)
         XCTAssertEqual(AvatarMode.stored("unknown", legacyEnabled: true, legacySources: nil), .initialsOnly)
+    }
+}
+
+actor TokenBox {
+    private(set) var value: String?
+    func set(_ token: String) { value = token }
+}
+
+/// Answers through `signedIn` once the token is set, like a repository that shows itself only to its members.
+struct Switch: AvatarFetching {
+    let signedOut: FakeFetcher
+    let signedIn: FakeFetcher
+    let token: TokenBox
+
+    func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        try await (await token.value == nil ? signedOut : signedIn).fetch(request)
+    }
+}
+
+/// Signs requests for one repository once its token is set, as `HostingAccounts` does for the account that fits it.
+struct OneRepositoryAuthorization: HostingAuthorization {
+    let repository: HostedRepository
+    let token: TokenBox
+
+    func authorized(_ request: URLRequest, for repository: HostedRepository) async -> URLRequest? {
+        guard repository == self.repository, let value = await token.value else { return nil }
+        var signed = request
+        signed.setValue("bearer \(value)", forHTTPHeaderField: "Authorization")
+        return signed
     }
 }

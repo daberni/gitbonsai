@@ -71,7 +71,7 @@ let package = Package(
         .executableTarget(name: "Benchmarks", dependencies: ["GitEngine", "GraphLayout", "TextViewerModel"], path: "Benchmarks", exclude: ["baseline.json"]),
         .testTarget(name: "GitEngineTests", dependencies: ["GitEngine", "GraphLayout", "GitBonsaiTestSupport"]),
         .testTarget(name: "GraphLayoutTests", dependencies: ["GraphLayout", "GitEngine", "GitBonsaiTestSupport"]),
-        .testTarget(name: "AvatarsTests", dependencies: ["Avatars"]),
+        .testTarget(name: "AvatarsTests", dependencies: ["Avatars", "Hosting"]),
         .testTarget(name: "HostingTests", dependencies: ["Hosting"], resources: [.copy("Fixtures")]),
         .testTarget(name: "TextViewerModelTests", dependencies: ["TextViewerModel"]),
         .testTarget(name: "LocalizationTests"),
