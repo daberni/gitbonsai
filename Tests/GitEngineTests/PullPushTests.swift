@@ -5,12 +5,13 @@ import XCTest
 final class PullPushTests: XCTestCase {
     /// A bare remote with one commit on main, the clone under test, and a second clone that moves the remote on its own.
     private struct Setup {
-        let remote: FixtureRepo
-        let local: FixtureRepo
-        let other: FixtureRepo
+        let copy: CachedFixture
+        var remote: FixtureRepo { copy.repo("remote") }
+        var local: FixtureRepo { copy.repo("local") }
+        var other: FixtureRepo { copy.repo("other") }
         var bare: String { remote.path + "/bare.git" }
 
-        func remove() { [remote, local, other].forEach { $0.remove() } }
+        func remove() { copy.remove() }
     }
 
     func testPushRejectionUsesOnlyTheReasonOnTheStatusLine() {
@@ -30,19 +31,20 @@ final class PullPushTests: XCTestCase {
     }
 
     private func setUpRemote() throws -> Setup {
-        let remote = try FixtureRepo(name: "remote")
-        try remote.commit("base")
-        let bare = remote.path + "/bare.git"
-        try remote.git("clone", "-q", "--bare", remote.path, bare)
-        let local = try FixtureRepo(name: "local")
-        let other = try FixtureRepo(name: "other")
-        for clone in [local, other] {
-            try clone.git("remote", "add", "origin", bare)
-            try clone.git("fetch", "-q", "origin")
-            try clone.git("reset", "-q", "--hard", "origin/main")
-            try clone.git("branch", "-q", "--set-upstream-to=origin/main", "main")
+        let copy = try CachedFixture("pull-push") { folder, _ in
+            let remote = try FixtureRepo(at: folder.appendingPathComponent("remote"))
+            try remote.commit("base")
+            let bare = remote.path + "/bare.git"
+            try remote.git("clone", "-q", "--bare", remote.path, bare)
+            for name in ["local", "other"] {
+                let clone = try FixtureRepo(at: folder.appendingPathComponent(name))
+                try clone.git("remote", "add", "origin", bare)
+                try clone.git("fetch", "-q", "origin")
+                try clone.git("reset", "-q", "--hard", "origin/main")
+                try clone.git("branch", "-q", "--set-upstream-to=origin/main", "main")
+            }
         }
-        return Setup(remote: remote, local: local, other: other)
+        return Setup(copy: copy)
     }
 
     private func remoteHead(_ setup: Setup, _ branch: String = "main") throws -> ObjectName {

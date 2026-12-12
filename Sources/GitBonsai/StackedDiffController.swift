@@ -19,7 +19,7 @@ final class StackedDiffController {
 
     private let staging: StagingUseCase
     /// Reads every file of the stack together; the parts share it for their mode and options.
-    private var model: DiffViewModel
+    private(set) var model: DiffViewModel
     let bar = StackedDiffBar()
     private let scroll = NSScrollView()
     private let stack = NSStackView()

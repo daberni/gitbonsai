@@ -13,6 +13,13 @@ final class TextViewerHighlighting {
     private var pending: Task<Void, Never>?
     /// Lines whose colours are in the text storage.
     private var coloured = IndexSet()
+    private var parsed = false
+    /// The text is still being parsed or lines in view lack their colours; tests wait for it before they look at the text.
+    var isBusy: Bool {
+        if parse != nil && !parsed || pending != nil { return true }
+        guard highlighter != nil, let visible = viewer?.visibleLineRange else { return false }
+        return !coloured.contains(integersIn: visible)
+    }
 
     init(viewer: TextViewer, document: TextDocument, language: SyntaxLanguage?) {
         self.viewer = viewer
@@ -24,6 +31,7 @@ final class TextViewerHighlighting {
             interval.end(highlighter == nil ? "plain" : "parsed")
             guard let self, !Task.isCancelled else { return }
             self.highlighter = highlighter
+            parsed = true
             highlightVisibleLines()
         }
     }

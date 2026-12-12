@@ -135,6 +135,8 @@ final class OverviewRuler: NSView {
     }
 
     private var fade: Timer?
+    /// Snapshot tests turn the flash off so the knob is at rest at once instead of after its linger and fade.
+    static var flashesKnob = true
     private var lastVertical: [CGFloat] = []
 
     /// With overlay scrollers the knob shows while the view scrolls or the pointer rests on the strip and fades out after, as AppKit's own overlay knob does; legacy scrollers keep it.
@@ -142,6 +144,11 @@ final class OverviewRuler: NSView {
         fade?.invalidate()
         knob.alphaValue = 1
         guard metrics.style == .overlay, !hovering else { return }
+        guard Self.flashesKnob else {
+            knob.alphaValue = 0
+            width?.constant = metrics.rest
+            return
+        }
         fade = Timer.scheduledTimer(withTimeInterval: Theme.Overview.knobLinger, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.settle() }
         }

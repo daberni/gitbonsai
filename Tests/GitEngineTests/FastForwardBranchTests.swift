@@ -6,12 +6,13 @@ import XCTest
 final class FastForwardBranchTests: XCTestCase {
     /// `local` has main checked out and a `feature` branch that tracks origin/feature; `other` moves the remote's feature on its own.
     private struct Setup {
-        let remote: FixtureRepo
-        let local: FixtureRepo
-        let other: FixtureRepo
+        let copy: CachedFixture
+        var remote: FixtureRepo { copy.repo("remote") }
+        var local: FixtureRepo { copy.repo("local") }
+        var other: FixtureRepo { copy.repo("other") }
         var bare: String { remote.path + "/bare.git" }
 
-        func remove() { [remote, local, other].forEach { $0.remove() } }
+        func remove() { copy.remove() }
 
         /// A new commit on the remote's feature branch, pushed from `other`.
         @discardableResult
@@ -24,21 +25,22 @@ final class FastForwardBranchTests: XCTestCase {
     }
 
     private func makeSetup() throws -> Setup {
-        let remote = try FixtureRepo(name: "remote")
-        try remote.commit("base")
-        try remote.git("branch", "feature")
-        let bare = remote.path + "/bare.git"
-        try remote.git("clone", "-q", "--bare", remote.path, bare)
-        let local = try FixtureRepo(name: "local")
-        let other = try FixtureRepo(name: "other")
-        for clone in [local, other] {
-            try clone.git("remote", "add", "origin", bare)
-            try clone.git("fetch", "-q", "origin")
-            try clone.git("reset", "-q", "--hard", "origin/main")
-            try clone.git("branch", "-q", "--set-upstream-to=origin/main", "main")
-            try clone.git("branch", "-q", "--track", "feature", "origin/feature")
+        let copy = try CachedFixture("fast-forward-branch") { folder, _ in
+            let remote = try FixtureRepo(at: folder.appendingPathComponent("remote"))
+            try remote.commit("base")
+            try remote.git("branch", "feature")
+            let bare = remote.path + "/bare.git"
+            try remote.git("clone", "-q", "--bare", remote.path, bare)
+            for name in ["local", "other"] {
+                let clone = try FixtureRepo(at: folder.appendingPathComponent(name))
+                try clone.git("remote", "add", "origin", bare)
+                try clone.git("fetch", "-q", "origin")
+                try clone.git("reset", "-q", "--hard", "origin/main")
+                try clone.git("branch", "-q", "--set-upstream-to=origin/main", "main")
+                try clone.git("branch", "-q", "--track", "feature", "origin/feature")
+            }
         }
-        return Setup(remote: remote, local: local, other: other)
+        return Setup(copy: copy)
     }
 
     func testFastForwardsABranchThatIsCheckedOutNowhere() async throws {

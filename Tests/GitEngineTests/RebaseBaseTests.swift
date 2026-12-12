@@ -9,18 +9,20 @@ final class RebaseBaseTests: XCTestCase {
 
     /// main: base - m1; parent: base - p1 - p2; stacked: p2 - s1 - s2.
     private func stackedFixture() throws -> (fixture: FixtureRepo, main: ObjectName, parent: ObjectName) {
-        let fixture = try FixtureRepo()
-        try fixture.commit("base")
-        try fixture.git("switch", "-q", "-c", "parent")
-        try fixture.commit("p1", file: "p1.txt")
-        let parent = try fixture.commit("p2", file: "p2.txt")
-        try fixture.git("switch", "-q", "-c", "stacked")
-        try fixture.commit("s1", file: "s1.txt")
-        try fixture.commit("s2", file: "s2.txt")
-        try fixture.git("switch", "-q", "main")
-        let main = try fixture.commit("m1", file: "m1.txt")
-        try fixture.git("switch", "-q", "stacked")
-        return (fixture, main, parent)
+        let copy = try CachedFixture("stacked") { folder, values in
+            let fixture = try FixtureRepo(at: folder)
+            try fixture.commit("base")
+            try fixture.git("switch", "-q", "-c", "parent")
+            try fixture.commit("p1", file: "p1.txt")
+            values["parent"] = try fixture.commit("p2", file: "p2.txt").description
+            try fixture.git("switch", "-q", "-c", "stacked")
+            try fixture.commit("s1", file: "s1.txt")
+            try fixture.commit("s2", file: "s2.txt")
+            try fixture.git("switch", "-q", "main")
+            values["main"] = try fixture.commit("m1", file: "m1.txt").description
+            try fixture.git("switch", "-q", "stacked")
+        }
+        return (FixtureRepo(existing: copy.base), ObjectName(copy.values["main"]!), ObjectName(copy.values["parent"]!))
     }
 
     func testStackedBranchStopsAtTheParentBranchTipWhoseCommitsTheTargetHas() async throws {

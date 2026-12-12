@@ -31,7 +31,6 @@ final class DiffScrollTests: XCTestCase {
         controller = tab.controller
         window = Snapshot.window(for: controller.view, size: CGSize(width: 1000, height: 600), appearance: .aqua)
         controller.history.select(row: 0, scroll: true)
-        try await Task.sleep(for: .milliseconds(600))
     }
 
     override func tearDown() async throws {

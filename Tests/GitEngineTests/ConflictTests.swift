@@ -5,20 +5,25 @@ import XCTest
 final class ConflictTests: XCTestCase {
     /// Commits `base` on main, `feature` on a branch from there and `main` on main, then merges the branch, which must stop.
     /// Each closure changes the working tree; its changes are committed with `git add -A`.
-    private func merge(base: (FixtureRepo) throws -> Void, feature: (FixtureRepo) throws -> Void, main: (FixtureRepo) throws -> Void) throws -> FixtureRepo {
-        let fixture = try FixtureRepo()
-        try base(fixture)
-        try fixture.git("add", "-A")
-        try fixture.git("commit", "-q", "-m", "base")
-        try fixture.git("switch", "-q", "-c", "feature")
-        try feature(fixture)
-        try fixture.git("add", "-A")
-        try fixture.git("commit", "-q", "-m", "feature")
-        try fixture.git("switch", "-q", "main")
-        try main(fixture)
-        try fixture.git("add", "-A")
-        try fixture.git("commit", "-q", "-m", "main")
-        XCTAssertThrowsError(try fixture.git("merge", "feature"), "the merge stops on a conflict")
+    private func merge(base: (FixtureRepo) throws -> Void, feature: (FixtureRepo) throws -> Void, main: (FixtureRepo) throws -> Void, test: String = #function) throws -> FixtureRepo {
+        // Each test merges its own files, so each has a cached build of its own.
+        let copy = try CachedFixture("conflict-\(test.prefix { $0 != "(" })") { folder, _ in
+            let fixture = try FixtureRepo(at: folder)
+            try base(fixture)
+            try fixture.git("add", "-A")
+            try fixture.git("commit", "-q", "-m", "base")
+            try fixture.git("switch", "-q", "-c", "feature")
+            try feature(fixture)
+            try fixture.git("add", "-A")
+            try fixture.git("commit", "-q", "-m", "feature")
+            try fixture.git("switch", "-q", "main")
+            try main(fixture)
+            try fixture.git("add", "-A")
+            try fixture.git("commit", "-q", "-m", "main")
+            _ = try? fixture.git("merge", "feature")
+        }
+        let fixture = FixtureRepo(existing: copy.base)
+        XCTAssertTrue(exists(fixture, ".git/MERGE_HEAD"), "the merge stops on a conflict")
         return fixture
     }
 

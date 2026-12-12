@@ -97,6 +97,8 @@ package final class DiffViewModel {
     private var runningTraces: [DiffLoadTrace] = []
     private var readTask: Task<Void, Never>?
     private var highlightTasks: [FileSelection: Task<Void, Never>] = [:]
+    /// A read or a file's syntax colours are still under way; tests wait for it before they look at the diff.
+    package var isBusy: Bool { readTask != nil || !highlightTasks.isEmpty }
 
     package init(worktree: Worktree, trace: TraceSink, preferences: DiffPreferences) {
         self.worktree = worktree
@@ -217,7 +219,9 @@ package final class DiffViewModel {
         let worktree = worktree
         highlightTasks[selection] = Task { [weak self] in
             let syntax = await Task.detached(priority: .userInitiated) { await DiffSyntax.load(diff, path: selection.path, source: selection.source, from: worktree) }.value
-            guard let self, !Task.isCancelled, let syntax else { return }
+            guard let self, !Task.isCancelled else { return }
+            highlightTasks[selection] = nil
+            guard let syntax else { return }
             onEvent?(.syntax(selection, syntax))
         }
     }

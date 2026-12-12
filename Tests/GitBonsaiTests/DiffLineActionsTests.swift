@@ -23,7 +23,6 @@ final class DiffLineActionsTests: XCTestCase {
         window = Snapshot.window(for: controller.view, size: CGSize(width: 1000, height: 600), appearance: .aqua)
         // The history selects its first row once it shows, which would close a diff opened before.
         controller.history.select(row: 0, scroll: true)
-        try await Task.sleep(for: .milliseconds(600))
         controller.openFile(FileSelection(path: "f.txt", originalPath: nil, source: .unstaged))
         try await waitUntil { self.controller.diff.hunks.viewer(ofHunk: 0) != nil && self.controller.diff.selection != nil }
     }

@@ -7,24 +7,29 @@ package struct TrackingFixture {
     package let repo: FixtureRepo
     package let base: ObjectName
 
-    package init() throws {
-        let seed = try FixtureRepo(name: "seed")
-        defer { seed.remove() }
-        base = try seed.commit("base")
-        try seed.git("branch", "feature")
-        remote = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-remote-\(UUID().uuidString).git", isDirectory: true)
-        try seed.git("clone", "-q", "--bare", seed.path, remote.path)
+    private let copy: CachedFixture
 
-        repo = try FixtureRepo()
-        try repo.git("remote", "add", "origin", remote.path)
-        try repo.git("fetch", "-q", "origin")
-        try repo.git("switch", "-q", "-c", "main", "--track", "origin/main")
-        try repo.git("switch", "-q", "-c", "work")
+    package init() throws {
+        copy = try CachedFixture("tracking") { folder, values in
+            let seed = try FixtureRepo(at: folder.appendingPathComponent("seed"))
+            defer { seed.remove() }
+            values["base"] = try seed.commit("base").description
+            try seed.git("branch", "feature")
+            let remote = folder.appendingPathComponent("remote.git", isDirectory: true)
+            try seed.git("clone", "-q", "--bare", seed.path, remote.path)
+            let repo = try FixtureRepo(at: folder.appendingPathComponent("repo"))
+            try repo.git("remote", "add", "origin", remote.path)
+            try repo.git("fetch", "-q", "origin")
+            try repo.git("switch", "-q", "-c", "main", "--track", "origin/main")
+            try repo.git("switch", "-q", "-c", "work")
+        }
+        remote = copy.base.appendingPathComponent("remote.git", isDirectory: true)
+        repo = copy.repo("repo")
+        base = ObjectName(copy.values["base"]!)
     }
 
     package func remove() {
-        repo.remove()
-        try? FileManager.default.removeItem(at: remote)
+        copy.remove()
     }
 
     /// Moves `branch` on the remote one commit ahead and fetches it.

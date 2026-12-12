@@ -33,7 +33,8 @@ jobs:
       - name: Release build
         run: swift build -c release -Xswiftc -warnings-as-errors
       - name: Tests
-        run: swift test
+        # One process per test, as many at a time as the runner has cores; see docs/development.md.
+        run: swift test --parallel
 
   benchmarks:
     # Medians on a shared virtualised Mac vary with its neighbours and are not comparable with the baseline from a developer machine, so this job only measures and keeps the JSON.

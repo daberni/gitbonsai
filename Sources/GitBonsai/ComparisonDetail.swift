@@ -22,6 +22,9 @@ final class ComparisonDetail: NSObject {
     private(set) var sinceMergeBase = false
     private let model: ComparisonModel
     private var loadTask: Task<Void, Never>?
+    private var loadGeneration = 0
+    /// The comparison or its files are still being read; tests wait for it before they look at the panel.
+    private(set) var isBusy = false
 
     init(commits: [Commit], workingTreeBase: Commit?, worktree: Worktree, label: (_ font: NSFont, _ color: NSColor) -> NSTextField) {
         self.commits = commits
@@ -41,20 +44,32 @@ final class ComparisonDetail: NSObject {
     }
 
     func load() {
-        loadTask?.cancel()
         if let base = workingTreeBase {
             describeWorkingTree(against: base)
-            loadTask = Task { [weak self] in await self?.loadWorkingTreeFiles(against: base, replacing: false) }
+            startLoad { await $0.loadWorkingTreeFiles(against: base, replacing: false) }
             return
         }
         let model = model
         let commits = commits
-        loadTask = Task { [weak self] in
+        startLoad { detail in
             let comparison = await model.comparison(of: commits)
-            guard let self, !Task.isCancelled else { return }
-            self.comparison = comparison
-            describe()
-            await loadFiles(replacing: false)
+            guard !Task.isCancelled else { return }
+            detail.comparison = comparison
+            detail.describe()
+            await detail.loadFiles(replacing: false)
+        }
+    }
+
+    /// Replaces the running read with `work`.
+    private func startLoad(_ work: @escaping @MainActor (ComparisonDetail) async -> Void) {
+        loadTask?.cancel()
+        loadGeneration += 1
+        let generation = loadGeneration
+        isBusy = true
+        loadTask = Task { [weak self] in
+            guard let self else { return }
+            await work(self)
+            if loadGeneration == generation { isBusy = false }
         }
     }
 
@@ -65,15 +80,13 @@ final class ComparisonDetail: NSObject {
     /// The working tree changed, for instance after an edit or staging: the files are read again.
     func workingTreeChanged() {
         guard let base = workingTreeBase else { return }
-        loadTask?.cancel()
-        loadTask = Task { [weak self] in await self?.loadWorkingTreeFiles(against: base, replacing: true) }
+        startLoad { await $0.loadWorkingTreeFiles(against: base, replacing: true) }
     }
 
     @objc private func toggleBase(_ sender: LabeledCheckbox) {
         sinceMergeBase = sender.isOn
         describe()
-        loadTask?.cancel()
-        loadTask = Task { [weak self] in await self?.loadFiles(replacing: true) }
+        startLoad { await $0.loadFiles(replacing: true) }
     }
 
     // MARK: Text

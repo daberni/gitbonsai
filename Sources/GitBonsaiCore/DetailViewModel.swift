@@ -40,6 +40,8 @@ package final class DetailViewModel {
     /// The worktree the panel shows; another worktree gets new models.
     let worktree: Worktree
     private var task: Task<Void, Never>?
+    /// A commit's files or the working directory's counts are still being read; tests wait for it before they look at the panel.
+    package var isBusy: Bool { task != nil }
     private var commitFiles: [CommitKey: CommitFiles] = [:]
     private var commitOrder: [CommitKey] = []
     private static let keptCommits = 64
@@ -74,6 +76,7 @@ package final class DetailViewModel {
             let read = await withTaskCancellationHandler { await Self.files(of: commit, isStash: isStash, in: repository) } onCancel: { note.cancel() }
             note.cancel()
             guard let self, !Task.isCancelled else { return }
+            task = nil
             if let read { remember(read, for: key) }
             onEvent?(.commitFiles(commit, read ?? (isStash ? .stash(StashChanges(staged: [], unstaged: [], untracked: [], untrackedCommit: nil)) : .commit([]))))
         }
@@ -92,6 +95,7 @@ package final class DetailViewModel {
             let stats = await withTaskCancellationHandler { await Self.workingStats(of: worktree, untracked: untracked) } onCancel: { namesFirst?.cancel() }
             namesFirst?.cancel()
             guard let self, !Task.isCancelled else { return }
+            task = nil
             onEvent?(.workingStats(stats))
         }
     }

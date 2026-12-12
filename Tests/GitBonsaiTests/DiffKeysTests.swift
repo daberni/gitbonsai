@@ -56,7 +56,6 @@ final class DiffKeysTests: XCTestCase {
         controller = tab.controller
         window = Snapshot.window(for: controller.view, size: CGSize(width: 1000, height: 300), appearance: .aqua)
         controller.history.select(row: 0, scroll: true)
-        try await Task.sleep(for: .milliseconds(600))
         controller.openFile(FileSelection(path: "a.txt", originalPath: nil, source: .unstaged))
         try await waitUntil { self.diff.selection?.path == "a.txt" && self.diff.hunks.hunkCount == 3 && self.diff.hunks.viewer(ofHunk: 0) != nil }
     }

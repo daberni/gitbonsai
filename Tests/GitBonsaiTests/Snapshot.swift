@@ -61,7 +61,10 @@ enum Snapshot {
             print("Recorded snapshot \(reference.path)")
             return
         }
-        let difference = differingPixels(png, try Data(contentsOf: reference))
+        let referencePNG = try Data(contentsOf: reference)
+        // The same pixels encode to the same bytes; counting pixels one by one takes seconds in a debug build.
+        guard png != referencePNG else { return }
+        let difference = differingPixels(png, referencePNG)
         guard difference.count > 0 else { return }
         let actual = FileManager.default.temporaryDirectory.appendingPathComponent("snapshot-\(name).png")
         try png.write(to: actual)
@@ -76,6 +79,7 @@ enum Snapshot {
     private static func differingPixels(_ a: Data, _ b: Data) -> (count: Int, bounds: CGRect) {
         guard let x = pixels(a), let y = pixels(b) else { return (1, .null) }
         guard x.width == y.width, x.height == y.height else { return (max(x.bytes.count, y.bytes.count) / 4, .null) }
+        guard memcmp(x.bytes, y.bytes, x.bytes.count) != 0 else { return (0, .null) }
         var count = 0
         var bounds = CGRect.null
         for index in stride(from: 0, to: x.bytes.count, by: 4) where x.bytes[index..<index + 4] != y.bytes[index..<index + 4] {

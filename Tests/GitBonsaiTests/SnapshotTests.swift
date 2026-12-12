@@ -14,11 +14,13 @@ final class SnapshotTests: XCTestCase {
     private static let looks: [(String, NSAppearance.Name)] = [("light", .aqua), ("dark", .darkAqua)]
 
     /// main with a tag, a feature branch merged back and one ahead, with fixed dates so the SHAs stay the same; `Snapshot` blanks the relative dates.
+    /// A copy of a cached build, in a folder with a fixed name: it shows in the sidebar.
     private func repository() throws -> FixtureRepo {
-        // A fixed folder: its name shows in the sidebar.
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots", isDirectory: true)
-        try? FileManager.default.removeItem(at: folder)
-        let repo = try FixtureRepo(at: folder)
+        let copy = try CachedFixture("snapshots", at: Self.folder("gitbonsai-snapshots")) { folder, _ in try Self.build(FixtureRepo(at: folder)) }
+        return FixtureRepo(existing: copy.base)
+    }
+
+    private static func build(_ repo: FixtureRepo) throws {
         func date(hoursAgo: Int) -> String { "2024-01-01T\(String(format: "%02d", 12 - hoursAgo)):00:00+0000" }
         try repo.write("README.md", "# Bonsai\n")
         _ = try repo.git(["add", "-A"], date: date(hoursAgo: 9))
@@ -36,7 +38,6 @@ final class SnapshotTests: XCTestCase {
         try repo.write("Leaves.swift", "struct Leaf {\n\tlet color: String  \n\tlet size: Int\n}\n")
         _ = try repo.git(["commit", "-q", "-am", "Measure the leaves"], date: date(hoursAgo: 5))
         _ = try repo.git(["checkout", "-q", "main"])
-        return repo
     }
 
     /// A loaded tab in an off-screen window, with the newest commit selected.
@@ -47,6 +48,7 @@ final class SnapshotTests: XCTestCase {
             defaults.set(["date"], forKey: "hiddenColumns")
         }
         let controller = fixture.controller
+        shownTab = controller
         let window = Snapshot.window(for: controller.view, size: size, appearance: appearance)
         if fixture.model.state.history.commitCount == 0 { fixture.model.loader.load() }
         try await waitUntil { !fixture.model.loader.isLoading && fixture.model.state.history.commitCount > 0 }
@@ -55,10 +57,66 @@ final class SnapshotTests: XCTestCase {
         return (fixture, controller, window)
     }
 
-    /// Lets loads started by a selection, such as the commit details, finish.
-    /// Long enough for loads and for the diff overview strip's knob, which flashes when a file loads, to fade back to rest.
+    /// A fixture folder of this test process; the folder's own name shows in the app, so parallel test processes keep it and differ in the parent.
+    private static func folder(_ name: String) -> URL {
+        processFolder.appendingPathComponent(name, isDirectory: true)
+    }
+
+    private static let processFolder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots.\(getpid())", isDirectory: true)
+
+    override func setUp() async throws {
+        // The diff overview strip's knob flashes when a file loads; at rest at once, it needs no wait for its fade.
+        OverviewRuler.flashesKnob = false
+    }
+
+    override func tearDown() async throws {
+        OverviewRuler.flashesKnob = true
+        try? FileManager.default.removeItem(at: Self.processFolder)
+    }
+
+    /// The tab of the test, whose diffs `settle` waits for.
+    private var shownTab: RepositoryViewController? {
+        didSet { shownView = shownTab?.view }
+    }
+    /// The view of the test that `settle` watches; the test windows are not ordered in, so the app's window list does not have them.
+    private var shownView: NSView?
+
+    /// The views `settle` watches: the test's own and those of windows that are ordered in, such as sheets.
+    private var watchedViews: [NSView] {
+        [shownView].compactMap { $0 } + NSApp.windows.filter(\.isVisible).compactMap(\.contentView)
+    }
+
+    /// A read whose result the snapshot shows is under way: the history, the detail panel, a diff or syntax colours.
+    private func isReading() -> Bool {
+        if let shownTab {
+            let panels = shownTab.detail.model.isBusy || shownTab.comparison?.isBusy == true
+            let diffs = shownTab.diff.model.isBusy || shownTab.stackedDiff.model.isBusy
+            if shownTab.viewModel.loader.isLoading || panels || diffs { return true }
+        }
+        func busy(_ view: NSView) -> Bool { (view as? TextViewer)?.highlighting?.isBusy == true || view.subviews.contains(where: busy) }
+        return watchedViews.contains(where: busy)
+    }
+
+    /// Lets loads started by a selection, such as the commit details, a diff and its syntax colours, show: no watched view needs layout or display in `quietTicks` checks in a row, `tick` apart, and no read the snapshot shows is under way (`isReading`).
+    /// A load that has not drawn yet after that time shows as a differing snapshot, not as a passing one.
     private func settle() async throws {
-        try await Task.sleep(for: .seconds(Theme.Overview.knobLinger + Theme.Overview.knobFade + 0.1))
+        let quietTicks = 4
+        let tick = Duration.milliseconds(50)
+        let deadline = ContinuousClock.now + .seconds(10)
+        func dirty(_ view: NSView) -> Bool { view.needsDisplay || view.needsLayout || view.subviews.contains(where: dirty) }
+        var quiet = 0
+        while quiet < quietTicks {
+            guard ContinuousClock.now < deadline else { return XCTFail("the views kept changing for 10 s") }
+            try await Task.sleep(for: tick)
+            let views = watchedViews
+            let changed = isReading() || views.contains(where: dirty)
+            quiet = changed ? 0 : quiet + 1
+            // Draw what changed, so the next check sees only what changes after it.
+            for view in views {
+                view.layoutSubtreeIfNeeded()
+                view.displayIfNeeded()
+            }
+        }
     }
 
     func testHistoryWithCommitDetails() async throws {
@@ -72,7 +130,7 @@ final class SnapshotTests: XCTestCase {
 
     /// Eight branches side by side in a graph column that shows five lanes, scrolled right: avatars of lanes out of view stay pinned in the strip at its right end.
     func testHistoryWithPinnedAvatars() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-lanes", isDirectory: true)
+        let folder = Self.folder("gitbonsai-snapshots-lanes")
         try? FileManager.default.removeItem(at: folder)
         let repo = try FixtureRepo(at: folder)
         _ = try repo.commit("Plant the seed", date: "2024-01-01T00:00:00+0000")
@@ -110,7 +168,7 @@ final class SnapshotTests: XCTestCase {
 
     /// A merge stopped on conflicts in two files, with a staged and an unstaged file beside them: the banner counts the conflicts and the working directory lists them first.
     func testOperationBannerWithConflicts() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-banner", isDirectory: true)
+        let folder = Self.folder("gitbonsai-snapshots-banner")
         try? FileManager.default.removeItem(at: folder)
         let repo = try FixtureRepo(at: folder)
         let date = "2024-01-01T08:00:00+0000"
@@ -141,7 +199,7 @@ final class SnapshotTests: XCTestCase {
 
     /// A rebase of a long branch onto another long one in a narrow history column: the names give way, the step and the conflict count stay whole.
     func testOperationBannerWithLongNamesInANarrowColumn() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-banner-narrow", isDirectory: true)
+        let folder = Self.folder("gitbonsai-snapshots-banner-narrow")
         try? FileManager.default.removeItem(at: folder)
         let repo = try FixtureRepo(at: folder)
         let date = "2024-01-01T08:00:00+0000"
@@ -216,7 +274,7 @@ final class SnapshotTests: XCTestCase {
     /// The "Create Tag" form as the commit menu opens it, filled in.
     /// The command bar over the conflict view of a rebase that stopped: it opens below the operation banner, as it opens below the history header, never under the window's title bar.
     func testCommandBarOverConflictView() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-conflict", isDirectory: true)
+        let folder = Self.folder("gitbonsai-snapshots-conflict")
         try? FileManager.default.removeItem(at: folder)
         let repo = try FixtureRepo(at: folder)
         let date = "2024-01-01T08:00:00+0000"
@@ -251,7 +309,7 @@ final class SnapshotTests: XCTestCase {
 
     /// The merge window of a file with a non-conflicting change and two conflicts: ours taken in the first and theirs added below it, the second still open; bands lead from each side to the result.
     func testMergeWindow() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-merge", isDirectory: true)
+        let folder = Self.folder("gitbonsai-snapshots-merge")
         try? FileManager.default.removeItem(at: folder)
         let repo = try FixtureRepo(at: folder)
         let date = "2024-01-01T08:00:00+0000"
@@ -573,8 +631,8 @@ final class SnapshotTests: XCTestCase {
     /// The sidebar with every kind of row: worktrees, a folder of branches, a branch ahead of its upstream, a remote and a collapsed folder.
     func testSidebar() async throws {
         let repo = try repository()
-        let remote = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-sidebar-remote.git", isDirectory: true)
-        let linked = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-linked", isDirectory: true)
+        let remote = Self.folder("gitbonsai-snapshots-sidebar-remote.git")
+        let linked = Self.folder("gitbonsai-snapshots-linked")
         try? FileManager.default.removeItem(at: remote)
         try? FileManager.default.removeItem(at: linked)
         defer {
@@ -604,7 +662,7 @@ final class SnapshotTests: XCTestCase {
     /// The remotes' fetch states after a fetch of all remotes: origin fetched, backup unreachable with its warning.
     func testSidebarRemoteFetchStates() async throws {
         let repo = try repository()
-        let remote = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-fetch-remote.git", isDirectory: true)
+        let remote = Self.folder("gitbonsai-snapshots-fetch-remote.git")
         try? FileManager.default.removeItem(at: remote)
         defer { try? FileManager.default.removeItem(at: remote) }
         _ = try repo.git(["clone", "-q", "--bare", repo.url.path, remote.path])
@@ -625,7 +683,7 @@ final class SnapshotTests: XCTestCase {
     /// Local and remote branches of one name share a pill, local glyphs first and the remotes' owners at its end; the owners here have no picture, so their stand-ins show.
     func testHistoryRemoteOwnerPills() async throws {
         let repo = try repository()
-        let remote = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-owner-remote.git", isDirectory: true)
+        let remote = Self.folder("gitbonsai-snapshots-owner-remote.git")
         try? FileManager.default.removeItem(at: remote)
         defer { try? FileManager.default.removeItem(at: remote) }
         _ = try repo.git(["clone", "-q", "--bare", repo.url.path, remote.path])
@@ -662,7 +720,7 @@ final class SnapshotTests: XCTestCase {
 
     /// A long file changed near its top, middle and end in the "Whole file" mode: the overview strip marks each change and the visible part; a click on the strip scrolls there.
     func testDiffOverviewRuler() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-overview", isDirectory: true)
+        let folder = Self.folder("gitbonsai-snapshots-overview")
         try? FileManager.default.removeItem(at: folder)
         let repo = try FixtureRepo(at: folder)
         let date = "2024-01-01T08:00:00+0000"
@@ -712,7 +770,7 @@ final class SnapshotTests: XCTestCase {
     /// The Tags list with a remote: the switch in the title line and a tag of each kind.
     func testTagsPanelWithRemote() async throws {
         let repo = try repository()
-        let remote = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-remote.git", isDirectory: true)
+        let remote = Self.folder("gitbonsai-snapshots-remote.git")
         try? FileManager.default.removeItem(at: remote)
         defer { try? FileManager.default.removeItem(at: remote) }
         _ = try repo.git(["clone", "-q", "--bare", repo.url.path, remote.path])
@@ -876,7 +934,12 @@ final class SnapshotTests: XCTestCase {
 
     /// The empty tab with recent repositories.
     func testWelcome() async throws {
-        let repo = try repository()
+        // The welcome list draws the repository's parent folder too, so it lies in a fixed one, not in this process's.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-welcome/gitbonsai-snapshots", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        let repo = try FixtureRepo(at: folder)
+        defer { repo.remove() }
+        try Self.build(repo)
         for (name, look) in Self.looks {
             let fixture = TabFixture(repo)
             // No repository folders: the default would list the machine's own repositories.
@@ -885,6 +948,7 @@ final class SnapshotTests: XCTestCase {
             welcome.recents = [FilePath(repo.path)]
             let window = Snapshot.window(for: welcome, size: Self.size, appearance: look)
             welcome.refresh()
+            shownView = welcome
             try await settle()
             try Snapshot.assert(welcome, named: "welcome-\(name)")
             window.close()
