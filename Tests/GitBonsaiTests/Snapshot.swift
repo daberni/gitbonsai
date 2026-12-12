@@ -23,9 +23,13 @@ enum Snapshot {
         return "macOS \(build) @\(Int(NSScreen.main?.backingScaleFactor ?? 2))x"
     }
 
-    /// An off-screen window of `size` in `appearance` holding `view`.
+    /// A window of `size` in `appearance` holding `view`, placed outside every display so that ordering it in, or a sheet on it, shows nothing.
     static func window(for view: NSView, size: CGSize, appearance: NSAppearance.Name) -> NSWindow {
-        let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        OffscreenTesting.prepared
+        let window = OffscreenWindow(contentRect: CGRect(origin: OffscreenTesting.origin, size: size), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        // NSWindow's initializer moves the frame onto a display, and a sheet that opens slides its parent back onto one; a transparent window shows nothing and lets clicks through wherever it ends up.
+        window.setFrameOrigin(OffscreenTesting.origin)
+        window.alphaValue = 0
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearance)
         window.contentView = view

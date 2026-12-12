@@ -48,6 +48,8 @@ Long-running work shows as signpost intervals in Instruments' Points of Interest
 
 Views are checked without a window on screen: `SnapshotTests` render the main screens off screen in light and dark (`Tests/GitBonsaiTests/Snapshot.swift`) and compare them with reference PNGs in `Tests/__Snapshots__`, which stay on the machine and are not in the repository. The first run records a missing reference and prints where it went; later runs compare against it. Delete the folder to record anew after an intended change or an OS update; on another machine or OS build than the one in `__Snapshots__/machine.txt` the comparison is skipped. Load times and relative dates are blanked before the comparison. Look at every newly recorded reference before relying on it. Menu and prompted-action tests drive the app against fixture repositories and supply answers through an injected `Prompting`.
 
+Tests run off screen and never take the focus: the test process is an accessory app that never becomes active, and windows that sheets, clicks or popovers need are ordered in outside every display (`Tests/GitBonsaiTests/OffscreenTesting.swift`). AppKit still slides a window onto a display when a sheet opens on it and places windows that app code opens there itself, so every window of a test is transparent and lets clicks through. A guard asks the window server whenever a window moves, resizes or appears and fails any test that shows a window on a display at any moment, sheets included, or makes the app active; only the README screenshot test needs the screen.
+
 Changes are checked in the real app with a GUI tool that reads the Accessibility tree and takes screenshots:
 
 ```bash
