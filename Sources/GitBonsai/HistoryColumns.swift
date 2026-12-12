@@ -111,6 +111,17 @@ struct HistoryColumns: Equatable {
         return AvatarStrips(left: lanes.lowerBound...(lanes.lowerBound + width), right: (lanes.upperBound - width)...lanes.upperBound, leftOpacity: fade(graphScrollX), rightOpacity: fade(maxScroll - graphScrollX))
     }
 
+    /// Sideways scroll that centres the node on `lane` in the graph column; the current scroll while the node shows with `Theme.Graph.revealMargin` beside it.
+    func graphScrollX(revealing lane: Int) -> CGFloat {
+        let G = Theme.Graph.self
+        let centre = G.firstLane + CGFloat(lane) * G.lane
+        let reach = G.nodeRadius + G.revealMargin
+        let visibleWidth = graph - G.barInset
+        let inView = centre - reach >= graphScrollX && centre + reach <= graphScrollX + visibleWidth
+        guard !inView else { return graphScrollX }
+        return min(max(centre - visibleWidth / 2, 0), max(graphContentWidth - graph, 0))
+    }
+
     /// Centre of an avatar drawn above the strips, or nil when it is drawn on its lane below them. An avatar slides into a strip on its lane and stops at the strip's centre, so nothing jumps.
     static func pinnedAvatarX(nodeX: CGFloat, strips: AvatarStrips?) -> CGFloat? {
         guard let strips else { return nil }

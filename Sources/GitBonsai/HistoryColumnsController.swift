@@ -76,6 +76,13 @@ final class HistoryColumnsController: NSObject {
         return true
     }
 
+    /// Scrolls the graph sideways so the node on `lane` is in view.
+    func reveal(lane: Int) {
+        var updated = columns
+        updated.graphScrollX = columns.graphScrollX(revealing: lane)
+        apply(updated)
+    }
+
     private func resetGraphWidth() {
         chosenGraphWidth = nil
         update(laneCount: laneCount)

@@ -30,6 +30,8 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     var selectedID: ObjectName?
     /// The commits of the other selected rows, kept by ID for the same reason.
     var otherSelectedIDs: [ObjectName] = []
+    /// The commit whose node the graph last scrolled to; a reload that selects it again keeps the user's sideways scroll.
+    private var revealedID: ObjectName?
     /// While the table takes in new rows, its passing selections are no choice of the user's.
     var isApplyingRows = false
     private var multiSelection = HistoryMultiSelection()
@@ -297,6 +299,10 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
             focusAfterReload = nil
             currentAfterReload = false
             staysUnselected = false
+        }
+        if selectedID != revealedID, viewModel.state.history.rows.indices.contains(selectedRow) {
+            revealedID = selectedID
+            columnsController.reveal(lane: viewModel.state.history.rows[selectedRow].lane)
         }
         if !isExtendingRange { multiSelection.anchor = selectedRow >= 0 ? selectedRow : nil }
         let changed = previous.symmetricDifference(selectedRows).filteredIndexSet { $0 < viewModel.state.history.rows.count }

@@ -173,6 +173,8 @@ extension Theme {
         /// The strip that holds avatars of lanes out of view: room around the avatar, and the width of its shadow over the graph.
         static let pinStripPadding = Space.xs
         static let pinStripWidth = nodeDiameter + 2 * pinStripPadding
+        /// Room a selected node needs beside it to count as in view, so one under an avatar strip still scrolls to the centre.
+        static let revealMargin = pinStripWidth
         static let pinShadowWidth: CGFloat = 10
         /// A pinned avatar stands back from the commits whose lanes are in view.
         static let pinnedAvatarAlpha: CGFloat = 0.55
