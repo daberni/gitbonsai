@@ -138,7 +138,7 @@ final class GraphRowView: NSView {
         return nextRow.lane
     }
 
-    /// One transition from a row centre at `startY` to the next row centre: straight on the lane, an S inside the elbow window around the row boundary, straight again.
+    /// One transition from a row centre at `startY` to the next row centre: straight on the lane, level across to the other lane at the row boundary, straight again.
     private func stroke(_ context: CGContext, from x0: CGFloat, to x1: CGFloat, startY: CGFloat, color: NSColor, dashed: Bool) {
         let height = bounds.height
         let boundary = startY + height / 2
@@ -149,10 +149,13 @@ final class GraphRowView: NSView {
         if x0 == x1 {
             context.addLine(to: CGPoint(x: x1, y: startY + height))
         } else {
-            let half = G.elbow / 2
-            context.addLine(to: CGPoint(x: x0, y: boundary - half))
-            context.addCurve(to: CGPoint(x: x1, y: boundary + half), control1: CGPoint(x: x0, y: boundary), control2: CGPoint(x: x1, y: boundary))
-            context.addLine(to: CGPoint(x: x1, y: startY + height))
+            // Along the lane, a rounded corner into a level run across the lanes at the row boundary, a rounded corner onto the other lane.
+            let leave = CGPoint(x: x0, y: boundary)
+            let arrive = CGPoint(x: x1, y: boundary)
+            let end = CGPoint(x: x1, y: startY + height)
+            context.addArc(tangent1End: leave, tangent2End: arrive, radius: G.bendRadius)
+            context.addArc(tangent1End: arrive, tangent2End: end, radius: G.bendRadius)
+            context.addLine(to: end)
         }
         context.strokePath()
         context.setLineDash(phase: 0, lengths: [])

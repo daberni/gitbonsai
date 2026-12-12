@@ -145,8 +145,8 @@ extension Theme {
         static let stashRadius: CGFloat = 4
         static let wipRadius: CGFloat = 7.5
         static let strandWidth = Stroke.strand
-        /// Height of the S transition between two lanes; outside it a strand runs straight.
-        static let elbow: CGFloat = 12
+        /// Radius of the corners where a strand leaves its lane for the level run at the row boundary and where it turns into the other lane.
+        static let bendRadius: CGFloat = 6
         static let bandInset: CGFloat = 5
         /// Distance of the strand bar from the right edge of the graph column.
         static let barInset: CGFloat = 6

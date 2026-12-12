@@ -14,6 +14,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 - Creating a Worktree switches the tab to it.
 - The app icon sits on a neutral grey that matches the app's system colours, darker in dark mode.
+- Lines in the history graph that change lanes run level across at the row boundary with small rounded corners, instead of a wide S curve.
 
 ### Fixed
 
