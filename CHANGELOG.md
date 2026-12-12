@@ -4,6 +4,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
 ### Added
 
 - A right-click on a diff line without a selection offers Stage, Unstage or Discard for that line.
@@ -168,7 +170,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 First release: a native macOS Git client around the commit graph, with history, diff, staging and committing, branches, remotes, tags, stashes and worktrees, all running the `git` command line tool.
 
-[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.4.1...HEAD
+[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.5.0...HEAD
+[0.5.0]: https://github.com/daberni/gitbonsai/compare/0.4.1...0.5.0
 [0.4.1]: https://github.com/daberni/gitbonsai/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/daberni/gitbonsai/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/daberni/gitbonsai/compare/0.2.0...0.3.0
