@@ -106,7 +106,9 @@ final class FileListView: NSView {
         freshness == .current ? super.hitTest(point) : nil
     }
 
-    func show(_ sections: [Section]) {
+    /// `keepingPlace`: when the selected files leave the list, as after staging, the files still there stay selected, else the file that took their place in the rows shown before; the change reaches `onSelect` once.
+    func show(_ sections: [Section], keepingPlace: Bool = false) {
+        let following = keepingPlace ? fileFollowingSelection() : nil
         // From handing over the rows until the table draws the first of them.
         table.loading?.end("replaced")
         table.loading = Signposts.begin("files.load", "\(sections.reduce(0) { $0 + $1.rows.count }) files")
@@ -127,7 +129,15 @@ final class FileListView: NSView {
         let headerHeights = sections.indices.reduce(0) { $0 + headerHeight($1) }
         heightConstraint.constant = headerHeights + CGFloat(models.count) * Theme.FileList.rowHeight
         table.reloadData()
-        applySelection()
+        let kept = selection.filter { rowOfFile[$0] != nil }
+        guard keepingPlace, kept != selection else { return applySelection() }
+        if kept.isEmpty, let following, rowOfFile[following] != nil {
+            choose(following)
+        } else {
+            if let anchor, !kept.contains(anchor) { self.anchor = nil }
+            if let cursor, !kept.contains(cursor) { self.cursor = nil }
+            select(kept)
+        }
     }
 
     private func headerHeight(_ section: Int) -> CGFloat {
@@ -207,7 +217,7 @@ final class FileListView: NSView {
         table.scrollRowToVisible(tableRows[target])
     }
 
-    /// Type-select or a finished keyboard action chose a file.
+    /// Type-select chose a file, or it took the place of files that left the list.
     func choose(_ index: Int) {
         let file = models[index].selection
         anchor = file

@@ -10,8 +10,6 @@ final class StackedDiffController {
     let view = NSView()
     var onClose: (() -> Void)?
     var onFilesMoved: (([FileSelection: FileSelection]) -> Void)?
-    /// Files left the stack because a reload found no changes on their side any more.
-    var onFilesGone: (([FileSelection]) -> Void)?
     private(set) var files: [FileSelection] = []
     /// One part per file, in the order of `files`.
     private var entries: [(file: FileSelection, part: DiffViewController)] = []
@@ -164,7 +162,7 @@ final class StackedDiffController {
         entries.removeAll { entry in gone.contains { $0 === entry.part } }
         files.removeAll { goneFiles.contains($0) }
         bar.show(count: files.count, actions: sharedActions(of: files))
-        if parts.isEmpty { onClose?() } else { onFilesGone?(goneFiles) }
+        // The file list, updated with the same status, keeps the remaining files selected or chooses what follows them.
     }
 
     // MARK: Actions

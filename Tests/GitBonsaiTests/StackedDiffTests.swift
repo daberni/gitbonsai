@@ -7,7 +7,7 @@ import XCTest
 /// Stacked diffs of working directory files after the index changed.
 @MainActor
 final class StackedDiffTests: XCTestCase {
-    /// Files that left the unstaged side together leave the stack in one step, so the stack and the file list change once, not once per file.
+    /// Files that left the unstaged side together leave the stack in one step.
     func testFilesStagedTogetherLeaveTheStackAtOnce() async throws {
         let fixture = try RepositoryFixture()
         let tab = TabFixture(fixture.repo)
@@ -21,8 +21,6 @@ final class StackedDiffTests: XCTestCase {
         try await tab.load()
 
         let stack = tab.controller.stackedDiff
-        var removals: [[FileSelection]] = []
-        stack.onFilesGone = { removals.append($0) }
         let files = names.map { FileSelection(path: $0, originalPath: nil, source: .unstaged) }
         stack.show(files)
         try await waitUntil { stack.parts.count == 3 && stack.parts.allSatisfy { $0.selection != nil } }
@@ -31,8 +29,6 @@ final class StackedDiffTests: XCTestCase {
         stack.reload()
         try await waitUntil { stack.files.count == 1 }
 
-        XCTAssertEqual(removals.count, 1)
-        XCTAssertEqual(Set(removals.first ?? []), Set(files.prefix(2)))
         XCTAssertEqual(stack.parts.map(\.selection), [files[2]])
     }
 

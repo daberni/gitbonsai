@@ -8,6 +8,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 - The sidebar and the detail panel are Liquid Glass panels with the history running underneath.
 
+### Fixed
+
+- Staging or unstaging a whole file moves the selection straight to the next file and shows its diff, instead of skipping a file or closing the diff.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

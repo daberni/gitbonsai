@@ -48,7 +48,8 @@ extension DiffViewController {
     func handle(_ event: DiffViewModel.Event) {
         switch event {
         case .read(let update):
-            if !update.gone.isEmpty { onClose?(); return }
+            // A file without changes left stays on screen until the file list, updated with the same status, chooses what follows it.
+            if !update.gone.isEmpty { return }
             guard let (file, result) = update.results.first else { return }
             apply(result, of: file, scroll: update.scroll)
             if !update.moved.isEmpty { onFilesMoved?(update.moved) }

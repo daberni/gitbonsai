@@ -436,7 +436,7 @@ final class RepositoryViewController: NSObject {
         CommandGroup { [weak self] _ in self?.viewCommands() ?? [] },
         CommandGroup { [weak self] _ in
             guard let self else { return [] }
-            return staging.fileCommands(for: detail.files.focusedFiles, completion: keepFileListPlace()) + diff.stagingCommands()
+            return staging.fileCommands(for: detail.files.focusedFiles) + diff.stagingCommands()
         },
     ]
 

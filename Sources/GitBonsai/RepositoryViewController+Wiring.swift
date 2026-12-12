@@ -86,7 +86,7 @@ extension RepositoryViewController {
         detail.files.onUnstage = { [weak self] paths in self?.staging.unstage(paths) }
         detail.files.onToggleFiles = { [weak self] in
             guard let self else { return }
-            staging.toggleFiles(detail.files.focusedFiles, completion: keepFileListPlace())
+            staging.toggleFiles(detail.files.focusedFiles)
         }
         detail.files.onDiscard = { [weak self] files in self?.staging.discard(files) }
         detail.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }
@@ -118,10 +118,6 @@ extension RepositoryViewController {
         stackedDiff.onClose = { [weak self] in self?.showGraph() }
         diff.onFilesMoved = { [weak self] moved in self?.filesMoved(moved) }
         stackedDiff.onFilesMoved = { [weak self] moved in self?.filesMoved(moved) }
-        stackedDiff.onFilesGone = { [weak self] gone in
-            guard let self else { return }
-            detail.files.selectedFiles.removeAll { gone.contains($0) }
-        }
         wireConflicts()
         operationBanner.delegate = self
         fetch.delegate = self

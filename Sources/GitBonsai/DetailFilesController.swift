@@ -30,15 +30,6 @@ final class DetailFilesController {
         return list.selection
     }
 
-    /// The file that takes the place of the focused files once Space or ⌘⌫ moved them away; chosen before they move.
-    var fileFollowingFocusedFiles: FileSelection? {
-        focusedFiles == nil ? nil : list?.fileFollowingSelection()
-    }
-
-    func choose(_ file: FileSelection) {
-        list?.choose(file)
-    }
-
     /// The list shown now, nil while the panel shows no files.
     private(set) var list: FileListView?
     /// The file section of the commit shown last. The next commit keeps it on screen until its own files and stats are known and replace both at once.
@@ -168,9 +159,9 @@ final class DetailFilesController {
     private func handle(_ event: DetailViewModel.Event) {
         switch (event, target) {
         case (.workingNamesFirst, .workingDirectory(let status, let list)):
-            list.show(workingDirectorySections(status, unstagedStats: [:], stagedStats: [:]))
+            list.show(workingDirectorySections(status, unstagedStats: [:], stagedStats: [:]), keepingPlace: true)
         case (.workingStats(let stats), .workingDirectory(let status, let list)):
-            list.show(workingDirectorySections(status, unstagedStats: stats.unstaged, stagedStats: stats.staged))
+            list.show(workingDirectorySections(status, unstagedStats: stats.unstaged, stagedStats: stats.staged), keepingPlace: true)
         case (.commitFilesSlow(let id), .commit(let commit, let section)) where id == commit.id:
             section.header.stringValue = String(localized: "detail.files.loading", defaultValue: "Loading files…", bundle: .module)
             section.list.freshness = .loading

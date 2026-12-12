@@ -54,6 +54,26 @@ final class FileListViewTests: XCTestCase {
         XCTAssertNil(list.fileFollowingSelection())
     }
 
+    /// A file that left its section hands the selection to its neighbour in the rows shown before, in one step; files still there stay selected.
+    func testReplacedRowsKeepTheSelectionsPlace() {
+        let list = FileListView()
+        let a = file("a", .unstaged), b = file("b", .unstaged), c = file("c", .unstaged)
+        var chosen: [[FileSelection]] = []
+        list.onSelect = { chosen.append($0) }
+        list.show(sections(unstaged: [a, b, c], staged: []))
+        list.selection = [b]
+        list.show(sections(unstaged: [a, c], staged: [file("b", .staged)]), keepingPlace: true)
+        XCTAssertEqual(chosen, [[c]])
+        XCTAssertEqual(list.selection, [c])
+        list.show(sections(unstaged: [a], staged: [file("b", .staged), file("c", .staged)]), keepingPlace: true)
+        XCTAssertEqual(chosen.last, [a], "the last file hands over to the one above")
+        list.selection = [a, file("b", .staged)]
+        list.show(sections(unstaged: [], staged: [file("a", .staged), file("b", .staged), file("c", .staged)]), keepingPlace: true)
+        XCTAssertEqual(list.selection, [file("b", .staged)], "files still listed stay selected")
+        list.show(sections(unstaged: [], staged: [file("a", .staged), file("b", .staged), file("c", .staged)]), keepingPlace: true)
+        XCTAssertEqual(chosen.count, 3, "an unchanged selection is no change")
+    }
+
     private func file(_ name: String, _ source: DiffSource) -> FileSelection {
         FileSelection(path: name, originalPath: nil, source: source)
     }
