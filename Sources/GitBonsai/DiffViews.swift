@@ -74,9 +74,11 @@ final class DiffHeaderView: BarView {
         let leading = NSStackView(views: [indicator, title, badge, stat])
         leading.spacing = Theme.Space.m
         leading.setCustomSpacing(Theme.Space.s, after: indicator)
-        let trailing = NSStackView(views: [modes, imageModes, optionsButton, previous, next, fileAction, close])
+        // The image toggle sits right of every control its text mode shows or hides, so switching leaves it under the pointer.
+        let trailing = NSStackView(views: [modes, optionsButton, previous, next, imageModes, fileAction, close])
         trailing.spacing = Theme.Space.s
         trailing.setCustomSpacing(Theme.Space.m, after: optionsButton)
+        trailing.setCustomSpacing(Theme.Space.m, after: imageModes)
         trailing.setCustomSpacing(Theme.Space.m, after: fileAction)
         for stack in [leading, trailing] {
             stack.orientation = .horizontal

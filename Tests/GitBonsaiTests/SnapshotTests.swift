@@ -358,6 +358,35 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// A changed SVG as images and as its text: the image toggle stays in place when the text mode brings in the diff modes and options.
+    func testSVGDiffInBothModes() async throws {
+        let repo = try repository()
+        func svg(_ fill: String) -> String { "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\">\n  <circle cx=\"32\" cy=\"32\" r=\"24\" fill=\"\(fill)\"/>\n</svg>\n" }
+        try repo.write("leaf.svg", svg("green"))
+        _ = try repo.git(["add", "-A"], date: "2024-01-01T08:00:00+0000")
+        _ = try repo.git(["commit", "-q", "-m", "Draw a leaf"], date: "2024-01-01T08:00:00+0000")
+        try repo.write("leaf.svg", svg("olive"))
+        _ = try repo.git(["commit", "-q", "-am", "Colour the leaf"], date: "2024-01-01T09:00:00+0000")
+        for (name, look) in Self.looks {
+            let (fixture, controller, window) = try await tab(in: repo, appearance: look)
+            let head = try XCTUnwrap(fixture.model.state.history.commits.first)
+            controller.openFile(FileSelection(path: "leaf.svg", originalPath: nil, source: .commit(head)))
+            try await waitUntil { !controller.diff.imageView.isHidden }
+            try await settle()
+            let toggle = controller.diff.header.imageModes
+            let imageFrame = toggle.convert(toggle.bounds, to: nil)
+            try Snapshot.assert(controller.view, named: "diff-svg-image-\(name)")
+            controller.diff.switchImageMode(to: .text)
+            try await settle()
+            controller.view.layoutSubtreeIfNeeded()
+            XCTAssertFalse(controller.diff.header.modes.isHidden)
+            XCTAssertEqual(toggle.convert(toggle.bounds, to: nil).minX, imageFrame.minX, "the image toggle moved when switching to the text")
+            try Snapshot.assert(controller.view, named: "diff-svg-text-\(name)")
+            controller.diff.switchImageMode(to: .sideBySide)
+            window.close()
+        }
+    }
+
     /// Invisible characters in changed lines: tabs, trailing spaces.
     func testDiffWithInvisibles() async throws {
         let repo = try repository()
