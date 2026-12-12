@@ -21,13 +21,24 @@ final class ReadmeScreenshotTests: XCTestCase {
         let repo = try garden(in: folder.appendingPathComponent("garden", isDirectory: true))
         for (name, look) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             let (main, window) = try await mainWindow(for: repo, caches: folder.appendingPathComponent("avatars-\(name)"), appearance: look)
-            let frame = try XCTUnwrap(window.contentView?.superview)
-            frame.layoutSubtreeIfNeeded()
-            let png = try XCTUnwrap(Snapshot.render(frame)?.representation(using: .png, properties: [:]))
-            try png.write(to: Self.directory.appendingPathComponent("main-window-\(name).png"))
+            try await capture(window, to: Self.directory.appendingPathComponent("main-window-\(name).png"))
             window.close()
             _ = main
         }
+    }
+
+    /// Liquid Glass is composited by the window server only, so the window goes on screen and `screencapture` takes it as macOS shows it.
+    private func capture(_ window: NSWindow, to url: URL) async throws {
+        // Glass looks different in an inactive window, so the window takes the focus as it has while someone works in it.
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        try await Task.sleep(for: .seconds(1))
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-x", "-o", "-l", String(window.windowNumber), url.path]
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0, "screencapture needs the Screen Recording permission")
     }
 
     /// The window with the repository open, the tip of `feature/leaves` selected and its pull request shown.
@@ -56,7 +67,7 @@ final class ReadmeScreenshotTests: XCTestCase {
         return (main, window)
     }
 
-    /// The fixture `scripts/launch-dev.sh` generates: main with a tag, a feature branch merged back and one ahead, and GitHub remotes `origin` and `upstream`.
+    /// The fixture `scripts/launch-dev.sh` generates: main with a tag, a feature branch merged back and pushed again with its open pull request, and GitHub remotes `origin` and `upstream`.
     private func garden(in url: URL) throws -> FixtureRepo {
         let repo = try FixtureRepo(at: url)
         func commit(_ message: String, hoursAgo: Int) throws {
@@ -81,7 +92,7 @@ final class ReadmeScreenshotTests: XCTestCase {
         try repo.git("remote", "add", "origin", "https://github.com/octocat/garden.git")
         try repo.git("remote", "add", "upstream", "https://github.com/github/garden.git")
         try repo.git("update-ref", "refs/remotes/origin/main", "main")
-        try repo.git("update-ref", "refs/remotes/origin/feature/leaves", "feature/leaves~1")
+        try repo.git("update-ref", "refs/remotes/origin/feature/leaves", "feature/leaves")
         try repo.git("update-ref", "refs/remotes/upstream/main", "main~1")
         try repo.git("branch", "-q", "--set-upstream-to=origin/main", "main")
         try repo.git("branch", "-q", "--set-upstream-to=origin/feature/leaves", "feature/leaves")
