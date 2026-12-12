@@ -13,7 +13,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     let opener: RepositoryOpener
     private let content = TabContentView()
     private let root: FillView
-    private let titlebar: TitlebarTabRow
+    let titlebar: TitlebarTabRow
     var tabs = TabList()
     var closedTabs = ClosedTabs()
     private var frameKeeper: WindowFrameKeeper!

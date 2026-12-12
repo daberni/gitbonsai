@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds `GitBonsai Dev.app` and launches it isolated, for checking a change in the real app with a GUI tool (Accessibility tree, screenshots).
 # Usage: scripts/launch-dev.sh [--appearance light|dark] [--language en|de] [--default key=value]… [--foreground] [--no-build] [repository]
-#   Without a repository it generates a small one: main with a tag, a feature branch merged back and one ahead.
+#   Without a repository it generates a small one: main with a tag, a feature branch merged back and one ahead, and GitHub remotes `origin` (octocat) and `upstream` (github) with remote-tracking branches that are never fetched.
 #   The app gets a throwaway home (caches, avatar cache and git configuration live there) and a defaults domain of its own, never the user's: the preferences daemon ignores a changed home, so the script launches a copy of the bundle with its own identifier and deletes that domain afterwards.
 #   It starts in the background, without taking the keyboard focus or showing in front; --foreground brings it to the front.
 #   Prints the process id, the repository and the home; `kill <pid>` ends it, and the home is removed when the app quits.
@@ -55,6 +55,14 @@ if [[ -z $repo ]]; then
 	print 'struct Leaf {\n\tlet color: String  \n\tlet size: Int\n}' > $repo/Leaves.swift
 	g commit -q -am "Measure the leaves"
 	g checkout -q main
+	# Remote-tracking branches set by hand: the remotes show owner pictures and pull requests, and nothing is fetched or pushed.
+	g remote add origin https://github.com/octocat/garden.git
+	g remote add upstream https://github.com/github/garden.git
+	g update-ref refs/remotes/origin/main main
+	g update-ref refs/remotes/origin/feature/leaves feature/leaves~1
+	g update-ref refs/remotes/upstream/main main~1
+	g branch -q --set-upstream-to=origin/main main
+	g branch -q --set-upstream-to=origin/feature/leaves feature/leaves
 fi
 
 # Launch arguments set preferences for this launch only (NSArgumentDomain); the app ignores `-Key value` pairs when it opens folders.
