@@ -41,9 +41,10 @@ Switching from a personal to a company account only changes these secrets; the b
 
 ## Cutting a release
 
-1. On `main`, with CI green: `git tag -a 0.2.0 -m "GitBonsai 0.2.0"` and `git push origin refs/tags/0.2.0:refs/tags/0.2.0`.
-2. The Release workflow builds, signs, notarizes and staples, uploads `GitBonsai-0.2.0.dmg` and `.zip` as the workflow artifact `GitBonsai` and creates a **draft** GitHub release with generated notes.
-3. Check the draft (download, open, `spctl --assess --type execute -v GitBonsai.app` says "Notarized Developer ID"; `appcast.xml` is attached), edit the notes, publish. Publishing makes it the update installed copies are offered.
+1. On `main`, commit "Release 0.2.0": rename `## [Unreleased]` in `CHANGELOG.md` to the version and date and update the compare links, and when the main window looks different since the last release, replace `docs/screenshots/main-window-light.png` and `-dark.png` (window of `scripts/launch-dev.sh --appearance light|dark --language en`, 1440×900, captured with `screencapture -x -o -l <window id>`). Each tag then carries the look of its release: `git show 0.2.0:docs/screenshots/main-window-light.png`.
+2. On `main`, with CI green: `git tag -a 0.2.0 -m "GitBonsai 0.2.0"` and `git push origin refs/tags/0.2.0:refs/tags/0.2.0`.
+3. The Release workflow builds, signs, notarizes and staples, uploads `GitBonsai-0.2.0.dmg` and `.zip` as the workflow artifact `GitBonsai` and creates a **draft** GitHub release with generated notes.
+4. Check the draft (download, open, `spctl --assess --type execute -v GitBonsai.app` says "Notarized Developer ID"; `appcast.xml` is attached), edit the notes, publish. Publishing makes it the update installed copies are offered.
 
 "Run workflow" on the Release workflow builds the same artifact from any branch without a release; its version field overrides the tag-derived version.
 
