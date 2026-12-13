@@ -55,8 +55,14 @@ extension Worktree {
         guard let planned = await plannedRebase() else { throw GitError(arguments: ["rebase", "--continue"], exitCode: 1, stderr: "No planned rebase is waiting.") }
         let stacked = plan.updateRefs ? plan.branches.flatMap { sha, refs in refs.map { RebaseUndo.Move(ref: $0, before: sha, after: nil) } }.sorted { $0.ref < $1.ref } : []
         let session = try await rebaseSession()
-        try session.create(for: plan, state: RebaseUndo(branch: planned.branch, before: planned.originalHead, after: nil, stacked: stacked))
-        _ = try await runner.runWrite(["rebase", "--edit-todo"], environment: session.environment)
+        do {
+            try session.create(for: plan, state: RebaseUndo(branch: planned.branch, before: planned.originalHead, after: nil, stacked: stacked))
+            _ = try await runner.runWrite(["rebase", "--edit-todo"], environment: session.environment)
+        } catch {
+            // git's list is still the one waiting: the planning record comes back, so the banner and the sheet still find the rebase that waits for its plan.
+            try? session.createPlanning(PlanningRecord(base: planned.base, target: planned.target, targetRef: planned.targetRef))
+            throw error
+        }
         do {
             let result = try await runner.runWrite(Self.messageConfig + ["rebase", "--continue"], environment: session.environment)
             if let progress = await operationInProgress() { return .stopped(progress, output: result.stderr + result.stdoutString) }

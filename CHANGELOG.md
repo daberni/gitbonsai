@@ -23,6 +23,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Fixed
 
+- An interactive rebase whose plan could not be handed to git still waits for its plan instead of continuing with git’s own list.
 - Unstaging a renamed file takes the rename out of the index as a whole, its original path included.
 - The detail panel can be resized by dragging its edge again.
 - A click on empty space in the history keeps the selected commit and its details.
