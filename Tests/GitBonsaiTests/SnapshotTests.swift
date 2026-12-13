@@ -449,16 +449,31 @@ final class SnapshotTests: XCTestCase {
         _ = await presentation.value
     }
 
-    /// A confirmation with two long names wraps them as full pills above its sentence.
+    /// A confirmation with long names keeps each pill on one line, cut in the middle: the remote and first folders at the start, the branch name at the end, the worktree path under `~`.
     func testLongNameConfirmation() throws {
+        let worktree = NSHomeDirectory() + "/.agents/worktrees/timr-backend/bugfix/TIMR-12868-delegate-voter-security-checks"
         for (name, look) in Self.looks {
             let alert = NSAlert()
-            alert.setConfirmation(RefString(LocalizedStringResource("branch.deleteWithWorktree.title", defaultValue: "Delete Branch and Worktree?", bundle: .module)), names: RefString(marked: Ref.localBranch("task/TIMR-13355-migrate-existing-requests-to-the-new-approval-flow").pill.marked + " " + Pill.worktree("timr-backend-TIMR-13355-migrate-existing-requests").marked))
+            alert.setConfirmation(RefString(LocalizedStringResource("branch.deleteWithWorktree.title", defaultValue: "Delete Branch and Worktree?", bundle: .module)), names: RefString(marked: Pill(text: "origin/feature/TIMR-12584-replace-mysql-only-longtext-columndefinitions-with-portable-jdbctypecode-mapping", kind: .remoteBranch).marked + " " + Pill.worktree(worktree).marked))
             alert.addButton(withTitle: "Delete Worktree and Branch")
             alert.addButton(withTitle: "Cancel")
             alert.window.appearance = NSAppearance(named: look)
             alert.layout()
             try Snapshot.assert(sheet: alert.window, named: "confirm-longNames-\(name)")
+        }
+    }
+
+    /// Discarding lines of a deeply nested file names it in one pill, cut in the middle so the file name stays whole.
+    func testDiscardLinesConfirmationWithLongPath() throws {
+        let path = "management/src/main/java/com/troii/timr/management/repository/FeatureModuleConfigurationFeatureModuleAssociationRepositoryCustomImpl.java"
+        for (name, look) in Self.looks {
+            let alert = NSAlert()
+            alert.setConfirmation(RefString(verbatim: "Discard selected Lines?"), names: RefString(Pill.path(path)), info: RefString(verbatim: "The selected lines return to their state in the index. This cannot be undone."))
+            alert.addButton(withTitle: "Discard")
+            alert.addButton(withTitle: "Cancel")
+            alert.window.appearance = NSAppearance(named: look)
+            alert.layout()
+            try Snapshot.assert(sheet: alert.window, named: "confirm-discardLines-longPath-\(name)")
         }
     }
 

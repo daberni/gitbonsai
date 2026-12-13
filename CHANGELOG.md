@@ -10,6 +10,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Changed
 
+- Long names in confirmations stay on one line, shortened in the middle, with the full name as tooltip.
 - The interactive rebase sheet starts from git's own todo list, with `fixup!` commits under their targets and squash-merged commits as drop.
 - The sidebar and the detail panel are Liquid Glass panels with the history running underneath.
 - Menu entries name what they act on, such as “Cherry-Pick a1b2c3d onto main” or “Push main”.

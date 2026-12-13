@@ -48,7 +48,7 @@ final class BranchDeletionSheet: NSObject {
             box.state = .on
             box.setAccessibilityLabel(target.ref.shortName)
             boxes.append(box)
-            let pill = RefPillView(target.ref.shortName, kind: target.isRemote ? .remoteBranch : .branch, font: Theme.caption)
+            let pill = RefPillView(target.ref.shortName, kind: target.isRemote ? .remoteBranch : .branch, font: Theme.body)
             let sha = NSTextField(labelWithString: target.commit.short)
             sha.font = Theme.monoSmall
             sha.textColor = Theme.inkMuted
@@ -71,7 +71,7 @@ final class BranchDeletionSheet: NSObject {
             stack.addArrangedSubview(row)
         }
         if let worktree {
-            let pill = RefPillView(worktree.pill.text, kind: .worktree, font: Theme.caption)
+            let pill = RefPillView(worktree.pill.text, kind: .worktree, font: Theme.body)
             let note = NSTextField(labelWithString: String(localized: "branch.deleteBranches.worktreeNote", defaultValue: "is removed with the local Branch", bundle: .module, comment: "Follows the pill of the worktree that has the branch checked out."))
             note.font = Theme.caption
             note.textColor = Theme.inkMuted
