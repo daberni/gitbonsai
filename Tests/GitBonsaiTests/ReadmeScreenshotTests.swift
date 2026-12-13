@@ -29,9 +29,15 @@ final class ReadmeScreenshotTests: XCTestCase {
 
     /// Liquid Glass is composited by the window server only, so the window goes on screen and `screencapture` takes it as macOS shows it.
     private func capture(_ window: NSWindow, to url: URL) async throws {
-        // Glass looks different in an inactive window, so the window takes the focus as it has while someone works in it.
+        // Glass and the traffic lights look different in an inactive window, so the window takes the focus as it has while someone works in it.
+        // The suite runs without an activation policy and never runs the app's event loop; the window turns active only once the app is regular and its events are handled.
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        try await waitUntil {
+            while let event = NSApp.nextEvent(matching: .any, until: Date(), inMode: .default, dequeue: true) { NSApp.sendEvent(event) }
+            return NSApp.isActive && window.isKeyWindow
+        }
         try await Task.sleep(for: .seconds(1))
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -47,6 +53,9 @@ final class ReadmeScreenshotTests: XCTestCase {
         let persistence = Persistence(defaults: UserDefaults(suiteName: suite)!)
         UserDefaults().removePersistentDomain(forName: suite)
         let settings = AppSettings(persistence: persistence)
+        // The remotes are never reachable; a fetch when the window turns active would show its failure.
+        settings.fetchOnActivation = false
+        settings.autoFetchMinutes = 0
         let accounts = HostingAccounts(tokens: SignedIn(), providers: [GitHubProvider(transport: CannedGitHub())])
         let context = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name(suite))), avatarCacheDirectory: caches, avatarTransport: URLSessionAvatarFetcher(), accounts: accounts, trace: TraceSink(subsystem: "app.gitbonsai.tests"), updater: nil)
         let main = MainWindowController(context: context, openSettings: { _ in })
