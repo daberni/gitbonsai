@@ -6,7 +6,8 @@ import XCTest
 
 final class OutlineStateStoreTests: XCTestCase {
     private var defaults: UserDefaults!
-    private let suite = "OutlineStateStoreTests"
+    // Its own domain per run: parallel test processes would otherwise clear each other's defaults.
+    private let suite = "OutlineStateStoreTests.\(UUID().uuidString)"
 
     override func setUp() {
         defaults = UserDefaults(suiteName: suite)
