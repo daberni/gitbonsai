@@ -262,7 +262,8 @@ final class SnapshotTests: XCTestCase {
             let (_, controller, window) = try await tab(in: repo, appearance: look)
             controller.showConflict("Leaves.swift")
             let wand = controller.conflicts.header.mergeWords
-            try await waitUntil { wand.isEnabled && !wand.isHidden }
+            // The header answers before the conflict view replaces the history in the pane.
+            try await waitUntil { wand.isEnabled && !wand.isHidden && controller.conflicts.view.window != nil }
             try await settle()
             try Snapshot.assert(controller.view, named: "conflict-simple-\(name)")
             window.close()

@@ -112,9 +112,28 @@ enum Snapshot {
     }
 
     /// Renders the view as its own views draw it; a glass view's material comes only from the window server, so its content shows on the plain ground.
+    /// A tinted glass view (the panels in dark) erases everything drawn before it when it is cached as part of a larger view, so each visible tinted glass view is cached on its own and drawn over the rest; nothing in the app draws above one.
     static func render(_ view: NSView) -> NSBitmapImageRep? {
-        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds), let context = NSGraphicsContext(bitmapImageRep: rep) else { return nil }
+        let glasses = glassViews(in: view).filter { $0.tintColor != nil && !$0.isHiddenOrHasHiddenAncestor }
+        glasses.forEach { $0.isHidden = true }
         view.cacheDisplay(in: view.bounds, to: rep)
+        glasses.forEach { $0.isHidden = false }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = context
+        for glass in glasses {
+            guard let glassRep = glass.bitmapImageRepForCachingDisplay(in: glass.bounds) else { continue }
+            glass.cacheDisplay(in: glass.bounds, to: glassRep)
+            var frame = glass.convert(glass.bounds, to: view)
+            if view.isFlipped { frame.origin.y = view.bounds.height - frame.maxY }
+            glassRep.draw(in: frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: false, hints: nil)
+        }
+        NSGraphicsContext.restoreGraphicsState()
         return rep
+    }
+
+    private static func glassViews(in view: NSView) -> [NSGlassEffectView] {
+        if let glass = view as? NSGlassEffectView { return [glass] }
+        return view.subviews.flatMap(glassViews)
     }
 }
