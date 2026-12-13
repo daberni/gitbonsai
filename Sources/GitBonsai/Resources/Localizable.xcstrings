@@ -2281,6 +2281,22 @@
         }
       }
     },
+    "command.blocker.onCurrentBranch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schon auf dem aktuellen Branch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already on the current Branch"
+          }
+        }
+      }
+    },
     "command.blocker.operationInProgress" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -6980,6 +6996,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resolve %@"
+          }
+        }
+      }
+    },
+    "detail.commit.action.cherryPick" : {
+      "comment" : "Detail panel: button that cherry-picks the shown commit onto the current branch",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cherry-pick"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cherry-Pick"
+          }
+        }
+      }
+    },
+    "detail.commit.action.createBranch" : {
+      "comment" : "Detail panel: button that opens the sheet to create a branch at the shown commit",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branch anlegen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create Branch…"
+          }
+        }
+      }
+    },
+    "detail.commit.action.more" : {
+      "comment" : "Detail panel: the ⋯ button that opens the commit's context menu",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Aktionen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More Actions"
           }
         }
       }

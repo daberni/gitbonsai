@@ -821,6 +821,19 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// A commit off the current branch: its actions offer Cherry-Pick, Create Branch… and the row's menu behind ⋯.
+    func testCommitActionsOffCurrentBranch() async throws {
+        let repo = try repository()
+        let tip = try repo.objectName("feature/leaves")
+        for (name, look) in Self.looks {
+            let (fixture, controller, window) = try await tab(in: repo, appearance: look)
+            controller.history.select(row: try fixture.row(of: tip), scroll: true)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "commit-actions-\(name)")
+            window.close()
+        }
+    }
+
     /// A branch with a pull request on GitHub: the PR glyph on its pill in the state's colour, and the pull request's line in the commit's details.
     func testPullRequestAtBranch() async throws {
         let repo = try repository()

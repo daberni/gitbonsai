@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- The commit's details have Cherry-Pick and Create Branch… buttons and a ⋯ button with the commit's menu.
+
 ### Fixed
 
 - A click on empty space in the history keeps the selected commit and its details.

@@ -17,7 +17,10 @@ extension CreateBranchUseCase: CommandProvider, BranchMenuContributing, CommitMe
     }
 
     private func creationSection(start: CreationStart) -> MenuSections {
-        let entry = MenuEntry(LocalizedStringResource("commit.menu.createBranch", defaultValue: "Create Branch…", bundle: .module)) { [weak self] in self?.delegate?.showBranchCreation(from: start) }
-        return MenuSections(create: [entry])
+        MenuSections(create: [creationEntry(start: start)])
+    }
+
+    func creationEntry(start: CreationStart) -> MenuEntry {
+        MenuEntry(LocalizedStringResource("commit.menu.createBranch", defaultValue: "Create Branch…", bundle: .module)) { [weak self] in self?.delegate?.showBranchCreation(from: start) }
     }
 }

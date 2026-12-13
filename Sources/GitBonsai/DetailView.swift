@@ -14,6 +14,8 @@ final class DetailView: NSView {
     var messageAccess: ((Commit) -> InteractiveRebaseUseCase.RewordAccess?)?
     /// A click on an editable message asks to edit it.
     var onEditMessage: (() -> Void)?
+    /// The actions under a commit's details; nil for rows that are no commit, such as stashes.
+    var commitActions: ((ObjectName) -> CommitActions?)?
     /// The pull requests of the branches that point at a commit.
     var pullRequestsAt: ((ObjectName) -> [PullRequest])?
     /// The shown commit's pull request rows, rebuilt in place when the pull requests change.

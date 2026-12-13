@@ -17,6 +17,13 @@ extension RepositoryViewController {
         return historyMenu(context, refs: refSections(ref, row: context), subject: ref)
     }
 
+    /// The detail panel's actions for a commit or merge row: the same entries, rules and menu as the row's context menu.
+    func detailActions(for id: ObjectName) -> DetailView.CommitActions? {
+        guard let row = viewModel.state.history.rowIndex(of: id), let context = commitMenuContext(at: row) else { return nil }
+        let entries = menuGuardingHeadMoves([[cherryPick.entry(for: context), createBranch.creationEntry(start: .commit(context.commit))]])[0]
+        return DetailView.CommitActions(cherryPick: entries[0], createBranch: entries[1]) { [weak self] in self?.rowMenu(for: id) ?? [] }
+    }
+
     private func commitMenuContext(at row: Int) -> CommitMenuContext? {
         let kind = viewModel.state.history.kinds[row]
         guard kind == .commit || kind == .merge else { return nil }

@@ -67,6 +67,7 @@ extension DetailView {
             add(person(identity.name, detail: String(localized: "detail.commit.coAuthored", defaultValue: "Co-Author", bundle: .module, comment: "Detail panel: role of a person named in a Co-authored-by trailer"), toolTip: nil, ring: Theme.hairline, avatar: AvatarView.Source(email: identity.email, commit: commit.id, repository: repository, store: avatars)))
         }
         addPullRequests(of: commit.id)
+        if !isStash, let actions = commitActions?(commit.id) { addActions(actions) }
 
         add(divider())
 

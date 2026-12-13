@@ -85,6 +85,8 @@ package enum CommandRules {
         case tooFewCommits
         /// A selected commit is not on the current branch's first-parent line.
         case notOnCurrentBranch
+        /// The current branch already contains the commit.
+        case onCurrentBranch
         /// Other commits lie between the selected ones.
         case notConsecutive
         /// A selected commit is a merge.
@@ -194,6 +196,12 @@ package enum CommandRules {
 
     package static func newBranch(head: ObjectName?) -> Blocker? {
         head == nil ? .noCommits : nil
+    }
+
+    /// Cherry-picking a commit onto the checked-out branch, which must not contain it yet.
+    package static func cherryPick(currentBranch: Ref?, isReachableFromHead: Bool) -> Blocker? {
+        if currentBranch == nil { return .detachedHead }
+        return isReachableFromHead ? .onCurrentBranch : nil
     }
 
     /// Menu entries that move HEAD or rewrite history (checkout, pull, merge, rebase, cherry-pick, reset, revert, rewording, moving or dropping commits, squash, applying a stash) wait while git is in the middle of an operation; copying, opening, creating refs, fetching and pushing stay possible.

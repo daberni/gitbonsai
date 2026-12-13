@@ -27,6 +27,7 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 - **Search commits** (⌘F) by subject, body, author, co-author, ref name or SHA prefix, and step from match to match.
 - **One pill per branch name.** A branch and its remote branches at the same commit share one pill without the remote's name: what is local leads (checked out, worktree), what is remote follows — the pull request, then the GitHub picture of each remote's owner. The sidebar's remotes show their owner's picture too.
 - **Pull requests at their branches.** Signed in to GitHub, a branch pill and its row in the sidebar show the state of its pull request: draft, open, checks running or failed, conflicts, merged or closed; hovering the pill shows its number and title, and the commit's details have a button that opens it. Pull requests from a fork into the project are found through the project's remote.
+- **Actions in the commit's details.** Cherry-Pick and Create Branch… as buttons under the commit, and ⋯ for everything its menu in the history offers.
 - Select several commits with ⌘- or ⇧-click to compare them: two commits directly or from their merge base, a run of commits as one combined change. Select the working directory with one commit to compare it with all uncommitted changes, untracked files included. The detail panel shows the git command behind the comparison.
 
 ### Index and working tree

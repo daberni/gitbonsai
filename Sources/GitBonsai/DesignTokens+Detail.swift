@@ -31,6 +31,12 @@ extension Theme {
         /// How long a commit's file list may take before the previous one gives way to a loading note.
         static let loadingDelay: Duration = .milliseconds(150)
 
+        /// The buttons under a commit's details.
+        enum Actions {
+            static let controlSize: NSControl.ControlSize = .small
+            static let spacing = Space.s
+        }
+
         /// The trash at the right of the working directory's title, and the point size of its symbol; as large as the commit title's pencil.
         enum DiscardAll {
             static let button = MessageEditor.pencil

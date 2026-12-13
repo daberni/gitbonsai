@@ -93,6 +93,7 @@ extension RepositoryViewController {
         detail.files.onDiscardAll = { [weak self] scope in self?.staging.discardAll(scope) }
         detail.files.fileMenuItems = { [weak self] files in MenuAdapter.items(self?.fileMenus.fileMenu(for: files.map(\.target)) ?? []) }
         detail.messageAccess = { [weak self] commit in self?.interactiveRebase.rewordAccess(for: commit) }
+        detail.commitActions = { [weak self] id in self?.detailActions(for: id) }
         detail.pullRequestsAt = { [weak self] commit in self?.pullRequests(at: commit) ?? [] }
         appObservers.observe(AccountsModel.didChange, object: context.app.accounts) { [weak self] in self?.viewModel.loader.reloadPullRequests() }
         appObservers.observe(AvatarStore.didChange) { [weak self] in
