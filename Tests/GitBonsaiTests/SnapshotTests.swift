@@ -618,6 +618,31 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// The dividers over the unchanged lines before, between and after the hunks: collapsed, then partly expanded above the second hunk.
+    func testDiffGaps() async throws {
+        let repo = try repository()
+        let lines = (0..<120).map { "let value\($0) = \($0)" }
+        try repo.write("Values.swift", lines.joined(separator: "\n") + "\n")
+        _ = try repo.git(["add", "Values.swift"], date: nil)
+        _ = try repo.git(["commit", "-q", "-m", "Add the values"], date: "2024-01-01T08:00:00+0000")
+        let changed = lines.enumerated().map { index, line in index == 8 || index == 70 || index == 112 ? line + " * 2" : line }
+        try repo.write("Values.swift", changed.joined(separator: "\n") + "\n")
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            controller.openFile(FileSelection(path: "Values.swift", originalPath: nil, source: .unstaged))
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-gaps-collapsed-\(name)")
+            let diff = controller.diff
+            diff.expandGap(1, .up)
+            try await waitUntil { diff.gaps.hidden[1] == 35 }
+            diff.scroll.contentView.scroll(to: NSPoint(x: 0, y: diff.hunks.offset(ofHunk: 0) + 4 * Theme.TextViewer.lineHeight))
+            diff.scroll.reflectScrolledClipView(diff.scroll.contentView)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-gaps-expanded-\(name)")
+            window.close()
+        }
+    }
+
     /// Lines selected in one hunk of an unstaged diff: the selection over the washes, and the hunk's buttons acting on the lines.
     func testDiffWithSelectedLines() async throws {
         let repo = try repository()

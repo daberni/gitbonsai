@@ -109,6 +109,8 @@ extension Theme {
         @MainActor static let invisibleBadgeFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .medium)
         /// A notice above the lines, such as a line ending conversion.
         static let noticeHeight: CGFloat = 26
+        /// A row over unchanged lines left out before, between or after hunks: lower than a hunk header, on the text's ground.
+        static let gapHeight: CGFloat = 22
         /// Most files the diff pane stacks one below the other; more selected files show their count and the shared actions instead.
         static let maximumStacked = 12
         /// Where a stacked file has no lines to show, such as a binary file.

@@ -19,13 +19,13 @@ package struct DiffSyntax: Sendable {
         SyntaxToken.allCases.indices.contains(style) ? SyntaxToken.allCases[style] : nil
     }
 
-    /// Nil for a language without a grammar or when neither side can be read.
-    static func load(_ diff: FileDiff, path: String, source: DiffSource, from worktree: Worktree) async -> DiffSyntax? {
+    /// Nil for a language without a grammar or when neither side can be read. `context` are unchanged lines shown beside the hunks.
+    static func load(_ diff: FileDiff, context: [DiffLine], path: String, source: DiffSource, from worktree: Worktree) async -> DiffSyntax? {
         guard let language = SyntaxLanguage(path: path), !diff.isBinary else { return nil }
         let interval = Signposts.begin("diff.highlight", language.rawValue)
         defer { interval.end() }
         let sides = worktree.blobSides(of: diff, in: source)
-        let lines = diff.hunks.flatMap(\.lines)
+        let lines = diff.hunks.flatMap(\.lines) + context
         async let old = side(sides.old, numbers: lines.filter { $0.kind == .removed }.compactMap(\.oldNumber), texts: lines, language: language, from: worktree, number: \.oldNumber)
         async let new = side(sides.new, numbers: lines.filter { $0.kind != .removed }.compactMap(\.newNumber), texts: lines, language: language, from: worktree, number: \.newNumber)
         let syntax = DiffSyntax(old: await old, new: await new)

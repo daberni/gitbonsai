@@ -211,14 +211,19 @@ package final class DiffViewModel {
         }
     }
 
+    /// The whole file of `selection`, read as the "Whole file" mode reads it, once the "Diff" mode first shows unchanged lines between its hunks.
+    package func wholeFile(of selection: FileSelection, options: DiffOptions) async throws -> FileDiff? {
+        try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, whitespace: options.whitespace, words: options.wordDiff)
+    }
+
     // MARK: Highlighting
 
-    /// Parses both versions of a file's shown hunks off the main thread; reports nothing for a language without a grammar or when neither side can be read.
-    package func highlight(_ diff: FileDiff, of selection: FileSelection) {
+    /// Parses both versions of a file's shown hunks and the unchanged `context` lines shown with them off the main thread; reports nothing for a language without a grammar or when neither side can be read.
+    package func highlight(_ diff: FileDiff, context: [DiffLine], of selection: FileSelection) {
         cancelHighlight(of: selection)
         let worktree = worktree
         highlightTasks[selection] = Task { [weak self] in
-            let syntax = await Task.detached(priority: .userInitiated) { await DiffSyntax.load(diff, path: selection.path, source: selection.source, from: worktree) }.value
+            let syntax = await Task.detached(priority: .userInitiated) { await DiffSyntax.load(diff, context: context, path: selection.path, source: selection.source, from: worktree) }.value
             guard let self, !Task.isCancelled else { return }
             highlightTasks[selection] = nil
             guard let syntax else { return }

@@ -8132,6 +8132,79 @@
         }
       }
     },
+    "diff.gap.expandDown.toolTip" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Zeilen unter dem Hunk darüber zeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show more lines below the hunk above"
+          }
+        }
+      }
+    },
+    "diff.gap.expandUp.toolTip" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Zeilen über dem Hunk darunter zeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show more lines above the hunk below"
+          }
+        }
+      }
+    },
+    "diff.gap.hiddenLines" : {
+      "comment" : "A row in the diff over unchanged lines it leaves out",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unveränderte Zeile"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unveränderte Zeilen"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unmodified line"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld unmodified lines"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "diff.header.copied" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

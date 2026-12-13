@@ -10,9 +10,11 @@ protocol DiffHunkStackDelegate: AnyObject {
     func colours(ofHunk hunk: Int) -> [(line: Int, columns: Range<Int>, color: NSColor)]
     func configure(_ header: DiffHunkView, hunk: Int, selectedLines: IndexSet)
     func contextMenuItems(hunk: Int, selectedLines: IndexSet) -> [NSMenuItem]
+    /// Shows more of gap `gap`: 0 is before the first hunk, the hunk count after the last.
+    func expandGap(_ gap: Int, _ direction: DiffGaps.Direction)
 }
 
-/// The "Diff" mode: notices about the file, then each hunk as its header and a selectable text viewer with its lines.
+/// The "Diff" mode: notices about the file, then each hunk as its header and a selectable text viewer with its lines, with a low row over the unchanged lines left out before, between and after them.
 /// The stack is the document of the scroll view around it and as wide as the longest line; the hunks stay in the visible width and take its sideways offset, so they all scroll sideways together and their buttons stay in view.
 /// Only the hunks in view and a screen around them have views, unless `keepsAllHunks` (a file within the stack of files, whose own scroll view never scrolls vertically).
 @MainActor
@@ -25,12 +27,29 @@ final class DiffHunkStack: NSView {
     private var textWidth: CGFloat = 0
     private var offsets: [CGFloat] = []
     private var slots: [Int: DiffHunkSlot] = [:]
+    /// Unchanged lines left out before each hunk and after the last; a gap has a row for each way it can grow, at the end of the hunk above and the start of the hunk below, or one that shows it whole.
+    private var gaps: [Int?] = []
+    private var gapRows: [GapRow] = []
+    /// Each hunk's height with its gap rows, and where its lines start below its top.
+    private var heights: [CGFloat] = []
+    private var linesTops: [CGFloat] = []
+    private var gapViews: [Int: DiffGapView] = [:]
+
+    private struct GapRow {
+        let gap: Int
+        let direction: DiffGaps.Direction
+        let y: CGFloat
+    }
+    /// Where the last hunk's lines end.
+    private var hunksEnd: CGFloat = 0
+    private(set) var contentHeight: CGFloat = 0
     /// Passed on to every hunk and the pinned header.
     var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
         didSet {
             slots.values.forEach { $0.sideInsets = sideInsets }
             sticky.view.sideInsets = sideInsets
             noticeViews.forEach { $0.leadingInset = sideInsets.leading }
+            gapViews.values.forEach { $0.leadingInset = sideInsets.leading }
         }
     }
     private var noticeViews: [DiffNoticeView] = []
@@ -63,8 +82,8 @@ final class DiffHunkStack: NSView {
     static var gutterWidth: CGFloat { 2 * Theme.Diff.numberColumn + Theme.Diff.signColumn }
 
     /// Replaces every hunk; selections end. The same text read again, as when the app becomes active, keeps the hunks and their selection unless `force` (the lines are drawn differently).
-    func reload(notices: [String], lineCounts: [Int], lines: [String], force: Bool) {
-        guard force || notices != self.notices || lineCounts != self.lineCounts || lines != self.lines else {
+    func reload(notices: [String], lineCounts: [Int], lines: [String], gaps: [Int?], force: Bool) {
+        guard force || notices != self.notices || lineCounts != self.lineCounts || lines != self.lines || gaps != self.gaps else {
             update()
             // Hunk headers can move while their lines stay the same, such as after a change elsewhere in the file.
             reconfigureHeaders()
@@ -75,6 +94,8 @@ final class DiffHunkStack: NSView {
         let keepsFocus = hasFocusInside
         slots.values.forEach { $0.removeFromSuperview() }
         slots = [:]
+        gapViews.values.forEach { $0.removeFromSuperview() }
+        gapViews = [:]
         selectedHunk = nil
         sticky.reset()
         noticeViews.forEach { $0.removeFromSuperview() }
@@ -88,22 +109,32 @@ final class DiffHunkStack: NSView {
         self.notices = notices
         self.lineCounts = lineCounts
         textWidth = TextViewer.textWidth(ofLongest: lines) + 2 * Theme.TextViewer.textInset + Theme.Space.xl
+        self.gaps = gaps.count == lineCounts.count + 1 ? gaps : []
         var y = CGFloat(notices.count) * Theme.Diff.noticeHeight
-        offsets = lineCounts.map { count in
-            defer { y += Self.height(ofLines: count) }
-            return y
+        gapRows = []
+        linesTops = []
+        heights = []
+        // Each hunk grows up from a row between its header and first line, and down from a row after its last line.
+        func place(_ gap: Int, _ direction: DiffGaps.Direction) {
+            guard self.gaps.indices.contains(gap), self.gaps[gap] != 0 else { return }
+            gapRows.append(GapRow(gap: gap, direction: direction, y: y))
+            y += Theme.Diff.gapHeight
         }
+        offsets = lineCounts.enumerated().map { hunk, count in
+            let top = y
+            y += Theme.Diff.hunkHeight
+            place(hunk, .up)
+            linesTops.append(y - top)
+            y += CGFloat(count) * Theme.TextViewer.lineHeight
+            place(hunk + 1, .down)
+            heights.append(y - top)
+            return top
+        }
+        hunksEnd = y
+        contentHeight = y
         currentHunk = HunkNavigation.kept(current: currentHunk, count: lineCounts.count)
         if keepsFocus { window?.makeFirstResponder(self) }
         update()
-    }
-
-    static func height(ofLines count: Int) -> CGFloat {
-        Theme.Diff.hunkHeight + CGFloat(count) * Theme.TextViewer.lineHeight
-    }
-
-    var contentHeight: CGFloat {
-        (offsets.last ?? CGFloat(notices.count) * Theme.Diff.noticeHeight) + (lineCounts.last.map(Self.height(ofLines:)) ?? 0)
     }
 
     var hunkCount: Int { lineCounts.count }
@@ -130,7 +161,7 @@ final class DiffHunkStack: NSView {
         let visible = clip.bounds
         let reach = keepsAllHunks ? bounds : visible.insetBy(dx: 0, dy: -visible.height)
         let wanted = Set(offsets.indices.filter { hunk in
-            let rect = CGRect(x: 0, y: offsets[hunk], width: 1, height: Self.height(ofLines: lineCounts[hunk]))
+            let rect = CGRect(x: 0, y: offsets[hunk], width: 1, height: heights[hunk])
             return rect.minY < reach.maxY && rect.maxY > reach.minY
         })
         for (hunk, slot) in slots where !wanted.contains(hunk) && hunk != selectedHunk {
@@ -141,12 +172,25 @@ final class DiffHunkStack: NSView {
         for hunk in wanted where slots[hunk] == nil {
             slots[hunk] = makeSlot(hunk)
         }
+        let wantedRows = Set(gapRows.indices.filter { gapRows[$0].y < reach.maxY && gapRows[$0].y + Theme.Diff.gapHeight > reach.minY })
+        for (row, view) in gapViews where !wantedRows.contains(row) {
+            view.removeFromSuperview()
+            gapViews[row] = nil
+        }
+        for row in wantedRows where gapViews[row] == nil {
+            gapViews[row] = makeGapView(gapRows[row])
+        }
+        for (row, view) in gapViews {
+            view.frame = CGRect(x: visible.minX, y: gapRows[row].y, width: visible.width, height: Theme.Diff.gapHeight)
+        }
         for (index, view) in noticeViews.enumerated() {
             view.frame = CGRect(x: visible.minX, y: CGFloat(index) * Theme.Diff.noticeHeight, width: visible.width, height: Theme.Diff.noticeHeight)
         }
         isSyncing = true
         for (hunk, slot) in slots {
-            slot.frame = CGRect(x: visible.minX, y: offsets[hunk], width: visible.width, height: Self.height(ofLines: lineCounts[hunk]))
+            slot.linesTop = linesTops[hunk]
+            slot.linesBottomInset = heights[hunk] - linesTops[hunk] - CGFloat(lineCounts[hunk]) * Theme.TextViewer.lineHeight
+            slot.frame = CGRect(x: visible.minX, y: offsets[hunk], width: visible.width, height: heights[hunk])
             slot.layoutSubtreeIfNeeded()
             slot.viewer.sidewaysOffset = visible.minX
             slot.viewer.textView.needsLayout = true
@@ -160,7 +204,7 @@ final class DiffHunkStack: NSView {
     func updateStickyHeader() {
         guard let clip = enclosingScrollView?.contentView else { return }
         let visible = visibleRect
-        let pin = visible.isEmpty ? nil : StickyHeaderLayout.pin(top: visible.minY, offsets: offsets, end: contentHeight, headerHeight: Theme.Diff.hunkHeight)
+        let pin = visible.isEmpty ? nil : StickyHeaderLayout.pin(top: visible.minY, offsets: offsets, end: hunksEnd, headerHeight: Theme.Diff.hunkHeight)
         if pin != nil, subviews.last !== sticky.view { addSubview(sticky.view) }
         sticky.show(pin, x: clip.bounds.minX, width: clip.bounds.width, currentHunk: currentHunk, configure: configureSticky)
     }
@@ -192,6 +236,17 @@ final class DiffHunkStack: NSView {
         addSubview(slot)
         return slot
     }
+
+    private func makeGapView(_ row: GapRow) -> DiffGapView {
+        let view = DiffGapView()
+        view.leadingInset = sideInsets.leading
+        view.show(hidden: gaps[row.gap], direction: row.direction)
+        view.onExpand = { [weak self] in self?.delegate?.expandGap(row.gap, row.direction) }
+        // Over the room its hunk leaves for it; the pinned header is brought back on top when it moves.
+        addSubview(view)
+        return view
+    }
+
 
     /// A right-click inside the selection acts on the selection; anywhere else on the clicked line alone, as if it were selected.
     static func menuLines(selected: IndexSet, clicked: Int?) -> IndexSet {
@@ -264,13 +319,14 @@ final class DiffHunkSlot: NSView {
         }
     }
     var onSideways: ((CGFloat) -> Void)?
+    /// Room above and below the lines for the hunk's gap rows; the lines fill the rest below the header.
+    var linesTop: CGFloat = Theme.Diff.hunkHeight { didSet { placeParts() } }
+    var linesBottomInset: CGFloat = 0 { didSet { placeParts() } }
 
     override var isFlipped: Bool { true }
 
     init() {
         super.init(frame: .zero)
-        header.autoresizingMask = [.width]
-        viewer.autoresizingMask = [.width, .height]
         addSubview(viewer)
         addSubview(header)
         viewer.scroll.contentView.postsBoundsChangedNotifications = true
@@ -279,9 +335,11 @@ final class DiffHunkSlot: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    override func resizeSubviews(withOldSize oldSize: NSSize) {
+    override func resizeSubviews(withOldSize oldSize: NSSize) { placeParts() }
+
+    private func placeParts() {
         header.frame = CGRect(x: 0, y: 0, width: bounds.width, height: Theme.Diff.hunkHeight)
-        viewer.frame = CGRect(x: 0, y: Theme.Diff.hunkHeight, width: bounds.width, height: max(0, bounds.height - Theme.Diff.hunkHeight))
+        viewer.frame = CGRect(x: 0, y: linesTop, width: bounds.width, height: max(0, bounds.height - linesTop - linesBottomInset))
     }
 
     @objc private func scrolled() {

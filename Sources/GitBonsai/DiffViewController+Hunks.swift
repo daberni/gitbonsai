@@ -8,12 +8,13 @@ extension DiffViewController: DiffHunkStackDelegate {
     func content(ofHunk hunk: Int) -> TextViewer.Content {
         guard let shown, shown.hunks.indices.contains(hunk) else { return TextViewer.Content(document: TextDocument(lines: [])) }
         // Colours come from both whole versions of the file; a hunk alone would cut strings and comments apart.
-        return diffContent(of: shown.hunks[hunk].lines, language: nil) { self.style.change(ofHunk: hunk, line: $0) }
+        let leading = gaps.leadingCount(ofHunk: hunk)
+        return diffContent(of: shownLines(ofHunk: hunk), language: nil) { self.style.change(ofHunk: hunk, line: $0 - leading) }
     }
 
     func colours(ofHunk hunk: Int) -> [(line: Int, columns: Range<Int>, color: NSColor)] {
-        guard let syntax = style.syntax, let shown, shown.hunks.indices.contains(hunk) else { return [] }
-        return shown.hunks[hunk].lines.enumerated().flatMap { index, line in
+        guard let syntax = style.syntax else { return [] }
+        return shownLines(ofHunk: hunk).enumerated().flatMap { index, line in
             syntax.styles(of: line).compactMap { styled -> (line: Int, columns: Range<Int>, color: NSColor)? in
                 guard let token = DiffSyntax.token(ofStyle: styled.style) else { return nil }
                 return (index, Self.utf16Columns(of: styled.range, in: line.text), Theme.Syntax.color(token))
@@ -66,11 +67,11 @@ extension DiffViewController: DiffHunkStackDelegate {
         return CommandRules.Blocker.onlyContextSelected.reason.text
     }
 
-    /// The added and removed lines among `lines` of a hunk; context lines take no part in a line action.
+    /// The added and removed lines among the shown `lines` of a hunk, as indices into the hunk; context lines, and the unchanged lines shown around the hunk, take no part in a line action.
     func changedLines(_ lines: IndexSet, inHunk hunk: Int) -> IndexSet {
         guard let shown, shown.hunks.indices.contains(hunk) else { return [] }
         let hunkLines = shown.hunks[hunk].lines
-        return lines.filteredIndexSet { hunkLines.indices.contains($0) && hunkLines[$0].kind != .context }
+        return gaps.hunkLines(lines, ofHunk: hunk).filteredIndexSet { hunkLines[$0].kind != .context }
     }
 
     /// Stages, unstages or discards the selected changed lines.

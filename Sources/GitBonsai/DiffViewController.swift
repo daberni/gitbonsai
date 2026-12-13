@@ -59,8 +59,14 @@ final class DiffViewController: NSObject, CommandProvider {
     var shown: FileDiff? { words ?? diff }
     var mode: DiffMode
     var style: DiffLineStyle
-    /// Every line of the file, read only in the "Whole file" mode.
+    /// Every line of the file: the "Whole file" mode shows them, the "Diff" mode the unchanged ones between its hunks on request.
     var fileLines: [DiffLine] = []
+    /// The unchanged lines the "Diff" mode shows around its hunks.
+    var gaps = DiffGaps(hunks: [])
+    /// The read of the whole file the first expanded gap waits for.
+    var wholeFileRead: Task<Void, Never>?
+    /// The file `gaps` belongs to; another file starts with its own gaps even when its hunks are equal.
+    var gapsSelection: FileSelection?
     /// The whole file in the "Whole file" mode, below a notice about the file when there is one.
     let fileViewer: TextViewer
     let fileNotice = DiffNoticeView()

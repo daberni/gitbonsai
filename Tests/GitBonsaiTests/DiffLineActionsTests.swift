@@ -78,6 +78,59 @@ final class DiffLineActionsTests: XCTestCase {
         XCTAssertEqual(viewer.contextMenuItems?(nil).map(\.isEnabled), [false, false])
     }
 
+    /// Another file whose hunks are the same, line for line, starts with its own gaps: it never shows the lines expanded in the file before.
+    func testEqualHunksInAnotherFileStartWithTheirOwnGaps() async throws {
+        let lines = (1...60).map { "line \($0)" }
+        let changed = lines.map { $0 == "line 50" ? $0.uppercased() : $0 }.joined(separator: "\n") + "\n"
+        try repo.commit("pair", file: "a.txt", contents: lines.joined(separator: "\n") + "\n")
+        try repo.commit("pair", file: "b.txt", contents: lines.joined(separator: "\n") + "\n")
+        try repo.write("a.txt", changed)
+        try repo.write("b.txt", changed)
+        let diff = controller.diff
+        controller.openFile(FileSelection(path: "a.txt", originalPath: nil, source: .unstaged))
+        try await waitUntil { diff.selection?.path == "a.txt" && diff.hunks.hunkCount == 1 }
+        XCTAssertEqual(diff.gaps.hidden, [46, nil])
+        diff.expandGap(0, .up)
+        try await waitUntil { diff.gaps.hidden == [26, 7] }
+        controller.openFile(FileSelection(path: "b.txt", originalPath: nil, source: .unstaged))
+        try await waitUntil { diff.selection?.path == "b.txt" && diff.hunks.hunkCount == 1 }
+        XCTAssertEqual(diff.gaps.hidden, [46, nil])
+    }
+
+    /// Lines shown from a gap above a hunk shift its lines in the viewer; a selection maps back to the hunk's own lines, and lines of the gap are never staged.
+    func testExpandedGapLinesAreContextOnly() async throws {
+        let lines = (1...60).map { "line \($0)" }
+        try repo.commit("long", file: "g.txt", contents: lines.joined(separator: "\n") + "\n")
+        try repo.write("g.txt", lines.map { $0 == "line 5" || $0 == "line 50" ? $0.uppercased() : $0 }.joined(separator: "\n") + "\n")
+        let diff = controller.diff
+        controller.openFile(FileSelection(path: "g.txt", originalPath: nil, source: .unstaged))
+        try await waitUntil { diff.selection?.path == "g.txt" && diff.hunks.hunkCount == 2 && diff.hunks.viewer(ofHunk: 1) != nil }
+        // The hunks give every gap but the last; the first expansion reads the whole file for the lines and the last gap.
+        XCTAssertEqual(diff.gaps.hidden, [1, 38, nil])
+        diff.expandGap(1, .up)
+        try await waitUntil { diff.gaps.hidden == [1, 18, 7] }
+        diff.expandGap(1, .down)
+        XCTAssertEqual(diff.gaps.hidden, [1, 0, 7])
+        diff.expandGap(2, .down)
+        diff.expandGap(0, .up)
+        XCTAssertEqual(diff.gaps.hidden, [0, 0, 0])
+        try await waitUntil { diff.hunks.viewer(ofHunk: 1)?.textView.string.hasPrefix("line 27\n") == true }
+        let viewer = try XCTUnwrap(diff.hunks.viewer(ofHunk: 1))
+        func select(_ from: String, _ to: String) {
+            let text = viewer.textView.string as NSString
+            let start = text.range(of: from + "\n").location
+            viewer.textView.selectionManager.setSelectedRanges([NSRange(location: start, length: NSMaxRange(text.range(of: to)) - start)])
+        }
+        // The 4th and 5th line shown come from the gap, where the hunk's own 4th and 5th line are its change.
+        select("line 30", "line 31")
+        XCTAssertFalse(try XCTUnwrap(diff.hunks.header(ofHunk: 1)).action.isEnabled)
+        select("line 49", "LINE 50")
+        XCTAssertTrue(try XCTUnwrap(diff.hunks.header(ofHunk: 1)).action.isEnabled)
+        diff.runHunkAction(1)
+        try await waitUntil { (try? self.repo.git("diff", "--cached", "--numstat")) == "1\t1\tg.txt" }
+        XCTAssertEqual(try repo.git("diff", "--cached", "-U0", "--", "g.txt").components(separatedBy: "\n").filter { $0.hasPrefix("+") && !$0.hasPrefix("+++") }, ["+LINE 50"])
+    }
+
     /// Every hunk takes the sideways offset of the diff, and a hunk scrolled by itself, as a drag past its edge does, moves the others along.
     func testHunksScrollSidewaysTogether() async throws {
         let long = String(repeating: "x", count: 400)

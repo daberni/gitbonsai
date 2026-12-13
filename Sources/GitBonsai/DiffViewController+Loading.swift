@@ -100,7 +100,7 @@ extension DiffViewController {
     /// The options changed only how lines are drawn.
     func redraw(options: DiffOptions) {
         style.options = options
-        hunks.reload(notices: hunks.notices, lineCounts: shownLineCounts, lines: shownTexts, force: true)
+        reloadHunks(notices: hunks.notices, force: true)
         if mode == .file, !fileViewer.isHidden, let diff { showWholeFile(diff, notice: fileNotice.text.isEmpty ? nil : fileNotice.text) }
     }
 
@@ -108,6 +108,15 @@ extension DiffViewController {
         guard let selection else { return }
         self.diff = diff
         fileLines = full?.hunks.flatMap(\.lines) ?? []
+        // The lines shown around the hunks stay while the same file is read again with the same hunks; another file with equal hunks starts afresh.
+        let fresh = DiffGaps(hunks: shown?.hunks ?? [])
+        if gapsSelection != selection {
+            wholeFileRead?.cancel()
+            wholeFileRead = nil
+        }
+        gaps = gapsSelection == selection ? fresh.keepingExpansion(of: gaps) : fresh
+        gapsSelection = selection
+        if gaps.needsFileLines, !fileLines.isEmpty { gaps.attach(fileLines: fileLines) }
         header.show(selection, diff: diff, mode: mode, options: style.options)
         style.prepare(diff: shown, fileLines: fileLines)
         var notices = imageNotice.map { [$0] } ?? []
@@ -127,7 +136,7 @@ extension DiffViewController {
             showWholeFile(diff, notice: notices.isEmpty ? nil : notices.joined(separator: " · "))
         }
         if case .start = scrolling { hunks.currentHunk = nil }
-        hunks.reload(notices: showsHunks ? notices : [], lineCounts: showsHunks ? shownLineCounts : [], lines: showsHunks ? shownTexts : [], force: false)
+        if showsHunks { reloadHunks(notices: notices, force: false) } else { hunks.reload(notices: [], lineCounts: [], lines: [], gaps: [], force: false) }
         fitEmbeddedHeight()
         showOverview(hunks: showsHunks, file: showsFile)
         highlightHunks(selection: selection, show: !showsFile && empty == nil)
@@ -138,13 +147,14 @@ extension DiffViewController {
     }
 
     /// The marks beside the lines shown, in the coordinates of their documents; each ruler shows only with its lines.
-    private func showOverview(hunks showsHunks: Bool, file showsFile: Bool) {
+    func showOverview(hunks showsHunks: Bool, file showsFile: Bool) {
         hunksOverview.isHidden = isEmbedded || scroll.isHidden
         fileOverview.isHidden = isEmbedded || !showsFile
         var hunkMarks = OverviewMarks()
         if showsHunks, let shown {
             for (index, hunk) in shown.hunks.enumerated() {
-                hunkMarks.add(hunk.lines, at: hunks.offset(ofHunk: index) + Theme.Diff.hunkHeight, lineHeight: Theme.TextViewer.lineHeight)
+                let leading = CGFloat(gaps.leadingCount(ofHunk: index)) * Theme.TextViewer.lineHeight
+                hunkMarks.add(hunk.lines, at: hunks.offset(ofHunk: index) + Theme.Diff.hunkHeight + leading, lineHeight: Theme.TextViewer.lineHeight)
             }
         }
         hunksOverview.marks = hunkMarks
@@ -156,7 +166,7 @@ extension DiffViewController {
     /// Colours the hunks' lines once both versions are parsed; until then they show plain.
     private func highlightHunks(selection: FileSelection, show: Bool) {
         guard show, let shown else { return model.cancelHighlight(of: selection) }
-        model.highlight(shown, of: selection)
+        model.highlight(shown, context: gaps.shownLines, of: selection)
     }
 
     /// The file changed only in whitespace or blank lines the options leave out.
@@ -191,7 +201,45 @@ extension DiffViewController {
         return EmptyStateView.Content(title: String(localized: "diff.empty.noChanges", defaultValue: "No changes", bundle: .module))
     }
 
-    /// The number of lines of each shown hunk.
-    var shownLineCounts: [Int] { shown?.hunks.map(\.lines.count) ?? [] }
-    var shownTexts: [String] { shown?.hunks.flatMap { $0.lines.map(\.text) } ?? [] }
+    /// The lines of each shown hunk, with the unchanged lines shown around it.
+    func shownLines(ofHunk hunk: Int) -> [DiffLine] {
+        guard let shown, shown.hunks.indices.contains(hunk) else { return [] }
+        return gaps.lines(ofHunk: hunk, shown.hunks[hunk].lines)
+    }
+
+    private func reloadHunks(notices: [String], force: Bool) {
+        let lines = (shown?.hunks.indices ?? 0..<0).map(shownLines(ofHunk:))
+        hunks.reload(notices: notices, lineCounts: lines.map(\.count), lines: lines.flatMap { $0.map(\.text) }, gaps: gaps.hidden, force: force)
+    }
+
+    /// Shows more of the unchanged lines before, between or after the hunks; the first time in a file it reads the whole file for them.
+    func expandGap(_ gap: Int, _ direction: DiffGaps.Direction) {
+        if gaps.needsFileLines {
+            guard wholeFileRead == nil, let selection else { return }
+            let before = gaps
+            wholeFileRead = Task { [weak self] in
+                guard let self else { return }
+                let full = try? await model.wholeFile(of: selection, options: style.options)
+                guard !Task.isCancelled else { return }
+                wholeFileRead = nil
+                // Another file or other hunks shown meanwhile take no lines from this read.
+                guard self.selection == selection, gaps == before else { return }
+                guard let full, gaps.attach(fileLines: full.hunks.flatMap(\.lines)) else {
+                    // Without the file's lines the gaps cannot open; their rows leave instead of reading again on every click.
+                    gaps = DiffGaps(hunks: [])
+                    reloadHunks(notices: hunks.notices, force: false)
+                    fitEmbeddedHeight()
+                    showOverview(hunks: true, file: false)
+                    return
+                }
+                expandGap(gap, direction)
+            }
+            return
+        }
+        gaps.expand(gap, direction)
+        reloadHunks(notices: hunks.notices, force: false)
+        fitEmbeddedHeight()
+        showOverview(hunks: true, file: false)
+        if let selection, let shown { model.highlight(shown, context: gaps.shownLines, of: selection) }
+    }
 }
