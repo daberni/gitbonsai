@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import System
 import GitBonsaiCore
 import GitEngine
@@ -37,6 +37,61 @@ struct OpenRepositoryCommands: WorktreeMenuContributing {
             chooseApp(.chooseEditor, kind: .editor, folder: folder, context: name, preferred: editor),
             Command(.revealInFinder, context: name, action: .run { ExternalApps.reveal([folder]) }),
         ]
+    }
+
+    /// The toolbar's Open Editor menu: the editors shown in the settings, the default first and marked, each with its app icon. The first entry is the button's default.
+    func editorMenu(in path: FilePath) -> NSMenu {
+        menu(apps(.editor, in: path, shortcut: CommandSpec.openEditor.shortcut, none: LocalizedStringResource("command.openEditor.notFound", defaultValue: "No editor found", bundle: .module)))
+    }
+
+    /// The toolbar's Open In menu: the terminals shown in the settings, the default first and marked, then Finder.
+    func openInMenu(in path: FilePath) -> NSMenu {
+        let folder = URL(fileURLWithPath: path.string, isDirectory: true)
+        let finder = ActionMenuItem(CommandSpec.revealInFinder.title) { ExternalApps.reveal([folder]) }
+        finder.image = sized(NSWorkspace.shared.icon(forFile: "/System/Library/CoreServices/Finder.app"))
+        shortcut(CommandSpec.revealInFinder.shortcut, on: finder)
+        return menu(apps(.terminal, in: path, shortcut: CommandSpec.openTerminal.shortcut, none: LocalizedStringResource("command.openTerminal.notFound", defaultValue: "No terminal found", bundle: .module)) + [.separator(), finder])
+    }
+
+    private func apps(_ kind: ExternalApps.Kind, in path: FilePath, shortcut spec: CommandShortcut?, none: LocalizedStringResource) -> [NSMenuItem] {
+        let folder = URL(fileURLWithPath: path.string, isDirectory: true)
+        let preferred = ExternalApps.preferred(kind, settings: settings)
+        let shown = ExternalApps.shown(kind, settings: settings)
+        let ordered = (preferred.map { [$0] } ?? []) + shown.filter { $0.app.bundleID != preferred?.app.bundleID }
+        guard !ordered.isEmpty else {
+            let item = NSMenuItem(title: none.text, action: nil, keyEquivalent: "")
+            item.isEnabled = false
+            return [item]
+        }
+        let defaultMark = String(localized: "common.default", defaultValue: "Default", bundle: .module, comment: "Marks the default app in the list of editors or terminals.")
+        return ordered.map { choice in
+            let item = ActionMenuItem(RefString(verbatim: choice.app.name)) { ExternalApps.open(folder, in: choice.app, at: choice.url) }
+            item.image = sized(NSWorkspace.shared.icon(forFile: choice.url.path))
+            if choice.app.bundleID == preferred?.app.bundleID {
+                shortcut(spec, on: item)
+                if ordered.count > 1 { item.setTitle(RefString(verbatim: choice.app.name), marker: defaultMark) }
+            }
+            return item
+        }
+    }
+
+    private func menu(_ items: [NSMenuItem]) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        items.forEach(menu.addItem)
+        return menu
+    }
+
+    private func shortcut(_ shortcut: CommandShortcut?, on item: NSMenuItem) {
+        guard let shortcut else { return }
+        item.keyEquivalent = shortcut.key
+        item.keyEquivalentModifierMask = shortcut.modifiers
+    }
+
+    private func sized(_ icon: NSImage) -> NSImage {
+        let copy = icon.copy() as! NSImage
+        copy.size = NSSize(width: Theme.Icon.regular, height: Theme.Icon.regular)
+        return copy
     }
 
     /// "Open in editor with…" and "Open in terminal with…": the apps checked in the settings, the default marked.

@@ -59,6 +59,14 @@ final class MenuButton: NSButton, NSMenuDelegate {
 
     required init?(coder: NSCoder) { nil }
 
+    /// The width the button needs with `title`, without changing what it shows.
+    func width(with title: String) -> CGFloat {
+        let shown = self.title
+        self.title = title
+        defer { self.title = shown }
+        return intrinsicContentSize.width
+    }
+
     override var isEnabled: Bool { didSet { updateParts() } }
 
     override func layout() {

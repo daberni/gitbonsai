@@ -37,6 +37,14 @@ extension RepositoryViewController {
             guard let self else { return NSMenu() }
             return MenuAdapter.menu(createStash.toolbarMenu(commandState))
         }
+        toolbar.editorMenu = { [weak self] in
+            guard let self else { return NSMenu() }
+            return openRepository.editorMenu(in: repositoryPath)
+        }
+        toolbar.openInMenu = { [weak self] in
+            guard let self else { return NSMenu() }
+            return openRepository.openInMenu(in: repositoryPath)
+        }
         viewModel.state.remoteActivity.onChange = { [weak self] in self?.showRemoteState() }
         viewModel.state.remoteFetch.onChange = { [weak self] in
             guard let self else { return }

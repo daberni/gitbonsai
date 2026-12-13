@@ -4,6 +4,14 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Open Editor and Open In… at the right end of the toolbar open the worktree in the default editor or terminal; their menus list every editor, every terminal and Finder.
+
+### Changed
+
+- The commit search sits at the left end of the toolbar.
+
 ### Fixed
 
 - A click on empty space in the history keeps the selected commit and its details.

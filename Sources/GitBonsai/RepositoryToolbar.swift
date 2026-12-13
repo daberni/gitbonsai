@@ -3,7 +3,7 @@ import AppKit
 import GitEngine
 import Foundation
 
-/// The toolbar of a repository tab in three parts: fetch status on the left, the actions centred in the window, search on the right.
+/// The toolbar of a repository tab in three parts: search on the left, the actions centred in the window, the open buttons on the right.
 final class RepositoryToolbar: NSView {
     /// Each action button is enabled once its handler is set.
     var onBranch: (() -> Void)? { didSet { branch.isEnabled = onBranch != nil } }
@@ -16,21 +16,35 @@ final class RepositoryToolbar: NSView {
     var pullMenu: (() -> NSMenu)?
     var pushMenu: (() -> NSMenu)?
     var stashMenu: (() -> NSMenu)?
+    /// Open the tab's worktree in an editor, and in a terminal or Finder; each menu's first entry is its button's default.
+    var editorMenu: (() -> NSMenu)?
+    var openInMenu: (() -> NSMenu)?
     private lazy var fetchButton = MenuButton(LocalizedStringResource("toolbar.fetch.title", defaultValue: "Fetch", bundle: .module, comment: "Toolbar button."), "arrow.down.to.line", enabled: true) { [weak self] in self?.fetchMenu?() ?? NSMenu() }
     private lazy var pull = MenuButton(LocalizedStringResource("toolbar.pull.title", defaultValue: "Pull", bundle: .module, comment: "Toolbar button."), "arrow.down", enabled: false) { [weak self] in self?.pullMenu?() ?? NSMenu() }
     private lazy var push = MenuButton(LocalizedStringResource("toolbar.push.title", defaultValue: "Push", bundle: .module, comment: "Toolbar button."), "arrow.up", enabled: false) { [weak self] in self?.pushMenu?() ?? NSMenu() }
     private lazy var branch = button(LocalizedStringResource("toolbar.branch.title", defaultValue: "Branch", bundle: .module, comment: "Toolbar button that creates a branch."), "arrow.triangle.branch", #selector(runBranch(_:)))
     private lazy var stash = MenuButton(LocalizedStringResource("toolbar.stash.title", defaultValue: "Stash", bundle: .module, comment: "Toolbar button, the verb."), "tray.and.arrow.down", enabled: false) { [weak self] in self?.stashMenu?() ?? NSMenu() }
+    /// The open buttons' titles, long while the toolbar has room for them and short once they would reach the centred actions.
+    private let openTitles = (
+        editor: String(localized: "toolbar.openEditor.title", defaultValue: "Open Editor", bundle: .module, comment: "Toolbar button that opens the worktree in the default editor; its menu lists the editors."),
+        editorShort: String(localized: "toolbar.openEditor.shortTitle", defaultValue: "Editor", bundle: .module, comment: "Open Editor toolbar button when the window is narrow."),
+        openIn: String(localized: "toolbar.openIn.title", defaultValue: "Open In…", bundle: .module, comment: "Toolbar button that opens the worktree in the default terminal; its menu lists the terminals and Finder."),
+        openInShort: String(localized: "toolbar.openIn.shortTitle", defaultValue: "Open", bundle: .module, comment: "Open In… toolbar button when the window is narrow.")
+    )
+    private lazy var openEditor = MenuButton(LocalizedStringResource("toolbar.openEditor.title", defaultValue: "Open Editor", bundle: .module, comment: "Toolbar button that opens the worktree in the default editor; its menu lists the editors."), "chevron.left.forwardslash.chevron.right", enabled: true) { [weak self] in self?.editorMenu?() ?? NSMenu() }
+    private lazy var openIn = MenuButton(LocalizedStringResource("toolbar.openIn.title", defaultValue: "Open In…", bundle: .module, comment: "Toolbar button that opens the worktree in the default terminal; its menu lists the terminals and Finder."), "arrow.up.forward.app", enabled: true) { [weak self] in self?.openInMenu?() ?? NSMenu() }
     private lazy var pop = button(LocalizedStringResource("toolbar.pop.title", defaultValue: "Pop", bundle: .module, comment: "Toolbar button that pops the latest stash."), "tray.and.arrow.up", #selector(runPop(_:)))
 
     /// Commits to pull and to push as badges on their buttons; the push badge also warns of a missing upstream.
     private let behindBadge = CornerBadge()
     private let aheadBadge = CornerBadge()
     let searchField = CommitSearchField()
+    private var opening = NSStackView()
+    private var actions = NSStackView()
 
     init() {
         super.init(frame: .zero)
-        let actions = NSStackView(views: [
+        actions = NSStackView(views: [
             fetchButton,
             pull,
             push,
@@ -43,11 +57,15 @@ final class RepositoryToolbar: NSView {
         actions.translatesAutoresizingMaskIntoConstraints = false
 
         searchField.translatesAutoresizingMaskIntoConstraints = false
+        opening = NSStackView(views: [openEditor, openIn])
+        opening.orientation = .horizontal
+        opening.spacing = Theme.Space.s
+        opening.translatesAutoresizingMaskIntoConstraints = false
         for (button, kind) in [(fetchButton, RemoteActivity.Kind.fetch), (pull, .pull), (push, .push)] {
             button.runningMenu = { [weak self] in self?.cancelMenu(kind) ?? NSMenu() }
         }
 
-        for view in [actions, searchField, behindBadge, aheadBadge] { addSubview(view) }
+        for view in [actions, searchField, opening, behindBadge, aheadBadge] { addSubview(view) }
         for (badge, button) in [(behindBadge, pull), (aheadBadge, push)] {
             NSLayoutConstraint.activate([
                 badge.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: Theme.Badge.overhang),
@@ -57,15 +75,39 @@ final class RepositoryToolbar: NSView {
         NSLayoutConstraint.activate([
             actions.centerXAnchor.constraint(equalTo: centerXAnchor),
             actions.centerYAnchor.constraint(equalTo: centerYAnchor),
-            searchField.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
+            searchField.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
             searchField.centerYAnchor.constraint(equalTo: centerYAnchor),
-            searchField.widthAnchor.constraint(equalToConstant: Theme.Window.searchWidth),
+            opening.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
+            opening.centerYAnchor.constraint(equalTo: centerYAnchor),
+            searchField.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.Window.searchWidth),
+            searchField.widthAnchor.constraint(greaterThanOrEqualToConstant: Theme.Toolbar.searchMinWidth),
+            searchField.trailingAnchor.constraint(lessThanOrEqualTo: actions.leadingAnchor, constant: -Theme.Space.s),
+            preferredSearchWidth,
         ])
     }
 
     required init?(coder: NSCoder) { nil }
 
     override var isFlipped: Bool { true }
+
+    /// Full width unless the centred actions need the room.
+    private lazy var preferredSearchWidth: NSLayoutConstraint = {
+        let constraint = searchField.widthAnchor.constraint(equalToConstant: Theme.Window.searchWidth)
+        constraint.priority = .defaultHigh
+        return constraint
+    }()
+
+    override func layout() {
+        let fullWidth = openEditor.width(with: openTitles.editor) + openIn.width(with: openTitles.openIn) + opening.spacing
+        let actionsEnd = bounds.midX + actions.fittingSize.width / 2
+        let compact = bounds.maxX - Theme.Space.m - fullWidth < actionsEnd + Theme.Space.s
+        let editorTitle = compact ? openTitles.editorShort : openTitles.editor
+        if openEditor.title != editorTitle {
+            openEditor.title = editorTitle
+            openIn.title = compact ? openTitles.openInShort : openTitles.openIn
+        }
+        super.layout()
+    }
 
     // No edge below: the history header and the glass sidebar already mark where the content starts.
     override func draw(_ dirtyRect: NSRect) {

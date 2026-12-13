@@ -19136,6 +19136,78 @@
         }
       }
     },
+    "toolbar.openEditor.shortTitle" : {
+      "comment" : "Open Editor toolbar button when the window is narrow.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Editor"
+          }
+        }
+      }
+    },
+    "toolbar.openEditor.title" : {
+      "comment" : "Toolbar button that opens the worktree in the default editor; its menu lists the editors.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editor öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open Editor"
+          }
+        }
+      }
+    },
+    "toolbar.openIn.shortTitle" : {
+      "comment" : "Open In… toolbar button when the window is narrow.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open"
+          }
+        }
+      }
+    },
+    "toolbar.openIn.title" : {
+      "comment" : "Toolbar button that opens the worktree in the default terminal; its menu lists the terminals and Finder.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen in …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open In…"
+          }
+        }
+      }
+    },
     "toolbar.pop.title" : {
       "comment" : "Toolbar button that pops the latest stash.",
       "extractionState" : "extracted_with_value",

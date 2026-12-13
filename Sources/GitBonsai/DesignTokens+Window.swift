@@ -32,6 +32,8 @@ extension Theme {
         static let dividerHeight: CGFloat = 16
         /// Divider and chevron of a disabled button fade about as far as its title.
         static let disabledAlpha: CGFloat = 0.4
+        /// The search field gives way to the centred actions down to this width.
+        static let searchMinWidth: CGFloat = 120
     }
 
     enum Tabs {
