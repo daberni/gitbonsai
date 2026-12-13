@@ -4,6 +4,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-13
+
 ### Added
 
 - Open Editor and Open In… at the right end of the toolbar open the worktree in the default editor or terminal; their menus list every editor, every terminal and Finder; in a narrow window they shorten their titles and then leave the toolbar, while the menus and shortcuts keep them.
@@ -20,7 +22,6 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Copying a SHA, name, path or link shows a toast that says what was copied.
 - The operation banner has one button that leads on, Resolve, Continue or Skip as the state asks, next to Abort, with Skip Commit in Resolve's menu; it turns faintly persimmon while conflicts are open and shortens its text in a narrow window.
 - At an edit stop the commit form turns Amend on by itself; the banner no longer has Amend Commit.
-- A hidden operation banner no longer holds the window wide.
 
 ### Fixed
 
@@ -222,7 +223,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 First release: a native macOS Git client around the commit graph, with history, diff, staging and committing, branches, remotes, tags, stashes and worktrees, all running the `git` command line tool.
 
-[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.6.0...HEAD
+[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/daberni/gitbonsai/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/daberni/gitbonsai/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/daberni/gitbonsai/compare/0.4.1...0.5.0
 [0.4.1]: https://github.com/daberni/gitbonsai/compare/0.4.0...0.4.1
