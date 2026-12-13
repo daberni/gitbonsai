@@ -498,6 +498,24 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// What "Export diagnostics…" asks before it writes the zip.
+    func testDiagnosticsSheet() async throws {
+        for (name, look) in Self.looks {
+            let parent = Snapshot.window(for: NSView(), size: Theme.Window.defaultSize, appearance: look)
+            defer {
+                SheetUI.dismiss(on: parent)
+                parent.close()
+            }
+            let presentation = Task { await DiagnosticsSheet().run(on: parent) }
+            let window = try await SheetUI.presented(on: parent)
+            window.appearance = NSAppearance(named: look)
+            try await settle()
+            try Snapshot.assert(sheet: window, named: "diagnostics-\(name)")
+            SheetUI.dismiss(on: parent)
+            _ = await presentation.value
+        }
+    }
+
     /// A changed SVG as images and as its text: the image toggle stays in place when the text mode brings in the diff modes and options.
     func testSVGDiffInBothModes() async throws {
         let repo = try repository()

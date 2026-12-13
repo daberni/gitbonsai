@@ -116,6 +116,8 @@ extension MainMenu {
             .separator,
             .standard(LocalizedStringResource("menu.window.bringAllToFront", defaultValue: "Bring All to Front", bundle: .module), #selector(NSApplication.arrangeInFront(_:)), nil),
         ]),
-        Section(title: LocalizedStringResource("menu.help.title", defaultValue: "Help", bundle: .module), role: .help, entries: []),
+        Section(title: LocalizedStringResource("menu.help.title", defaultValue: "Help", bundle: .module), role: .help, entries: [
+            .standard(LocalizedStringResource("menu.help.exportDiagnostics", defaultValue: "Export diagnostics…", bundle: .module), #selector(AppDelegate.exportDiagnostics(_:)), nil),
+        ]),
     ]
 }

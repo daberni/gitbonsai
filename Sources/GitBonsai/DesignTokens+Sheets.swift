@@ -112,6 +112,14 @@ extension Theme {
     }
 
     /// The sheet of a failed git command, and the disclosure with git's own output that it shares with the clone sheet.
+    /// "Export diagnostics…" has the failure sheet's measure.
+    enum Diagnostics {
+        static let width = Failure.width
+        static let padding = Failure.padding
+        static let spacing = Failure.spacing
+        static let listSpacing = Space.xs
+    }
+
     enum Failure {
         static let width: CGFloat = 480
         static let padding = Space.xl

@@ -10,6 +10,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - File lists can show their files as a folder tree with a count per folder, switched in the list header or the settings; a folder stages, unstages or discards everything in it.
 - Commits and branches on a GitHub remote have “Open on GitHub” and “Copy Link” in their menus.
 - Each hunk starts with a row that shows 20 more unchanged lines above it and ends with one that shows 20 more below it, each saying how many are hidden.
+- Help → Export diagnostics… writes the app's log of the last hour, its versions and non-identifying settings into a zip for bug reports, optionally with paths and branch names replaced; commands, writes, loads, tab switches, settings changes and failures now show in the macOS log.
 - Buttons at both ends of the toolbar, the View menu, ⌃⌘S and ⌥⌘I hide and show the sidebar and the detail panel; dragging a panel's edge past its minimum width collapses it.
 
 ### Changed

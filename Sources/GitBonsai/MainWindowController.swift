@@ -182,6 +182,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     var recentRepositories: [FilePath] { store.recentRepositories }
 
+    var diagnosticsNames: DiagnosticsExport.Names {
+        var names = DiagnosticsExport.Names(repositoryPaths: store.recentRepositories.map(\.string))
+        for index in tabs.indices {
+            guard let state = tabs[index].repository?.viewModel.state else { continue }
+            names.repositoryPaths += [state.worktree.path.string, state.repository.mainWorktreePath.string, state.repository.commonDirectory.string] + state.snapshot.worktrees.map(\.worktree.path.string)
+            names.refNames += state.snapshot.refs.refs.flatMap { [$0.shortName, $0.branchName].compactMap { $0 } } + state.snapshot.remotes.map(\.name)
+        }
+        return names
+    }
+
     // MARK: Command bar
 
     /// The tab titles in order with the active index, and the active repository tab, for the commands in `MainWindowController+Commands`.

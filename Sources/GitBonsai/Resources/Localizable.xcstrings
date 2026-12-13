@@ -7820,6 +7820,125 @@
         }
       }
     },
+    "diagnostics.export.confirm" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Export…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportieren …"
+          }
+        }
+      }
+    },
+    "diagnostics.export.info" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "GitBonsai writes a zip file you can attach to a bug report. Nothing is sent anywhere. It contains:"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitBonsai schreibt eine ZIP-Datei zum Anhängen an einen Fehlerbericht. Nichts wird verschickt. Sie enthält:"
+          }
+        }
+      }
+    },
+    "diagnostics.export.log" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "GitBonsai's log of the last hour: commands, git calls, loads and failures. Paths, names and messages appear as <private> unless this Mac logs private data."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitBonsais Protokoll der letzten Stunde: Befehle, git-Aufrufe, Ladevorgänge und Fehler. Pfade, Namen und Nachrichten erscheinen als <private>, außer dieser Mac protokolliert private Daten."
+          }
+        }
+      }
+    },
+    "diagnostics.export.replaceNames" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Replace repository paths and branch names with placeholders"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repository-Pfade und Branch-Namen durch Platzhalter ersetzen"
+          }
+        }
+      }
+    },
+    "diagnostics.export.settings" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings that identify no one, such as the fetch interval; no paths, accounts or license name"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen, die niemanden identifizieren, etwa das Fetch-Intervall; keine Pfade, Accounts oder Lizenznamen"
+          }
+        }
+      }
+    },
+    "diagnostics.export.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Export diagnostics"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnosedaten exportieren"
+          }
+        }
+      }
+    },
+    "diagnostics.export.versions" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The versions of GitBonsai, macOS and git"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Versionen von GitBonsai, macOS und git"
+          }
+        }
+      }
+    },
     "diff.badge.toWorkingDirectory" : {
       "comment" : "Badge on a diff of a commit against the working directory; the argument is the commit's short SHA.",
       "localizations" : {
@@ -12952,6 +13071,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "File"
+          }
+        }
+      }
+    },
+    "menu.help.exportDiagnostics" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Export diagnostics…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnosedaten exportieren …"
           }
         }
       }

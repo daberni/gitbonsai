@@ -120,6 +120,16 @@ Things that usually take several git commands, done in one step:
 - **Delete a branch everywhere** — locally and on every remote — from one sheet.
 - **Undo** the last checkout, reset, merge or rebase from the status line.
 
+## Logs and diagnostics
+
+GitBonsai writes what it does to the macOS unified log: commands you start, every git call with its duration and exit code, history and diff loads, tab and worktree switches, settings changes and the failures it shows. To read the last hour in Terminal:
+
+```bash
+log show --predicate 'subsystem == "app.gitbonsai"' --last 1h --info --debug
+```
+
+Help → Export diagnostics… writes the same entries, the versions of GitBonsai, macOS and git, and settings that identify no one into a zip file for a bug report, optionally with repository paths and branch names replaced by placeholders. Nothing is sent anywhere. macOS shows paths, branch names, commit messages and git's output as `<private>`, in the export too, unless the Mac is set up to log private data.
+
 ## Install
 
 Download the DMG from the [latest release](https://github.com/daberni/gitbonsai/releases/latest), open it and drag GitBonsai into Applications. GitBonsai needs macOS 26 and git 2.38 or later.

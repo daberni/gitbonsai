@@ -69,6 +69,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         AboutPanel.show(licensee: context.settings.licensee)
     }
 
+    @objc func exportDiagnostics(_ sender: Any?) {
+        guard let windowController, let window = windowController.window, window.attachedSheet == nil else { return NSSound.beep() }
+        windowController.showWindow(nil)
+        Task { await DiagnosticsExport(settings: context.settings).run(on: window, names: windowController.diagnosticsNames) }
+    }
+
     /// The command bar and the menu's command items target the delegate, so they also work while the window is not key.
     @objc func showCommandBar(_ sender: Any?) {
         guard !mainWindowShowsSheet else { return NSSound.beep() }

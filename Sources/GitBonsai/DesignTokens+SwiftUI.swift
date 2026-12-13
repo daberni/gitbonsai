@@ -16,6 +16,8 @@ extension Font {
     @MainActor static var themeCaption: Font { Font(Theme.caption as CTFont) }
     @MainActor static var themePill: Font { Font(Theme.pill as CTFont) }
     @MainActor static var themeMonoSmall: Font { Font(Theme.monoSmall as CTFont) }
+    @MainActor static var themeTitle: Font { Font(Theme.title as CTFont) }
+    @MainActor static var themeBody: Font { Font(Theme.body as CTFont) }
 }
 
 /// A short marker in the app's pill look, such as "Default" beside an app's name: the ground and height of a ref pill in running text, without a glyph since it names no ref.
