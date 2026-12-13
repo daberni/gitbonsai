@@ -298,6 +298,23 @@
         }
       }
     },
+    "branch.menu.copyLink" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branch-Link kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Copy Branch Link"
+          }
+        }
+      }
+    },
     "branch.menu.copyName" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -396,6 +413,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Merge %1$@ into %2$@"
+          }
+        }
+      }
+    },
+    "branch.menu.openOnHost" : {
+      "comment" : "%@ is a hosting service such as GitHub",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Branch auf %@ öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open Branch on %@"
           }
         }
       }
@@ -4786,6 +4821,23 @@
         }
       }
     },
+    "commit.menu.copyLink" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit-Link kopieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Copy Commit Link"
+          }
+        }
+      }
+    },
     "commit.menu.copySHA" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -4884,6 +4936,42 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Fast-Forward %@ to this Commit"
+          }
+        }
+      }
+    },
+    "commit.menu.notOnHost" : {
+      "comment" : "%@ is a hosting service such as GitHub",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Remote auf %@ hat diesen Commit bisher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No remote on %@ has this commit yet."
+          }
+        }
+      }
+    },
+    "commit.menu.openOnHost" : {
+      "comment" : "%@ is a hosting service such as GitHub",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit auf %@ öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open Commit on %@"
           }
         }
       }

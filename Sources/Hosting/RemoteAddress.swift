@@ -46,6 +46,29 @@ public struct HostedRepository: Hashable, Sendable, CustomStringConvertible {
     }
 
     public var description: String { "\(owner)/\(name)" }
+
+    // MARK: Web pages
+
+    /// The repository's page on the service.
+    public var webURL: URL {
+        URL(string: "https://\(host.host)/\(Self.encoded(owner))/\(Self.encoded(name))")!
+    }
+
+    /// The page of one commit.
+    public func commitURL(_ sha: String) -> URL {
+        URL(string: webURL.absoluteString + "/" + host.commitPath + "/" + Self.encoded(sha))!
+    }
+
+    /// The page of a branch on the service, by its name there; slashes stay path separators, everything else outside a URL path is percent-encoded.
+    public func branchURL(_ branch: String) -> URL {
+        URL(string: webURL.absoluteString + "/" + host.branchPath + "/" + Self.encoded(branch))!
+    }
+
+    private static func encoded(_ text: String) -> String {
+        text.addingPercentEncoding(withAllowedCharacters: pathAllowed) ?? text
+    }
+
+    private static let pathAllowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "%;?#"))
 }
 
 /// A hosting service the app signs in to. GitHub for now; GitLab and Bitbucket join on the same account model.
@@ -61,4 +84,25 @@ public enum HostingService: String, Hashable, Sendable, Codable, CaseIterable {
 
     /// The host name as accounts are stored under it.
     public var host: String { rawValue }
+
+    /// The service's name as menus show it.
+    public var displayName: String {
+        switch self {
+        case .gitHub: "GitHub"
+        }
+    }
+
+    /// The path segment before a commit's SHA in its web page.
+    var commitPath: String {
+        switch self {
+        case .gitHub: "commit"
+        }
+    }
+
+    /// The path segment before a branch name in its web page.
+    var branchPath: String {
+        switch self {
+        case .gitHub: "tree"
+        }
+    }
 }

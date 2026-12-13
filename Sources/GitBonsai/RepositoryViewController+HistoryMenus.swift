@@ -95,6 +95,7 @@ extension RepositoryViewController {
             revertCommit,
             interactiveRebase,
             copyCommands,
+            remoteLinks,
             savePatch,
             createBranch,
             createWorktree,

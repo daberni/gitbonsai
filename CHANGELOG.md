@@ -8,6 +8,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 - Open Editor and Open In… at the right end of the toolbar open the worktree in the default editor or terminal; their menus list every editor, every terminal and Finder.
 - File lists can show their files as a folder tree with a count per folder, switched in the list header or the settings; a folder stages, unstages or discards everything in it.
+- Commits and branches on a GitHub remote have “Open on GitHub” and “Copy Link” in their menus.
 
 ### Changed
 

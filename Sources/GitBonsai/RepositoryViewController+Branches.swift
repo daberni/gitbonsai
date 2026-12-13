@@ -86,6 +86,7 @@ extension RepositoryViewController: MergeDelegate, RenameBranchDelegate, SetBran
             createWorktree,
             createTag,
             copyCommands,
+            remoteLinks,
         ]
         return contributors.reduce(MenuSections()) { $0 + $1.sections(for: menu) }
     }

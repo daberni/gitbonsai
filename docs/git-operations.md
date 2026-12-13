@@ -216,6 +216,7 @@ Joins and resets run with an undo point. A rebase or merge that stops on conflic
 | First push | `git push -u <remote> refs/heads/<b>:refs/heads/<name>` | Sets the upstream. From the toolbar for the checked-out branch, and as "Push <branch>…" in the menu of any local branch without upstream, also one that is not checked out |
 | Push after a non-fast-forward rejection | `git push --force-with-lease <remote> refs/heads/<b>:refs/heads/<upstream branch>` | Only after a confirmation; never `--force`. When the lease is stale, `git fetch --no-prune <remote>` follows, so the history shows the remote's new commits |
 | Push tags | `git push <remote> --tags` | |
+| Open or copy a commit or branch page on GitHub | none: the page follows from the refs and the loaded history | A branch links through its upstream's remote, a remote-tracking branch through its own. A commit links to the GitHub remotes whose remote-tracking branches contain it in the loaded history, the current branch's upstream remote first, then `origin`, then the others by name; several make a submenu, none disables the entries. Branch names keep their slashes and are percent-encoded otherwise |
 
 ## Hosting services
 

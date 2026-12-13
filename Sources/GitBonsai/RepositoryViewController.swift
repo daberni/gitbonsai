@@ -133,6 +133,7 @@ final class RepositoryViewController: NSObject {
 
     let openRepository: OpenRepositoryCommands
     let copyCommands: CopyCommands
+    let remoteLinks: RemoteLinkMenus
 
     lazy var fileMenus = makeFileMenus()
 
@@ -163,6 +164,7 @@ final class RepositoryViewController: NSObject {
         undo = UndoButton(context: context)
         openRepository = OpenRepositoryCommands(settings: context.settings)
         copyCommands = CopyCommands(pasteboard: context.app.pasteboard)
+        remoteLinks = RemoteLinkMenus(links: RemoteLinkUseCase(context: context.repositoryContext), pasteboard: context.app.pasteboard)
         staging = StagingUseCase(context: context.repositoryContext)
         conflictStatus = ConflictStatus(state: viewModel.state)
         conflictResolution = ConflictResolutionUseCase(context: context.repositoryContext)
