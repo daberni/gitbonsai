@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- A click on empty space in the history keeps the selected commit and its details.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added

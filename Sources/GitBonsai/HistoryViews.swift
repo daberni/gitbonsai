@@ -208,6 +208,11 @@ final class HistoryTableView: NSTableView {
             if event.clickCount == 1, onPressLabels?(point) == true { return }
             let flags = event.modifierFlags.intersection([.command, .shift])
             if !flags.isEmpty, row(at: point) >= 0, onModifiedClick?(row(at: point), flags) == true { return }
+            // As in Finder or Mail, a click on empty space keeps the selected commit and its details.
+            guard row(at: point) >= 0 else {
+                window?.makeFirstResponder(self)
+                return
+            }
             guard let window, !window.isKeyWindow else { return super.mouseDown(with: event) }
             // NSTableView makes itself first responder only for a click in a key window; the keyboard should follow a first click too.
             window.makeFirstResponder(self)
