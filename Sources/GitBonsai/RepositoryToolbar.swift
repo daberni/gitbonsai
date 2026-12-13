@@ -100,23 +100,26 @@ final class RepositoryToolbar: NSView {
 
     override var isFlipped: Bool { true }
 
-    /// Full width unless the centred actions need the room.
+    /// Full width unless the centred actions need the room. Below the priority of a window resize, so a narrower window shrinks the field instead of stopping at its full width.
     private lazy var preferredSearchWidth: NSLayoutConstraint = {
         let constraint = searchField.widthAnchor.constraint(equalToConstant: Theme.Window.searchWidth)
-        constraint.priority = .defaultHigh
+        constraint.priority = NSLayoutConstraint.Priority(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 1)
         return constraint
     }()
 
+    /// The open buttons give way to the centred actions: first their short titles, then they leave the toolbar; the menus and shortcuts keep their actions.
     override func layout() {
         let fullWidth = openEditor.width(with: openTitles.editor) + openIn.width(with: openTitles.openIn) + opening.spacing
+        let shortWidth = openEditor.width(with: openTitles.editorShort) + openIn.width(with: openTitles.openInShort) + opening.spacing
         let actionsEnd = bounds.midX + actions.fittingSize.width / 2
-        let openingEnd = bounds.maxX - Theme.Space.m - detailToggle.fittingSize.width - Theme.Space.s
-        let compact = openingEnd - fullWidth < actionsEnd + Theme.Space.s
+        let room = bounds.maxX - Theme.Space.m - detailToggle.fittingSize.width - Theme.Space.s - (actionsEnd + Theme.Space.s)
+        let compact = fullWidth > room
         let editorTitle = compact ? openTitles.editorShort : openTitles.editor
         if openEditor.title != editorTitle {
             openEditor.title = editorTitle
             openIn.title = compact ? openTitles.openInShort : openTitles.openIn
         }
+        opening.isHidden = shortWidth > room
         super.layout()
     }
 

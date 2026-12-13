@@ -6,7 +6,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Added
 
-- Open Editor and Open In… at the right end of the toolbar open the worktree in the default editor or terminal; their menus list every editor, every terminal and Finder.
+- Open Editor and Open In… at the right end of the toolbar open the worktree in the default editor or terminal; their menus list every editor, every terminal and Finder; in a narrow window they shorten their titles and then leave the toolbar, while the menus and shortcuts keep them.
 - File lists can show their files as a folder tree with a count per folder, switched in the list header or the settings; a folder stages, unstages or discards everything in it.
 - Commits and branches on a GitHub remote have “Open on GitHub” and “Copy Link” in their menus.
 - Each hunk starts with a row that shows 20 more unchanged lines above it and ends with one that shows 20 more below it, each saying how many are hidden.
@@ -14,7 +14,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Changed
 
-- The commit search sits at the left end of the toolbar.
+- The commit search sits at the left end of the toolbar and narrows before anything else gives way, so the window gets as narrow as 900 pt.
 - The copy entries of commit and branch menus read “Copy SHA a1b2c3d” and “Copy Name main”.
 - Copying a SHA, name, path or link shows a toast that says what was copied.
 - The operation banner has one button that leads on, Resolve, Continue or Skip as the state asks, next to Abort, with Skip Commit in Resolve's menu; it turns faintly persimmon while conflicts are open and shortens its text in a narrow window.
