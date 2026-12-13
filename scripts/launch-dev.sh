@@ -2,7 +2,7 @@
 # Builds `GitBonsai Dev.app` and launches it isolated, for checking a change in the real app with a GUI tool (Accessibility tree, screenshots).
 # Usage: scripts/launch-dev.sh [--appearance light|dark] [--language en|de] [--default key=value]… [--foreground] [--no-build] [repository]
 #   Without a repository it generates a small one: main with a tag, a feature branch merged back and one ahead, and GitHub remotes `origin` (octocat) and `upstream` (github) with remote-tracking branches that are never fetched.
-#   The app gets a throwaway home (caches, avatar cache and git configuration live there) and a defaults domain of its own, never the user's: the preferences daemon ignores a changed home, so the script launches a copy of the bundle with its own identifier and deletes that domain afterwards.
+#   The app gets a throwaway home (caches, avatar cache and git configuration live there) and a defaults domain of its own, never the user's: the preferences daemon ignores a changed home, so every launch gets a defaults domain of its own and deletes it afterwards; the copy of the bundle keeps one fixed identifier.
 #   It starts in the background, without taking the keyboard focus or showing in front; --foreground brings it to the front.
 #   Prints the process id, the repository and the home; `kill <pid>` ends it, and the home is removed when the app quits.
 set -euo pipefail
@@ -72,16 +72,19 @@ arguments=($repo)
 [[ -n $language ]] && arguments+=(-AppleLanguages "($language)")
 for pair in $defaults; do arguments+=("-${pair%%=*}" "${pair#*=}"); done
 
-# A copy with its own bundle identifier keeps its preferences apart from the installed and the dev app.
-bundle_id=app.gitbonsai.dev.check-${home:t:e}
+# Every launch runs its own copy of the bundle under one fixed identifier, so a GUI tool's access grant holds across launches and checkouts, and several launches can run side by side. Each keeps its preferences in a defaults domain of its own, named through GITBONSAI_DEFAULTS_DOMAIN.
+bundle_id=app.gitbonsai.dev.check
+defaults_domain=$bundle_id.${home:t:e}
 copy=$home/GitBonsai\ Check.app
 cp -R $app $copy
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $bundle_id" $copy/Contents/Info.plist
-codesign --force --sign - $copy 2>/dev/null
+# A development certificate keeps the copy's signature the same across builds; without one it is signed ad hoc.
+identity=${GITBONSAI_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development/ {print $2; exit}')}
+codesign --force --sign ${identity:--} $copy 2>/dev/null
 
 open_options=(-n)
 (( foreground )) || open_options+=(-g)
-open $open_options --env HOME=$home --env CFFIXED_USER_HOME=$home --env GIT_CONFIG_GLOBAL=$home/.gitconfig $copy --args $arguments
+open $open_options --env GITBONSAI_DEFAULTS_DOMAIN=$defaults_domain --env HOME=$home --env CFFIXED_USER_HOME=$home --env GIT_CONFIG_GLOBAL=$home/.gitconfig $copy --args $arguments
 
 # `open` returns before the app is up; its process is the newest one of the bundle.
 pid=""
@@ -93,11 +96,11 @@ done
 [[ -n $pid ]] || { print -u2 "GitBonsai Dev did not start"; exit 1 }
 
 # The home and the defaults domain go away with the app.
-( while kill -0 $pid 2>/dev/null; do sleep 2; done; defaults delete $bundle_id; rm -f ~/Library/Preferences/$bundle_id.plist; rm -rf $home ) >/dev/null 2>&1 &!
+( while kill -0 $pid 2>/dev/null; do sleep 2; done; defaults delete $defaults_domain; rm -f ~/Library/Preferences/$defaults_domain.plist; rm -rf $home ) >/dev/null 2>&1 &!
 
 print "pid:        $pid"
 print "repository: $repo"
 print "home:       $home"
-print "defaults:   $bundle_id"
+print "defaults:   $defaults_domain"
 print "traces:     /usr/bin/log stream --level debug --predicate 'subsystem == \"app.gitbonsai\"'"
 print "quit:       kill $pid"
