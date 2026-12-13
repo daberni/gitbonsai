@@ -12,6 +12,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 - The interactive rebase sheet starts from git's own todo list, with `fixup!` commits under their targets and squash-merged commits as drop.
 - The sidebar and the detail panel are Liquid Glass panels with the history running underneath.
+- Menu entries name what they act on, such as “Cherry-Pick a1b2c3d onto main” or “Push main”.
 - A remote's last fetch time reads “now”, “5 minutes ago” or “3 weeks ago” instead of seconds and abbreviations.
 - The history's menu on a worktree only offers switching there; the other worktree actions stay in the sidebar.
 

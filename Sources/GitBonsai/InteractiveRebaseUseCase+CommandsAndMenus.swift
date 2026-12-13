@@ -32,7 +32,7 @@ extension InteractiveRebaseUseCase: CommandProvider, CommitMenuContributing {
             .action(LocalizedStringResource("rebase.menu.moveUp", defaultValue: "Move up", bundle: .module), disabledBecause: steps.moveUp.map(\.reason)) { [weak self] in self?.singleStep(.moveUp, commit, branch: branch) },
             .action(LocalizedStringResource("rebase.menu.moveDown", defaultValue: "Move down", bundle: .module), disabledBecause: steps.moveDown.map(\.reason)) { [weak self] in self?.singleStep(.moveDown, commit, branch: branch) },
         ]
-        let drop = MenuEntry.action(LocalizedStringResource("rebase.menu.drop", defaultValue: "Drop Commit", bundle: .module), disabledBecause: steps.drop.map(\.reason)) { [weak self] in self?.singleStep(.drop, commit, branch: branch) }
+        let drop = MenuEntry.action(LocalizedStringResource("rebase.menu.drop", defaultValue: "Drop \(commit.id.pill)", bundle: .module), disabledBecause: steps.drop.map(\.reason)) { [weak self] in self?.singleStep(.drop, commit, branch: branch) }
         return MenuSections(remove: [drop.movingHead], change: changes.map(\.movingHead))
     }
 }

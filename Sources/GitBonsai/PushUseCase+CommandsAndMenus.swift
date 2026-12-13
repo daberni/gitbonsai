@@ -27,10 +27,12 @@ extension PushUseCase: CommandProvider, BranchMenuContributing {
         var branchEntry: MenuEntry
         switch offeredForCurrent {
         case .toUpstream(let branch, let upstream):
-            branchEntry = MenuEntry(LocalizedStringResource("push.menu.branch", defaultValue: "Push \(branch.pill) to \(upstream.trackingBranch.pill)", bundle: .module)) { [weak self] in self?.push(branch, to: upstream) }
+            branchEntry = MenuEntry(LocalizedStringResource("branch.menu.push", defaultValue: "Push \(branch.pill)", bundle: .module)) { [weak self] in self?.push(branch, to: upstream) }
             branchEntry.toolTip = PushUseCase.variant(branch, to: upstream).commandLine
         case .first(let branch):
-            branchEntry = MenuEntry(branch.map { name -> LocalizedStringResource in LocalizedStringResource("push.menu.setUpstream", defaultValue: "Push \(name.pill) and Set Upstream…", bundle: .module) } ?? LocalizedStringResource("push.menu.headSetUpstream", defaultValue: "Push HEAD and Set Upstream…", bundle: .module)) { [weak self] in self?.firstPush() }
+            // A detached HEAD shows as the history's HEAD label does.
+            let name = branch?.pill ?? Pill(text: "HEAD", kind: .branch)
+            branchEntry = MenuEntry(LocalizedStringResource("branch.menu.pushSetUpstream", defaultValue: "Push \(name)…", bundle: .module)) { [weak self] in self?.firstPush() }
         }
         branchEntry.disabledReason = CommandRules.push(state)?.reason.text
         let tags = remotes.map { remote in

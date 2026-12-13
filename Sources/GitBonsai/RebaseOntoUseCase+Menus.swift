@@ -6,7 +6,7 @@ extension RebaseOntoUseCase: BranchMenuContributing, CommitMenuContributing {
     func sections(for menu: BranchMenuContext) -> MenuSections {
         guard menu.place == .sidebar, let current = menu.integrationTarget else { return MenuSections() }
         let name = menu.ref
-        let title = name.kind == .branch ? LocalizedStringResource("branch.menu.rebase", defaultValue: "Rebase \(current.pill) onto \(name.pill)", bundle: .module) : LocalizedStringResource("branch.menu.rebaseRemote", defaultValue: "Rebase \(current.pill) onto \(name.pill)", bundle: .module)
+        let title = LocalizedStringResource("branch.menu.rebase", defaultValue: "Rebase \(current.pill) onto \(name.pill)", bundle: .module)
         return MenuSections(integrate: [MenuEntry(title) { [weak self] in self?.rebase(current, onto: name) }.movingHead])
     }
 

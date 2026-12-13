@@ -400,23 +400,6 @@
         }
       }
     },
-    "branch.menu.mergeRemote" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ in %2$@ mergen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Merge %1$@ into %2$@"
-          }
-        }
-      }
-    },
     "branch.menu.pull" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -475,23 +458,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ auf %@ rebasen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Rebase %1$@ onto %2$@"
-          }
-        }
-      }
-    },
-    "branch.menu.rebaseRemote" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rebase %1$@ auf %2$@"
           }
         },
         "en" : {
@@ -4793,13 +4759,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cherry-pick auf %@"
+            "value" : "Cherry-pick %1$@ auf %2$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Cherry-Pick onto %@"
+            "value" : "Cherry-Pick %1$@ onto %2$@"
           }
         }
       }
@@ -4996,13 +4962,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revert-Commit anlegen"
+            "value" : "Revert-Commit für %@ anlegen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Revert Commit"
+            "value" : "Revert %@"
           }
         }
       }
@@ -13730,57 +13696,6 @@
         }
       }
     },
-    "push.menu.branch" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ nach %@ pushen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Push %1$@ to %2$@"
-          }
-        }
-      }
-    },
-    "push.menu.headSetUpstream" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HEAD pushen und Upstream setzen …"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Push HEAD and Set Upstream…"
-          }
-        }
-      }
-    },
-    "push.menu.setUpstream" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ pushen und Upstream setzen …"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Push %@ and Set Upstream…"
-          }
-        }
-      }
-    },
     "push.menu.tags" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -14584,13 +14499,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Commit verwerfen"
+            "value" : "%@ verwerfen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drop Commit"
+            "value" : "Drop %@"
           }
         }
       }

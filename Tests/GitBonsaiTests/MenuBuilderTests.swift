@@ -222,7 +222,7 @@ final class MenuBuilderTests: XCTestCase {
         XCTAssertEqual(head.entry("Move up")?.disabledReason, "Already the topmost commit")
         XCTAssertTrue(head.entry("Move down")?.isEnabled ?? false)
         let root = tab.controller.rowMenu(for: fixture.root)
-        XCTAssertEqual(root.entry("Drop Commit")?.disabledReason, "The repository’s first commit has no parent")
+        XCTAssertEqual(root.entry("Drop \(fixture.root.short)")?.disabledReason, "The repository’s first commit has no parent")
         XCTAssertEqual(root.entry("Move down")?.disabledReason, "The repository’s first commit has no parent")
     }
 
@@ -285,7 +285,7 @@ final class MenuBuilderTests: XCTestCase {
         XCTAssertEqual(linkedBranchMenu.entry("Switch to Worktree wt")?.isEnabled, true)
         let row = tab.controller.rowMenu(for: fixture.tagged)
         XCTAssertEqual(row.entry("Reset main to here")?.disabledReason, "Rebase in progress")
-        XCTAssertEqual(row.entry("Revert Commit")?.disabledReason, "Rebase in progress")
+        XCTAssertEqual(row.entry("Revert \(fixture.tagged.short)")?.disabledReason, "Rebase in progress")
         XCTAssertEqual(row.entry("Edit Commit Message")?.disabledReason, "Rebase in progress")
         XCTAssertEqual(row.entry("Create Tag…")?.isEnabled, true)
     }

@@ -160,11 +160,11 @@ final class ToolbarAndFileMenuTests: XCTestCase {
     }
 
     func testPushMenuPushesToTheUpstreamOrSetsOneFirst() async throws {
-        XCTAssertEqual(tab.controller.push.toolbarMenu(tab.controller.commandState).outline, [["Push main to origin/main"], ["Push Tags to origin"]])
+        XCTAssertEqual(tab.controller.push.toolbarMenu(tab.controller.commandState).outline, [["Push main"], ["Push Tags to origin"]])
         XCTAssertEqual(tab.controller.push.toolbarMenu(tab.controller.commandState).first?.first?.toolTip, "git push origin refs/heads/main:refs/heads/main")
         try fixture.repo.git("branch", "--unset-upstream", "main")
         await tab.model.loader.refresh()
-        XCTAssertEqual(firstEnabled(tab.controller.push.toolbarMenu(tab.controller.commandState)), "Push main and Set Upstream…")
+        XCTAssertEqual(firstEnabled(tab.controller.push.toolbarMenu(tab.controller.commandState)), "Push main…")
     }
 
     func testPushUsesTheBranchAndUpstreamAsSoonAsTheSnapshotChanges() async throws {
