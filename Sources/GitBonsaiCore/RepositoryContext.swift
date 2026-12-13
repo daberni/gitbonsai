@@ -18,7 +18,19 @@ package final class RepositoryContext {
     }
 
     package func write<T>(undo scope: UndoScope? = nil, operation: String, _ body: () async throws -> T) async throws -> T {
-        try await writes.run(undo: scope, in: worktree, operation: operation, offer: { undoOffer = $0 }, body)
+        let start = ContinuousClock.now
+        Log.useCase.info("start \(Log.subcommand(of: operation), privacy: .public) \(operation, privacy: .private) in \(self.worktree.path.string, privacy: .private)")
+        do {
+            let value = try await writes.run(undo: scope, in: worktree, operation: operation, offer: { undoOffer = $0 }, body)
+            Log.useCase.info("succeeded \(Log.subcommand(of: operation), privacy: .public) \(operation, privacy: .private) in \(start.duration(to: .now), privacy: .public)")
+            return value
+        } catch is CancellationError {
+            Log.useCase.info("cancelled \(Log.subcommand(of: operation), privacy: .public) \(operation, privacy: .private) after \(start.duration(to: .now), privacy: .public)")
+            throw CancellationError()
+        } catch {
+            Log.useCase.error("failed \(Log.subcommand(of: operation), privacy: .public) \(operation, privacy: .private) after \(start.duration(to: .now), privacy: .public): \(Log.kind(of: error), privacy: .public) \(String(describing: error), privacy: .private)")
+            throw error
+        }
     }
 
     func setNotes(_ notes: [StatusLine.Note]) {

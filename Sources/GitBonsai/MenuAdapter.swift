@@ -56,7 +56,6 @@ private extension Array where Element == NSMenuItem {
     }
 }
 
-/// A menu item that runs a closure.
 @MainActor
 final class ActionMenuItem: NSMenuItem {
     private let handler: () -> Void
@@ -74,5 +73,8 @@ final class ActionMenuItem: NSMenuItem {
 
     required init(coder: NSCoder) { fatalError("not used") }
 
-    @objc private func fire() { handler() }
+    @objc private func fire() {
+        Log.command.info("menu item \(self.title, privacy: .private)")
+        handler()
+    }
 }

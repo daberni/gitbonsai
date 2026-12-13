@@ -506,6 +506,7 @@ final class FileListView: NSView {
 
     func perform(_ action: FileRowView.Action, atTableRow row: Int) {
         guard let item = item(atTableRow: row) else { return }
+        Log.command.info("\(String(describing: action), privacy: .public) from file row")
         onAction?(targets(of: item, fitting: action).map(\.selection), action)
     }
 

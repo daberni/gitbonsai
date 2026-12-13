@@ -66,12 +66,12 @@ extension RepositoryLoader {
         switch prepared {
         case .success(let rows): update = rows
         case .failure(let error):
-            if !(error is CancellationError) { onActivity?(.logFailed(error)) }
+            if !(error is CancellationError) { emit(.logFailed(error)) }
             return
         }
         let previousOperation = operationProgress
         apply(read.snapshot, status: read.status, operationProgress: progress)
-        if let refsError = read.refsError { onActivity?(.refsFailed(refsError)) }
+        if let refsError = read.refsError { emit(.refsFailed(refsError)) }
         let diff = history.apply(update)
         let focus: HistoryFocusBehavior = switch requested {
         case .followHead: headSHA == headBefore ? .keepSelection : .current
@@ -79,7 +79,7 @@ extension RepositoryLoader {
         }
         onChange?(.rowsRebuilt(diff, focus))
         onChange?(.repositoryRead(previousOperation: previousOperation))
-        onActivity?(.historyLoaded(refresh: start.duration(to: .now)))
+        emit(.historyLoaded(refresh: start.duration(to: .now)))
         gatherWorktreeStatuses()
     }
 

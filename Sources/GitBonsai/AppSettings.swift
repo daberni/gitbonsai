@@ -169,7 +169,27 @@ final class AppSettings {
         set { defaults.set(newValue, forKey: "lastSettingsSection") }
     }
 
+    /// The preferences a diagnostics export may contain: choices that identify no one. Paths, the license name and accounts stay out; a chosen git or folder list shows only that it is set.
+    var diagnosticSummary: [(key: String, value: String)] {
+        [
+            ("appearance", appearance.rawValue),
+            ("language", language.rawValue),
+            ("historyOrder", historyOrder.rawValue),
+            ("fileListLayout", fileListLayout.rawValue),
+            ("conflictResolver", conflictResolver.rawValue),
+            ("avatarMode", avatarMode.rawValue),
+            ("autoFetchMinutes", String(autoFetchMinutes)),
+            ("fetchOnActivation", String(fetchOnActivation)),
+            ("gitPath", gitPath == nil ? "automatic" : "chosen"),
+            ("repositoryFolders", "\(repositoryFolders.count) folders"),
+            ("defaultEditor", defaultApp(.editor) ?? "first shown"),
+            ("defaultTerminal", defaultApp(.terminal) ?? "first shown"),
+            ("addedApps", "\(addedApps(.editor).count + addedApps(.terminal).count)"),
+        ]
+    }
+
     private func store(_ value: Any?, forKey key: String) {
+        Log.settings.info("\(key, privacy: .public) = \(value.map { String(describing: $0) } ?? "default", privacy: .private)")
         if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
         NotificationCenter.default.post(name: Self.didChange, object: self)
     }

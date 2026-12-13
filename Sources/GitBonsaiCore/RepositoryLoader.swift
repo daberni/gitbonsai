@@ -55,6 +55,20 @@ package final class RepositoryLoader {
 
     package var onActivity: ((Activity) -> Void)?
 
+    func emit(_ activity: Activity) {
+        let path = worktree.path.string
+        switch activity {
+        case .historyReading, .actionNotes: break
+        case .historyLoaded(nil): Log.load.info("history loaded in \(path, privacy: .private)")
+        case .historyLoaded(let duration?): Log.load.info("history refreshed in \(path, privacy: .private) in \(duration, privacy: .public)")
+        case .logFailed(let error): Log.load.error("history failed in \(path, privacy: .private): \(Log.kind(of: error), privacy: .public) \(String(describing: error), privacy: .private)")
+        case .refsFailed(let error): Log.load.error("refs failed in \(path, privacy: .private): \(Log.kind(of: error), privacy: .public) \(String(describing: error), privacy: .private)")
+        case .worktreeSelected(let selected): Log.window.info("worktree selected \(selected.path.string, privacy: .private)")
+        case .worktreeRemoved(let removed, let replacement): Log.window.notice("worktree \(removed.path.string, privacy: .private) disappeared, showing \(replacement.path.string, privacy: .private)")
+        }
+        onActivity?(activity)
+    }
+
     /// Everything the repository's worktrees share: refs, remotes, stashes, config.
     var repository: Repository { state.repository }
     /// The worktree the tab shows, as the last read listed it; rebound when the tab moves to another worktree of the same repository.
@@ -108,6 +122,7 @@ package final class RepositoryLoader {
 
     /// The tab closed: a log still streaming and a refresh under way stop.
     package func close() {
+        if loadTask != nil { Log.load.info("history load cancelled, tab closed: \(self.worktree.path.string, privacy: .private)") }
         loadTask?.cancel()
         loadTask = nil
         runningRefresh?.task.cancel()
@@ -124,7 +139,7 @@ package final class RepositoryLoader {
         onChange?(.worktreeSwitched(worktree))
         onChange?(.snapshotChanged)
         Task {
-            onActivity?(.worktreeSelected(worktree))
+            emit(.worktreeSelected(worktree))
             await refresh(focus: .current)
         }
     }
@@ -147,7 +162,7 @@ package final class RepositoryLoader {
         state.select(replacement)
         onChange?(.worktreeSwitched(replacement))
         onChange?(.snapshotChanged)
-        onActivity?(.worktreeRemoved(removed, replacement: replacement))
+        emit(.worktreeRemoved(removed, replacement: replacement))
         onChange?(.worktreeReplaced(replacement.path))
         return true
     }
@@ -157,7 +172,7 @@ package final class RepositoryLoader {
 
 extension RepositoryLoader {
     package func setNotes(_ notes: [StatusLine.Note]) {
-        onActivity?(.actionNotes(notes))
+        emit(.actionNotes(notes))
     }
 
     package func refresh(notes: [StatusLine.Note], focus: HistoryFocusBehavior) async {

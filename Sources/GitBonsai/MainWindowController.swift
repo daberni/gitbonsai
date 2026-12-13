@@ -79,6 +79,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     func activate(_ index: Int) {
         guard let tab = tabs.activate(index) else { return }
+        Log.window.info("show tab \(index, privacy: .public): \(tab.repository?.repositoryPath.string ?? "empty", privacy: .private)")
         if let welcome = tab.welcome {
             welcome.recents = store.recentRepositories
             welcome.openPaths = tabs.repositoryPaths
@@ -97,6 +98,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     private func close(_ index: Int) {
         guard tabs.indices.contains(index) else { return }
+        Log.window.info("close tab \(index, privacy: .public): \(self.tabs[index].repository?.repositoryPath.string ?? "empty", privacy: .private)")
         if let path = tabs[index].repository?.repositoryPath { closedTabs.push(path: path, index: index) }
         tabs[index].repository?.closed()
         guard let next = tabs.remove(at: index) else {
@@ -290,6 +292,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         guard command.isEnabled else { return NSSound.beep() }
         switch command.action {
         case .run(let perform):
+            command.logRun(from: "menu bar")
             if commandBar.isOpen { commandBar.close() }
             perform()
         case .choose:

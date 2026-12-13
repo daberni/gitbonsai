@@ -40,6 +40,7 @@ final class ActionPrompter: Prompting {
     }
 
     func toast(_ text: RefString, action: ToastAction?) {
+        Log.failure.notice("toast: \(text.plain, privacy: .private)")
         toastView.show(text, action: action)
     }
 
@@ -53,6 +54,7 @@ final class ActionPrompter: Prompting {
     }
 
     func chooseFailureAction<Choice>(title: LocalizedStringResource, summary: LocalizedStringResource, details: String?, buttons: [Confirmation<Choice>.Button]) async -> Choice? {
+        Log.failure.error("sheet: \(title.text, privacy: .private): \(summary.text, privacy: .private)")
         guard let window = await lifecycle.windowWhenShown() else { return nil }
         let sheet = FailureSheet(title: RefString(title), summary: RefString(summary), details: details, actions: buttons, pasteboard: pasteboard)
         return await sheet.run(on: window)

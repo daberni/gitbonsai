@@ -6,6 +6,7 @@ import GraphLayout
 extension RepositoryLoader {
     /// Streams history from scratch. An explicit focus applies even if the previous load has yet to produce a row.
     package func load(focus: HistoryFocusBehavior? = nil) {
+        Log.load.info("history load \(self.loadTask == nil ? "started" : "restarted", privacy: .public) in \(self.worktree.path.string, privacy: .private)")
         loadTask?.cancel()
         worktreeStatusTask?.cancel()
         runningRefresh?.task.cancel()
@@ -31,9 +32,9 @@ extension RepositoryLoader {
         loadTask = nil
         onChange?(.repositoryRead(previousOperation: previousOperation))
         switch outcome {
-        case .finished: onActivity?(.historyLoaded(refresh: nil))
-        case .failed(let error): onActivity?(.logFailed(error))
-        case .cancelled: break
+        case .finished: emit(.historyLoaded(refresh: nil))
+        case .failed(let error): emit(.logFailed(error))
+        case .cancelled: Log.load.info("history load cancelled in \(self.worktree.path.string, privacy: .private)")
         }
         history.writeCommitGraphOnce(of: repository)
     }
@@ -64,7 +65,7 @@ extension RepositoryLoader {
         let (operationProgress, remotes, defaultPullMode) = await (progress, configuredRemotes, pullMode)
         guard !Task.isCancelled else { return }
         apply(prelude.snapshot(refs: (try? refs.get()) ?? RefListing(), remotes: remotes ?? snapshot.remotes, defaultPullMode: defaultPullMode), status: prelude.status, operationProgress: operationProgress)
-        if case .failure(let error) = refs { onActivity?(.refsFailed(error)) }
+        if case .failure(let error) = refs { emit(.refsFailed(error)) }
         seedRemoteFetchTimes()
         gatherWorktreeStatuses()
     }
@@ -81,7 +82,7 @@ extension RepositoryLoader {
             case .shifted: onChange?(.rowsShifted)
             }
         }, onProgress: { duration in
-            onActivity?(.historyReading(duration))
+            emit(.historyReading(duration))
         })
     }
 }

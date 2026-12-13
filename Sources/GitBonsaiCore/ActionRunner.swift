@@ -70,7 +70,10 @@ package struct ActionRunner {
             failed(await failure(error, failed: failed, note: note, status: nil, undo: undo, then: nil, in: worktree, unforced))
             return .failed
         }
-        guard await shouldForce() else { return .declined }
+        guard await shouldForce() else {
+            Log.useCase.info("declined forcing \(forcedNote, privacy: .private)")
+            return .declined
+        }
         return await perform(failed: failed, note: forcedNote, undo: undo) { try await operation($0, true) } == nil ? .succeeded : .failed
     }
 }

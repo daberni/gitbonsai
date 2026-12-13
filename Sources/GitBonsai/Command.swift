@@ -57,6 +57,12 @@ struct Command {
 
     var isEnabled: Bool { disabledReason == nil }
 
+    /// Ids such as `fetch.remote.<name>` carry names after their first segment, so only that segment is public.
+    func logRun(from surface: StaticString) {
+        let family = id.split(separator: ".").first.map(String.init) ?? id
+        Log.command.info("\(family, privacy: .public) (\(self.id, privacy: .private)) from \(String(describing: surface), privacy: .public)")
+    }
+
     init(
         id: String,
         title: LocalizedStringResource,

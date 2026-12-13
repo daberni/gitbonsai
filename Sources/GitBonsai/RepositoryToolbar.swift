@@ -167,10 +167,25 @@ final class RepositoryToolbar: NSView {
         }
     }
 
-    @objc private func runToggleSidebar(_ sender: Any?) { onToggleSidebar?() }
-    @objc private func runToggleDetail(_ sender: Any?) { onToggleDetail?() }
-    @objc func runBranch(_ sender: Any?) { onBranch?() }
-    @objc private func runPop(_ sender: Any?) { onPop?() }
+    @objc private func runToggleSidebar(_ sender: Any?) {
+        Log.command.info("toggleSidebar from toolbar")
+        onToggleSidebar?()
+    }
+
+    @objc private func runToggleDetail(_ sender: Any?) {
+        Log.command.info("toggleDetail from toolbar")
+        onToggleDetail?()
+    }
+
+    @objc func runBranch(_ sender: Any?) {
+        Log.command.info("newBranch from toolbar")
+        onBranch?()
+    }
+
+    @objc private func runPop(_ sender: Any?) {
+        Log.command.info("pop from toolbar")
+        onPop?()
+    }
 
     func showStash(blocker: CommandRules.Blocker?) {
         stash.isEnabled = blocker == nil

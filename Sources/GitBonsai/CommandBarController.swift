@@ -186,6 +186,7 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
         recents.note(steps.count == 1 ? command.id : nil)
         switch command.action {
         case .run(let perform):
+            command.logRun(from: "command bar")
             close()
             perform()
         case .choose(let placeholder, let build):

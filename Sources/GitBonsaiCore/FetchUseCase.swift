@@ -36,10 +36,10 @@ package final class FetchUseCase {
     /// A background fetch updates the fetch status without becoming the fetch the user can cancel. A cancelled fetch is no failure and returns nil.
     package func fetch(_ variant: FetchVariant, background: Bool = false) async -> Error? {
         if !background, remoteActivity.isRunning(.fetch) { return nil }
-        return await remoteActivity.run(.fetch, background: background) { [self] in await performFetch(variant) }
+        return await remoteActivity.run(.fetch, background: background) { [self] in await performFetch(variant, background: background) }
     }
 
-    private func performFetch(_ variant: FetchVariant) async -> Error? {
+    private func performFetch(_ variant: FetchVariant, background: Bool) async -> Error? {
         context.loader?.setNotes([.command("\(variant.commandLine) …")])
         let interval = Signposts.begin("fetch", variant.commandLine)
         defer { interval.end() }
@@ -47,17 +47,21 @@ package final class FetchUseCase {
         let remotes = RemoteFetchStates.remotes(of: variant, configured: context.state.snapshot.remotes)
         let remoteFetch = context.state.remoteFetch
         remoteFetch.began(remotes)
+        Log.useCase.info("start \(background ? "automatic fetch" : "fetch", privacy: .public) \(variant.commandLine, privacy: .private)")
         do {
             try await context.repository.fetch(variant)
+            Log.useCase.info("succeeded \(background ? "automatic fetch" : "fetch", privacy: .public) \(variant.commandLine, privacy: .private) in \(start.duration(to: .now), privacy: .public)")
             remoteFetch.finished(remotes, at: Date(), failure: nil)
             // A fetch moves no local branch and no HEAD, so it never takes the view to HEAD, whether the user or the timer started it.
             await context.loader?.fetchDidFinish(.completed(variant.commandLine, elapsed: start.duration(to: .now)))
             return nil
         } catch is CancellationError {
+            Log.useCase.info("cancelled \(background ? "automatic fetch" : "fetch", privacy: .public) \(variant.commandLine, privacy: .private)")
             remoteFetch.cancelled(remotes)
             await Task { await context.loader?.fetchDidFinish(.cancelled(variant.commandLine)) }.value
             return nil
         } catch {
+            Log.useCase.error("failed \(background ? "automatic fetch" : "fetch", privacy: .public) \(variant.commandLine, privacy: .private) after \(start.duration(to: .now), privacy: .public): \(Log.kind(of: error), privacy: .public) \(String(describing: error), privacy: .private)")
             remoteFetch.finished(remotes, at: Date(), failure: Self.message(of: error))
             await context.loader?.fetchDidFinish(.failed(variant.commandLine, elapsed: start.duration(to: .now), error: error))
             return error

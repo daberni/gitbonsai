@@ -57,14 +57,15 @@ extension MainWindowController {
     }
 
     private func reportNotARepository(_ paths: [FilePath]) {
+        for path in paths { Log.window.notice("not a repository: \(path.string, privacy: .private)") }
         guard let window else { return }
         for path in paths { opener.reportNotARepository(path, on: window) }
     }
 
-    /// Returns the index of the tab that shows the repository.
     private func showRepository(at worktree: Worktree, replacingEmptyTab: Bool = true) -> Int {
         store.noteOpened(worktree.path)
         if let existing = tabs.index(showing: worktree.path) { return existing }
+        Log.window.info("open tab \(worktree.path.string, privacy: .private)")
         let tab = makeTab(for: worktree)
         return replacingEmptyTab ? tabs.add(tab) : tabs.append(tab)
     }
