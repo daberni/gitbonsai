@@ -72,7 +72,7 @@ arguments=($repo)
 [[ -n $language ]] && arguments+=(-AppleLanguages "($language)")
 for pair in $defaults; do arguments+=("-${pair%%=*}" "${pair#*=}"); done
 
-# Every launch runs its own copy of the bundle under one fixed identifier, so a GUI tool's access grant holds across launches and checkouts, and several launches can run side by side. Each keeps its preferences in a defaults domain of its own, named through GITBONSAI_DEFAULTS_DOMAIN.
+# Every launch runs its own copy of the bundle under one fixed identifier, so a GUI tool's access grant holds across launches and checkouts, and each keeps its preferences in a defaults domain of its own, named through GITBONSAI_DEFAULTS_DOMAIN.
 bundle_id=app.gitbonsai.dev.check
 defaults_domain=$bundle_id.${home:t:e}
 copy=$home/GitBonsai\ Check.app
@@ -81,6 +81,27 @@ cp -R $app $copy
 # A development certificate keeps the copy's signature the same across builds; without one it is signed ad hoc.
 identity=${GITBONSAI_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development/ {print $2; exit}')}
 codesign --force --sign ${identity:--} $copy 2>/dev/null
+
+# GUI tools address the check app by its bundle identifier and so reach only one running copy: a write lock lets one check app run at a time, and further launches wait for it to quit (GITBONSAI_CHECK_WAIT seconds, default 1800).
+lock=${TMPDIR:-/tmp/}gitbonsai-check.lock
+touch $lock
+(
+	zmodload zsh/system
+	if ! zsystem flock -t ${GITBONSAI_CHECK_WAIT:-1800} $lock; then print timeout >| $home/.lock-state; exit; fi
+	print held >| $home/.lock-state
+	until [[ -s $home/.pid ]]; do [[ -e $home/.abort ]] && exit; sleep 0.2; done
+	app_pid=$(<$home/.pid)
+	print $app_pid >| $lock.pid
+	while kill -0 $app_pid 2>/dev/null; do sleep 2; done
+	# The home and the defaults domain go away with the app; the lock goes with this subshell.
+	defaults delete $defaults_domain; rm -f ~/Library/Preferences/$defaults_domain.plist; rm -rf $home
+) >/dev/null 2>&1 &!
+waited=0
+until [[ -s $home/.lock-state ]]; do
+	(( waited++ )) || print -u2 "waiting for the running check app to quit (pid $(cat $lock.pid 2>/dev/null))…"
+	sleep 0.5
+done
+[[ $(<$home/.lock-state) == held ]] || { print -u2 "the running check app did not quit in time"; rm -rf $home; exit 1 }
 
 open_options=(-n)
 (( foreground )) || open_options+=(-g)
@@ -93,10 +114,8 @@ for _ in {1..50}; do
 	[[ -n $pid ]] && break
 	sleep 0.1
 done
-[[ -n $pid ]] || { print -u2 "GitBonsai Dev did not start"; exit 1 }
-
-# The home and the defaults domain go away with the app.
-( while kill -0 $pid 2>/dev/null; do sleep 2; done; defaults delete $defaults_domain; rm -f ~/Library/Preferences/$defaults_domain.plist; rm -rf $home ) >/dev/null 2>&1 &!
+[[ -n $pid ]] || { touch $home/.abort; print -u2 "GitBonsai Dev did not start"; exit 1 }
+print $pid >| $home/.pid
 
 print "pid:        $pid"
 print "repository: $repo"
