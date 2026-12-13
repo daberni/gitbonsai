@@ -80,6 +80,16 @@ extension Theme {
         static let afterTrafficLights: CGFloat = 14
     }
 
+    /// Sidebar and detail panel beside the history: their dividers, collapsing and the toolbar toggles.
+    enum Panels {
+        /// Gap between a panel and the history; the panels float as glass, so it is never drawn.
+        static let divider: CGFloat = 1
+        /// How far beyond its gap a divider can be grabbed.
+        static let grab: CGFloat = 4
+        /// How long a panel takes to slide in or out.
+        static let slideDuration: CFTimeInterval = 0.2
+    }
+
     enum Sidebar {
         /// Width of a new window's sidebar, and what a double click on its divider goes back to.
         static let defaultWidth: CGFloat = 264

@@ -37,15 +37,21 @@ final class SessionStore {
         set { defaults.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "windowPlacement") }
     }
 
-    /// Widths of the sidebar and the detail panel; nil until the user dragged a divider.
-    var panelWidths: (sidebar: CGFloat, detail: CGFloat)? {
-        guard let sidebar = defaults.object(forKey: "sidebarWidth") as? Double, let detail = defaults.object(forKey: "detailWidth") as? Double else { return nil }
-        return (sidebar, detail)
+    /// Widths of the sidebar and the detail panel and whether each is shown, as the user left them; defaults for what was never changed.
+    var panelWidths: PanelWidths {
+        PanelWidths(
+            sidebar: (defaults.object(forKey: "sidebarWidth") as? Double).map { CGFloat($0) } ?? Theme.Sidebar.defaultWidth,
+            detail: (defaults.object(forKey: "detailWidth") as? Double).map { CGFloat($0) } ?? Theme.Detail.defaultWidth,
+            showsSidebar: defaults.object(forKey: "showsSidebar") as? Bool ?? true,
+            showsDetail: defaults.object(forKey: "showsDetail") as? Bool ?? true
+        )
     }
 
-    func savePanelWidths(sidebar: CGFloat, detail: CGFloat) {
-        defaults.set(Double(sidebar), forKey: "sidebarWidth")
-        defaults.set(Double(detail), forKey: "detailWidth")
+    func savePanelWidths(_ widths: PanelWidths) {
+        defaults.set(Double(widths.sidebar), forKey: "sidebarWidth")
+        defaults.set(Double(widths.detail), forKey: "detailWidth")
+        defaults.set(widths.showsSidebar, forKey: "showsSidebar")
+        defaults.set(widths.showsDetail, forKey: "showsDetail")
     }
 
     /// Which sidebar sections and folders of the repository at `path` were collapsed.

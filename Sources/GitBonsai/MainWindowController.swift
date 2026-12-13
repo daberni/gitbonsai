@@ -28,8 +28,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         opener = RepositoryOpener(settings: context.settings)
         commandBar = CommandBarController(persistence: context.persistence)
         let store = context.sessions
-        let saved = store.panelWidths
-        panelWidths = saved.map { PanelWidths(sidebar: $0.sidebar, detail: $0.detail) } ?? PanelWidths()
+        panelWidths = store.panelWidths
         let window = TabSwitchingWindow(contentRect: NSRect(origin: .zero, size: Theme.Window.defaultSize), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
@@ -50,7 +49,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         frameKeeper.restore()
         panelWidths.onChange = { [weak self] in
             guard let self else { return }
-            store.savePanelWidths(sidebar: panelWidths.sidebar, detail: panelWidths.detail)
+            store.savePanelWidths(panelWidths)
         }
         buildContent()
     }

@@ -41,6 +41,11 @@ final class RepositoryToolbar: NSView {
     let searchField = CommitSearchField()
     private var opening = NSStackView()
     private var actions = NSStackView()
+    /// The standard pair at both ends: the sidebar toggle by the window's leading edge, the detail panel's at the trailing one.
+    var onToggleSidebar: (() -> Void)?
+    var onToggleDetail: (() -> Void)?
+    private lazy var sidebarToggle = panelToggle("sidebar.left", #selector(runToggleSidebar(_:)), identifier: "toolbar.toggleSidebar")
+    private lazy var detailToggle = panelToggle("sidebar.right", #selector(runToggleDetail(_:)), identifier: "toolbar.toggleDetail")
 
     init() {
         super.init(frame: .zero)
@@ -65,7 +70,8 @@ final class RepositoryToolbar: NSView {
             button.runningMenu = { [weak self] in self?.cancelMenu(kind) ?? NSMenu() }
         }
 
-        for view in [actions, searchField, opening, behindBadge, aheadBadge] { addSubview(view) }
+        for toggle in [sidebarToggle, detailToggle] { toggle.translatesAutoresizingMaskIntoConstraints = false }
+        for view in [sidebarToggle, actions, searchField, opening, detailToggle, behindBadge, aheadBadge] { addSubview(view) }
         for (badge, button) in [(behindBadge, pull), (aheadBadge, push)] {
             NSLayoutConstraint.activate([
                 badge.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: Theme.Badge.overhang),
@@ -75,9 +81,13 @@ final class RepositoryToolbar: NSView {
         NSLayoutConstraint.activate([
             actions.centerXAnchor.constraint(equalTo: centerXAnchor),
             actions.centerYAnchor.constraint(equalTo: centerYAnchor),
-            searchField.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
+            sidebarToggle.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
+            sidebarToggle.centerYAnchor.constraint(equalTo: centerYAnchor),
+            detailToggle.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
+            detailToggle.centerYAnchor.constraint(equalTo: centerYAnchor),
+            searchField.leadingAnchor.constraint(equalTo: sidebarToggle.trailingAnchor, constant: Theme.Space.s),
             searchField.centerYAnchor.constraint(equalTo: centerYAnchor),
-            opening.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
+            opening.trailingAnchor.constraint(equalTo: detailToggle.leadingAnchor, constant: -Theme.Space.s),
             opening.centerYAnchor.constraint(equalTo: centerYAnchor),
             searchField.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.Window.searchWidth),
             searchField.widthAnchor.constraint(greaterThanOrEqualToConstant: Theme.Toolbar.searchMinWidth),
@@ -100,7 +110,8 @@ final class RepositoryToolbar: NSView {
     override func layout() {
         let fullWidth = openEditor.width(with: openTitles.editor) + openIn.width(with: openTitles.openIn) + opening.spacing
         let actionsEnd = bounds.midX + actions.fittingSize.width / 2
-        let compact = bounds.maxX - Theme.Space.m - fullWidth < actionsEnd + Theme.Space.s
+        let openingEnd = bounds.maxX - Theme.Space.m - detailToggle.fittingSize.width - Theme.Space.s
+        let compact = openingEnd - fullWidth < actionsEnd + Theme.Space.s
         let editorTitle = compact ? openTitles.editorShort : openTitles.editor
         if openEditor.title != editorTitle {
             openEditor.title = editorTitle
@@ -126,6 +137,35 @@ final class RepositoryToolbar: NSView {
         return button
     }
 
+    /// Icon-only toggles as in Finder, Xcode or Pages: borderless until hovered.
+    private func panelToggle(_ symbol: String, _ action: Selector, identifier: String) -> NSButton {
+        let button = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage(), target: self, action: action)
+        button.bezelStyle = .toolbar
+        button.isBordered = true
+        button.showsBorderOnlyWhileMouseInside = true
+        button.controlSize = .large
+        button.setAccessibilityIdentifier(identifier)
+        return button
+    }
+
+    /// Names each toggle after what a click on it does now, with its shortcut.
+    func showPanels(sidebar: Bool, detail: Bool) {
+        let sidebarTitle: LocalizedStringResource
+        if sidebar { sidebarTitle = LocalizedStringResource("command.hideSidebar.title", defaultValue: "Hide sidebar", bundle: .module) } else { sidebarTitle = LocalizedStringResource("command.showSidebar.title", defaultValue: "Show sidebar", bundle: .module) }
+        let detailTitle: LocalizedStringResource
+        if detail { detailTitle = LocalizedStringResource("command.hideDetail.title", defaultValue: "Hide detail panel", bundle: .module) } else { detailTitle = LocalizedStringResource("command.showDetail.title", defaultValue: "Show detail panel", bundle: .module) }
+        for (button, title, spec) in [(sidebarToggle, sidebarTitle, CommandSpec.toggleSidebar), (detailToggle, detailTitle, CommandSpec.toggleDetail)] {
+            button.setAccessibilityLabel(title.text)
+            guard let shortcut = spec.shortcut?.display else {
+                button.toolTip = title.text
+                continue
+            }
+            button.toolTip = String(localized: "toolbar.panelToggle.toolTip", defaultValue: "\(title.text) (\(shortcut))", bundle: .module, comment: "Tooltip of the toolbar's sidebar and detail panel toggles: what a click does and its shortcut.")
+        }
+    }
+
+    @objc private func runToggleSidebar(_ sender: Any?) { onToggleSidebar?() }
+    @objc private func runToggleDetail(_ sender: Any?) { onToggleDetail?() }
     @objc func runBranch(_ sender: Any?) { onBranch?() }
     @objc private func runPop(_ sender: Any?) { onPop?() }
 

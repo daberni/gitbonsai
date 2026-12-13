@@ -10,6 +10,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - File lists can show their files as a folder tree with a count per folder, switched in the list header or the settings; a folder stages, unstages or discards everything in it.
 - Commits and branches on a GitHub remote have “Open on GitHub” and “Copy Link” in their menus.
 - Each hunk starts with a row that shows 20 more unchanged lines above it and ends with one that shows 20 more below it, each saying how many are hidden.
+- Buttons at both ends of the toolbar, the View menu, ⌃⌘S and ⌥⌘I hide and show the sidebar and the detail panel; dragging a panel's edge past its minimum width collapses it.
 
 ### Changed
 
@@ -20,6 +21,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Fixed
 
 - Unstaging a renamed file takes the rename out of the index as a whole, its original path included.
+- The detail panel can be resized by dragging its edge again.
 - A click on empty space in the history keeps the selected commit and its details.
 - The “Old” and “New” captions of the swipe and onion-skin image diff no longer overlap on narrow images.
 

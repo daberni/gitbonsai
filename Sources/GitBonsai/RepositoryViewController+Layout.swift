@@ -39,6 +39,10 @@ extension RepositoryViewController {
             (history.view, { [weak self] insets in self?.history.columnsController.setInsets(leading: insets.leading, trailing: insets.trailing) }),
             (diff.view, { [weak self] insets in self?.diff.sideInsets = insets }),
         ]
+        split.onVisibilityChange = { [weak self] in self?.showPanelToggles() }
+        toolbar.onToggleSidebar = { [weak self] in self?.split.toggleSidebar() }
+        toolbar.onToggleDetail = { [weak self] in self?.split.toggleDetail() }
+        showPanelToggles()
         split.onHistoryInsets = { [weak self] leading, trailing in
             self?.historyPane.sideInsets = (leading, trailing)
             bannerLeading.constant = leading
@@ -78,5 +82,9 @@ extension RepositoryViewController {
             undo.button.centerYAnchor.constraint(equalTo: statusBar.centerYAnchor),
         ])
         toast.install(in: view, above: historyPane)
+    }
+
+    func showPanelToggles() {
+        toolbar.showPanels(sidebar: split.showsSidebar, detail: split.showsDetail)
     }
 }

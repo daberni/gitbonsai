@@ -5,36 +5,82 @@ import XCTest
 /// The history runs underneath both panels; whatever moves a divider, it keeps the full width and learns the panels' widths as its insets.
 @MainActor
 final class PanelSplitViewTests: XCTestCase {
-    func testMovingTheSidebarDividerKeepsTheHistoryUnderneathAndUpdatesItsInsets() {
-        let sidebar = NSView()
-        let history = NSView()
-        let split = PanelSplitView(sidebar: sidebar, history: history, detail: NSView())
+    func testDraggingTheDetailDividerResizesTheDetailPanelAndTheHistoryInsets() throws {
+        let (split, window, panels) = makeSplit()
         var insets: (leading: CGFloat, trailing: CGFloat) = (0, 0)
         split.onHistoryInsets = { leading, trailing in insets = (leading, trailing) }
-        split.frame = NSRect(x: 0, y: 0, width: 1400, height: 600)
-        split.layoutSubtreeIfNeeded()
-        let position = Theme.Sidebar.widths.lowerBound + Theme.Space.xl
+        let divider = split.dividerFrame(at: 1)
+        let start = NSPoint(x: divider.midX, y: divider.midY)
 
-        split.setPosition(position, ofDividerAt: 0)
+        XCTAssertTrue(split.hitTest(split.convert(start, to: split.superview)) === split, "the detail divider must be grabbable")
+        try drag(split, in: window, from: start, by: -Theme.Space.xl * 2)
 
-        XCTAssertEqual(history.frame.minX, 0)
-        XCTAssertEqual(history.frame.width, split.bounds.width)
-        XCTAssertEqual(insets.leading, sidebar.frame.maxX + split.dividerThickness)
+        XCTAssertEqual(panels.detail.frame.width, Theme.Detail.defaultWidth + Theme.Space.xl * 2)
+        XCTAssertEqual(panels.history.frame.width, split.bounds.width)
+        XCTAssertEqual(insets.trailing, split.bounds.width - panels.detail.frame.minX + Theme.Panels.divider)
     }
 
-    func testMovingTheDetailDividerKeepsTheHistoryUnderneathAndUpdatesItsInsets() {
-        let detail = NSView()
-        let history = NSView()
-        let split = PanelSplitView(sidebar: NSView(), history: history, detail: detail)
-        var insets: (leading: CGFloat, trailing: CGFloat) = (0, 0)
-        split.onHistoryInsets = { leading, trailing in insets = (leading, trailing) }
-        split.frame = NSRect(x: 0, y: 0, width: 1400, height: 600)
-        split.layoutSubtreeIfNeeded()
+    func testDraggingTheSidebarDividerResizesTheSidebar() throws {
+        let (split, window, panels) = makeSplit()
+        let divider = split.dividerFrame(at: 0)
 
-        split.setPosition(split.bounds.width - Theme.Detail.widths.upperBound, ofDividerAt: 1)
+        try drag(split, in: window, from: NSPoint(x: divider.midX, y: divider.midY), by: Theme.Space.xl)
 
-        XCTAssertEqual(history.frame.width, split.bounds.width)
-        XCTAssertEqual(insets.trailing, split.bounds.width - detail.frame.minX + split.dividerThickness)
+        XCTAssertEqual(panels.sidebar.frame.width, Theme.Sidebar.defaultWidth + Theme.Space.xl)
+    }
+
+    /// Past half its minimum width a panel collapses and keeps the width it had before the drag; only its toggle brings it back.
+    func testDraggingADividerPastHalfTheMinimumCollapsesThePanelAndKeepsItsWidth() throws {
+        let (split, window, _) = makeSplit()
+        let divider = split.dividerFrame(at: 1)
+
+        try drag(split, in: window, from: NSPoint(x: divider.midX, y: divider.midY), by: Theme.Detail.defaultWidth - Theme.Detail.widths.lowerBound / 2 + 1)
+
+        XCTAssertFalse(split.showsDetail)
+        XCTAssertEqual(split.widths.detail, Theme.Detail.defaultWidth)
+        XCTAssertFalse(split.hitTest(NSPoint(x: split.bounds.width - 1, y: divider.midY)) === split, "a collapsed panel has no divider to grab")
+    }
+
+    /// The width is saved once, when the drag ends, not on every move.
+    func testADividerDragSavesTheWidthOnlyOnRelease() throws {
+        let (split, window, _) = makeSplit()
+        var saves = 0
+        split.widths.onChange = { saves += 1 }
+        let divider = split.dividerFrame(at: 0)
+        let start = NSPoint(x: divider.midX, y: divider.midY)
+        func event(_ type: NSEvent.EventType, _ x: CGFloat) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: type, location: split.convert(NSPoint(x: x, y: start.y), to: nil), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+
+        split.mouseDown(with: try event(.leftMouseDown, start.x))
+        split.mouseDragged(with: try event(.leftMouseDragged, start.x + 10))
+        split.mouseDragged(with: try event(.leftMouseDragged, start.x + 20))
+        XCTAssertEqual(saves, 0)
+        split.mouseUp(with: try event(.leftMouseUp, start.x + 20))
+
+        XCTAssertEqual(saves, 1)
+        XCTAssertEqual(split.widths.sidebar, Theme.Sidebar.defaultWidth + 20)
+    }
+
+    private func makeSplit() -> (PanelSplitView, NSWindow, (sidebar: NSView, history: NSView, detail: NSView)) {
+        let panels = (sidebar: NSView(), history: NSView(), detail: NSView())
+        let split = PanelSplitView(sidebar: panels.sidebar, history: panels.history, detail: panels.detail)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1400, height: 600), styleMask: [.borderless], backing: .buffered, defer: true)
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 1400, height: 600))
+        window.contentView = container
+        container.addSubview(split)
+        split.frame = container.bounds
+        return (split, window, panels)
+    }
+
+    private func drag(_ split: PanelSplitView, in window: NSWindow, from start: NSPoint, by dx: CGFloat) throws {
+        func event(_ type: NSEvent.EventType, _ point: NSPoint) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(with: type, location: split.convert(point, to: nil), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        }
+        let end = NSPoint(x: start.x + dx, y: start.y)
+        split.mouseDown(with: try event(.leftMouseDown, start))
+        split.mouseDragged(with: try event(.leftMouseDragged, end))
+        split.mouseUp(with: try event(.leftMouseUp, end))
     }
 
     /// Empty glass belongs to its panel: a click there must not reach the history row underneath and select a commit.

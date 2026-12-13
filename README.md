@@ -51,6 +51,8 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 
 ### Sidebar
 
+The sidebar and the detail panel float over the history. Drag their edges to resize them, double-click an edge for the default width; the buttons at both ends of the toolbar, ⌃⌘S and ⌥⌘I hide and show them, and dragging an edge past its minimum width collapses the panel.
+
 The sidebar is ordered by how often you need things:
 
 - **Worktrees** — every worktree with its branch and how many changes it has; click shows its HEAD in the history, double-click switches to it. The + creates a new worktree.

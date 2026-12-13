@@ -19534,6 +19534,24 @@
         }
       }
     },
+    "toolbar.panelToggle.toolTip" : {
+      "comment" : "Tooltip of the toolbar's sidebar and detail panel toggles: what a click does and its shortcut.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (%2$@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (%2$@)"
+          }
+        }
+      }
+    },
     "toolbar.pop.title" : {
       "comment" : "Toolbar button that pops the latest stash.",
       "extractionState" : "extracted_with_value",
