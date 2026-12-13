@@ -49,7 +49,7 @@ final class DetailView: NSView {
 
     /// Pictures of the commit's people.
     let avatars: AvatarStore
-    let pasteboard: Pasteboard
+    let copier: CopyCommands
 
     /// The tab shows another worktree; the panel shows something new right after.
     func use(_ newModel: DetailViewModel) {
@@ -57,11 +57,11 @@ final class DetailView: NSView {
         files.use(newModel)
     }
 
-    init(model: DetailViewModel, avatars: AvatarStore, pasteboard: Pasteboard) {
+    init(model: DetailViewModel, avatars: AvatarStore, copier: CopyCommands) {
         self.model = model
         files = DetailFilesController(model: model)
         self.avatars = avatars
-        self.pasteboard = pasteboard
+        self.copier = copier
         super.init(frame: .zero)
         stack.orientation = .vertical
         stack.alignment = .leading

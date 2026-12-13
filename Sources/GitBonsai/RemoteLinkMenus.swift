@@ -6,7 +6,7 @@ import GitEngine
 @MainActor
 struct RemoteLinkMenus: CommitMenuContributing, BranchMenuContributing {
     let links: RemoteLinkUseCase
-    let pasteboard: Pasteboard
+    let copier: CopyCommands
 
     /// With several remotes that have the commit, each entry opens a submenu of them; with none, the entries say why they cannot run.
     func sections(for row: CommitMenuContext, subject _: PillRef?) -> MenuSections {
@@ -16,7 +16,7 @@ struct RemoteLinkMenus: CommitMenuContributing, BranchMenuContributing {
         let openTitle = LocalizedStringResource("commit.menu.openOnHost", defaultValue: "Open Commit on \(service)", bundle: .module, comment: "%@ is a hosting service such as GitHub")
         let copyTitle = LocalizedStringResource("commit.menu.copyLink", defaultValue: "Copy Commit Link", bundle: .module)
         let open: (RemoteLinkUseCase.CommitLink) -> Void = { NSWorkspace.shared.open($0.link.url) }
-        let copy: (RemoteLinkUseCase.CommitLink) -> Void = { [pasteboard] in pasteboard.copy($0.link.url.absoluteString) }
+        let copy: (RemoteLinkUseCase.CommitLink) -> Void = { [copier] in copier.copy($0.link.url.absoluteString, toast: CopyCommands.copiedLink(to: commit.pill)) }
         switch found.count {
         case 0:
             let reason = String(localized: "commit.menu.notOnHost", defaultValue: "No remote on \(service) has this commit yet.", bundle: .module, comment: "%@ is a hosting service such as GitHub")
@@ -36,7 +36,7 @@ struct RemoteLinkMenus: CommitMenuContributing, BranchMenuContributing {
         let service = link.service.displayName
         let url = link.url
         let open = MenuEntry(LocalizedStringResource("branch.menu.openOnHost", defaultValue: "Open Branch on \(service)", bundle: .module, comment: "%@ is a hosting service such as GitHub")) { NSWorkspace.shared.open(url) }
-        let copy = MenuEntry(LocalizedStringResource("branch.menu.copyLink", defaultValue: "Copy Branch Link", bundle: .module)) { [pasteboard] in pasteboard.copy(url.absoluteString) }
+        let copy = MenuEntry(LocalizedStringResource("branch.menu.copyLink", defaultValue: "Copy Branch Link", bundle: .module)) { [copier, ref = menu.ref] in copier.copy(url.absoluteString, toast: CopyCommands.copiedLink(to: ref.pill)) }
         return MenuSections(copy: [open, copy])
     }
 }

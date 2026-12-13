@@ -96,7 +96,8 @@ extension DetailView {
             // A button reports its baseline from its own font, not its attributed title's; the parents line up on it.
             copy.font = Theme.bodyMedium
             copy.imagePosition = .imageTrailing
-            showCopyIcon(on: copy, copied: false)
+            copy.image = Self.copyIcon()
+            copy.toolTip = String(localized: "detail.meta.copySHAToolTip", defaultValue: "Copy the full SHA, with ⌥ the short one: \(copySHA.full)", bundle: .module)
             keep(copy, in: row)
             copyButton = copy
             // The pill's glyph, not its ground, sits on the panel's padding: flush with the text below and as far from the panel's top as from its side.
@@ -161,39 +162,17 @@ extension DetailView {
         return grid
     }
 
-    /// A click copies the full SHA, ⌥-click the short one; the icon turns into a checkmark for a moment as the confirmation.
-    @objc private func copyCommitSHA(_ sender: NSButton) {
+    /// A click copies the full SHA, ⌥-click the short one; a toast confirms it.
+    @objc private func copyCommitSHA(_: NSButton) {
         let short = NSApp.currentEvent?.modifierFlags.contains(.option) == true
-        pasteboard.copy(short ? copySHA.short : copySHA.full)
-        showCopyIcon(on: sender, copied: true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + M.copiedFeedback) { [weak self, weak sender] in
-            guard let self, let sender else { return }
-            showCopyIcon(on: sender, copied: false)
-        }
+        copier.copy(short ? copySHA.short : copySHA.full, toast: CopyCommands.copied(Pill(text: copySHA.short, kind: .commit)))
     }
 
-    private func showCopyIcon(on button: NSButton, copied: Bool) {
-        button.image = Self.copyIcon(copied: copied)
-        button.toolTip = copied ? String(localized: "common.copied", defaultValue: "Copied", bundle: .module) : String(localized: "detail.meta.copySHAToolTip", defaultValue: "Copy the full SHA, with ⌥ the short one: \(copySHA.full)", bundle: .module)
-    }
-
-    /// Both states share the box and the alignment rect of the copy symbol, so the checkmark changes neither the button's size nor its baseline and nothing around it moves.
-    private static func copyIcon(copied: Bool) -> NSImage? {
-        let configuration = NSImage.SymbolConfiguration(pointSize: Theme.monoSmall.pointSize, weight: .regular).applying(.init(paletteColors: [copied ? Theme.moss : Theme.inkMuted]))
-        guard let copy = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else { return nil }
-        guard copied, let check = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)?.withSymbolConfiguration(configuration) else {
-            copy.accessibilityDescription = String(localized: "common.copySHA", defaultValue: "Copy SHA", bundle: .module)
-            return copy
-        }
-        let box = copy.size
-        let icon = NSImage(size: box, flipped: false) { rect in
-            let size = check.size
-            check.draw(in: CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height))
-            return true
-        }
-        icon.alignmentRect = copy.alignmentRect
-        icon.accessibilityDescription = String(localized: "common.copied", defaultValue: "Copied", bundle: .module)
-        return icon
+    private static func copyIcon() -> NSImage? {
+        let configuration = NSImage.SymbolConfiguration(pointSize: Theme.monoSmall.pointSize, weight: .regular).applying(.init(paletteColors: [Theme.inkMuted]))
+        let copy = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+        copy?.accessibilityDescription = String(localized: "common.copySHA", defaultValue: "Copy SHA", bundle: .module)
+        return copy
     }
 
     @objc private func openParent(_ sender: NSButton) {

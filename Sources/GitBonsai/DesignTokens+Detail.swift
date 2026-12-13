@@ -26,7 +26,7 @@ extension Theme {
         static let headlineLines = 2
         /// Between the lines of the trailer block under the message.
         static let trailerRowGap = Space.xs
-        /// How long the copy icon shows its checkmark.
+        /// How long the failure sheet's copy button reads “Copied”.
         static let copiedFeedback: TimeInterval = 1
         /// How long a commit's file list may take before the previous one gives way to a loading note.
         static let loadingDelay: Duration = .milliseconds(150)
