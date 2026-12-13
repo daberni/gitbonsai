@@ -45,9 +45,9 @@ extension RepositoryViewController: WorktreeLockDelegate, RemoveWorktreeDelegate
 // MARK: - Navigation
 
 extension RepositoryViewController: BranchMenuContributing, WorktreeMenuContributing {
-    func worktreeMenuSections(_ worktree: Worktree, isShown: Bool, in place: WorktreeMenuPlace) -> MenuSections {
+    func worktreeMenuSections(_ worktree: Worktree, isShown: Bool) -> MenuSections {
         let contributors: [any WorktreeMenuContributing] = [self, openRepository, removeWorktree, lockWorktree, copyCommands]
-        return contributors.reduce(MenuSections()) { $0 + $1.sections(for: worktree, isShown: isShown, in: place) }
+        return contributors.reduce(MenuSections()) { $0 + $1.sections(for: worktree, isShown: isShown) }
     }
 
     func switchToWorktree(at path: FilePath) {
@@ -78,8 +78,8 @@ extension RepositoryViewController: BranchMenuContributing, WorktreeMenuContribu
         return MenuSections(goThere: [worktreeSwitchEntry(worktree)])
     }
 
-    func sections(for worktree: Worktree, isShown: Bool, in place: WorktreeMenuPlace) -> MenuSections {
-        guard place != .branchSubmenu, canSwitch(to: worktree, isShown: isShown) else { return MenuSections() }
+    func sections(for worktree: Worktree, isShown: Bool) -> MenuSections {
+        guard canSwitch(to: worktree, isShown: isShown) else { return MenuSections() }
         return MenuSections(goThere: [worktreeSwitchEntry(worktree)])
     }
 

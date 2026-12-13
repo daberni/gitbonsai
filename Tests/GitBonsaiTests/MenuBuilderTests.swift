@@ -235,31 +235,27 @@ final class MenuBuilderTests: XCTestCase {
         XCTAssertEqual(tab.controller.sidebarMenu(for: .worktree(other, isCurrent: true)).outline, [["Show in Finder", "Open in Terminal"], ["Remove… (Currently open)"], ["Lock…"], ["Copy Path"]])
     }
 
-    /// A branch checked out in another worktree leads with that worktree's menu, which can remove it; the branch's own section switches there, so the submenu does not.
-    func testPillOfABranchInAnotherWorktreeLeadsWithTheWorktreeMenu() throws {
+    /// The history offers only switching to another worktree; its own actions stay in the sidebar.
+    func testPillOfABranchInAnotherWorktreeOnlySwitchesThere() throws {
         let menu = tab.controller.pillMenu(for: fixture.head, ref: .branch("other"))
-        let leading = try XCTUnwrap(menu.first?.first)
-        XCTAssertEqual(leading.plainTitle, "wt")
-        XCTAssertEqual(leading.submenu?.outline, [["Show in Finder", "Open in Terminal"], ["Remove…"], ["Lock…"], ["Copy Path"]])
+        XCTAssertNil(menu.joined().first { $0.plainTitle == "wt" }, "no worktree submenu")
         XCTAssertNotNil(menu.entry("Switch to Worktree wt"))
+        XCTAssertNil(menu.entry("Lock…"))
         XCTAssertNotNil(menu.entry("Copy \(short(fixture.head))"), "the commit section follows")
     }
 
-    /// Another worktree's detached HEAD has a pill of its own: the worktree's menu zipped with the commit section, the worktree's entries first in each group.
-    func testDetachedWorktreePillZipsTheWorktreeWithItsCommit() async throws {
+    /// Another worktree's detached HEAD has a pill of its own: switching there leads, then the commit section, with none of the worktree's own actions.
+    func testDetachedWorktreePillOnlySwitchesThere() async throws {
         let path = fixture.repo.url.deletingLastPathComponent().appendingPathComponent("detached").path
         try fixture.repo.git("worktree", "add", "-q", "--detach", path, fixture.tagged)
         await tab.model.loader.refresh()
         let listed = try XCTUnwrap(tab.model.state.snapshot.worktrees.first { $0.worktree.path.lastComponent?.string == "detached" }).worktree.path
         let menu = tab.controller.pillMenu(for: fixture.tagged, ref: .worktree(listed))
-        XCTAssertEqual(Array(menu.outline.first?.prefix(3) ?? []), ["Switch to Worktree detached", "Show in Finder", "Open in Terminal"])
-        let removeGroup = try XCTUnwrap(menu.outline.first { $0.contains("Remove Worktree…") })
-        XCTAssertEqual(removeGroup.first, "Remove Worktree…")
-        XCTAssertTrue(menu.entry("Remove Worktree…")?.isEnabled ?? false)
-        XCTAssertNotNil(menu.entry("Lock…"))
-        XCTAssertNotNil(menu.entry("Copy Path"))
+        XCTAssertEqual(menu.outline.first?.first, "Switch to Worktree detached")
+        for title in ["Show in Finder", "Open in Terminal", "Remove Worktree…", "Remove…", "Lock…", "Copy Path"] {
+            XCTAssertNil(menu.entry(title), title)
+        }
         XCTAssertEqual(menu.outline.last?.contains("Copy \(short(fixture.tagged))"), true)
-        XCTAssertEqual(menu.joined().filter { $0.plainTitle.hasPrefix("Switch to") }.count, 1)
     }
 
     /// A worktree whose folder is gone offers only removing git's record of it.

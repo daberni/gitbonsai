@@ -50,7 +50,7 @@ struct CopyCommands: CommandProvider, BranchMenuContributing, CommitMenuContribu
         return MenuSections(copy: [name, sha(commit)])
     }
 
-    func sections(for worktree: Worktree, isShown _: Bool, in _: WorktreeMenuPlace) -> MenuSections {
+    func sections(for worktree: Worktree, isShown _: Bool) -> MenuSections {
         guard !worktree.isPrunable else { return MenuSections() }
         let path = worktree.path.string
         return MenuSections(copy: [MenuEntry(LocalizedStringResource("worktree.menu.copyPath", defaultValue: "Copy Path", bundle: .module)) { [pasteboard] in pasteboard.copy(path) }])

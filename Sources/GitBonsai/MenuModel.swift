@@ -133,14 +133,6 @@ struct BranchMenuContext {
     }
 }
 
-enum WorktreeMenuPlace {
-    case sidebar
-    /// The worktree shares a menu with a commit, so Remove names the worktree explicitly.
-    case historyPill
-    /// The enclosing branch menu already offers the switch.
-    case branchSubmenu
-}
-
 @MainActor
 protocol TagMenuContributing {
     func sections(for name: Ref, commit: ObjectName?, state: RepositoryState) -> MenuSections
@@ -148,7 +140,7 @@ protocol TagMenuContributing {
 
 @MainActor
 protocol WorktreeMenuContributing {
-    func sections(for worktree: Worktree, isShown: Bool, in place: WorktreeMenuPlace) -> MenuSections
+    func sections(for worktree: Worktree, isShown: Bool) -> MenuSections
 }
 
 @MainActor

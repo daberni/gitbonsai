@@ -19874,23 +19874,6 @@
         }
       }
     },
-    "worktree.menu.removeWorktree" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Worktree entfernen …"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove Worktree…"
-          }
-        }
-      }
-    },
     "worktree.menu.unlock" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

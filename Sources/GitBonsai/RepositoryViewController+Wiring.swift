@@ -8,7 +8,7 @@ extension RepositoryViewController {
     func sidebarMenu(for subject: SidebarMenuSubject) -> [[MenuEntry]] {
         switch subject {
         case .branch(let ref): menuGuardingHeadMoves(branchMenuSections(ref, in: .sidebar).groups)
-        case .worktree(let info, let isCurrent): menuGuardingHeadMoves(worktreeMenuSections(info.worktree, isShown: isCurrent, in: .sidebar).groups)
+        case .worktree(let info, let isCurrent): menuGuardingHeadMoves(worktreeMenuSections(info.worktree, isShown: isCurrent).groups)
         case .remote(let remote): remoteMenu(remote)
         }
     }

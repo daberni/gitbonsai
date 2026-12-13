@@ -8,7 +8,7 @@ import GitEngine
 struct OpenRepositoryCommands: WorktreeMenuContributing {
     let settings: AppSettings
 
-    func sections(for worktree: Worktree, isShown _: Bool, in _: WorktreeMenuPlace) -> MenuSections {
+    func sections(for worktree: Worktree, isShown _: Bool) -> MenuSections {
         guard !worktree.isPrunable else { return MenuSections() }
         let path = worktree.path
         let finder = MenuEntry(LocalizedStringResource("common.showInFinder", defaultValue: "Show in Finder", bundle: .module)) {

@@ -3,7 +3,7 @@ import GitBonsaiCore
 import GitEngine
 
 extension WorktreeLockUseCase: WorktreeMenuContributing {
-    func sections(for worktree: Worktree, isShown _: Bool, in _: WorktreeMenuPlace) -> MenuSections {
+    func sections(for worktree: Worktree, isShown _: Bool) -> MenuSections {
         guard !worktree.isMain, !worktree.isPrunable else { return MenuSections() }
         if worktree.isLocked {
             let entry = MenuEntry(LocalizedStringResource("worktree.menu.unlock", defaultValue: "Unlock", bundle: .module)) { [weak self] in self?.unlock(worktree.path) }

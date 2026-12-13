@@ -58,25 +58,19 @@ extension RepositoryViewController {
                 guard !sections.isEmpty else { return nil }
                 return MenuEntry(RefString(remote), submenu: sections.groups)
             }
-            return MenuSections(refs: worktreeSubmenu(of: local, row: row) + submenus) + (local.map { branchMenuSections($0, in: .historyPill) } ?? MenuSections())
+            return MenuSections(refs: submenus) + (local.map { branchMenuSections($0, in: .historyPill) } ?? MenuSections())
         case .tag(let name):
             return tagMenuSections(.tag(name), commit: row.commit.id)
         case .detachedHead:
             // HEAD is the commit itself; the commit section has everything it offers.
             return MenuSections()
         case .worktree(let path):
+            // The worktree's own actions live in the sidebar; the history only switches there.
             guard let info = row.snapshot.worktree(at: path) else { return MenuSections() }
-            return worktreeMenuSections(info.worktree, isShown: info.worktree == row.state.worktree, in: .historyPill)
+            return sections(for: info.worktree, isShown: info.worktree == row.state.worktree)
         case .other(let name):
             return copyCommands.otherRef(name)
         }
-    }
-
-    /// A branch checked out in another worktree leads with that worktree's menu as a submenu titled with its pill; the branch's own section already switches there.
-    private func worktreeSubmenu(of local: Ref?, row: CommitMenuContext) -> [MenuEntry] {
-        guard let local, let worktree = row.snapshot.worktreesByBranch[local], worktree != row.state.worktree else { return [] }
-        let sections = worktreeMenuSections(worktree, isShown: false, in: .branchSubmenu)
-        return [MenuEntry(RefString(Pill.worktree(worktree.path.name)), submenu: sections.groups)]
     }
 
     private static func title(of ref: PillRef) -> RefString {

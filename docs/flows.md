@@ -71,7 +71,7 @@ Errors: a conflicting pop keeps the stash and shows the conflicts.
 
 1. Create one from a commit's menu ("Create Worktree…"), a branch's menu, or the new-branch sheet with "in a new worktree": `git worktree add [-b <branch> | --detach] <path> <commit>` or `git worktree add <path> <branch>`.
 2. Switch with a double-click on the worktree in the sidebar or Branch › Switch Worktree…: the tab moves to that worktree with its own runner, status and watcher. The history stays, because the repository is shared; the working directory row and HEAD follow.
-3. The worktree's context menu opens it in Finder or the terminal, locks or unlocks it, removes it (asks first and offers to delete its branch) and prunes missing worktrees.
+3. The worktree's context menu in the sidebar opens it in Finder or the terminal, locks or unlocks it, removes it (asks first and offers to delete its branch) and prunes missing worktrees. In the history, a worktree's pill and the pill of a branch checked out in another worktree only offer switching there.
 
 Not implemented: the plus on the Worktrees header (backlog: "Create a worktree from the sidebar's `+`").
 
