@@ -7,6 +7,9 @@ enum Glyph: Hashable {
     case cloud
     case tag
     case document
+    case folder
+    case listFlat
+    case listTree
     case chevronRight
     case chevronDown
     case plus

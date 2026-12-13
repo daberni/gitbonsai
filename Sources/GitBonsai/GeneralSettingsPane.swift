@@ -2,7 +2,7 @@ import GitBonsaiCore
 import GitEngine
 import SwiftUI
 
-/// General: the color scheme, the folders the empty tab suggests repositories from, the order of the history, the interface language, applied on the next launch, the automatic update check of a release build, and the license.
+/// General: the color scheme, the folders the empty tab suggests repositories from, the order of the history, the layout of the file lists, the interface language, applied on the next launch, the automatic update check of a release build, and the license.
 struct GeneralSettingsPane: View {
     @Environment(SettingsModel.self) private var model
 
@@ -21,6 +21,17 @@ struct GeneralSettingsPane: View {
             .accessibilityIdentifier("settings.general.historyOrder")
         } footer: {
             SettingsCaption(LocalizedStringResource("settings.general.historyOrder.caption", defaultValue: "Every order lists a commit above its parents.", bundle: .module))
+        }
+        Section {
+            Picker(selection: $model.fileListLayout) {
+                ForEach(AppSettings.FileListLayout.allCases, id: \.self) { layout in
+                    Text(Self.title(layout)).tag(layout)
+                }
+            } label: {
+                Text(LocalizedStringResource("settings.general.fileListLayout.label", defaultValue: "File lists", bundle: .module, comment: "Settings label of whether file lists show flat paths or a folder tree."))
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("settings.general.fileListLayout")
         }
         Section {
             Picker(selection: $model.language) {
@@ -44,6 +55,13 @@ struct GeneralSettingsPane: View {
             }
         }
         LicenseSettingsSection()
+    }
+
+    private static func title(_ layout: AppSettings.FileListLayout) -> LocalizedStringResource {
+        switch layout {
+        case .flat: LocalizedStringResource("settings.general.fileListLayout.flat", defaultValue: "Paths", bundle: .module, comment: "File list layout: one full path per row.")
+        case .tree: LocalizedStringResource("settings.general.fileListLayout.tree", defaultValue: "Folder tree", bundle: .module, comment: "File list layout: files grouped in collapsible folders.")
+        }
     }
 
     /// Each language is named in itself, so it can be found whatever the interface shows now.

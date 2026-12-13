@@ -42,6 +42,8 @@ extension Theme {
     enum FileList {
         static let rowHeight: CGFloat = 24
         static let letterWidth: CGFloat = 18
+        /// The outline view's indentation per folder level: a folder's files and subfolders start under its name.
+        static let indent = letterWidth
         static let sectionHeight: CGFloat = 28
         static let rowRadius = Radius.sm
         /// Space between the path and the line counts.

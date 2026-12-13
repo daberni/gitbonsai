@@ -31,6 +31,11 @@ final class AppSettings {
         case mergeTool
     }
 
+    /// How the file lists show their files: one path per row, or grouped in collapsible folders.
+    enum FileListLayout: String, CaseIterable {
+        case flat, tree
+    }
+
     private let persistence: Persistence
     private var defaults: UserDefaults { persistence.defaults }
 
@@ -131,6 +136,12 @@ final class AppSettings {
     var historyOrder: HistoryOrder {
         get { defaults.string(forKey: "historyOrder").flatMap(HistoryOrder.init) ?? .date }
         set { store(newValue == .date ? nil : newValue.rawValue, forKey: "historyOrder") }
+    }
+
+    /// Every file list of every window follows it at once; the list header's switch and the settings change it.
+    var fileListLayout: FileListLayout {
+        get { defaults.string(forKey: "fileListLayout").flatMap(FileListLayout.init) ?? .flat }
+        set { store(newValue == .flat ? nil : newValue.rawValue, forKey: "fileListLayout") }
     }
 
     /// Plain initials, or pictures from the remote host and optionally Gravatar; by default pictures from the remote host only.

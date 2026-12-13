@@ -14,7 +14,7 @@ final class ComparisonDetail: NSObject {
     let command: NSTextField
     let note: NSTextField
     let baseSwitch = LabeledCheckbox(title: String(localized: "detail.comparison.sinceBase", defaultValue: "since common base", bundle: .module, comment: "Checkbox: compare two commits from their merge base"))
-    let filesHeader: NSTextField
+    var filesHeader: FileListSummary?
     var list: FileListView?
     /// The file list was replaced after the base switch changed; an open diff follows its file.
     var onFilesReplaced: (([FileRowView.Model]) -> Void)?
@@ -38,7 +38,6 @@ final class ComparisonDetail: NSObject {
             field.cell?.truncatesLastVisibleLine = true
         }
         note = label(Theme.caption, Theme.inkMuted)
-        filesHeader = label(Theme.caption, Theme.inkMuted)
         super.init()
         headline.stringValue = String(localized: "common.commitCount", defaultValue: "\(commits.count) commits", bundle: .module)
         note.isHidden = true
@@ -160,10 +159,7 @@ final class ComparisonDetail: NSObject {
             return section
         }
         let all = files.flatMap(\.changed)
-        let total = all.compactMap(\.stat).reduce(DiffStat(added: 0, removed: 0)) { DiffStat(added: $0.added + $1.added, removed: $0.removed + $1.removed) }
-        let summary = NSMutableAttributedString(string: String(localized: "detail.files.count", defaultValue: "\(all.count) files", bundle: .module) + " · ", attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted])
-        summary.append(FileRowView.statText(total))
-        filesHeader.attributedStringValue = summary
+        filesHeader?.attributedStringValue = DetailFilesController.summary(files: all.count, stat: DetailFilesController.total(all.compactMap(\.stat)))
         list.show(sections)
         if replacing { onFilesReplaced?(list.models) }
     }
@@ -184,7 +180,9 @@ extension DetailView {
         add(panel.note)
         add(panel.baseSwitch, fill: false)
         add(divider())
-        addScrolling(panel.filesHeader)
+        let summary = files.makeSummary()
+        panel.filesHeader = summary
+        addScrolling(summary)
         panel.list = makeFileList()
         panel.load()
         return panel

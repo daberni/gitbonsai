@@ -91,7 +91,16 @@ extension RepositoryViewController {
         detail.onNavigate = { [weak self] sha in self?.history.navigate(to: sha) }
         detail.files.onSelectFiles = { [weak self] files in self?.showDiff(files) }
         detail.files.onStage = { [weak self] paths in self?.staging.stage(paths) }
-        detail.files.onUnstage = { [weak self] paths in self?.staging.unstage(paths) }
+        detail.files.onUnstage = { [weak self] files in self?.staging.unstage(files) }
+        detail.files.layout = context.settings.fileListLayout
+        detail.files.onToggleLayout = { [weak self] in
+            guard let settings = self?.context.settings else { return }
+            settings.fileListLayout = settings.fileListLayout == .flat ? .tree : .flat
+        }
+        appObservers.observe(AppSettings.didChange, object: context.settings) { [weak self] in
+            guard let self else { return }
+            detail.files.layout = context.settings.fileListLayout
+        }
         detail.files.onToggleFiles = { [weak self] in
             guard let self else { return }
             staging.toggleFiles(detail.files.focusedFiles)

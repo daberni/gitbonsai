@@ -11,7 +11,7 @@ final class DetailFilesController {
     /// The chosen files changed; the history pane shows their diffs, or the graph again when none is left.
     var onSelectFiles: (([FileSelection]) -> Void)?
     var onStage: (([String]) -> Void)?
-    var onUnstage: (([String]) -> Void)?
+    var onUnstage: (([FileSelection]) -> Void)?
     /// Space in the list: stage or unstage the selected files.
     var onToggleFiles: (() -> Void)?
     /// The menu of the Conflicts section's "Resolve all": every open conflict at once.
@@ -22,12 +22,31 @@ final class DetailFilesController {
     var onDiscardAll: ((StagingUseCase.DiscardScope) -> Void)?
     /// The entries of the context menu for the files it acts on.
     var fileMenuItems: (([FileRowView.Model]) -> [NSMenuItem])?
+    /// The layout every list shows; the setting is the app's, so the switch in a list header only asks for a change.
+    var layout = AppSettings.FileListLayout.flat {
+        didSet {
+            list?.fileLayout = layout
+            summary?.layout = layout
+        }
+    }
+    var onToggleLayout: (() -> Void)?
     /// Kept across redraws of the same commit or working directory, cleared otherwise.
     var selectedFiles: [FileSelection] = [] { didSet { list?.selection = selectedFiles } }
 
     var focusedFiles: [FileSelection]? {
         guard let list, FileTable.isFocused(in: list.window) else { return nil }
         return list.selection
+    }
+
+    /// The line above the list shown now, with its counts and the layout switch.
+    private(set) var summary: FileListSummary?
+
+    func makeSummary() -> FileListSummary {
+        let summary = FileListSummary()
+        summary.layout = layout
+        summary.onToggleLayout = { [weak self] in self?.onToggleLayout?() }
+        self.summary = summary
+        return summary
     }
 
     /// The list shown now, nil while the panel shows no files.
@@ -42,7 +61,7 @@ final class DetailFilesController {
 
     struct CommitSection {
         let commitID: ObjectName
-        let header: NSTextField
+        let header: FileListSummary
         let list: FileListView
     }
 
@@ -71,11 +90,13 @@ final class DetailFilesController {
         target = nil
         commitSection = nil
         list = nil
+        summary = nil
     }
 
     func makeList() -> FileListView {
         let list = FileListView()
         list.selection = selectedFiles
+        list.fileLayout = layout
         list.onSelect = { [weak self] files in
             self?.selectedFiles = files
             self?.onSelectFiles?(files)
@@ -83,7 +104,7 @@ final class DetailFilesController {
         list.onAction = { [weak self] files, action in
             switch action {
             case .stage: self?.onStage?(files.map(\.path))
-            case .unstage: self?.onUnstage?(files.map(\.path))
+            case .unstage: self?.onUnstage?(files)
             case .discard: self?.onDiscard?(files)
             }
         }
@@ -116,14 +137,14 @@ final class DetailFilesController {
         var result: [FileListView.Section] = []
         if status.hasConflicts {
             let conflictRows = status.conflicted.map { FileRowView.Model(selection: FileSelection(path: $0.path, originalPath: nil, source: .unstaged), letter: "U", color: Theme.persimmon, stat: nil, note: String(localized: "files.state.conflict", defaultValue: "conflict", bundle: .module, comment: "Note on a file row: the file has unresolved conflicts"), state: .unmerged) }
-            result.append(FileListView.Section(title: String(localized: "detail.files.conflicts", defaultValue: "Conflicts  \(conflictRows.count)", bundle: .module, comment: "File list section header with its count"), rows: conflictRows, actions: [.init(title: String(localized: "detail.files.resolveAll", defaultValue: "Resolve all", bundle: .module, comment: "Link in the Conflicts section header; opens a menu that resolves every open conflict at once."), menu: { [weak self] in self?.resolveAllMenu?() ?? NSMenu() })]))
+            result.append(FileListView.Section(title: String(localized: "detail.files.conflicts", defaultValue: "Conflicts  \(conflictRows.count)", bundle: .module, comment: "File list section header with its count"), rows: conflictRows, actions: [.init(title: String(localized: "detail.files.resolveAll", defaultValue: "Resolve all", bundle: .module, comment: "Link in the Conflicts section header; opens a menu that resolves every open conflict at once."), menu: { [weak self] in self?.resolveAllMenu?() ?? NSMenu() })], key: "conflicts"))
         }
         result += [
             FileListView.Section(title: String(localized: "detail.files.unstaged", defaultValue: "Unstaged  \(unstaged.count)", bundle: .module, comment: "File list section header with its count"), rows: unstagedRows, actions: unstaged.isEmpty ? [] : [
                 .init(title: String(localized: "detail.files.discardAll", defaultValue: "Discard all…", bundle: .module, comment: "Link in the Unstaged section header"), isDestructive: true) { [weak self] in self?.onDiscardAll?(.unstaged) },
                 .init(title: String(localized: "detail.files.stageAll", defaultValue: "Stage all", bundle: .module, comment: "Link in the Unstaged section header")) { [weak self] in self?.onStage?(unstaged.map(\.path)) },
-            ]),
-            FileListView.Section(title: String(localized: "detail.files.staged", defaultValue: "Staged  \(staged.count)", bundle: .module, comment: "File list section header with its count"), rows: stagedRows, actions: staged.isEmpty ? [] : [.init(title: String(localized: "detail.files.unstageAll", defaultValue: "Unstage all", bundle: .module, comment: "Link in the Staged section header")) { [weak self] in self?.onUnstage?(staged.map(\.path)) }]),
+            ], key: "unstaged"),
+            FileListView.Section(title: String(localized: "detail.files.staged", defaultValue: "Staged  \(staged.count)", bundle: .module, comment: "File list section header with its count"), rows: stagedRows, actions: staged.isEmpty ? [] : [.init(title: String(localized: "detail.files.unstageAll", defaultValue: "Unstage all", bundle: .module, comment: "Link in the Staged section header")) { [weak self] in self?.onUnstage?(stagedRows.map(\.selection)) }], key: "staged"),
         ]
         return result
     }
@@ -135,13 +156,14 @@ final class DetailFilesController {
         let section: CommitSection
         if let previous {
             section = CommitSection(commitID: commitID, header: previous.header, list: previous.list)
+            summary = previous.header
             if section.list.freshness == .current {
                 section.list.freshness = .stale
                 filesOutdatedSince = .now
             }
             list = section.list
         } else {
-            section = CommitSection(commitID: commitID, header: DetailView.makeLabel("", font: Theme.caption, color: Theme.inkMuted), list: makeList())
+            section = CommitSection(commitID: commitID, header: makeSummary(), list: makeList())
             filesOutdatedSince = .now
         }
         commitSection = section
@@ -159,8 +181,10 @@ final class DetailFilesController {
     private func handle(_ event: DetailViewModel.Event) {
         switch (event, target) {
         case (.workingNamesFirst, .workingDirectory(let status, let list)):
+            summary?.attributedStringValue = Self.summary(files: Self.changedFileCount(status), stat: nil)
             list.show(workingDirectorySections(status, unstagedStats: [:], stagedStats: [:]), keepingPlace: true)
         case (.workingStats(let stats), .workingDirectory(let status, let list)):
+            summary?.attributedStringValue = Self.summary(files: Self.changedFileCount(status), stat: Self.total(Array(stats.unstaged.values) + Array(stats.staged.values)))
             list.show(workingDirectorySections(status, unstagedStats: stats.unstaged, stagedStats: stats.staged), keepingPlace: true)
         case (.commitFilesSlow(let id), .commit(let commit, let section)) where id == commit.id:
             section.header.stringValue = String(localized: "detail.files.loading", defaultValue: "Loading files…", bundle: .module)
@@ -182,11 +206,26 @@ final class DetailFilesController {
             sections = [FileListView.Section(title: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list"), rows: changed.map { Self.row($0, source: .commit(commit)) })]
         }
         let all = files.all
-        let total = all.compactMap(\.stat).reduce(DiffStat(added: 0, removed: 0)) { DiffStat(added: $0.added + $1.added, removed: $0.removed + $1.removed) }
-        let summary = NSMutableAttributedString(string: String(localized: "detail.files.count", defaultValue: "\(all.count) files", bundle: .module) + " · ", attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted])
-        summary.append(FileRowView.statText(total))
-        section.header.attributedStringValue = summary
+        section.header.attributedStringValue = Self.summary(files: all.count, stat: Self.total(all.compactMap(\.stat)))
         section.list.show(sections)
+    }
+
+    /// "3 files · +18 −9", the counts left out until they are known.
+    static func summary(files: Int, stat: DiffStat?) -> NSAttributedString {
+        let text = NSMutableAttributedString(string: String(localized: "detail.files.count", defaultValue: "\(files) files", bundle: .module), attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted])
+        guard let stat else { return text }
+        text.append(NSAttributedString(string: " · ", attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted]))
+        text.append(FileRowView.statText(stat))
+        return text
+    }
+
+    static func total(_ stats: [DiffStat]) -> DiffStat {
+        stats.reduce(DiffStat(added: 0, removed: 0)) { DiffStat(added: $0.added + $1.added, removed: $0.removed + $1.removed) }
+    }
+
+    /// A file with staged and unstaged changes counts once.
+    private static func changedFileCount(_ status: RepositoryStatus) -> Int {
+        Set(status.unstaged.map(\.path) + status.staged.map(\.path) + status.conflicted.map(\.path)).count
     }
 
     private static func row(_ file: ChangedFile, source: DiffSource) -> FileRowView.Model {
@@ -205,8 +244,8 @@ final class DetailFilesController {
         }
         let staged = changes.staged.map { row($0, source: .revisions(base: base, target: index)) }
         return [
-            FileListView.Section(title: String(localized: "detail.files.unstaged", defaultValue: "Unstaged  \(unstaged.count)", bundle: .module, comment: "File list section header with its count"), rows: unstaged),
-            FileListView.Section(title: String(localized: "detail.files.staged", defaultValue: "Staged  \(staged.count)", bundle: .module, comment: "File list section header with its count"), rows: staged),
+            FileListView.Section(title: String(localized: "detail.files.unstaged", defaultValue: "Unstaged  \(unstaged.count)", bundle: .module, comment: "File list section header with its count"), rows: unstaged, key: "unstaged"),
+            FileListView.Section(title: String(localized: "detail.files.staged", defaultValue: "Staged  \(staged.count)", bundle: .module, comment: "File list section header with its count"), rows: staged, key: "staged"),
         ]
     }
 }

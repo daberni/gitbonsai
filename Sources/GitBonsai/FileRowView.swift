@@ -3,9 +3,9 @@ import AppKit
 import GitEngine
 
 /// One file in one line: status letter, the folder dimmed, the file name, and on the right the line counts.
-/// When space runs out the folder gives way from the front, the file name stays.
+/// When space runs out the folder gives way from the front, the file name stays. In the folder tree it shows only the name; the outline view indents it.
 /// The cell of the file table, reused for other files while scrolling; the table handles clicks, keys and menus.
-final class FileRowView: NSTableCellView {
+final class FileRowView: NSTableCellView, FileListRow {
     /// What the buttons a hovered row shows do with the whole file.
     enum Action {
         case stage, unstage, discard
@@ -52,6 +52,9 @@ final class FileRowView: NSTableCellView {
         }
     }
     var isSelected = false { didSet { if isSelected != oldValue { needsDisplay = true } } }
+
+    /// With its folder in front, or only by name under its folder's row.
+    var showsDirectory = true { didSet { if showsDirectory != oldValue { needsDisplay = true } } }
     /// The file list tracks the pointer for all rows and tells the one under it; nil while the pointer is elsewhere.
     private(set) var hover: Hover? { didSet { if hover != oldValue { needsDisplay = true } } }
     private var isHovered: Bool { hover != nil }
@@ -66,6 +69,10 @@ final class FileRowView: NSTableCellView {
 
     /// The action buttons take the place of the counts at the right end while the row is hovered, the first one outermost.
     func actionRect(_ index: Int) -> CGRect {
+        Self.actionRect(index, in: bounds)
+    }
+
+    static func actionRect(_ index: Int, in bounds: CGRect) -> CGRect {
         let size = M.actionButton
         let maxX = bounds.maxX - Theme.Space.xs / 2 - CGFloat(index) * (size + M.actionGap)
         return CGRect(x: maxX - size, y: bounds.midY - size / 2, width: size, height: size)
@@ -87,7 +94,7 @@ final class FileRowView: NSTableCellView {
         toolTip = Self.toolTip(model)
     }
 
-    private static func toolTip(_ model: Model) -> String {
+    static func toolTip(_ model: Model) -> String {
         model.selection.originalPath.map { "\($0) → \(model.selection.path)" } ?? model.selection.path
     }
 
@@ -113,28 +120,34 @@ final class FileRowView: NSTableCellView {
 
         let trailing = trailingText()
         let trailingWidth = max(trailing?.size().width ?? 0, actionsWidth)
-        if isHovered && !model.actions.isEmpty, let context = NSGraphicsContext.current?.cgContext {
-            for (index, action) in model.actions.enumerated() {
-                let rect = actionRect(index)
-                if hoveredAction == action {
-                    Theme.ink.withAlphaComponent(Theme.Wash.pressed).setFill()
-                    NSBezierPath(roundedRect: rect, xRadius: Theme.Radius.sm, yRadius: Theme.Radius.sm).fill()
-                }
-                action.glyph.draw(in: rect.insetBy(dx: Theme.Space.xs, dy: Theme.Space.xs), color: Theme.ink, context: context)
-            }
+        if isHovered && !model.actions.isEmpty {
+            Self.drawActions(model.actions, hovered: hoveredAction, in: bounds)
         } else if let trailing {
             let size = trailing.size()
-            trailing.draw(at: CGPoint(x: bounds.maxX - inset - size.width, y: midY - size.height / 2))
+            trailing.draw(at: CGPoint(x: bounds.maxX - Theme.Space.xs - size.width, y: midY - size.height / 2))
         }
 
         let pathX = inset + M.letterWidth
-        let available = bounds.maxX - inset - trailingWidth - (trailingWidth == 0 ? 0 : M.statGap) - pathX
+        let available = bounds.maxX - Theme.Space.xs - trailingWidth - (trailingWidth == 0 ? 0 : M.statGap) - pathX
         guard available > 0 else { return }
         // One string, cut from the front: the folder goes first, the file name last.
-        let path = NSMutableAttributedString(string: model.selection.directory, attributes: Self.attributes(Theme.inkMuted))
+        let path = NSMutableAttributedString(string: showsDirectory ? model.selection.directory : "", attributes: Self.attributes(Theme.inkMuted))
         path.append(NSAttributedString(string: model.selection.name, attributes: Self.attributes(Theme.ink)))
         let height = path.size().height
         path.draw(with: CGRect(x: pathX, y: midY - height / 2, width: available, height: height), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+    }
+
+    /// The buttons of a hovered row, the one under the pointer on a wash; shared with the folder rows.
+    static func drawActions(_ actions: [Action], hovered: Action?, in bounds: CGRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        for (index, action) in actions.enumerated() {
+            let rect = actionRect(index, in: bounds)
+            if hovered == action {
+                Theme.ink.withAlphaComponent(Theme.Wash.pressed).setFill()
+                NSBezierPath(roundedRect: rect, xRadius: Theme.Radius.sm, yRadius: Theme.Radius.sm).fill()
+            }
+            action.glyph.draw(in: rect.insetBy(dx: Theme.Space.xs, dy: Theme.Space.xs), color: Theme.ink, context: context)
+        }
     }
 
     private static func attributes(_ color: NSColor) -> [NSAttributedString.Key: Any] {

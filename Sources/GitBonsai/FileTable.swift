@@ -3,7 +3,8 @@ import AppKit
 import GitEngine
 
 /// The table under `FileListView`: clicks, arrows and menus go to the list's own rules, Space to staging, everything else (type-select, focus) is the table's.
-final class FileTable: NSTableView {
+/// In tree layout the outline view indents the folders and draws their disclosure triangles; ← and → close and open the folder at the list's cursor.
+final class FileTable: NSOutlineView {
     /// The `files.load` interval of the rows handed over last, ended by the next draw.
     var loading: Signposts.Interval?
 
@@ -24,12 +25,13 @@ final class FileTable: NSTableView {
     /// Like a Finder list, a click into an inactive window already chooses the file.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    /// A click on a file acts on release, on a hovered action button or by the list's selection rules; headers keep the table's handling for their links.
+    /// A click on a file or folder acts on release, on a hovered action button, a folder's disclosure triangle or by the list's selection rules; headers keep the table's handling for their links.
     override func mouseDown(with event: NSEvent) {
         guard let list else { return }
         let point = convert(event.locationInWindow, from: nil)
         let row = row(at: point)
-        guard let index = list.file(atTableRow: row) else { return super.mouseDown(with: event) }
+        // Headers keep the table's handling for their links, disclosure triangles the outline's.
+        guard list.isItem(atTableRow: row), !frameOfOutlineCell(atRow: row).contains(point) else { return super.mouseDown(with: event) }
         window?.makeFirstResponder(self)
         // The selection changes on release, so a press that leaves the row does nothing, as before.
         var up: NSEvent?
@@ -37,17 +39,23 @@ final class FileTable: NSTableView {
             if next.type == .leftMouseUp { up = next }
         }
         guard let up, self.row(at: convert(up.locationInWindow, from: nil)) == row else { return }
-        if let cell = view(atColumn: 0, row: row, makeIfNecessary: false) as? FileRowView, let action = cell.action(at: cell.convert(up.locationInWindow, from: nil)) {
-            list.perform(action, on: index)
+        let cell = view(atColumn: 0, row: row, makeIfNecessary: false)
+        if let cell = cell as? FileListRow, let action = cell.action(at: cell.convert(up.locationInWindow, from: nil)) {
+            list.perform(action, atTableRow: row)
         } else {
-            list.click(index, flags: event.modifierFlags)
+            list.click(atTableRow: row, flags: event.modifierFlags)
         }
+    }
+
+    /// Section headers and every row of the flat layout span the whole width; the outline view would keep room for disclosure triangles in front of them.
+    override func frameOfCell(atColumn column: Int, row: Int) -> NSRect {
+        guard let list, list.fileLayout == .flat || list.isHeader(atTableRow: row) else { return super.frameOfCell(atColumn: column, row: row) }
+        return rect(ofRow: row)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
         let row = row(at: convert(event.locationInWindow, from: nil))
-        guard let list, let index = list.file(atTableRow: row) else { return nil }
-        return list.menu(for: index)
+        return list?.menu(atTableRow: row)
     }
 
     override func keyDown(with event: NSEvent) {
@@ -60,6 +68,9 @@ final class FileTable: NSTableView {
         switch event.specialKey {
         case .upArrow?: list?.moveSelection(by: -1, extending: extending)
         case .downArrow?: list?.moveSelection(by: 1, extending: extending)
+        // Not the outline's own ← and →: they would act on every selected row, and a selected folder selects its files too.
+        case .leftArrow?: _ = list?.expandOrCollapse(false)
+        case .rightArrow?: _ = list?.expandOrCollapse(true)
         default: super.keyDown(with: event)
         }
     }

@@ -59,6 +59,12 @@ package final class StagingUseCase {
         run("git restore --staged \(paths)") { try await $0.unstage(paths) }
     }
 
+    /// A staged rename leaves the index as a whole: its original path is restored along with the new one, wherever the two sit.
+    package func unstage(_ files: [FileSelection]) {
+        var seen = Set<String>()
+        unstage(files.flatMap { [$0.path] + ($0.originalPath.map { [$0] } ?? []) }.filter { seen.insert($0).inserted })
+    }
+
     package func stage(_ hunk: DiffHunk, of file: FileDiff) {
         run("git apply --cached \(file.path) \(hunk.header)") { try await $0.apply(hunk, of: file, .stage) }
     }

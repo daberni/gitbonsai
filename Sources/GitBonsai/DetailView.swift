@@ -323,6 +323,7 @@ final class DetailView: NSView {
             isShowingWorkingDirectory = true
             addMeta(commit: nil, parents: head.map { [$0] } ?? [])
             addDiscardAllButton()
+            addScrolling(files.makeSummary())
             list = makeFileList()
         }
         files.loadWorkingDirectory(status: status, into: list, isUpdate: isUpdate)

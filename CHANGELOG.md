@@ -7,6 +7,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Added
 
 - Open Editor and Open In… at the right end of the toolbar open the worktree in the default editor or terminal; their menus list every editor, every terminal and Finder.
+- File lists can show their files as a folder tree with a count per folder, switched in the list header or the settings; a folder stages, unstages or discards everything in it.
 
 ### Changed
 
@@ -14,6 +15,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Fixed
 
+- Unstaging a renamed file takes the rename out of the index as a whole, its original path included.
 - A click on empty space in the history keeps the selected commit and its details.
 - The “Old” and “New” captions of the swipe and onion-skin image diff no longer overlap on narrow images.
 

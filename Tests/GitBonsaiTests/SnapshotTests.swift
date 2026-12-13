@@ -874,6 +874,28 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// The working directory as a folder tree: single folders share a row, each folder counts its files, one folder is collapsed; the header's switch shows the paths layout it switches to.
+    func testWorkingDirectoryAsFolderTree() async throws {
+        let repo = try repository()
+        try repo.write("Sources/GitBonsai/App.swift", "app\n")
+        try repo.write("Sources/GitBonsai/Views/Row.swift", "row\n")
+        try repo.write("Sources/GitEngine/Git.swift", "git\n")
+        try repo.write("Tests/Fixtures/one.txt", "one\n")
+        try repo.write("docs/guide/intro.md", "intro\n")
+        _ = try repo.git("add", "docs")
+        try repo.write("README.md", "# Bonsai\n\nA small tree, edited.\n")
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look) { $0.set("tree", forKey: "fileListLayout") }
+            let list = try XCTUnwrap(controller.detail.files.list)
+            let table = try XCTUnwrap(list.subviews.first { $0 is FileTable } as? FileTable)
+            let fixtures = try XCTUnwrap(list.tableRow(ofFolder: "Tests/Fixtures/", inSection: "unstaged"))
+            table.collapseItem(table.item(atRow: fixtures))
+            try await settle()
+            try Snapshot.assert(controller.view, named: "workdir-tree-\(name)")
+            window.close()
+        }
+    }
+
     /// A commit compared with the working directory, through the commit menu's entry: the headline, the git command, tracked and untracked files.
     func testComparisonWithWorkingDirectory() async throws {
         let repo = try repository()

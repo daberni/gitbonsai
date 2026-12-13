@@ -16,7 +16,7 @@ extension StagingUseCase: CommandProvider {
         let keys = fileKeyState(for: files)
         guard CommandRules.toggleFiles(keys) == nil else { return NSSound.beep() }
         let paths = files.map(\.path)
-        if keys.allStageable { stage(paths) } else { unstage(paths) }
+        if keys.allStageable { stage(paths) } else { unstage(files) }
     }
 
     func commands(_ state: CommandRules.State) -> [Command] {
@@ -40,7 +40,7 @@ extension StagingUseCase: CommandProvider {
         guard selections.contains(where: { $0.isStageable || $0.isUnstageable }) else { return [] }
         let state = fileKeyState(for: selections)
         let stage = MenuEntry.action(LocalizedStringResource("files.menu.stage", defaultValue: "Stage", bundle: .module), disabledBecause: CommandRules.stageFiles(state)?.reason.text) { [weak self] in self?.stage(paths) }
-        let unstage = MenuEntry.action(LocalizedStringResource("files.menu.unstage", defaultValue: "Unstage", bundle: .module), disabledBecause: CommandRules.unstageFiles(state)?.reason.text) { [weak self] in self?.unstage(paths) }
+        let unstage = MenuEntry.action(LocalizedStringResource("files.menu.unstage", defaultValue: "Unstage", bundle: .module), disabledBecause: CommandRules.unstageFiles(state)?.reason.text) { [weak self] in self?.unstage(selections) }
         let discard = MenuEntry.action(LocalizedStringResource("files.menu.discard", defaultValue: "Discard…", bundle: .module), disabledBecause: CommandRules.discardFiles(state)?.reason.text) { [weak self] in self?.discard(selections) }
         let entries = [stage, unstage, discard]
         return files.count == 1 ? entries.filter(\.isEnabled) : entries
