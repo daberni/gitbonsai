@@ -4,6 +4,7 @@ import GitEngine
 import Hosting
 
 /// The right panel. It has no tabs: it follows the selection in the history (a commit, or the working directory).
+/// The block that describes the selection stays fixed at the top; only the files below it scroll, so the panel has one scroller.
 final class DetailView: NSView {
     private typealias M = Theme.Detail
     var onNavigate: ((ObjectName) -> Void)?
@@ -11,7 +12,7 @@ final class DetailView: NSView {
     var onDiscardAll: ((StagingUseCase.DiscardScope) -> Void)?
     /// Whether the shown commit's message can be edited; nil offers nothing, for commits off the current branch's line.
     var messageAccess: ((Commit) -> InteractiveRebaseUseCase.RewordAccess?)?
-    /// The pencil or a double click on the subject asks to edit the shown commit's message.
+    /// A click on an editable message asks to edit it.
     var onEditMessage: (() -> Void)?
     /// The pull requests of the branches that point at a commit.
     var pullRequestsAt: ((ObjectName) -> [PullRequest])?
@@ -22,7 +23,11 @@ final class DetailView: NSView {
     private(set) var model: DetailViewModel
     let files: DetailFilesController
 
+    /// The fixed block: title line, message, people, or what a comparison compares.
     private let stack = NSStackView()
+    /// The files, the one part that scrolls.
+    private let filesStack = FlippedStack()
+    private let filesScroll = NSScrollView()
     var parentTargets: [ObjectName] = []
     var copySHA = (full: "", short: "")
     var copyButton: NSButton?
@@ -31,7 +36,8 @@ final class DetailView: NSView {
     /// The shown commit's subject and body labels, which the message editor takes the place of.
     var message: (commitID: ObjectName, views: [NSView])?
     private(set) var messageEditor: CommitMessageEditor?
-    var subjectLabel: NSTextField?
+    /// The outline around an editable message, shown only while the pointer is over it.
+    var messageOutline: NSView?
     /// The title line: the title with the SHA (or the working directory's trash) at the left, the parent links at its right end, in the same place for every row.
     var titleRow: (lead: NSStackView, parents: NSStackView)?
     /// Where the title line starts; the commit pill moves it so its glyph lines up with the text below.
@@ -60,27 +66,83 @@ final class DetailView: NSView {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = M.spacing
-        stack.edgeInsets = NSEdgeInsets(top: 0, left: M.padding, bottom: M.padding, right: M.padding)
+        // The divider closes the fixed block; the files scroll right up to it.
+        stack.edgeInsets = NSEdgeInsets(top: 0, left: M.padding, bottom: 0, right: M.padding)
         stack.translatesAutoresizingMaskIntoConstraints = false
+        // The fixed block keeps its height; the files take what is left.
+        stack.setContentHuggingPriority(.required, for: .vertical)
+        stack.setContentCompressionResistancePriority(.required, for: .vertical)
+        filesStack.orientation = .vertical
+        filesStack.alignment = .leading
+        filesStack.spacing = M.spacing
+        filesStack.edgeInsets = NSEdgeInsets(top: M.padding, left: M.padding, bottom: Theme.Space.s, right: 0)
+        filesStack.translatesAutoresizingMaskIntoConstraints = false
+        filesScroll.documentView = filesStack
+        filesScroll.hasVerticalScroller = true
+        // The panel's glass shows through.
+        filesScroll.drawsBackground = false
+        filesScroll.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        addSubview(filesScroll)
+        let clip = filesScroll.contentView
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+            filesScroll.topAnchor.constraint(equalTo: stack.bottomAnchor),
+            filesScroll.leadingAnchor.constraint(equalTo: leadingAnchor),
+            // The scroller ends on the divider's right edge, like the message's above it.
+            filesScroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -M.padding + M.scrollerKnobInset),
+            filesScroll.bottomAnchor.constraint(equalTo: bottomAnchor),
+            filesStack.topAnchor.constraint(equalTo: clip.topAnchor),
+            filesStack.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
+            filesStack.widthAnchor.constraint(equalTo: clip.widthAnchor),
         ])
     }
 
     required init?(coder: NSCoder) { nil }
+
+    // MARK: Outline on hover
+
+    /// One area for the whole panel: the pointer's place is compared with the message's frame on every move, so moving fast in and out never leaves the outline in the wrong state.
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        updateOutline(at: event.locationInWindow)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        updateOutline(at: event.locationInWindow)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        updateOutline(at: nil)
+    }
+
+    private func updateOutline(at location: NSPoint?) {
+        guard let outline = messageOutline, messageEditor == nil else { return }
+        let views = message?.views ?? []
+        let inside = location.map { point in views.contains { $0.superview != nil && $0.bounds.contains($0.convert(point, from: nil)) } } ?? false
+        let alpha: CGFloat = inside ? 1 : 0
+        if outline.alphaValue != alpha { outline.animator().alphaValue = alpha }
+    }
 
     /// `title` nil leaves the header to the commit's pill, or empty for the working directory.
     func reset(title: String?) {
         isShowingWorkingDirectory = false
         message = nil
         messageEditor = nil
-        subjectLabel = nil
+        messageOutline = nil
         files.reset()
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        filesStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let header = label("", font: Theme.label, color: Theme.inkMuted)
         header.attributedStringValue = NSAttributedString(string: title?.uppercased(with: AppLanguage.locale) ?? "", attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
         // The title gives way first when the SHA and parents do not fit beside it.
@@ -147,43 +209,47 @@ final class DetailView: NSView {
         if fill { view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -2 * M.padding).isActive = true }
     }
 
-    // MARK: Message editing
-
-    /// The pencil after the subject, where editing the message belongs; disabled with the reason as tooltip where the message cannot be edited.
-    func editButton(access: InteractiveRebaseUseCase.RewordAccess) -> NSButton {
-        let button = LinkButton(target: self, action: #selector(editMessagePressed(_:)))
-        button.image = Glyph.pencil.templateImage(size: Theme.MessageEditor.pencil, accessibilityDescription: CommandSpec.editMessage.title.text)
-        button.imagePosition = .imageOnly
-        button.contentTintColor = Theme.inkMuted
-        switch access {
-        case .allowed:
-            button.toolTip = String(localized: "detail.commit.editToolTip", defaultValue: "Edit message (\(CommandShortcut.editMessage.display))", bundle: .module)
-        case let .disabled(blocker):
-            button.isEnabled = false
-            let reason = blocker.reason
-            button.toolTip = String(localized: "detail.commit.editDisabledToolTip", defaultValue: "Can’t edit the message: \(reason)", bundle: .module)
-        }
-        return button
+    /// Adds below the fixed block, where the panel scrolls.
+    func addScrolling(_ view: NSView) {
+        filesStack.addArrangedSubview(view)
+        // Only the leading padding: the scroller at the right already keeps the rows off the divider's edge.
+        view.widthAnchor.constraint(equalTo: filesStack.widthAnchor, constant: -M.padding).isActive = true
     }
 
-    /// The subject with the pencil at the right, centred on the capitals of its first line; the editor replaces both.
-    func subjectRow(_ subject: NSTextField, edit button: NSButton) -> NSView {
+    /// Back to the first file, for a newly shown commit.
+    func scrollFilesToTop() {
+        filesScroll.contentView.scroll(to: .zero)
+        filesScroll.reflectScrolledClipView(filesScroll.contentView)
+    }
+
+    // MARK: Message editing
+
+    /// The message reaches into the panel's padding at the left, top and bottom by its own padding, so its text lines up with the rest; at the right it ends on the divider's edge, where its scroller sits like the files' below. The hover outline is the message's own frame.
+    func addMessageRow(_ message: NSView, outline: HoverOutline?) -> NSView {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
-        for view in [subject, button] as [NSView] {
+        for view in [outline, message].compactMap({ $0 }) as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             row.addSubview(view)
         }
+        let outset = Theme.Detail.MessageHover.outset
         NSLayoutConstraint.activate([
-            subject.leadingAnchor.constraint(equalTo: row.leadingAnchor),
-            subject.topAnchor.constraint(equalTo: row.topAnchor),
-            subject.bottomAnchor.constraint(equalTo: row.bottomAnchor),
-            subject.trailingAnchor.constraint(lessThanOrEqualTo: button.leadingAnchor, constant: -Theme.Space.s),
-            button.trailingAnchor.constraint(equalTo: row.trailingAnchor),
-            button.centerYAnchor.constraint(equalTo: subject.firstBaselineAnchor, constant: -Theme.title.capHeight / 2),
-            button.widthAnchor.constraint(equalToConstant: Theme.MessageEditor.pencil),
-            button.heightAnchor.constraint(equalToConstant: Theme.MessageEditor.pencil),
+            message.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: -outset),
+            message.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: M.scrollerKnobInset),
+            message.topAnchor.constraint(equalTo: row.topAnchor, constant: -outset),
+            message.bottomAnchor.constraint(equalTo: row.bottomAnchor, constant: outset),
         ])
+        if let outline {
+            NSLayoutConstraint.activate([
+                outline.leadingAnchor.constraint(equalTo: message.leadingAnchor),
+                outline.trailingAnchor.constraint(equalTo: row.trailingAnchor),
+                outline.topAnchor.constraint(equalTo: message.topAnchor),
+                outline.bottomAnchor.constraint(equalTo: message.bottomAnchor),
+            ])
+        }
+        add(row)
+        // Text scrolled under the bottom padding still shows there, so the next row keeps the usual spacing from the message's own edge.
+        stack.setCustomSpacing(M.spacing + outset, after: row)
         return row
     }
 
@@ -215,14 +281,11 @@ final class DetailView: NSView {
         onDiscardAll?(.everything)
     }
 
-    @objc private func editMessagePressed(_ sender: NSButton) {
-        onEditMessage?()
-    }
-
     /// Puts an editor where the subject and body of `commitID` are; nil when another commit is shown.
     func beginEditingMessage(of commitID: ObjectName, message text: String) -> (any MessageEditor)? {
         guard messageEditor == nil, let message, message.commitID == commitID, let first = message.views.first, let index = stack.arrangedSubviews.firstIndex(of: first) else { return nil }
-        let editor = CommitMessageEditor(message: text)
+        let shown = message.views.reduce(NSRect.null) { $0.union($1.frame) }
+        let editor = CommitMessageEditor(message: text, height: shown.isNull ? nil : shown.height)
         message.views.forEach { $0.removeFromSuperview() }
         stack.insertArrangedSubview(editor, at: index)
         editor.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -2 * M.padding).isActive = true
@@ -267,7 +330,7 @@ final class DetailView: NSView {
 
     func makeFileList() -> FileListView {
         let list = files.makeList()
-        add(list)
+        addScrolling(list)
         return list
     }
 

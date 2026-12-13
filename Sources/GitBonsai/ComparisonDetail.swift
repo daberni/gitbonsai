@@ -32,6 +32,11 @@ final class ComparisonDetail: NSObject {
         model = ComparisonModel(worktree: worktree)
         headline = label(Theme.title, Theme.ink)
         command = label(Theme.monoSmall, Theme.inkMuted)
+        // The comparison's block stays fixed above its files, so neither line may grow with the number of commits.
+        for field in [headline, command] {
+            field.maximumNumberOfLines = Theme.Detail.headlineLines
+            field.cell?.truncatesLastVisibleLine = true
+        }
         note = label(Theme.caption, Theme.inkMuted)
         filesHeader = label(Theme.caption, Theme.inkMuted)
         super.init()
@@ -110,8 +115,11 @@ final class ComparisonDetail: NSObject {
             note.stringValue = String(localized: "detail.comparison.combined", defaultValue: "Combined like a squash.", bundle: .module)
             note.isHidden = false
         case .separate(let commits):
-            headline.stringValue = commits.reversed().map(\.shortID).joined(separator: ", ") + " · " + String(localized: "common.commitCount", defaultValue: "\(commits.count) commits", bundle: .module)
+            // The SHAs of every commit would fill lines; the oldest and newest name the span, the files below name each commit.
+            headline.stringValue = String(localized: "detail.comparison.separateRange", defaultValue: "\(commits[commits.count - 1].shortID) … \(commits[0].shortID) · \(commits.count) commits", bundle: .module, comment: "Headline of commits compared one by one: the oldest and newest short SHA, then the count")
+            headline.toolTip = commits.reversed().map(\.shortID).joined(separator: ", ")
             command.stringValue = "git show " + commits.map(\.shortID).joined(separator: " ")
+            command.toolTip = command.stringValue
             note.stringValue = String(localized: "detail.comparison.notCombined", defaultValue: "No combined diff: the commits don’t follow each other directly on one line, so a single diff would also show the changes in between. Each commit stands on its own.", bundle: .module)
             note.isHidden = false
         }
@@ -142,9 +150,14 @@ final class ComparisonDetail: NSObject {
             let title = switch group.group {
             case .files: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list")
             case .untracked: String(localized: "detail.comparison.untracked", defaultValue: "Untracked", bundle: .module, comment: "Section header of the untracked files in a comparison with the working directory")
-            case .commit(let commit): "\(commit.shortID)  \(commit.subject)"
+            case .commit(let commit): commit.shortID
             }
-            return FileListView.Section(title: title, rows: group.changed.map { Self.row($0, source: group.source) })
+            var section = FileListView.Section(title: title, rows: group.changed.map { Self.row($0, source: group.source) })
+            if case .commit(let commit) = group.group {
+                section.isName = true
+                section.toolTip = commit.subject
+            }
+            return section
         }
         let all = files.flatMap(\.changed)
         let total = all.compactMap(\.stat).reduce(DiffStat(added: 0, removed: 0)) { DiffStat(added: $0.added + $1.added, removed: $0.removed + $1.removed) }
@@ -171,7 +184,7 @@ extension DetailView {
         add(panel.note)
         add(panel.baseSwitch, fill: false)
         add(divider())
-        add(panel.filesHeader)
+        addScrolling(panel.filesHeader)
         panel.list = makeFileList()
         panel.load()
         return panel

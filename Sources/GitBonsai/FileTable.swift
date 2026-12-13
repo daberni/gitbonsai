@@ -82,7 +82,7 @@ final class FileSectionHeaderView: NSTableCellView {
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.xs),
+            title.leadingAnchor.constraint(equalTo: leadingAnchor),
             title.centerYAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.FileList.sectionHeight / 2),
             links.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.xs),
             links.centerYAnchor.constraint(equalTo: title.centerYAnchor),
@@ -92,7 +92,9 @@ final class FileSectionHeaderView: NSTableCellView {
     required init?(coder: NSCoder) { nil }
 
     func show(_ section: FileListView.Section, tag: Int, target: AnyObject, action: Selector) {
-        title.attributedStringValue = NSAttributedString(string: section.title.uppercased(with: AppLanguage.locale), attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
+        let text = section.isName ? section.title : section.title.uppercased(with: AppLanguage.locale)
+        title.attributedStringValue = NSAttributedString(string: text, attributes: [.font: section.isName ? Theme.monoSmall : Theme.label, .foregroundColor: Theme.inkMuted, .kern: section.isName ? 0 : Theme.labelKern])
+        title.toolTip = section.toolTip
         links.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for (index, link) in section.actions.prefix(Self.linksPerSection).enumerated() {
             let button = LinkButton(target: target, action: action)

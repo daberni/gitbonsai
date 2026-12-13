@@ -17,27 +17,23 @@ extension DetailView {
         reset(title: nil)
         let access = messageAccess?(commit)
         addMeta(commit: (commit.id, commit.shortID), parents: isStash ? Array(commit.parents.prefix(1)) : commit.parents)
-        let subject = SubjectLabel(wrappingLabelWithString: commit.subject)
-        subject.font = Theme.title
-        subject.textColor = Theme.ink
-        // Selectable and copyable like the body below it.
-        subject.isSelectable = true
-        subject.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        if access == .allowed {
-            subject.onDoubleClick = { [weak self] in self?.onEditMessage?() }
-            subject.toolTip = String(localized: "detail.commit.subjectToolTip", defaultValue: "Double-click to edit the message (\(CommandShortcut.editMessage.display))", bundle: .module)
-        }
-        let subjectLine = access.map { subjectRow(subject, edit: editButton(access: $0)) } ?? subject
-        add(subjectLine)
-        subjectLabel = subject
-        var messageViews: [NSView] = [subjectLine]
         // Trailers read as data, not prose: co-authors join the people below, the rest form a key/value block.
         let body = CommitTrailer.body(commit.body, without: commit.trailers).trimmingCharacters(in: .whitespacesAndNewlines)
-        if !body.isEmpty {
-            let bodyLabel = MessageBodyView(body)
-            add(bodyLabel)
-            messageViews.append(bodyLabel)
+        // An editable message is a click target rather than selectable text: the pointer over it outlines it, a click opens the editor.
+        let text = CommitMessageView(subject: commit.subject, body: body, isSelectable: access != .allowed, padding: NSEdgeInsets(top: M.MessageHover.outset, left: M.MessageHover.outset, bottom: M.MessageHover.outset, right: M.MessageHover.outset + M.scrollerKnobInset))
+        switch access {
+        case .allowed:
+            text.onClick = { [weak self] in self?.onEditMessage?() }
+            text.toolTip = String(localized: "detail.commit.messageToolTip", defaultValue: "Click to edit the message (\(CommandShortcut.editMessage.display))", bundle: .module)
+        case let .disabled(blocker):
+            let reason = blocker.reason
+            text.toolTip = String(localized: "detail.commit.editDisabledToolTip", defaultValue: "Can’t edit the message: \(reason)", bundle: .module)
+        case nil:
+            break
         }
+        let outline = access == .allowed ? HoverOutline() : nil
+        let messageLine = addMessageRow(text, outline: outline)
+        var messageViews: [NSView] = [messageLine]
         let otherTrailers = commit.trailers.filter { !$0.isCoAuthor }
         if !otherTrailers.isEmpty {
             let block = trailerBlock(otherTrailers)
@@ -45,28 +41,39 @@ extension DetailView {
             messageViews.append(block)
         }
         message = (commit.id, messageViews)
+        messageOutline = outline
 
-        // Author and committer appear separately as soon as anything differs; otherwise one line says both.
+        // One person who wrote and committed gets one row, with both dates when they differ; different people get a row each.
         let samePerson = commit.authorName == commit.committerName && commit.authorEmail == commit.committerEmail
         let sameTime = abs(commit.authorDate.timeIntervalSince(commit.committerDate)) < 1
+        let authorAvatar = AvatarView.Source(email: commit.authorEmail, commit: commit.id, repository: repository, store: avatars)
+        let authored = String(localized: "detail.commit.authored", defaultValue: "Authored", bundle: .module, comment: "Detail panel: role of the commit's author, followed by the date")
+        let committed = String(localized: "detail.commit.committed", defaultValue: "Committed", bundle: .module, comment: "Detail panel: role of the commit's committer, followed by the date")
         if samePerson && sameTime {
-            add(person(commit.authorName, role: String(localized: "detail.commit.authoredAndCommitted", defaultValue: "Authored and committed", bundle: .module, comment: "Detail panel: role of the one person who wrote and committed a commit, followed by the date"), date: commit.authorDate, ring: strand, avatar: AvatarView.Source(email: commit.authorEmail, commit: commit.id, repository: repository, store: avatars)))
+            let role = String(localized: "detail.commit.authoredAndCommitted", defaultValue: "Authored and committed", bundle: .module, comment: "Detail panel: role of the one person who wrote and committed a commit, followed by the date")
+            add(person(commit.authorName, detail: "\(role) \(DateText.relative(commit.authorDate))", toolTip: DateText.exact(commit.authorDate), ring: strand, avatar: authorAvatar))
+        } else if samePerson {
+            let authoredDate = DateText.relative(commit.authorDate)
+            let committedDate = DateText.relative(commit.committerDate)
+            let detail = String(localized: "detail.commit.authoredThenCommitted", defaultValue: "Authored \(authoredDate) · Committed \(committedDate)", bundle: .module, comment: "Detail panel: one person wrote and later committed a commit; the arguments are relative dates")
+            let toolTip = "\(authored): \(DateText.exact(commit.authorDate))\n\(committed): \(DateText.exact(commit.committerDate))"
+            add(person(commit.authorName, detail: detail, toolTip: toolTip, ring: strand, avatar: authorAvatar))
         } else {
-            add(person(commit.authorName, role: String(localized: "detail.commit.authored", defaultValue: "Authored", bundle: .module, comment: "Detail panel: role of the commit's author, followed by the date"), date: commit.authorDate, ring: strand, avatar: AvatarView.Source(email: commit.authorEmail, commit: commit.id, repository: repository, store: avatars)))
-            add(person(commit.committerName, role: String(localized: "detail.commit.committed", defaultValue: "Committed", bundle: .module, comment: "Detail panel: role of the commit's committer, followed by the date"), date: commit.committerDate, ring: Theme.hairline, avatar: AvatarView.Source(email: commit.committerEmail, commit: commit.id, repository: repository, store: avatars)))
+            add(person(commit.authorName, detail: "\(authored) \(DateText.relative(commit.authorDate))", toolTip: DateText.exact(commit.authorDate), ring: strand, avatar: authorAvatar))
+            add(person(commit.committerName, detail: "\(committed) \(DateText.relative(commit.committerDate))", toolTip: DateText.exact(commit.committerDate), ring: Theme.hairline, avatar: AvatarView.Source(email: commit.committerEmail, commit: commit.id, repository: repository, store: avatars)))
         }
         for coAuthor in commit.coAuthors {
             let identity = coAuthor.person
-            add(person(identity.name, role: String(localized: "detail.commit.coAuthored", defaultValue: "Co-Author", bundle: .module, comment: "Detail panel: role of a person named in a Co-authored-by trailer"), date: nil, ring: Theme.hairline, avatar: AvatarView.Source(email: identity.email, commit: commit.id, repository: repository, store: avatars)))
+            add(person(identity.name, detail: String(localized: "detail.commit.coAuthored", defaultValue: "Co-Author", bundle: .module, comment: "Detail panel: role of a person named in a Co-authored-by trailer"), toolTip: nil, ring: Theme.hairline, avatar: AvatarView.Source(email: identity.email, commit: commit.id, repository: repository, store: avatars)))
         }
         addPullRequests(of: commit.id)
 
         add(divider())
 
         let section = files.commitSection(for: commit.id, replacing: previous)
-        add(section.header)
-        add(section.list)
-        if previous?.commitID != commit.id { scroll(.zero) }
+        addScrolling(section.header)
+        addScrolling(section.list)
+        if previous?.commitID != commit.id { scrollFilesToTop() }
         files.loadCommit(commit, isStash: isStash, into: section)
     }
 
@@ -120,12 +127,13 @@ extension DetailView {
         }
     }
 
-    /// `date` is nil for a co-author, whose trailer has none.
-    private func person(_ name: String, role: String, date: Date?, ring: NSColor, avatar source: AvatarView.Source) -> NSView {
+    /// `detail` is the role with its dates; a co-author's trailer has none.
+    private func person(_ name: String, detail detailText: String, toolTip: String?, ring: NSColor, avatar source: AvatarView.Source) -> NSView {
         let avatar = AvatarView(initials: GraphRowView.initials(name), ring: ring, source: source)
         let nameLabel = label(name, font: Theme.body, color: Theme.ink)
-        let detail = label(date.map { "\(role) · \(DateText.relative($0))" } ?? role, font: Theme.caption, color: Theme.inkMuted)
-        detail.toolTip = date.map(DateText.exact)
+        let detail = label(detailText, font: Theme.caption, color: Theme.inkMuted)
+        detail.lineBreakMode = .byTruncatingTail
+        detail.toolTip = toolTip
         let text = NSStackView(views: [nameLabel, detail])
         text.orientation = .vertical
         text.alignment = .leading
@@ -194,33 +202,53 @@ extension DetailView {
     }
 }
 
-/// The subject of the shown commit, selectable like the body; a double click asks to edit the message.
-/// Once a click made the field selectable, later clicks go to the window's field editor, so the double click is caught before it reaches it.
-private final class SubjectLabel: NSTextField {
-    var onDoubleClick: (() -> Void)? {
-        didSet { updateMonitor() }
+/// Catches a click on the message before its text view takes it; clicks on its scroller stay with the scroller.
+@MainActor
+final class ClickMonitor {
+    var action: (() -> Void)? {
+        didSet { update() }
     }
+    private weak var view: NSScrollView?
     private var monitor: Any?
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        updateMonitor()
+    init(view: NSScrollView) {
+        self.view = view
     }
 
-    private func updateMonitor() {
+    /// Call when the view moves to another window.
+    func update() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
-        guard window != nil, onDoubleClick != nil else { return }
+        guard view?.window != nil, action != nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-            guard let self, event.clickCount == 2, event.window === window, let onDoubleClick else { return event }
-            guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return event }
-            onDoubleClick()
+            guard let self, let view, event.window === view.window, let action else { return event }
+            let clip = view.contentView
+            guard clip.bounds.contains(clip.convert(event.locationInWindow, from: nil)) else { return event }
+            action()
             return nil
         }
     }
+}
 
-    override func mouseDown(with event: NSEvent) {
-        guard event.clickCount == 2, let onDoubleClick else { return super.mouseDown(with: event) }
-        onDoubleClick()
+/// The rounded line around the editable message while the pointer is over it; it stands outside the text, so the text keeps its place.
+final class HoverOutline: NSView {
+    private typealias H = Theme.Detail.MessageHover
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        alphaValue = 0
     }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let inset = Theme.Stroke.hairline / 2
+        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: H.radius, yRadius: H.radius)
+        path.lineWidth = Theme.Stroke.hairline
+        Theme.inkFaint.setStroke()
+        path.stroke()
+    }
+
+    /// Every click goes through to the message.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

@@ -2,7 +2,8 @@ import GitBonsaiCore
 import GitEngine
 import AppKit
 
-/// The commit header of the detail panel while its message is edited in place: subject and body in the commit form's style, Save and Cancel right under them, and one quiet line on what saving rewrites.
+/// The commit header of the detail panel while its message is edited in place: subject and body in the commit form's style, then one row with a quiet line on what saving rewrites beside Cancel and Save.
+/// Given the height of the message it replaces, it takes exactly that height (or its minimum), so nothing below moves when editing starts or ends.
 /// It only shows and collects; `RewordUseCase` decides what happens.
 final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
     private typealias M = Theme.MessageEditor
@@ -19,8 +20,10 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
     private var bodyHeight: NSLayoutConstraint!
     let saveButton = PrimaryButton(title: String(localized: "commit.editor.save", defaultValue: "Save", bundle: .module, comment: "Saves an edited commit message"))
     let cancelButton = SecondaryButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
-    private let note = NSTextField(wrappingLabelWithString: "")
+    private let note = NSTextField(labelWithString: "")
     private let original: String
+    /// The height of the shown message the editor stands in for; nil lets the body grow with its text.
+    private let matchedHeight: CGFloat?
     /// Saving waits for a plan; without one, or while git runs, the button stays off.
     var canSave = false { didSet { updateSaveButton() } }
     var isSaving = false {
@@ -32,8 +35,9 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
         }
     }
 
-    init(message: String) {
+    init(message: String, height: CGFloat? = nil) {
         original = message
+        matchedHeight = height
         subject = TextInput(accessory: counter, accessoryWidth: M.counterWidth)
         super.init(frame: .zero)
         let (subjectText, bodyText) = Self.split(message)
@@ -48,6 +52,9 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
         note.font = Theme.caption
         note.textColor = Theme.inkMuted
         note.isSelectable = false
+        note.lineBreakMode = .byTruncatingTail
+        note.cell?.truncatesLastVisibleLine = true
+        note.maximumNumberOfLines = 1
         note.stringValue = " "
         saveButton.respondsToCommandReturn = true
         saveButton.toolTip = String(localized: "commit.editor.saveToolTip", defaultValue: "Save (⌘⏎)", bundle: .module)
@@ -80,6 +87,7 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
         self.note.font = Theme.caption
         self.note.isSelectable = false
         self.note.setText(note.text)
+        self.note.toolTip = self.note.stringValue
     }
 
     func showProblem(_ error: Error) {
@@ -96,6 +104,8 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
         } else {
             note.setText(RefString(verbatim: error.localizedDescription))
         }
+        // One line beside the buttons; the tooltip has all of it.
+        note.toolTip = note.stringValue
     }
 
     /// The subject takes the focus with the cursor at its end.
@@ -104,7 +114,10 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
         window?.contentView?.layoutSubtreeIfNeeded()
         window?.recalculateKeyViewLoop()
         window?.makeFirstResponder(subject.field)
-        subject.field.currentEditor()?.selectedRange = NSRange(location: (subject.stringValue as NSString).length, length: 0)
+        guard let editor = subject.field.currentEditor() else { return }
+        let end = NSRange(location: (subject.stringValue as NSString).length, length: 0)
+        editor.selectedRange = end
+        editor.scrollRangeToVisible(end)
     }
 
     private static func split(_ message: String) -> (String, String) {
@@ -151,7 +164,7 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
         ])
     }
 
-    /// Subject, body, the buttons on the right right under them, then the note.
+    /// Subject, body, and under them the note with the buttons at its right.
     private func layout(views: [NSView]) {
         for view in views {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -168,10 +181,10 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
             saveButton.trailingAnchor.constraint(equalTo: trailingAnchor),
             cancelButton.centerYAnchor.constraint(equalTo: saveButton.centerYAnchor),
             cancelButton.trailingAnchor.constraint(equalTo: saveButton.leadingAnchor, constant: -M.spacing),
-            note.topAnchor.constraint(equalTo: saveButton.bottomAnchor, constant: M.spacing),
+            saveButton.bottomAnchor.constraint(equalTo: bottomAnchor),
+            note.centerYAnchor.constraint(equalTo: saveButton.centerYAnchor),
             note.leadingAnchor.constraint(equalTo: leadingAnchor),
-            note.trailingAnchor.constraint(equalTo: trailingAnchor),
-            note.bottomAnchor.constraint(equalTo: bottomAnchor),
+            note.trailingAnchor.constraint(lessThanOrEqualTo: cancelButton.leadingAnchor, constant: -M.spacing),
         ])
         note.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     }
@@ -182,11 +195,18 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
         fitBody()
     }
 
-    /// Measured at the width without a scroller, like `MessageBodyView`, so an autohiding legacy scroller cannot flip the wrap and the height back and forth.
+    /// Measured at the width without a scroller, like `CommitMessageView`, so an autohiding legacy scroller cannot flip the wrap and the height back and forth.
     private func fitBody() {
         let fullWidth = NSScrollView.contentSize(forFrameSize: bodyScroll.frame.size, horizontalScrollerClass: nil, verticalScrollerClass: nil, borderType: bodyScroll.borderType, controlSize: .regular, scrollerStyle: bodyScroll.scrollerStyle).width
         let fullText = measuredBodyHeight(width: fullWidth)
-        let height = min(max(M.bodyMinimumHeight, fullText), M.bodyMaximumHeight)
+        let height: CGFloat
+        if let matchedHeight {
+            // The subject, the button row and the gaps are fixed; the body takes the rest of the message's height and scrolls beyond it.
+            let fixed = subject.fittingSize.height + saveButton.fittingSize.height + 2 * M.spacing
+            height = max(M.bodyMinimumHeight, matchedHeight - fixed)
+        } else {
+            height = min(max(M.bodyMinimumHeight, fullText), M.bodyMaximumHeight)
+        }
         if fullText > height, bodyScroll.scrollerStyle == .legacy {
             body.frame.size.width = fullWidth - NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
         }

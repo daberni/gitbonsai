@@ -9,8 +9,8 @@ final class MessageBodyLayoutTests: XCTestCase {
     func testHeightSettlesWhenScrollerWidthChangesTheWrap() throws {
         let message = (1...40).map { "word\($0)" }.joined(separator: " ")
         let scroller = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
-        let width = try XCTUnwrap(stride(from: CGFloat(200), through: 500, by: 1).first { height(of: message, width: $0) < height(of: message, width: $0 - scroller) && height(of: message, width: $0) < Theme.MessageEditor.bodyMaximumHeight })
-        let body = MessageBodyView(message)
+        let width = try XCTUnwrap(stride(from: CGFloat(200), through: 500, by: 1).first { height(of: message, width: $0) < height(of: message, width: $0 - scroller) && height(of: message, width: $0) < Theme.Detail.messageMaximumHeight })
+        let body = CommitMessageView(subject: nil, body: message)
         body.scrollerStyle = .legacy
         let container = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 400))
         container.addSubview(body)

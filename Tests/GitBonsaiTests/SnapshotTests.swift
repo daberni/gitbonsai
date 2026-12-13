@@ -876,6 +876,40 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// A long subject and body scroll as one block; one person who committed later than they wrote shares one row with both dates; co-authors follow with a row each.
+    func testCommitDetailsWithLongMessage() async throws {
+        let repo = try repository()
+        let subject = "Teach the bonsai to grow its branches in every direction the gardener points at, even where the light is poor and the pot is far too small for any of them"
+        let body = (1...30).map { "Line \($0) of a long explanation why the branches grow where they grow." }.joined(separator: "\n")
+        try repo.write("README.md", "# Bonsai\n\nA small tree, grown.\n")
+        let coAuthors = "Co-authored-by: Grace Hopper <grace@example.com>\nCo-authored-by: Alan Turing <alan@example.com>"
+        _ = try repo.git(["commit", "-q", "-am", subject, "-m", body, "-m", coAuthors], date: "2024-01-01T08:00:00+0000")
+        _ = try repo.git(["commit", "-q", "--amend", "--no-edit"], date: "2024-01-01T11:00:00+0000")
+        let commit = try repo.objectName("main")
+        for (name, look) in Self.looks {
+            let (fixture, controller, window) = try await tab(in: repo, appearance: look)
+            controller.history.select(row: try fixture.row(of: commit), scroll: true)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "long-message-\(name)")
+            window.close()
+        }
+    }
+
+    /// Commits that are not on one line: the headline names the oldest and newest with the count, each file section only its commit's short SHA.
+    func testSeparateComparison() async throws {
+        let repo = try repository()
+        let picks = try ["main^1^1", "feature/leaves~1", "main^1"].map { try repo.objectName($0) }
+        for (name, look) in Self.looks {
+            let (fixture, controller, window) = try await tab(in: repo, appearance: look)
+            let rows = IndexSet(try picks.map { try fixture.row(of: $0) })
+            controller.history.select(rows: rows, scrollTo: rows.first!)
+            try await settle()
+            try await waitUntil { controller.comparison?.isBusy == false }
+            try Snapshot.assert(controller.view, named: "compare-separate-\(name)")
+            window.close()
+        }
+    }
+
     /// The New Branch sheet starting at HEAD.
     func testNewBranchSheet() async throws {
         let repo = try repository()

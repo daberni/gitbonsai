@@ -7020,6 +7020,24 @@
         }
       }
     },
+    "detail.commit.authoredThenCommitted" : {
+      "comment" : "Detail panel: one person wrote and later committed a commit; the arguments are relative dates",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Author %1$@ · Committer %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Authored %1$@ · Committed %2$@"
+          }
+        }
+      }
+    },
     "detail.commit.coAuthored" : {
       "comment" : "Detail panel: role of a person named in a Co-authored-by trailer",
       "extractionState" : "extracted_with_value",
@@ -7073,36 +7091,19 @@
         }
       }
     },
-    "detail.commit.editToolTip" : {
+    "detail.commit.messageToolTip" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nachricht bearbeiten (%@)"
+            "value" : "Klicken, um die Nachricht zu bearbeiten (%@)"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Edit message (%@)"
-          }
-        }
-      }
-    },
-    "detail.commit.subjectToolTip" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Doppelklick bearbeitet die Nachricht (%@)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Double-click to edit the message (%@)"
+            "value" : "Click to edit the message (%@)"
           }
         }
       }
@@ -7172,6 +7173,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "No combined diff: the commits don’t follow each other directly on one line, so a single diff would also show the changes in between. Each commit stands on its own."
+          }
+        }
+      }
+    },
+    "detail.comparison.separateRange" : {
+      "comment" : "Headline of commits compared one by one: the oldest and newest short SHA, then the count",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ … %2$@ · %3$lld Commits"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ … %2$@ · %3$lld commits"
           }
         }
       }

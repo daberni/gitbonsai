@@ -7,8 +7,6 @@ extension RepositoryViewController {
     // MARK: Layout
 
     func layout() {
-        let detailScroll = Self.scroll(detail)
-        Self.fitToContent(detail, in: detailScroll)
         // The banner of a rebase, cherry-pick or revert in progress sits above the history and takes no room while hidden.
         // The banner has nothing to scroll under the floating panels, so it keeps between them, background included; its slot spans the column and hides with it.
         let bannerSlot = NSView()
@@ -35,7 +33,7 @@ extension RepositoryViewController {
         historyPane.setContentHuggingPriority(.defaultLow, for: .vertical)
         historyPane.show(history.view)
         // The commit form sits below the detail panel and only appears for the working directory.
-        rightColumn = ColumnWithBottomBar(content: detailScroll, bar: commitFormController.view)
+        rightColumn = ColumnWithBottomBar(content: detail, bar: commitFormController.view)
         split = PanelSplitView(sidebar: GlassPanelView(content: sidebar, side: .leading), history: historyColumn, detail: GlassPanelView(content: rightColumn, side: .trailing))
         historyPane.spanning = [
             (history.view, { [weak self] insets in self?.history.columnsController.setInsets(leading: insets.leading, trailing: insets.trailing) }),
@@ -80,31 +78,5 @@ extension RepositoryViewController {
             undo.button.centerYAnchor.constraint(equalTo: statusBar.centerYAnchor),
         ])
         toast.install(in: view, above: historyPane)
-    }
-
-    /// A document view laid out with constraints grows with its content, and never gets shorter than the visible area.
-    private static func fitToContent(_ document: NSView, in scrollView: NSScrollView) {
-        let clip = scrollView.contentView
-        document.translatesAutoresizingMaskIntoConstraints = false
-        let collapse = document.heightAnchor.constraint(equalToConstant: 0)
-        // Weaker than anything around it: it only shrinks the document, never the scroll view.
-        collapse.priority = NSLayoutConstraint.Priority(1)
-        NSLayoutConstraint.activate([
-            document.topAnchor.constraint(equalTo: clip.topAnchor),
-            document.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
-            document.widthAnchor.constraint(equalTo: clip.widthAnchor),
-            document.heightAnchor.constraint(greaterThanOrEqualTo: clip.heightAnchor),
-            collapse,
-        ])
-    }
-
-    private static func scroll(_ document: NSView) -> NSScrollView {
-        let scrollView = NSScrollView()
-        scrollView.documentView = document
-        document.autoresizingMask = [.width]
-        scrollView.hasVerticalScroller = true
-        // The detail panel's glass shows through.
-        scrollView.drawsBackground = false
-        return scrollView
     }
 }

@@ -22,6 +22,11 @@ final class FieldBox: NSView {
 final class PlainTextField: NSTextField {
     var onFocusChange: ((Bool) -> Void)?
 
+    override class var cellClass: AnyClass? {
+        get { PlainTextFieldCell.self }
+        set {}
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         isBordered = false
@@ -46,6 +51,25 @@ final class PlainTextField: NSTextField {
     override func textDidEndEditing(_ notification: Notification) {
         super.textDidEndEditing(notification)
         onFocusChange?(currentEditor() != nil)
+    }
+}
+
+/// The field editor scrolls a long text until its end lies a line fragment padding past the field's edge, where the focus clip view cuts off the caret and the text runs up to an accessory beside the field.
+/// Editing in a frame narrower by the padding on both sides keeps the caret and the end of the text inside the field.
+private final class PlainTextFieldCell: NSTextFieldCell {
+    override func edit(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, event: NSEvent?) {
+        super.edit(withFrame: editingRect(rect, editor: textObj), in: controlView, editor: textObj, delegate: delegate, event: event)
+    }
+
+    override func select(withFrame rect: NSRect, in controlView: NSView, editor textObj: NSText, delegate: Any?, start selStart: Int, length selLength: Int) {
+        super.select(withFrame: editingRect(rect, editor: textObj), in: controlView, editor: textObj, delegate: delegate, start: selStart, length: selLength)
+    }
+
+    private func editingRect(_ rect: NSRect, editor: NSText) -> NSRect {
+        let padding = (editor as? NSTextView)?.textContainer?.lineFragmentPadding ?? 0
+        var narrowed = rect
+        narrowed.size.width = max(0, rect.width - 2 * padding)
+        return narrowed
     }
 }
 

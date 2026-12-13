@@ -21,11 +21,16 @@ final class FileListView: NSView {
         let rows: [FileRowView.Model]
         /// Links on the right, for instance "Discard all…" and "Stage all".
         let actions: [Action]
+        /// A title that names something, such as a commit's short SHA, keeps its case.
+        var isName = false
+        var toolTip: String?
 
-        init(title: String, rows: [FileRowView.Model], actions: [Action] = []) {
+        init(title: String, rows: [FileRowView.Model], actions: [Action] = [], isName: Bool = false, toolTip: String? = nil) {
             self.title = title
             self.rows = rows
             self.actions = actions
+            self.isName = isName
+            self.toolTip = toolTip
         }
     }
 

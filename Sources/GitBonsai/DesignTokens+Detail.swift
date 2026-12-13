@@ -13,6 +13,17 @@ extension Theme {
         static let avatar: CGFloat = 28
         /// Between the name and the role line of a person.
         static let personLineGap: CGFloat = 1
+        /// The tallest a commit's subject and body get before they scroll as one; the block above the files stays fixed, so it must not grow without bound.
+        static let messageMaximumHeight: CGFloat = 200
+        /// How far a scroller's knob is drawn inside its track at the right; the panel's scrollers reach out by this much so their knobs end on the divider's edge.
+        static let scrollerKnobInset: CGFloat = 3
+        /// The outline around an editable message while the pointer is over it, standing this far outside the text.
+        enum MessageHover {
+            static let outset = Space.s
+            static let radius = Radius.sm
+        }
+        /// Lines of a comparison's headline and git command before they end in an ellipsis.
+        static let headlineLines = 2
         /// Between the lines of the trailer block under the message.
         static let trailerRowGap = Space.xs
         /// How long the copy icon shows its checkmark.
@@ -60,7 +71,7 @@ extension Theme {
     /// A commit's message edited in place in the detail panel, in the commit form's style.
     enum MessageEditor {
         static let spacing = Space.s
-        /// The body starts at the commit form's height and grows with its text up to the maximum, then scrolls; the detail panel shows a message body at most this tall too.
+        /// The body starts at the commit form's height and grows with its text up to the maximum, then scrolls; in the detail panel it takes the height of the message it replaces instead.
         static let bodyMinimumHeight = CommitForm.bodyHeight
         static let bodyMaximumHeight: CGFloat = 160
         static let counterWidth = CommitForm.counterWidth

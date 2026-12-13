@@ -15,6 +15,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Menu entries name what they act on, such as “Cherry-Pick a1b2c3d onto main” or “Push main”.
 - A remote's last fetch time reads “now”, “5 minutes ago” or “3 weeks ago” instead of seconds and abbreviations.
 - The history's menu on a worktree only offers switching there; the other worktree actions stay in the sidebar.
+- The commit details stay in place above the scrolling files, with a message block of bounded height and one row for an author who also committed.
+- A click on an editable commit message opens the editor in place, which shows what saving rewrites.
 
 ### Fixed
 
