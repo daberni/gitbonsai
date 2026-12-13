@@ -321,13 +321,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kopieren"
+            "value" : "Name %@ kopieren"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Copy %@"
+            "value" : "Copy Name %@"
           }
         }
       }
@@ -4844,13 +4844,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ kopieren"
+            "value" : "SHA %@ kopieren"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Copy %@"
+            "value" : "Copy SHA %@"
           }
         }
       }

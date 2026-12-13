@@ -32,7 +32,7 @@ final class MenuBuilderTests: XCTestCase {
             ["Delete feature…", "Delete Branches…"],
             ["Create Branch…", "Create Worktree…", "Create Tag…", "Create annotated Tag…"],
             ["Rename…", "Change Upstream…"],
-            ["Copy feature", "Copy \(short(fixture.feature))"],
+            ["Copy Name feature", "Copy SHA \(short(fixture.feature))"],
         ])
     }
 
@@ -43,7 +43,7 @@ final class MenuBuilderTests: XCTestCase {
             ["Pull main", "Push main"],
             ["Create Branch…", "Create Tag…", "Create annotated Tag…"],
             ["Rename…", "Change Upstream…"],
-            ["Copy main", "Copy \(short(fixture.head))"],
+            ["Copy Name main", "Copy SHA \(short(fixture.head))"],
         ])
     }
 
@@ -59,12 +59,12 @@ final class MenuBuilderTests: XCTestCase {
     func testPillMenuZipsTheBranchWithItsCommitWithoutDuplicates() throws {
         let menu = tab.controller.pillMenu(for: fixture.feature, ref: .branch("feature"))
         let titles = menu.joined().map(\.plainTitle)
-        XCTAssertEqual(titles.filter { $0 == "Copy \(short(fixture.feature))" }.count, 1)
+        XCTAssertEqual(titles.filter { $0 == "Copy SHA \(short(fixture.feature))" }.count, 1)
         XCTAssertEqual(titles.filter { $0 == "Create Worktree…" }.count, 1)
         XCTAssertEqual(titles.filter { $0 == "Pull feature" }.count, 1)
         XCTAssertEqual(titles.filter { $0 == "Push feature" }.count, 1)
         XCTAssertEqual(menu.outline.first, ["Checkout feature", "Checkout Commit \(short(fixture.feature)) (Detached HEAD)"])
-        XCTAssertEqual(menu.outline.last, ["Copy feature", "Copy \(short(fixture.feature))", "Save Patch…"])
+        XCTAssertEqual(menu.outline.last, ["Copy Name feature", "Copy SHA \(short(fixture.feature))", "Save Patch…"])
         XCTAssertFalse(menu.joined().contains { $0.plainTitle == "origin/feature" }, "the remote branch beside its local branch adds no submenu of its own")
         XCTAssertEqual(titles.filter { $0 == "Rebase main onto feature" }.count, 1)
     }
@@ -80,7 +80,7 @@ final class MenuBuilderTests: XCTestCase {
     /// Stash menus follow the shared group order, the same in the Stashes list and on the history's stash row.
     func testStashMenusFollowTheGroupOrder() throws {
         let stash = try XCTUnwrap(tab.model.state.snapshot.stashes.first).commitID
-        let expected = [["Show Diff"], ["Apply Stash", "Pop Stash"], ["Drop Stash…"], ["Create Branch…"], ["Copy \(short(stash))"]]
+        let expected = [["Show Diff"], ["Apply Stash", "Pop Stash"], ["Drop Stash…"], ["Create Branch…"], ["Copy SHA \(short(stash))"]]
         XCTAssertEqual(tab.controller.stashMenu(stash).outline, expected)
         XCTAssertEqual(tab.controller.rowMenu(for: stash).outline, expected)
     }
@@ -93,7 +93,7 @@ final class MenuBuilderTests: XCTestCase {
         let pill = tab.controller.pillMenu(for: fixture.tagged, ref: .tag("v1"))
         XCTAssertNil(pill.entry("Checkout (Detached HEAD)"))
         XCTAssertNotNil(pill.entry("Checkout Commit \(short(fixture.tagged)) (Detached HEAD)"))
-        XCTAssertEqual(pill.outline.last, ["Copy Tag", "Copy \(short(fixture.tagged))", "Save Patch…"])
+        XCTAssertEqual(pill.outline.last, ["Copy Tag", "Copy SHA \(short(fixture.tagged))", "Save Patch…"])
     }
 
     func testRemoteTagAnswersAreReadAgainstTheNewSnapshotWithThePanelClosed() async throws {
@@ -241,7 +241,7 @@ final class MenuBuilderTests: XCTestCase {
         XCTAssertNil(menu.joined().first { $0.plainTitle == "wt" }, "no worktree submenu")
         XCTAssertNotNil(menu.entry("Switch to Worktree wt"))
         XCTAssertNil(menu.entry("Lock…"))
-        XCTAssertNotNil(menu.entry("Copy \(short(fixture.head))"), "the commit section follows")
+        XCTAssertNotNil(menu.entry("Copy SHA \(short(fixture.head))"), "the commit section follows")
     }
 
     /// Another worktree's detached HEAD has a pill of its own: switching there leads, then the commit section, with none of the worktree's own actions.
@@ -255,7 +255,7 @@ final class MenuBuilderTests: XCTestCase {
         for title in ["Show in Finder", "Open in Terminal", "Remove Worktree…", "Remove…", "Lock…", "Copy Path"] {
             XCTAssertNil(menu.entry(title), title)
         }
-        XCTAssertEqual(menu.outline.last?.contains("Copy \(short(fixture.tagged))"), true)
+        XCTAssertEqual(menu.outline.last?.contains("Copy SHA \(short(fixture.tagged))"), true)
     }
 
     /// A worktree whose folder is gone offers only removing git's record of it.
@@ -275,7 +275,7 @@ final class MenuBuilderTests: XCTestCase {
         for title in ["Checkout feature", "Pull feature", "Merge feature into main", "Rebase main onto feature"] {
             XCTAssertEqual(branch.entry(title)?.disabledReason, "Rebase in progress", title)
         }
-        for title in ["Push feature", "Create Branch…", "Copy feature", "Rename…"] {
+        for title in ["Push feature", "Create Branch…", "Copy Name feature", "Rename…"] {
             XCTAssertEqual(branch.entry(title)?.isEnabled, true, title)
         }
         let linked = try XCTUnwrap(tab.model.state.snapshot.worktrees.first { !$0.worktree.isMain })

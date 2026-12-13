@@ -13,6 +13,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Changed
 
 - The commit search sits at the left end of the toolbar.
+- The copy entries of commit and branch menus read “Copy SHA a1b2c3d” and “Copy Name main”.
 
 ### Fixed
 

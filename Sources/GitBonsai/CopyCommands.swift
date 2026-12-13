@@ -38,14 +38,14 @@ struct CopyCommands: CommandProvider, BranchMenuContributing, CommitMenuContribu
     }
 
     private func sha(_ sha: ObjectName) -> MenuEntry {
-        MenuEntry(LocalizedStringResource("commit.menu.copySHA", defaultValue: "Copy \(sha.pill)", bundle: .module)) { [pasteboard] in pasteboard.copy(sha.rawValue) }
+        MenuEntry(LocalizedStringResource("commit.menu.copySHA", defaultValue: "Copy SHA \(sha.pill)", bundle: .module)) { [pasteboard] in pasteboard.copy(sha.rawValue) }
     }
 
     /// "Copy <branch>" copies the ref's own name, also where remotes have a branch of the same name.
     func sections(for menu: BranchMenuContext) -> MenuSections {
         let ref = menu.ref
         guard ref.kind == .branch || (menu.remote != nil && !menu.sharesLocalPill) else { return MenuSections() }
-        let name = MenuEntry(LocalizedStringResource("branch.menu.copyName", defaultValue: "Copy \(ref.pill.marked)", bundle: .module)) { [pasteboard] in pasteboard.copy(ref.shortName) }
+        let name = MenuEntry(LocalizedStringResource("branch.menu.copyName", defaultValue: "Copy Name \(ref.pill.marked)", bundle: .module)) { [pasteboard] in pasteboard.copy(ref.shortName) }
         guard menu.place == .sidebar, let commit = menu.remote?.commit ?? menu.snapshot.refs.branch(ref)?.commit else { return MenuSections(copy: [name]) }
         return MenuSections(copy: [name, sha(commit)])
     }
@@ -57,7 +57,7 @@ struct CopyCommands: CommandProvider, BranchMenuContributing, CommitMenuContribu
     }
 
     func otherRef(_ name: String) -> MenuSections {
-        MenuSections(copy: [MenuEntry(LocalizedStringResource("branch.menu.copyName", defaultValue: "Copy \(name)", bundle: .module)) { [pasteboard] in pasteboard.copy(name) }])
+        MenuSections(copy: [MenuEntry(LocalizedStringResource("branch.menu.copyName", defaultValue: "Copy Name \(name)", bundle: .module)) { [pasteboard] in pasteboard.copy(name) }])
     }
 
     func sections(for name: Ref, commit _: ObjectName?, state _: RepositoryState) -> MenuSections {
