@@ -37,6 +37,12 @@ extension Theme {
             static let spacing = Space.s
         }
 
+        /// The number of branches that contain a commit, before its parents.
+        enum BranchCount {
+            /// Between the branch glyph and the number.
+            static let glyphGap = Space.xs / 2
+        }
+
         /// The trash at the right of the working directory's title, and the point size of its symbol; as large as the commit title's pencil.
         enum DiscardAll {
             static let button = MessageEditor.pencil

@@ -7601,6 +7601,47 @@
         }
       }
     },
+    "detail.meta.branchCount" : {
+      "comment" : "Detail panel: how many local and remote branches contain the commit; tooltip and accessibility label of the branch glyph before the parents",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "In %lld Branch"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "In %lld Branches"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "In %lld branch"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "In %lld branches"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "detail.meta.copySHAToolTip" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

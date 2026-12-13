@@ -17,6 +17,7 @@ extension DetailView {
         reset(title: nil)
         let access = messageAccess?(commit)
         addMeta(commit: (commit.id, commit.shortID), parents: isStash ? Array(commit.parents.prefix(1)) : commit.parents)
+        if !isStash { addBranchCount(of: commit.id) }
         // Trailers read as data, not prose: co-authors join the people below, the rest form a key/value block.
         let body = CommitTrailer.body(commit.body, without: commit.trailers).trimmingCharacters(in: .whitespacesAndNewlines)
         // An editable message is a click target rather than selectable text: the pointer over it outlines it, a click opens the editor.
@@ -125,6 +126,36 @@ extension DetailView {
             link.toolTip = String(localized: "detail.meta.parentToolTip", defaultValue: "Jump to the parent commit in the graph", bundle: .module)
             keep(link, in: parentRow)
             parentLinks.append(link)
+        }
+    }
+
+    /// A branch glyph with the number of branches that contain the commit, before the parents, once git has answered; its tooltip says it in words and names them. Nothing shows for a commit no branch contains.
+    private func addBranchCount(of commitID: ObjectName) {
+        guard let parentRow = titleRow?.parents else { return }
+        let glyph = NSImageView()
+        glyph.image = NSImage(systemSymbolName: "arrow.triangle.branch", accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: Theme.caption.pointSize, weight: .regular))
+        glyph.contentTintColor = Theme.inkMuted
+        let number = label("", font: Theme.caption, color: Theme.inkMuted)
+        let count = NSStackView(views: [glyph, number])
+        count.orientation = .horizontal
+        count.alignment = .firstBaseline
+        count.spacing = M.BranchCount.glyphGap
+        count.setContentHuggingPriority(.required, for: .horizontal)
+        count.setContentCompressionResistancePriority(.required, for: .horizontal)
+        count.setAccessibilityElement(true)
+        count.setAccessibilityRole(.staticText)
+        count.setAccessibilityIdentifier("detail.meta.branchCount")
+        count.isHidden = true
+        parentRow.insertArrangedSubview(count, at: 0)
+        model.loadBranches(containing: commitID) { [weak count, weak number, weak parentRow] branches in
+            guard !branches.isEmpty, let count, let number, let parentRow else { return }
+            let total = branches.count
+            let sentence = String(localized: "detail.meta.branchCount", defaultValue: "In \(total) branches", bundle: .module, comment: "Detail panel: how many local and remote branches contain the commit; tooltip and accessibility label of the branch glyph before the parents")
+            number.stringValue = total.formatted(.number.locale(AppLanguage.locale))
+            count.toolTip = ([sentence] + branches.map(\.shortName)).joined(separator: "\n")
+            count.setAccessibilityLabel(sentence)
+            count.isHidden = false
+            parentRow.setCustomSpacing(Theme.Space.m, after: count)
         }
     }
 

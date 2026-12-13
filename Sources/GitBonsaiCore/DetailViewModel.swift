@@ -41,7 +41,8 @@ package final class DetailViewModel {
     let worktree: Worktree
     private var task: Task<Void, Never>?
     /// A commit's files or the working directory's counts are still being read; tests wait for it before they look at the panel.
-    package var isBusy: Bool { task != nil }
+    package var isBusy: Bool { task != nil || branchesTask != nil }
+    private var branchesTask: Task<Void, Never>?
     private var commitFiles: [CommitKey: CommitFiles] = [:]
     private var commitOrder: [CommitKey] = []
     private static let keptCommits = 64
@@ -57,6 +58,23 @@ package final class DetailViewModel {
 
     /// Where a commit's hosting remote is looked up for its author's avatar.
     package var repository: Repository { worktree.repository }
+
+    /// Reads the branches that contain `commit` apart from its files, so neither the header nor the files wait for it. A new call or `cancelBranches()` drops the answer before; a failed read reports nothing.
+    package func loadBranches(containing commit: ObjectName, completion: @escaping @MainActor ([Ref]) -> Void) {
+        branchesTask?.cancel()
+        let repository = repository
+        branchesTask = Task { [weak self] in
+            let branches = try? await repository.branches(containing: commit)
+            guard !Task.isCancelled else { return }
+            self?.branchesTask = nil
+            if let branches { completion(branches) }
+        }
+    }
+
+    package func cancelBranches() {
+        branchesTask?.cancel()
+        branchesTask = nil
+    }
 
     /// Reports `.commitFiles` once git has answered, and `.commitFilesSlow` first when that is after `slowAfter`. A read that fails lists no files.
     package func showCommit(_ commit: Commit, isStash: Bool, slowAfter deadline: ContinuousClock.Instant) {

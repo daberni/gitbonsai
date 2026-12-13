@@ -55,6 +55,7 @@ final class DetailView: NSView {
 
     /// The tab shows another worktree; the panel shows something new right after.
     func use(_ newModel: DetailViewModel) {
+        model.cancelBranches()
         model = newModel
         files.use(newModel)
     }
@@ -139,6 +140,7 @@ final class DetailView: NSView {
     /// `title` nil leaves the header to the commit's pill, or empty for the working directory.
     func reset(title: String?) {
         isShowingWorkingDirectory = false
+        model.cancelBranches()
         message = nil
         messageEditor = nil
         messageOutline = nil

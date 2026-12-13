@@ -7,6 +7,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Added
 
 - The commit's details have Cherry-Pick and Create Branch… buttons and a ⋯ button with the commit's menu.
+- The commit's details say in how many branches the commit is, with their names as tooltip.
 
 ### Fixed
 

@@ -89,6 +89,31 @@ final class RefsTests: XCTestCase {
         XCTAssertEqual(refs["stale"]?.upstream?.trackingBranch, .remoteBranch("main", on: "origin"))
         XCTAssertEqual(refs["even"].map { [$0.ahead, $0.behind] }, [0, 0], "git reports nothing for a branch even with its upstream")
     }
+
+    /// A remote's symbolic `HEAD` would count its default branch twice; a real branch that happens to be named `HEAD` stays, and tags and branches without the commit are left out.
+    func testBranchesContainingCommit() async throws {
+        let remote = try FixtureRepo(name: "remote")
+        defer { remote.remove() }
+        let first = try remote.commit("one")
+        try remote.commit("two")
+
+        let fixture = try FixtureRepo(name: "local")
+        defer { fixture.remove() }
+        try fixture.git("remote", "add", "origin", remote.path)
+        try fixture.git("fetch", "-q", "origin")
+        try fixture.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+        try fixture.git("update-ref", "refs/remotes/origin/release/HEAD", first)
+        try fixture.git("checkout", "-q", "-b", "main", "--track", "origin/main")
+        let local = try fixture.commit("local only", file: "local.txt")
+        try fixture.git("branch", "old", first)
+        try fixture.git("tag", "v1", local)
+
+        let repository = fixture.worktree.repository
+        let containingFirst = try await repository.branches(containing: first)
+        XCTAssertEqual(containingFirst.map(\.rawValue), ["refs/heads/main", "refs/heads/old", "refs/remotes/origin/main", "refs/remotes/origin/release/HEAD"])
+        let containingLocal = try await repository.branches(containing: local)
+        XCTAssertEqual(containingLocal, [.localBranch("main")])
+    }
 }
 
 final class RefSelectionTests: XCTestCase {
