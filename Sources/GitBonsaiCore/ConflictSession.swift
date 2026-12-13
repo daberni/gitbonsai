@@ -9,6 +9,9 @@ package final class ConflictSession {
     package private(set) var resolution: MergeResolution
     /// The word merges git found for open conflicts, by change; a conflict without one cannot be merged word by word.
     package private(set) var wordMerges: [Int: [String]] = [:]
+    /// The conflicts git has not yet answered for, because no lookup ran or its call failed; the next lookup asks again.
+    private var unknownWordMerges: Set<Int>
+    private var isFindingWordMerges = false
     /// The change the navigation stands on, the same in both views.
     package var current = 0 { didSet { notify() } }
     private var observers: [UUID: () -> Void] = [:]
@@ -16,7 +19,9 @@ package final class ConflictSession {
     package init(conflict: Conflict, document: MergeDocument, sides: ConflictSides, states: [MergeResolution.State]) {
         self.conflict = conflict
         self.sides = sides
-        resolution = MergeResolution(document: document, states: states)
+        let resolution = MergeResolution(document: document, states: states)
+        self.resolution = resolution
+        unknownWordMerges = Set(resolution.changes.indices.filter { resolution.changes[$0].kind == .conflict })
         current = resolution.states.indices.first { !resolution.isResolved($0) } ?? 0
     }
 
@@ -37,13 +42,16 @@ package final class ConflictSession {
         return true
     }
 
-    /// The open conflicts git found a word merge for.
-    package var openWordMerges: [Int: [String]] { wordMerges.filter { !resolution.isResolved($0.key) } }
+    /// The open conflicts git found a word merge for; nil while git has not answered for every conflict.
+    package var openWordMerges: [Int: [String]]? {
+        guard unknownWordMerges.isEmpty else { return nil }
+        return wordMerges.filter { !resolution.isResolved($0.key) }
+    }
 
     /// Takes every word merge of an open conflict; false when there was none.
     @discardableResult
     package func mergeAllWords() -> Bool {
-        let open = openWordMerges
+        let open = wordMerges.filter { !resolution.isResolved($0.key) }
         guard !open.isEmpty else { return false }
         update { resolution in open.forEach { resolution.setMerged($0.value, at: $0.key) } }
         return true
@@ -57,13 +65,20 @@ package final class ConflictSession {
         update { $0 = MergeResolution(document: $0.document, states: states, sameEdits: $0.sameEdits) }
     }
 
-    /// Asks git for the word merge of every conflict, once after loading.
-    func findWordMerges(in worktree: Worktree) async {
-        var found: [Int: [String]] = [:]
-        for (index, change) in resolution.changes.enumerated() where change.kind == .conflict {
-            if let lines = try? await worktree.mergeWords(of: change) { found[index] = lines }
+    /// Asks git for the word merge of every conflict it has not answered for yet; a failed call leaves its conflict unknown for the next lookup.
+    package func findWordMerges(in worktree: Worktree) async {
+        guard !unknownWordMerges.isEmpty, !isFindingWordMerges else { return }
+        isFindingWordMerges = true
+        defer { isFindingWordMerges = false }
+        for index in unknownWordMerges.sorted() {
+            do {
+                let lines = try await worktree.mergeWords(of: resolution.changes[index])
+                unknownWordMerges.remove(index)
+                if let lines { wordMerges[index] = lines }
+            } catch {
+                continue
+            }
         }
-        wordMerges = found
         notify()
     }
 

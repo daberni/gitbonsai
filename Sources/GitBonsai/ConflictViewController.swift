@@ -171,9 +171,8 @@ final class ConflictViewController: NSObject, CommandProvider {
         choiceView = nil
         switch conflict.content {
         case .text(let document):
-            let isNew = sessions[Self.key(for: conflict)] == nil
             let session = session(for: conflict, document: document)
-            if isNew { model.findWordMerges(for: session) }
+            model.findWordMerges(for: session)
             self.session = session
             observation = session.observe { [weak self] in self?.showSession() }
             scroll.isHidden = true
@@ -203,7 +202,7 @@ final class ConflictViewController: NSObject, CommandProvider {
     private func showSession() {
         guard let session else { return }
         unified.show(session)
-        header.showProgress(open: session.resolution.openConflicts, mergeable: session.openWordMerges.count)
+        header.showProgress(open: session.resolution.openConflicts, mergeable: session.openWordMerges?.count)
     }
 
     /// The session of a conflicted text file, the one the view shows it with; a word merge from a menu keeps its progress here.

@@ -49,7 +49,7 @@ package final class ConflictModel {
         }
     }
 
-    /// Asks git for the word merge of every conflict of the session, once after loading.
+    /// Asks git for the word merge of every conflict of the session git has not answered for yet, each time the file is shown.
     package func findWordMerges(for session: ConflictSession) {
         let worktree = worktree
         Task { await session.findWordMerges(in: worktree) }

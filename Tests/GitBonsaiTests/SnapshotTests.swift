@@ -261,9 +261,7 @@ final class SnapshotTests: XCTestCase {
         for (name, look) in Self.looks {
             let (_, controller, window) = try await tab(in: repo, appearance: look)
             controller.showConflict("Leaves.swift")
-            // The conflict view can recompute its word merges after the first load, so the wand is checked once the view has settled.
             let wand = controller.conflicts.header.mergeWords
-            try await settle()
             try await waitUntil { wand.isEnabled && !wand.isHidden }
             try await settle()
             try Snapshot.assert(controller.view, named: "conflict-simple-\(name)")
