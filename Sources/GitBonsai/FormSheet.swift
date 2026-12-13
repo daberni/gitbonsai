@@ -71,8 +71,8 @@ final class FormSheet: NSObject, NSTextViewDelegate {
 
     func addCheckbox(_ title: LocalizedStringResource, checked: Bool) {
         let title = RefString(title)
-        let box = NSButton(checkboxWithTitle: title.plain, target: nil, action: nil)
-        if title.containsNames, let font = box.font { box.attributedTitle = RefText.attributed(title, font: font, color: Theme.ink) }
+        let box = RefCheckbox(checkboxWithTitle: title.plain, target: nil, action: nil)
+        if title.containsNames { box.refTitle = title }
         box.state = checked ? .on : .off
         box.setAccessibilityIdentifier("formSheet.checkbox.\(checkboxes.count)")
         checkboxes.append(box)
@@ -179,5 +179,20 @@ final class FormSheet: NSObject, NSTextViewDelegate {
 
     private func addRow(label: LocalizedStringResource, control: NSView) {
         stack.addArrangedSubview(SheetSupport.captionRow(label, control: control, width: Theme.ActionSheet.fieldWidth))
+    }
+}
+
+/// A checkbox whose title shows names as pills. In a sheet it keeps the pills as first drawn when the sheet takes another appearance, so the title is built again for each one.
+private final class RefCheckbox: NSButton {
+    var refTitle: RefString? { didSet { showRefTitle() } }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        showRefTitle()
+    }
+
+    private func showRefTitle() {
+        guard let refTitle, let font else { return }
+        attributedTitle = RefText.attributed(refTitle, font: font, color: Theme.ink)
     }
 }
