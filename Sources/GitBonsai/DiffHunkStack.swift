@@ -119,8 +119,12 @@ final class DiffHunkStack: NSView {
 
     /// Follows the scroll view around it: the size of the document, which hunks have views, and their place in the visible width.
     func update() {
-        guard let clip = enclosingScrollView?.contentView else { return }
-        let size = NSSize(width: max(clip.bounds.width, sideInsets.leading + Self.gutterWidth + textWidth + sideInsets.trailing), height: contentHeight)
+        guard let scroll = enclosingScrollView else { return }
+        let clip = scroll.contentView
+        // The overview ruler takes its strip as a content inset; a document as wide as the whole clip would scroll sideways by that strip.
+        let insets = scroll.contentInsets
+        let fitting = clip.bounds.width - insets.left - insets.right
+        let size = NSSize(width: max(fitting, sideInsets.leading + Self.gutterWidth + textWidth + sideInsets.trailing), height: contentHeight)
         if frame.size != size { setFrameSize(size) }
         // A narrower document moves the clip view back inside it, so the visible rect is read only after the resize.
         let visible = clip.bounds

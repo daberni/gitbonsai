@@ -102,6 +102,7 @@ final class DiffViewController: NSObject, CommandProvider {
         scroll.documentView = hunks
         scroll.hasVerticalScroller = !isEmbedded
         scroll.hasHorizontalScroller = true
+        scroll.autohidesScrollers = true
         scroll.drawsBackground = true
         scroll.backgroundColor = Theme.surface0
         scroll.contentView.postsBoundsChangedNotifications = true

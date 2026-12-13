@@ -36,4 +36,21 @@ final class PanelSplitViewTests: XCTestCase {
         XCTAssertEqual(history.frame.width, split.bounds.width)
         XCTAssertEqual(insets.trailing, split.bounds.width - detail.frame.minX + split.dividerThickness)
     }
+
+    /// Empty glass belongs to its panel: a click there must not reach the history row underneath and select a commit.
+    func testAClickOnEmptyPanelGlassStaysWithThePanel() {
+        let sidebar = GlassPanelView(content: NSView(), side: .leading)
+        let detail = GlassPanelView(content: NSView(), side: .trailing)
+        let history = NSView()
+        let split = PanelSplitView(sidebar: sidebar, history: history, detail: detail)
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 1400, height: 600))
+        container.addSubview(split)
+        split.frame = container.bounds
+        split.layoutSubtreeIfNeeded()
+
+        for panel in [sidebar, detail] {
+            let hit = split.hitTest(NSPoint(x: panel.frame.midX, y: panel.frame.midY))
+            XCTAssertTrue(hit.map { $0 === panel || $0.isDescendant(of: panel) } ?? false, "hit \(String(describing: hit))")
+        }
+    }
 }

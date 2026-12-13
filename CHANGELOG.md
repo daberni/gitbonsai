@@ -22,6 +22,9 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 - “Merge words” no longer disappears for a conflict when git could not be asked once.
 - Staging or unstaging a whole file moves the selection straight to the next file and shows its diff, instead of skipping a file or closing the diff.
+- Closing the diff puts the focus back in the history.
+- A click on empty space in the sidebar or the detail panel no longer selects the commit in the history underneath.
+- A diff or whole file whose lines all fit shows no horizontal scroller.
 
 ## [0.5.0] - 2026-12-12
 

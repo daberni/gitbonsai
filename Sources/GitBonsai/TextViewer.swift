@@ -63,7 +63,7 @@ final class TextViewer: NSView {
         // Scrolling stops at the last line; CodeEditTextView otherwise adds half a view of space below it.
         textView.overscrollAmount = 0
         scroll = switch placement {
-        case .standalone: NSScrollView()
+        case .standalone: InsetScrollView()
         case .nested: NestedScrollView()
         case .hunk: PassingScrollView()
         }
@@ -85,6 +85,7 @@ final class TextViewer: NSView {
         scroll.documentView = textView
         scroll.hasVerticalScroller = placement == .standalone
         scroll.hasHorizontalScroller = placement != .hunk
+        scroll.autohidesScrollers = true
         scroll.drawsBackground = false
         scroll.contentView.drawsBackground = false
         scroll.contentView.postsBoundsChangedNotifications = true

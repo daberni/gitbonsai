@@ -119,6 +119,9 @@ final class GlassPanelView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
+    /// A click that nothing in the panel handles ends here: passed on up, the split view would hand it to the history underneath and select a commit there.
+    override func mouseDown(with event: NSEvent) {}
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         updateTint()

@@ -243,3 +243,11 @@ final class PassingScrollView: NSScrollView {
         nextResponder?.scrollWheel(with: event)
     }
 }
+
+/// CodeEditTextView sizes its text to the scroll view's `contentSize`, taking off the content insets only from the height; without them off the width too, the overview ruler's inset would always leave the text a strip to scroll sideways.
+final class InsetScrollView: NSScrollView {
+    override var contentSize: NSSize {
+        let size = super.contentSize
+        return NSSize(width: max(size.width - contentInsets.left - contentInsets.right, 0), height: size.height)
+    }
+}
