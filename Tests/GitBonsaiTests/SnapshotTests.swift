@@ -197,7 +197,7 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
-    /// A rebase of a long branch onto another long one in a narrow history column: the names give way, the step and the conflict count stay whole.
+    /// A rebase of a long branch onto another long one in a narrow history column: the names give way first, then the state shortens its wording.
     func testOperationBannerWithLongNamesInANarrowColumn() async throws {
         let folder = Self.folder("gitbonsai-snapshots-banner-narrow")
         try? FileManager.default.removeItem(at: folder)

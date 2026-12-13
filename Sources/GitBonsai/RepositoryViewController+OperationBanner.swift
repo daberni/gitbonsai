@@ -1,8 +1,12 @@
+import GitBonsaiCore
 import GitEngine
 
 extension RepositoryViewController: OperationBannerDelegate {
-    func operationBannerDidRequestAmend() {
-        amendAtEditStop()
+    func operationBannerDidRequestResolve() {
+        guard let path = viewModel.state.status?.conflicted.first?.path else { return }
+        showWorkingDirectory()
+        detail.files.selectedFiles = [FileSelection(path: path, originalPath: nil, source: .unstaged)]
+        showConflict(path)
     }
 
     func operationBannerDidRequestPlan() {

@@ -13182,40 +13182,6 @@
         }
       }
     },
-    "operation.banner.amend" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commit ändern …"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Amend Commit…"
-          }
-        }
-      }
-    },
-    "operation.banner.amendToolTip" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet das Commit-Formular mit Amend; danach Fortsetzen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Opens the commit form with amend; then Continue"
-          }
-        }
-      }
-    },
     "operation.banner.conflicts" : {
       "localizations" : {
         "de" : {
@@ -13377,8 +13343,26 @@
         }
       }
     },
+    "operation.banner.resolve" : {
+      "comment" : "Opens the first conflicted file of a stopped rebase, cherry-pick, revert or merge.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auflösen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Resolve"
+          }
+        }
+      }
+    },
     "operation.banner.skip" : {
-      "comment" : "Skips the current step of a rebase, cherry-pick or revert.",
+      "comment" : "Skips the current step of a rebase, cherry-pick or revert, which the conflict resolution left empty.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -13391,6 +13375,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Skip"
+          }
+        }
+      }
+    },
+    "operation.banner.skipCommit" : {
+      "comment" : "Menu item of the Resolve button: leaves out the commit a rebase, cherry-pick or revert stopped at.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit überspringen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Skip Commit"
           }
         }
       }
@@ -13408,6 +13410,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Step %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "operation.banner.stepCompact" : {
+      "comment" : "Step of a running rebase when the banner is narrow: step and total.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld/%2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld/%2$lld"
           }
         }
       }

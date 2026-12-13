@@ -174,5 +174,7 @@ extension Theme {
         static let padding = Space.m
         static let radius = Radius.lg
         static let spacing = Space.s
+        /// Alpha of the persimmon tint on the capsule while conflicts are open.
+        static let warningTint: CGFloat = 0.12
     }
 }

@@ -229,6 +229,27 @@ package enum CommandRules {
         return state.conflictCount > 0 ? .conflicts : nil
     }
 
+    /// The way forward the operation banner offers.
+    package enum OperationStep: Equatable {
+        /// Conflicts are open: the first conflicted file opens.
+        case resolve
+        case `continue`
+        /// The resolution left the stopped step empty, so it is left out (`--skip`).
+        case skip
+    }
+
+    /// Mirrors `Worktree.continueOperation`: a conflict stop resolved to exactly HEAD (nothing staged) has nothing to commit. An edit stop, a failed exec, the plan and a merge always continue.
+    package static func operationStep(_ state: State, stop: RebaseStop?) -> OperationStep {
+        guard let operation = state.operation else { return .continue }
+        if state.conflictCount > 0 { return .resolve }
+        let stoppedOnConflict: Bool = switch operation {
+        case .merge: false
+        case .cherryPick, .revert: true
+        case .rebase: if case .conflict? = stop { true } else { false }
+        }
+        return stoppedOnConflict && state.stagedCount == 0 ? .skip : .continue
+    }
+
     package static func abortOperation(_ state: State) -> Blocker? {
         state.operation == nil ? .noOperation : nil
     }

@@ -17,6 +17,9 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - The commit search sits at the left end of the toolbar.
 - The copy entries of commit and branch menus read “Copy SHA a1b2c3d” and “Copy Name main”.
 - Copying a SHA, name, path or link shows a toast that says what was copied.
+- The operation banner has one button that leads on, Resolve, Continue or Skip as the state asks, next to Abort, with Skip Commit in Resolve's menu; it turns faintly persimmon while conflicts are open and shortens its text in a narrow window.
+- At an edit stop the commit form turns Amend on by itself; the banner no longer has Amend Commit.
+- A hidden operation banner no longer holds the window wide.
 
 ### Fixed
 

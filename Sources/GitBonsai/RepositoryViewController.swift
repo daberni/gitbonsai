@@ -371,6 +371,8 @@ final class RepositoryViewController: NSObject {
         if (previousOperation?.isEditStop == true) != (operation?.isEditStop == true) {
             rightColumn.showsBar = showsCommitForm(at: history.singleSelection?.row)
         }
+        // An edit stop waits for the stopped commit to be amended: the commit form turns Amend on, the banner's Continue goes on afterwards.
+        if operation?.isEditStop == true, previousOperation != operation { amendAtEditStop() }
         if previousOperation != nil, operation == nil { operationEnded() }
         undo.update()
         selectHeadIfLoaded()

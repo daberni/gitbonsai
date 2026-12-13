@@ -14,12 +14,16 @@ extension RepositoryViewController {
         banner.translatesAutoresizingMaskIntoConstraints = false
         bannerSlot.addSubview(banner)
         bannerSlot.isHidden = banner.isHidden
-        operationBanner.onVisibilityChange = { [weak bannerSlot] hidden in bannerSlot?.isHidden = hidden }
         let bannerLeading = banner.leadingAnchor.constraint(equalTo: bannerSlot.leadingAnchor)
         let bannerTrailing = banner.trailingAnchor.constraint(equalTo: bannerSlot.trailingAnchor)
+        // A hidden banner holds no width: its sides let go of the column, so its buttons cannot widen the window.
+        let bannerSides = [bannerLeading, bannerTrailing]
+        NSLayoutConstraint.activate(banner.isHidden ? [] : bannerSides)
+        operationBanner.onVisibilityChange = { [weak bannerSlot] hidden in
+            bannerSlot?.isHidden = hidden
+            for side in bannerSides { side.isActive = !hidden }
+        }
         NSLayoutConstraint.activate([
-            bannerLeading,
-            bannerTrailing,
             banner.topAnchor.constraint(equalTo: bannerSlot.topAnchor),
             banner.bottomAnchor.constraint(equalTo: bannerSlot.bottomAnchor),
         ])

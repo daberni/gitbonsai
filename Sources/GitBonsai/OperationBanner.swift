@@ -4,7 +4,8 @@ import GitEngine
 
 @MainActor
 protocol OperationBannerDelegate: AnyObject {
-    func operationBannerDidRequestAmend()
+    /// Conflicts are open: the first conflicted file opens in the conflict view.
+    func operationBannerDidRequestResolve()
     /// The rebase waits for its plan; the sheet opens again.
     func operationBannerDidRequestPlan()
     func operationBannerDidStopOnConflicts(_ kind: OperationProgress.Kind, count: Int)
@@ -26,10 +27,9 @@ final class OperationBannerController: CommandProvider {
         viewModel = context.model
         prompter = context.prompter
         view.isHidden = true
-        view.onContinue = { [weak self] in self?.perform(.continue) }
+        view.onPrimary = { [weak self] in self?.performPrimary() }
         view.onSkip = { [weak self] in self?.perform(.skip) }
         view.onAbort = { [weak self] in self?.perform(.abort) }
-        view.onAmend = { [weak self] in self?.delegate?.operationBannerDidRequestAmend() }
     }
 
     func update() {
@@ -41,7 +41,9 @@ final class OperationBannerController: CommandProvider {
         // A merge names what it brings in, a rebase where it replays onto.
         let target = progress.kind == .merge ? progress.commit : progress.onto
         let state = viewModel.state.commandState
-        view.show(text: { [weak self] limit in Self.describe(progress, conflicts: conflicts, ontoName: target.map { self?.name(of: $0, limit: limit) ?? RefString(marked: $0.pill.marked) }, nameLimit: limit) }, conflicts: conflicts, canContinue: blocker(for: .continue, in: state) == nil, canSkip: progress.kind.canSkip && progress.stop != .planning, canAmend: progress.isEditStop, isEnabled: blocker(for: .abort, in: state) == nil)
+        let step = CommandRules.operationStep(state, stop: progress.stop)
+        let isEnabled = blocker(for: .abort, in: state) == nil
+        view.show(text: { [weak self] fit in Self.describe(progress, conflicts: conflicts, ontoName: target.map { self?.name(of: $0, limit: fit.nameLimit) ?? RefString(marked: $0.pill.marked) }, fit: fit) }, step: step, canSkip: progress.kind.canSkip && progress.stop != .planning, isEnabled: isEnabled)
         setHidden(false)
     }
 
@@ -58,9 +60,22 @@ final class OperationBannerController: CommandProvider {
         let state: RefString
     }
 
+    /// How far the banner's text gives way to a narrow window.
+    struct Fit: Equatable {
+        /// Shortens branch names and the subject in their middle; 0 leaves only the operation's name, nil the full names.
+        var nameLimit: Int?
+        /// Leaves out "no open conflicts", which the primary button already says.
+        var dropsResolved = false
+        /// "3/7" instead of "Step 3 of 7".
+        var compactStep = false
+
+        /// Names give way first, then the state's wording, then the rest of the names.
+        static let steps: [Fit] = [Fit(), Fit(nameLimit: 32), Fit(nameLimit: 24), Fit(nameLimit: 16, dropsResolved: true), Fit(nameLimit: 16, dropsResolved: true, compactStep: true), Fit(nameLimit: 10, dropsResolved: true, compactStep: true), Fit(nameLimit: 6, dropsResolved: true, compactStep: true), Fit(nameLimit: 0, dropsResolved: true, compactStep: true)]
+    }
+
     /// The operation's name is git's own word and stays the same in every language.
-    /// `nameLimit` shortens branch names and the subject in their middle, so a narrow banner gives up names before it cuts the operation off; 0 leaves only the operation's name.
-    static func describe(_ progress: OperationProgress, conflicts: Int, ontoName: RefString?, nameLimit: Int? = nil) -> Description {
+    static func describe(_ progress: OperationProgress, conflicts: Int, ontoName: RefString?, fit: Fit = Fit()) -> Description {
+        let nameLimit = fit.nameLimit
         let label = progress.kind.label
         let from = progress.branch.map { Pill(text: shortened($0.shortName, to: nameLimit), kind: .branch).marked }
         let onto = ontoName?.marked
@@ -76,7 +91,9 @@ final class OperationBannerController: CommandProvider {
         }
         let head = nameLimit == 0 ? RefString(verbatim: label) : full
         // Nothing ran yet while the rebase waits for its plan; git's count would read as progress.
-        let step = progress.stop == .planning ? nil : progress.step.flatMap { step in progress.total.map { RefString(LocalizedStringResource("operation.banner.step", defaultValue: "Step \(step) of \($0)", bundle: .module)) } }
+        let step = progress.stop == .planning ? nil : progress.step.flatMap { step in progress.total.map { total in
+            fit.compactStep ? RefString(LocalizedStringResource("operation.banner.stepCompact", defaultValue: "\(step)/\(total)", bundle: .module, comment: "Step of a running rebase when the banner is narrow: step and total.")) : RefString(LocalizedStringResource("operation.banner.step", defaultValue: "Step \(step) of \(total)", bundle: .module))
+        } }
         // A stop that waits for the user leads, so a narrow banner still says why it waits. The parts are complete on their own and only listed.
         let stop: RefString? = switch (progress.stop, conflicts) {
         case let (.edit(commit, subject)?, 0): RefString(LocalizedStringResource("operation.banner.stoppedToEdit", defaultValue: "Stopped to edit \(Pill.abbreviatedCommit(commit)) “\(shortened(subject, to: nameLimit))”", bundle: .module))
@@ -87,8 +104,8 @@ final class OperationBannerController: CommandProvider {
         if let stop {
             return Description(head: head, state: RefString(marked: [stop, step].compactMap { $0 }.map(\.marked).joined(separator: " · ")))
         }
-        let open = conflicts == 0 ? RefString(LocalizedStringResource("operation.banner.noConflicts", defaultValue: "no open conflicts", bundle: .module)) : RefString(LocalizedStringResource("operation.banner.conflicts", defaultValue: "\(conflicts) conflicts", bundle: .module))
-        return Description(head: head, state: RefString(marked: ([step].compactMap { $0 } + [open]).map(\.marked).joined(separator: ", ")))
+        let open: RefString? = conflicts > 0 ? RefString(LocalizedStringResource("operation.banner.conflicts", defaultValue: "\(conflicts) conflicts", bundle: .module)) : fit.dropsResolved ? nil : RefString(LocalizedStringResource("operation.banner.noConflicts", defaultValue: "no open conflicts", bundle: .module))
+        return Description(head: head, state: RefString(marked: [step, open].compactMap { $0 }.map(\.marked).joined(separator: ", ")))
     }
 
     /// `text` with its middle replaced by "…" when it is longer than `limit` characters.
@@ -112,6 +129,16 @@ final class OperationBannerController: CommandProvider {
         switch action {
         case .continue: return CommandRules.continueOperation(state)
         case .skip, .abort: return CommandRules.abortOperation(state)
+        }
+    }
+
+    /// The banner's one way forward, named after the state: open the conflicts, continue, or skip a step the resolution left empty.
+    func performPrimary() {
+        guard let progress = viewModel.state.operationProgress else { return }
+        switch CommandRules.operationStep(viewModel.state.commandState, stop: progress.stop) {
+        case .resolve: delegate?.operationBannerDidRequestResolve()
+        case .continue: perform(.continue)
+        case .skip: perform(.skip)
         }
     }
 
@@ -191,30 +218,51 @@ final class OperationBannerController: CommandProvider {
     }
 }
 
-/// The running operation's strip: text on the left, the actions on the right.
+/// The running operation's strip: text on the left, Abort and the way forward on the right.
 final class OperationBannerView: NSView {
-    var onContinue: (() -> Void)?
+    var onPrimary: (() -> Void)?
     var onSkip: (() -> Void)?
     var onAbort: (() -> Void)?
-    var onAmend: (() -> Void)?
 
-    private let glyph = NSImageView()
     private let label = NSTextField(labelWithString: "")
-    /// Step and conflict count: never shortened, the operation's names give way first.
+    /// Step and conflict count; it gives way in its wording, never cut off.
     private let stateLabel = NSTextField(labelWithString: "")
     /// Takes the free width between the text and the actions.
     private let spacer = NSView()
     private let buttons = NSStackView()
     /// The operation's text gets exactly the width it was fitted to; the label's own measure of name pills runs short.
     private lazy var labelWidth = label.widthAnchor.constraint(equalToConstant: 0)
-    private(set) lazy var amendButton = button(String(localized: "operation.banner.amend", defaultValue: "Amend Commit…", bundle: .module), #selector(amendCommit))
-    private(set) lazy var continueButton = button(String(localized: "operation.banner.continue", defaultValue: "Continue", bundle: .module, comment: "Continues a rebase, cherry-pick, revert or merge."), #selector(continueOperation))
-    private(set) lazy var skipButton = button(String(localized: "operation.banner.skip", defaultValue: "Skip", bundle: .module, comment: "Skips the current step of a rebase, cherry-pick or revert."), #selector(skipOperation))
-    private(set) lazy var abortButton = button(String(localized: "operation.banner.abort", defaultValue: "Abort", bundle: .module, comment: "Aborts a rebase, cherry-pick, revert or merge."), #selector(abortOperation))
-    /// The banner floats over the history as a Liquid Glass capsule; its glyph tells a running operation from one stopped at conflicts.
+    /// Continue or Skip; Resolve takes its place while conflicts are open, with Skip Commit in its menu.
+    private(set) lazy var primaryButton: NSButton = {
+        let button = NSButton(title: "", target: self, action: #selector(primary))
+        button.bezelStyle = .rounded
+        return button
+    }()
+    /// Resolve with Skip Commit in its menu: the system's split button.
+    private(set) lazy var resolveButton: NSComboButton = {
+        let menu = NSMenu()
+        menu.addItem(skipCommitItem)
+        skipCommitItem.target = self
+        let button = NSComboButton(title: Self.resolveTitle.text, menu: menu, target: self, action: #selector(primary))
+        button.style = .split
+        return button
+    }()
+    private lazy var skipCommitItem = NSMenuItem(title: String(localized: "operation.banner.skipCommit", defaultValue: "Skip Commit", bundle: .module, comment: "Menu item of the Resolve button: leaves out the commit a rebase, cherry-pick or revert stopped at."), action: #selector(skip), keyEquivalent: "")
+    private(set) lazy var abortButton: NSButton = {
+        let button = NSButton(title: String(localized: "operation.banner.abort", defaultValue: "Abort", bundle: .module, comment: "Aborts a rebase, cherry-pick, revert or merge."), target: self, action: #selector(abortOperation))
+        button.bezelStyle = .rounded
+        button.hasDestructiveAction = true
+        return button
+    }()
+    /// The banner floats over the history as a Liquid Glass capsule, tinted while conflicts are open.
     private let glass = NSGlassEffectView()
+    private(set) var step: CommandRules.OperationStep = .continue
 
     var text: String { RefText.plain(label.stringValue) + " · " + RefText.plain(stateLabel.stringValue) }
+
+    private static let resolveTitle = LocalizedStringResource("operation.banner.resolve", defaultValue: "Resolve", bundle: .module, comment: "Opens the first conflicted file of a stopped rebase, cherry-pick, revert or merge.")
+    private static let continueTitle = LocalizedStringResource("operation.banner.continue", defaultValue: "Continue", bundle: .module, comment: "Continues a rebase, cherry-pick, revert or merge.")
+    private static let skipTitle = LocalizedStringResource("operation.banner.skip", defaultValue: "Skip", bundle: .module, comment: "Skips the current step of a rebase, cherry-pick or revert, which the conflict resolution left empty.")
 
     init() {
         super.init(frame: .zero)
@@ -224,33 +272,41 @@ final class OperationBannerView: NSView {
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         stateLabel.font = Theme.bodyMedium
         stateLabel.textColor = Theme.ink
-        stateLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        stateLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         stateLabel.setContentHuggingPriority(.required, for: .horizontal)
         // The spacer takes the free width, so the actions sit at the right end, as in the diff header.
         spacer.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        glyph.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: Theme.Icon.regular, weight: .medium)
+        // The primary button keeps one width whatever its title says, so the banner does not jump between states.
+        let width = Self.primaryWidth(primaryButton, resolveButton)
+        for button in [primaryButton, resolveButton] as [NSControl] {
+            button.widthAnchor.constraint(equalToConstant: width).isActive = true
+        }
+        resolveButton.isHidden = true
         // The way forward is the rightmost button and Abort stands left of it, as Cancel does in macOS dialogs.
-        buttons.setViews([amendButton, skipButton, abortButton, continueButton], in: .leading)
+        buttons.setViews([abortButton, resolveButton, primaryButton], in: .leading)
         buttons.spacing = Theme.OperationBanner.spacing
         buttons.setHuggingPriority(.required, for: .horizontal)
-        let row = NSStackView(views: [glyph, label, stateLabel, spacer, buttons])
+        let row = NSStackView(views: [label, stateLabel, spacer, buttons])
         row.distribution = .fill
         // Name pills make the operation's line taller than the state's; their text shares one baseline.
         row.alignment = .firstBaseline
         row.spacing = Theme.OperationBanner.spacing
         row.setHuggingPriority(.defaultLow, for: .horizontal)
         row.translatesAutoresizingMaskIntoConstraints = false
+        // The row is the glass's content, so the tint lies under the text and buttons, not over them.
+        let content = NSView()
+        content.addSubview(row)
+        glass.contentView = content
         glass.cornerRadius = Theme.OperationBanner.radius
         glass.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glass)
-        addSubview(row)
         let inset = Theme.OperationBanner.inset
         let padding = Theme.OperationBanner.padding
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: Theme.OperationBanner.height + 2 * inset),
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset + padding),
-            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -(inset + padding)),
-            row.centerYAnchor.constraint(equalTo: centerYAnchor),
+            row.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: padding),
+            row.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -padding),
+            row.centerYAnchor.constraint(equalTo: content.centerYAnchor),
             glass.topAnchor.constraint(equalTo: topAnchor, constant: inset),
             glass.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
             glass.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
@@ -260,26 +316,47 @@ final class OperationBannerView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    /// The banner's text for a limit on the length of names, nil for full names.
-    private var describe: ((Int?) -> OperationBannerController.Description)?
+    /// The widest of the primary titles in English and German, so switching the language or the state never changes the banner's width.
+    private static func primaryWidth(_ button: NSButton, _ combo: NSComboButton) -> CGFloat {
+        let languages = ["en", "de"]
+        func titles(_ resource: LocalizedStringResource) -> [String] {
+            languages.map { language in
+                var localized = resource
+                localized.locale = Locale(identifier: language)
+                return String(localized: localized)
+            }
+        }
+        let plain = ([continueTitle, skipTitle].flatMap(titles)).map { title in
+            button.title = title
+            return button.fittingSize.width
+        }
+        let split = titles(resolveTitle).map { title in
+            combo.title = title
+            return combo.fittingSize.width
+        }
+        return ceil((plain + split).max() ?? 0)
+    }
 
-    func show(text: @escaping (Int?) -> OperationBannerController.Description, conflicts: Int, canContinue: Bool, canSkip: Bool, canAmend: Bool, isEnabled: Bool) {
+    /// The banner's text for how far it gives way.
+    private var describe: ((OperationBannerController.Fit) -> OperationBannerController.Description)?
+
+    func show(text: @escaping (OperationBannerController.Fit) -> OperationBannerController.Description, step: CommandRules.OperationStep, canSkip: Bool, isEnabled: Bool) {
         describe = text
-        let full = text(nil)
-        label.toolTip = full.head.plain
-        stateLabel.setText(full.state)
-        shownHead = nil
+        self.step = step
+        label.toolTip = text(OperationBannerController.Fit()).head.plain
+        shownFit = nil
         fitText()
-        let hasConflicts = conflicts > 0
-        glyph.image = NSImage(systemSymbolName: hasConflicts ? "exclamationmark.triangle.fill" : "arrow.triangle.branch", accessibilityDescription: nil)
-        glyph.contentTintColor = hasConflicts ? Theme.persimmon : Theme.clay
-        continueButton.isEnabled = canContinue
-        skipButton.isEnabled = isEnabled
-        skipButton.isHidden = !canSkip
+        let resolving = step == .resolve
+        glass.tintColor = resolving ? Theme.persimmon.withAlphaComponent(Theme.OperationBanner.warningTint) : nil
+        resolveButton.isHidden = !resolving
+        primaryButton.isHidden = resolving
+        primaryButton.title = (step == .skip ? Self.skipTitle : Self.continueTitle).text
+        resolveButton.title = Self.resolveTitle.text
+        resolveButton.isEnabled = isEnabled
+        skipCommitItem.isHidden = !canSkip
+        skipCommitItem.isEnabled = isEnabled
+        primaryButton.isEnabled = isEnabled
         abortButton.isEnabled = isEnabled
-        amendButton.isHidden = !canAmend
-        amendButton.isEnabled = isEnabled
-        amendButton.toolTip = String(localized: "operation.banner.amendToolTip", defaultValue: "Opens the commit form with amend; then Continue", bundle: .module)
         needsDisplay = true
     }
 
@@ -288,37 +365,32 @@ final class OperationBannerView: NSView {
         fitText()
     }
 
-    /// Full names when they fit the width left of the state; otherwise names shortened step by step before the text is cut off.
+    /// The fullest text that fits the width left of the actions; otherwise names and wording give way step by step before the text is cut off.
     private func fitText() {
-        guard let describe, let font = label.font else { return }
-        // The width left once the glyph, the state and the visible actions have theirs, worked out from the banner's own width so it does not depend on an earlier pass.
-        let visible = [glyph, label, stateLabel, spacer, buttons].filter { !$0.isHidden }
+        guard let describe, let font = label.font, let stateFont = stateLabel.font else { return }
+        // Worked out from the banner's own width, so it does not depend on an earlier pass.
         let inner = bounds.width - 2 * (Theme.OperationBanner.inset + Theme.OperationBanner.padding)
-        let width = inner - glyph.fittingSize.width - stateLabel.fittingSize.width - buttons.fittingSize.width - CGFloat(visible.count - 1) * Theme.OperationBanner.spacing
-        let heads = Self.nameLimits.lazy.map { describe($0).head }
-        let fitting = bounds.width == 0 ? describe(nil).head : heads.first { RefText.attributed($0, font: font).size().width <= width } ?? describe(Self.nameLimits.last ?? nil).head
-        let needed = ceil(RefText.attributed(fitting, font: font).size().width) + Theme.Space.xs
-        labelWidth.constant = max(min(needed, width), 0)
+        let width = inner - buttons.fittingSize.width - 3 * Theme.OperationBanner.spacing
+        func measure(_ fit: OperationBannerController.Fit) -> (description: OperationBannerController.Description, head: CGFloat, state: CGFloat) {
+            let text = describe(fit)
+            return (text, ceil(RefText.attributed(text.head, font: font).size().width) + Theme.Space.xs, ceil(RefText.attributed(text.state, font: stateFont).size().width) + Theme.Space.xs)
+        }
+        let steps = OperationBannerController.Fit.steps
+        let fit = bounds.width == 0 ? steps[0] : steps.first { let m = measure($0); return m.head + m.state <= width } ?? steps[steps.count - 1]
+        let fitted = measure(fit)
+        labelWidth.constant = max(min(fitted.head, width - fitted.state), 0)
         labelWidth.isActive = bounds.width > 0
-        guard fitting.marked != shownHead?.marked else { return }
-        shownHead = fitting
-        label.setText(fitting)
-        // The shorter or longer text changes what the label needs; the next pass places it.
+        guard fit != shownFit else { return }
+        shownFit = fit
+        label.setText(fitted.description.head)
+        stateLabel.setText(fitted.description.state)
+        // The shorter or longer text changes what the labels need; the next pass places them.
         needsLayout = true
     }
 
-    private var shownHead: RefString?
-    private static let nameLimits: [Int?] = [nil, 32, 24, 16, 10, 6, 0]
+    private var shownFit: OperationBannerController.Fit?
 
-    private func button(_ title: String, _ action: Selector) -> NSButton {
-        let button = NSButton(title: title, target: self, action: action)
-        button.bezelStyle = .rounded
-        button.setContentCompressionResistancePriority(.required, for: .horizontal)
-        return button
-    }
-
-    @objc private func continueOperation() { onContinue?() }
-    @objc private func skipOperation() { onSkip?() }
+    @objc private func primary() { onPrimary?() }
+    @objc private func skip() { onSkip?() }
     @objc private func abortOperation() { onAbort?() }
-    @objc private func amendCommit() { onAmend?() }
 }
