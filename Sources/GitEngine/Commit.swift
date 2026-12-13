@@ -39,6 +39,11 @@ public struct Commit: Sendable, Hashable, Identifiable {
         self.trailers = trailers
     }
 
+    // A SHA names exactly one content, so it alone decides equality; hashing the message would cost as much as the message is long, for every file of a commit in a set or dictionary.
+    public static func == (lhs: Commit, rhs: Commit) -> Bool { lhs.id == rhs.id }
+
+    public func hash(into hasher: inout Hasher) { hasher.combine(id) }
+
     /// The first paragraph of `message` on one line, as git's `%s` prints it: git ends the subject at the first blank line and joins its lines with spaces.
     public var subject: String {
         let paragraph = message[..<(Self.endOfSubject(in: message) ?? message.endIndex)]

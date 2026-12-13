@@ -31,6 +31,8 @@ final class CommitMessageView: NSScrollView {
             if !body.isEmpty { string.append(NSAttributedString(string: "\n", attributes: [.font: Theme.title, .paragraphStyle: spacing])) }
         }
         string.append(NSAttributedString(string: body, attributes: [.font: Theme.body, .foregroundColor: Theme.inkMuted]))
+        // A message can be hundreds of kilobytes; only what is shown or scrolled to gets laid out.
+        text.layoutManager?.allowsNonContiguousLayout = true
         text.textStorage?.setAttributedString(string)
         text.isEditable = false
         text.isSelectable = isSelectable
@@ -66,11 +68,11 @@ final class CommitMessageView: NSScrollView {
         if height.constant != fitting { height.constant = fitting }
     }
 
-    /// The text wraps clear of the right padding, or of a legacy scroller where that is wider.
+    /// The text wraps clear of the right padding, or of a legacy scroller where that is wider. Layout stops just past the maximum height: beyond it the view scrolls, so the rest of the height does not matter.
     private func measuredHeight(width: CGFloat, scroller: CGFloat) -> CGFloat {
         guard let manager = text.layoutManager, let container = text.textContainer else { return 0 }
         container.size = NSSize(width: max(0, width - padding.left - max(padding.right, scroller)), height: .greatestFiniteMagnitude)
-        manager.ensureLayout(for: container)
+        manager.ensureLayout(forBoundingRect: NSRect(x: 0, y: 0, width: container.size.width, height: Theme.Detail.messageMaximumHeight + 1), in: container)
         return ceil(manager.usedRect(for: container).height + padding.top + padding.bottom)
     }
 }
