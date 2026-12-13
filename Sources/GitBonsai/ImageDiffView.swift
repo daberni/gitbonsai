@@ -148,7 +148,12 @@ final class ImageCanvasView: NSView {
         guard case .image(let before) = old, case .image(let after) = new else { return }
         let oldCaption = Self.caption(old, prefix: Self.label(isNew: false).string)
         let newCaption = Self.caption(new, prefix: Self.label(isNew: true).string)
-        let captionHeight = max(oldCaption.size().height, newCaption.size().height)
+        let oldSize = oldCaption.size()
+        let newSize = newCaption.size()
+        // Side by side when the area is wide enough for both, otherwise the new caption goes under the old one.
+        let captionsWidth = oldSize.width + T.columnGap + newSize.width
+        let captionsInOneLine = captionsWidth <= area.width
+        let captionHeight = captionsInOneLine ? max(oldSize.height, newSize.height) : oldSize.height + newSize.height
         let room = NSRect(x: area.minX, y: area.minY, width: area.width, height: area.height - captionHeight - T.gap)
         let size = CGSize(width: max(before.size.width, after.size.width), height: max(before.size.height, after.size.height))
         let frame = Self.fit(size, in: room)
@@ -172,8 +177,16 @@ final class ImageCanvasView: NSView {
         }
         Theme.hairline.setStroke()
         NSBezierPath(rect: frame.insetBy(dx: -Theme.Stroke.hairline / 2, dy: -Theme.Stroke.hairline / 2)).stroke()
-        oldCaption.draw(at: CGPoint(x: frame.minX, y: frame.maxY + T.gap))
-        newCaption.draw(at: CGPoint(x: frame.maxX - newCaption.size().width, y: frame.maxY + T.gap))
+        if captionsInOneLine {
+            // The captions sit at the frame's outer edges, or centred under it when the frame is narrower than both together.
+            let rowWidth = max(frame.width, captionsWidth)
+            let rowMinX = min(max(frame.midX - rowWidth / 2, area.minX), area.maxX - rowWidth)
+            oldCaption.draw(at: CGPoint(x: rowMinX, y: frame.maxY + T.gap))
+            newCaption.draw(at: CGPoint(x: rowMinX + rowWidth - newSize.width, y: frame.maxY + T.gap))
+        } else {
+            oldCaption.draw(at: CGPoint(x: area.minX, y: frame.maxY + T.gap))
+            newCaption.draw(at: CGPoint(x: area.minX, y: frame.maxY + T.gap + oldSize.height))
+        }
         swipeFrame = frame
     }
 

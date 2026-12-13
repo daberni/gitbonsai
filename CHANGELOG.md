@@ -7,6 +7,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Fixed
 
 - A click on empty space in the history keeps the selected commit and its details.
+- The “Old” and “New” captions of the swipe and onion-skin image diff no longer overlap on narrow images.
 
 ## [0.6.0] - 2026-12-13
 
