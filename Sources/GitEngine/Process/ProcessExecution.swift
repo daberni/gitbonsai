@@ -24,6 +24,8 @@ final class ProcessExecution: @unchecked Sendable {
     private var terminated = false
     private var startedAt = Date()
     private let finished = DispatchGroup()
+    /// Signalled once git was stopped and reaped: a helper outside its group, such as an ssh ControlPersist master that called setsid, can hold the pipes open for good.
+    private let abandoned = DispatchSemaphore(value: 0)
     private let exitStatus = ExitStatus()
     private let stderrCollector = DataCollector()
 
@@ -64,10 +66,16 @@ final class ProcessExecution: @unchecked Sendable {
             return groupRunning ? pid : nil
         }
         guard let group else { return }
+        if lock.withLock({ reaped }) { abandonPipesLater() }
         kill(-group, SIGTERM)
         DispatchQueue.global().asyncAfter(deadline: .now() + Self.killDelay) { [self] in
             if lock.withLock({ groupRunning }) { kill(-group, SIGKILL) }
         }
+    }
+
+    /// A stopped git that has exited gets `killDelay` for its helpers to close the pipes; then `outcome()` stops waiting for them.
+    private func abandonPipesLater() {
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.killDelay) { [self] in abandoned.signal() }
     }
 
     /// Call with `lock` held.
@@ -136,9 +144,13 @@ final class ProcessExecution: @unchecked Sendable {
         DispatchQueue.global(qos: .userInitiated).async { [self] in
             var status: Int32 = 0
             while waitpid(spawned, &status, 0) == -1, errno == EINTR {}
-            lock.withLock { reaped = true }
+            let wasTerminated = lock.withLock {
+                reaped = true
+                return terminated
+            }
             exitStatus.value = Self.exitCode(status)
             group.leave()
+            if wasTerminated { abandonPipesLater() }
         }
         return spawned
     }
@@ -148,7 +160,16 @@ final class ProcessExecution: @unchecked Sendable {
         let group = finished
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                group.notify(queue: .global()) { continuation.resume() }
+                let resumed = OneShot()
+                group.notify(queue: .global()) { [abandoned] in
+                    if resumed.claim() { continuation.resume() }
+                    abandoned.signal()
+                }
+                DispatchQueue.global().async { [abandoned] in
+                    abandoned.wait()
+                    abandoned.signal()
+                    if resumed.claim() { continuation.resume() }
+                }
             }
         } onCancel: {
             terminate()
@@ -235,6 +256,19 @@ final class ProcessExecution: @unchecked Sendable {
                     break
                 }
             }
+        }
+    }
+}
+
+/// Lets exactly one of several racing callbacks through.
+private final class OneShot: @unchecked Sendable {
+    private let lock = NSLock()
+    private var claimed = false
+
+    func claim() -> Bool {
+        lock.withLock {
+            defer { claimed = true }
+            return !claimed
         }
     }
 }

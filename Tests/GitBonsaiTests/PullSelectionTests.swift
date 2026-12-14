@@ -75,7 +75,7 @@ final class PullSelectionTests: XCTestCase {
         XCTAssertTrue(command.isEnabled, "\(mode)", file: file, line: line)
         guard case .run(let perform) = command.action else { return XCTFail("Expected a Pull action", file: file, line: line) }
         perform()
-        try await waitUntil { fixture.model.state.headSHA != originalHead && !fixture.model.state.remoteActivity.isRunning(.pull) }
+        try await waitUntil { fixture.model.state.headSHA != originalHead && !fixture.model.state.remoteActivity.isActive(.pull) }
         let head = try repo.objectName("HEAD")
         XCTAssertNotEqual(head, selected, "\(mode)", file: file, line: line)
         XCTAssertEqual(controller.history.selectedID, selectingHead ? head : selected, "\(mode)", file: file, line: line)

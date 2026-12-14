@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- An automatic fetch shows in the toolbar's Fetch button like one you started, and its Cancel stops it; a manual Fetch while it runs no longer starts a second one.
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

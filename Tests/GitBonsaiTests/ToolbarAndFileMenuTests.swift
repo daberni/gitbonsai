@@ -185,7 +185,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         await tab.model.loader.refresh()
         XCTAssertEqual(offeredCommand, "git push origin refs/heads/feature:refs/heads/feature")
         if offeredCommand == "git push origin refs/heads/feature:refs/heads/feature" {
-            try await waitUntil { (try? self.fixture.origin.objectName("refs/heads/feature")) == feature && !self.tab.model.state.remoteActivity.isRunning(.push) }
+            try await waitUntil { (try? self.fixture.origin.objectName("refs/heads/feature")) == feature && !self.tab.model.state.remoteActivity.isActive(.push) }
         }
         XCTAssertEqual(try fixture.origin.objectName("refs/heads/main"), fixture.head)
     }

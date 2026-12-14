@@ -107,6 +107,8 @@ final class AutoFetchScheduler {
             trace(trigger, skip: nil)
             policy.started(at: Date())
             let error = await fetch()
+            // A cancelled fetch is neither success nor failure; the attempt still counts for the debounce.
+            if error is CancellationError { return }
             policy.finished(failure: error.map { ($0 as? GitError)?.stderr ?? "\($0)" })
         }
     }

@@ -55,6 +55,22 @@ final class GitRunnerTests: XCTestCase {
         XCTAssertTrue(finished, "stream did not end after cancellation")
     }
 
+    func testCancelEndsEvenWhenAHelperOutsideTheGroupHoldsThePipes() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        let runner = GitRunner(repositoryPath: FilePath(fixture.path))
+        // Like an ssh ControlPersist master: a helper that leaves git's process group with setsid and keeps stdout and stderr open after git is gone.
+        let marker = "gitbonsai-escaped-\(UUID().uuidString)"
+        let helper = "perl -MPOSIX -e 'exit if fork; POSIX::setsid(); $0 = \"\(marker)\"; sleep 20'; sleep 20"
+        defer { _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/pkill"), arguments: ["-f", marker]) }
+
+        let consumer = Task { try await runner.run(["-c", "alias.hang=!\(helper)", "hang"]) }
+        try await Task.sleep(for: .milliseconds(500))
+        consumer.cancel()
+        let finished = await withTimeout(seconds: ProcessExecution.killDelay * 2 + 2) { _ = await consumer.result }
+        XCTAssertTrue(finished, "the run waited for a pipe held by a process outside git's group")
+    }
+
     func testWritesAreSerializedAndStdinIsDelivered() async throws {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }

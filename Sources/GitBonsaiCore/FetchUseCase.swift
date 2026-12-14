@@ -18,10 +18,11 @@ package final class FetchUseCase {
         self.context = context
     }
 
-    /// A fetch the user asked for: its failure goes to the delegate. A fetch already under way or cancelled ends as succeeded too.
+    /// A fetch the user asked for: its failure goes to the delegate. A cancelled fetch ends as declined; one that adopted a fetch already under way as succeeded.
     package func run(_ variant: FetchVariant) {
         Task { [self] in
             guard let error = await fetch(variant) else { return end(.succeeded) }
+            if error is CancellationError { return end(.declined) }
             delegate?.fetchDidFail(error)
             end(.failed)
         }
@@ -33,10 +34,10 @@ package final class FetchUseCase {
 
     /// Runs one fetch variant; the status line names the command and its duration. Returns git's error so the caller can show its message.
     /// New remote commits only enter the history through the log, so the fetch ends with an in-place refresh, which reads it when a ref points at a commit that is not loaded. A failed fetch may still have moved some refs.
-    /// A background fetch updates the fetch status without becoming the fetch the user can cancel. A cancelled fetch is no failure and returns nil.
+    /// An automatic (`background`) fetch shows and cancels like one the user started. A fetch asked for while one runs, automatic or not, adopts it: it starts no second git fetch and returns nil. A cancelled fetch returns `CancellationError`, which callers treat as no failure.
     package func fetch(_ variant: FetchVariant, background: Bool = false) async -> Error? {
-        if !background, remoteActivity.isRunning(.fetch) { return nil }
-        return await remoteActivity.run(.fetch, background: background) { [self] in await performFetch(variant, background: background) }
+        if remoteActivity.isActive(.fetch) { return nil }
+        return await remoteActivity.run(.fetch) { [self] in await performFetch(variant, background: background) }
     }
 
     private func performFetch(_ variant: FetchVariant, background: Bool) async -> Error? {
@@ -59,7 +60,7 @@ package final class FetchUseCase {
             Log.useCase.info("cancelled \(background ? "automatic fetch" : "fetch", privacy: .public) \(variant.commandLine, privacy: .private)")
             remoteFetch.cancelled(remotes)
             await Task { await context.loader?.fetchDidFinish(.cancelled(variant.commandLine)) }.value
-            return nil
+            return CancellationError()
         } catch {
             Log.useCase.error("failed \(background ? "automatic fetch" : "fetch", privacy: .public) \(variant.commandLine, privacy: .private) after \(start.duration(to: .now), privacy: .public): \(Log.kind(of: error), privacy: .public) \(String(describing: error), privacy: .private)")
             remoteFetch.finished(remotes, at: Date(), failure: Self.message(of: error))
