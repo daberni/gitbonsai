@@ -9,6 +9,14 @@ final class TabBarView: NSView, NSViewToolTipOwner {
         let toolTip: String?
         /// A fetch runs in the tab's repository.
         var isFetching = false
+        /// How far it has come; nil while git reports no share yet.
+        var fetchProgress: Double?
+
+        fileprivate var withoutProgress: Item {
+            var item = self
+            item.fetchProgress = nil
+            return item
+        }
     }
 
     static let height = Theme.Window.titleRow
@@ -16,7 +24,15 @@ final class TabBarView: NSView, NSViewToolTipOwner {
     /// Length of a corner's curve handles as a fraction of its radius; close to a circular arc.
     private static let cornerHandle: CGFloat = 0.45
 
-    var items: [Item] = [] { didSet { if items != oldValue { needsLayout = true; needsDisplay = true } } }
+    var items: [Item] = [] {
+        didSet {
+            guard items != oldValue else { return }
+            // Progress alone moves only the glows; the tabs need no new layout or drawing for it.
+            if items.map(\.withoutProgress) == oldValue.map(\.withoutProgress) { return updateGlowProgress() }
+            needsLayout = true
+            needsDisplay = true
+        }
+    }
     /// Layout as well, since the fetch glow takes the active or the background outline.
     var activeIndex = 0 { didSet { needsLayout = true; needsDisplay = true } }
     /// Room for the traffic lights; less in full screen, where they are gone.
@@ -83,18 +99,22 @@ final class TabBarView: NSView, NSViewToolTipOwner {
         for (index, glow) in glows.enumerated() {
             let fetching = items.indices.contains(index) && items[index].isFetching && tabFrames.indices.contains(index)
             if fetching {
-                // Wide enough for the active tab's flares and for the glow to fade out beside the tab.
-                var frame = tabFrames[index].insetBy(dx: -max(M.radius, M.Glow.spill), dy: 0)
-                // Up to the window's top edge, so the light fades out above the tab as well.
-                frame.size.height = frame.maxY
-                frame.origin.y = 0
+                // Wide enough for the active tab's flares.
+                let frame = tabFrames[index].insetBy(dx: -M.radius, dy: 0)
                 glow.frame = frame
-                glow.sourceY = tabFrames[index].minY + M.Glow.drop
+                glow.sourceY = M.Glow.drop
                 var shift = CGAffineTransform(translationX: -frame.minX, y: -frame.minY)
                 let outline = index == activeIndex ? activeTabOutline(tabFrames[index]) : inactiveTabOutline(tabFrames[index])
                 glow.outline = outline.cgPath.copy(using: &shift)
             }
             glow.isActive = fetching
+        }
+        updateGlowProgress()
+    }
+
+    private func updateGlowProgress() {
+        for (index, glow) in glows.enumerated() where items.indices.contains(index) {
+            glow.progress = items[index].fetchProgress
         }
     }
 

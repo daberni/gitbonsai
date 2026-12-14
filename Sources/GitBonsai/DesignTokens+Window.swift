@@ -58,22 +58,42 @@ extension Theme {
 
         /// The light over a tab whose repository fetches.
         enum Glow {
-            /// Warm amber; deeper in light mode so it holds against the light tab.
-            @MainActor static let colour = Theme.dynamic(0xf29d38, 0xffb547)
-            static let glowAlpha: CGFloat = 0.42
-            static let rimAlpha: CGFloat = 0.95
+            /// Warm amber in both; a little deeper with stronger alphas in light mode, where a pale amber washes out against the light tab, but not so deep that it turns red.
+            @MainActor static let colour = Theme.dynamic(0xee9b30, 0xffb547)
+            static let glowAlpha = (light: CGFloat(0.7), dark: CGFloat(0.42))
+            static let rimAlpha = (light: CGFloat(1), dark: CGFloat(0.95))
             static let rimWidth: CGFloat = 1.5
-            /// How far the glow spills past the tab's sides before it has faded out.
-            static let spill: CGFloat = 24
             /// How far below the tab's top edge the glow is brightest.
             static let drop: CGFloat = 6
             /// Reach downwards from the brightest point, as a share of the rest of the tab's height.
             static let reach: CGFloat = 0.95
-            /// The faintest point of the breathing, and with Reduce Motion halfway between it and full.
-            static let faintest: CGFloat = 0.45
-            static let period: CFTimeInterval = 2.4
+            /// The light comes as a dim, wide base and a bright, narrow head that moves with the fetch: the base's strength as a share of `glowAlpha`, and the head's radius as a share of the tab's width and of `reach`.
+            static let baseShare = (light: CGFloat(0.5), dark: CGFloat(0.7))
+            static let headWidth: CGFloat = 0.34
+            static let headReach: CGFloat = 0.8
+            /// The head's strength as a multiple of `glowAlpha`, so it stands out against the base.
+            static let headBoost = (light: CGFloat(0.9), dark: CGFloat(1.6))
             /// Slow enough that the glow rises from nothing instead of switching on; the fade-out shortens with the light that is left.
             static let fadeDuration: CFTimeInterval = 0.7
+
+            /// How far the rim's light reaches along the outline from the head, as a share of the tab's width: far enough that the whole rim stays tinted wherever the head stands, brightest above it.
+            static let rimReach: CGFloat = 1.1
+
+            /// How the head follows the fetch's progress.
+            enum Progress {
+                /// Where the head stands at the start and at the end of a fetch, as shares of the tab's width.
+                static let start: CGFloat = 0.12
+                static let end: CGFloat = 0.88
+                /// How long the head takes to reach a new progress value.
+                static let glideDuration: CFTimeInterval = 0.25
+                /// After this long without new progress the head pulses, so a hanging remote looks different from one that delivers.
+                static let stallAfter: TimeInterval = 1
+                /// The head's pulse while nothing moves: shallow, so it reads as waiting rather than as an alarm.
+                static let pulseFaintest: CGFloat = 0.55
+                static let pulsePeriod: CFTimeInterval = 1.8
+                /// The head's sweep to the right when the fetch ends, before the glow fades out.
+                static let sweepDuration: CFTimeInterval = 0.3
+            }
         }
         static let closeRadius: CGFloat = 5
         /// Gap between the traffic lights and the first tab.

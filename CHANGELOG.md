@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- The glow on a fetching tab shows how far the fetch has come: its light moves across the tab with git's progress, lighting the tab's edge, and pulses gently while the remote is still preparing or the transfer stalls; it stays within the tab and is as visible in light mode as in dark mode.
+
 ### Fixed
 
 - An automatic fetch shows in the toolbar's Fetch button like one you started, and its Cancel stops it; a manual Fetch while it runs no longer starts a second one.

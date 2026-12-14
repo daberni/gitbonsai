@@ -159,7 +159,7 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
         fitWindow()
     }
 
-    private func show(_ progress: CloneProgress) {
+    private func show(_ progress: TransferProgress) {
         progressBar.fraction = progress.fraction
         let completed = progress.completed.formatted(.number.locale(AppLanguage.locale))
         let total = progress.total.formatted(.number.locale(AppLanguage.locale))
@@ -200,7 +200,7 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
         window.setContentSize(size)
     }
 
-    private static func title(of phase: CloneProgress.Phase) -> String {
+    private static func title(of phase: TransferProgress.Phase) -> String {
         switch phase {
         case .counting: String(localized: "clone.progress.counting", defaultValue: "Counting objects", bundle: .module)
         case .compressing: String(localized: "clone.progress.compressing", defaultValue: "Compressing objects", bundle: .module)

@@ -1,4 +1,5 @@
 import Foundation
+import GitEngine
 
 /// The fetch, pull or push running in a tab, whichever part of the app started it, so it can be shown and cancelled.
 @MainActor
@@ -17,6 +18,10 @@ package final class RemoteActivity {
     private var entries: [Entry] = []
     private var nextID = 0
     package var onChange: (() -> Void)?
+    /// How far the running fetch has come, between 0 and 1; nil while git reports no share yet (connecting, or counting and compressing on the remote) and when no fetch runs.
+    package private(set) var fetchProgress: Double?
+    /// The fetch progress changed; separate from `onChange`, which fires only when operations start or end.
+    package var onFetchProgress: (() -> Void)?
 
     package var isActive: Bool { !entries.isEmpty }
 
@@ -39,6 +44,7 @@ package final class RemoteActivity {
         onChange?()
         let result = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         entries.removeAll { $0.id == id }
+        if kind == .fetch, !isActive(.fetch) { setFetchProgress(nil) }
         onChange?()
         return result
     }
@@ -46,5 +52,27 @@ package final class RemoteActivity {
     /// Cancels the running operation of that kind, whoever started it.
     package func cancel(_ kind: Kind) {
         entries.last { $0.kind == kind }?.cancel()
+    }
+
+    /// Takes a progress line of the running fetch.
+    package func reportFetch(_ progress: TransferProgress) {
+        guard isActive(.fetch) else { return }
+        setFetchProgress(Self.share(of: progress) ?? fetchProgress)
+    }
+
+    private func setFetchProgress(_ value: Double?) {
+        guard value != fetchProgress else { return }
+        fetchProgress = value
+        onFetchProgress?()
+    }
+
+    /// Receiving objects takes most of a fetch, resolving deltas the rest; the remote's counting and compressing come before any share is known. A fetch of fewer objects than `fetch.unpackLimit` reports no share at all, but ends quickly. Each remote of `fetch --all` starts again from zero.
+    package static func share(of progress: TransferProgress) -> Double? {
+        let receiving = 0.8
+        switch progress.phase {
+        case .receiving: return receiving * progress.fraction
+        case .resolving: return receiving + (1 - receiving) * progress.fraction
+        case .counting, .compressing, .updatingFiles: return nil
+        }
     }
 }

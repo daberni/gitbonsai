@@ -150,13 +150,13 @@ final class CloneTests: XCTestCase {
     func testParsesProgressLinesWithCarriageReturns() {
         let output = "Cloning into 'x'...\nremote: Enumerating objects: 12, done.\nremote: Counting objects:  50% (6/12)\rremote: Counting objects: 100% (12/12), done.\nReceiving objects:  33% (4/12)\rReceiving objects: 100% (12/12), 1.20 KiB | 1.20 MiB/s, done.\nResolving deltas: 100% (2/2), done.\nUpdating files:  50% (1/2)\r"
 
-        XCTAssertEqual(CloneProgress.parse(output), [
-            CloneProgress(phase: .counting, completed: 6, total: 12),
-            CloneProgress(phase: .counting, completed: 12, total: 12),
-            CloneProgress(phase: .receiving, completed: 4, total: 12),
-            CloneProgress(phase: .receiving, completed: 12, total: 12),
-            CloneProgress(phase: .resolving, completed: 2, total: 2),
-            CloneProgress(phase: .updatingFiles, completed: 1, total: 2),
+        XCTAssertEqual(TransferProgress.parse(output), [
+            TransferProgress(phase: .counting, completed: 6, total: 12),
+            TransferProgress(phase: .counting, completed: 12, total: 12),
+            TransferProgress(phase: .receiving, completed: 4, total: 12),
+            TransferProgress(phase: .receiving, completed: 12, total: 12),
+            TransferProgress(phase: .resolving, completed: 2, total: 2),
+            TransferProgress(phase: .updatingFiles, completed: 1, total: 2),
         ])
     }
 
@@ -198,17 +198,17 @@ final class CloneTests: XCTestCase {
     }
 }
 
-private final class ProgressLog: @unchecked Sendable {
+final class ProgressLog: @unchecked Sendable {
     private let lock = NSLock()
-    private var reports: [CloneProgress] = []
+    private var reports: [TransferProgress] = []
 
-    func add(_ progress: CloneProgress) {
+    func add(_ progress: TransferProgress) {
         lock.lock()
         reports.append(progress)
         lock.unlock()
     }
 
-    var all: [CloneProgress] {
+    var all: [TransferProgress] {
         lock.lock()
         defer { lock.unlock() }
         return reports

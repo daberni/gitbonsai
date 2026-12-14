@@ -147,12 +147,12 @@ public actor GitRunner {
 
     /// Runs a mutating command that changes refs or the remote but never the index or the working tree, such as `git fetch`, `git push` or `git tag`.
     /// It does not wait in the working tree's write queue, so a slow remote cannot hold up staging; the file watcher still takes its ref changes for the app's own.
-    public func runWithoutIndex(_ arguments: [String], environment: [String: String] = [:]) async throws -> GitCommandResult {
+    public func runWithoutIndex(_ arguments: [String], environment: [String: String] = [:], onStderr: (@Sendable (Data) -> Void)? = nil) async throws -> GitCommandResult {
         let startedAt = Date()
         let path = repositoryPath
         WriteActivity.began(path)
         defer { WriteActivity.ended(path) }
-        let result = try await execute(arguments, environment: Self.writeEnvironment.merging(environment) { $1 }, stdin: nil)
+        let result = try await execute(arguments, environment: Self.writeEnvironment.merging(environment) { $1 }, stdin: nil, onStderr: onStderr)
         record(result, startedAt: startedAt)
         guard result.exitCode == 0 else { throw GitError(arguments: arguments, exitCode: result.exitCode, stderr: result.stderr) }
         return result

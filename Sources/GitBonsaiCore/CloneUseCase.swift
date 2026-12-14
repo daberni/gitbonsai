@@ -12,7 +12,7 @@ package struct CloneUseCase: Sendable {
         self.trace = trace
     }
 
-    package func run(url: String, to destination: FilePath, options: CloneOptions, progress: @escaping @Sendable (CloneProgress) -> Void) async throws {
+    package func run(url: String, to destination: FilePath, options: CloneOptions, progress: @escaping @Sendable (TransferProgress) -> Void) async throws {
         trace.note("clone", (["git", "clone", "--progress"] + options.arguments + ["--", url, destination.string]).joined(separator: " "))
         do {
             try await Signposts.measure("clone", url) {

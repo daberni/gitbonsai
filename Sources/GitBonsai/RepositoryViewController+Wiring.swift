@@ -46,6 +46,7 @@ extension RepositoryViewController {
             return openRepository.openInMenu(in: repositoryPath)
         }
         viewModel.state.remoteActivity.onChange = { [weak self] in self?.showRemoteState() }
+        viewModel.state.remoteActivity.onFetchProgress = { [weak self] in self?.onFetchingChange?() }
         viewModel.state.remoteFetch.onChange = { [weak self] in
             guard let self else { return }
             sidebar.reload(from: sidebarModel)

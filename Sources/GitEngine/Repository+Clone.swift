@@ -25,44 +25,6 @@ public struct CloneOptions: Sendable, Equatable {
     }
 }
 
-/// One line of `git clone --progress`, such as "Receiving objects:  45% (450/1000)".
-public struct CloneProgress: Sendable, Equatable {
-    public enum Phase: String, Sendable {
-        case counting = "Counting objects"
-        case compressing = "Compressing objects"
-        case receiving = "Receiving objects"
-        case resolving = "Resolving deltas"
-        case updatingFiles = "Updating files"
-    }
-
-    public let phase: Phase
-    public let completed: Int
-    public let total: Int
-
-    public init(phase: Phase, completed: Int, total: Int) {
-        self.phase = phase
-        self.completed = completed
-        self.total = total
-    }
-
-    public var fraction: Double { total > 0 ? Double(completed) / Double(total) : 0 }
-
-    /// The progress lines in `output`, which git separates with carriage returns while a phase runs and a newline when it ends. Other lines are ignored.
-    public static func parse(_ output: String) -> [CloneProgress] {
-        output.split(whereSeparator: { $0 == "\r" || $0 == "\n" }).compactMap { parseLine(String($0)) }
-    }
-
-    static func parseLine(_ line: String) -> CloneProgress? {
-        var text = Substring(line)
-        if text.hasPrefix("remote: ") { text = text.dropFirst("remote: ".count) }
-        guard let colon = text.firstIndex(of: ":"), let phase = Phase(rawValue: String(text[..<colon])) else { return nil }
-        guard let open = text.firstIndex(of: "("), let close = text[open...].firstIndex(of: ")") else { return nil }
-        let counts = text[text.index(after: open)..<close].split(separator: "/")
-        guard counts.count == 2, let completed = Int(counts[0]), let total = Int(counts[1]) else { return nil }
-        return CloneProgress(phase: phase, completed: completed, total: total)
-    }
-}
-
 /// Recognizes what a user may paste as the source of a clone and the folder name git would give it.
 public enum CloneSource {
     /// URLs git can clone (`https://`, `ssh://`, `git://`, `file://`, `user@host:path`) and absolute or `~` paths of existing folders.
@@ -114,7 +76,7 @@ extension Repository {
         to destination: FilePath,
         options: CloneOptions = CloneOptions(),
         gitPath: FilePath = GitRunner.defaultGitPath(),
-        progress: @escaping @Sendable (CloneProgress) -> Void = { _ in }
+        progress: @escaping @Sendable (TransferProgress) -> Void = { _ in }
     ) async throws {
         let target = URL(fileURLWithPath: destination.string).standardizedFileURL
         let found = FolderDestination.at(FilePath(target.path))
@@ -141,31 +103,6 @@ extension Repository {
         }
         for item in (try? manager.contentsOfDirectory(at: target, includingPropertiesForKeys: nil)) ?? [] {
             try? manager.removeItem(at: item)
-        }
-    }
-}
-
-/// Splits stderr chunks into progress lines; a line may arrive in two chunks.
-private final class ProgressReader: @unchecked Sendable {
-    private let lock = NSLock()
-    private var pending = ""
-    private let report: @Sendable (CloneProgress) -> Void
-
-    init(_ report: @escaping @Sendable (CloneProgress) -> Void) {
-        self.report = report
-    }
-
-    func append(_ chunk: Data) {
-        lock.lock()
-        pending += String(decoding: chunk, as: UTF8.self)
-        var lines: [String] = []
-        while let end = pending.firstIndex(where: { $0 == "\r" || $0 == "\n" }) {
-            lines.append(String(pending[..<end]))
-            pending = String(pending[pending.index(after: end)...])
-        }
-        lock.unlock()
-        for line in lines {
-            if let progress = CloneProgress.parseLine(line) { report(progress) }
         }
     }
 }

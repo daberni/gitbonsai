@@ -50,7 +50,8 @@ package final class FetchUseCase {
         remoteFetch.began(remotes)
         Log.useCase.info("start \(background ? "automatic fetch" : "fetch", privacy: .public) \(variant.commandLine, privacy: .private)")
         do {
-            try await context.repository.fetch(variant)
+            let activity = remoteActivity
+            try await context.repository.fetch(variant) { progress in Task { @MainActor in activity.reportFetch(progress) } }
             Log.useCase.info("succeeded \(background ? "automatic fetch" : "fetch", privacy: .public) \(variant.commandLine, privacy: .private) in \(start.duration(to: .now), privacy: .public)")
             remoteFetch.finished(remotes, at: Date(), failure: nil)
             // A fetch moves no local branch and no HEAD, so it never takes the view to HEAD, whether the user or the timer started it.

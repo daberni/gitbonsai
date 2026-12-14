@@ -21,6 +21,27 @@ final class FetchTests: XCTestCase {
         try fixture.git("for-each-ref", "--format=%(refname:lstrip=2)", "refs/remotes").split(separator: "\n").map(String.init).filter { !$0.hasSuffix("/HEAD") }
     }
 
+    func testFetchWithProgressReportsTheTransferToItsEnd() async throws {
+        let (remote, clone) = try cloneWithRemote()
+        defer { remote.remove(); clone.remove() }
+        let other = try FixtureRepo(name: "other")
+        defer { other.remove() }
+        try other.git("fetch", "-q", remote.path + "/bare.git", "main")
+        try other.git("reset", "-q", "--hard", "FETCH_HEAD")
+        for index in 1...3 { try other.commit("more \(index)", file: "more\(index).txt") }
+        try other.git("push", "-q", remote.path + "/bare.git", "HEAD:main")
+        // Fewer objects than this are unpacked without progress, as a real transfer of many objects is not.
+        try clone.git("config", "fetch.unpackLimit", "1")
+        let reports = ProgressLog()
+
+        try await clone.worktree.repository.fetch(.remote("origin", prune: false)) { reports.add($0) }
+
+        let transfer = reports.all.filter { $0.phase == .receiving }
+        XCTAssertFalse(transfer.isEmpty, "git reports progress with --progress although its stderr is no terminal")
+        XCTAssertEqual(transfer.last?.completed, transfer.last?.total)
+        XCTAssertEqual(try clone.git("rev-parse", "origin/main"), try other.git("rev-parse", "HEAD"))
+    }
+
     func testPruneRemovesABranchThatIsGoneOnTheRemoteAndPlainFetchKeepsIt() async throws {
         let (remote, clone) = try cloneWithRemote()
         defer { remote.remove(); clone.remove() }

@@ -92,8 +92,15 @@ extension Repository {
         return names.map { Remote($0, url: urls[$0]) }
     }
 
-    public func fetch(_ variant: FetchVariant) async throws {
-        _ = try await runner.runWithoutIndex(variant.arguments)
+    /// Fetches; with `progress`, git reports its transfer as it goes (`--progress`), which it otherwise does only on a terminal.
+    public func fetch(_ variant: FetchVariant, progress: (@Sendable (TransferProgress) -> Void)? = nil) async throws {
+        guard let progress else {
+            _ = try await runner.runWithoutIndex(variant.arguments)
+            return
+        }
+        let reader = ProgressReader(progress)
+        let arguments = [variant.arguments[0], "--progress"] + variant.arguments.dropFirst()
+        _ = try await runner.runWithoutIndex(arguments) { reader.append($0) }
     }
 
     /// Local branch `branch` read afresh, with its upstream and how far the two have moved apart; nil when it does not exist.

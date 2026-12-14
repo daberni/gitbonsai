@@ -24,9 +24,11 @@ final class RepositoryViewController: NSObject {
     }
     /// The shown worktree was removed outside the app and the tab moved to the main worktree.
     var onWorktreeReplaced: (() -> Void)?
-    /// A fetch started or ended; the tab row shows it.
+    /// A fetch started, moved on or ended; the tab row shows it.
     var onFetchingChange: (() -> Void)?
     private(set) var isFetching = false
+    /// How far the running fetch has come; nil while git reports no share yet.
+    var fetchProgress: Double? { viewModel.state.remoteActivity.fetchProgress }
     private var didReportLoaded = false
     var selectsHeadAfterLoad = false
 
