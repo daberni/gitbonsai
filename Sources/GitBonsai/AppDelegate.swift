@@ -1,4 +1,5 @@
 import GitBonsaiCore
+import GitEngine
 import System
 import AppKit
 
@@ -10,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var mainMenu: MainMenu?
     /// Folders from Finder or `open -a` that arrive before the window exists; launch opens them after the saved session.
     private var pendingFolders: [FilePath] = []
+    /// SIGTERM, from `kill` or a logout, quits through `terminate(_:)` instead of ending the process on the spot, so running git is stopped and windows save their state.
+    private var terminationSignal: DispatchSourceSignal?
 
     init(context: AppContext) {
         self.context = context
@@ -35,6 +38,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
         NSApp.appearance = context.settings.appearance.nsAppearance
 
+        signal(SIGTERM, SIG_IGN)
+        let terminationSignal = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        terminationSignal.setEventHandler { NSApp.terminate(nil) }
+        terminationSignal.resume()
+        self.terminationSignal = terminationSignal
+
         let menu = MainMenu(target: self, runAction: #selector(runMenuCommand(_:)), commandBarAction: #selector(showCommandBar(_:)), openRecentAction: #selector(openRecent(_:)), commands: { [weak self] in self?.currentCommands() ?? [] }, recents: { [weak self] in self?.windowController?.recentRepositories ?? [] })
         menu.install()
         mainMenu = menu
@@ -58,7 +67,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         windowController.showWindow(nil)
     }
 
+    /// Quitting, closing the last window and SIGTERM all end here: git and the helpers it started would otherwise outlive the app in their own process groups.
     func applicationWillTerminate(_ notification: Notification) {
+        GitProcesses.terminateAll()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

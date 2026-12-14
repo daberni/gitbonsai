@@ -71,6 +71,38 @@ final class GitRunnerTests: XCTestCase {
         XCTAssertTrue(finished, "the run waited for a pipe held by a process outside git's group")
     }
 
+    func testTerminateAllStopsRunningGitAndItsGroup() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        let runner = GitRunner(repositoryPath: FilePath(fixture.path))
+        // A helper in git's group that ignores SIGTERM, like a stuck transport; only the kill after the grace ends it.
+        let marker = "gitbonsai-quit-\(UUID().uuidString)"
+        let helper = "perl -e '$SIG{TERM} = \"IGNORE\"; $0 = \"\(marker)\"; sleep 30'"
+        defer { _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/pkill"), arguments: ["-f", marker]) }
+
+        let consumer = Task { try await runner.run(["-c", "alias.hang=!\(helper)", "hang"]) }
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertTrue(try processRunning(marker), "the helper did not start")
+
+        let started = Date()
+        GitProcesses.terminateAll()
+        XCTAssertLessThan(Date().timeIntervalSince(started), GitProcesses.quitGrace + 1)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertFalse(try processRunning(marker), "a process of git's group outlived terminateAll")
+        let finished = await withTimeout(seconds: 2) { _ = await consumer.result }
+        XCTAssertTrue(finished, "the run did not end after terminateAll")
+    }
+
+    private func processRunning(_ marker: String) throws -> Bool {
+        let pgrep = Process()
+        pgrep.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        pgrep.arguments = ["-f", marker]
+        pgrep.standardOutput = FileHandle.nullDevice
+        try pgrep.run()
+        pgrep.waitUntilExit()
+        return pgrep.terminationStatus == 0
+    }
+
     func testWritesAreSerializedAndStdinIsDelivered() async throws {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }

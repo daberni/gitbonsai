@@ -75,7 +75,38 @@ final class ProcessExecution: @unchecked Sendable {
 
     /// A stopped git that has exited gets `killDelay` for its helpers to close the pipes; then `outcome()` stops waiting for them.
     private func abandonPipesLater() {
-        DispatchQueue.global().asyncAfter(deadline: .now() + Self.killDelay) { [self] in abandoned.signal() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.killDelay) { [self] in
+            Self.running.remove(self)
+            abandoned.signal()
+        }
+    }
+
+    // MARK: Every running git
+
+    private static let running = Registry()
+
+    /// Stops every git the process started, as cancelling each would, for an app that is about to exit: the delayed SIGKILL of `terminate` would never fire, so groups still running after `grace` get it at once.
+    static func terminateAll(grace: TimeInterval) {
+        let executions = running.all
+        guard !executions.isEmpty else { return }
+        executions.forEach { $0.terminate() }
+        let deadline = Date().addingTimeInterval(grace)
+        while Date() < deadline, executions.contains(where: \.isReapable) { usleep(10_000) }
+        for execution in executions {
+            if let group = execution.lock.withLock({ execution.groupRunning ? execution.pid : nil }) { kill(-group, SIGKILL) }
+        }
+    }
+
+    /// git itself is still unreaped; helpers outside its group are not waited for.
+    private var isReapable: Bool { lock.withLock { pid != nil && !reaped } }
+
+    private final class Registry: @unchecked Sendable {
+        private let lock = NSLock()
+        private var executions: [ObjectIdentifier: ProcessExecution] = [:]
+
+        func add(_ execution: ProcessExecution) { lock.withLock { executions[ObjectIdentifier(execution)] = execution } }
+        func remove(_ execution: ProcessExecution) { lock.withLock { _ = executions.removeValue(forKey: ObjectIdentifier(execution)) } }
+        var all: [ProcessExecution] { lock.withLock { Array(executions.values) } }
     }
 
     /// Call with `lock` held.
@@ -121,6 +152,7 @@ final class ProcessExecution: @unchecked Sendable {
 
         let group = finished
         group.enter()
+        group.notify(queue: .global()) { [self] in Self.running.remove(self) }
         DispatchQueue.global(qos: .userInitiated).async {
             Self.drain(output.read, onStdout)
             self.pipeClosed()
@@ -215,6 +247,7 @@ final class ProcessExecution: @unchecked Sendable {
         let result = posix_spawn(&spawned, executable, &actions, &attributes, argv, envp)
         guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: result) ?? .EINVAL) }
         pid = spawned
+        Self.running.add(self)
         return spawned
     }
 
@@ -257,6 +290,17 @@ final class ProcessExecution: @unchecked Sendable {
                 }
             }
         }
+    }
+}
+
+/// Every git this process started.
+public enum GitProcesses {
+    /// How long git gets after SIGTERM to remove its lock files before the app kills what is left and exits.
+    public static let quitGrace: TimeInterval = 0.5
+
+    /// Cancels every running git and what it started, like Ctrl+C in a terminal, and returns within about `grace`: for the app's exit, where nothing waits for the outcomes.
+    public static func terminateAll(grace: TimeInterval = quitGrace) {
+        ProcessExecution.terminateAll(grace: grace)
     }
 }
 

@@ -11,6 +11,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Fixed
 
 - An automatic fetch shows in the toolbar's Fetch button like one you started, and its Cancel stops it; a manual Fetch while it runs no longer starts a second one.
+- Quitting GitBonsai, closing its last window or ending it with `kill` stops every git it started, such as a hanging fetch, instead of leaving them running.
 
 ## [0.7.0] - 2026-12-13
 
