@@ -55,7 +55,7 @@ extension RepositoryLoader {
         let status = await statusRead
         async let snapshotTask: Void = completeSnapshot(prelude, status: status, in: worktree)
         async let fetchTask: Void = loadLastFetch()
-        let outcome = await streamLog(log, head: prelude.head, status: status, opening: opening)
+        let outcome = await streamLog(log, head: prelude.head, content: RowContent(status: status, stashes: prelude.stashesByCommit), opening: opening)
         _ = await (snapshotTask, fetchTask)
         return outcome
     }
@@ -74,13 +74,13 @@ extension RepositoryLoader {
         gatherWorktreeStatuses()
     }
 
-    private func streamLog(_ running: LogLoader.Running, head: ObjectName?, status: RepositoryStatus?, opening: Signposts.Interval) async -> LogLoader.Outcome {
+    private func streamLog(_ running: LogLoader.Running, head: ObjectName?, content: RowContent, opening: Signposts.Interval) async -> LogLoader.Outcome {
         guard !Task.isCancelled else {
             running.producer.cancel()
             opening.end("cancelled")
             return .cancelled
         }
-        return await history.stream(running, head: head, status: status, opening: opening, onChange: { change in
+        return await history.stream(running, head: head, content: content, opening: opening, onChange: { change in
             switch change {
             case .appended(let range): onChange?(.rowsAppended(range))
             case .shifted: onChange?(.rowsShifted)

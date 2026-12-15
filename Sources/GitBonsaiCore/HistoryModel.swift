@@ -33,6 +33,8 @@ package final class HistoryModel {
     private var checkedTips: Set<ObjectName>?
     /// Whether this tab already asked git to write a missing commit-graph file.
     private var hasCheckedCommitGraph = false
+    /// What the working directory row and the stash rows show, so a refresh redraws them only when it changed.
+    private var shownContent = RowContent()
 
     init(order: HistoryOrder) {
         self.order = order
@@ -42,6 +44,7 @@ package final class HistoryModel {
     func reset() {
         loaded = HistoryRows()
         checkedTips = nil
+        shownContent = RowContent()
         descendantsCache = nil
         reachableFromHead = []
         maxLaneCount = 1
@@ -100,8 +103,10 @@ package final class HistoryModel {
     }
 
     /// Streams the first load into the rows; `head` is what the log was started from. `opening` ends once the first screenful of rows is laid out, or with the load when the history is shorter.
-    func stream(_ running: LogLoader.Running, head: ObjectName?, status: RepositoryStatus?, opening: Signposts.Interval, onChange: (StreamChange) -> Void, onProgress: (Duration) -> Void) async -> LogLoader.Outcome {
+    func stream(_ running: LogLoader.Running, head: ObjectName?, content: RowContent, opening: Signposts.Interval, onChange: (StreamChange) -> Void, onProgress: (Duration) -> Void) async -> LogLoader.Outcome {
         layoutHead = head
+        shownContent = content
+        let status = content.status
         let start = ContinuousClock.now
         var opened = false
         defer { if !opened { opening.end("whole history") } }
@@ -150,7 +155,7 @@ package final class HistoryModel {
         fileprivate let head: ObjectName?
         fileprivate let historyMoved: Bool
         fileprivate let layoutDiff: HistoryRowDiff?
-        fileprivate let stashCommits: [ObjectName]
+        fileprivate let content: RowContent
         fileprivate let loadDuration: Duration?
     }
 
@@ -199,12 +204,11 @@ package final class HistoryModel {
         let shownRows = loaded.rows
         let nextRows = next.rows
         let layoutDiff = await Task.detached { HistoryRowDiff.between(shownRows, nextRows) }.value
-        return Update(next: next, laneCount: laneCount, tips: tips, head: head, historyMoved: historyMoved, layoutDiff: layoutDiff, stashCommits: Array(stashesByCommit.keys), loadDuration: duration)
+        return Update(next: next, laneCount: laneCount, tips: tips, head: head, historyMoved: historyMoved, layoutDiff: layoutDiff, content: RowContent(status: status, stashes: stashesByCommit), loadDuration: duration)
     }
 
     /// Swaps the prepared rows in and returns what the table has to redraw: nil when rows that stayed changed their order. `update` must be prepared from the rows shown now.
     func apply(_ update: Update) -> HistoryRowDiff? {
-        let shown = loaded
         if update.historyMoved {
             checkedTips = update.tips
             layoutHead = update.head
@@ -214,7 +218,9 @@ package final class HistoryModel {
         descendantsCache = nil
         maxLaneCount = update.laneCount
         if update.historyMoved { computeReachability(head: update.head) }
-        return Self.rowDiff(update.layoutDiff, from: shown, to: update.next, stashCommits: update.stashCommits)
+        let redrawn = update.content.rows(differingFrom: shownContent)
+        shownContent = update.content
+        return Self.rowDiff(update.layoutDiff, to: update.next, redrawing: redrawn)
     }
 
     /// Reads the whole log into rows of their own while the table keeps showing the current ones.
@@ -234,14 +240,31 @@ package final class HistoryModel {
         }
     }
 
-    /// Besides the rows the layout changed, the working directory row shows the new status and stash rows their new position in the stash list.
-    static func rowDiff(_ layoutDiff: HistoryRowDiff?, from shown: HistoryRows, to next: HistoryRows, stashCommits: [ObjectName]) -> HistoryRowDiff? {
+    /// Besides the rows the layout changed, the rows in `redrawn` whose content changed; inserted rows draw anyway.
+    static func rowDiff(_ layoutDiff: HistoryRowDiff?, to next: HistoryRows, redrawing redrawn: [ObjectName]) -> HistoryRowDiff? {
         guard var diff = layoutDiff else { return nil }
-        let redrawn = (shown.wipRow == nil ? [] : [HistoryRows.wipID]) + stashCommits
         for id in redrawn {
             guard let row = next.rowIndex(of: id), !diff.inserted.contains(row) else { continue }
             diff.changed.insert(row)
         }
         return diff
+    }
+}
+
+/// What the working directory row and the stash rows show besides the layout: the status and each stash's place in the stash list.
+/// Redrawing them on every refresh costs tens of milliseconds on the main actor when the table is scrolled far from them.
+struct RowContent: Equatable {
+    var status: RepositoryStatus?
+    var stashSelectors: [ObjectName: String] = [:]
+
+    init(status: RepositoryStatus? = nil, stashes: [ObjectName: StashEntry] = [:]) {
+        self.status = status
+        stashSelectors = stashes.mapValues(\.selector)
+    }
+
+    /// The rows that show something else than they did with `earlier`.
+    func rows(differingFrom earlier: RowContent) -> [ObjectName] {
+        let wip = status == earlier.status ? [] : [HistoryRows.wipID]
+        return wip + stashSelectors.filter { earlier.stashSelectors[$0.key] != $0.value }.map(\.key)
     }
 }

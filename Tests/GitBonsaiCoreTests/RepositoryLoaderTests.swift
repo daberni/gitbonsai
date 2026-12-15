@@ -289,6 +289,41 @@ final class RepositoryLoaderTests: XCTestCase {
         XCTAssertEqual(loader.snapshot.stashes.count, 1)
     }
 
+    /// A refresh that finds nothing new redraws no row: the working directory row and the stash rows redraw only when their status or stash position changed, since every redrawn row costs main-actor time when the table is scrolled far from it.
+    func testARefreshWithoutChangesRedrawsNoRow() async throws {
+        try fixture.repo.write("uncommitted.txt", "local\n")
+        try await load()
+        await loader.refresh()
+        var redrawn: IndexSet?
+        loader.onChange = { change in
+            if case .rowsRebuilt(let diff, _) = change { redrawn = diff?.changed }
+        }
+        await loader.refresh()
+        XCTAssertEqual(redrawn, IndexSet())
+        try fixture.repo.write("another.txt", "more\n")
+        await loader.refresh()
+        XCTAssertEqual(redrawn, IndexSet(integer: 0), "a new status redraws the working directory row")
+    }
+
+    /// Resolving a conflict in an editor leaves git's status output as it was; only the resolved marking changes, and it still redraws the working directory row.
+    func testAConflictResolvedInAnEditorRedrawsTheWorkingDirectoryRow() async throws {
+        let repo = fixture.repo
+        try repo.commit("base", file: "a.txt", contents: "top\nbase\nbottom\n")
+        try repo.git("switch", "-q", "-c", "theirs")
+        try repo.commit("theirs", file: "a.txt", contents: "top\ntheirs\nbottom\n")
+        try repo.git("switch", "-q", "-")
+        try repo.commit("ours", file: "a.txt", contents: "top\nours\nbottom\n")
+        _ = try? repo.git("merge", "theirs")
+        try await load()
+        var redrawn: IndexSet?
+        loader.onChange = { change in
+            if case .rowsRebuilt(let diff, _) = change { redrawn = diff?.changed }
+        }
+        try repo.write("a.txt", "top\nours and theirs\nbottom\n")
+        await loader.refresh()
+        XCTAssertEqual(redrawn, IndexSet(integer: 0), "only the working directory row; the stash row kept its selector")
+    }
+
     /// A reload that starts while a refresh reads leaves the history to the reload: the refresh's rows never land on top of the streamed ones.
     func testReloadDuringARefreshDropsTheRefreshsRows() async throws {
         let files = FileManager.default
