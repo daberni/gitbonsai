@@ -82,6 +82,7 @@ extension RepositoryViewController: MergeDelegate, RenameBranchDelegate, SetBran
             renameBranch,
             setBranchUpstream,
             deleteBranch,
+            removeWorktree,
             createBranch,
             createWorktree,
             createTag,

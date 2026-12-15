@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- The menu of a branch checked out in another worktree offers Remove Worktree… next to deleting the branch.
+
 ### Fixed
 
 - The command bar no longer looks grey and muddy in light mode.
