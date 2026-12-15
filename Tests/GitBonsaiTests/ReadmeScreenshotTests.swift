@@ -111,8 +111,8 @@ final class ReadmeScreenshotTests: XCTestCase {
     /// A signed-in GitHub account whose token only the canned transport sees.
     private struct SignedIn: TokenStore {
         func accounts() throws -> [HostingAccount] { [HostingAccount(service: .gitHub, login: "octocat")] }
-        func token(for account: HostingAccount) throws -> String? { "readme-screenshots" }
-        func save(_ token: String, for account: HostingAccount) throws {}
+        func credential(for account: HostingAccount) throws -> HostingCredential? { HostingCredential(accessToken: "readme-screenshots") }
+        func save(_ credential: HostingCredential, for account: HostingAccount) throws {}
         func remove(_ account: HostingAccount) throws {}
     }
 

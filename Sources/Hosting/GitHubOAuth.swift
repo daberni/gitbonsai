@@ -10,6 +10,7 @@ public enum GitHubOAuth {
 }
 
 /// GitHub's device flow (RFC 8628): the app shows a code, the user enters it in the browser, the app polls until GitHub hands out the token.
+/// With token expiration on, GitHub adds a refresh token; a device-flow token refreshes with the client id alone, without a client secret.
 struct GitHubDeviceFlow: Sendable {
     private let transport: any HTTPTransport
     private let clientID: String
@@ -30,13 +31,13 @@ struct GitHubDeviceFlow: Sendable {
         return DeviceAuthorization(userCode: userCode, verificationURL: uri, deviceCode: deviceCode, interval: .seconds(interval), expiresAt: now.addingTimeInterval(TimeInterval(expiresIn)))
     }
 
-    /// Polls until the user authorized the code, and returns the token. Cancelling the task stops polling.
-    func token(for authorization: DeviceAuthorization) async throws -> String {
+    /// Polls until the user authorized the code, and returns the credential. Cancelling the task stops polling.
+    func credential(for authorization: DeviceAuthorization, now: @Sendable () -> Date = Date.init) async throws -> HostingCredential {
         var interval = authorization.interval
         while true {
             try await sleep(interval)
             let object = try await post("https://github.com/login/oauth/access_token", ["client_id": clientID, "device_code": authorization.deviceCode, "grant_type": "urn:ietf:params:oauth:grant-type:device_code"])
-            if let token = object["access_token"] as? String { return token }
+            if let credential = Self.credential(object, now: now()) { return credential }
             switch object["error"] as? String {
             case "authorization_pending": continue
             case "slow_down": interval = .seconds((object["interval"] as? Int) ?? Int(interval.components.seconds) + 5)
@@ -44,6 +45,23 @@ struct GitHubDeviceFlow: Sendable {
             case nil: throw SignInError.unexpected("token")
             }
         }
+    }
+
+    /// Exchanges `refreshToken` for a new access and refresh token; GitHub then rejects both old ones.
+    func refresh(_ refreshToken: String, now: Date = Date()) async throws -> HostingCredential {
+        let object = try await post("https://github.com/login/oauth/access_token", ["client_id": clientID, "grant_type": "refresh_token", "refresh_token": refreshToken])
+        if let credential = Self.credential(object, now: now) { return credential }
+        switch object["error"] as? String {
+        case "bad_refresh_token", "unauthorized_client", "incorrect_client_credentials": throw HostingError.unauthorized
+        case let error?: throw HostingError.unexpected(error)
+        case nil: throw HostingError.unexpected("refresh")
+        }
+    }
+
+    private static func credential(_ object: [String: Any], now: Date) -> HostingCredential? {
+        guard let accessToken = object["access_token"] as? String else { return nil }
+        let expiresAt = (object["expires_in"] as? Int).map { now.addingTimeInterval(TimeInterval($0)) }
+        return HostingCredential(accessToken: accessToken, refreshToken: object["refresh_token"] as? String, expiresAt: expiresAt)
     }
 
     private static func failure(_ error: String) -> SignInError {

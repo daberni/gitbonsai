@@ -105,14 +105,14 @@ final class GitHubDeviceFlowTests: XCTestCase {
             #"{"device_code":"dc","user_code":"ABCD-1234","verification_uri":"https://github.com/login/device","expires_in":900,"interval":5}"#,
             #"{"error":"authorization_pending"}"#,
             #"{"error":"slow_down","interval":10}"#,
-            #"{"access_token":"gho_x","token_type":"bearer","scope":"repo"}"#,
+            #"{"access_token":"gho_x","expires_in":28800,"refresh_token":"ghr_x","refresh_token_expires_in":15897600,"token_type":"bearer","scope":"repo"}"#,
         ])
         let waits = Waits()
         let flow = GitHubDeviceFlow(transport: script, clientID: "id", sleep: { await waits.add($0) })
         let authorization = try await flow.start()
         XCTAssertEqual(authorization.userCode, "ABCD-1234")
-        let token = try await flow.token(for: authorization)
-        XCTAssertEqual(token, "gho_x")
+        let credential = try await flow.credential(for: authorization, now: { Date(timeIntervalSince1970: 0) })
+        XCTAssertEqual(credential, HostingCredential(accessToken: "gho_x", refreshToken: "ghr_x", expiresAt: Date(timeIntervalSince1970: 28800)))
         let recorded = await waits.all
         XCTAssertEqual(recorded, [.seconds(5), .seconds(5), .seconds(10)])
     }
@@ -125,10 +125,30 @@ final class GitHubDeviceFlowTests: XCTestCase {
         let flow = GitHubDeviceFlow(transport: script, clientID: "id", sleep: { _ in })
         let authorization = try await flow.start()
         do {
-            _ = try await flow.token(for: authorization)
+            _ = try await flow.credential(for: authorization)
             XCTFail("expected a failure")
         } catch {
             XCTAssertEqual(error as? SignInError, .denied)
+        }
+    }
+
+    func testRefreshSendsTheRefreshTokenWithoutSecret() async throws {
+        let script = Script([#"{"access_token":"gho_new","expires_in":28800,"refresh_token":"ghr_new","token_type":"bearer"}"#])
+        let flow = GitHubDeviceFlow(transport: script, clientID: "id", sleep: { _ in })
+        let credential = try await flow.refresh("ghr_old", now: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(credential, HostingCredential(accessToken: "gho_new", refreshToken: "ghr_new", expiresAt: Date(timeIntervalSince1970: 28800)))
+        let body = String(decoding: try XCTUnwrap(script.requests.first?.httpBody), as: UTF8.self)
+        XCTAssertEqual(body, "client_id=id&grant_type=refresh_token&refresh_token=ghr_old")
+    }
+
+    func testSpentRefreshTokenIsUnauthorized() async throws {
+        let script = Script([#"{"error":"bad_refresh_token","error_description":"The refresh token passed is incorrect or expired."}"#])
+        let flow = GitHubDeviceFlow(transport: script, clientID: "id", sleep: { _ in })
+        do {
+            _ = try await flow.refresh("ghr_old")
+            XCTFail("expected a failure")
+        } catch {
+            XCTAssertEqual(error as? HostingError, .unauthorized)
         }
     }
 

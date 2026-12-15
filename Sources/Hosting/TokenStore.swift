@@ -2,13 +2,13 @@ import Foundation
 import os
 import Security
 
-/// Where account tokens are kept. The accounts are the stored tokens: no second list in files or defaults that could disagree.
+/// Where account credentials are kept. The accounts are the stored tokens: no second list in files or defaults that could disagree.
 public protocol TokenStore: Sendable {
     /// The accounts with a stored token, in the order they signed in.
     func accounts() throws -> [HostingAccount]
-    func token(for account: HostingAccount) throws -> String?
-    /// Stores or replaces the account's token.
-    func save(_ token: String, for account: HostingAccount) throws
+    func credential(for account: HostingAccount) throws -> HostingCredential?
+    /// Stores or replaces the account's credential.
+    func save(_ credential: HostingCredential, for account: HostingAccount) throws
     func remove(_ account: HostingAccount) throws
 }
 
@@ -27,7 +27,7 @@ public struct KeychainError: Error, Equatable {
     }
 }
 
-/// Tokens as generic passwords in the login Keychain, one item per account under one service, named `<host>/<login>`.
+/// Credentials as generic passwords in the login Keychain, one item per account under one service, named `<host>/<login>`, with the credential as JSON.
 /// Every failure is logged (category `hosting`) with its `OSStatus` public and the account private.
 /// A save replaces the item rather than updating it: an item's access list names the build that created it, so a token kept in an item from an earlier, differently signed build would stay unreadable for this one.
 public struct KeychainTokenStore: TokenStore {
@@ -56,7 +56,7 @@ public struct KeychainTokenStore: TokenStore {
         return dated.sorted { $0.1 < $1.1 }.map(\.0)
     }
 
-    public func token(for account: HostingAccount) throws -> String? {
+    public func credential(for account: HostingAccount) throws -> HostingCredential? {
         var query = itemQuery(account)
         query[kSecReturnData] = true
         query[kSecMatchLimit] = kSecMatchLimitOne
@@ -64,14 +64,16 @@ public struct KeychainTokenStore: TokenStore {
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess, let data = result as? Data else { throw failure(status, "read token", account) }
-        return String(data: data, encoding: .utf8)
+        if let credential = try? JSONDecoder().decode(HostingCredential.self, from: data) { return credential }
+        // Items from before refresh tokens hold the bare access token; it works until it expires, then the account asks for a new sign-in.
+        return String(data: data, encoding: .utf8).map { HostingCredential(accessToken: $0) }
     }
 
-    public func save(_ token: String, for account: HostingAccount) throws {
+    public func save(_ credential: HostingCredential, for account: HostingAccount) throws {
         let deletion = SecItemDelete(itemQuery(account) as CFDictionary)
         guard deletion == errSecSuccess || deletion == errSecItemNotFound else { throw failure(deletion, "replace token", account) }
         var item = itemQuery(account)
-        item[kSecValueData] = Data(token.utf8)
+        item[kSecValueData] = try JSONEncoder().encode(credential)
         item[kSecAttrLabel] = "GitBonsai: \(account.id)"
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else { throw failure(status, "save token", account) }

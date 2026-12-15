@@ -8,8 +8,10 @@ public protocol HostingProvider: Sendable {
     var canSignIn: Bool { get }
     /// Starts a sign-in in which the user enters a code on the service's web page.
     func startSignIn() async throws -> DeviceAuthorization
-    /// Waits until the user authorized the code and returns the token. Cancelling the task stops waiting.
-    func token(for authorization: DeviceAuthorization) async throws -> String
+    /// Waits until the user authorized the code and returns the credential. Cancelling the task stops waiting.
+    func credential(for authorization: DeviceAuthorization) async throws -> HostingCredential
+    /// A new credential from `credential`'s refresh token; throws `HostingError.unauthorized` when the service no longer accepts it.
+    func refresh(_ credential: HostingCredential) async throws -> HostingCredential
     /// The login of the account a token belongs to.
     func login(token: String) async throws -> String
     /// The pull requests whose head branch is named one of `branches`, from any owner.

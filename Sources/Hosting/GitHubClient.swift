@@ -85,8 +85,13 @@ public struct GitHubProvider: HostingProvider {
         try await GitHubDeviceFlow(transport: transport, clientID: clientID).start()
     }
 
-    public func token(for authorization: DeviceAuthorization) async throws -> String {
-        try await GitHubDeviceFlow(transport: transport, clientID: clientID).token(for: authorization)
+    public func credential(for authorization: DeviceAuthorization) async throws -> HostingCredential {
+        try await GitHubDeviceFlow(transport: transport, clientID: clientID).credential(for: authorization)
+    }
+
+    public func refresh(_ credential: HostingCredential) async throws -> HostingCredential {
+        guard let refreshToken = credential.refreshToken else { throw HostingError.unauthorized }
+        return try await GitHubDeviceFlow(transport: transport, clientID: clientID).refresh(refreshToken)
     }
 
     public func login(token: String) async throws -> String {

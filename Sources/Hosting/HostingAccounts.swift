@@ -3,7 +3,8 @@ import os
 
 /// The signed-in accounts and their tokens, and the requests made with them through the provider of each account's service:
 /// sign-in, sign-out, the repositories the accounts see, and the pull requests of a repository with the account that fits it.
-/// An account whose token its service refused is marked as needing a new sign-in; its requests stop until then, so an expired token never fails every fetch again.
+/// An access token that expires is renewed with its refresh token shortly before it does, and once more when the service refuses it anyway; one refresh at a time per account, because a refresh token works only once.
+/// An account whose token its service refused and could not be renewed is marked as needing a new sign-in; its requests stop until then, so an expired token never fails every fetch again.
 public actor HostingAccounts: PullRequestSource, HostingAuthorization {
     /// How a signed-in account stands.
     public enum State: Equatable, Sendable {
@@ -19,6 +20,7 @@ public actor HostingAccounts: PullRequestSource, HostingAuthorization {
     private let providers: [HostingService: any HostingProvider]
     private var expired: Set<HostingAccount> = []
     private var refused: Set<HostingAccount> = []
+    private var refreshes: [HostingAccount: Task<HostingCredential, Error>] = [:]
     /// One element per change of the accounts or their sign-in state.
     public nonisolated let changes: AsyncStream<Void>
     private let continuation: AsyncStream<Void>.Continuation
@@ -72,17 +74,17 @@ public actor HostingAccounts: PullRequestSource, HostingAuthorization {
     public func completeSignIn(_ authorization: DeviceAuthorization, to service: HostingService) async throws -> HostingAccount {
         guard let provider = providers[service] else { throw SignInError.notConfigured }
         let account: HostingAccount
-        let token: String
+        let credential: HostingCredential
         do {
-            token = try await provider.token(for: authorization)
-            account = HostingAccount(service: service, login: try await provider.login(token: token))
+            credential = try await provider.credential(for: authorization)
+            account = HostingAccount(service: service, login: try await provider.login(token: credential.accessToken))
         } catch is CancellationError {
             throw CancellationError()
         } catch {
             Self.logger.error("Sign-in to \(service.host, privacy: .public) failed: \(String(describing: error), privacy: .private)")
             throw error
         }
-        try tokens.save(token, for: account)
+        try tokens.save(credential, for: account)
         Self.logger.info("Signed in \(account.id, privacy: .private) on \(service.host, privacy: .public)")
         expired.remove(account)
         refused.remove(account)
@@ -97,22 +99,27 @@ public actor HostingAccounts: PullRequestSource, HostingAuthorization {
         continuation.yield()
     }
 
-    public func authorized(_ request: URLRequest, for repository: HostedRepository) -> URLRequest? {
-        guard let usable = try? usableAccount(for: repository) else { return nil }
-        // A Keychain error is already logged and recorded by `usableAccount`; the request then goes out unsigned.
+    public func authorized(_ request: URLRequest, for repository: HostedRepository) async -> URLRequest? {
+        // A Keychain or refresh error is already logged by `usableAccount`; the request then goes out unsigned.
+        guard let usable = try? await usableAccount(for: repository) else { return nil }
         var signed = request
-        usable.provider.authorize(&signed, token: usable.token)
+        usable.provider.authorize(&signed, token: usable.credential.accessToken)
         return signed
     }
 
     public func pullRequests(in repository: HostedRepository, branches: [String]) async throws -> [PullRequest]? {
-        guard let usable = try usableAccount(for: repository) else { return nil }
+        guard let usable = try await usableAccount(for: repository) else { return nil }
         do {
-            return try await usable.provider.pullRequests(in: repository, branches: branches, token: usable.token)
+            do {
+                return try await usable.provider.pullRequests(in: repository, branches: branches, token: usable.credential.accessToken)
+            } catch HostingError.unauthorized where usable.credential.refreshToken != nil {
+                // The service refused a token it should still accept, such as after a clock change: renew it once and retry.
+                Self.logger.info("\(repository.host.host, privacy: .public) refused the token of \(usable.account.id, privacy: .private): refreshing")
+                let renewed = try await refreshed(usable.credential, of: usable.account, with: usable.provider)
+                return try await usable.provider.pullRequests(in: repository, branches: branches, token: renewed.accessToken)
+            }
         } catch HostingError.unauthorized {
-            Self.logger.error("\(repository.host.host, privacy: .public) refused the token of \(usable.account.id, privacy: .private): marked as needing a new sign-in")
-            expired.insert(usable.account)
-            continuation.yield()
+            markExpired(usable.account, on: repository.host)
             throw HostingError.unauthorized
         } catch is CancellationError {
             throw CancellationError()
@@ -127,32 +134,72 @@ public actor HostingAccounts: PullRequestSource, HostingAuthorization {
         guard let provider = providers[service] else { return [] }
         var found: [RemoteRepository] = []
         var seen: Set<String> = []
-        for account in storedAccounts() where account.service == service && !expired.contains(account) {
-            guard let token = try tokens.token(for: account) else { continue }
+        for account in storedAccounts() where account.service == service {
+            guard let credential = try await usableCredential(of: account, with: provider) else { continue }
             do {
-                for repository in try await provider.repositories(token: token) where seen.insert(repository.fullName.lowercased()).inserted { found.append(repository) }
+                for repository in try await provider.repositories(token: credential.accessToken) where seen.insert(repository.fullName.lowercased()).inserted { found.append(repository) }
             } catch HostingError.unauthorized {
-                Self.logger.error("\(service.host, privacy: .public) refused the token of \(account.id, privacy: .private): marked as needing a new sign-in")
-                expired.insert(account)
-                continuation.yield()
+                markExpired(account, on: service)
             }
         }
         return found
     }
 
-    /// The account that fits `repository` with its provider and token; nil without one, or while it needs a new sign-in.
-    /// Throws the Keychain's error when it refuses the token, after marking the account so the settings say why.
-    private func usableAccount(for repository: HostedRepository) throws -> (provider: any HostingProvider, account: HostingAccount, token: String)? {
-        guard let provider = providers[repository.host], let account = HostingAccount.account(for: repository, among: storedAccounts()), !expired.contains(account) else { return nil }
-        let token: String?
+    private func markExpired(_ account: HostingAccount, on service: HostingService) {
+        Self.logger.error("\(service.host, privacy: .public) refused the token of \(account.id, privacy: .private): marked as needing a new sign-in")
+        expired.insert(account)
+        continuation.yield()
+    }
+
+    /// The account that fits `repository` with its provider and a current credential; nil without one, or while it needs a new sign-in.
+    private func usableAccount(for repository: HostedRepository) async throws -> (provider: any HostingProvider, account: HostingAccount, credential: HostingCredential)? {
+        guard let provider = providers[repository.host], let account = HostingAccount.account(for: repository, among: storedAccounts()) else { return nil }
+        guard let credential = try await usableCredential(of: account, with: provider) else { return nil }
+        return (provider, account, credential)
+    }
+
+    /// `account`'s credential, renewed first when it is about to expire; nil without one, or while it needs a new sign-in.
+    /// Throws the Keychain's error when it refuses the credential, after marking the account so the settings say why.
+    private func usableCredential(of account: HostingAccount, with provider: any HostingProvider) async throws -> HostingCredential? {
+        guard !expired.contains(account) else { return nil }
+        let stored: HostingCredential?
         do {
-            token = try tokens.token(for: account)
+            stored = try tokens.credential(for: account)
         } catch {
             if refused.insert(account).inserted { continuation.yield() }
             throw error
         }
         if refused.remove(account) != nil { continuation.yield() }
-        guard let token else { return nil }
-        return (provider, account, token)
+        guard let stored else { return nil }
+        guard stored.needsRefresh() else { return stored }
+        do {
+            return try await refreshed(stored, of: account, with: provider)
+        } catch HostingError.unauthorized {
+            markExpired(account, on: account.service)
+            return nil
+        }
+    }
+
+    /// Renews `credential` and stores the new one. Callers that ask while a refresh of the account runs wait for it, since the refresh token works only once.
+    private func refreshed(_ credential: HostingCredential, of account: HostingAccount, with provider: any HostingProvider) async throws -> HostingCredential {
+        if let running = refreshes[account] { return try await running.value }
+        // Another request may have renewed it since `credential` was read; its refresh token is then spent.
+        if let current = try tokens.credential(for: account), current != credential { return current }
+        let tokens = tokens
+        let task = Task<HostingCredential, Error> {
+            let renewed = try await provider.refresh(credential)
+            try tokens.save(renewed, for: account)
+            return renewed
+        }
+        refreshes[account] = task
+        defer { refreshes[account] = nil }
+        do {
+            let renewed = try await task.value
+            Self.logger.info("Refreshed the token of \(account.id, privacy: .private) on \(account.service.host, privacy: .public)")
+            return renewed
+        } catch {
+            Self.logger.error("Refreshing the token of \(account.id, privacy: .private) on \(account.service.host, privacy: .public) failed: \(String(describing: error), privacy: .private)")
+            throw error
+        }
     }
 }

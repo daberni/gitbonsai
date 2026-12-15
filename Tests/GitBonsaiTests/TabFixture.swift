@@ -236,8 +236,8 @@ extension TabFixture {
 /// No signed-in accounts and no network, so a tab under test never asks a hosting service.
 struct NoTokens: TokenStore {
     func accounts() throws -> [HostingAccount] { [] }
-    func token(for account: HostingAccount) throws -> String? { nil }
-    func save(_ token: String, for account: HostingAccount) throws {}
+    func credential(for account: HostingAccount) throws -> HostingCredential? { nil }
+    func save(_ credential: HostingCredential, for account: HostingAccount) throws {}
     func remove(_ account: HostingAccount) throws {}
 }
 
@@ -245,8 +245,8 @@ struct NoTokens: TokenStore {
 struct OneAccount: TokenStore {
     let login: String
     func accounts() throws -> [HostingAccount] { [HostingAccount(service: .gitHub, login: login)] }
-    func token(for account: HostingAccount) throws -> String? { nil }
-    func save(_ token: String, for account: HostingAccount) throws {}
+    func credential(for account: HostingAccount) throws -> HostingCredential? { nil }
+    func save(_ credential: HostingCredential, for account: HostingAccount) throws {}
     func remove(_ account: HostingAccount) throws {}
 }
 
