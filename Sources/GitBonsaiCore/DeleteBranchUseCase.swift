@@ -35,7 +35,7 @@ package final class DeleteBranchUseCase {
                 let removal = await RemoveWorktreeUseCase.remove(worktree, with: runner, failed: failed(.worktree), shouldForce: { await delegate?.confirmRemovingWithChanges(worktree) == true })
                 guard removal == .succeeded else { return finish(removal) }
             }
-            finish(await Self.delete(name, with: runner, failed: failed(.localBranch), shouldForce: { await delegate?.confirmDeletingUnmerged(name) == true }))
+            finish(await Self.delete(name, with: runner, failed: failed(.localBranch), shouldForce: { await delegate?.confirmDeletingUnmerged(name, unmergedCommits: (try? await repository.commitsOnlyIn(name)) ?? 0) == true }))
         }
     }
 

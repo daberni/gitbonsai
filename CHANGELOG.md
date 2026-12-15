@@ -7,6 +7,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Changed
 
 - The menu of a branch checked out in another worktree offers Remove Worktree… next to deleting the branch.
+- Removing a worktree together with an unmerged branch asks once: the Remove Worktree dialog says how many commits only that branch holds, instead of asking again afterwards. Deleting an unmerged branch names the same count.
 
 ### Fixed
 

@@ -127,7 +127,7 @@ final class DeleteBranchSpy: DeleteBranchDelegate {
         return chooseTargets?(deletion)
     }
     func confirmRemovingWithChanges(_ worktree: Worktree) async -> Bool { false }
-    func confirmDeletingUnmerged(_ branch: Ref) async -> Bool { false }
+    func confirmDeletingUnmerged(_ branch: Ref, unmergedCommits: Int) async -> Bool { false }
     private(set) var outcomes: [UseCaseOutcome] = []
     func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }
@@ -136,16 +136,23 @@ final class DeleteBranchSpy: DeleteBranchDelegate {
 final class RemoveWorktreeSpy: RemoveWorktreeDelegate {
     var removal: RemoveWorktreeUseCase.Removal?
     private(set) var asked: [Worktree] = []
+    private(set) var unmergedCommitsAsked: [Int] = []
+    private(set) var askedToDeleteUnmerged: [Ref] = []
 
-    func worktreeRemoval(of worktree: Worktree) async -> RemoveWorktreeUseCase.Removal? {
+    func worktreeRemoval(of worktree: Worktree, unmergedCommits: Int) async -> RemoveWorktreeUseCase.Removal? {
         asked.append(worktree)
+        unmergedCommitsAsked.append(unmergedCommits)
         return removal
     }
 
     func worktreeShouldRemoveLocked(_ worktree: Worktree) async -> Bool { false }
     func worktreeRemovalDidFail(_ failure: ActionRunner.Failure, deletingBranch: Bool) {}
     func confirmRemovingWithChanges(_ worktree: Worktree) async -> Bool { false }
-    func confirmDeletingUnmerged(_ branch: Ref) async -> Bool { false }
+
+    func confirmDeletingUnmerged(_ branch: Ref, unmergedCommits: Int) async -> Bool {
+        askedToDeleteUnmerged.append(branch)
+        return false
+    }
     private(set) var outcomes: [UseCaseOutcome] = []
     func useCaseDidFinish(_ outcome: UseCaseOutcome) { outcomes.append(outcome) }
 }

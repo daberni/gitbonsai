@@ -163,4 +163,22 @@ final class DiscardAndRemovalDecisionTests: XCTestCase {
         try await waitUntil { !self.branchExists("other") }
         XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.worktreePath))
     }
+
+    /// The one question names the commits only the branch holds, so confirming it deletes an unmerged branch without a second prompt.
+    func testRemovingAWorktreeWithAnUnmergedBranchAsksOnce() async throws {
+        let other = try otherWorktree()
+        try repo.git("-C", fixture.worktreePath, "commit", "-q", "--allow-empty", "-m", "w1")
+        try repo.git("-C", fixture.worktreePath, "commit", "-q", "--allow-empty", "-m", "w2")
+        let spy = RemoveWorktreeSpy()
+        spy.removal = .withBranch
+        let remove = RemoveWorktreeUseCase(context: loaded.context)
+        remove.delegate = spy
+        remove.remove(other)
+        try await waitUntil { spy.outcomes.count == 1 }
+        XCTAssertEqual(spy.outcomes, [.succeeded])
+        XCTAssertEqual(spy.unmergedCommitsAsked, [2])
+        XCTAssertEqual(spy.askedToDeleteUnmerged, [])
+        XCTAssertFalse(branchExists("other"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.worktreePath))
+    }
 }

@@ -40,8 +40,8 @@ extension RepositoryViewController: MergeDelegate, RenameBranchDelegate, SetBran
         await prompter.confirm(LocalizedStringResource("branch.deleteWithWorktree.title", defaultValue: "Delete Branch and Worktree?", bundle: .module), names: RefString(names: [branch, worktree]), button: LocalizedStringResource("branch.deleteWithWorktree.confirm", defaultValue: "Delete Worktree and Branch", bundle: .module), destructive: true, style: .informational)
     }
 
-    func confirmDeletingUnmerged(_ branch: Ref) async -> Bool {
-        await prompter.confirm(LocalizedStringResource("branch.deleteUnmerged.title", defaultValue: "Delete Branch?", bundle: .module), names: RefString(names: [branch]), info: LocalizedStringResource("branch.deleteUnmerged.info", defaultValue: "The branch has unmerged changes.", bundle: .module), button: LocalizedStringResource("branch.deleteUnmerged.confirm", defaultValue: "Delete anyway", bundle: .module))
+    func confirmDeletingUnmerged(_ branch: Ref, unmergedCommits: Int) async -> Bool {
+        await prompter.confirm(LocalizedStringResource("branch.deleteUnmerged.title", defaultValue: "Delete Branch?", bundle: .module), names: RefString(names: [branch]), info: LocalizedStringResource("branch.deleteUnmerged.info", defaultValue: "Deleting it loses \(unmergedCommits) commits that are on no other branch.", bundle: .module), button: LocalizedStringResource("branch.deleteUnmerged.confirm", defaultValue: "Delete anyway", bundle: .module))
     }
 
     func confirmRemovingWithChanges(_ worktree: Worktree) async -> Bool {

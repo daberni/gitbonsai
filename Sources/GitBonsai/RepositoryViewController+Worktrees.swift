@@ -16,8 +16,9 @@ extension RepositoryViewController: WorktreeLockDelegate, RemoveWorktreeDelegate
 
     private static let removeWorktreeButton = LocalizedStringResource("common.remove", defaultValue: "Remove", bundle: .module)
 
-    func worktreeRemoval(of worktree: Worktree) async -> RemoveWorktreeUseCase.Removal? {
-        let form = FormSheet(title: LocalizedStringResource("worktree.remove.title", defaultValue: "Remove Worktree?", bundle: .module), names: RefString(worktree), confirm: Self.removeWorktreeButton, isDestructive: true)
+    func worktreeRemoval(of worktree: Worktree, unmergedCommits: Int) async -> RemoveWorktreeUseCase.Removal? {
+        let info = unmergedCommits > 0 ? LocalizedStringResource("worktree.remove.unmergedInfo", defaultValue: "Deleting the branch as well loses \(unmergedCommits) commits that are on no other branch.", bundle: .module) : nil
+        let form = FormSheet(title: LocalizedStringResource("worktree.remove.title", defaultValue: "Remove Worktree?", bundle: .module), names: RefString(worktree), info: info, confirm: Self.removeWorktreeButton, isDestructive: true)
         if let branch = worktree.branch { form.addCheckbox(LocalizedStringResource("worktree.remove.deleteBranch", defaultValue: "Also delete branch \(branch.pill)", bundle: .module), checked: false) }
         guard let values = await prompter.ask(form) else { return nil }
         return values.isChecked ? .withBranch : .worktreeOnly

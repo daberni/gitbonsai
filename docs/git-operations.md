@@ -184,7 +184,7 @@ Joins and resets run with an undo point. A rebase or merge that stops on conflic
 | Operation | Git command | Notes |
 |---|---|---|
 | New worktree | `git worktree add [-b <branch> \| --detach] <path> <commit>` or `git worktree add <path> <branch>` | The sidebar + starts at the displayed worktree’s current commit. An empty name creates a detached worktree at that commit. An explicit free local branch can be checked out directly. |
-| Remove | `git worktree remove [--force] <path>` | Asks first; can delete its branch too |
+| Remove | `git rev-list --count <branch> --not --exclude=<branch> --branches` before asking, `git worktree remove [--force] <path>`, then `git branch -D <branch>` when its branch goes too | Asks once; the option to delete its branch names the commits no other head reaches, and confirming deletes it without asking again |
 | Lock / unlock | `git worktree lock [--reason <text>] <path>` / `git worktree unlock <path>` | |
 | Remove a missing worktree | `git worktree remove --force <path>`, `git worktree remove -f -f <path>` when it is locked | A worktree whose folder is gone; forgets only that one. A locked one asks first, naming the lock |
 

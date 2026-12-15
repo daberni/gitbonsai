@@ -4,12 +4,14 @@ import GitEngine
 @MainActor
 package protocol ForcedRemovalConfirming: AnyObject {
     func confirmRemovingWithChanges(_ worktree: Worktree) async -> Bool
-    func confirmDeletingUnmerged(_ branch: Ref) async -> Bool
+    /// `unmergedCommits` counts the commits no other branch reaches, which deleting `branch` loses.
+    func confirmDeletingUnmerged(_ branch: Ref, unmergedCommits: Int) async -> Bool
 }
 
 @MainActor
 package protocol RemoveWorktreeDelegate: ForcedRemovalConfirming, UseCaseDelegate {
-    func worktreeRemoval(of worktree: Worktree) async -> RemoveWorktreeUseCase.Removal?
+    /// `unmergedCommits` counts the commits of the worktree's branch that no other branch reaches; deleting the branch with the worktree loses them.
+    func worktreeRemoval(of worktree: Worktree, unmergedCommits: Int) async -> RemoveWorktreeUseCase.Removal?
     func worktreeShouldRemoveLocked(_ worktree: Worktree) async -> Bool
     func worktreeRemovalDidFail(_ failure: ActionRunner.Failure, deletingBranch: Bool)
 }
@@ -17,9 +19,11 @@ package protocol RemoveWorktreeDelegate: ForcedRemovalConfirming, UseCaseDelegat
 @MainActor
 package final class RemoveWorktreeUseCase {
     package weak var delegate: (any RemoveWorktreeDelegate)?
+    private let repository: Repository
     private let runner: ActionRunner
 
     package init(context: RepositoryContext) {
+        repository = context.repository
         runner = context.runner
     }
 
@@ -29,13 +33,15 @@ package final class RemoveWorktreeUseCase {
         { failure in self.delegate?.worktreeRemovalDidFail(failure, deletingBranch: deletingBranch) }
     }
 
-    /// Asks first, with the choice to delete the worktree's branch as well; the branch goes only once the worktree is gone.
+    /// Asks first, with the choice to delete the worktree's branch as well and how many of its commits that loses; the branch goes only once the worktree is gone.
+    /// Since that one question already named the unmerged commits, an unmerged branch is deleted without asking again; one that only became unmerged meanwhile still asks.
     package func remove(_ worktree: Worktree) {
         Task { [self] in
-            guard let removal = await delegate?.worktreeRemoval(of: worktree) else { return finish(.declined) }
+            let unmerged = if let branch = worktree.branch { (try? await repository.commitsOnlyIn(branch)) ?? 0 } else { 0 }
+            guard let removal = await delegate?.worktreeRemoval(of: worktree, unmergedCommits: unmerged) else { return finish(.declined) }
             let removed = await Self.remove(worktree, with: runner, failed: failed(), shouldForce: { await delegate?.confirmRemovingWithChanges(worktree) == true })
             guard removed == .succeeded, removal == .withBranch, let branch = worktree.branch else { return finish(removed) }
-            finish(await DeleteBranchUseCase.delete(branch, with: runner, failed: failed(deletingBranch: true), shouldForce: { await delegate?.confirmDeletingUnmerged(branch) == true }))
+            finish(await DeleteBranchUseCase.delete(branch, with: runner, failed: failed(deletingBranch: true), shouldForce: { unmerged > 0 ? true : await delegate?.confirmDeletingUnmerged(branch, unmergedCommits: (try? await repository.commitsOnlyIn(branch)) ?? 0) == true }))
         }
     }
 

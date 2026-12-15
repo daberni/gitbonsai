@@ -380,11 +380,13 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
-    /// The worktree's pill and the checkbox with the branch pill each keep their own line, also with long names.
+    /// The worktree's pill and the checkbox with the branch pill each keep their own line, also with long names; an unmerged branch's loss is named in the info text.
     func testRemoveWorktreeForm() async throws {
+        let branch = Ref.localBranch("codex/engineering-docs-domain-with-a-much-longer-branch-name")
         for (name, look) in Self.looks {
-            let form = FormSheet(title: LocalizedStringResource("worktree.remove.title", defaultValue: "Remove Worktree?", bundle: .module), names: RefString(marked: Pill.worktree("engineering-docs-domain-with-a-much-longer-folder-name").marked), confirm: LocalizedStringResource("common.remove", defaultValue: "Remove", bundle: .module))
-            form.addCheckbox(LocalizedStringResource("worktree.remove.deleteBranch", defaultValue: "Also delete branch \(Ref.localBranch("codex/engineering-docs-domain-with-a-much-longer-branch-name").pill)", bundle: .module), checked: true)
+            let info = LocalizedStringResource("worktree.remove.unmergedInfo", defaultValue: "Deleting the branch as well loses \(3) commits that are on no other branch.", bundle: .module)
+            let form = FormSheet(title: LocalizedStringResource("worktree.remove.title", defaultValue: "Remove Worktree?", bundle: .module), names: RefString(marked: Pill.worktree("engineering-docs-domain-with-a-much-longer-folder-name").marked), info: info, confirm: LocalizedStringResource("common.remove", defaultValue: "Remove", bundle: .module), isDestructive: true)
+            form.addCheckbox(LocalizedStringResource("worktree.remove.deleteBranch", defaultValue: "Also delete branch \(branch.pill)", bundle: .module), checked: true)
             try await snapshot(form, appearance: look, named: "form-removeWorktree-attached-\(name)")
         }
     }

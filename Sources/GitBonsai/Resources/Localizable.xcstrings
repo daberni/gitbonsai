@@ -123,18 +123,41 @@
       }
     },
     "branch.deleteUnmerged.info" : {
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Branch hat nicht gemergte Änderungen."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Das Löschen verliert %lld Commit, der auf keinem anderen Branch liegt."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Das Löschen verliert %lld Commits, die auf keinem anderen Branch liegen."
+                }
+              }
+            }
           }
         },
         "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The branch has unmerged changes."
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deleting it loses %lld commit that is on no other branch."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deleting it loses %lld commits that are on no other branch."
+                }
+              }
+            }
           }
         }
       }
@@ -20567,6 +20590,46 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Remove Worktree?"
+          }
+        }
+      }
+    },
+    "worktree.remove.unmergedInfo" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Wird der Branch mitgelöscht, geht %lld Commit verloren, der auf keinem anderen Branch liegt."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Wird der Branch mitgelöscht, gehen %lld Commits verloren, die auf keinem anderen Branch liegen."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deleting the branch as well loses %lld commit that is on no other branch."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Deleting the branch as well loses %lld commits that are on no other branch."
+                }
+              }
+            }
           }
         }
       }
