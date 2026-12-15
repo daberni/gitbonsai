@@ -11,6 +11,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Fixed
 
 - The side panels keep the right colour after switching the system between light and dark mode.
+- A GitHub sign-in stays usable across app updates, and the account settings say so when the Keychain refuses the token instead of looking signed out.
 
 ## [0.7.1] - 2026-12-15
 

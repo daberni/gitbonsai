@@ -11,8 +11,9 @@ final class AccountsModel {
 
     struct Entry: Identifiable, Equatable {
         let account: HostingAccount
-        let needsSignIn: Bool
+        let state: HostingAccounts.State
         var id: String { account.id }
+        var needsSignIn: Bool { state != .signedIn }
     }
 
     /// Where a sign-in stands; one at a time, to one service.
@@ -68,7 +69,7 @@ final class AccountsModel {
     }
 
     func reload() async {
-        entries = await source.accounts().map { Entry(account: $0.account, needsSignIn: $0.needsSignIn) }
+        entries = await source.accounts().map { Entry(account: $0.account, state: $0.state) }
         updateAvatars()
     }
 

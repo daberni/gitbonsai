@@ -1,4 +1,5 @@
 import Foundation
+import os
 import Security
 
 /// Where account tokens are kept. The accounts are the stored tokens: no second list in files or defaults that could disagree.
@@ -14,10 +15,23 @@ public protocol TokenStore: Sendable {
 /// A Keychain error with its `OSStatus`.
 public struct KeychainError: Error, Equatable {
     public let status: OSStatus
+
+    public init(status: OSStatus) {
+        self.status = status
+    }
+
+    /// The status with its Security framework text, such as `-25293 (The user name or passphrase you entered is not correct.)`; names no account.
+    public var description: String {
+        let text = SecCopyErrorMessageString(status, nil) as String? ?? "unknown"
+        return "\(status) (\(text))"
+    }
 }
 
 /// Tokens as generic passwords in the login Keychain, one item per account under one service, named `<host>/<login>`.
+/// Every failure is logged (category `hosting`) with its `OSStatus` public and the account private.
+/// A save replaces the item rather than updating it: an item's access list names the build that created it, so a token kept in an item from an earlier, differently signed build would stay unreadable for this one.
 public struct KeychainTokenStore: TokenStore {
+    private static let logger = Logger(subsystem: "app.gitbonsai", category: "hosting")
     private let service: String
 
     public init(service: String = "app.gitbonsai.hosting") {
@@ -34,7 +48,7 @@ public struct KeychainTokenStore: TokenStore {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return [] }
-        guard status == errSecSuccess, let items = result as? [[CFString: Any]] else { throw KeychainError(status: status) }
+        guard status == errSecSuccess, let items = result as? [[CFString: Any]] else { throw failure(status, "list accounts", nil) }
         let dated = items.compactMap { item -> (HostingAccount, Date)? in
             guard let name = item[kSecAttrAccount] as? String, let account = Self.account(named: name) else { return nil }
             return (account, item[kSecAttrCreationDate] as? Date ?? .distantPast)
@@ -49,25 +63,30 @@ public struct KeychainTokenStore: TokenStore {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = result as? Data else { throw KeychainError(status: status) }
+        guard status == errSecSuccess, let data = result as? Data else { throw failure(status, "read token", account) }
         return String(data: data, encoding: .utf8)
     }
 
     public func save(_ token: String, for account: HostingAccount) throws {
-        let data = Data(token.utf8)
-        let update = SecItemUpdate(itemQuery(account) as CFDictionary, [kSecValueData: data] as CFDictionary)
-        if update == errSecSuccess { return }
-        guard update == errSecItemNotFound else { throw KeychainError(status: update) }
+        let deletion = SecItemDelete(itemQuery(account) as CFDictionary)
+        guard deletion == errSecSuccess || deletion == errSecItemNotFound else { throw failure(deletion, "replace token", account) }
         var item = itemQuery(account)
-        item[kSecValueData] = data
+        item[kSecValueData] = Data(token.utf8)
         item[kSecAttrLabel] = "GitBonsai: \(account.id)"
         let status = SecItemAdd(item as CFDictionary, nil)
-        guard status == errSecSuccess else { throw KeychainError(status: status) }
+        guard status == errSecSuccess else { throw failure(status, "save token", account) }
     }
 
     public func remove(_ account: HostingAccount) throws {
         let status = SecItemDelete(itemQuery(account) as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw failure(status, "remove token", account) }
+    }
+
+    private func failure(_ status: OSStatus, _ step: StaticString, _ account: HostingAccount?) -> KeychainError {
+        let error = KeychainError(status: status)
+        let name = account?.id ?? "-"
+        Self.logger.error("Keychain \(step, privacy: .public) failed for \(name, privacy: .private): \(error.description, privacy: .public)")
+        return error
     }
 
     private func itemQuery(_ account: HostingAccount) -> [CFString: Any] {

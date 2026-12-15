@@ -40,7 +40,7 @@ private struct AccountsSection: View {
                         }
                         VStack(alignment: .leading) {
                             Text(verbatim: entry.account.login)
-                            Text(entry.needsSignIn ? Self.expiredText : Self.signedInText(service))
+                            Text(Self.stateText(entry.state, service))
                                 .foregroundStyle(entry.needsSignIn ? .persimmon : .inkMuted)
                         }
                     }
@@ -101,6 +101,16 @@ private struct AccountsSection: View {
             }
         }
     }
+
+    private static func stateText(_ state: HostingAccounts.State, _ service: HostingService) -> LocalizedStringResource {
+        switch state {
+        case .signedIn: signedInText(service)
+        case .expired: expiredText
+        case .keychainRefused: keychainRefusedText
+        }
+    }
+
+    private static let keychainRefusedText = LocalizedStringResource("settings.accounts.keychainRefused", defaultValue: "Keychain access denied: sign in again.", bundle: .module, comment: "An account whose token the Keychain does not give this build, typically one stored by an earlier build.")
 
     private static let expiredText = LocalizedStringResource("settings.accounts.expired", defaultValue: "Signed out by the service: sign in again.", bundle: .module, comment: "An account whose token its hosting service no longer accepts.")
 

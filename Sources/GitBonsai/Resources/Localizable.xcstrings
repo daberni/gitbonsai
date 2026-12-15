@@ -16464,6 +16464,24 @@
         }
       }
     },
+    "settings.accounts.keychainRefused" : {
+      "comment" : "An account whose token the Keychain does not give this build, typically one stored by an earlier build.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbund verweigert den Zugriff: erneut anmelden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keychain access denied: sign in again."
+          }
+        }
+      }
+    },
     "settings.accounts.none" : {
       "comment" : "Accounts section of a service without any account.",
       "extractionState" : "extracted_with_value",
