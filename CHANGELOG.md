@@ -4,6 +4,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-15
+
 ### Changed
 
 - The glow on a fetching tab pulses faster while the remote is still preparing, so a running fetch is easier to notice.
@@ -243,7 +245,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 First release: a native macOS Git client around the commit graph, with history, diff, staging and committing, branches, remotes, tags, stashes and worktrees, all running the `git` command line tool.
 
-[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.7.1...HEAD
+[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.7.2...HEAD
+[0.7.2]: https://github.com/daberni/gitbonsai/compare/0.7.1...0.7.2
 [0.7.1]: https://github.com/daberni/gitbonsai/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/daberni/gitbonsai/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/daberni/gitbonsai/compare/0.5.0...0.6.0
