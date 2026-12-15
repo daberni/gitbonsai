@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- The command bar no longer looks grey and muddy in light mode.
+
 ## [0.7.2] - 2026-12-15
 
 ### Changed

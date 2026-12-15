@@ -46,10 +46,28 @@ final class CommandBarPanel: NSView {
 
     required init?(coder: NSCoder) { nil }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateTint()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateTint()
+    }
+
+    /// The glass takes a fixed colour, resolved against this view's appearance: a dynamic one resolves against whatever appearance is current when it is set.
+    private func updateTint() {
+        var tint = Theme.surface1
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            tint = NSColor(cgColor: Theme.surface1.withAlphaComponent(C.glassTint).cgColor) ?? tint
+        }
+        glass.tintColor = tint
+    }
+
     private func build() {
         let content = NSView()
         glass.cornerRadius = Theme.Radius.lg
-        glass.tintColor = Theme.surface1.withAlphaComponent(C.glassTint)
         glass.contentView = content
         glass.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glass)
