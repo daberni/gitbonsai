@@ -107,10 +107,11 @@ public actor GitRunner {
         return result
     }
 
-    /// Runs a read-only command that compares the working tree with the index, such as `git diff` without `--cached`.
-    /// git rewrites the index under `index.lock` when it finds stale stat information and ignores `GIT_OPTIONAL_LOCKS` there, so these reads wait for writes and writes wait for them.
+    /// Runs a read-only command that compares the working tree with the index, such as `git diff` without `--cached` or `git status`.
+    /// git rewrites the index under `index.lock` when it finds stale stat information, so these reads wait for writes and writes wait for them.
+    /// They take the optional lock: `status` then keeps the refreshed stat information and the untracked cache, without which every status on a large working tree hashes files and scans every folder again.
     public func runRefreshingIndex(_ arguments: [String], accepting exitCodes: Set<Int32> = [0]) async throws -> GitCommandResult {
-        let environment = Self.readEnvironment
+        let environment = Self.writeEnvironment
         let startedAt = Date()
         let path = repositoryPath
         let result = try await indexQueue.enqueue {

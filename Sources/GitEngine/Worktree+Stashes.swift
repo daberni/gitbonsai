@@ -50,7 +50,7 @@ extension Worktree {
 
     /// Every change and untracked file with the object IDs of HEAD and the index, as `git status --porcelain=v2` lists them.
     private func workingTreeState() async throws -> Data {
-        try await runner.run(["status", "--porcelain=v2", "-z", "--untracked-files=all"]).stdout
+        try await runner.runRefreshingIndex(Self.cachedUntrackedAll + ["status", "--porcelain=v2", "-z", "--untracked-files=all"]).stdout
     }
 
     /// What the toolbar's one-click stash names in its message, git's own default in the app's words: the branch, nil on a detached HEAD, and the subject of HEAD, empty without a commit.
@@ -81,7 +81,7 @@ extension Worktree {
     /// Stashes tracked and untracked changes under `message`; nil when there was nothing to stash.
     /// The status ignores submodules: git cannot stash a dirty submodule and would exit successfully without a stash.
     package func stashLocalChanges(message: String) async throws -> StashEntry? {
-        let status = try await runner.run(["status", "--porcelain", "-z", "--untracked-files=normal", "--ignore-submodules=all"])
+        let status = try await runner.runRefreshingIndex(["status", "--porcelain", "-z", "--untracked-files=normal", "--ignore-submodules=all"])
         guard !status.stdout.isEmpty else { return nil }
         return try await stash(message: message, scope: .includingUntracked)?.stash
     }

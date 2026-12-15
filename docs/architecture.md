@@ -85,7 +85,7 @@ Core owns Git workflows and their availability rules. A use case contributes UI 
 | Variable / option | Reads | Writes | Purpose |
 |---|---|---|---|
 | `GIT_TERMINAL_PROMPT=0` | ✅ | ✅ | No hang on credential or passphrase prompts; credentials come from the credential helper or the SSH agent |
-| `GIT_OPTIONAL_LOCKS=0` | ✅ | – | `status` and `log` take no optional index locks, so reads do not disturb writes |
+| `GIT_OPTIONAL_LOCKS=0` | ✅ | – | Reads take no optional index locks, so they do not disturb writes; index-refreshing reads (below) take them |
 | `LC_ALL=C` | ✅ | ✅ | Stable English messages that error matching can rely on |
 | `-c core.quotepath=off` | ✅ | ✅ | Unicode paths unescaped |
 | `-c color.ui=never`, `-c color.<command>=never` | ✅ | ✅ | No ANSI sequences in parsed output or in the messages error matching reads |
@@ -97,7 +97,7 @@ The git binary is `GIT_BONSAI_GIT` if set, else the one chosen in Settings › G
 
 - **Reads** (`run`, `stream`) run concurrently.
 - **Writes** (`runWrite`) run one at a time per working tree through `IndexLockQueue`, whichever runner or tab starts them.
-- **Index-refreshing reads** (`runRefreshingIndex`): `git diff` against the working tree rewrites stale stat information under `index.lock` and ignores `GIT_OPTIONAL_LOCKS`, so these reads wait in the same queue as writes.
+- **Index-refreshing reads** (`runRefreshingIndex`): `git diff` against the working tree rewrites stale stat information under `index.lock` and ignores `GIT_OPTIONAL_LOCKS`, so these reads wait in the same queue as writes. `git status` runs there as well, without `GIT_OPTIONAL_LOCKS=0`: it writes back refreshed stat information and the untracked cache (with `-c status.showUntrackedFiles=all`, since git uses the cache only for the configured mode), which keeps status fast on large working trees.
 - **Streams**: `stream(_:)` yields stdout chunks as `AsyncThrowingStream<Data, Error>`. Cancelling the consuming task terminates git; a non-zero exit ends the stream with `GitError` carrying the full stderr.
 - **Timeouts**: none, except the remote tag status, which gives up after 10 s.
 

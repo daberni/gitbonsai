@@ -18,13 +18,11 @@ extension RepositoryLoader {
     /// Gathers the worktrees' change counters, which are slow and nothing waits for, into the current snapshot.
     func loadWorktreeStatuses() async {
         guard state.hasSnapshot else { return }
-        let listed = snapshot.worktrees.map(\.worktree)
-        let infos = await WorktreeLoader.statuses(of: listed)
+        // The tab's own worktree has its status in the state already; a second read would cost as much again on a large working tree.
+        var statuses = await WorktreeLoader.statuses(of: snapshot.worktrees.map(\.worktree).filter { $0.path != worktree.path })
         guard !Task.isCancelled else { return }
-        // A read that happened meanwhile brought its own list; these counters belong to the old one.
-        let current = snapshot
-        guard current.worktrees.map(\.worktree) == listed else { return }
-        apply(current.with(worktrees: infos), status: status, operationProgress: operationProgress)
+        statuses[worktree.path] = .some(status)
+        apply(snapshot.with(worktreeStatuses: statuses), status: status, operationProgress: operationProgress)
     }
 
     /// Starts gathering the counters for the current snapshot; a newer gathering replaces a running one, so older counters never land after newer ones.

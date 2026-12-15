@@ -121,9 +121,9 @@ final class RepositoryWatcherTests: XCTestCase {
     }
 
     /// Starts a watcher and returns once it reported a probe file, so the setup's own writes are behind it.
-    private func watch(_ fixture: FixtureRepo, ownWriteSettle: TimeInterval = 0.5) async throws -> (RepositoryWatcher, Counter) {
+    private func watch(_ fixture: FixtureRepo) async throws -> (RepositoryWatcher, Counter) {
         let counter = Counter()
-        let watcher = RepositoryWatcher(scope: try await scope(of: fixture), ownWriteSettle: ownWriteSettle) { counter.add($0) }
+        let watcher = RepositoryWatcher(scope: try await scope(of: fixture)) { counter.add($0) }
         watcher.start()
         try await probe(fixture, counter)
         counter.reset()
@@ -197,12 +197,11 @@ final class RepositoryWatcherTests: XCTestCase {
 
     func testTheAppsOwnWriteIsNoChange() async throws {
         try fixture.write("tracked.txt", "staged\n")
-        let settle: TimeInterval = 0.3
-        let (watcher, counter) = try await watch(fixture, ownWriteSettle: settle)
+        let (watcher, counter) = try await watch(fixture)
         defer { watcher.stop() }
         _ = try await fixture.worktree.runner.runWrite(["add", "tracked.txt"])
         // The settle time is the contract under test: the sentinel goes in once it passed, so its burst is not taken for part of the write.
-        try await Task.sleep(for: .seconds(settle))
+        try await Task.sleep(for: .seconds(WriteActivity.settle))
         try await assertNothingElse(counter)
     }
 

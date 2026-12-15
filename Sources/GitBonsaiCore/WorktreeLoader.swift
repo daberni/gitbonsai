@@ -6,7 +6,7 @@ package struct WorktreeInfo: Sendable, Hashable, Identifiable {
     package var id: FilePath { worktree.path }
     package let worktree: Worktree
     /// Nil when the worktree folder is missing or its status could not be read.
-    package let status: RepositoryStatus?
+    package internal(set) var status: RepositoryStatus?
     /// Its checked-out branch from the ref listing, with upstream and counts; set where the listing is at hand.
     package var branch: Branch? = nil
 }
@@ -20,18 +20,13 @@ enum WorktreeLoader {
         return list.map { WorktreeInfo(worktree: $0, status: knownStatuses[$0.path] ?? nil) }
     }
 
-    /// Reads every worktree's status in parallel, in the order of `worktrees`.
-    static func statuses(of worktrees: [Worktree]) async -> [WorktreeInfo] {
-        await withTaskGroup(of: (Int, WorktreeInfo).self) { group in
-            for (index, worktree) in worktrees.enumerated() {
-                group.addTask {
-                    let status = worktree.isBare || worktree.isPrunable ? nil : try? await worktree.status()
-                    return (index, WorktreeInfo(worktree: worktree, status: status))
-                }
+    /// Reads the statuses of `worktrees` in parallel, by path; a bare or prunable worktree, or one whose status fails, has none.
+    static func statuses(of worktrees: [Worktree]) async -> [FilePath: RepositoryStatus?] {
+        await withTaskGroup { group in
+            for worktree in worktrees {
+                group.addTask { (worktree.path, worktree.isBare || worktree.isPrunable ? nil : try? await worktree.status()) }
             }
-            var collected: [(Int, WorktreeInfo)] = []
-            for await item in group { collected.append(item) }
-            return collected.sorted { $0.0 < $1.0 }.map(\.1)
+            return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
         }
     }
 }

@@ -11,14 +11,28 @@ public enum WriteActivity {
         case indexRefresh
     }
 
+    /// How long after a write its file events may still arrive.
+    static let settle: TimeInterval = 0.5
+
     struct Entry {
         var running = 0
         var began = Date.distantPast
         var ended = Date.distantPast
 
-        func covers(from first: Date, to last: Date, settle: TimeInterval) -> Bool {
+        /// A write that starts while another runs or settles continues its span, so it cannot cut off the earlier write's file events.
+        mutating func begin(at now: Date) {
+            if running == 0, now > ended.addingTimeInterval(WriteActivity.settle) { began = now }
+            running += 1
+        }
+
+        mutating func end(at now: Date) {
+            running -= 1
+            ended = now
+        }
+
+        func covers(from first: Date, to last: Date) -> Bool {
             guard first >= began else { return false }
-            return running > 0 || last <= ended.addingTimeInterval(settle)
+            return running > 0 || last <= ended.addingTimeInterval(WriteActivity.settle)
         }
     }
 
@@ -26,27 +40,21 @@ public enum WriteActivity {
 
     static func began(_ path: FilePath, _ kind: Kind = .write) {
         let key = RealPath.of(path)
-        entries.withLock { entries in
-            entries[key, default: [:]][kind, default: Entry()].running += 1
-            entries[key]?[kind]?.began = Date()
-        }
+        entries.withLock { $0[key, default: [:]][kind, default: Entry()].begin(at: Date()) }
     }
 
     static func ended(_ path: FilePath, _ kind: Kind = .write) {
         let key = RealPath.of(path)
-        entries.withLock { entries in
-            entries[key, default: [:]][kind, default: Entry()].running -= 1
-            entries[key]?[kind]?.ended = Date()
-        }
+        entries.withLock { $0[key, default: [:]][kind, default: Entry()].end(at: Date()) }
     }
 
-    /// True when every moment from `first` to `last` falls into a write of the app on `path`, or into the `settle` time after it in which its file events still arrive.
+    /// True when every moment from `first` to `last` falls into a write of the app on `path`, or into the settle time after it in which its file events still arrive.
     /// A burst that touched only the index (`indexOnly`) is also covered by the app's index-refreshing reads; any other file changed meanwhile is someone else's.
-    public static func covers(_ path: FilePath, from first: Date, to last: Date, settle: TimeInterval, indexOnly: Bool = false) -> Bool {
+    public static func covers(_ path: FilePath, from first: Date, to last: Date, indexOnly: Bool = false) -> Bool {
         let key = RealPath.of(path)
         guard let kinds = entries.withLock({ $0[key] }) else { return false }
-        if kinds[.write]?.covers(from: first, to: last, settle: settle) == true { return true }
-        return indexOnly && kinds[.indexRefresh]?.covers(from: first, to: last, settle: settle) == true
+        if kinds[.write]?.covers(from: first, to: last) == true { return true }
+        return indexOnly && kinds[.indexRefresh]?.covers(from: first, to: last) == true
     }
 }
 

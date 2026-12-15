@@ -71,9 +71,15 @@ package struct RepositorySnapshot: Equatable, Sendable {
         return candidates.filter { $0.kind == .remoteTrackingBranch }.min() ?? candidates.filter { $0.kind == .tag }.min()
     }
 
-    /// The same read with the worktrees' counters gathered later.
-    func with(worktrees: [WorktreeInfo]) -> RepositorySnapshot {
-        RepositorySnapshot(refs: refs, stashes: stashes, worktrees: worktrees, remotes: remotes, defaultPullMode: defaultPullMode)
+    /// The same read with the worktrees' counters gathered later, by path; a worktree listed since keeps its counters.
+    func with(worktreeStatuses statuses: [FilePath: RepositoryStatus?]) -> RepositorySnapshot {
+        let worktrees = worktrees.map { info in
+            guard let status = statuses[info.worktree.path] else { return info }
+            var info = info
+            info.status = status
+            return info
+        }
+        return RepositorySnapshot(refs: refs, stashes: stashes, worktrees: worktrees, remotes: remotes, defaultPullMode: defaultPullMode)
     }
 
     /// The listed worktree at `path`; a folder reached through a symlink counts as the folder git lists.

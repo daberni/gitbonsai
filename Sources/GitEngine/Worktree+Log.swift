@@ -28,7 +28,7 @@ extension Worktree {
     }
     public func status(includeUntracked: Bool = true) async throws -> RepositoryStatus {
         let untracked = includeUntracked ? "all" : "no"
-        let result = try await runner.run(["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=\(untracked)"])
+        let result = try await runner.runRefreshingIndex(Self.cachedUntrackedAll + ["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=\(untracked)"])
         let status = MergeToolRuns.hidingTemporaryFiles(in: try StatusParser.parse(result.stdout), repositoryPath: path)
         // When git cannot tell, every conflict counts as open.
         guard status.hasConflicts, let resolved = try? await resolvedConflicts(among: status.conflicted), !resolved.isEmpty else { return status }
@@ -38,6 +38,9 @@ extension Worktree {
             return entry
         })
     }
+    /// git uses the untracked cache only when the asked mode matches `status.showUntrackedFiles`; without this, `--untracked-files=all` scans every folder each time.
+    static let cachedUntrackedAll = ["-c", "status.showUntrackedFiles=all"]
+
     /// The IDs of the history in the order the history's `git log` lists them, for the stash commits and worktree HEADs it adds. Cheaper than the log: no message is read.
     public func historyOrder(_ order: HistoryOrder, stashCommits: [ObjectName], worktreeHeads: [ObjectName]) async throws -> [ObjectName] {
         var options = LogOptions()

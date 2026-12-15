@@ -4,6 +4,21 @@ import XCTest
 @testable import GitEngine
 
 final class StatusTests: XCTestCase {
+    /// Without the untracked cache in the index, every status on a large working tree scans each folder again.
+    func testStatusKeepsTheUntrackedCacheForAllUntrackedFiles() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        _ = try fixture.commit("base")
+        try fixture.git("config", "core.untrackedCache", "true")
+        try fixture.write("new folder/untracked.txt", "u\n")
+
+        let status = try await fixture.worktree.status()
+
+        XCTAssertEqual(status.entries.map(\.path), ["new folder/untracked.txt"])
+        let index = try Data(contentsOf: fixture.url.appending(path: ".git/index"))
+        XCTAssertNotNil(index.range(of: Data("UNTR".utf8)), "status left no untracked cache extension in the index")
+    }
+
     func testStagedUnstagedUntrackedRenameAndUnicodePath() async throws {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }

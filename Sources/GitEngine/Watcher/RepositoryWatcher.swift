@@ -15,7 +15,6 @@ public final class RepositoryWatcher: @unchecked Sendable {
     public let scope: WatchScope
     private let quiet: TimeInterval
     private let longest: TimeInterval
-    private let ownWriteSettle: TimeInterval
     private let onChange: @Sendable (Burst) -> Void
     /// Confines the stream, the burst and the timer.
     private let queue = DispatchQueue(label: "app.gitbonsai.watcher")
@@ -29,11 +28,10 @@ public final class RepositoryWatcher: @unchecked Sendable {
     private var burstOnlyIndex = true
     private var timer: DispatchSourceTimer?
 
-    public init(scope: WatchScope, quiet: TimeInterval = 0.2, longest: TimeInterval = 1.0, ownWriteSettle: TimeInterval = 0.5, onChange: @escaping @Sendable (Burst) -> Void) {
+    public init(scope: WatchScope, quiet: TimeInterval = 0.2, longest: TimeInterval = 1.0, onChange: @escaping @Sendable (Burst) -> Void) {
         self.scope = scope
         self.quiet = quiet
         self.longest = longest
-        self.ownWriteSettle = ownWriteSettle
         self.onChange = onChange
         queue.setSpecific(key: queueKey, value: ())
     }
@@ -124,7 +122,7 @@ public final class RepositoryWatcher: @unchecked Sendable {
         let burst = Burst(events: burstEvents, firstPath: burstFirstPath)
         burstStart = nil
         timer = nil
-        if WriteActivity.covers(scope.root, from: start, to: burstLast, settle: ownWriteSettle, indexOnly: burstOnlyIndex) { return }
+        if WriteActivity.covers(scope.root, from: start, to: burstLast, indexOnly: burstOnlyIndex) { return }
         onChange(burst)
     }
 }
