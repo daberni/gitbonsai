@@ -8,6 +8,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 - The glow on a fetching tab pulses faster while the remote is still preparing, so a running fetch is easier to notice.
 
+### Fixed
+
+- The side panels keep the right colour after switching the system between light and dark mode.
+
 ## [0.7.1] - 2026-12-15
 
 ### Changed

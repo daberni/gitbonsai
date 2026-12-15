@@ -134,7 +134,13 @@ final class GlassPanelView: NSView {
 
     private func updateTint() {
         let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        glass.tintColor = isDark ? Theme.surface1.withAlphaComponent(Theme.Window.panelTintDark) : nil
+        guard isDark else { return glass.tintColor = nil }
+        // The glass takes a fixed colour: a dynamic one resolves against whatever appearance is current when this runs, which during an appearance switch can still be the old one.
+        var tint = Theme.surface1
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            tint = NSColor(cgColor: Theme.surface1.withAlphaComponent(Theme.Window.panelTintDark).cgColor) ?? tint
+        }
+        glass.tintColor = tint
     }
 
     override func layout() {
