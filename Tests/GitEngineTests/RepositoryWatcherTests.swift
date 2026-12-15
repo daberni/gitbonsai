@@ -7,43 +7,50 @@ final class WatchScopeTests: XCTestCase {
     let main = WatchScope(root: "/r", gitDirectory: "/r/.git", commonDirectory: "/r/.git")
     let linked = WatchScope(root: "/w", gitDirectory: "/r/.git/worktrees/w", commonDirectory: "/r/.git")
 
-    func testWorkingTreeFilesCountButDependencyAndBuildFoldersDoNot() {
-        XCTAssertTrue(main.isRelevant("/r/Sources/a.swift"))
-        XCTAssertFalse(main.isRelevant("/r/node_modules/x/index.js"))
-        XCTAssertFalse(main.isRelevant("/r/.build/debug/a.o"))
-        XCTAssertFalse(main.isRelevant("/r/Sources/.DS_Store"))
-        XCTAssertFalse(main.isRelevant("/r/vendor/sub/.git/HEAD"))
-        XCTAssertFalse(main.isRelevant("/elsewhere/a"))
+    func testWorkingTreeFilesCountButNestedRepositoriesDoNot() {
+        XCTAssertNotNil(main.change(at: "/r/Sources/a.swift"))
+        XCTAssertNil(main.change(at: "/r/vendor/sub/.git/HEAD"))
+        XCTAssertNil(main.change(at: "/elsewhere/a"))
     }
 
     func testObjectsLocksAndReflogsAreNoise() {
-        XCTAssertFalse(main.isRelevant("/r/.git/objects/ab/cdef"))
-        XCTAssertFalse(main.isRelevant("/r/.git/index.lock"))
-        XCTAssertFalse(main.isRelevant("/r/.git/refs/heads/main.lock"))
-        XCTAssertFalse(main.isRelevant("/r/.git/logs/HEAD"))
-        XCTAssertFalse(main.isRelevant("/r/.git/logs/refs/heads/main"))
-        XCTAssertFalse(main.isRelevant("/r/.git/hooks/pre-commit"))
+        XCTAssertNil(main.change(at: "/r/.git/objects/ab/cdef"))
+        XCTAssertNil(main.change(at: "/r/.git/index.lock"))
+        XCTAssertNil(main.change(at: "/r/.git/refs/heads/main.lock"))
+        XCTAssertNil(main.change(at: "/r/.git/logs/HEAD"))
+        XCTAssertNil(main.change(at: "/r/.git/logs/refs/heads/main"))
+        XCTAssertNil(main.change(at: "/r/.git/hooks/pre-commit"))
     }
 
     func testRefsStashAndOwnStateCount() {
         for path in ["/r/.git/HEAD", "/r/.git/index", "/r/.git/refs/heads/main", "/r/.git/packed-refs", "/r/.git/FETCH_HEAD", "/r/.git/logs/refs/stash", "/r/.git/rebase-merge/msgnum", "/r/.git/MERGE_HEAD", "/r/.git/config"] {
-            XCTAssertTrue(main.isRelevant(FilePath(path)), path)
+            XCTAssertNotNil(main.change(at: FilePath(path)), path)
         }
     }
 
     /// The main worktree sees another worktree's HEAD, but not its index; a linked worktree sees its own index and the main worktree's HEAD, but not the main index.
     func testWorktreesSeeEachOthersHeadButOnlyTheirOwnIndex() {
-        XCTAssertTrue(main.isRelevant("/r/.git/worktrees/w/HEAD"))
-        XCTAssertFalse(main.isRelevant("/r/.git/worktrees/w/index"))
-        XCTAssertTrue(linked.isRelevant("/r/.git/worktrees/w/index"))
-        XCTAssertTrue(linked.isRelevant("/r/.git/worktrees/w/HEAD"))
-        XCTAssertTrue(linked.isRelevant("/r/.git/worktrees/w/rebase-merge/done"))
-        XCTAssertTrue(linked.isRelevant("/r/.git/HEAD"))
-        XCTAssertFalse(linked.isRelevant("/r/.git/index"))
-        XCTAssertTrue(linked.isRelevant("/r/.git/refs/heads/topic"))
-        XCTAssertTrue(linked.isRelevant("/w/file.txt"))
-        XCTAssertFalse(linked.isRelevant("/w/.git"))
-        XCTAssertFalse(linked.isRelevant("/r/file.txt"))
+        XCTAssertNotNil(main.change(at: "/r/.git/worktrees/w/HEAD"))
+        XCTAssertNil(main.change(at: "/r/.git/worktrees/w/index"))
+        XCTAssertNotNil(linked.change(at: "/r/.git/worktrees/w/index"))
+        XCTAssertNotNil(linked.change(at: "/r/.git/worktrees/w/HEAD"))
+        XCTAssertNotNil(linked.change(at: "/r/.git/worktrees/w/rebase-merge/done"))
+        XCTAssertNotNil(linked.change(at: "/r/.git/HEAD"))
+        XCTAssertNil(linked.change(at: "/r/.git/index"))
+        XCTAssertNotNil(linked.change(at: "/r/.git/refs/heads/topic"))
+        XCTAssertNotNil(linked.change(at: "/w/file.txt"))
+        XCTAssertNil(linked.change(at: "/w/.git"))
+        XCTAssertNil(linked.change(at: "/r/file.txt"))
+    }
+
+    /// Working tree files go to `git check-ignore` relative to the root; the index alone may be the app's own read.
+    func testEachEventIsClassifiedOnce() {
+        XCTAssertEqual(main.change(at: "/r/modules/x/target/A.class"), .workingTreeFile("modules/x/target/A.class"))
+        XCTAssertEqual(linked.change(at: "/w/file.txt"), .workingTreeFile("file.txt"))
+        XCTAssertEqual(main.change(at: "/r/.git/index"), .index)
+        XCTAssertEqual(linked.change(at: "/r/.git/worktrees/w/index"), .index)
+        XCTAssertEqual(main.change(at: "/r/.git/HEAD"), .other)
+        XCTAssertEqual(main.change(at: "/r"), .other)
     }
 
     func testALinkedWorktreeWatchesItsCommonDirectoryToo() {
@@ -186,13 +193,27 @@ final class RepositoryWatcherTests: XCTestCase {
         XCTAssertLessThanOrEqual(bursts.count, 20, "\(bursts.count) bursts for 1000 writes")
     }
 
-    func testIgnoredFoldersAndObjectsAreNoChange() async throws {
+    /// Ignored files reach the owner, which asks git (`IgnoredFilesTests`); objects never leave the watcher.
+    func testObjectsAreNoChange() async throws {
         let (watcher, counter) = try await watch(fixture)
         defer { watcher.stop() }
-        try fixture.write("node_modules/pkg/index.js", "x\n")
         // Writes a loose object into .git/objects without touching any ref.
-        _ = try fixture.git("hash-object", "-w", "node_modules/pkg/index.js")
+        _ = try fixture.git("commit-tree", "HEAD^{tree}", "-m", "loose")
         try await assertNothingElse(counter)
+    }
+
+    /// The owner asks git about the working tree files; a burst that touched the git directory counts without asking.
+    func testABurstNamesItsWorkingTreeFiles() async throws {
+        let (watcher, counter) = try await watch(fixture)
+        defer { watcher.stop() }
+        try fixture.write("modules/x/target/A.class", "a\n")
+        let files = await counter.wait(for: 0)
+        // FSEvents also names the new folders and the editor's temporary file; git judges each.
+        XCTAssertEqual(files?.workingTreeFiles?.contains("modules/x/target/A.class"), true)
+        try fixture.git("branch", "other")
+        let refs = await counter.wait(for: 1)
+        XCTAssertNotNil(refs)
+        XCTAssertNil(refs?.workingTreeFiles)
     }
 
     func testTheAppsOwnWriteIsNoChange() async throws {

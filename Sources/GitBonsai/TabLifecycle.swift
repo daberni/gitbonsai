@@ -30,10 +30,10 @@ final class TabLifecycle {
         self.reconciler = reconciler
     }
 
-    /// Watches the working tree at `root`, replacing the watcher of the worktree shown before.
-    func watch(root: FilePath) {
+    /// Watches `worktree`, replacing the watcher of the worktree shown before.
+    func watch(_ worktree: Worktree) {
         guard !isClosed else { return }
-        reconciler?.watch(root: root, commonDirectory: viewModel.state.repository.commonDirectory, gitPath: viewModel.state.repository.gitPath)
+        reconciler?.watch(worktree)
     }
 
     /// The first full load finished; reconciling and fetching may start.

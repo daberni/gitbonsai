@@ -45,15 +45,15 @@ final class TabReconciler {
         watcher?.stop()
     }
 
-    /// Watches the working tree at `root` and the repository's git directories; replaces the watcher of a worktree the tab showed before.
-    func watch(root: FilePath, commonDirectory: FilePath, gitPath: FilePath) {
+    /// Watches the working tree of `worktree` and the repository's git directories; replaces the watcher of a worktree the tab showed before.
+    func watch(_ worktree: Worktree) {
         stopWatching()
         let generation = watchGeneration
         Task { [weak self] in
-            guard let scope = try? await WatchScope.of(root: root, commonDirectory: commonDirectory, gitPath: gitPath) else { return }
+            guard let scope = try? await WatchScope.of(root: worktree.path, commonDirectory: worktree.repository.commonDirectory, gitPath: worktree.gitPath) else { return }
             guard let self, generation == watchGeneration else { return }
             let watcher = RepositoryWatcher(scope: scope) { [weak self] burst in
-                DispatchQueue.main.async { MainActor.assumeIsolated { self?.filesChanged(burst) } }
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.received(burst, in: worktree) } }
             }
             watcher.start()
             self.watcher = watcher
@@ -77,6 +77,15 @@ final class TabReconciler {
         triggers = []
         observer.map(NotificationCenter.default.removeObserver)
         observer = nil
+    }
+
+    /// A burst that touched only files git ignores, such as a build's output, is no change. git decides by the rules as they are now, so an edited `.gitignore` applies at once.
+    private func received(_ burst: RepositoryWatcher.Burst, in worktree: Worktree) {
+        guard let files = burst.workingTreeFiles else { return filesChanged(burst) }
+        Task { [weak self] in
+            guard await !worktree.ignoresAll(files) else { return }
+            self?.filesChanged(burst)
+        }
     }
 
     /// A hidden tab only notes the change; becoming visible reconciles it.

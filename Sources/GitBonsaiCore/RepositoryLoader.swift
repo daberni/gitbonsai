@@ -32,8 +32,8 @@ package final class RepositoryLoader {
         case repositoryRead(previousOperation: OperationProgress?)
         /// The tab shows another worktree, switched to or replacing a removed one; the panels' models belong to the old one.
         case worktreeSwitched(Worktree)
-        /// The shown worktree was removed outside the app and the tab moved to another one; the path is the new working tree.
-        case worktreeReplaced(FilePath)
+        /// The shown worktree was removed outside the app and the tab moved to this one.
+        case worktreeReplaced(Worktree)
         /// A remote answered what tags it has, or is being asked again.
         case remoteTagsChanged
         /// The pull requests of the branches arrived or changed.
@@ -163,7 +163,7 @@ package final class RepositoryLoader {
         onChange?(.worktreeSwitched(replacement))
         onChange?(.snapshotChanged)
         emit(.worktreeRemoved(removed, replacement: replacement))
-        onChange?(.worktreeReplaced(replacement.path))
+        onChange?(.worktreeReplaced(replacement))
         return true
     }
 }

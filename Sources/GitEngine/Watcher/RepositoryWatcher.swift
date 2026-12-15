@@ -10,6 +10,8 @@ public final class RepositoryWatcher: @unchecked Sendable {
     public struct Burst: Sendable {
         public let events: Int
         public let firstPath: FilePath
+        /// The working tree files the burst touched, relative to the root, for the owner to drop a burst git ignores entirely; nil when it touched the git directories or a folder FSEvents could not itemize, which counts in any case.
+        public let workingTreeFiles: [String]?
     }
 
     public let scope: WatchScope
@@ -22,10 +24,8 @@ public final class RepositoryWatcher: @unchecked Sendable {
     private var stream: StreamHandle?
     private var burstStart: Date?
     private var burstLast = Date.distantPast
-    private var burstEvents = 0
     private var burstFirstPath = FilePath()
-    /// Every event of the burst was the index, which the app's own reads may rewrite.
-    private var burstOnlyIndex = true
+    private var burstChanges: [WatchScope.Change] = []
     private var timer: DispatchSourceTimer?
 
     public init(scope: WatchScope, quiet: TimeInterval = 0.2, longest: TimeInterval = 1.0, onChange: @escaping @Sendable (Burst) -> Void) {
@@ -80,28 +80,26 @@ public final class RepositoryWatcher: @unchecked Sendable {
         let list = (Unmanaged<CFArray>.fromOpaque(paths).takeUnretainedValue() as? [String] ?? []).map { FilePath($0) }
         let rescan = FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagRootChanged)
         var relevant: [FilePath] = []
-        var onlyIndex = true
+        var changes: [WatchScope.Change] = []
         for index in 0..<count where index < list.count {
             let mustScan = flags[index] & rescan != 0
-            guard mustScan || watcher.scope.isRelevant(list[index]) else { continue }
+            guard let change = mustScan ? .other : watcher.scope.change(at: list[index]) else { continue }
             relevant.append(list[index])
-            if mustScan || !watcher.scope.isIndex(list[index]) { onlyIndex = false }
+            changes.append(change)
         }
-        watcher.received(relevant, onlyIndex: onlyIndex)
+        watcher.received(relevant, changes: changes)
     }
 
     /// Runs on `queue`.
-    private func received(_ paths: [FilePath], onlyIndex: Bool) {
+    private func received(_ paths: [FilePath], changes: [WatchScope.Change]) {
         guard stream != nil, let first = paths.first else { return }
         let now = Date()
         if burstStart == nil {
             burstStart = now
             burstFirstPath = first
-            burstEvents = 0
-            burstOnlyIndex = true
+            burstChanges = []
         }
-        burstEvents += paths.count
-        burstOnlyIndex = burstOnlyIndex && onlyIndex
+        burstChanges += changes
         burstLast = now
         schedule()
     }
@@ -119,10 +117,13 @@ public final class RepositoryWatcher: @unchecked Sendable {
 
     private func fire() {
         guard let start = burstStart else { return }
-        let burst = Burst(events: burstEvents, firstPath: burstFirstPath)
+        let files = burstChanges.compactMap { if case .workingTreeFile(let file) = $0 { file } else { nil } }
+        let burst = Burst(events: burstChanges.count, firstPath: burstFirstPath, workingTreeFiles: files.count == burstChanges.count ? files : nil)
+        // Only an index rewrite can come from the app's own reads.
+        let onlyIndex = burstChanges.allSatisfy { $0 == .index }
         burstStart = nil
         timer = nil
-        if WriteActivity.covers(scope.root, from: start, to: burstLast, indexOnly: burstOnlyIndex) { return }
+        if WriteActivity.covers(scope.root, from: start, to: burstLast, indexOnly: onlyIndex) { return }
         onChange(burst)
     }
 }

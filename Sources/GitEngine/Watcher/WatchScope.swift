@@ -4,15 +4,12 @@ import System
 /// Decides which file events matter to a tab: the files of its working tree, its own git directory (HEAD, index, a rebase or merge in progress)
 /// and what the repository's worktrees share (refs, packed refs, the stash, FETCH_HEAD, config, other worktrees' HEADs).
 ///
-/// Object writes, lock files, reflogs other than the stash and dependency or build folders are noise. A fixed list stands in for `.gitignore`, which would cost a `git check-ignore` per burst.
+/// Object writes, lock files and reflogs other than the stash are noise. Which working tree files git ignores is for the watcher's owner to ask, once per burst.
 public struct WatchScope: Sendable, Equatable {
     /// Real paths.
     public let root: FilePath
     public let gitDirectory: FilePath
     public let commonDirectory: FilePath
-
-    static let skippedFolders: Set<String> = ["node_modules", ".build", "DerivedData", ".gradle", ".swiftpm", "Pods", ".venv", "__pycache__"]
-    static let skippedFiles: Set<String> = [".DS_Store"]
     /// Files of a worktree's own git directory that change what the tab shows.
     static let ownFiles: Set<String> = ["HEAD", "index", "ORIG_HEAD", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"]
     static let ownFolders: Set<String> = ["rebase-merge", "rebase-apply"]
@@ -36,22 +33,33 @@ public struct WatchScope: Sendable, Equatable {
         commonDirectory.starts(with: root) ? [root] : [root, commonDirectory]
     }
 
-    /// The worktree's own index, which git rewrites under `index.lock` and renames into place.
-    public func isIndex(_ path: FilePath) -> Bool {
-        path == gitDirectory.appending("index")
+    /// What a file event changed.
+    public enum Change: Sendable, Equatable {
+        /// The worktree's own index, which git rewrites under `index.lock` and renames into place, also for the app's own reads.
+        case index
+        /// Anything else that counts in any case, such as a ref, HEAD or a folder FSEvents could not itemize.
+        case other
+        /// A file of the working tree, relative to its root as `git check-ignore` takes it; it counts unless git ignores it.
+        case workingTreeFile(String)
     }
 
-    public func isRelevant(_ path: FilePath) -> Bool {
+    /// What an event at `path` changed; nil for noise.
+    public func change(at path: FilePath) -> Change? {
         if gitDirectory != commonDirectory, let relative = Self.relative(path, to: gitDirectory) {
-            return isOwn(relative)
+            return isOwn(relative) ? gitChange(at: path) : nil
         }
         if let relative = Self.relative(path, to: commonDirectory) {
-            return isInCommonDirectory(relative)
+            return isInCommonDirectory(relative) ? gitChange(at: path) : nil
         }
-        if let relative = Self.relative(path, to: root) {
-            return isInWorkingTree(relative)
-        }
-        return false
+        guard let relative = Self.relative(path, to: root) else { return nil }
+        if relative.isEmpty { return .other }
+        // A nested `.git` belongs to a submodule or another repository: a status there rewrites its index, which would set off the next refresh, and `git check-ignore` never reports it as ignored. A linked worktree's `.git` file never changes.
+        if relative.contains(".git") { return nil }
+        return .workingTreeFile(relative.joined(separator: "/"))
+    }
+
+    private func gitChange(at path: FilePath) -> Change {
+        path == gitDirectory.appending("index") ? .index : .other
     }
 
     private func isOwn(_ parts: [Substring]) -> Bool {
@@ -81,12 +89,6 @@ public struct WatchScope: Sendable, Equatable {
             if gitDirectory == commonDirectory { return isOwn(parts) }
             return parts.count == 1 && first == "HEAD"
         }
-    }
-
-    private func isInWorkingTree(_ parts: [Substring]) -> Bool {
-        if let last = parts.last, Self.skippedFiles.contains(String(last)) { return false }
-        // A nested `.git` belongs to a submodule or another repository; a linked worktree's `.git` file never changes.
-        return !parts.contains { $0 == ".git" || Self.skippedFolders.contains(String($0)) }
     }
 
     private static func relative(_ path: FilePath, to base: FilePath) -> [Substring]? {

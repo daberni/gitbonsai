@@ -228,7 +228,7 @@ final class RepositoryViewController: NSObject {
         }, isVisible: { [weak lifecycle] in lifecycle?.isVisible ?? false }, trace: context.app.trace)
         reconciler.onReconciled = { [weak self] in self?.reconciled() }
         lifecycle.start(autoFetch: autoFetch, reconciler: reconciler)
-        lifecycle.watch(root: viewModel.state.worktree.path)
+        lifecycle.watch(viewModel.state.worktree)
     }
 
     /// The tab became the one its window shows.
@@ -285,7 +285,7 @@ final class RepositoryViewController: NSObject {
 
     func switchWorktree(to worktree: Worktree) {
         viewModel.loader.switchWorktree(to: worktree)
-        context.lifecycle.watch(root: worktree.path)
+        context.lifecycle.watch(worktree)
     }
 
     // MARK: Binding
@@ -320,8 +320,8 @@ final class RepositoryViewController: NSObject {
             commitFormController.select(.commit)
             panelsShow(worktree)
             operationBanner.update()
-        case .worktreeReplaced(let path):
-            context.lifecycle.watch(root: path)
+        case .worktreeReplaced(let worktree):
+            context.lifecycle.watch(worktree)
             onWorktreeReplaced?()
         case .remoteTagsChanged:
             tagPanel.contentChanged()

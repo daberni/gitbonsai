@@ -32,6 +32,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - When a commit's files can't be read, git's reason shows instead of an empty list.
 - Line counts in the file list are no longer cut off when the panel gets narrower.
 - Refreshing a large repository no longer stays slow after many files changed outside git, nor makes scrolling stutter far down the history.
+- Builds writing into ignored folders no longer refresh the tab over and over.
 
 ## [0.8.0] - 2026-12-17
 

@@ -121,7 +121,7 @@ Hunk staging sends the file header and one hunk to `git apply --cached [--revers
 
 ## 4. File watching and refresh
 
-- **Sources**: `RepositoryWatcher` runs FSEvents on the working tree and the common git directory, found with `git rev-parse --absolute-git-dir`. `WatchScope` ignores objects, lock files, reflogs other than the stash, and folders such as `node_modules` and `.build`.
+- **Sources**: `RepositoryWatcher` runs FSEvents on the working tree and the common git directory, found with `git rev-parse --absolute-git-dir`. `WatchScope` ignores objects, lock files and reflogs other than the stash. The watcher reports which working tree files a burst touched; `TabReconciler` drops the burst when `git check-ignore` ignores all of them (`Worktree.ignoresAll`), checking bursts one after another, so a build writing into `target/` or `node_modules/` refreshes nothing, with the ignore rules as they are at that moment.
 - **Bursts**: events are gathered until 0.2 s pass without a relevant event, and for 1 s at most after the first one, so a long build cannot hold changes back.
 - **Own writes**: a burst that falls inside one of the app's own writes (`WriteActivity`), or within 0.5 s after it, is dropped; the write refreshes the tab itself.
 - **Reconcile**: a tab is reconciled when it becomes visible, when the app becomes active, after a burst and after every fetch. `TabReconciler` and `RefreshCoalescer` gather triggers that arrive together into one refresh. The refresh reads status, refs, stashes and worktrees side by side and runs `git log` only for commits that are not loaded yet; `HistoryRowDiff` applies the difference to the shown rows instead of reloading the table.

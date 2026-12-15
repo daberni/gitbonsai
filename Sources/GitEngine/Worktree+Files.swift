@@ -63,4 +63,13 @@ extension Worktree {
         guard !patch.isEmpty else { return }
         _ = try await runner.runWrite(["apply", "--reverse", "--whitespace=nowarn", "-"], stdin: patch)
     }
+
+    /// Whether git ignores every one of `paths`, relative to the root, by the ignore rules as they are now: `.gitignore` files, `.git/info/exclude` and `core.excludesFile`. A tracked file is never ignored; no paths or a failed check give false.
+    public func ignoresAll(_ paths: [String]) async -> Bool {
+        let unique = Set(paths)
+        guard !unique.isEmpty else { return false }
+        let input = Data(unique.map { $0 + "\0" }.joined().utf8)
+        guard let result = try? await runner.run(["check-ignore", "--stdin", "-z"], accepting: [0, 1], stdin: input) else { return false }
+        return result.stdout.split(separator: 0).count == unique.count
+    }
 }
