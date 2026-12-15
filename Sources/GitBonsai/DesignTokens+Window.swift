@@ -90,7 +90,7 @@ extension Theme {
                 static let stallAfter: TimeInterval = 1
                 /// The head's pulse while nothing moves: shallow, so it reads as waiting rather than as an alarm.
                 static let pulseFaintest: CGFloat = 0.55
-                static let pulsePeriod: CFTimeInterval = 1.8
+                static let pulsePeriod: CFTimeInterval = 1.2
                 /// The head's sweep to the right when the fetch ends, before the glow fades out.
                 static let sweepDuration: CFTimeInterval = 0.3
             }
