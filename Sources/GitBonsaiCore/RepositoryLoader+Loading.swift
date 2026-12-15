@@ -43,40 +43,44 @@ extension RepositoryLoader {
         let load = Signposts.begin("history.load", worktree.path.string)
         defer { load.end(Task.isCancelled ? "cancelled" : "finished") }
         let opening = Signposts.begin("repository.open", worktree.path.string)
+        // A status costs hundreds of milliseconds on a large working tree, so it runs beside the log instead of before it.
+        async let statusRead = try? worktree.status()
         let prelude = await RepositorySnapshot.Prelude.read(worktree)
         guard !Task.isCancelled else {
             opening.end("cancelled")
             return .cancelled
         }
-        let log = LogLoader(worktree: worktree, stashesByCommit: prelude.stashesByCommit, head: prelude.status?.head?.commit, worktreeHeads: prelude.worktreeHeads, order: order).start()
-        async let snapshotTask: Void = completeSnapshot(prelude, in: worktree)
+        let log = LogLoader(worktree: worktree, stashesByCommit: prelude.stashesByCommit, head: prelude.head, worktreeHeads: prelude.worktreeHeads, order: order).start()
+        // The first rows wait for the status while the log reads ahead, so the working directory row comes with them instead of shifting every row later.
+        let status = await statusRead
+        async let snapshotTask: Void = completeSnapshot(prelude, status: status, in: worktree)
         async let fetchTask: Void = loadLastFetch()
-        let outcome = await streamLog(log, prelude: prelude, opening: opening)
+        let outcome = await streamLog(log, head: prelude.head, status: status, opening: opening)
         _ = await (snapshotTask, fetchTask)
         return outcome
     }
 
     /// Adds the refs to what the prelude read and swaps the result in as the first snapshot, without waiting for the log; the worktrees' counters follow into it.
-    private func completeSnapshot(_ prelude: RepositorySnapshot.Prelude, in worktree: Worktree) async {
+    private func completeSnapshot(_ prelude: RepositorySnapshot.Prelude, status: RepositoryStatus?, in worktree: Worktree) async {
         async let progress = worktree.operationInProgress()
         async let configuredRemotes = try? worktree.repository.remotes()
         async let pullMode = worktree.repository.defaultPullMode()
         let refs = await Result { try await repository.refListing() }
         let (operationProgress, remotes, defaultPullMode) = await (progress, configuredRemotes, pullMode)
         guard !Task.isCancelled else { return }
-        apply(prelude.snapshot(refs: (try? refs.get()) ?? RefListing(), remotes: remotes ?? snapshot.remotes, defaultPullMode: defaultPullMode), status: prelude.status, operationProgress: operationProgress)
+        apply(prelude.snapshot(refs: (try? refs.get()) ?? RefListing(), remotes: remotes ?? snapshot.remotes, defaultPullMode: defaultPullMode), status: status, operationProgress: operationProgress)
         if case .failure(let error) = refs { emit(.refsFailed(error)) }
         seedRemoteFetchTimes()
         gatherWorktreeStatuses()
     }
 
-    private func streamLog(_ running: LogLoader.Running, prelude: RepositorySnapshot.Prelude, opening: Signposts.Interval) async -> LogLoader.Outcome {
+    private func streamLog(_ running: LogLoader.Running, head: ObjectName?, status: RepositoryStatus?, opening: Signposts.Interval) async -> LogLoader.Outcome {
         guard !Task.isCancelled else {
             running.producer.cancel()
             opening.end("cancelled")
             return .cancelled
         }
-        return await history.stream(running, head: prelude.status?.head?.commit, status: prelude.status, opening: opening, onChange: { change in
+        return await history.stream(running, head: head, status: status, opening: opening, onChange: { change in
             switch change {
             case .appended(let range): onChange?(.rowsAppended(range))
             case .shifted: onChange?(.rowsShifted)

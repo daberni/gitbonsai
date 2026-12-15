@@ -25,19 +25,20 @@ extension RepositorySnapshot {
         return Read(snapshot: snapshot, status: status ?? knownStatus, refsError: refsError)
     }
 
-    /// What the first load reads off the main actor before the history arrives: what the log starts from. The refs follow later, without holding up the log.
+    /// What the first load reads off the main actor before the log starts: what it starts from. The status and the refs are read beside the log, without holding it up.
     struct Prelude: Sendable {
-        let status: RepositoryStatus?
+        /// HEAD's commit, nil on a branch without commits; its line takes the leftmost lane.
+        let head: ObjectName?
         let stashes: [StashEntry]?
         let worktrees: [Worktree]
         var worktreeHeads: [ObjectName] { LogOptions.detachedHeads(of: worktrees) }
         var stashesByCommit: [ObjectName: StashEntry] { RefLoader.byCommit(stashes ?? []) }
 
         static func read(_ worktree: Worktree) async -> Prelude {
-            async let status = try? worktree.status()
+            async let head = try? worktree.commit(of: .head)
             async let stashes = RefLoader.stashes(of: worktree.repository)
             async let worktrees = try? worktree.repository.worktrees()
-            return await Prelude(status: status, stashes: stashes, worktrees: worktrees ?? [])
+            return await Prelude(head: head, stashes: stashes, worktrees: worktrees ?? [])
         }
 
         /// The first snapshot: the prelude with the refs, the worktrees without their counters.
