@@ -94,6 +94,79 @@ final class CheckoutUseCaseTests: XCTestCase {
         checkout.perform(.remoteBranch(remote: "origin", branch: .localBranch("lonely")))
         try await waitUntil { (try? self.fixture.git("rev-parse", "--abbrev-ref", "lonely@{upstream}")) == "origin/lonely" }
     }
+
+    // MARK: A remote branch on another remote than the local branch follows
+
+    /// `main` follows `fork/main`; `upstream` holds the newer `main`. Returns the tip of `upstream/main`.
+    private func forkAndUpstream() throws -> ObjectName {
+        try fixture.git("remote", "rename", "origin", "fork")
+        let upstream = fixture.url.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".git")
+        try fixture.git("clone", "-q", "--bare", tracking.remote.path, upstream.path)
+        try fixture.git("remote", "add", "upstream", upstream.path)
+        let other = try FixtureRepo(name: "upstream-work")
+        defer { other.remove() }
+        try other.git("remote", "add", "upstream", upstream.path)
+        try other.git("fetch", "-q", "upstream")
+        try other.git("switch", "-q", "-C", "main", "upstream/main")
+        let tip = try other.commit("upstream work", file: "upstream.txt")
+        try other.git("push", "-q", "upstream", "main")
+        try fixture.git("fetch", "-q", "upstream")
+        XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "main@{upstream}"), "fork/main")
+        return tip
+    }
+
+    func testDoubleClickOnAnotherRemotesBranchFastForwardsTheLocalBranch() async throws {
+        let tip = try forkAndUpstream()
+        let loaded = try await LoadedRepository(fixture)
+        defer { loaded.loader.close() }
+        loaded.checkout.activate(commit: tip, branch: nil)
+        try await waitUntil { (try? self.fixture.objectName("main")) == tip }
+        XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
+        XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "main@{upstream}"), "fork/main", "The branch keeps following its own remote.")
+    }
+
+    /// Checked out already, the branch used to be offered nothing, so the double click did nothing.
+    func testDoubleClickOnAnotherRemotesBranchFastForwardsTheCheckedOutBranch() async throws {
+        let tip = try forkAndUpstream()
+        try fixture.git("switch", "-q", "main")
+        let loaded = try await LoadedRepository(fixture)
+        defer { loaded.loader.close() }
+        loaded.checkout.perform(.remoteBranch(remote: "upstream", branch: .localBranch("main")))
+        try await waitUntil { (try? self.fixture.objectName("main")) == tip }
+    }
+
+    /// With commits of its own the branch cannot follow by a fast-forward; the user is asked, and a reset takes it there.
+    func testAnotherRemotesBranchAsksBeforeDroppingOwnCommits() async throws {
+        let tip = try forkAndUpstream()
+        try fixture.git("switch", "-q", "main")
+        try fixture.commit("own work", file: "own.txt")
+        try fixture.git("switch", "-q", "work")
+        let loaded = try await LoadedRepository(fixture)
+        defer { loaded.loader.close() }
+        let spy = UpdateSpy(choice: .reset)
+        let checkout = CheckoutUseCase(context: loaded.context, upstreamUpdate: UpstreamUpdateUseCase(context: loaded.context, delegate: spy))
+        checkout.activate(commit: tip, branch: nil)
+        try await waitUntil { (try? self.fixture.objectName("main")) == tip }
+        XCTAssertEqual(spy.asked, [1])
+        XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
+    }
+}
+
+@MainActor
+private final class UpdateSpy: UpstreamUpdateDelegate {
+    let choice: UpstreamUpdateUseCase.OwnCommitsChoice
+    private(set) var asked: [Int?] = []
+    init(choice: UpstreamUpdateUseCase.OwnCommitsChoice) { self.choice = choice }
+    func upstreamUpdateChoice(forOwnCommitsOf branch: Ref, upstream: Ref, ownCommits: Int?, mode: PullMode) async -> UpstreamUpdateUseCase.OwnCommitsChoice {
+        asked.append(ownCommits)
+        return choice
+    }
+    func upstreamUpdateShouldReset(_ branch: Ref, to upstream: Ref, lostCommits: Int?) async -> Bool { false }
+    func upstreamUpdateDidStopOnConflicts(_ operation: OperationProgress.Kind, files: [String]) {}
+    func upstreamUpdateDidFail(_ error: Error, updating branch: Ref, to upstream: Ref) {}
+    func upstreamUpdateDidReset(_ branch: Ref, to upstream: Ref) {}
+    func upstreamUpdateDidFail(_ error: Error, resetting branch: Ref, to upstream: Ref) {}
+    func changesLeftInStash(_ left: ChangesLeftInStash) {}
 }
 
 @MainActor

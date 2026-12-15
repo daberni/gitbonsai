@@ -214,7 +214,7 @@ package final class CheckoutUseCase {
     /// The remote branch a local branch is behind, for the kinds that bring it there.
     private func upstream(of kind: BranchCheckout.Kind) -> Ref? {
         switch kind {
-        case .fastForward(let upstream), .diverged(let upstream, _), .ahead(let upstream, _): upstream
+        case .fastForward(let upstream), .diverged(let upstream, _), .ahead(let upstream, _), .otherRemote(let upstream): upstream
         case .local, .createTracking: nil
         }
     }

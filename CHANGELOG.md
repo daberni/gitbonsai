@@ -10,6 +10,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Fixed
 
+- Double-clicking a remote branch that the local branch of the same name does not follow, such as `upstream/main` while `main` follows `fork/main`, now brings the local branch there: fast-forwarded when it can be, otherwise after asking whether to join, reset or keep it.
 - The command bar no longer looks grey and muddy in light mode.
 
 ## [0.7.2] - 2026-12-15
