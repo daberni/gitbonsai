@@ -2,7 +2,7 @@ import GitBonsaiCore
 import System
 import AppKit
 
-/// What a tab shows before it has a repository: a search over the recently used repositories and those found in the repository folders, and the way to open another folder.
+/// What a tab shows before it has a repository: the ways to create, open or clone one, and a search over the pinned, recently used and discovered repositories in columns.
 final class WelcomeView: NSView, NSSearchFieldDelegate {
     var recents: [FilePath] = [] { didSet { if recents != oldValue { rebuild() } } }
     /// Repositories already open in a tab; their rows are marked.
@@ -10,12 +10,14 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
     var onOpenPath: ((_ path: FilePath, _ background: Bool) -> Void)?
     var onChooseFolder: (() -> Void)?
     var onClone: (() -> Void)?
+    var onNewRepository: (() -> Void)?
     var onOpenSettings: (() -> Void)?
 
     let searchField = NSSearchField()
     let listView = WelcomeListView()
     private typealias M = Theme.Welcome
-    private let openButton = NSButton(title: String(localized: "welcome.open", defaultValue: "Open folder…", bundle: .module), target: nil, action: nil)
+    private let openButton = NSButton(title: String(localized: "welcome.open", defaultValue: "Open Folder…", bundle: .module), target: nil, action: nil)
+    private let newButton = NSButton(title: String(localized: "welcome.new", defaultValue: "New Repository…", bundle: .module), target: nil, action: nil)
     let cloneButton = NSButton(title: String(localized: "welcome.clone", defaultValue: "Clone…", bundle: .module), target: nil, action: nil)
     private let scrollView = NSScrollView()
     private let discovery: RepositoryDiscoveryStore
@@ -29,24 +31,29 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
         searchField.placeholderString = String(localized: "welcome.search.placeholder", defaultValue: "Search repositories", bundle: .module)
         searchField.controlSize = .large
         searchField.delegate = self
-        openButton.bezelStyle = .rounded
-        openButton.controlSize = .large
-        openButton.bezelColor = Theme.moss
-        openButton.target = self
-        openButton.action = #selector(chooseFolder(_:))
-        cloneButton.bezelStyle = .rounded
-        cloneButton.controlSize = .large
-        cloneButton.target = self
-        cloneButton.action = #selector(clone(_:))
+        for (button, glyph, action) in [(newButton, Glyph.folderNew, #selector(newRepository(_:))), (openButton, Glyph.folder, #selector(chooseFolder(_:))), (cloneButton, Glyph.cloneDown, #selector(clone(_:)))] {
+            button.bezelStyle = .rounded
+            button.controlSize = .large
+            button.image = glyph.templateImage(size: Theme.Icon.small, accessibilityDescription: nil)
+            button.imagePosition = .imageLeading
+            button.target = self
+            button.action = action
+        }
         scrollView.documentView = listView
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
         listView.onOpen = { [weak self] path, background in self?.onOpenPath?(path, background) }
+        listView.onToggleFavorite = { [weak self] path in self?.settings.toggleFavorite(path) }
+        listView.onMoveFavorite = { [weak self] path, index in self?.settings.moveFavorite(path, to: index) }
         listView.onOpenSettings = { [weak self] in self?.onOpenSettings?() }
-        for view in [searchField, cloneButton, openButton, scrollView] as [NSView] { addSubview(view) }
+        for view in [searchField, newButton, openButton, cloneButton, scrollView] as [NSView] { addSubview(view) }
         observers.observe(RepositoryDiscoveryStore.didChange) { [weak self] in self?.rebuild() }
         observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.rebuild() }
+        // A vertical scroller that comes or goes with the list's height narrows or widens the visible width without a layout of this view; the columns are fitted to it again.
+        scrollView.contentView.postsFrameChangedNotifications = true
+        observers.observe(NSView.frameDidChangeNotification, object: scrollView.contentView) { [weak self] in self?.needsLayout = true }
         rebuild()
     }
 
@@ -62,44 +69,52 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
 
     private func rebuild() {
         let configured = Set(settings.repositoryFolders)
-        let folders = discovery.folders.filter { configured.contains($0.path) }
+        // Every configured folder gets its column at once; repositories fill in when a scan delivers them.
+        let folders = settings.repositoryFolders.map { path in discovery.folders.first { $0.path == path } ?? RepositoryDiscoveryStore.Folder(path: path, repositories: []) }
+        listView.isScanning = !discovery.hasScanned
         listView.showsFolderHint = configured.isEmpty
-        listView.list = WelcomeList(recents: recents, folders: folders, openPaths: openPaths, filter: searchField.stringValue, recentLimit: M.maximumRows)
+        let columnCount = listView.list.columns.count
+        listView.list = WelcomeList(favorites: settings.favoriteRepositories, recents: recents, folders: folders, openPaths: openPaths, filter: searchField.stringValue, recentLimit: M.maximumRows)
+        if listView.list.columns.count != columnCount { needsLayout = true }
     }
 
     // MARK: Layout
 
-    private var columnX: CGFloat { max((bounds.width - M.columnWidth) / 2, Theme.Space.xl) }
-    private var columnWidth: CGFloat { min(M.columnWidth, bounds.width - 2 * Theme.Space.xl) }
-    private var introTop: CGFloat { max(bounds.height * M.topShare, M.minimumTop) + Theme.Window.toolbar }
-    private var searchTop: CGFloat { introTop + M.introHeight - M.searchHeight - M.searchGap }
+    /// The title, the actions and the search keep a reading width in the middle.
+    private var headerWidth: CGFloat { min(M.headerWidth, bounds.width - 2 * Theme.Space.xl) }
+    private var headerX: CGFloat { (bounds.width - headerWidth) / 2 }
 
     override func layout() {
         super.layout()
-        openButton.sizeToFit()
-        cloneButton.sizeToFit()
-        let openWidth = openButton.frame.width
-        let cloneWidth = cloneButton.frame.width
-        openButton.frame = CGRect(x: columnX + columnWidth - openWidth, y: searchTop, width: openWidth, height: M.searchHeight)
-        cloneButton.frame = CGRect(x: openButton.frame.minX - Theme.Space.s - cloneWidth, y: searchTop, width: cloneWidth, height: M.searchHeight)
-        searchField.frame = CGRect(x: columnX, y: searchTop, width: cloneButton.frame.minX - Theme.Space.s - columnX, height: M.searchHeight)
-        let listTop = searchTop + M.searchHeight + M.searchGap
-        scrollView.frame = CGRect(x: columnX, y: listTop, width: columnWidth, height: max(bounds.height - listTop - Theme.Space.xl, 0))
-        listView.frame = CGRect(x: 0, y: 0, width: scrollView.contentSize.width, height: listView.frame.height)
-        listView.setFrameSize(NSSize(width: scrollView.contentSize.width, height: listView.frame.height))
+        let x = headerX
+        let width = headerWidth
+        var buttonX = x + width
+        for button in [cloneButton, openButton, newButton] {
+            button.sizeToFit()
+            buttonX -= button.frame.width
+            button.frame = CGRect(x: buttonX, y: M.top + (M.mark - M.searchHeight) / 2, width: button.frame.width, height: M.searchHeight)
+            buttonX -= Theme.Space.s
+        }
+        searchField.frame = CGRect(x: x, y: M.top + M.mark + M.searchGap, width: width, height: M.searchHeight)
+        let listTop = searchField.frame.maxY + M.listGap
+        // The list spans the whole width so its columns scroll to the edges; they sit centred while they fit, else behind a margin.
+        scrollView.frame = CGRect(x: 0, y: listTop, width: bounds.width, height: max(bounds.height - listTop, 0))
+        // Centred under the header, measured against the whole width; a vertical scroller narrows only the visible width, so the columns stay clear of it.
+        let columnsWidth = WelcomeListView.width(columns: listView.list.columns.count)
+        let visibleWidth = scrollView.contentSize.width
+        let fits = columnsWidth + 2 * M.sideMargin <= visibleWidth
+        listView.leadingInset = fits ? min((bounds.width - columnsWidth) / 2, visibleWidth - columnsWidth - M.sideMargin) : M.sideMargin
+        listView.setFrameSize(NSSize(width: listView.documentWidth, height: listView.frame.height))
     }
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         Theme.surface0.setFill()
         bounds.fill()
-        // An empty toolbar band, so the active tab has something to run into and the layout does not jump between tabs.
-        Theme.surface1.setFill()
-        CGRect(x: 0, y: 0, width: bounds.width, height: Theme.Window.toolbar).fill()
-        Theme.hairline.setFill()
-        CGRect(x: 0, y: Theme.Window.toolbar - Theme.Stroke.hairline, width: bounds.width, height: Theme.Stroke.hairline).fill()
-        Glyph.bonsaiMain.draw(in: CGRect(x: columnX + M.textInset, y: introTop, width: M.mark, height: M.mark), color: Theme.moss, context: context)
-        NSAttributedString(string: String(localized: "welcome.title", defaultValue: "Open Repository", bundle: .module, comment: "Heading of the welcome page."), attributes: [.font: Theme.heading, .foregroundColor: Theme.ink]).draw(at: CGPoint(x: columnX + M.textInset, y: introTop + M.titleOffset))
+        let x = headerX
+        Glyph.bonsaiMain.draw(in: CGRect(x: x + M.textInset, y: M.top, width: M.mark, height: M.mark), color: Theme.moss, context: context)
+        let title = NSAttributedString(string: String(localized: "welcome.title", defaultValue: "Open Repository", bundle: .module, comment: "Heading of the welcome page."), attributes: [.font: Theme.heading, .foregroundColor: Theme.ink])
+        title.draw(at: CGPoint(x: x + M.textInset + M.mark + Theme.Space.m, y: M.top + (M.mark - title.size().height) / 2))
     }
 
     // MARK: Keys
@@ -132,6 +147,10 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
 
     @objc private func chooseFolder(_ sender: Any?) {
         onChooseFolder?()
+    }
+
+    @objc private func newRepository(_ sender: Any?) {
+        onNewRepository?()
     }
 
     @objc private func clone(_ sender: Any?) {

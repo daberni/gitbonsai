@@ -4,8 +4,16 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- New Repository… on the new tab and in the File menu creates a repository and opens it.
+- Favourites on the new tab: pin a repository with its star and drag it to reorder.
+- With a GitHub account signed in, cloning lists the account's repositories as you type and fills in the HTTPS or SSH URL.
+
 ### Changed
 
+- The new tab is laid out in columns: Favourites and Recent beside one column per repository folder.
+- The clone sheet no longer asks for a branch; git checks out the remote's default branch.
 - The menu of a branch checked out in another worktree offers Remove Worktree… next to deleting the branch.
 - Removing a worktree together with an unmerged branch asks once: the Remove Worktree dialog says how many commits only that branch holds, instead of asking again afterwards. Deleting an unmerged branch names the same count.
 

@@ -6,13 +6,10 @@ public struct CloneOptions: Sendable, Equatable {
     public var recurseSubmodules = false
     /// Only the newest commit (`--depth 1`).
     public var shallow = false
-    /// The branch to check out instead of the remote's default; nil or empty takes the default.
-    public var branch: String?
 
-    public init(recurseSubmodules: Bool = false, shallow: Bool = false, branch: String? = nil) {
+    public init(recurseSubmodules: Bool = false, shallow: Bool = false) {
         self.recurseSubmodules = recurseSubmodules
         self.shallow = shallow
-        self.branch = branch
     }
 
     /// The options as `git clone` arguments.
@@ -20,7 +17,6 @@ public struct CloneOptions: Sendable, Equatable {
         var arguments: [String] = []
         if recurseSubmodules { arguments.append("--recurse-submodules") }
         if shallow { arguments += ["--depth", "1"] }
-        if let branch, !branch.isEmpty { arguments += ["--branch", branch] }
         return arguments
     }
 }

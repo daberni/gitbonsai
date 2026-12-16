@@ -1,20 +1,21 @@
 import GitBonsaiCore
 import AppKit
 import GitEngine
+import Hosting
 import System
 
-/// The "Clone Repository" sheet: edits the source and destination and shows progress and failures for its own attempt.
+/// The "Clone Repository" sheet: edits the source and destination, searches the signed-in GitHub account's repositories for the source, and shows progress and failures for its own attempt.
 @MainActor
-final class CloneSheet: NSObject, NSTextFieldDelegate {
+final class CloneSheet: NSObject {
     private let window: SheetWindow
-    private let urlField = NSTextField()
-    private let destinationField = NSTextField()
-    private let branchField = NSTextField()
-    private let submodules = NSButton(checkboxWithTitle: String(localized: "clone.sheet.submodules", defaultValue: "Clone submodules too", bundle: .module), target: nil, action: nil)
-    private let shallow = NSButton(checkboxWithTitle: String(localized: "clone.sheet.shallow", defaultValue: "Latest snapshot only (--depth 1)", bundle: .module), target: nil, action: nil)
+    private let urlInput = TextInput(placeholder: String(localized: "clone.sheet.urlPlaceholder", defaultValue: "https://… or git@host:path.git", bundle: .module))
+    private lazy var destinationInput = TextInput(accessory: FieldIconButton(symbol: "folder", label: String(localized: "common.chooseEllipsis", defaultValue: "Choose …", bundle: .module), target: self, action: #selector(chooseDestination)))
+    private var urlField: PlainTextField { urlInput.field }
+    private var destinationField: PlainTextField { destinationInput.field }
+    private let submodules = NSButton(checkboxWithTitle: String(localized: "clone.sheet.submodules", defaultValue: "Include submodules", bundle: .module), target: nil, action: nil)
+    private let shallow = NSButton(checkboxWithTitle: String(localized: "clone.sheet.shallow", defaultValue: "Shallow clone: only the latest commit", bundle: .module), target: nil, action: nil)
     private let cloneButton = NSButton(title: String(localized: "clone.sheet.clone", defaultValue: "Clone", bundle: .module, comment: "The clone sheet's confirm button."), target: nil, action: nil)
     private let cancelButton = NSButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module), target: nil, action: nil)
-    private let chooseButton = NSButton(title: String(localized: "common.chooseEllipsis", defaultValue: "Choose …", bundle: .module), target: nil, action: nil)
     /// Under the destination: why the folder cannot take the clone.
     private let warning = NSTextField(wrappingLabelWithString: "")
     private let progressBar = ProgressBar()
@@ -24,6 +25,12 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
 
     private typealias M = Theme.Clone
     private let stack = NSStackView()
+    private let optionsStack = NSStackView()
+    /// Present while a GitHub account is signed in.
+    let picker: RepositoryPicker?
+    private let transport = NSSegmentedControl(labels: ["HTTPS", "SSH"], trackingMode: .selectOne, target: nil, action: nil)
+    private let loadRepositories: (@Sendable () async throws -> [RemoteRepository])?
+    private var searchTask: Task<Void, Never>?
 
     private let settings: AppSettings
     private let pasteboard: Pasteboard
@@ -35,10 +42,13 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
     private var suggestedDestination = ""
     private var progressRow: NSView?
 
-    init(settings: AppSettings, pasteboard: Pasteboard, trace: TraceSink) {
+    /// `repositories` loads the signed-in account's repositories for the search; nil without an account, and the sheet shows the URL field alone.
+    init(settings: AppSettings, pasteboard: Pasteboard, trace: TraceSink, repositories: (@Sendable () async throws -> [RemoteRepository])?) {
         self.settings = settings
         self.pasteboard = pasteboard
         self.trace = trace
+        loadRepositories = repositories
+        picker = repositories == nil ? nil : RepositoryPicker()
         window = SheetWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: M.width, height: M.minimumHeight)), styleMask: [.titled], backing: .buffered, defer: true)
         super.init()
         build()
@@ -46,8 +56,14 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
         cloneButton.action = #selector(startClone)
         cancelButton.target = self
         cancelButton.action = #selector(cancel)
-        chooseButton.target = self
-        chooseButton.action = #selector(chooseDestination)
+        transport.target = self
+        transport.action = #selector(transportChanged)
+        transport.selectedSegment = settings.clonesOverSSH ? 1 : 0
+        picker?.onPick = { [weak self] _ in self?.fillPickedURL() }
+        picker?.onListShown = { [weak self] shown in
+            self?.cloneButton.keyEquivalent = shown ? "" : "\r"
+            self?.cancelButton.keyEquivalent = shown ? "" : "\u{1b}"
+        }
         window.onCancel = { [weak self] in self?.cancel() }
         window.onReturn = { [weak self] in self?.startClone() }
         if let pasted = pasteboard.string()?.trimmingCharacters(in: .whitespacesAndNewlines), CloneSource.isCloneable(pasted) {
@@ -58,7 +74,19 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
 
     func run(on parent: NSWindow) async -> FilePath? {
         fitWindow()
+        if let loadRepositories, let picker {
+            searchTask = Task { [weak self] in
+                do {
+                    picker.show(try await loadRepositories())
+                } catch is CancellationError {
+                } catch {
+                    self?.trace.note("clone", "repository list failed: \(error)")
+                    picker.showFailure()
+                }
+            }
+        }
         let response = await window.runSheet(on: parent)
+        searchTask?.cancel()
         if let cloneTask {
             cloneTask.cancel()
             await cloneTask.value
@@ -76,26 +104,15 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
     private func build() {
         let title = NSTextField(labelWithString: String(localized: "clone.sheet.title", defaultValue: "Clone Repository", bundle: .module))
         title.font = Theme.title
-        let info = NSTextField(wrappingLabelWithString: String(localized: "clone.sheet.info", defaultValue: "git clone downloads the repository. Sign-in goes through the credential helper or the SSH agent.", bundle: .module))
-        info.font = Theme.caption
-        info.textColor = Theme.inkMuted
         urlField.setAccessibilityIdentifier("clone.url")
         destinationField.setAccessibilityIdentifier("clone.destination")
         cloneButton.setAccessibilityIdentifier("clone.submit")
-        urlField.placeholderString = String(localized: "clone.sheet.urlPlaceholder", defaultValue: "https://… or git@host:path.git", bundle: .module)
-        branchField.placeholderString = String(localized: "clone.sheet.branchPlaceholder", defaultValue: "The remote's default branch", bundle: .module)
-        for field in [urlField, destinationField, branchField] {
-            field.delegate = self
-            field.usesSingleLineMode = true
-            field.cell?.wraps = false
-            field.cell?.isScrollable = true
+        for input in [urlInput, destinationInput] {
+            input.onChange = { [weak self] _ in self?.update() }
         }
         warning.font = Theme.caption
         warning.textColor = Theme.persimmon
         warning.isHidden = true
-        let destinationRow = NSStackView(views: [destinationField, chooseButton])
-        destinationRow.spacing = Theme.ActionSheet.labelSpacing
-        destinationField.setContentHuggingPriority(.defaultLow, for: .horizontal)
         progressBar.heightAnchor.constraint(equalToConstant: M.barHeight).isActive = true
         progressLabel.font = Theme.captionDigits
         progressLabel.textColor = Theme.inkMuted
@@ -119,26 +136,54 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
         stack.spacing = Theme.ActionSheet.rowSpacing
         stack.edgeInsets = NSEdgeInsets(top: M.padding, left: M.padding, bottom: M.padding, right: M.padding)
         stack.addArrangedSubview(title)
-        stack.addArrangedSubview(info)
-        stack.setCustomSpacing(M.sectionGap, after: info)
-        stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.url", defaultValue: "URL", bundle: .module), urlField))
-        stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.destination", defaultValue: "Destination", bundle: .module, comment: "Label of the clone sheet's folder field."), destinationRow))
+        stack.setCustomSpacing(M.sectionGap, after: title)
+        if let picker {
+            stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.repository", defaultValue: "GitHub", bundle: .module, comment: "Label of the clone sheet's search through the signed-in account's repositories."), picker.input))
+            transport.controlSize = .large
+            transport.setAccessibilityIdentifier("clone.transport")
+            let urlRow = NSStackView(views: [urlInput, transport])
+            urlRow.spacing = Theme.ActionSheet.labelSpacing
+            urlInput.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.url", defaultValue: "URL", bundle: .module), urlRow))
+        } else {
+            stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.url", defaultValue: "URL", bundle: .module), urlInput))
+        }
+        stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.destination", defaultValue: "Destination", bundle: .module, comment: "Label of the clone sheet's folder field."), destinationInput))
         stack.addArrangedSubview(warning)
-        stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.branch", defaultValue: "Branch", bundle: .module, comment: "Label of the clone sheet's branch field."), branchField))
-        stack.addArrangedSubview(submodules)
-        stack.addArrangedSubview(shallow)
-        stack.setCustomSpacing(M.sectionGap, after: shallow)
+        optionsStack.orientation = .vertical
+        optionsStack.alignment = .leading
+        optionsStack.spacing = Theme.ActionSheet.rowSpacing
+        optionsStack.addArrangedSubview(submodules)
+        optionsStack.addArrangedSubview(shallow)
+        let optionsTitle = NSTextField(labelWithString: String(localized: "clone.sheet.options", defaultValue: "Options", bundle: .module, comment: "Heading above the clone sheet's submodule and shallow-clone options."))
+        optionsTitle.font = Theme.bodyStrong
+        optionsStack.insertArrangedSubview(optionsTitle, at: 0)
+        // The gap sits inside the group: spacing after the warning above would vanish while the warning is hidden.
+        optionsStack.edgeInsets = NSEdgeInsets(top: M.optionsGap - Theme.ActionSheet.rowSpacing, left: 0, bottom: 0, right: 0)
+        stack.addArrangedSubview(optionsStack)
+        stack.setCustomSpacing(M.sectionGap, after: optionsStack)
         stack.addArrangedSubview(progress)
         stack.addArrangedSubview(failure)
         stack.addArrangedSubview(buttons)
         let fieldWidth = M.width - 2 * M.padding
-        for view in [info, warning, progress, progressBar, failure, buttons] as [NSView] {
+        for view in [warning, progress, progressBar, failure, buttons] as [NSView] {
             view.widthAnchor.constraint(equalToConstant: fieldWidth).isActive = true
         }
         warning.preferredMaxLayoutWidth = fieldWidth
-        info.preferredMaxLayoutWidth = fieldWidth
         window.contentView = stack
         window.initialFirstResponder = urlField
+    }
+
+    /// Over SSH or HTTPS: the choice is kept for the next clone and applies to the repository already picked.
+    @objc private func transportChanged() {
+        settings.clonesOverSSH = transport.selectedSegment == 1
+        fillPickedURL()
+    }
+
+    private func fillPickedURL() {
+        guard let repository = picker?.picked else { return }
+        urlField.stringValue = settings.clonesOverSSH ? repository.sshURL : repository.cloneURL
+        update()
     }
 
     private func row(_ label: LocalizedStringResource, _ control: NSView) -> NSView {
@@ -149,7 +194,8 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
 
     /// While git runs the form is locked; only Cancel stays, and it stops git.
     private func showRunning(_ running: Bool) {
-        for control in [urlField, destinationField, branchField, submodules, shallow, chooseButton, cloneButton] as [NSControl] { control.isEnabled = !running }
+        for control in [urlField, destinationField, submodules, shallow, cloneButton, transport] as [NSControl] { control.isEnabled = !running }
+        picker?.input.field.isEnabled = !running
         progressRow?.isHidden = !running
         if running {
             failure.isHidden = true
@@ -197,7 +243,10 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
     private func fitWindow() {
         stack.layoutSubtreeIfNeeded()
         let size = NSSize(width: M.width, height: max(stack.fittingSize.height, M.minimumHeight))
-        window.setContentSize(size)
+        // A sheet hangs from its top edge, so it grows and shrinks downwards instead of moving.
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        window.setFrame(frame, display: true)
     }
 
     private static func title(of phase: TransferProgress.Phase) -> String {
@@ -211,10 +260,6 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
     }
 
     // MARK: - Form
-
-    func controlTextDidChange(_ notification: Notification) {
-        update()
-    }
 
     private var destinationBase: FilePath {
         settings.repositoryFolders.first ?? FilePath(FileManager.default.homeDirectoryForCurrentUser.path)
@@ -249,8 +294,7 @@ final class CloneSheet: NSObject, NSTextFieldDelegate {
     }
 
     private var options: CloneOptions {
-        let branch = branchField.stringValue.trimmingCharacters(in: .whitespaces)
-        return CloneOptions(recurseSubmodules: submodules.state == .on, shallow: shallow.state == .on, branch: branch.isEmpty ? nil : branch)
+        return CloneOptions(recurseSubmodules: submodules.state == .on, shallow: shallow.state == .on)
     }
 
     @objc private func chooseDestination() {

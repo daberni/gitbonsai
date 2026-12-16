@@ -28,11 +28,32 @@ struct RepositoryOpener {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
         panel.prompt = String(localized: "repository.open.prompt", defaultValue: "Open", bundle: .module, comment: "The open panel's confirm button.")
-        panel.message = String(localized: "repository.open.message", defaultValue: "Choose a repository folder. A subfolder is enough.", bundle: .module)
         panel.beginSheetModal(for: window) { response in
             guard response == .OK else { return }
             open(panel.urls.map { FilePath($0.path) })
         }
+    }
+
+    /// Asks for the folder of a new repository; the panel can create one.
+    func chooseNewRepositoryFolder(for window: NSWindow, then create: @escaping (FilePath) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = String(localized: "repository.new.prompt", defaultValue: "Create Repository", bundle: .module, comment: "The confirm button of the panel that picks the folder of a new repository.")
+        panel.beginSheetModal(for: window) { response in
+            guard response == .OK, let url = panel.url else { return }
+            create(FilePath(url.path))
+        }
+    }
+
+    func reportCreateFailure(_ error: Error, folder: FilePath, on window: NSWindow) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "repository.new.failedTitle", defaultValue: "Couldn't create the Repository", bundle: .module)
+        let detail = (error as? GitError)?.summary.plain ?? error.localizedDescription
+        alert.informativeText = String(localized: "repository.new.failedInfo", defaultValue: "git init failed in \(folder.abbreviated): \(detail)", bundle: .module)
+        alert.beginSheetModal(for: window)
     }
 
     func reportNotARepository(_ path: FilePath, on window: NSWindow) {

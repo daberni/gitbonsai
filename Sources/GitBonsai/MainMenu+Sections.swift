@@ -20,6 +20,7 @@ extension MainMenu {
         ]),
         Section(title: LocalizedStringResource("menu.file.title", defaultValue: "File", bundle: .module, comment: "The File menu."), entries: [
             .command(.newTab),
+            .command(.newRepository),
             .command(.openRepository),
             .command(.clone),
             .recent,

@@ -1047,7 +1047,7 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
-    /// The empty tab with recent repositories.
+    /// The empty tab with a pinned and a recent repository side by side, as without repository folders.
     func testWelcome() async throws {
         // The welcome list draws the repository's parent folder too, so it lies in a fixed one, not in this process's.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-welcome/gitbonsai-snapshots", isDirectory: true)
@@ -1055,10 +1055,14 @@ final class SnapshotTests: XCTestCase {
         let repo = try FixtureRepo(at: folder)
         defer { repo.remove() }
         try Self.build(repo)
+        let pinned = try FixtureRepo(at: folder.deletingLastPathComponent().appendingPathComponent("bonsai-pinned", isDirectory: true))
+        defer { pinned.remove() }
+        try Self.build(pinned)
         for (name, look) in Self.looks {
             let fixture = TabFixture(repo)
             // No repository folders: the default would list the machine's own repositories.
             fixture.context.settings.repositoryFolders = []
+            fixture.context.settings.favoriteRepositories = [FilePath(pinned.path)]
             let welcome = WelcomeView(settings: fixture.context.settings, discovery: fixture.context.app.discovery)
             welcome.recents = [FilePath(repo.path)]
             let window = Snapshot.window(for: welcome, size: Self.size, appearance: look)

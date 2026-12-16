@@ -1,6 +1,6 @@
 import Foundation
 
-/// GitHub's API with one account's token: the signed-in account's name, and the pull requests of a repository.
+/// GitHub's API with one account's token: the signed-in account's name, its repositories, and the pull requests of a repository.
 struct GitHubClient: Sendable {
     let transport: any HTTPTransport
     let token: String
@@ -27,6 +27,22 @@ struct GitHubClient: Sendable {
             let (data, response) = try await transport.send(request)
             try check(response)
             found += try GitHubPullRequestQuery.parse(data)
+        }
+        return found
+    }
+
+    func repositories() async throws -> [RemoteRepository] {
+        var found: [RemoteRepository] = []
+        var next: URL? = GitHubRepositoryListing.firstPage()
+        var pages = 0
+        while let url = next, pages < GitHubRepositoryListing.maximumPages {
+            var request = URLRequest(url: url)
+            authorize(&request)
+            let (data, response) = try await transport.send(request)
+            try check(response)
+            found += try GitHubRepositoryListing.parse(data)
+            next = GitHubRepositoryListing.nextPage(response.value(forHTTPHeaderField: "Link"))
+            pages += 1
         }
         return found
     }
@@ -79,6 +95,10 @@ public struct GitHubProvider: HostingProvider {
 
     public func pullRequests(in repository: HostedRepository, branches: [String], token: String) async throws -> [PullRequest] {
         try await GitHubClient(transport: transport, token: token).pullRequests(in: repository, branches: branches)
+    }
+
+    public func repositories(token: String) async throws -> [RemoteRepository] {
+        try await GitHubClient(transport: transport, token: token).repositories()
     }
 
     public func authorize(_ request: inout URLRequest, token: String) {

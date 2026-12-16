@@ -2,7 +2,7 @@ import Foundation
 import os
 
 /// The signed-in accounts and their tokens, and the requests made with them through the provider of each account's service:
-/// sign-in, sign-out, and the pull requests of a repository with the account that fits it.
+/// sign-in, sign-out, the repositories the accounts see, and the pull requests of a repository with the account that fits it.
 /// An account whose token its service refused is marked as needing a new sign-in; its requests stop until then, so an expired token never fails every fetch again.
 public actor HostingAccounts: PullRequestSource, HostingAuthorization {
     /// How a signed-in account stands.
@@ -120,6 +120,24 @@ public actor HostingAccounts: PullRequestSource, HostingAuthorization {
             Self.logger.error("Pull requests from \(repository.host.host, privacy: .public) failed: \(String(describing: error), privacy: .private)")
             throw error
         }
+    }
+
+    /// The repositories every usable account on `service` sees, each once, in the order the accounts were signed in; empty without an account.
+    public func repositories(on service: HostingService) async throws -> [RemoteRepository] {
+        guard let provider = providers[service] else { return [] }
+        var found: [RemoteRepository] = []
+        var seen: Set<String> = []
+        for account in storedAccounts() where account.service == service && !expired.contains(account) {
+            guard let token = try tokens.token(for: account) else { continue }
+            do {
+                for repository in try await provider.repositories(token: token) where seen.insert(repository.fullName.lowercased()).inserted { found.append(repository) }
+            } catch HostingError.unauthorized {
+                Self.logger.error("\(service.host, privacy: .public) refused the token of \(account.id, privacy: .private): marked as needing a new sign-in")
+                expired.insert(account)
+                continuation.yield()
+            }
+        }
+        return found
     }
 
     /// The account that fits `repository` with its provider and token; nil without one, or while it needs a new sign-in.

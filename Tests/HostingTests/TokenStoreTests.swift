@@ -55,6 +55,7 @@ final class HostingAccountsKeychainTests: XCTestCase {
         func token(for authorization: DeviceAuthorization) async throws -> String { throw SignInError.notConfigured }
         func login(token: String) async throws -> String { throw SignInError.notConfigured }
         func pullRequests(in repository: HostedRepository, branches: [String], token: String) async throws -> [PullRequest] { XCTFail("no token, no request"); return [] }
+        func repositories(token: String) async throws -> [RemoteRepository] { XCTFail("no token, no request"); return [] }
         func authorize(_ request: inout URLRequest, token: String) {}
     }
 

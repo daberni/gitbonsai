@@ -8,6 +8,11 @@ enum Glyph: Hashable {
     case tag
     case document
     case folder
+    case star
+    case lock
+    case starFill
+    case folderNew
+    case cloneDown
     case listFlat
     case listTree
     case chevronRight

@@ -108,7 +108,15 @@ extension Theme {
         static let minimumHeight: CGFloat = 200
         static let padding = Space.xl
         static let sectionGap = Space.m
+        /// Above the Options heading, so the optional settings read as their own group.
+        static let optionsGap = Space.xl
         static let barHeight: CGFloat = 6
+        /// The repository picker's list under its field: row height and the rows shown before it scrolls.
+        static let pickerRowHeight: CGFloat = 32
+        static let pickerRows = 8
+        static let pickerGap = Space.xs
+        static let pickerPadding = Space.xs
+        static let pickerAvatar: CGFloat = 20
     }
 
     /// The sheet of a failed git command, and the disclosure with git's own output that it shares with the clone sheet.

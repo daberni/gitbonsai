@@ -2,6 +2,7 @@ import GitBonsaiCore
 import System
 import AppKit
 import GitEngine
+import Hosting
 
 /// The one app window: the tab row in the title bar, and below it the content of the active tab.
 /// It coordinates the tab list, the repository opener and the title bar row, and answers the window's menu actions.
@@ -134,6 +135,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         welcome.onChooseFolder = { [weak self] in self?.chooseFolder() }
         welcome.onClone = { [weak self] in self?.cloneRepository() }
+        welcome.onNewRepository = { [weak self] in self?.newRepository() }
         welcome.onOpenSettings = { [weak self] in self?.openSettings(.general) }
         let tab = WindowTab(welcome: welcome)
         activate(tabs.append(tab))
@@ -143,10 +145,34 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         chooseFolder()
     }
 
+    /// Asks for a folder, new or existing, makes it a repository and opens it in the tab.
+    func newRepository() {
+        guard let window, window.attachedSheet == nil else { return }
+        opener.chooseNewRepositoryFolder(for: window) { [weak self] folder in
+            guard let self else { return }
+            Task {
+                do {
+                    try await CreateRepositoryUseCase(gitPath: self.context.settings.gitExecutable, trace: self.context.trace).run(in: folder)
+                    self.open(paths: [folder], activate: 0)
+                    self.context.discovery.refresh()
+                } catch {
+                    self.opener.reportCreateFailure(error, folder: folder, on: window)
+                }
+            }
+        }
+    }
+
     func cloneRepository() {
         Task { [weak self] in
             guard let window = self?.window, window.attachedSheet == nil, let context = self?.context else { return }
-            let sheet = CloneSheet(settings: context.settings, pasteboard: context.pasteboard, trace: context.trace)
+            let accounts = context.accounts.source
+            var repositories: (@Sendable () async throws -> [RemoteRepository])?
+            if context.accounts.entries(on: .gitHub).contains(where: { !$0.needsSignIn }) {
+                repositories = { try await accounts.repositories(on: .gitHub) }
+            }
+            let sheet = CloneSheet(settings: context.settings, pasteboard: context.pasteboard, trace: context.trace, repositories: repositories)
+            let avatars = context.avatars
+            sheet.picker?.ownerAvatar = { avatars.image(owner: $0, on: .gitHub) }
             let destination = await sheet.run(on: window)
             if let destination {
                 self?.open(paths: [destination], activate: 0)
@@ -253,6 +279,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let several = TabRules.switchTab(tabCount: titles.count)
         return [
             Command(.newTab, action: .run { [weak self] in self?.newTab() }),
+            Command(.newRepository, action: .run { [weak self] in self?.newRepository() }),
             Command(.openRepository, action: .run { [weak self] in self?.openRepository() }),
             Command(.clone, action: .run { [weak self] in self?.cloneRepository() }),
             Command(.closeTab, context: titles.indices.contains(active) ? titles[active] : nil, action: .run { [weak self] in self?.closeTab() }),

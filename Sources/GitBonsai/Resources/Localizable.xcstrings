@@ -1695,37 +1695,70 @@
         }
       }
     },
-    "clone.sheet.branch" : {
-      "comment" : "Label of the clone sheet's branch field.",
+    "clone.search.failed" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Branch"
+            "value" : "Die Repositorys konnten nicht geladen werden. Bitte die URL eingeben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Branch"
+            "value" : "Your repositories couldn't be loaded. Enter the URL instead."
           }
         }
       }
     },
-    "clone.sheet.branchPlaceholder" : {
+    "clone.search.loading" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Standard-Branch des Remotes"
+            "value" : "Repositorys werden geladen …"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The remote's default branch"
+            "value" : "Loading your repositories…"
+          }
+        }
+      }
+    },
+    "clone.search.none" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Konto sieht keine Repositorys. Eine Organisation muss GitBonsai eventuell erst zulassen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The account sees no repositories. An organisation may first have to allow GitBonsai."
+          }
+        }
+      }
+    },
+    "clone.search.placeholder" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene GitHub-Repositorys durchsuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Search your GitHub repositories"
           }
         }
       }
@@ -1766,19 +1799,38 @@
         }
       }
     },
-    "clone.sheet.info" : {
+    "clone.sheet.options" : {
+      "comment" : "Heading above the clone sheet's submodule and shallow-clone options.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "git clone lädt das Repository herunter. Anmeldung über den Credential-Helper oder den SSH-Agent."
+            "value" : "Optionen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "git clone downloads the repository. Sign-in goes through the credential helper or the SSH agent."
+            "value" : "Options"
+          }
+        }
+      }
+    },
+    "clone.sheet.repository" : {
+      "comment" : "Label of the clone sheet's search through the signed-in account's repositories.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "GitHub"
           }
         }
       }
@@ -1789,13 +1841,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur den neuesten Stand (--depth 1)"
+            "value" : "Flacher Klon: nur der neueste Commit"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Latest snapshot only (--depth 1)"
+            "value" : "Shallow clone: only the latest commit"
           }
         }
       }
@@ -1812,7 +1864,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Clone submodules too"
+            "value" : "Include submodules"
           }
         }
       }
@@ -3370,6 +3422,40 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "New Branch…"
+          }
+        }
+      }
+    },
+    "command.newRepository.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "neu, anlegen, erstellen, init"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "new, create, init"
+          }
+        }
+      }
+    },
+    "command.newRepository.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Repository …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New Repository…"
           }
         }
       }
@@ -16296,19 +16382,54 @@
         }
       }
     },
-    "repository.open.message" : {
+    "repository.new.failedInfo" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ordner eines Repositorys wählen. Ein Unterordner genügt."
+            "value" : "git init ist in %1$@ fehlgeschlagen: %2$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Choose a repository folder. A subfolder is enough."
+            "value" : "git init failed in %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "repository.new.failedTitle" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repository konnte nicht angelegt werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn't create the Repository"
+          }
+        }
+      }
+    },
+    "repository.new.prompt" : {
+      "comment" : "The confirm button of the panel that picks the folder of a new repository.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repository anlegen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Create Repository"
           }
         }
       }
@@ -20091,6 +20212,24 @@
         }
       }
     },
+    "welcome.list.scanning" : {
+      "comment" : "A folder column of the welcome page while its first scan runs.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche nach Repositorys …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Looking for repositories…"
+          }
+        }
+      }
+    },
     "welcome.list.suggestFolders" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -20108,6 +20247,92 @@
         }
       }
     },
+    "welcome.menu.open" : {
+      "comment" : "Context menu item of a welcome page entry.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open"
+          }
+        }
+      }
+    },
+    "welcome.menu.openInBackground" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Tab im Hintergrund öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open in background Tab"
+          }
+        }
+      }
+    },
+    "welcome.menu.pin" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Favoriten hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add to Favourites"
+          }
+        }
+      }
+    },
+    "welcome.menu.unpin" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Favoriten entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove from Favourites"
+          }
+        }
+      }
+    },
+    "welcome.new" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Repository …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New Repository…"
+          }
+        }
+      }
+    },
     "welcome.open" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -20120,7 +20345,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Open folder…"
+            "value" : "Open Folder…"
           }
         }
       }
@@ -20138,6 +20363,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Search repositories"
+          }
+        }
+      }
+    },
+    "welcome.section.favorites" : {
+      "comment" : "Welcome page section of pinned repositories.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favoriten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Favourites"
           }
         }
       }

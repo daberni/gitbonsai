@@ -103,6 +103,34 @@ final class AppSettings {
         set { store(newValue.map(\.string), forKey: "repositoryFolders") }
     }
 
+    /// Repositories pinned at the top of the empty tab, in the order they were pinned.
+    var favoriteRepositories: [FilePath] {
+        get { (defaults.stringArray(forKey: "favoriteRepositories") ?? []).map { FilePath($0) } }
+        set { store(newValue.isEmpty ? nil : newValue.map(\.string), forKey: "favoriteRepositories") }
+    }
+
+    /// Whether a repository picked in the clone sheet is cloned over SSH instead of HTTPS.
+    var clonesOverSSH: Bool {
+        get { defaults.bool(forKey: "clonesOverSSH") }
+        set { store(newValue ? true : nil, forKey: "clonesOverSSH") }
+    }
+
+    /// Pins a repository at the end of the favourites, or unpins it.
+    func toggleFavorite(_ path: FilePath) {
+        var favorites = favoriteRepositories
+        if let index = favorites.firstIndex(of: path) { favorites.remove(at: index) } else { favorites.append(path) }
+        favoriteRepositories = favorites
+    }
+
+    /// Puts a favourite at `index` of the list as it reads without it, as dragging it there in the new tab does.
+    func moveFavorite(_ path: FilePath, to index: Int) {
+        var favorites = favoriteRepositories
+        guard let current = favorites.firstIndex(of: path) else { return }
+        favorites.remove(at: current)
+        favorites.insert(path, at: min(max(index, 0), favorites.count))
+        favoriteRepositories = favorites
+    }
+
     /// GitBonsai's merge window until the user chooses a merge tool in the settings, whatever git's config names.
     var conflictResolver: ConflictResolver {
         get { defaults.string(forKey: "conflictResolver").flatMap(ConflictResolver.init) ?? .gitBonsai }

@@ -34,6 +34,8 @@ final class TextInput: NSView, NSTextFieldDelegate, DrawsOwnFocus {
 
     /// Every edit, with the new text.
     var onChange: ((String) -> Void)?
+    /// The field gained (true) or lost (false) the keyboard focus.
+    var onFocusChange: ((Bool) -> Void)?
     /// Commands of the field editor such as `insertNewline:`, `cancelOperation:`, `moveUp:` and `moveDown:`; true when handled.
     var onCommand: ((Selector) -> Bool)?
 
@@ -66,7 +68,10 @@ final class TextInput: NSView, NSTextFieldDelegate, DrawsOwnFocus {
         super.init(frame: .zero)
         field.placeholderString = placeholder
         field.delegate = self
-        field.onFocusChange = { [weak self] focused in self?.box.isFocused = focused }
+        field.onFocusChange = { [weak self] focused in
+            self?.box.isFocused = focused
+            self?.onFocusChange?(focused)
+        }
         box.translatesAutoresizingMaskIntoConstraints = false
         field.translatesAutoresizingMaskIntoConstraints = false
         addSubview(box)

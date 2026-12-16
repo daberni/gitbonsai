@@ -1,6 +1,6 @@
 import Foundation
 
-/// One hosting service's API: how to sign in, who a token belongs to, and the pull requests of a repository.
+/// One hosting service's API: how to sign in, who a token belongs to, the repositories it sees, and the pull requests of a repository.
 /// `HostingAccounts` keeps the tokens and picks the account; a provider only talks to its service. GitHub is the first (`GitHubProvider`); GitLab and Bitbucket join as further conformers.
 public protocol HostingProvider: Sendable {
     var service: HostingService { get }
@@ -14,6 +14,8 @@ public protocol HostingProvider: Sendable {
     func login(token: String) async throws -> String
     /// The pull requests whose head branch is named one of `branches`, from any owner.
     func pullRequests(in repository: HostedRepository, branches: [String], token: String) async throws -> [PullRequest]
+    /// The repositories the token's account can clone: its own, those it collaborates on and those of its organisations.
+    func repositories(token: String) async throws -> [RemoteRepository]
     /// Signs a request to the service's API with `token`, as the service expects it.
     func authorize(_ request: inout URLRequest, token: String)
 }

@@ -21,15 +21,6 @@ final class CloneDecisionTests: XCTestCase {
 
     private var clone: CloneUseCase { CloneUseCase(gitPath: TestGitEnvironment.gitPath, trace: TraceSink(subsystem: "app.gitbonsai.tests")) }
 
-    func testCloneChecksOutTheChosenBranch() async throws {
-        try await clone.run(url: fixture.origin.path, to: destination, options: CloneOptions(branch: "feature")) { _ in }
-
-        let cloned = FixtureRepo(existing: URL(fileURLWithPath: destination.string))
-        XCTAssertEqual(try cloned.git("branch", "--show-current"), "feature")
-        XCTAssertEqual(try cloned.objectName("HEAD"), fixture.feature)
-        XCTAssertEqual(try cloned.git("rev-parse", "--abbrev-ref", "feature@{upstream}"), "origin/feature")
-    }
-
     func testCloneOfAMissingRepositoryThrows() async throws {
         let missing = fixture.repo.url.deletingLastPathComponent().appendingPathComponent("missing.git").path
         do {

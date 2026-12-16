@@ -97,6 +97,7 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 
 - The **command bar** (⇧⌘P) runs every command of the menus and the context menus by name.
 - Tabs for several repositories (⌘T, ⌘W, ⌃⇥ and ⌃⇧⇥ or ⇧⌘] and ⇧⌘[, ⌘1…⌘9), Reopen closed tab ⇧⌘T, Open Repository ⌘O, Clone ⌥⌘N, New Branch ⌘B, Open in Terminal ⌥⌘T, Open in Editor ⇧⌘E, Show in Finder ⇧⌘R, also from the toolbar's Open Editor and Open In… buttons.
+- A new tab shows your favourite and recent repositories beside one column per repository folder, with one search over all of them; the star on a row, or its menu, pins a repository to Favourites. New Repository… creates one with `git init` in a new or existing folder, and Clone… searches the signed-in GitHub account's repositories, its organisations' included.
 - Shortcuts follow your keyboard layout.
 
 ### Settings

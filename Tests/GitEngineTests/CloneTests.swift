@@ -53,14 +53,6 @@ final class CloneTests: XCTestCase {
         XCTAssertEqual(try git("rev-list", "--count", "HEAD", in: target), "1")
     }
 
-    func testChecksOutTheChosenBranch() async throws {
-        let target = destination("branch")
-
-        try await Repository.clone(url: sourceURL, to: FilePath(target), options: CloneOptions(branch: "feature"))
-
-        XCTAssertEqual(RepositoryDiscovery.branch(ofWorkingTree: FilePath(target)), "feature")
-    }
-
     func testClonesSubmodulesWhenAsked() async throws {
         let library = try FixtureRepo(at: base.appendingPathComponent("library"))
         try library.commit("library")

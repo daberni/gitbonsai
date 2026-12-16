@@ -145,31 +145,38 @@ extension Theme {
     }
 
     enum Welcome {
-        static let columnWidth: CGFloat = 520
+        /// Width of one column of repositories; the folders each get one beside the pinned and recent repositories.
+        static let columnWidth: CGFloat = 360
+        static let columnGap = Space.xl
+        /// Width of the title, actions and search in the middle of the page.
+        static let headerWidth: CGFloat = 640
+        /// Least space between the window edge and the columns before they scroll.
+        static let sideMargin: CGFloat = 120
+        /// Room above the title, so the page does not start right under the tabs.
+        static let top: CGFloat = 72
         static let rowHeight: CGFloat = 46
         static let maximumRows = 8
-        static let mark: CGFloat = 40
-        /// Distance from the top of the mark to the list caption.
-        static let introHeight: CGFloat = 132
-        /// The intro starts at this share of the height, but never closer to the toolbar than `minimumTop`.
-        static let topShare: CGFloat = 0.16
-        static let minimumTop: CGFloat = 40
-        static let titleOffset: CGFloat = 52
+        static let mark: CGFloat = 36
         static let textInset = Cell.leading
         static let rowRadius: CGFloat = 8
+        /// The drag handle of a favourite: two columns of three dots, their diameter and spacing.
+        static let handleDot: CGFloat = 2.5
+        static let handleSpacing: CGFloat = 4
         /// Top and height of the name and folder lines in a list row.
         static let nameLine: (top: CGFloat, height: CGFloat) = (7, 17)
         static let folderLine: (top: CGFloat, height: CGFloat) = (25, 14)
         static let searchHeight: CGFloat = 32
-        static let searchGap = Space.m
-        static let captionHeight: CGFloat = 30
-        /// Distance from the bottom of a group caption to its text's top.
-        static let captionBaseline: CGFloat = 22
-        static let sectionGap = Space.m
+        static let searchGap = Space.l
+        static let listGap: CGFloat = 36
+        static let captionHeight: CGFloat = 28
+        /// Distance from the bottom of a section heading to its text's bottom, above the rule.
+        static let captionBaseline: CGFloat = 6
+        static let captionGap = Space.xs
+        static let sectionGap = Space.xl
         static let messageHeight: CGFloat = 30
         static let messageTextOffset: CGFloat = 6
         /// The branch and the open mark on the right of a row.
-        static let sideColumn: CGFloat = 150
+        static let sideColumn: CGFloat = 120
         static let branchShift: CGFloat = 1
         static let worktreeIndent = Space.xl
         static let worktreeGlyph = Icon.small
