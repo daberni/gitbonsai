@@ -4,6 +4,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-17
+
 ### Added
 
 - New Repository… on the new tab and in the File menu creates a repository and opens it.
@@ -264,7 +266,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 First release: a native macOS Git client around the commit graph, with history, diff, staging and committing, branches, remotes, tags, stashes and worktrees, all running the `git` command line tool.
 
-[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.7.2...HEAD
+[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.8.0...HEAD
+[0.8.0]: https://github.com/daberni/gitbonsai/compare/0.7.2...0.8.0
 [0.7.2]: https://github.com/daberni/gitbonsai/compare/0.7.1...0.7.2
 [0.7.1]: https://github.com/daberni/gitbonsai/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/daberni/gitbonsai/compare/0.6.0...0.7.0
