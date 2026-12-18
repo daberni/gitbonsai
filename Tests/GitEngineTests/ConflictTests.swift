@@ -203,6 +203,9 @@ final class ConflictTests: XCTestCase {
         let conflict = try await kept.worktree.conflict(at: "d.txt")
         XCTAssertEqual(conflict.kind, .deletedByThem)
         XCTAssertEqual(conflict.content, .oneSided(remaining: "changed\n"))
+        // What ours changed against the base, over the whole file, is what deleting the file throws away.
+        let changes = try await kept.worktree.diff(ofConflict: "d.txt", side: .ours)
+        XCTAssertEqual(changes?.hunks.flatMap(\.lines).map { "\($0.kind) \($0.text)" }, ["removed keep", "added changed"])
         try await kept.worktree.resolveConflicts(["d.txt"], taking: .ours)
         XCTAssertEqual(try unmerged(kept), "")
         XCTAssertEqual(try kept.git("show", ":d.txt"), "changed")
@@ -224,6 +227,8 @@ final class ConflictTests: XCTestCase {
 
         let conflict = try await fixture.worktree.conflict(at: "d.txt")
         XCTAssertEqual(conflict.kind, .deletedByUs)
+        let changes = try await fixture.worktree.diff(ofConflict: "d.txt", side: .theirs)
+        XCTAssertEqual(changes?.hunks.flatMap(\.lines).map(\.text), ["keep", "changed in feature"])
         try await fixture.worktree.resolveConflicts(["d.txt"], taking: .theirs)
         XCTAssertEqual(try unmerged(fixture), "")
         XCTAssertEqual(try String(decoding: readData(fixture, "d.txt"), as: UTF8.self), "changed in feature\n")

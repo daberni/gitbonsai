@@ -6,7 +6,8 @@ import GitEngine
 package final class ConflictModel {
     package enum Event {
         /// The tool `git mergetool --gui` opens in this repository; nil when git names none.
-        case loaded(Conflict, mergeTool: String?)
+        /// `keptChanges` is, for a file one side deleted, what the other side changed against the base; nil otherwise or when there is no base.
+        case loaded(Conflict, mergeTool: String?, keptChanges: FileDiff?)
         /// The path asked for is no longer unmerged.
         case noConflict(String)
         case failed(path: String, Error)
@@ -28,12 +29,17 @@ package final class ConflictModel {
         cancel()
         let worktree = worktree
         task = Task { [weak self] in
+            async let mergeToolName = MergeTools.name(in: worktree)
             let conflict: Result<Conflict, Error>
             do { conflict = .success(try await worktree.conflict(at: path)) } catch { conflict = .failure(error) }
-            let mergeTool = await MergeTools.name(in: worktree)
+            var keptChanges: FileDiff?
+            if case .success(let conflict) = conflict, let side = conflict.keptSide, conflict.stages.base != nil {
+                keptChanges = try? await worktree.diff(ofConflict: path, side: side == .ours ? .ours : .theirs)
+            }
+            let mergeTool = await mergeToolName
             guard let self, !Task.isCancelled else { return }
             switch conflict {
-            case .success(let conflict): onEvent?(.loaded(conflict, mergeTool: mergeTool))
+            case .success(let conflict): onEvent?(.loaded(conflict, mergeTool: mergeTool, keptChanges: keptChanges))
             case .failure(let error as NoConflict): onEvent?(.noConflict(error.path))
             case .failure(let error): onEvent?(.failed(path: path, error))
             }

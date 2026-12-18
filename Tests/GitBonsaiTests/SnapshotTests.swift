@@ -270,6 +270,61 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// The conflict bar's way forward in each state: one split button titled "Resolve…" while conflicts are open and "Mark resolved" once all are decided, only Keep File and Delete File in its menu for a file one side deleted.
+    func testConflictBarStates() async throws {
+        let folder = Self.folder("gitbonsai-snapshots-conflict-bar")
+        try? FileManager.default.removeItem(at: folder)
+        let repo = try FixtureRepo(at: folder)
+        let date = "2024-01-01T08:00:00+0000"
+        try repo.write("Leaves.swift", "let color = \"green\"\n")
+        try repo.write("config.txt", "retries = 3\n")
+        _ = try repo.git(["add", "-A"], date: date)
+        _ = try repo.git(["commit", "-q", "-m", "Plant the seed"], date: date)
+        _ = try repo.git(["checkout", "-q", "-b", "feature/leaves"])
+        try repo.write("Leaves.swift", "let color = \"red\"\n")
+        _ = try repo.git(["rm", "-q", "config.txt"])
+        _ = try repo.git(["commit", "-q", "-am", "Colour the leaves red"], date: date)
+        _ = try repo.git(["checkout", "-q", "main"])
+        try repo.write("Leaves.swift", "let color = \"gold\"\n")
+        try repo.write("config.txt", "retries = 5\n")
+        _ = try repo.git(["commit", "-q", "-am", "Colour the leaves gold"], date: date)
+        _ = try? repo.git(["merge", "feature/leaves"], date: date)
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            let header = controller.conflicts.header
+            controller.showConflict("Leaves.swift")
+            try await waitUntil { controller.conflicts.session != nil && controller.historyPane.current === controller.conflicts.view }
+            try await settle()
+            XCTAssertFalse(header.resolve.isHidden)
+            XCTAssertTrue(header.markResolved.isHidden)
+            try Snapshot.assert(controller.view, named: "conflictBar-open-\(name)")
+            XCTAssertEqual(header.resolveMenu.items.map(\.title), ["Open in three Columns", "Mark resolved", "Mark resolved, ignoring Conflicts"])
+            let size = try XCTUnwrap(window.contentView?.frame.size)
+            window.setContentSize(NSSize(width: 900, height: size.height))
+            try await settle()
+            XCTAssertFalse(header.resolve.isHidden)
+            try Snapshot.assert(controller.view, named: "conflictBar-open-narrow-\(name)")
+            window.setContentSize(NSSize(width: 1600, height: size.height))
+            try await settle()
+            try Snapshot.assert(controller.view, named: "conflictBar-open-wide-\(name)")
+            window.setContentSize(size)
+            controller.conflicts.session?.take(.ours, at: 0)
+            try await settle()
+            XCTAssertTrue(header.markResolved.isHidden)
+            XCTAssertEqual(header.resolve.title, "Mark resolved")
+            try Snapshot.assert(controller.view, named: "conflictBar-decided-\(name)")
+            controller.showConflict("config.txt")
+            try await waitUntil { controller.conflicts.path == "config.txt" }
+            try await settle()
+            XCTAssertFalse(header.resolve.isHidden)
+            XCTAssertTrue(header.markResolved.isHidden)
+            XCTAssertEqual(header.resolveMenu.items.map(\.title), ["Keep File", "Delete File"])
+            XCTAssertEqual(controller.conflicts.header.subviews.flatMap(\.subviews).compactMap { $0 as? BadgeView }.first?.toolTip, "main changed the file, feature/leaves deleted it.")
+            try Snapshot.assert(controller.view, named: "conflictBar-deleted-\(name)")
+            window.close()
+        }
+    }
+
     /// The "Create Tag" form as the commit menu opens it, filled in.
     /// The command bar over the conflict view of a rebase that stopped: it opens below the operation banner, as it opens below the history header, never under the window's title bar.
     func testCommandBarOverConflictView() async throws {

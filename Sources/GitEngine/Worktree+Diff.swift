@@ -63,6 +63,14 @@ extension Worktree {
         return found
     }
 
+    /// What one side of a conflict changed against the merge base, over the whole file: `git diff :1:<path> :2:<path>` (or `:3:` for theirs). Nil when the stages are equal.
+    public func diff(ofConflict path: String, side: ConflictStage) async throws -> FileDiff? {
+        let number = side == .theirs ? 3 : side == .ours ? 2 : 1
+        let arguments = Self.diffArguments(fullFile: true, whitespace: DiffWhitespace(), words: false)
+        let result = try await runner.run(["diff"] + arguments + [":1:\(path)", ":\(number):\(path)"])
+        return DiffParser.parse(result.stdout).first
+    }
+
     private static func diffArguments(fullFile: Bool, whitespace: DiffWhitespace, words: Bool) -> [String] {
         var machineDiff = MachineDiff(.patch)
         machineDiff.textconv = true

@@ -209,7 +209,9 @@ final class DiffHeaderView: BarView {
 /// A small capsule with a word in it, for "unstaged" and the like.
 final class BadgeView: NSView {
     var text: String? { didSet { isHidden = text == nil; invalidateIntrinsicContentSize(); needsDisplay = true } }
-    private var attributed: NSAttributedString { NSAttributedString(string: text ?? "", attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted]) }
+    /// Colours the word and the outline, such as a file one side deleted; nil draws it muted.
+    var tint: NSColor? { didSet { needsDisplay = true } }
+    private var attributed: NSAttributedString { NSAttributedString(string: text ?? "", attributes: [.font: Theme.caption, .foregroundColor: tint ?? Theme.inkMuted]) }
 
     override var intrinsicContentSize: NSSize {
         NSSize(width: attributed.size().width + 2 * Theme.Diff.badgePadding, height: Theme.Diff.badgeHeight)
@@ -219,7 +221,7 @@ final class BadgeView: NSView {
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: Theme.Stroke.hairline / 2, dy: Theme.Stroke.hairline / 2), xRadius: bounds.height / 2, yRadius: bounds.height / 2)
         Theme.surface2.setFill()
         path.fill()
-        Theme.hairline.setStroke()
+        (tint ?? Theme.hairline).setStroke()
         path.stroke()
         let size = attributed.size()
         attributed.draw(at: CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2))

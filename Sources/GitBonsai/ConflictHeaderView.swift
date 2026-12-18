@@ -3,7 +3,7 @@ import AppKit
 import GitEngine
 
 /// The bar above the conflict view: the file and the kind of conflict, the navigation between conflicts, the word merge of simple conflicts, the non-conflicting changes of either side, the choices for every open conflict, "Resolve…", "Mark resolved" and the close button (also Esc), which leads back to the graph.
-/// In the history pane it counts the open conflicts, has the word merge and leads to the merge window or the chosen merge tool; the merge window counts the changes and open conflicts, has the word merge, the non-conflicting changes and the choice for open conflicts, and closes like any window.
+/// In the history pane it counts the open conflicts, has the word merge and leads to the merge window or the chosen merge tool; one split button is the way forward: "Resolve…" while conflicts are open, "Mark resolved" once none is, with the other choices in its menu. For a file one side deleted, the button's menu offers only keeping or deleting it. The merge window counts the changes and open conflicts, has the word merge, the non-conflicting changes and the choice for open conflicts, and closes like any window.
 final class ConflictHeaderView: BarView {
     enum Mode { case pane, window }
 
@@ -18,6 +18,11 @@ final class ConflictHeaderView: BarView {
     var onApplyNonConflicting: ((Set<ConflictSide>) -> Void)?
     /// "Resolve…": the merge window, or the merge tool chosen in the settings.
     var onResolve: (() -> Void)?
+    var onOpenWindow: (() -> Void)?
+    var onOpenMergeTool: (() -> Void)?
+    /// Stages the file as it is on disk, conflict markers included.
+    var onMarkResolvedIgnoringConflicts: (() -> Void)?
+    var onFileAction: ((ConflictFileAction) -> Void)?
     var onMarkResolved: (() -> Void)?
 
     private let indicator = NSTextField(labelWithString: "U")
@@ -26,7 +31,19 @@ final class ConflictHeaderView: BarView {
     let previous = NSButton()
     let next = NSButton()
     let counter = NSTextField(labelWithString: "")
-    let resolve = NSButton()
+    private(set) lazy var resolve: NSComboButton = {
+        let button = NSComboButton(title: resolveTitle, menu: resolveMenu, target: self, action: #selector(runPrimary(_:)))
+        button.style = .split
+        return button
+    }()
+    let resolveMenu = NSMenu()
+    private let resolveTitle = String(localized: "conflict.resolve.title", defaultValue: "Resolve…", bundle: .module, comment: "Button that opens the conflicted file in the merge window or in the merge tool chosen in the settings")
+    /// A file one side deleted: the side that still has it, and what each side did.
+    struct DeletedFile {
+        let keptSide: ConflictSide
+        let explanation: String
+    }
+    private var deletedFile: DeletedFile?
     let mergeWords = NSButton()
     let changes = NSTextField(labelWithString: "")
     let nonConflicting = NSPopUpButton(frame: .zero, pullsDown: true)
@@ -50,12 +67,7 @@ final class ConflictHeaderView: BarView {
         changes.font = Theme.captionDigits
         changes.textColor = Theme.inkMuted
         changes.setContentCompressionResistancePriority(.required, for: .horizontal)
-        resolve.title = String(localized: "conflict.resolve.title", defaultValue: "Resolve…", bundle: .module, comment: "Button that opens the conflicted file in the merge window or in the merge tool chosen in the settings")
-        resolve.imagePosition = .imageLeading
-        resolve.bezelStyle = .rounded
-        resolve.target = self
-        resolve.action = #selector(runResolve(_:))
-        showResolveTool(nil)
+        showResolveTool(nil, mergeTool: nil, mergeToolBlocker: nil)
         indicator.font = Theme.monoStrong
         indicator.textColor = Theme.persimmon
         indicator.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -101,7 +113,7 @@ final class ConflictHeaderView: BarView {
         leading.setViews([indicator, title, badge], in: .leading)
         leading.spacing = Theme.Space.m
         leading.setCustomSpacing(Theme.Space.s, after: indicator)
-        trailing.setViews([changes, counter, previous, next, resolve, mergeWords, nonConflicting, wholeFile, markResolved, close], in: .leading)
+        trailing.setViews([changes, counter, previous, next, mergeWords, nonConflicting, wholeFile, resolve, markResolved, close], in: .leading)
         trailing.spacing = Theme.Space.s
         trailing.setCustomSpacing(Theme.Space.m, after: next)
         trailing.setCustomSpacing(Theme.Space.m, after: markResolved)
@@ -142,8 +154,8 @@ final class ConflictHeaderView: BarView {
     }
 
     /// The file and its kind; `changes` is nil for a conflict without lines to merge, which has no merge window: "Resolve…" shows there only for a merge tool.
-    /// `mergeTool` is the tool "Resolve…" opens instead of the merge window.
-    func show(path: String, kind: ConflictKind, changes: Int?, mergeTool: String?) {
+    /// `deletedFile` is set for a file one side deleted: the bar then offers only keeping it or deleting it, and the badge's tooltip names what each side did.
+    func show(path: String, kind: ConflictKind, changes: Int?, deletedFile: DeletedFile? = nil) {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingHead
         let name = (path as NSString).lastPathComponent
@@ -152,6 +164,9 @@ final class ConflictHeaderView: BarView {
         title.attributedStringValue = text
         title.toolTip = path
         badge.text = ConflictSides.word(for: kind)
+        badge.toolTip = deletedFile?.explanation
+        // The deletion is the decision the file waits for.
+        badge.tint = deletedFile == nil ? nil : Theme.persimmon
         let isText = changes != nil
         let inWindow = mode == .window
         previous.isHidden = (changes ?? 0) < 2
@@ -161,28 +176,96 @@ final class ConflictHeaderView: BarView {
         self.isText = isText
         mergeWords.isHidden = !isText
         for control in [nonConflicting, wholeFile] as [NSView] { control.isHidden = !isText || !inWindow }
-        markResolved.isHidden = !isText
+        self.deletedFile = deletedFile
         close.isHidden = inWindow
+        showPrimary()
         wanted = Set(optional.filter { !$0.isHidden }.map(ObjectIdentifier.init))
-        showResolveTool(mergeTool)
     }
 
+    /// What the pane's split button does: "Resolve…" while conflicts are open, "Mark resolved" once all are decided, so one button carries the way forward; for a deleted file it only opens its menu.
+    private enum Primary { case resolve, markResolved, menu }
+    private var primary: Primary {
+        if deletedFile != nil { return .menu }
+        return isText && openConflicts == 0 ? .markResolved : .resolve
+    }
     private var isText = true
+    private var resolveTip: String?
+    private var openConflicts = 0
+    /// The tool "Resolve…" opens instead of the merge window.
+    private var resolvingTool: String?
+    /// Git's configured merge tool and why it cannot open now, for the menu.
+    private var mergeTool: String?
+    private var mergeToolBlocker: String?
+
+    /// The pane's way forward is the split button: "Resolve…" while conflicts are open, "Mark resolved" once none is; for a deleted file it only opens the menu with Keep File and Delete File. The merge window always shows "Mark resolved", enabled once none is open.
+    private func showPrimary() {
+        if mode == .window {
+            resolve.isHidden = true
+            markResolved.isHidden = !isText
+            return
+        }
+        let primary = primary
+        markResolved.isHidden = true
+        resolve.isHidden = primary != .menu && !isText && resolvingTool == nil
+        // A deleted file has nothing to open: the whole button shows the menu, and the file is only kept or deleted.
+        resolve.style = primary == .menu ? .unified : .split
+        resolveMenu.items = MenuAdapter.items([resolveMenuEntries()])
+        let title = primary == .markResolved ? markResolved.title : resolveTitle
+        if resolve.title != title { resolve.title = title }
+        resolve.setAccessibilityLabel(title)
+        resolve.toolTip = primary == .resolve ? resolveTip : nil
+        fittedSignature = ""
+        needsLayout = true
+    }
     private let mergeWordsToolTip = String(localized: "conflict.mergeWordsToolTip", defaultValue: "Merge simple conflicts: combines changes of both sides to different words of the same lines", bundle: .module, comment: "Tooltip of the wand button that merges conflicts word by word")
 
-    /// What "Resolve…" opens, also when the setting changes while the file is shown.
-    func showResolveTool(_ mergeTool: String?) {
-        resolve.isHidden = mode == .window || (!isText && mergeTool == nil)
+    /// What "Resolve…" opens (`resolvingTool`, else the merge window), also when the setting changes while the file is shown, and its menu: the three columns, git's merge tool and marking it resolved with its conflict markers.
+    /// `mergeTool` is git's configured tool, offered in the menu whatever the settings choose; `mergeToolBlocker` says why it cannot open now.
+    func showResolveTool(_ resolvingTool: String?, mergeTool: String?, mergeToolBlocker: String?) {
+        self.resolvingTool = resolvingTool
+        self.mergeTool = mergeTool
+        self.mergeToolBlocker = mergeToolBlocker
         let tip: String
-        if let mergeTool {
-            tip = String(localized: "conflict.resolve.mergeToolToolTip", defaultValue: "Open in \(mergeTool)", bundle: .module, comment: "Tooltip of Resolve… when it opens the merge tool chosen in the settings; the argument is git's name of the tool")
+        if let resolvingTool {
+            tip = String(localized: "conflict.resolve.mergeToolToolTip", defaultValue: "Open in \(resolvingTool)", bundle: .module, comment: "Tooltip of Resolve… when it opens the merge tool chosen in the settings; the argument is git's name of the tool")
         } else {
             tip = String(localized: "conflict.resolve.windowToolTip", defaultValue: "Resolve side by side in the merge window", bundle: .module, comment: "Tooltip of Resolve… when it opens the app's merge window")
         }
-        resolve.toolTip = tip
-        resolve.image = NSImage(systemSymbolName: mergeTool == nil ? "rectangle.split.3x1" : "arrow.up.forward.app", accessibilityDescription: tip)
+        resolveTip = tip
+        showPrimary()
         fittedSignature = ""
         needsLayout = true
+    }
+
+    /// The split button's menu: keeping or deleting a deleted file, the three columns, git's merge tool, then the two ways to finish, the one that keeps conflict markers last.
+    private func resolveMenuEntries() -> [MenuEntry] {
+        var entries: [MenuEntry] = []
+        if let deletedFile {
+            var keep = MenuEntry(LocalizedStringResource("conflict.menu.keepFile", defaultValue: "Keep File", bundle: .module, comment: "Resolves a conflict where one side deleted the file by keeping the other side's file.")) { [weak self] in self?.onFileAction?(.take(deletedFile.keptSide)) }
+            keep.toolTip = ConflictResolutionUseCase.Resolution.take(deletedFile.keptSide, []).command
+            var delete = MenuEntry(LocalizedStringResource("conflict.menu.deleteFile", defaultValue: "Delete File", bundle: .module, comment: "Resolves a conflict by deleting the file.")) { [weak self] in self?.onFileAction?(.delete) }
+            delete.toolTip = ConflictResolutionUseCase.Resolution.delete([]).command
+            entries += [keep, delete]
+        }
+        if isText {
+            entries.append(MenuEntry(LocalizedStringResource("conflict.resolve.menu.columns", defaultValue: "Open in three Columns", bundle: .module, comment: "Menu item of Resolve…: opens the conflicted file in the app's merge window with ours, the result and theirs side by side")) { [weak self] in self?.onOpenWindow?() })
+        }
+        if let mergeTool {
+            var tool = MenuEntry(LocalizedStringResource("conflict.menu.openMergeTool", defaultValue: "Open in \(mergeTool)", bundle: .module, comment: "Opens the conflicted file in git's merge tool; the argument is git's name of the tool")) { [weak self] in self?.onOpenMergeTool?() }
+            tool.toolTip = "git mergetool --gui"
+            tool.disabledReason = mergeToolBlocker
+            entries.append(tool)
+        }
+        if isText {
+            var mark = MenuEntry(RefString(verbatim: markResolved.title)) { [weak self] in self?.onMarkResolved?() }
+            if primary != .markResolved {
+                mark.disabledReason = String(localized: "conflict.markResolvedWaiting", defaultValue: "Decide every conflict first", bundle: .module, comment: "Tooltip of the disabled Mark resolved button")
+            }
+            var stage = MenuEntry(LocalizedStringResource("conflict.resolve.menu.markResolvedIgnoringConflicts", defaultValue: "Mark resolved, ignoring Conflicts", bundle: .module, comment: "Menu item of Resolve…: stages the conflicted file as it is on disk, conflict markers included, like git add")) { [weak self] in self?.onMarkResolvedIgnoringConflicts?() }
+            stage.toolTip = String(localized: "conflict.resolve.menu.markResolvedIgnoringConflicts.toolTip", defaultValue: "Stages the file as it is (git add); its conflict markers stay in the file", bundle: .module, comment: "Tooltip of the menu item that marks a conflicted file resolved without resolving its conflicts")
+            entries += [mark, stage]
+        }
+        return entries
     }
 
     /// The pull-down of non-conflicting changes, named after the two sides.
@@ -219,7 +302,8 @@ final class ConflictHeaderView: BarView {
             ? String(localized: "conflict.counterResolved", defaultValue: "All conflicts resolved", bundle: .module, comment: "Caption of the result column: no conflict is open")
             : String(localized: "conflict.counter", defaultValue: "\(open) conflicts open", bundle: .module, comment: "Caption of the result column: how many conflicts still need a decision")
         counter.textColor = open == 0 ? Theme.moss : Theme.persimmon
-        needsLayout = true
+        openConflicts = open
+        showPrimary()
         markResolved.isEnabled = open == 0
         markResolved.toolTip = open == 0 ? nil : String(localized: "conflict.markResolvedWaiting", defaultValue: "Decide every conflict first", bundle: .module, comment: "Tooltip of the disabled Mark resolved button")
         mergeWords.isEnabled = (mergeable ?? 0) > 0
@@ -247,29 +331,23 @@ final class ConflictHeaderView: BarView {
         let fixedLeading = width(indicator) + small + min(width(title), Theme.Conflict.minimumTitle)
         let buttons: [NSView] = [previous, next, mergeWords, nonConflicting, wholeFile, markResolved, close]
         let alwaysTrailing = buttons.filter { !$0.isHidden }
-        let titleWidth = resolve.attributedTitle.size().width + small
-        let resolveWidth = resolve.isHidden ? 0 : width(resolve) + (resolve.imagePosition == .imageOnly ? titleWidth : 0)
+        let resolveWidth = resolve.isHidden ? 0 : width(resolve)
         let available = bounds.width - 3 * wide
-        func needed(_ visible: [NSView], compact: Bool) -> CGFloat {
+        func needed(_ visible: [NSView]) -> CGFloat {
             let trailingViews: [NSView] = alwaysTrailing + visible.filter { $0 !== badge }
             let badgeWidth: CGFloat = visible.contains(badge) ? wide + width(badge) : 0
             let viewsWidth: CGFloat = trailingViews.reduce(0) { $0 + width($1) }
             let gaps: CGFloat = CGFloat(trailingViews.count + 1) * small + 2 * wide
-            let resolveExtra: CGFloat = resolveWidth - (compact ? titleWidth : 0)
-            return fixedLeading + badgeWidth + viewsWidth + gaps + resolveExtra
+            return fixedLeading + badgeWidth + viewsWidth + gaps + resolveWidth
         }
-        // The badge goes first, then the button keeps only its icon, then the counter.
+        // The badge goes first, then the counter.
         var visible = optional.filter { wanted.contains(ObjectIdentifier($0)) }
-        var compact = false
-        if needed(visible, compact: compact) > available { visible.removeAll { $0 === badge } }
-        if needed(visible, compact: compact) > available { compact = !resolve.isHidden }
-        while !visible.isEmpty, needed(visible, compact: compact) > available { visible.removeFirst() }
+        if needed(visible) > available { visible.removeAll { $0 === badge } }
+        while !visible.isEmpty, needed(visible) > available { visible.removeFirst() }
         for view in optional {
             let hidden = !visible.contains(view)
             if view.isHidden != hidden { view.isHidden = hidden }
         }
-        let position: NSControl.ImagePosition = compact ? .imageOnly : .imageLeading
-        if resolve.imagePosition != position { resolve.imagePosition = position }
     }
 
     @objc private func goBack(_ sender: Any?) { onBack?() }
@@ -277,7 +355,16 @@ final class ConflictHeaderView: BarView {
     @objc private func goNext(_ sender: Any?) { onNext?() }
     @objc private func runMarkResolved(_ sender: Any?) { onMarkResolved?() }
     @objc private func runMergeWords(_ sender: Any?) { onMergeWords?() }
-    @objc private func runResolve(_ sender: Any?) { onResolve?() }
+    @objc private func runPrimary(_ sender: Any?) {
+        switch primary {
+        case .menu:
+            // A unified combo button runs its action on a click; for a deleted file the click shows the choices instead.
+            let below = resolve.isFlipped ? resolve.bounds.maxY + Theme.Space.xs : -Theme.Space.xs
+            resolveMenu.popUp(positioning: nil, at: NSPoint(x: 0, y: below), in: resolve)
+        case .markResolved where mode == .pane: onMarkResolved?()
+        case .markResolved, .resolve: onResolve?()
+        }
+    }
     @objc private func chooseNonConflicting(_ sender: NSMenuItem) {
         guard let sides = sender.representedObject as? Set<ConflictSide> else { return }
         onApplyNonConflicting?(sides)

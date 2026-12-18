@@ -38,15 +38,12 @@ extension DiffViewController {
         var decorations: [Int: TextViewerDecoration] = [:]
         let showsInvisibles = style.options.showsInvisibles
         for (index, line) in lines.enumerated() {
-            let tint = Self.tint(of: line.kind)
-            var decoration = TextViewerDecoration()
-            decoration.wash = tint?.withAlphaComponent(Theme.Diff.lineTint)
-            decoration.gutterWash = tint?.withAlphaComponent(Theme.Diff.numberTint)
+            var decoration = Self.decoration(of: line.kind) ?? TextViewerDecoration()
             decoration.showsInvisibles = showsInvisibles && line.kind != .context
             decoration.carriageReturn = showsInvisibles && line.carriageReturn && style.notice == nil
             decoration.missingNewline = line.missingNewline
             decoration.marks = marks(of: line, change: change(index))
-            let isPlain = tint == nil && decoration.marks.isEmpty && !decoration.missingNewline && !decoration.carriageReturn
+            let isPlain = decoration.wash == nil && decoration.marks.isEmpty && !decoration.missingNewline && !decoration.carriageReturn
             if !isPlain { decorations[index] = decoration }
         }
         return TextViewer.Content(document: document, language: language, decorations: decorations, sideColumn: DiffSideColumn(lines: lines))
@@ -75,6 +72,15 @@ extension DiffViewController {
         let upper = view.index(view.startIndex, offsetBy: min(scalars.upperBound, view.count))
         let start = text.utf16.distance(from: text.utf16.startIndex, to: lower)
         return start..<(start + text.utf16.distance(from: lower, to: upper))
+    }
+
+    /// The line and gutter wash of an added or removed line, nil for context.
+    static func decoration(of kind: DiffLine.Kind) -> TextViewerDecoration? {
+        guard let tint = tint(of: kind) else { return nil }
+        var decoration = TextViewerDecoration()
+        decoration.wash = tint.withAlphaComponent(Theme.Diff.lineTint)
+        decoration.gutterWash = tint.withAlphaComponent(Theme.Diff.numberTint)
+        return decoration
     }
 
     static func tint(of kind: DiffLine.Kind) -> NSColor? {

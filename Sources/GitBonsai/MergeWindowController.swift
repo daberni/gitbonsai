@@ -36,7 +36,7 @@ final class MergeWindowController: NSWindowController, NSWindowDelegate {
 
     private func layout(in window: NSWindow) {
         let content = FillView(color: Theme.surface0)
-        header.show(path: session.path, kind: session.conflict.kind, changes: session.resolution.changes.count, mergeTool: nil)
+        header.show(path: session.path, kind: session.conflict.kind, changes: session.resolution.changes.count)
         header.onPrevious = { [weak self] in self?.go(by: -1) }
         header.onNext = { [weak self] in self?.go(by: 1) }
         header.onMergeWords = { [weak self] in if self?.session.mergeAllWords() == false { NSSound.beep() } }

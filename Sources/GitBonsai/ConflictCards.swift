@@ -1,6 +1,7 @@
 import GitBonsaiCore
 import AppKit
 import GitEngine
+import TextViewerModel
 
 /// How a conflict without hunks is resolved: one whole side, or the file deleted.
 enum ConflictFileAction: Equatable {
@@ -8,7 +9,7 @@ enum ConflictFileAction: Equatable {
     case delete
 }
 
-/// A conflict that cannot be merged line by line: a sentence saying what each side did, a preview of the file a side kept, and the choices, which act at once.
+/// A binary conflict, or a file both sides deleted: a sentence saying what each side did and the choices, which act at once.
 final class ConflictChoiceView: NSView {
     typealias M = Theme.Conflict
     var onAction: ((ConflictFileAction) -> Void)?
@@ -21,14 +22,6 @@ final class ConflictChoiceView: NSView {
         sentence.textColor = Theme.ink
         sentence.setText(sides.explanation(of: conflict))
         var views: [NSView] = [sentence]
-        if case .oneSided(let remaining?) = conflict.content {
-            var lines = (remaining as NSString).components(separatedBy: "\n")
-            if lines.last == "" { lines.removeLast() }
-            let shown = lines.prefix(M.previewLines).joined(separator: "\n") + (lines.count > M.previewLines ? "\n⋯" : "")
-            let side = conflict.stages.ours != nil ? sides.ours : sides.theirs
-            let caption = RefString(LocalizedStringResource("conflict.preview", defaultValue: "The file as \(side) has it", bundle: .module))
-            views.append(ConflictBlockView(caption: caption, lines: shown.isEmpty ? [] : [shown], tint: conflict.stages.ours != nil ? Theme.moss : Theme.sky))
-        }
         for action in Self.actions(for: conflict) {
             let button = SecondaryButton(title: Self.title(of: action, conflict: conflict))
             if action == .delete { button.tint = Theme.persimmon }
@@ -53,9 +46,6 @@ final class ConflictChoiceView: NSView {
             stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -M.cardPadding),
             sentence.widthAnchor.constraint(equalTo: stack.widthAnchor),
         ])
-        if let preview = views.first(where: { $0 is ConflictBlockView }) {
-            preview.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-        }
     }
 
     required init?(coder: NSCoder) { nil }
@@ -90,5 +80,45 @@ final class ConflictChoiceView: NSView {
     @objc private func run(_ sender: SecondaryButton) {
         guard let action = buttons.first(where: { $0.1 === sender })?.0 else { return }
         onAction?(action)
+    }
+}
+
+/// A file one side deleted: what the other side changed against the base, as a diff over the whole file; the bar's red badge says which side deleted it. Without a base the kept file shows plain. The bar's Resolve… menu keeps or deletes it.
+final class ConflictDeletedFileView: NSView {
+    let viewer = TextViewer()
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        viewer.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(viewer)
+        NSLayoutConstraint.activate([
+            viewer.topAnchor.constraint(equalTo: topAnchor),
+            viewer.leadingAnchor.constraint(equalTo: leadingAnchor),
+            viewer.trailingAnchor.constraint(equalTo: trailingAnchor),
+            viewer.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ conflict: Conflict, keptChanges: FileDiff?) {
+        let lines = keptChanges?.hunks.flatMap(\.lines) ?? Self.plainLines(of: conflict)
+        var decorations: [Int: TextViewerDecoration] = [:]
+        for (index, line) in lines.enumerated() {
+            decorations[index] = DiffViewController.decoration(of: line.kind)
+        }
+        let document = TextDocument(lines: lines.map(\.text), carriageReturns: lines.filter(\.carriageReturn).count)
+        viewer.show(TextViewer.Content(document: document, language: SyntaxLanguage(path: conflict.path), decorations: decorations, sideColumn: DiffSideColumn(lines: lines)))
+    }
+
+    /// The kept file as unchanged lines, for a conflict without a base to compare with.
+    private static func plainLines(of conflict: Conflict) -> [DiffLine] {
+        guard case .oneSided(let text?) = conflict.content else { return [] }
+        var texts = text.components(separatedBy: "\n")
+        if texts.last == "" { texts.removeLast() }
+        return texts.enumerated().map { index, text in
+            let carriageReturn = text.hasSuffix("\r")
+            return DiffLine(kind: .context, text: carriageReturn ? String(text.dropLast()) : text, oldNumber: index + 1, newNumber: index + 1, carriageReturn: carriageReturn)
+        }
     }
 }

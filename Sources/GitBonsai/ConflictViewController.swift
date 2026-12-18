@@ -25,6 +25,7 @@ final class ConflictViewController: NSObject, CommandProvider {
     private let scroll = NSScrollView()
     private let content = FlippedStack()
     let unified = UnifiedConflictView()
+    let deletedFile = ConflictDeletedFileView()
     private(set) var conflict: Conflict?
     private(set) var session: ConflictSession?
     private(set) var choiceView: ConflictChoiceView?
@@ -55,6 +56,10 @@ final class ConflictViewController: NSObject, CommandProvider {
         header.onPrevious = { [weak self] in self?.go(by: -1) }
         header.onNext = { [weak self] in self?.go(by: 1) }
         header.onResolve = { [weak self] in self?.resolve() }
+        header.onOpenWindow = { [weak self] in self?.openWindow() }
+        header.onOpenMergeTool = { [weak self] in if let path = self?.path { self?.openMergeTool(for: path) } }
+        header.onMarkResolvedIgnoringConflicts = { [weak self] in if let path = self?.path { self?.run(.markResolved([path]), for: path) } }
+        header.onFileAction = { [weak self] action in self?.perform(action) }
         header.onMergeWords = { [weak self] in if self?.session?.mergeAllWords() == false { NSSound.beep() } }
         header.onMarkResolved = { [weak self] in
             guard let self, let session else { return }
@@ -73,7 +78,8 @@ final class ConflictViewController: NSObject, CommandProvider {
     }
 
     private func updateResolveButton() {
-        header.showResolveTool(resolvingTool)
+        let isBinary = conflict?.content == .binary
+        header.showResolveTool(resolvingTool, mergeTool: mergeTool, mergeToolBlocker: tools.mergeToolBlocker(for: path, isBinary: isBinary).map { String(localized: $0) })
         header.resolve.isEnabled = resolvingTool == nil || path.map(tools.isMerging) != true
     }
 
@@ -87,7 +93,7 @@ final class ConflictViewController: NSObject, CommandProvider {
         content.spacing = Theme.Conflict.cardGap
         content.edgeInsets = NSEdgeInsets(top: Theme.Conflict.padding, left: Theme.Conflict.padding, bottom: Theme.Conflict.padding, right: Theme.Conflict.padding)
         content.translatesAutoresizingMaskIntoConstraints = false
-        for subview in [header, scroll, unified] as [NSView] {
+        for subview in [header, scroll, unified, deletedFile] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(subview)
         }
@@ -105,6 +111,10 @@ final class ConflictViewController: NSObject, CommandProvider {
             unified.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             unified.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             unified.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            deletedFile.topAnchor.constraint(equalTo: header.bottomAnchor),
+            deletedFile.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            deletedFile.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            deletedFile.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             content.topAnchor.constraint(equalTo: clip.topAnchor),
             content.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
             content.widthAnchor.constraint(equalTo: clip.widthAnchor),
@@ -121,9 +131,9 @@ final class ConflictViewController: NSObject, CommandProvider {
 
     private func handle(_ event: ConflictModel.Event) {
         switch event {
-        case .loaded(let conflict, let mergeTool):
+        case .loaded(let conflict, let mergeTool, let keptChanges):
             self.mergeTool = mergeTool
-            build(conflict)
+            build(conflict, keptChanges: keptChanges)
             pendingReady?()
             pendingReady = nil
         case .noConflict(let path):
@@ -164,7 +174,7 @@ final class ConflictViewController: NSObject, CommandProvider {
         model.checkResolved(path)
     }
 
-    private func build(_ conflict: Conflict) {
+    private func build(_ conflict: Conflict, keptChanges: FileDiff?) {
         detach()
         self.conflict = conflict
         content.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -177,9 +187,18 @@ final class ConflictViewController: NSObject, CommandProvider {
             observation = session.observe { [weak self] in self?.showSession() }
             scroll.isHidden = true
             unified.isHidden = false
-            header.show(path: conflict.path, kind: conflict.kind, changes: session.resolution.changes.count, mergeTool: resolvingTool)
+            deletedFile.isHidden = true
+            header.show(path: conflict.path, kind: conflict.kind, changes: session.resolution.changes.count)
             showSession()
-        case .binary, .oneSided, .none:
+        case .oneSided:
+            // Shown like a diff of the deletion; the bar's Resolve… menu keeps or deletes the file.
+            deletedFile.show(conflict, keptChanges: keptChanges)
+            scroll.isHidden = true
+            unified.isHidden = true
+            deletedFile.isHidden = false
+            let deleted = conflict.keptSide.map { ConflictHeaderView.DeletedFile(keptSide: $0, explanation: state.conflictSides.explanation(of: conflict).plain) }
+            header.show(path: conflict.path, kind: conflict.kind, changes: nil, deletedFile: deleted)
+        case .binary, .none:
             let card = ConflictChoiceView(conflict: conflict, sides: state.conflictSides)
             card.onAction = { [weak self] action in self?.perform(action) }
             choiceView = card
@@ -187,7 +206,8 @@ final class ConflictViewController: NSObject, CommandProvider {
             card.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -2 * Theme.Conflict.padding).isActive = true
             scroll.isHidden = false
             unified.isHidden = true
-            header.show(path: conflict.path, kind: conflict.kind, changes: nil, mergeTool: resolvingTool)
+            deletedFile.isHidden = true
+            header.show(path: conflict.path, kind: conflict.kind, changes: nil)
         }
         updateResolveButton()
         scrollToTop()

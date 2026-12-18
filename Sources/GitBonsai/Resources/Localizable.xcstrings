@@ -7054,22 +7054,6 @@
         }
       }
     },
-    "conflict.preview" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Datei, wie %@ sie hat"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The file as %@ has it"
-          }
-        }
-      }
-    },
     "conflict.previousConflict" : {
       "comment" : "Tooltip of the button that moves to the previous conflict of the merge",
       "localizations" : {
@@ -7083,6 +7067,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Previous conflict (⌥⌘↑)"
+          }
+        }
+      }
+    },
+    "conflict.resolve.menu.columns" : {
+      "comment" : "Menu item of Resolve…: opens the conflicted file in the app's merge window with ours, the result and theirs side by side",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In drei Spalten öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open in three Columns"
+          }
+        }
+      }
+    },
+    "conflict.resolve.menu.markResolvedIgnoringConflicts" : {
+      "comment" : "Menu item of Resolve…: stages the conflicted file as it is on disk, conflict markers included, like git add",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als gelöst markieren, Konflikte ignorieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Mark resolved, ignoring Conflicts"
+          }
+        }
+      }
+    },
+    "conflict.resolve.menu.markResolvedIgnoringConflicts.toolTip" : {
+      "comment" : "Tooltip of the menu item that marks a conflicted file resolved without resolving its conflicts",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stagt die Datei so, wie sie ist (git add); ihre Konfliktmarker bleiben in der Datei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Stages the file as it is (git add); its conflict markers stay in the file"
           }
         }
       }
@@ -7152,23 +7190,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Result"
-          }
-        }
-      }
-    },
-    "conflict.side.empty" : {
-      "comment" : "A side of a conflict hunk that has no lines",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(keine Zeilen)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(no lines)"
           }
         }
       }

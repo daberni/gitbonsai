@@ -161,6 +161,12 @@ public struct Conflict: Sendable, Hashable {
     }
 
     public var kind: ConflictKind { stages.kind }
+
+    /// For a file one side deleted, the side that still has it.
+    public var keptSide: ConflictSide? {
+        guard case .oneSided = content else { return nil }
+        return stages.ours != nil ? .ours : .theirs
+    }
 }
 
 /// A whole side a conflict can be resolved with, in `git checkout --ours/--theirs` terms.
