@@ -24,7 +24,7 @@ let package = Package(
     // Text viewer: CodeEditTextView draws the text; tree-sitter and the grammars below highlight it. Licenses are listed in docs/third-party-licenses.md.
     dependencies: [
         .package(url: "https://github.com/CodeEditApp/CodeEditTextView", exact: "0.12.1"),
-        .package(url: "https://github.com/tree-sitter/swift-tree-sitter", exact: "0.25.0"),
+        .package(url: "https://github.com/tree-sitter/swift-tree-sitter", exact: "0.10.0"),
         .package(url: "https://github.com/alex-pinkus/tree-sitter-swift", exact: "0.7.4-with-generated-files"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-c", exact: "0.24.2"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-cpp", exact: "0.23.4"),
