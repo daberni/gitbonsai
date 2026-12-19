@@ -12,6 +12,8 @@ final class MergeConnectorView: NSView {
     /// The y of a line's top edge in a column, in this view's coordinates.
     var sideY: ((Int) -> CGFloat)?
     var resultY: ((Int) -> CGFloat)?
+    /// The stripes' offset in this view's coordinates that continues the result column's hatch.
+    var hatchPhase: (() -> CGFloat)?
     private(set) var changes: [MergeColumnsModel.Change] = []
     var current: Int? { didSet { needsDisplay = true } }
     private(set) var buttons: [MergeActionButton] = []
@@ -85,6 +87,7 @@ final class MergeConnectorView: NSView {
         // The side's edge is where its column ends, the result's where it begins.
         let sideX: CGFloat = side == .ours ? 0 : bounds.width
         let resultX: CGFloat = side == .ours ? bounds.width : 0
+        let phase = hatchPhase?() ?? 0
         for change in changes {
             guard let tint = tint(of: change) else { continue }
             let color = MergeColumnsView.color(of: tint)
@@ -102,6 +105,10 @@ final class MergeConnectorView: NSView {
             let isTaken = side == .ours ? change.oursTaken : change.theirsTaken
             color.withAlphaComponent(isTaken ? M.takenTint : M.connectorTint).setFill()
             path.fill()
+            if tint == .conflict {
+                // Anchored like the result's stripes, so the hatch runs on from the band into the column.
+                Hatch.fill(path, colour: color.withAlphaComponent(M.hatchTint), phase: phase)
+            }
             color.withAlphaComponent(M.connectorEdge).setStroke()
             path.lineWidth = change.index == current ? M.currentEdge : Theme.Stroke.hairline
             path.stroke()
@@ -153,7 +160,7 @@ final class MergeActionButton: NSButton {
         }
         let configuration = NSImage.SymbolConfiguration(pointSize: M.actionSymbol, weight: .semibold)
         image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)?.withSymbolConfiguration(configuration)
-        contentTintColor = side == .ours ? Theme.moss : Theme.sky
+        contentTintColor = MergeColumnsView.color(of: side == .ours ? .ours : .theirs)
         toolTip = tip
         setAccessibilityLabel(tip)
         setAccessibilityIdentifier("conflict.action.\(side == .ours ? "ours" : "theirs").\(change)")
@@ -172,7 +179,7 @@ final class MergeActionButton: NSButton {
     override func mouseExited(with event: NSEvent) { isHovered = false }
 
     override func draw(_ dirtyRect: NSRect) {
-        let tint = side == .ours ? Theme.moss : Theme.sky
+        let tint = MergeColumnsView.color(of: side == .ours ? .ours : .theirs)
         let path = NSBezierPath(roundedRect: bounds, xRadius: M.actionRadius, yRadius: M.actionRadius)
         tint.mixed(into: Theme.surface0, fraction: isHovered || isHighlighted ? M.actionHover : M.actionRest).setFill()
         path.fill()

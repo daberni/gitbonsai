@@ -55,6 +55,10 @@ final class TextViewer: NSView {
     var highlighting: TextViewerHighlighting?
     var find: TextFind?
     var currentMatch: Int?
+    /// Laid over the whole backdrop, so a viewer can stand apart from its neighbours, as the merge result does.
+    var backdropWash: NSColor? { didSet { backdrop.needsDisplay = true } }
+    /// Fills the line of a bare caret, for an editable viewer.
+    var caretLineWash: NSColor? { didSet { backdrop.needsDisplay = true } }
 
     /// `.nested` passes vertical scrolling on to an enclosing scroll view, for a viewer that is as tall as its text inside a stack of files; `.hunk` passes on all scrolling.
     init(placement: Placement = .standalone) {

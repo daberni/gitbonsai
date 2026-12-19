@@ -392,6 +392,46 @@ final class SnapshotTests: XCTestCase {
             merge.setContentSize(NSSize(width: 1200, height: 420))
             try await settle()
             try Snapshot.assert(sheet: merge, named: "mergeWindow-\(name)")
+            // At its smallest the result keeps its own backdrop between the dimmed sides.
+            merge.setContentSize(Theme.Conflict.windowMinimumSize)
+            try await settle()
+            try Snapshot.assert(sheet: merge, named: "mergeWindow-narrow-\(name)")
+            merge.close()
+            window.close()
+        }
+    }
+
+    /// The merge window where ours deleted two lines and theirs two others, both taken: each side shows the removed lines as its diff against the base, the result holds none of them.
+    func testMergeWindowDeletions() async throws {
+        let folder = Self.folder("gitbonsai-snapshots-merge-deletions")
+        try? FileManager.default.removeItem(at: folder)
+        let repo = try FixtureRepo(at: folder)
+        let date = "2024-01-01T08:00:00+0000"
+        let lines = (1...12).map { "    let line\($0) = \($0)" }
+        func file(color: String, dropping dropped: Set<Int>, sixty: Bool = false) -> String {
+            let body = lines.enumerated().filter { !dropped.contains($0.offset + 1) }.map { sixty && $0.offset == 5 ? "    let line6 = 60" : $0.element }
+            return (["struct Leaves {", "    let color = \"\(color)\""] + body + ["    let shape = \"oval\"", "}"]).joined(separator: "\n") + "\n"
+        }
+        try repo.write("Leaves.swift", file(color: "green", dropping: []))
+        _ = try repo.git(["add", "-A"], date: date)
+        _ = try repo.git(["commit", "-q", "-m", "Plant the seed"], date: date)
+        _ = try repo.git(["checkout", "-q", "-b", "feature/leaves"])
+        try repo.write("Leaves.swift", file(color: "red", dropping: [9, 10]))
+        _ = try repo.git(["commit", "-q", "-am", "Drop two lines"], date: date)
+        _ = try repo.git(["checkout", "-q", "main"])
+        try repo.write("Leaves.swift", file(color: "gold", dropping: [2, 3], sixty: true))
+        _ = try repo.git(["commit", "-q", "-am", "Drop two other lines"], date: date)
+        _ = try? repo.git(["merge", "feature/leaves"], date: date)
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            controller.showConflict("Leaves.swift")
+            try await waitUntil { controller.conflicts.session != nil }
+            controller.conflicts.openWindow()
+            let merge = try XCTUnwrap(controller.conflicts.windows["Leaves.swift"]?.window)
+            merge.appearance = NSAppearance(named: look)
+            merge.setContentSize(NSSize(width: 1200, height: 480))
+            try await settle()
+            try Snapshot.assert(sheet: merge, named: "mergeWindow-deletions-\(name)")
             merge.close()
             window.close()
         }

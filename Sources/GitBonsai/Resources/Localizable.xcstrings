@@ -6986,23 +6986,6 @@
         }
       }
     },
-    "conflict.nonConflicting" : {
-      "comment" : "Pull-down that takes the changes only one side made into the result",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konfliktfreie"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non-conflicting"
-          }
-        }
-      }
-    },
     "conflict.nonConflicting.all" : {
       "comment" : "Takes the changes only one side made, of both sides",
       "localizations" : {
@@ -7016,6 +6999,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apply all non-conflicting changes"
+          }
+        }
+      }
+    },
+    "conflict.nonConflicting.both" : {
+      "comment" : "Segment that applies the non-conflicting changes of both sides",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Both"
+          }
+        }
+      }
+    },
+    "conflict.nonConflicting.label" : {
+      "comment" : "Label before the segments that put the changes only one side made into the result",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfliktfreie übernehmen:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply non-conflicting:"
+          }
+        }
+      }
+    },
+    "conflict.nonConflicting.ours" : {
+      "comment" : "Segment that applies the non-conflicting changes of our side",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsere"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ours"
           }
         }
       }
@@ -7037,8 +7071,25 @@
         }
       }
     },
+    "conflict.nonConflicting.theirs" : {
+      "comment" : "Segment that applies the non-conflicting changes of their side",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihre"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theirs"
+          }
+        }
+      }
+    },
     "conflict.nonConflicting.toolTip" : {
-      "comment" : "Tooltip of the pull-down that takes the non-conflicting changes of one or both sides",
+      "comment" : "Tooltip of the segments that take the non-conflicting changes of one or both sides",
       "localizations" : {
         "de" : {
           "stringUnit" : {

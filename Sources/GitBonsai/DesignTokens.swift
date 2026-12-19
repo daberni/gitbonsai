@@ -32,6 +32,11 @@ enum Theme {
     static let ochre = dynamic(0x8c6212, 0xe0b04a)
     static let persimmon = dynamic(0xb53d27, 0xea7d64)
     static let sky = dynamic(0x2f6f96, 0x7fb4d8)
+    // Merge roles at one perceived lightness (OKLCH L 0.55 light, 0.78 dark), in the hue gaps the diff's moss and persimmon and sky leave: ours warm and theirs cold, about 150° apart, so they differ on the blue-yellow axis that red-green colour blindness keeps; conflicts are magenta.
+    static let magenta = dynamic(0xa8488d, 0xee96d1)
+    static let amber = dynamic(0xa16100, 0xe5ab65)
+    static let indigo = dynamic(0x6365c1, 0xa8afff)
+    static let slate = dynamic(0x6b727e, 0xb1b8c3)
 
     /// Twelve strand colors, cycled in this order so neighbouring strands never share a hue family.
     private static let strands: [NSColor] = [

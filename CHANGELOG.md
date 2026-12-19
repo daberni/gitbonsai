@@ -9,6 +9,9 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - The conflict view's Resolve… is a labelled split button: it opens the three columns or git's merge tool, marks the file resolved, or marks it resolved ignoring its conflicts; once every conflict is decided it reads Mark resolved.
 - A file one side deleted shows the other side's changes, and Resolve… offers only Keep File and Delete File.
 - The operation banner's button reads Resolve Conflicts, and its menu marks every conflicted file resolved ignoring its conflicts.
+- The merge window shows each side as its diff against the base, dims the read-only sides and lets you edit the highlighted result column.
+- Merge colours of their own: ours amber, theirs indigo, open conflicts hatched magenta, also in the history's conflict row; pending changes show in the result where they would land.
+- Non-conflicting changes are applied with Ours, Both and Theirs segments instead of a menu.
 
 ## [0.8.0] - 2026-12-17
 

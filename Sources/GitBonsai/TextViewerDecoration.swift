@@ -13,6 +13,11 @@ struct TextViewerDecoration {
 
     var wash: NSColor?
     var gutterWash: NSColor?
+    /// A hairline centred on the line's top or bottom edge, across text and gutter, so it meets a stroke drawn along that edge; for lines removed between two lines.
+    /// Diagonal stripes over the wash, a cue that does not rely on hue, such as for an open conflict.
+    var hatch: NSColor?
+    var ruleAbove: NSColor?
+    var ruleBelow: NSColor?
     var marks: [Mark] = []
     /// Faint markers for tabs, trailing spaces and characters without a glyph.
     var showsInvisibles = false
@@ -28,4 +33,30 @@ protocol TextViewerSideColumn: AnyObject {
     var width: CGFloat { get }
     /// Draws one line's part of the column; `rect` is that line's row in the gutter.
     func draw(line: Int, in rect: CGRect)
+}
+
+/// Diagonal stripes anchored to the document, so they run on unbroken across rows and views that share `phase`.
+enum Hatch {
+    /// Fills `path` with stripes rising to the right; `phase` is the document's vertical offset of the path's coordinate origin.
+    @MainActor
+    static func fill(_ path: NSBezierPath, colour: NSColor, phase: CGFloat) {
+        guard let context = NSGraphicsContext.current else { return }
+        context.saveGraphicsState()
+        path.addClip()
+        let bounds = path.bounds
+        let spacing = Theme.TextViewer.hatchSpacing
+        let stripes = NSBezierPath()
+        stripes.lineWidth = Theme.TextViewer.hatchStroke
+        // Stripes are the lines x + y = k with k on the grid of `spacing`, measured in document coordinates.
+        let first = floor((bounds.minX + bounds.minY + phase) / spacing) * spacing - phase
+        var k = first
+        while k <= bounds.maxX + bounds.maxY {
+            stripes.move(to: NSPoint(x: k - bounds.maxY, y: bounds.maxY))
+            stripes.line(to: NSPoint(x: k - bounds.minY, y: bounds.minY))
+            k += spacing
+        }
+        colour.setStroke()
+        stripes.stroke()
+        context.restoreGraphicsState()
+    }
 }

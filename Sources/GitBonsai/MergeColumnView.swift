@@ -97,12 +97,13 @@ final class MergeColumnView: NSTextView, NSTextViewDelegate {
     static func y(ofRow row: Int) -> CGFloat { CGFloat(row) * lineHeight }
 
     static func color(of tint: MergeLayout.Tint) -> NSColor {
-        switch tint {
-        case .ours: Theme.moss
-        case .theirs: Theme.sky
-        case .conflict: Theme.persimmon
-        case .resolved: Theme.ochre
+        let columnsTint: MergeColumnsModel.Tint = switch tint {
+        case .ours: .ours
+        case .theirs: .theirs
+        case .conflict: .conflict
+        case .resolved: .mixed
         }
+        return MergeColumnsView.color(of: columnsTint)
     }
 
     override func drawBackground(in rect: NSRect) {

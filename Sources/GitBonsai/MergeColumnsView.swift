@@ -29,6 +29,10 @@ final class MergeColumnsView: NSView {
     init() {
         super.init(frame: .zero)
         resultViewer.isEditable = true
+        resultViewer.backdropWash = Theme.ink.withAlphaComponent(M.resultTint)
+        resultViewer.caretLineWash = Theme.ink.withAlphaComponent(M.caretLineTint)
+        oursViewer.alphaValue = M.sideDim
+        theirsViewer.alphaValue = M.sideDim
         resultViewer.onTextChange = { [weak self] text in self?.typed(text) }
         oursViewer.textView.setAccessibilityIdentifier("conflict.column.ours")
         resultViewer.textView.setAccessibilityIdentifier("conflict.column.result")
@@ -40,6 +44,12 @@ final class MergeColumnsView: NSView {
         oursConnector.resultY = { [weak self] line in self?.y(ofLine: line, in: self?.resultViewer, for: self?.oursConnector) ?? 0 }
         theirsConnector.sideY = { [weak self] line in self?.y(ofLine: line, in: self?.theirsViewer, for: self?.theirsConnector) ?? 0 }
         theirsConnector.resultY = { [weak self] line in self?.y(ofLine: line, in: self?.resultViewer, for: self?.theirsConnector) ?? 0 }
+        for connector in [oursConnector, theirsConnector] {
+            connector.hatchPhase = { [weak self, weak connector] in
+                guard let self, let connector else { return 0 }
+                return self.hatchPhase(in: connector)
+            }
+        }
         for caption in [oursCaption, resultCaption, theirsCaption] {
             caption.font = Theme.label
             caption.textColor = Theme.inkMuted
@@ -126,27 +136,57 @@ final class MergeColumnsView: NSView {
         let carriageReturns = raw.filter { $0.hasSuffix("\r") }.count
         let lines = raw.map { $0.hasSuffix("\r") ? String($0.dropLast()) : $0 }
         var decorations: [Int: TextViewerDecoration] = [:]
-        for change in model.changes {
-            let tint: MergeColumnsModel.Tint?
-            let taken: Bool
-            switch column {
-            case .ours: (tint, taken) = (change.oursTint, change.oursTaken)
-            case .theirs: (tint, taken) = (change.theirsTint, change.theirsTaken)
-            case .result: (tint, taken) = (change.resultTint, false)
+        func decorate(_ line: Int, wash: NSColor?, gutterWash: NSColor?) {
+            var decoration = decorations[line] ?? TextViewerDecoration()
+            decoration.wash = wash
+            decoration.gutterWash = gutterWash
+            decoration.showsInvisibles = showsInvisibles
+            decoration.carriageReturn = showsInvisibles && raw[line].hasSuffix("\r")
+            decorations[line] = decoration
+        }
+        /// A hairline above the line where lines are missing, or below the last line at the end; in the connector's edge colour, so the band's outline runs on into the column.
+        func placeRule(at line: Int, color: NSColor) {
+            guard !raw.isEmpty else { return }
+            let rule = color.withAlphaComponent(M.connectorEdge)
+            if line < raw.count {
+                decorations[line, default: TextViewerDecoration()].ruleAbove = rule
+            } else {
+                decorations[raw.count - 1, default: TextViewerDecoration()].ruleBelow = rule
             }
-            guard let tint else { continue }
-            let color = Self.color(of: tint)
-            for line in change.range(in: column) {
-                var decoration = TextViewerDecoration()
-                decoration.wash = color.withAlphaComponent(taken ? M.takenTint : M.lineTint)
-                decoration.gutterWash = color.withAlphaComponent(M.gutterTint)
-                decoration.showsInvisibles = showsInvisibles
-                decoration.carriageReturn = showsInvisibles && raw[line].hasSuffix("\r")
-                decorations[line] = decoration
+        }
+        let sideLines = model.sideLines(of: column)
+        if let sideLines {
+            // A side reads as its diff against the base, in the diff view's colours.
+            for (line, row) in sideLines.enumerated() {
+                guard let diff = DiffViewController.decoration(of: row.kind.diffKind) else { continue }
+                decorate(line, wash: diff.wash, gutterWash: diff.gutterWash)
+            }
+        } else {
+            for change in model.changes {
+                if let pending = change.pending {
+                    // Not applied yet: the base lines show where the change would land, and how, in its side's colour but quieter than an applied change.
+                    let color = Self.color(of: pending.side)
+                    for line in change.result {
+                        decorate(line, wash: color.withAlphaComponent(M.pendingTint), gutterWash: color.withAlphaComponent(M.lineTint))
+                        if pending.kind == .deletion { decorations[line]?.hatch = color.withAlphaComponent(M.hatchTint) }
+                    }
+                    if pending.kind == .addition { placeRule(at: change.result.lowerBound, color: color) }
+                    continue
+                }
+                guard let tint = change.resultTint else { continue }
+                let color = Self.color(of: tint)
+                for (offset, line) in change.result.enumerated() {
+                    let source = change.resultSources.map { Self.color(of: $0[offset]) } ?? color
+                    decorate(line, wash: source.withAlphaComponent(M.lineTint), gutterWash: source.withAlphaComponent(M.gutterTint))
+                    if tint == .conflict { decorations[line]?.hatch = color.withAlphaComponent(M.hatchTint) }
+                }
+                // Lines taken out of the result leave a hairline where they were.
+                guard change.result.isEmpty else { continue }
+                placeRule(at: change.result.lowerBound, color: color)
             }
         }
         let document = TextDocument(lines: lines, carriageReturns: carriageReturns)
-        return TextViewer.Content(document: document, language: language, decorations: decorations)
+        return TextViewer.Content(document: document, language: language, decorations: decorations, sideColumn: sideLines.map(MergeSideColumn.init))
     }
 
     private func viewer(of column: MergeColumnsModel.Column) -> TextViewer {
@@ -163,10 +203,10 @@ final class MergeColumnsView: NSView {
 
     static func color(of tint: MergeColumnsModel.Tint) -> NSColor {
         switch tint {
-        case .ours: Theme.moss
-        case .theirs: Theme.sky
-        case .conflict: Theme.persimmon
-        case .mixed: Theme.ochre
+        case .ours: Theme.amber
+        case .theirs: Theme.indigo
+        case .conflict: Theme.magenta
+        case .mixed: Theme.slate
         }
     }
 
@@ -177,7 +217,7 @@ final class MergeColumnsView: NSView {
         let state = open == 0
             ? String(localized: "conflict.counterResolved", defaultValue: "All conflicts resolved", bundle: .module, comment: "Caption of the result column: no conflict is open")
             : String(localized: "conflict.counter", defaultValue: "\(open) conflicts open", bundle: .module, comment: "Caption of the result column: how many conflicts still need a decision")
-        caption.append(NSAttributedString(string: state, attributes: [.font: Theme.label, .foregroundColor: open == 0 ? Theme.moss : Theme.persimmon]))
+        caption.append(NSAttributedString(string: state, attributes: [.font: Theme.label, .foregroundColor: open == 0 ? Theme.moss : Theme.magenta]))
         return caption
     }
 
@@ -231,6 +271,14 @@ final class MergeColumnsView: NSView {
         }
     }
 
+    /// The result's backdrop hatches along x + y + phase with its document offset as phase; the same stripes in `view` need that phase moved by where the backdrop sits.
+    private func hatchPhase(in view: NSView) -> CGFloat {
+        let backdrop = resultViewer.backdrop
+        let documentOffset = -backdrop.convert(NSPoint.zero, from: resultViewer.textView).y
+        let origin = view.convert(NSPoint.zero, from: backdrop)
+        return documentOffset - origin.x - origin.y
+    }
+
     /// The top of a line of `viewer` in `view`'s coordinates; the line after the last is its bottom.
     private func y(ofLine line: Int, in viewer: TextViewer?, for view: NSView?) -> CGFloat {
         guard let viewer, let view else { return 0 }
@@ -240,5 +288,45 @@ final class MergeColumnsView: NSView {
     override func layout() {
         super.layout()
         [oursConnector, theirsConnector].forEach { $0.reposition() }
+    }
+}
+
+private extension MergeColumnsModel.LineKind {
+    var diffKind: DiffLine.Kind {
+        switch self {
+        case .context: .context
+        case .added: .added
+        case .removed: .removed
+        }
+    }
+}
+
+/// A side's line numbers in its own file and the sign of each line against the base, as the diff view shows them; a removed base line has no number.
+@MainActor
+final class MergeSideColumn: TextViewerSideColumn {
+    private let lines: [MergeColumnsModel.SideLine]
+
+    init(lines: [MergeColumnsModel.SideLine]) {
+        self.lines = lines
+    }
+
+    var width: CGFloat { Theme.Diff.numberColumn + Theme.Diff.signColumn }
+
+    func draw(line index: Int, in rect: CGRect) {
+        guard lines.indices.contains(index) else { return }
+        let line = lines[index]
+        let font = Theme.mono
+        let top = rect.minY + (rect.height - ceil(font.ascender - font.descender + font.leading)) / 2
+        if let number = line.number {
+            let text = NSAttributedString(string: "\(number)", attributes: [.font: font, .foregroundColor: Theme.inkFaint])
+            text.draw(at: CGPoint(x: rect.minX + Theme.Diff.numberColumn - Theme.Diff.textInset - text.size().width, y: top))
+        }
+        let sign = switch line.kind {
+        case .added: "+"
+        case .removed: "−"
+        case .context: ""
+        }
+        let tint = DiffViewController.tint(of: line.kind.diffKind) ?? Theme.inkMuted
+        NSAttributedString(string: sign, attributes: [.font: font, .foregroundColor: tint]).draw(at: CGPoint(x: rect.minX + Theme.Diff.numberColumn + Theme.Diff.textInset / 2, y: top))
     }
 }

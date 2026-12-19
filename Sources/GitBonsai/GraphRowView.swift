@@ -30,14 +30,25 @@ final class GraphRowView: NSView {
         let layout = model.columns.layout(in: bounds.width)
         let textX = layout.commit.lowerBound + Theme.Cell.subjectLeading
 
+        // Open conflicts band the working directory row from the commit column on, drawn like an open conflict in the merge window: magenta, hatched so it does not rely on hue.
+        let conflictBand: CGRect? = if let counts = model.wipCounts, counts.conflicts > 0 {
+            CGRect(x: layout.commit.lowerBound, y: G.bandInset, width: bounds.width - layout.commit.lowerBound, height: height - 2 * G.bandInset)
+        } else {
+            nil
+        }
         if model.isSelected {
             Theme.surfaceSelected.setFill()
             bounds.fill()
+            // The band keeps its own colour on a selected row instead of mixing with the selection.
+            if let conflictBand {
+                Theme.surface0.setFill()
+                conflictBand.fill()
+            }
         }
-        // Open conflicts tint the working directory row from the commit column on, so it stands out in the history.
-        if let counts = model.wipCounts, counts.conflicts > 0 {
-            Theme.persimmon.withAlphaComponent(model.isSelected ? Theme.Wash.guide : Theme.Wash.pressed).setFill()
-            CGRect(x: layout.commit.lowerBound, y: G.bandInset, width: bounds.width - layout.commit.lowerBound, height: height - 2 * G.bandInset).fill()
+        if let band = conflictBand {
+            Theme.magenta.withAlphaComponent(model.isSelected ? Theme.Wash.guide : Theme.Wash.pressed).setFill()
+            band.fill()
+            Hatch.fill(NSBezierPath(rect: band), colour: Theme.magenta.withAlphaComponent(Theme.Conflict.hatchTint), phase: 0)
         }
         defer {
             beginDimming(context, model)
@@ -231,8 +242,8 @@ final class GraphRowView: NSView {
         if let counts = model.wipCounts {
             var x = textX
             if counts.conflicts > 0 {
-                Glyph.warning.draw(in: CGRect(x: x, y: midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: Theme.persimmon, context: context)
-                let text = NSAttributedString(string: String(localized: "history.wip.conflicts", defaultValue: "Conflicts in \(counts.conflicts) files", bundle: .module, comment: "Working directory row in the history while files have unresolved conflicts"), attributes: [.font: Theme.bodyStrong, .foregroundColor: Theme.persimmon])
+                Glyph.warning.draw(in: CGRect(x: x, y: midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: Theme.magenta, context: context)
+                let text = NSAttributedString(string: String(localized: "history.wip.conflicts", defaultValue: "Conflicts in \(counts.conflicts) files", bundle: .module, comment: "Working directory row in the history while files have unresolved conflicts"), attributes: [.font: Theme.bodyStrong, .foregroundColor: Theme.magenta])
                 let textX = x + Theme.Icon.small + G.counterGap
                 text.draw(at: CGPoint(x: textX, y: midY - text.size().height / 2))
                 x = textX + text.size().width + G.counterSpacing

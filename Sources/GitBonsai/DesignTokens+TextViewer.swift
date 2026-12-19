@@ -21,6 +21,9 @@ extension Theme {
         static let currentMatchWash: CGFloat = 0.5
         /// The selected text, over the washes of added and removed lines.
         static let selectionWash: CGFloat = 0.5
+        /// Distance and width of the diagonal stripes of a hatched line.
+        static let hatchSpacing = Space.s
+        static let hatchStroke = Stroke.hairline
         /// Lines above and below the visible ones that are highlighted ahead, so a short scroll shows colour at once.
         static let highlightMargin = 200
     }

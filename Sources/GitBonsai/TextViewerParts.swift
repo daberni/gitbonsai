@@ -89,6 +89,12 @@ final class TextViewerGutter: NSView {
                 wash.setFill()
                 rect.fill()
             }
+            let decoration = content.decorations[row.line]
+            for (colour, y) in [(decoration?.ruleAbove, rect.minY), (decoration?.ruleBelow, rect.maxY)] {
+                guard let colour else { continue }
+                colour.setFill()
+                CGRect(x: rect.minX, y: y - Theme.Stroke.hairline / 2, width: rect.width, height: Theme.Stroke.hairline).fill()
+            }
             if let side = content.sideColumn {
                 side.draw(line: row.line, in: rect)
             } else {
@@ -108,6 +114,10 @@ final class TextViewerBackdrop: NSView {
         Theme.surface0.setFill()
         bounds.fill()
         guard let viewer, let content = viewer.content else { return }
+        if let wash = viewer.backdropWash {
+            wash.setFill()
+            bounds.fill(using: .sourceOver)
+        }
         // Left of a gutter moved aside by a glass panel the backdrop continues the gutter, so no strip of the text's wash shows between panel and gutter.
         let gutterStart = max(convert(viewer.gutter.frame.origin, from: viewer).x, 0)
         let beforeGutter = CGRect(x: 0, y: bounds.minY, width: gutterStart, height: bounds.height)
@@ -115,13 +125,32 @@ final class TextViewerBackdrop: NSView {
         beforeGutter.fill()
         let document = content.document
         let lines = viewer.visibleLines()
-        for row in lines {
+        let decorated = lines.compactMap { row -> (row: (line: Int, y: CGFloat, height: CGFloat), rect: CGRect, decoration: TextViewerDecoration)? in
             let rowRect = CGRect(x: 0, y: convert(NSPoint(x: 0, y: row.y), from: viewer).y, width: bounds.width, height: row.height)
-            guard rowRect.intersects(dirtyRect), let decoration = content.decorations[row.line] else { continue }
-            if let wash = decoration.wash {
-                wash.setFill()
-                rowRect.fill()
+            guard rowRect.intersects(dirtyRect), let decoration = content.decorations[row.line] else { return nil }
+            return (row, rowRect, decoration)
+        }
+        for (_, rowRect, decoration) in decorated {
+            guard let wash = decoration.wash else { continue }
+            wash.setFill()
+            rowRect.fill()
+        }
+        // Adjacent rows with the same hatch share one fill, so the stripes run on unbroken.
+        var hatchRun: (rect: CGRect, colour: NSColor, phase: CGFloat, last: Int)?
+        for (row, rowRect, decoration) in decorated {
+            if let run = hatchRun, run.colour != decoration.hatch || run.last + 1 != row.line {
+                Hatch.fill(NSBezierPath(rect: run.rect), colour: run.colour, phase: run.phase)
+                hatchRun = nil
             }
+            guard let hatch = decoration.hatch else { continue }
+            if let run = hatchRun {
+                hatchRun = (run.rect.union(rowRect), hatch, run.phase, row.line)
+            } else {
+                hatchRun = (rowRect, hatch, CGFloat(row.line) * row.height - rowRect.minY, row.line)
+            }
+        }
+        if let run = hatchRun { Hatch.fill(NSBezierPath(rect: run.rect), colour: run.colour, phase: run.phase) }
+        for (row, rowRect, decoration) in decorated {
             if gutterStart > 0 {
                 for colour in [Theme.surface1, decoration.gutterWash].compactMap({ $0 }) {
                     colour.setFill()
@@ -135,6 +164,8 @@ final class TextViewerBackdrop: NSView {
             }
             if decoration.showsInvisibles { drawInvisibles(line: row.line, decoration: decoration, in: rowRect, document: document) }
         }
+        drawRules(in: lines, content: content)
+        drawCaretLine(in: lines, document: document)
         drawSelection(in: lines, document: document)
         drawMatches(in: lines)
         drawMissingNewlines(in: lines, content: content)
@@ -143,6 +174,30 @@ final class TextViewerBackdrop: NSView {
     private func rect(of range: NSRange) -> CGRect? {
         guard let viewer, let rect = viewer.rect(of: range) else { return nil }
         return convert(rect, from: viewer)
+    }
+
+    private func drawRules(in lines: [(line: Int, y: CGFloat, height: CGFloat)], content: TextViewer.Content) {
+        guard let viewer else { return }
+        for row in lines {
+            guard let decoration = content.decorations[row.line] else { continue }
+            let top = convert(NSPoint(x: 0, y: row.y), from: viewer).y
+            for (colour, y) in [(decoration.ruleAbove, top), (decoration.ruleBelow, top + row.height)] {
+                guard let colour else { continue }
+                colour.setFill()
+                CGRect(x: 0, y: y - Theme.Stroke.hairline / 2, width: bounds.width, height: Theme.Stroke.hairline).fill()
+            }
+        }
+    }
+
+    /// Over the line washes, so the caret's line shows on a band too; only while the caret selects nothing.
+    private func drawCaretLine(in lines: [(line: Int, y: CGFloat, height: CGFloat)], document: TextDocument) {
+        guard let viewer, let wash = viewer.caretLineWash else { return }
+        let selections = viewer.textView.selectionManager.textSelections.map(\.range)
+        guard selections.count == 1, let caret = selections.first, caret.length == 0 else { return }
+        let line = document.line(atOffset: caret.location)
+        guard let row = lines.first(where: { $0.line == line }) else { return }
+        wash.setFill()
+        CGRect(x: 0, y: convert(NSPoint(x: 0, y: row.y), from: viewer).y, width: bounds.width, height: row.height).fill(using: .sourceOver)
     }
 
     /// A line selected through its end is filled to the right edge, as in native text views, and shows `⏎` for its line break, so a selected blank line is visible too; grey while the text has no focus.

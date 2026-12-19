@@ -46,7 +46,15 @@ final class ConflictHeaderView: BarView {
     private var deletedFile: DeletedFile?
     let mergeWords = NSButton()
     let changes = NSTextField(labelWithString: "")
-    let nonConflicting = NSPopUpButton(frame: .zero, pullsDown: true)
+    /// "Apply non-conflicting:" with one segment per choice, so what it does reads without opening a menu.
+    let nonConflicting = NSStackView()
+    private let nonConflictingLabel = NSTextField(labelWithString: String(localized: "conflict.nonConflicting.label", defaultValue: "Apply non-conflicting:", bundle: .module, comment: "Label before the segments that put the changes only one side made into the result"))
+    private let nonConflictingChoice = NSSegmentedControl(labels: [
+        String(localized: "conflict.nonConflicting.ours", defaultValue: "Ours", bundle: .module, comment: "Segment that applies the non-conflicting changes of our side"),
+        String(localized: "conflict.nonConflicting.both", defaultValue: "Both", bundle: .module, comment: "Segment that applies the non-conflicting changes of both sides"),
+        String(localized: "conflict.nonConflicting.theirs", defaultValue: "Theirs", bundle: .module, comment: "Segment that applies the non-conflicting changes of their side"),
+    ], trackingMode: .momentary, target: nil, action: nil)
+    private static let nonConflictingSides: [Set<ConflictSide>] = [[.ours], [.ours, .theirs], [.theirs]]
     let wholeFile = NSPopUpButton(frame: .zero, pullsDown: true)
     let markResolved = PrimaryButton(title: String(localized: "conflict.markResolved", defaultValue: "Mark resolved", bundle: .module, comment: "Button that writes the result of a conflicted file and stages it"))
     let close = NSButton()
@@ -98,8 +106,14 @@ final class ConflictHeaderView: BarView {
         mergeWords.toolTip = mergeWordsToolTip
         mergeWords.target = self
         mergeWords.action = #selector(runMergeWords(_:))
-        nonConflicting.bezelStyle = .rounded
-        nonConflicting.toolTip = String(localized: "conflict.nonConflicting.toolTip", defaultValue: "Put the changes only one side made back into the result", bundle: .module, comment: "Tooltip of the pull-down that takes the non-conflicting changes of one or both sides")
+        nonConflictingLabel.font = Theme.caption
+        nonConflictingLabel.textColor = Theme.inkMuted
+        nonConflictingChoice.target = self
+        nonConflictingChoice.action = #selector(chooseNonConflicting(_:))
+        nonConflictingChoice.setAccessibilityIdentifier("conflict.nonConflicting")
+        nonConflicting.setViews([nonConflictingLabel, nonConflictingChoice], in: .leading)
+        nonConflicting.spacing = Theme.Space.s
+        nonConflicting.toolTip = String(localized: "conflict.nonConflicting.toolTip", defaultValue: "Put the changes only one side made back into the result", bundle: .module, comment: "Tooltip of the segments that take the non-conflicting changes of one or both sides")
         markResolved.target = self
         markResolved.action = #selector(runMarkResolved(_:))
         let closeSymbol = NSImage.SymbolConfiguration(pointSize: Theme.Icon.small, weight: .medium)
@@ -268,36 +282,30 @@ final class ConflictHeaderView: BarView {
         return entries
     }
 
-    /// The pull-down of non-conflicting changes, named after the two sides.
+    /// The segments of non-conflicting changes name the two sides in their tooltips.
     func showSides(_ sides: ConflictSides) {
-        nonConflicting.removeAllItems()
-        let face = String(localized: "conflict.nonConflicting", defaultValue: "Non-conflicting", bundle: .module, comment: "Pull-down that takes the changes only one side made into the result")
-        nonConflicting.addItem(withTitle: face)
-        let choices: [(String, Set<ConflictSide>)] = [
-            (String(localized: "conflict.nonConflicting.all", defaultValue: "Apply all non-conflicting changes", bundle: .module, comment: "Takes the changes only one side made, of both sides"), [.ours, .theirs]),
-            (RefString(LocalizedStringResource("conflict.nonConflicting.side", defaultValue: "Apply non-conflicting changes of \(sides.ours)", bundle: .module, comment: "Takes the changes only this side made; the argument is the branch")).plain, [.ours]),
-            (RefString(LocalizedStringResource("conflict.nonConflicting.side", defaultValue: "Apply non-conflicting changes of \(sides.theirs)", bundle: .module, comment: "Takes the changes only this side made; the argument is the branch")).plain, [.theirs]),
-        ]
-        for (title, sides) in choices {
-            let item = NSMenuItem(title: title, action: #selector(chooseNonConflicting(_:)), keyEquivalent: "")
-            item.target = self
-            item.representedObject = sides
-            nonConflicting.menu?.addItem(item)
+        for (segment, choice) in Self.nonConflictingSides.enumerated() {
+            nonConflictingChoice.setToolTip(Self.nonConflictingToolTip(choice, sides: sides), forSegment: segment)
         }
+    }
+
+    private static func nonConflictingToolTip(_ choice: Set<ConflictSide>, sides: ConflictSides) -> String {
+        guard choice.count == 1, let side = choice.first else {
+            return String(localized: "conflict.nonConflicting.all", defaultValue: "Apply all non-conflicting changes", bundle: .module, comment: "Takes the changes only one side made, of both sides")
+        }
+        let name = side == .ours ? sides.ours : sides.theirs
+        return RefString(LocalizedStringResource("conflict.nonConflicting.side", defaultValue: "Apply non-conflicting changes of \(name)", bundle: .module, comment: "Takes the changes only this side made; the argument is the branch")).plain
     }
 
     /// Mark resolved waits until no conflict is open; the word merge acts on the `mergeable` open conflicts (nil while git has not answered, which disables it without saying none is simple), the choice for open conflicts on all open ones.
     /// `changes` and `untaken` (per side, non-conflicting changes not in the result) are for the merge window.
     func showProgress(open: Int, mergeable: Int?, changes count: Int = 0, untaken: [ConflictSide: Int] = [:]) {
         changes.stringValue = String(localized: "conflict.changeCount", defaultValue: "\(count) changes", bundle: .module, comment: "Header of the merge window: how many places differ from the base")
-        let items = nonConflicting.menu?.items ?? []
-        if items.count == 4 {
-            items[1].isEnabled = untaken.values.reduce(0, +) > 0
-            items[2].isEnabled = (untaken[.ours] ?? 0) > 0
-            items[3].isEnabled = (untaken[.theirs] ?? 0) > 0
+        let all = untaken.values.reduce(0, +)
+        for (segment, choice) in Self.nonConflictingSides.enumerated() {
+            nonConflictingChoice.setEnabled(choice.contains { (untaken[$0] ?? 0) > 0 }, forSegment: segment)
         }
-        nonConflicting.autoenablesItems = false
-        nonConflicting.isEnabled = untaken.values.reduce(0, +) > 0
+        nonConflictingLabel.textColor = all > 0 ? Theme.inkMuted : Theme.inkFaint
         counter.stringValue = open == 0
             ? String(localized: "conflict.counterResolved", defaultValue: "All conflicts resolved", bundle: .module, comment: "Caption of the result column: no conflict is open")
             : String(localized: "conflict.counter", defaultValue: "\(open) conflicts open", bundle: .module, comment: "Caption of the result column: how many conflicts still need a decision")
@@ -365,9 +373,8 @@ final class ConflictHeaderView: BarView {
         case .markResolved, .resolve: onResolve?()
         }
     }
-    @objc private func chooseNonConflicting(_ sender: NSMenuItem) {
-        guard let sides = sender.representedObject as? Set<ConflictSide> else { return }
-        onApplyNonConflicting?(sides)
+    @objc private func chooseNonConflicting(_ sender: NSSegmentedControl) {
+        onApplyNonConflicting?(Self.nonConflictingSides[sender.selectedSegment])
     }
     @objc private func chooseWholeFile(_ sender: NSMenuItem) {
         guard let order = sender.representedObject as? [ConflictSide] else { return }
