@@ -6,6 +6,8 @@ import GitEngine
 protocol OperationBannerDelegate: AnyObject {
     /// Conflicts are open: the first conflicted file opens in the conflict view.
     func operationBannerDidRequestResolve()
+    /// Every open conflict is staged as it is on disk, conflict markers included.
+    func operationBannerDidRequestMarkAllResolved()
     /// The rebase waits for its plan; the sheet opens again.
     func operationBannerDidRequestPlan()
     func operationBannerDidStopOnConflicts(_ kind: OperationProgress.Kind, count: Int)
@@ -29,6 +31,7 @@ final class OperationBannerController: CommandProvider {
         view.isHidden = true
         view.onPrimary = { [weak self] in self?.performPrimary() }
         view.onSkip = { [weak self] in self?.perform(.skip) }
+        view.onMarkAllResolved = { [weak self] in self?.delegate?.operationBannerDidRequestMarkAllResolved() }
         view.onAbort = { [weak self] in self?.perform(.abort) }
     }
 
@@ -222,6 +225,7 @@ final class OperationBannerController: CommandProvider {
 final class OperationBannerView: NSView {
     var onPrimary: (() -> Void)?
     var onSkip: (() -> Void)?
+    var onMarkAllResolved: (() -> Void)?
     var onAbort: (() -> Void)?
 
     private let label = NSTextField(labelWithString: "")
@@ -232,22 +236,26 @@ final class OperationBannerView: NSView {
     private let buttons = NSStackView()
     /// The operation's text gets exactly the width it was fitted to; the label's own measure of name pills runs short.
     private lazy var labelWidth = label.widthAnchor.constraint(equalToConstant: 0)
-    /// Continue or Skip; Resolve takes its place while conflicts are open, with Skip Commit in its menu.
+    /// Continue or Skip; Resolve Conflicts takes its place while conflicts are open.
     private(set) lazy var primaryButton: NSButton = {
         let button = NSButton(title: "", target: self, action: #selector(primary))
         button.bezelStyle = .rounded
         return button
     }()
-    /// Resolve with Skip Commit in its menu: the system's split button.
+    /// Resolve Conflicts with Skip Commit and Mark all resolved in its menu: the system's split button.
     private(set) lazy var resolveButton: NSComboButton = {
         let menu = NSMenu()
         menu.addItem(skipCommitItem)
+        menu.addItem(markAllResolvedItem)
         skipCommitItem.target = self
+        markAllResolvedItem.target = self
+        markAllResolvedItem.toolTip = String(localized: "operation.banner.markAllResolvedIgnoringConflicts.toolTip", defaultValue: "Stages every conflicted file as it is (git add); their conflict markers stay in the files", bundle: .module, comment: "Tooltip of the banner menu item that marks every conflicted file resolved without resolving its conflicts")
         let button = NSComboButton(title: Self.resolveTitle.text, menu: menu, target: self, action: #selector(primary))
         button.style = .split
         return button
     }()
     private lazy var skipCommitItem = NSMenuItem(title: String(localized: "operation.banner.skipCommit", defaultValue: "Skip Commit", bundle: .module, comment: "Menu item of the Resolve button: leaves out the commit a rebase, cherry-pick or revert stopped at."), action: #selector(skip), keyEquivalent: "")
+    private(set) lazy var markAllResolvedItem = NSMenuItem(title: String(localized: "operation.banner.markAllResolvedIgnoringConflicts", defaultValue: "Mark all resolved, ignoring Conflicts", bundle: .module, comment: "Menu item of the banner's Resolve Conflicts button: stages every conflicted file as it is on disk, conflict markers included, like git add"), action: #selector(markAllResolved), keyEquivalent: "")
     private(set) lazy var abortButton: NSButton = {
         let button = NSButton(title: String(localized: "operation.banner.abort", defaultValue: "Abort", bundle: .module, comment: "Aborts a rebase, cherry-pick, revert or merge."), target: self, action: #selector(abortOperation))
         button.bezelStyle = .rounded
@@ -260,7 +268,7 @@ final class OperationBannerView: NSView {
 
     var text: String { RefText.plain(label.stringValue) + " · " + RefText.plain(stateLabel.stringValue) }
 
-    private static let resolveTitle = LocalizedStringResource("operation.banner.resolve", defaultValue: "Resolve", bundle: .module, comment: "Opens the first conflicted file of a stopped rebase, cherry-pick, revert or merge.")
+    private static let resolveTitle = LocalizedStringResource("operation.banner.resolveConflicts", defaultValue: "Resolve Conflicts", bundle: .module, comment: "Split button of the operation banner; opens the first conflicted file of a stopped rebase, cherry-pick, revert or merge.")
     private static let continueTitle = LocalizedStringResource("operation.banner.continue", defaultValue: "Continue", bundle: .module, comment: "Continues a rebase, cherry-pick, revert or merge.")
     private static let skipTitle = LocalizedStringResource("operation.banner.skip", defaultValue: "Skip", bundle: .module, comment: "Skips the current step of a rebase, cherry-pick or revert, which the conflict resolution left empty.")
 
@@ -355,6 +363,7 @@ final class OperationBannerView: NSView {
         resolveButton.isEnabled = isEnabled
         skipCommitItem.isHidden = !canSkip
         skipCommitItem.isEnabled = isEnabled
+        markAllResolvedItem.isEnabled = isEnabled
         primaryButton.isEnabled = isEnabled
         abortButton.isEnabled = isEnabled
         needsDisplay = true
@@ -392,5 +401,6 @@ final class OperationBannerView: NSView {
 
     @objc private func primary() { onPrimary?() }
     @objc private func skip() { onSkip?() }
+    @objc private func markAllResolved() { onMarkAllResolved?() }
     @objc private func abortOperation() { onAbort?() }
 }

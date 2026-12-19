@@ -13557,6 +13557,42 @@
         }
       }
     },
+    "operation.banner.markAllResolvedIgnoringConflicts" : {
+      "comment" : "Menu item of the banner's Resolve Conflicts button: stages every conflicted file as it is on disk, conflict markers included, like git add",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle als gelöst markieren, Konflikte ignorieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Mark all resolved, ignoring Conflicts"
+          }
+        }
+      }
+    },
+    "operation.banner.markAllResolvedIgnoringConflicts.toolTip" : {
+      "comment" : "Tooltip of the banner menu item that marks every conflicted file resolved without resolving its conflicts",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stagt jede Datei mit Konflikten so, wie sie ist (git add); ihre Konfliktmarker bleiben in den Dateien"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Stages every conflicted file as it is (git add); their conflict markers stay in the files"
+          }
+        }
+      }
+    },
     "operation.banner.noConflicts" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -13626,20 +13662,20 @@
         }
       }
     },
-    "operation.banner.resolve" : {
-      "comment" : "Opens the first conflicted file of a stopped rebase, cherry-pick, revert or merge.",
+    "operation.banner.resolveConflicts" : {
+      "comment" : "Split button of the operation banner; opens the first conflicted file of a stopped rebase, cherry-pick, revert or merge.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auflösen"
+            "value" : "Konflikte auflösen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Resolve"
+            "value" : "Resolve Conflicts"
           }
         }
       }

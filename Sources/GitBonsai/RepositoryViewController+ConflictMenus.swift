@@ -20,16 +20,23 @@ extension RepositoryViewController {
     }
 
     private func resolutionItems(for paths: [String], sides: ConflictSides) -> [MenuEntry] {
-        [mergeWordsItem(for: paths)] + ConflictResolutionUseCase.menuItems(for: paths, sides: sides, status: conflictStatus) { [weak self] resolution in
-            guard let self else { return }
-            Task {
-                do {
-                    try await conflictResolution.resolve(resolution)
-                } catch {
-                    prompter.report(error, title: LocalizedStringResource("failure.conflict.notResolved", defaultValue: "Conflict not resolved", bundle: .module))
-                }
-                filesDidChange()
+        [mergeWordsItem(for: paths)] + ConflictResolutionUseCase.menuItems(for: paths, sides: sides, status: conflictStatus) { [weak self] in self?.resolve($0) }
+    }
+
+    /// Stages the files as they are, conflict markers included: "Mark as resolved" of "Resolve all" and the banner's menu.
+    func markResolved(_ paths: [String]) {
+        guard !paths.isEmpty else { return }
+        resolve(.markResolved(paths))
+    }
+
+    private func resolve(_ resolution: ConflictResolutionUseCase.Resolution) {
+        Task {
+            do {
+                try await conflictResolution.resolve(resolution)
+            } catch {
+                prompter.report(error, title: LocalizedStringResource("failure.conflict.notResolved", defaultValue: "Conflict not resolved", bundle: .module))
             }
+            filesDidChange()
         }
     }
 

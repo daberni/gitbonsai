@@ -9,6 +9,10 @@ extension RepositoryViewController: OperationBannerDelegate {
         showConflict(path)
     }
 
+    func operationBannerDidRequestMarkAllResolved() {
+        markResolved(conflictStatus.openConflicts)
+    }
+
     func operationBannerDidRequestPlan() {
         interactiveRebase.resumePlan()
     }

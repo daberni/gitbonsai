@@ -92,6 +92,20 @@ final class ConflictFeedbackTests: XCTestCase {
         XCTAssertEqual(tab.prompter.reports, [])
     }
 
+    /// A merge has no Skip, yet the banner's menu still offers to mark every conflict resolved, which stages the files as they are, markers included.
+    func testBannerMarksAllResolvedDuringAMerge() async throws {
+        await runner.perform(failed: tab.told("Merge failed"), note: "git merge") { try await $0.merge("side") }
+        let banner = tab.controller.operationBanner.view
+        let menu = banner.resolveButton.menu
+        XCTAssertEqual(menu.items.filter { !$0.isHidden }, [banner.markAllResolvedItem])
+        XCTAssertTrue(banner.markAllResolvedItem.isEnabled)
+        let item = banner.markAllResolvedItem
+        _ = (item.target as AnyObject).perform(item.action, with: item)
+        try await waitUntil { self.tab.model.state.status?.conflicted.isEmpty == true }
+        XCTAssertTrue(try repo.git("show", ":a.txt").contains("<<<<<<<"))
+        XCTAssertTrue(banner.text.hasSuffix("no open conflicts"), banner.text)
+    }
+
     /// The banner counts the open conflicts and follows staging and unstaging without a new read of the operation.
     func testBannerCountFollowsStaging() async throws {
         let banner = tab.controller.operationBanner
