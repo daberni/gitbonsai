@@ -1,5 +1,6 @@
 import GitBonsaiCore
 import AppKit
+import Carbon.HIToolbox
 import CodeEditTextView
 import TextViewerModel
 
@@ -156,6 +157,7 @@ final class TextViewer: NSView {
 
     /// ⌘F, ⌘G, ⇧⌘G and ⌘L belong to the viewer while its text or find bar has the focus; elsewhere ⌘F stays the commit search.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if extendSelection(with: event) { return true }
         guard placement != .hunk, window?.firstResponder === textView || findBar.hasFocus else { return super.performKeyEquivalent(with: event) }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         switch (event.charactersIgnoringModifiers?.lowercased(), flags) {
@@ -172,6 +174,27 @@ final class TextViewer: NSView {
         }
         return true
     }
+
+    /// Shift with the arrow keys, Home, End, Page Up or Page Down extends or shrinks the selection, with Option by words and Command to the end of the line or text, as in a native text view. CodeEditTextView reads no keys while the text is read-only, and after such a move it scrolls to its whole selection, which for one across long lines lands at the end of the text; the viewer runs the move itself and brings only the end that moved into view. Key equivalents reach the viewer before the text's own key handling, read-only or editable.
+    private func extendSelection(with event: NSEvent) -> Bool {
+        guard window?.firstResponder === textView, event.modifierFlags.contains(.shift), Self.selectionKeys.contains(Int(event.keyCode)) else { return false }
+        let before = textView.selectionManager.textSelections.first?.range
+        let origin = scroll.contentView.bounds.origin
+        textView.interpretKeyEvents([event])
+        scroll.contentView.scroll(to: origin)
+        scroll.reflectScrolledClipView(scroll.contentView)
+        guard let before, let after = textView.selectionManager.textSelections.first?.range else { return true }
+        let movedEnd = after.location != before.location ? after.location : after.max
+        guard let rect = textView.layoutManager.rectForOffset(movedEnd) else { return true }
+        textView.scrollToVisible(rect)
+        // A hunk's text never scrolls vertically; the diff around it does, and only that way, since it reaches under the panels beside it.
+        guard placement == .hunk, let stack = superview?.superview else { return true }
+        let line = textView.convert(rect, to: stack)
+        stack.scrollToVisible(CGRect(x: stack.visibleRect.midX, y: line.minY, width: 1, height: line.height))
+        return true
+    }
+
+    private static let selectionKeys: Set<Int> = [kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow, kVK_Home, kVK_End, kVK_PageUp, kVK_PageDown]
 
     // MARK: Content
 

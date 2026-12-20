@@ -74,6 +74,24 @@ final class DiffHunkStack: NSView {
         window?.makeFirstResponder(self)
     }
 
+    /// A selection dragged out of a hunk's text scrolls the diff. The clip view reaches under the panels beside it, so AppKit's own autoscroll would wait for the pointer to leave the window; the edges here are those of the hunks' visible text.
+    override func autoscroll(with event: NSEvent) -> Bool {
+        guard let scroll = enclosingScrollView else { return super.autoscroll(with: event) }
+        let clip = scroll.contentView
+        let visible = clip.bounds
+        let point = convert(event.locationInWindow, from: nil)
+        let left = visible.minX + sideInsets.leading + Self.gutterWidth
+        let right = visible.maxX - sideInsets.trailing - scroll.contentInsets.right
+        let dx = point.x < left ? point.x - left : point.x > right ? point.x - right : 0
+        let dy = point.y < visible.minY ? point.y - visible.minY : point.y > visible.maxY ? point.y - visible.maxY : 0
+        guard dx != 0 || dy != 0 else { return false }
+        let target = clip.constrainBoundsRect(visible.offsetBy(dx: dx, dy: dy)).origin
+        guard target != visible.origin else { return false }
+        clip.scroll(to: target)
+        scroll.reflectScrolledClipView(clip)
+        return true
+    }
+
     private var hasFocusInside: Bool {
         guard let focus = window?.firstResponder as? NSView else { return false }
         return focus !== self && focus.isDescendant(of: self)

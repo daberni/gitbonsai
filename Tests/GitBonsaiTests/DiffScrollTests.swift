@@ -92,6 +92,20 @@ final class DiffScrollTests: XCTestCase {
         XCTAssertEqual(diff.fileViewer.sidewaysOffset, 0)
     }
 
+    /// The diff's clip view reaches under the panels and the overview ruler beside the hunks; a selection dragged past the hunks' visible text scrolls sideways before the pointer leaves the clip view.
+    func testDraggingPastTheVisibleTextScrollsSideways() async throws {
+        try await open("a.txt")
+        let diff = try XCTUnwrap(controller.diff)
+        let clip = diff.scroll.contentView
+        let textEdge = clip.bounds.maxX - diff.hunks.sideInsets.trailing - diff.scroll.contentInsets.right
+        let point = NSPoint(x: textEdge + 6, y: clip.bounds.midY)
+        XCTAssertLessThan(point.x, clip.bounds.maxX, "inside the clip view")
+        let location = diff.hunks.convert(point, to: nil)
+        let drag = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDragged, location: location, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        XCTAssertTrue(diff.hunks.autoscroll(with: drag))
+        XCTAssertEqual(clip.bounds.minX, 6)
+    }
+
     private func scroll(_ scroll: NSScrollView, toY y: CGFloat) {
         scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: y))
         scroll.reflectScrolledClipView(scroll.contentView)

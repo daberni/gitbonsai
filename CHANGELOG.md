@@ -13,6 +13,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Merge colours of their own: ours amber, theirs indigo, open conflicts hatched magenta, also in the history's conflict row; pending changes show in the result where they would land.
 - Non-conflicting changes are applied with Ours, Both and Theirs segments instead of a menu.
 
+### Fixed
+
+- Dragging a selection past the edge of a diff scrolls along, and Shift with the arrow keys extends or shrinks a selection in the diff, conflict and merge views.
+
 ## [0.8.0] - 2026-12-17
 
 ### Added
