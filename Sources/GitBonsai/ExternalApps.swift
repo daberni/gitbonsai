@@ -6,7 +6,7 @@ struct ExternalApp: Equatable {
     enum Opening: Equatable {
         /// `NSWorkspace.open(_:withApplicationAt:)` with the folder URL.
         case document
-        /// The app's binary inside the bundle, with these arguments before the folder path.
+        /// An executable inside the bundle, as a path relative to it, with these arguments before the folder path. Falls back to `document` when the bundle has no such file.
         case binary(String, arguments: [String])
         /// A URL scheme that takes the folder's path as `path` query item.
         case urlScheme(String)
@@ -29,17 +29,17 @@ enum ExternalApps {
         ExternalApp(name: "iTerm2", bundleID: "com.googlecode.iterm2"),
         ExternalApp(name: "Ghostty", bundleID: "com.mitchellh.ghostty"),
         ExternalApp(name: "Warp", bundleID: "dev.warp.Warp-Stable", opening: .urlScheme("warp://action/new_window")),
-        ExternalApp(name: "kitty", bundleID: "net.kovidgoyal.kitty", opening: .binary("kitty", arguments: ["--single-instance", "--directory"])),
-        ExternalApp(name: "WezTerm", bundleID: "com.github.wez.wezterm", opening: .binary("wezterm", arguments: ["start", "--cwd"])),
-        ExternalApp(name: "Alacritty", bundleID: "org.alacritty", opening: .binary("alacritty", arguments: ["--working-directory"])),
+        ExternalApp(name: "kitty", bundleID: "net.kovidgoyal.kitty", opening: .binary("Contents/MacOS/kitty", arguments: ["--single-instance", "--directory"])),
+        ExternalApp(name: "WezTerm", bundleID: "com.github.wez.wezterm", opening: .binary("Contents/MacOS/wezterm", arguments: ["start", "--cwd"])),
+        ExternalApp(name: "Alacritty", bundleID: "org.alacritty", opening: .binary("Contents/MacOS/alacritty", arguments: ["--working-directory"])),
     ]
 
-    /// Editors in the order the settings list them. All of them open a folder handed to the app as a project or workspace.
+    /// Editors in the order the settings list them. All of them open a folder handed to the app as a project or workspace, except that VS Code and its forks drop a folder handed to them while they launch and only restore their last windows; their bundled command-line tool opens it in both cases.
     static let editors: [ExternalApp] = [
-        ExternalApp(name: "Visual Studio Code", bundleID: "com.microsoft.VSCode"),
-        ExternalApp(name: "Visual Studio Code Insiders", bundleID: "com.microsoft.VSCodeInsiders"),
-        ExternalApp(name: "Cursor", bundleID: "com.todesktop.230313mzl4w4u92"),
-        ExternalApp(name: "Windsurf", bundleID: "com.exafunction.windsurf"),
+        ExternalApp(name: "Visual Studio Code", bundleID: "com.microsoft.VSCode", opening: vscodeCLI("code")),
+        ExternalApp(name: "Visual Studio Code Insiders", bundleID: "com.microsoft.VSCodeInsiders", opening: vscodeCLI("code-insiders")),
+        ExternalApp(name: "Cursor", bundleID: "com.todesktop.230313mzl4w4u92", opening: vscodeCLI("cursor")),
+        ExternalApp(name: "Windsurf", bundleID: "com.exafunction.windsurf", opening: vscodeCLI("windsurf")),
         ExternalApp(name: "Zed", bundleID: "dev.zed.Zed"),
         ExternalApp(name: "Sublime Text", bundleID: "com.sublimetext.4"),
         ExternalApp(name: "Nova", bundleID: "com.panic.Nova"),
@@ -65,8 +65,8 @@ enum ExternalApps {
     ]
 
     static let moreEditors: [ExternalApp] = [
-        ExternalApp(name: "VSCodium", bundleID: "com.vscodium"),
-        ExternalApp(name: "Code - OSS", bundleID: "com.visualstudio.code.oss"),
+        ExternalApp(name: "VSCodium", bundleID: "com.vscodium", opening: vscodeCLI("codium")),
+        ExternalApp(name: "Code - OSS", bundleID: "com.visualstudio.code.oss", opening: vscodeCLI("code-oss")),
         ExternalApp(name: "Zed Preview", bundleID: "dev.zed.Zed-Preview"),
         ExternalApp(name: "Sublime Text 3", bundleID: "com.sublimetext.3"),
         ExternalApp(name: "TextMate", bundleID: "com.macromates.TextMate"),
@@ -79,6 +79,10 @@ enum ExternalApps {
         ExternalApp(name: "RubyMine", bundleID: "com.jetbrains.rubymine"),
         ExternalApp(name: "RustRover", bundleID: "com.jetbrains.rustrover"),
     ]
+
+    private static func vscodeCLI(_ name: String) -> ExternalApp.Opening {
+        .binary("Contents/Resources/app/bin/\(name)", arguments: [])
+    }
 
     /// Editors and terminals are chosen the same way: detected apps, apps added in the settings, which of them the command bar offers, and a default.
     enum Kind: CaseIterable {
@@ -162,10 +166,16 @@ enum ExternalApps {
         switch app.opening {
         case .document:
             NSWorkspace.shared.open([item], withApplicationAt: appURL, configuration: NSWorkspace.OpenConfiguration(), completionHandler: finished)
-        case .binary(let name, let arguments):
+        case .binary(let path, let arguments):
+            let executable = appURL.appendingPathComponent(path)
+            guard FileManager.default.isExecutableFile(atPath: executable.path) else {
+                return open(item, in: ExternalApp(name: app.name, bundleID: app.bundleID), at: appURL, completion: completion)
+            }
             let process = Process()
-            process.executableURL = appURL.appendingPathComponent("Contents/MacOS/\(name)")
+            process.executableURL = executable
             process.arguments = arguments + [item.path]
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
             do {
                 try process.run()
                 completion?(nil)
