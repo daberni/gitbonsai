@@ -12,26 +12,15 @@ final class HistoryRowToolTips {
         let text: String
     }
 
-    /// AppKit keeps tooltip owners unretained, so each row view's owners live here until the view gets new ones.
-    private final class Owner: NSObject, NSViewToolTipOwner {
-        let text: String
-        init(_ text: String) { self.text = text }
-        func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String { text }
-    }
-
-    private var owners: [ObjectIdentifier: [Owner]] = [:]
-    private(set) var installed: [ObjectIdentifier: [Tip]] = [:]
+    private var regions: [ObjectIdentifier: ToolTipRegions] = [:]
 
     /// Replaces the view's tooltips with those of the model at the given row width.
     func install(on view: NSView, model: GraphRowContent, width: CGFloat) {
-        view.removeAllToolTips()
         let tips = Self.tips(for: model, width: width)
-        let viewOwners = tips.map { Owner($0.text) }
-        for (tip, owner) in zip(tips, viewOwners) {
-            view.addToolTip(NSRect(x: tip.range.lowerBound, y: 0, width: tip.range.upperBound - tip.range.lowerBound, height: Theme.Graph.rowHeight), owner: owner, userData: nil)
-        }
-        owners[ObjectIdentifier(view)] = viewOwners
-        installed[ObjectIdentifier(view)] = tips
+        let key = ObjectIdentifier(view)
+        let viewRegions = regions[key] ?? ToolTipRegions()
+        viewRegions.set(tips.map { ToolTipRegions.Region(rect: NSRect(x: $0.range.lowerBound, y: 0, width: $0.range.upperBound - $0.range.lowerBound, height: Theme.Graph.rowHeight), text: $0.text) }, on: view)
+        regions[key] = viewRegions
     }
 
     static func tips(for model: GraphRowContent, width: CGFloat) -> [Tip] {

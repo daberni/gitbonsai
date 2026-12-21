@@ -17,6 +17,8 @@ final class SidebarCellView: NSView {
     let plusButton = LinkButton(frame: .zero)
     /// Spins in a remote's slot while that remote is fetched.
     private let fetchSpinner = NSProgressIndicator()
+    /// The full text of every name the last draw cut off.
+    private let truncationToolTips = ToolTipRegions()
 
     init() {
         super.init(frame: .zero)
@@ -102,6 +104,13 @@ final class SidebarCellView: NSView {
         let slot = slotRect
         let textX = columnB.maxX + M.textGap
         let valueRight = valueRight
+        var cut: [ToolTipRegions.Region] = []
+        // Over a cut-off name its tooltip replaces the row's own, so it carries the row's along.
+        func noteCut(_ string: String, text: NSAttributedString, in rect: CGRect) {
+            guard ToolTipRegions.isCut(text, width: rect.width) else { return }
+            cut.append(.init(rect: rect, text: [string, toolTip].compactMap(\.self).joined(separator: "\n")))
+        }
+        defer { truncationToolTips.set(cut, on: self) }
 
         func drawValue(_ string: String, atY midY: CGFloat) -> CGFloat {
             guard !string.isEmpty else { return valueRight }
@@ -113,7 +122,9 @@ final class SidebarCellView: NSView {
         func drawText(_ string: String, font: NSFont, color: NSColor, x: CGFloat, midY: CGFloat, maxX: CGFloat) {
             let text = NSAttributedString(string: string, attributes: [.font: font, .foregroundColor: color])
             let height = text.size().height
-            text.draw(with: CGRect(x: x, y: midY - height / 2, width: max(maxX - x, M.minimumText), height: height), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            let textRect = CGRect(x: x, y: midY - height / 2, width: max(maxX - x, M.minimumText), height: height)
+            text.draw(with: textRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            noteCut(string, text: text, in: textRect)
         }
 
         switch node.item {
@@ -147,7 +158,9 @@ final class SidebarCellView: NSView {
                 }
             }
             let label = NSAttributedString(string: title.uppercased(with: AppLanguage.locale), attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
-            label.draw(with: CGRect(x: textX, y: rect.midY - label.size().height / 2, width: limit - textX, height: label.size().height), options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            let labelRect = CGRect(x: textX, y: rect.midY - label.size().height / 2, width: limit - textX, height: label.size().height)
+            label.draw(with: labelRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            noteCut(title, text: label, in: labelRect)
 
         case .worktree(let info, let isCurrent):
             let worktree = info.worktree

@@ -12,6 +12,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - The merge window shows each side as its diff against the base, dims the read-only sides and lets you edit the highlighted result column.
 - Merge colours of their own: ours amber, theirs indigo, open conflicts hatched magenta, also in the history's conflict row; pending changes show in the result where they would land.
 - Non-conflicting changes are applied with Ours, Both and Theirs segments instead of a menu.
+- Names the sidebar cuts off, and cut-off labels in the detail panel, rebase sheet and merge window, show their full text in a tooltip.
 
 ### Fixed
 

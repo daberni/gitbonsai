@@ -147,6 +147,7 @@ final class DetailView: NSView {
         header.attributedStringValue = NSAttributedString(string: title?.uppercased(with: AppLanguage.locale) ?? "", attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
         // The title gives way first when the SHA and parents do not fit beside it.
         header.lineBreakMode = .byTruncatingTail
+        header.allowsExpansionToolTips = true
         header.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
         func line(_ views: [NSView]) -> NSStackView {
             let row = NSStackView(views: views)
@@ -190,6 +191,7 @@ final class DetailView: NSView {
         field.textColor = color
         field.isSelectable = wraps
         field.lineBreakMode = wraps ? .byWordWrapping : .byTruncatingMiddle
+        field.allowsExpansionToolTips = !wraps
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return field
     }

@@ -71,6 +71,7 @@ final class ConflictHeaderView: BarView {
         super.init(edge: .bottom)
         counter.font = Theme.captionDigits
         counter.lineBreakMode = .byTruncatingTail
+        counter.allowsExpansionToolTips = true
         counter.setContentCompressionResistancePriority(.required, for: .horizontal)
         changes.font = Theme.captionDigits
         changes.textColor = Theme.inkMuted

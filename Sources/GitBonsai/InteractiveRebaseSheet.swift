@@ -62,11 +62,13 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         let target = model.namedRef?.pill ?? model.targetCommit.id.pill
         title.setText(LocalizedStringResource("rebase.sheet.heading", defaultValue: "Interactive Rebase \(model.branch.pill) onto \(target)", bundle: .module))
         title.lineBreakMode = .byTruncatingTail
+        title.allowsExpansionToolTips = true
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let keys = NSTextField(labelWithString: String(localized: "rebase.sheet.hint", defaultValue: "Newest on top · drag or ⌥↑ ⌥↓ to move, p r e s f d to choose the action · column edges can be dragged", bundle: .module))
         keys.font = Theme.caption
         keys.textColor = Theme.inkMuted
         keys.lineBreakMode = .byTruncatingTail
+        keys.allowsExpansionToolTips = true
         keys.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         let listFrame = RebaseCardView(content: list.scrollView)
@@ -86,6 +88,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         messageCaption.font = Theme.caption
         messageCaption.textColor = Theme.inkMuted
         messageCaption.lineBreakMode = .byTruncatingTail
+        messageCaption.allowsExpansionToolTips = true
         messageCaption.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         messageView.isAutomaticQuoteSubstitutionEnabled = false
         messageView.isAutomaticDashSubstitutionEnabled = false
@@ -97,6 +100,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
             label.font = Theme.caption
             label.textColor = Theme.inkMuted
             label.lineBreakMode = .byTruncatingTail
+            label.allowsExpansionToolTips = true
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
         var options: [NSView] = []

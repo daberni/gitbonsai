@@ -54,6 +54,7 @@ final class MergeColumnsView: NSView {
             caption.font = Theme.label
             caption.textColor = Theme.inkMuted
             caption.lineBreakMode = .byTruncatingTail
+            caption.allowsExpansionToolTips = true
         }
         arrange()
         for viewer in viewers {

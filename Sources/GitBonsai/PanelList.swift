@@ -69,6 +69,7 @@ final class PanelListView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
         noteLabel.font = Theme.caption
         noteLabel.textColor = Theme.inkFaint
         noteLabel.lineBreakMode = .byTruncatingTail
+        noteLabel.allowsExpansionToolTips = true
         noteLabel.isHidden = true
         busyIndicator.style = .spinning
         busyIndicator.controlSize = .mini
