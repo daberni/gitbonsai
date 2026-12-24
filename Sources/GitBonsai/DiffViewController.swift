@@ -40,6 +40,7 @@ final class DiffViewController: NSObject, CommandProvider {
             imageView.sideInsets = sideInsets
             hunksOverview.trailingInset = sideInsets.trailing
             fileOverview.trailingInset = sideInsets.trailing
+            scroll.scrollerInsets = NSEdgeInsets(top: 0, left: sideInsets.leading, bottom: 0, right: sideInsets.trailing)
         }
     }
     /// The embedded view's height, which follows its content.

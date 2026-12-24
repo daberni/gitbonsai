@@ -18,6 +18,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 - Open in editor reliably opens the repository in Visual Studio Code, its Insiders build, Cursor, Windsurf, VSCodium and Code - OSS, also when the editor is not running yet; before, a cold start sometimes only restored its last windows.
 - Dragging a selection past the edge of a diff scrolls along, and Shift with the arrow keys extends or shrinks a selection in the diff, conflict and merge views.
+- The diff's horizontal scroll bar no longer runs under the side panels.
 
 ## [0.8.0] - 2026-12-17
 
