@@ -142,6 +142,8 @@ public struct Conflict: Sendable, Hashable {
     public enum Content: Sendable, Hashable {
         /// Both sides have the file as text: the three-way merge with its changes and conflicts.
         case text(MergeDocument)
+        /// The conflict is resolved in the working tree; the file's text as it is on disk, still to be staged.
+        case resolved(String)
         /// At least one side is binary; only a whole side can be taken.
         case binary
         /// One side deleted or renamed the file away. The remaining side's text, when it is text, to show what keeping it means.

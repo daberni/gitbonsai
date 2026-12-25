@@ -13,13 +13,16 @@ package enum CommandRules {
         package var stagedCount: Int
         /// Changes in the working tree, including untracked files.
         fileprivate let unstagedCount: Int
+        /// Every unmerged file: git needs them all staged.
         fileprivate let conflictCount: Int
+        /// Those among them not yet resolved in the working tree.
+        fileprivate let openConflictCount: Int
         package var stashCount: Int
         package var operation: OperationProgress.Kind?
         /// The fetches, pulls and pushes the user started that still run.
         fileprivate let remoteRunning: Set<RemoteActivity.Kind>
 
-        package init(branch: Ref? = nil, headSHA: ObjectName? = nil, upstream: String? = nil, remotes: [Remote] = [], stagedCount: Int = 0, unstagedCount: Int = 0, conflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil, remoteRunning: Set<RemoteActivity.Kind> = []) {
+        package init(branch: Ref? = nil, headSHA: ObjectName? = nil, upstream: String? = nil, remotes: [Remote] = [], stagedCount: Int = 0, unstagedCount: Int = 0, conflictCount: Int = 0, openConflictCount: Int = 0, stashCount: Int = 0, operation: OperationProgress.Kind? = nil, remoteRunning: Set<RemoteActivity.Kind> = []) {
             self.branch = branch
             self.headSHA = headSHA
             self.upstream = upstream
@@ -27,6 +30,7 @@ package enum CommandRules {
             self.stagedCount = stagedCount
             self.unstagedCount = unstagedCount
             self.conflictCount = conflictCount
+            self.openConflictCount = openConflictCount
             self.stashCount = stashCount
             self.operation = operation
             self.remoteRunning = remoteRunning
@@ -41,6 +45,7 @@ package enum CommandRules {
                 stagedCount: status?.staged.count ?? 0,
                 unstagedCount: status?.unstaged.count ?? 0,
                 conflictCount: status?.conflicted.count ?? 0,
+                openConflictCount: status?.openConflicts.count ?? 0,
                 stashCount: stashCount,
                 operation: operation,
                 remoteRunning: remoteRunning
@@ -233,6 +238,8 @@ package enum CommandRules {
     package enum OperationStep: Equatable {
         /// Conflicts are open: the first conflicted file opens.
         case resolve
+        /// Every conflict is resolved in the working tree: the files are staged.
+        case markResolved
         case `continue`
         /// The resolution left the stopped step empty, so it is left out (`--skip`).
         case skip
@@ -241,7 +248,7 @@ package enum CommandRules {
     /// Mirrors `Worktree.continueOperation`: a conflict stop resolved to exactly HEAD (nothing staged) has nothing to commit. An edit stop, a failed exec, the plan and a merge always continue.
     package static func operationStep(_ state: State, stop: RebaseStop?) -> OperationStep {
         guard let operation = state.operation else { return .continue }
-        if state.conflictCount > 0 { return .resolve }
+        if state.conflictCount > 0 { return state.openConflictCount > 0 ? .resolve : .markResolved }
         let stoppedOnConflict: Bool = switch operation {
         case .merge: false
         case .cherryPick, .revert: true

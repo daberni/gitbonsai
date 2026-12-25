@@ -13,7 +13,10 @@ extension ConflictToolsUseCase {
         open.disabledReason = single == nil ? reason : nil
         let toolTitle = status.mergeTool.map { LocalizedStringResource("conflict.menu.openMergeTool", defaultValue: "Open in \($0)", bundle: .module, comment: "Opens the conflicted file in git's merge tool; the argument is git's name of the tool") } ?? LocalizedStringResource("conflict.menu.openMergeToolDefault", defaultValue: "Open in Merge Tool", bundle: .module)
         var tool = MenuEntry(toolTitle) { if let single { openMergeTool(single) } }
-        tool.disabledReason = mergeToolBlocker(for: single, isBinary: isBinary)?.text
+        // The tool starts from the conflict's three versions and would write over a resolution.
+        let isResolved = single.map(status.resolvedConflicts.contains) ?? false
+        let resolvedReason = LocalizedStringResource("conflict.menu.resolvedReason", defaultValue: "Already resolved; restore the conflict markers first", bundle: .module, comment: "Why the merge tool is disabled: the file on disk has no conflict left, and the tool would write over it")
+        tool.disabledReason = (isResolved ? resolvedReason : mergeToolBlocker(for: single, isBinary: isBinary))?.text
         tool.toolTip = "git mergetool --gui"
         let compares: [(LocalizedStringResource, ConflictStage)] = [
             (LocalizedStringResource("conflict.menu.compareBase", defaultValue: "with the common Base", bundle: .module, comment: "Entry of the Compare submenu: the working file against the merge base."), .base),

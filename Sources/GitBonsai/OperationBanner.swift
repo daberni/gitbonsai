@@ -6,7 +6,7 @@ import GitEngine
 protocol OperationBannerDelegate: AnyObject {
     /// Conflicts are open: the first conflicted file opens in the conflict view.
     func operationBannerDidRequestResolve()
-    /// Every open conflict is staged as it is on disk, conflict markers included.
+    /// Every unmerged file is staged as it is on disk, conflict markers included.
     func operationBannerDidRequestMarkAllResolved()
     /// The rebase waits for its plan; the sheet opens again.
     func operationBannerDidRequestPlan()
@@ -40,7 +40,7 @@ final class OperationBannerController: CommandProvider {
             setHidden(true)
             return
         }
-        let conflicts = viewModel.state.status?.conflicted.count ?? 0
+        let conflicts = viewModel.state.status?.openConflicts.count ?? 0
         // A merge names what it brings in, a rebase where it replays onto.
         let target = progress.kind == .merge ? progress.commit : progress.onto
         let state = viewModel.state.commandState
@@ -149,11 +149,12 @@ final class OperationBannerController: CommandProvider {
         return RefString(LocalizedStringResource("operation.abort.titleOf", defaultValue: "Abort \(label) of \(subject)?", bundle: .module, comment: "The arguments are git's operation (Rebase, Cherry-pick, Revert or Merge) and the branch or commit it works on."))
     }
 
-    /// The banner's one way forward, named after the state: open the conflicts, continue, or skip a step the resolution left empty.
+    /// The banner's one way forward, named after the state: open the conflicts, stage the files once all are resolved, continue, or skip a step the resolution left empty.
     func performPrimary() {
         guard let progress = viewModel.state.operationProgress else { return }
         switch CommandRules.operationStep(viewModel.state.commandState, stop: progress.stop) {
         case .resolve: delegate?.operationBannerDidRequestResolve()
+        case .markResolved: delegate?.operationBannerDidRequestMarkAllResolved()
         case .continue: perform(.continue)
         case .skip: perform(.skip)
         }
@@ -284,6 +285,7 @@ final class OperationBannerView: NSView {
 
     private static let resolveTitle = LocalizedStringResource("operation.banner.resolveConflicts", defaultValue: "Resolve Conflicts", bundle: .module, comment: "Split button of the operation banner; opens the first conflicted file of a stopped rebase, cherry-pick, revert or merge.")
     private static let continueTitle = LocalizedStringResource("operation.banner.continue", defaultValue: "Continue", bundle: .module, comment: "Continues a rebase, cherry-pick, revert or merge.")
+    private static let markResolvedTitle = LocalizedStringResource("conflict.markResolved", defaultValue: "Mark resolved", bundle: .module, comment: "Button that writes the result of a conflicted file and stages it")
     private static let skipTitle = LocalizedStringResource("operation.banner.skip", defaultValue: "Skip", bundle: .module, comment: "Skips the current step of a rebase, cherry-pick or revert, which the conflict resolution left empty.")
 
     init() {
@@ -348,7 +350,7 @@ final class OperationBannerView: NSView {
                 return String(localized: localized)
             }
         }
-        let plain = ([continueTitle, skipTitle].flatMap(titles)).map { title in
+        let plain = ([continueTitle, skipTitle, markResolvedTitle].flatMap(titles)).map { title in
             button.title = title
             return button.fittingSize.width
         }
@@ -372,7 +374,12 @@ final class OperationBannerView: NSView {
         glass.tintColor = resolving ? Theme.persimmon.withAlphaComponent(Theme.OperationBanner.warningTint) : nil
         resolveButton.isHidden = !resolving
         primaryButton.isHidden = resolving
-        primaryButton.title = (step == .skip ? Self.skipTitle : Self.continueTitle).text
+        let title = switch step {
+        case .skip: Self.skipTitle
+        case .markResolved: Self.markResolvedTitle
+        case .continue, .resolve: Self.continueTitle
+        }
+        primaryButton.title = title.text
         resolveButton.title = Self.resolveTitle.text
         resolveButton.isEnabled = isEnabled
         skipCommitItem.isHidden = !canSkip

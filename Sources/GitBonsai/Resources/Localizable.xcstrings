@@ -1855,13 +1855,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offene Konflikte"
+            "value" : "Konflikte noch nicht als gelöst markiert"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Unresolved conflicts"
+            "value" : "Conflicts not marked resolved yet"
           }
         }
       }
@@ -6775,6 +6775,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Open in Merge Tool"
+          }
+        }
+      }
+    },
+    "conflict.menu.resolvedReason" : {
+      "comment" : "Why the merge tool is disabled: the file on disk has no conflict left, and the tool would write over it",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schon gelöst; zuerst die Konfliktmarkierungen wiederherstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Already resolved; restore the conflict markers first"
           }
         }
       }
@@ -11835,6 +11853,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "conflict"
+          }
+        }
+      }
+    },
+    "files.state.resolved" : {
+      "comment" : "Note on a conflicted file row: the file on disk has no conflict left and only needs to be marked resolved",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gelöst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "resolved"
           }
         }
       }

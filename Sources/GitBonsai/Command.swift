@@ -228,7 +228,7 @@ extension CommandRules.Blocker: LocalizedError {
         case .noClosedTab: LocalizedStringResource("command.blocker.noClosedTab", defaultValue: "No closed tab", bundle: .module)
         case .noSuchTab: LocalizedStringResource("command.blocker.noSuchTab", defaultValue: "No tab at this place", bundle: .module)
         case .onlyOneTab: LocalizedStringResource("window.tabs.onlyOne", defaultValue: "Only one tab is open", bundle: .module)
-        case .conflicts: LocalizedStringResource("command.blocker.conflicts", defaultValue: "Unresolved conflicts", bundle: .module)
+        case .conflicts: LocalizedStringResource("command.blocker.conflicts", defaultValue: "Conflicts not marked resolved yet", bundle: .module)
         case .operationInProgress(let kind): LocalizedStringResource("command.blocker.operationInProgress", defaultValue: "\(kind.label) in progress", bundle: .module)
         case .remoteRunning(.fetch): LocalizedStringResource("command.blocker.fetchRunning", defaultValue: "Fetch is running", bundle: .module)
         case .remoteRunning(.pull): LocalizedStringResource("command.blocker.pullRunning", defaultValue: "Pull is running", bundle: .module)

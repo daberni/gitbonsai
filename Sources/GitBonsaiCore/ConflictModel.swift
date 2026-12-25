@@ -6,8 +6,8 @@ import GitEngine
 package final class ConflictModel {
     package enum Event {
         /// The tool `git mergetool --gui` opens in this repository; nil when git names none.
-        /// `keptChanges` is, for a file one side deleted, what the other side changed against the base; nil otherwise or when there is no base.
-        case loaded(Conflict, mergeTool: String?, keptChanges: FileDiff?)
+        /// `changes` is, for a file one side deleted, what the other side changed against the base, and for a resolved file its changes against ours; nil otherwise or when there are none.
+        case loaded(Conflict, mergeTool: String?, changes: FileDiff?)
         /// The path asked for is no longer unmerged.
         case noConflict(String)
         case failed(path: String, Error)
@@ -25,21 +25,24 @@ package final class ConflictModel {
         self.worktree = worktree
     }
 
-    package func show(path: String) {
+    /// `isResolved` is what the status says about the file: then its resolution on disk is loaded instead of the merge of its sides.
+    package func show(path: String, isResolved: Bool) {
         cancel()
         let worktree = worktree
         task = Task { [weak self] in
             async let mergeToolName = MergeTools.name(in: worktree)
             let conflict: Result<Conflict, Error>
-            do { conflict = .success(try await worktree.conflict(at: path)) } catch { conflict = .failure(error) }
-            var keptChanges: FileDiff?
+            do { conflict = .success(isResolved ? try await worktree.resolvedConflict(at: path) : try await worktree.conflict(at: path)) } catch { conflict = .failure(error) }
+            var changes: FileDiff?
             if case .success(let conflict) = conflict, let side = conflict.keptSide, conflict.stages.base != nil {
-                keptChanges = try? await worktree.diff(ofConflict: path, side: side == .ours ? .ours : .theirs)
+                changes = try? await worktree.diff(ofConflict: path, side: side == .ours ? .ours : .theirs)
+            } else if case .success(let conflict) = conflict, case .resolved = conflict.content {
+                changes = try? await worktree.diffAgainstOurs(ofConflict: path)
             }
             let mergeTool = await mergeToolName
             guard let self, !Task.isCancelled else { return }
             switch conflict {
-            case .success(let conflict): onEvent?(.loaded(conflict, mergeTool: mergeTool, keptChanges: keptChanges))
+            case .success(let conflict): onEvent?(.loaded(conflict, mergeTool: mergeTool, changes: changes))
             case .failure(let error as NoConflict): onEvent?(.noConflict(error.path))
             case .failure(let error): onEvent?(.failed(path: path, error))
             }

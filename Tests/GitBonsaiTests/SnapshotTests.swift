@@ -325,6 +325,31 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// A merge with one file resolved on disk and one open conflict: the list tells them apart, the conflict view shows the resolution to stage, and the banner leads on once no conflict is open.
+    func testResolvedConflict() async throws {
+        let folder = Self.folder("gitbonsai-snapshots-resolved")
+        try? FileManager.default.removeItem(at: folder)
+        let repo = try FixtureRepo(at: folder)
+        try StoppedMergeFixture.make(in: repo, conflicts: ["Leaves.txt", "Roots.txt"])
+        try repo.write("Leaves.txt", StoppedMergeFixture.resolution)
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            controller.showConflict("Leaves.txt")
+            try await waitUntil { controller.historyPane.current === controller.conflicts.view }
+            try await settle()
+            try Snapshot.assert(controller.view, named: "resolvedConflict-\(name)")
+            window.close()
+        }
+        try repo.git("checkout", "--ours", "Roots.txt")
+        try repo.git("add", "Roots.txt")
+        let (_, controller, window) = try await tab(in: repo, appearance: Self.looks[0].1)
+        controller.showWorkingDirectory()
+        window.setContentSize(NSSize(width: 900, height: Self.size.height))
+        try await settle()
+        try Snapshot.assert(controller.view, named: "resolvedConflict-allResolved")
+        window.close()
+    }
+
     /// The "Create Tag" form as the commit menu opens it, filled in.
     /// The command bar over the conflict view of a rebase that stopped: it opens below the operation banner, as it opens below the history header, never under the window's title bar.
     func testCommandBarOverConflictView() async throws {

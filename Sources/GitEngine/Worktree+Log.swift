@@ -29,7 +29,14 @@ extension Worktree {
     public func status(includeUntracked: Bool = true) async throws -> RepositoryStatus {
         let untracked = includeUntracked ? "all" : "no"
         let result = try await runner.run(["status", "--porcelain=v2", "-z", "--branch", "--untracked-files=\(untracked)"])
-        return MergeToolRuns.hidingTemporaryFiles(in: try StatusParser.parse(result.stdout), repositoryPath: path)
+        let status = MergeToolRuns.hidingTemporaryFiles(in: try StatusParser.parse(result.stdout), repositoryPath: path)
+        // When git cannot tell, every conflict counts as open.
+        guard status.hasConflicts, let resolved = try? await resolvedConflicts(among: status.conflicted), !resolved.isEmpty else { return status }
+        return RepositoryStatus(head: status.head, entries: status.entries.map { entry in
+            var entry = entry
+            entry.isResolved = resolved.contains(entry.path)
+            return entry
+        })
     }
     /// The IDs of the history in the order the history's `git log` lists them, for the stash commits and worktree HEADs it adds. Cheaper than the log: no message is read.
     public func historyOrder(_ order: HistoryOrder, stashCommits: [ObjectName], worktreeHeads: [ObjectName]) async throws -> [ObjectName] {

@@ -130,6 +130,38 @@ enum ConflictParser {
 
     static let newlineToken: Character = "\u{E002}"
 
+    /// `path NUL attribute NUL value NUL` of `git check-attr -z`, as values by attribute for each path.
+    static func parseAttributes(_ output: String) -> [String: [String: String]] {
+        let fields = output.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
+        var attributes: [String: [String: String]] = [:]
+        for index in stride(from: 0, to: fields.count - 2, by: 3) {
+            attributes[fields[index], default: [:]][fields[index + 1]] = fields[index + 2]
+        }
+        return attributes
+    }
+
+    /// `<name> <size> LF <content> LF` per blob of `git cat-file --batch=%(objectname) %(objectsize)`; an object git cannot find (`<name> missing`) is left out.
+    static func parseBlobs(_ output: Data) -> [ObjectName: Data] {
+        var blobs: [ObjectName: Data] = [:]
+        var rest = output[...]
+        while let end = rest.firstIndex(of: UInt8(ascii: "\n")) {
+            let header = String(decoding: rest[..<end], as: UTF8.self).split(separator: " ")
+            rest = rest[(end + 1)...]
+            guard header.count == 2, let size = Int(header[1]), size <= rest.count else { continue }
+            blobs[ObjectName(String(header[0]))] = Data(rest.prefix(size))
+            rest = rest.dropFirst(size + 1)
+        }
+        return blobs
+    }
+
+    /// Whether a line starts like one of git's conflict markers: `size` times `<` or `>`, then a space or the line's end. One left behind is enough for an open conflict.
+    static func hasMarkers(_ data: Data, size: Int) -> Bool {
+        data.split(separator: UInt8(ascii: "\n")).contains { line in
+            guard let first = line.first, first == UInt8(ascii: "<") || first == UInt8(ascii: ">"), line.prefix(while: { $0 == first }).count == size else { return false }
+            return line.count == size || [UInt8(ascii: " "), UInt8(ascii: "\r")].contains(line[line.startIndex + size])
+        }
+    }
+
     /// git's own test for binary content: a NUL byte among the first 8000 bytes.
     static func isBinary(_ data: Data) -> Bool {
         data.prefix(8000).contains(0)

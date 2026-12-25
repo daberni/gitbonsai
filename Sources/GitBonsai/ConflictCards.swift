@@ -82,8 +82,8 @@ final class ConflictChoiceView: NSView {
     }
 }
 
-/// A file one side deleted: what the other side changed against the base, as a diff over the whole file; the bar's red badge says which side deleted it. Without a base the kept file shows plain. The bar's Resolve… menu keeps or deletes it.
-final class ConflictDeletedFileView: NSView {
+/// A conflicted file with one version to look at, as a diff over the whole file: for a file one side deleted what the other side changed against the base, for a resolved file the result against ours. Without changes the file shows plain. The bar holds the choices.
+final class ConflictFileView: NSView {
     let viewer = TextViewer()
 
     override init(frame frameRect: NSRect) {
@@ -100,8 +100,8 @@ final class ConflictDeletedFileView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func show(_ conflict: Conflict, keptChanges: FileDiff?) {
-        let lines = keptChanges?.hunks.flatMap(\.lines) ?? Self.plainLines(of: conflict)
+    func show(_ conflict: Conflict, changes: FileDiff?) {
+        let lines = changes?.hunks.flatMap(\.lines) ?? Self.plainLines(of: conflict)
         var decorations: [Int: TextViewerDecoration] = [:]
         for (index, line) in lines.enumerated() {
             decorations[index] = DiffViewController.decoration(of: line.kind)
@@ -110,9 +110,14 @@ final class ConflictDeletedFileView: NSView {
         viewer.show(TextViewer.Content(document: document, language: SyntaxLanguage(path: conflict.path), decorations: decorations, sideColumn: DiffSideColumn(lines: lines)))
     }
 
-    /// The kept file as unchanged lines, for a conflict without a base to compare with.
+    /// The file as unchanged lines, when there is nothing to compare it with.
     private static func plainLines(of conflict: Conflict) -> [DiffLine] {
-        guard case .oneSided(let text?) = conflict.content else { return [] }
+        let text: String
+        switch conflict.content {
+        case .oneSided(let remaining?): text = remaining
+        case .resolved(let resolution): text = resolution
+        default: return []
+        }
         var texts = text.components(separatedBy: "\n")
         if texts.last == "" { texts.removeLast() }
         return texts.enumerated().map { index, text in

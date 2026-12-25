@@ -27,6 +27,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Dragging a selection past the edge of a diff scrolls along, and Shift with the arrow keys extends or shrinks a selection in the diff, conflict and merge views.
 - The diff's horizontal scroll bar no longer runs under the side panels.
 - Tab and ⌘⏎ work in the message of a new tag or squash.
+- Conflicts already resolved in your editor or by git's rerere are recognised and no longer overwritten.
 
 ## [0.8.0] - 2026-12-17
 

@@ -4,23 +4,27 @@ import GitEngine
 
 extension RepositoryViewController {
     /// The menu of conflicted files in the file list: resolving, then opening and comparing; the file list adds its own copy, open and Trash entries.
+    /// On one file taking a side is a choice about that file, also when it is resolved already; for several, resolved files keep their text.
     func conflictMenu(for paths: [String], sides: ConflictSides) -> [[MenuEntry]] {
         guard !paths.isEmpty else { return [] }
-        let resolution = resolutionItems(for: paths, sides: sides)
+        let replaceable = paths.count == 1 ? paths : paths.filter(conflictStatus.openConflicts.contains)
+        let resolution = resolutionItems(for: paths, replaceable: replaceable, sides: sides)
         let inspection = conflictTools.menuItems(for: paths, sides: sides, status: conflictStatus, prompter: prompter, openConflict: { [weak self] in self?.openConflictFromMenu($0) }, openMergeTool: { [weak conflicts] path in conflicts?.openMergeTool(for: path) })
         return [resolution, inspection]
     }
 
-    /// The menu of the Conflicts section's "Resolve all": every open conflict at once.
+    /// The menu of the Conflicts section's "Resolve all": every open conflict at once. Files already resolved can only be marked so.
     func resolveAllConflictsMenu() -> [[MenuEntry]] {
-        let paths = conflictStatus.openConflicts
+        let open = conflictStatus.openConflicts
+        let paths = open + conflictStatus.resolvedConflicts
         guard !paths.isEmpty else { return [] }
-        let items = resolutionItems(for: paths, sides: viewModel.state.conflictSides)
+        let items = resolutionItems(for: paths, replaceable: open, sides: viewModel.state.conflictSides)
         return [items, [conflictTools.logEntry(for: paths, prompter: prompter)]]
     }
 
-    private func resolutionItems(for paths: [String], sides: ConflictSides) -> [MenuEntry] {
-        [mergeWordsItem(for: paths)] + ConflictResolutionUseCase.menuItems(for: paths, sides: sides, status: conflictStatus) { [weak self] in self?.resolve($0) }
+    private func resolutionItems(for paths: [String], replaceable: [String], sides: ConflictSides) -> [MenuEntry] {
+        let open = paths.filter(conflictStatus.openConflicts.contains)
+        return (open.isEmpty ? [] : [mergeWordsItem(for: open)]) + ConflictResolutionUseCase.menuItems(for: paths, replaceable: replaceable, sides: sides, status: conflictStatus) { [weak self] in self?.resolve($0) }
     }
 
     /// Stages the files as they are, conflict markers included: "Mark as resolved" of "Resolve all" and the banner's menu.

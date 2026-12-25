@@ -17,7 +17,7 @@ enum HistoryRowModel {
             let unstaged = status.unstaged
             let added = unstaged.filter { $0.isUntracked || $0.worktreeState == .added }.count
             let deleted = unstaged.filter { $0.worktreeState == .deleted }.count
-            wipCounts = GraphRowContent.WipCounts(conflicts: status.conflicted.count, changed: unstaged.count - added - deleted, added: added, deleted: deleted, staged: status.staged.count)
+            wipCounts = GraphRowContent.WipCounts(conflicts: status.openConflicts.count, changed: unstaged.count - added - deleted + status.resolvedConflicts.count, added: added, deleted: deleted, staged: status.staged.count)
         }
         let subject = stash.map { "\($0.selector): \($0.message)" } ?? commit.subject
         let isMatch = search.isMatch(row: index)

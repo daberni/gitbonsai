@@ -136,7 +136,10 @@ final class DetailFilesController {
         }
         var result: [FileListView.Section] = []
         if status.hasConflicts {
-            let conflictRows = status.conflicted.map { FileRowView.Model(selection: FileSelection(path: $0.path, originalPath: nil, source: .unstaged), letter: "U", color: Theme.persimmon, stat: nil, note: String(localized: "files.state.conflict", defaultValue: "conflict", bundle: .module, comment: "Note on a file row: the file has unresolved conflicts"), state: .unmerged) }
+            let conflictRows = status.conflicted.map { entry in
+                let note = entry.isResolved ? String(localized: "files.state.resolved", defaultValue: "resolved", bundle: .module, comment: "Note on a conflicted file row: the file on disk has no conflict left and only needs to be marked resolved") : String(localized: "files.state.conflict", defaultValue: "conflict", bundle: .module, comment: "Note on a file row: the file has unresolved conflicts")
+                return FileRowView.Model(selection: FileSelection(path: entry.path, originalPath: nil, source: .unstaged), letter: "U", color: entry.isResolved ? Theme.moss : Theme.persimmon, stat: nil, note: note, state: .unmerged)
+            }
             result.append(FileListView.Section(title: String(localized: "detail.files.conflicts", defaultValue: "Conflicts  \(conflictRows.count)", bundle: .module, comment: "File list section header with its count"), rows: conflictRows, actions: [.init(title: String(localized: "detail.files.resolveAll", defaultValue: "Resolve all", bundle: .module, comment: "Link in the Conflicts section header; opens a menu that resolves every open conflict at once."), menu: { [weak self] in self?.resolveAllMenu?() ?? NSMenu() })], key: "conflicts"))
         }
         result += [

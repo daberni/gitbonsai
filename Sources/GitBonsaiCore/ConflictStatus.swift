@@ -3,13 +3,14 @@ import GitEngine
 @MainActor
 package final class ConflictStatus {
     private let state: RepositoryState
-    /// The conflicts whose sides git takes for binary, read again with every status that has conflicts.
+    /// The open conflicts git merges as binary, read again with every status that has conflicts.
     package private(set) var binary: Set<String> = []
     package private(set) var mergeTool: String?
     private var generation = 0
 
-    /// The files with an open conflict, as the last status read them.
-    package var openConflicts: [String] { state.status?.conflicted.map(\.path) ?? [] }
+    /// The unmerged files as the last status read them: with an open conflict, or resolved in the working tree and still to be staged.
+    package var openConflicts: [String] { state.status?.openConflicts.map(\.path) ?? [] }
+    package var resolvedConflicts: [String] { state.status?.resolvedConflicts.map(\.path) ?? [] }
 
     /// For opposite modify/delete conflicts, taking a side keeps only its files. Keep File keeps all of them.
     package func wholeFileChoices(for paths: [String]) -> (take: [ConflictSide], keep: Bool) {
@@ -43,8 +44,9 @@ package final class ConflictStatus {
             return
         }
         let worktree = state.worktree
+        let open = openConflicts
         Task {
-            let binary = (try? await worktree.binaryConflictPaths()) ?? []
+            let binary = (try? await worktree.binaryConflictPaths(among: open)) ?? []
             let tool = await MergeTools.name(in: worktree)
             guard current == generation else { return }
             self.binary = binary

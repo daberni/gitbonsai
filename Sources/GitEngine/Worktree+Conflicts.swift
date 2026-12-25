@@ -59,23 +59,76 @@ extension Worktree {
         return ConflictParser.parseStages(result.stdout)
     }
 
-    /// The unmerged paths whose two sides git takes for binary, so that only whole sides are offered for them: `git diff --numstat` of the two blobs counts no lines.
-    public func binaryConflictPaths() async throws -> Set<String> {
-        var binary: Set<String> = []
-        for (path, stages) in try await conflictStages() {
-            guard let ours = stages.ours, let theirs = stages.theirs else { continue }
-            let numstat = try await runner.run(["diff"] + MachineDiff(.numstat).arguments + [ours.oid.rawValue, theirs.oid.rawValue]).stdoutString
-            if numstat.hasPrefix("-\t-\t") { binary.insert(path) }
+    /// The unmerged paths among `paths` that both sides have and git merges as binary, so that only whole sides are offered for them: ours, theirs or the base is binary, or too large for the conflict view.
+    public func binaryConflictPaths(among paths: some Collection<String>) async throws -> Set<String> {
+        guard !paths.isEmpty else { return [] }
+        let stages = try await conflictStages().filter { path, stages in paths.contains(path) && stages.ours != nil && stages.theirs != nil }
+        let blobs = stages.mapValues { [$0.base, $0.ours, $0.theirs].compactMap { $0?.oid } }
+        let binary = try await binaryBlobs(among: Set(blobs.values.joined()))
+        return Set(blobs.filter { !binary.isDisjoint(with: $0.value) }.keys)
+    }
+
+    /// Reads all blobs in two git calls, however many there are. Their content decides as in git's merge, which ignores a path's `-diff` attribute; `git diff` by path would not.
+    private func binaryBlobs(among blobs: Set<ObjectName>) async throws -> Set<ObjectName> {
+        func input(_ names: Set<ObjectName>) -> Data { Data(names.map { "\($0.rawValue)\n" }.joined().utf8) }
+        guard !blobs.isEmpty else { return [] }
+        let sizes = try await runner.run(["cat-file", "--batch-check=%(objectname) %(objectsize)"], stdin: input(blobs)).stdoutString
+        let tooLarge = Set(sizes.split(separator: "\n").compactMap { line -> ObjectName? in
+            let fields = line.split(separator: " ")
+            guard fields.count == 2, let size = Int(fields[1]), size > Self.conflictTextLimit else { return nil }
+            return ObjectName(String(fields[0]))
+        })
+        let readable = blobs.subtracting(tooLarge)
+        guard !readable.isEmpty else { return tooLarge }
+        let contents = ConflictParser.parseBlobs(try await runner.run(["cat-file", "--batch=%(objectname) %(objectsize)"], stdin: input(readable)).stdout)
+        return tooLarge.union(contents.filter { ConflictParser.isBinary($0.value) }.keys)
+    }
+
+    /// The unmerged paths whose file in the working tree has no conflict left, whoever resolved it. git writes markers only where it merges both sides as text; anything else counts as open.
+    /// Files with markers, the usual case, are settled without a git call.
+    func resolvedConflicts(among conflicted: [StatusEntry]) async throws -> Set<String> {
+        var unmarked: [String: Data] = [:]
+        for entry in conflicted where entry.conflict == .bothModified || entry.conflict == .bothAdded {
+            guard let text = workingText(at: entry.path), !ConflictParser.hasMarkers(text, size: 7) else { continue }
+            unmarked[entry.path] = text
         }
-        return binary
+        guard !unmarked.isEmpty else { return [] }
+        let input = Data(unmarked.keys.map { $0 + "\0" }.joined().utf8)
+        let attributes = ConflictParser.parseAttributes(try await runner.run(["check-attr", "-z", "--stdin", "merge", "conflict-marker-size"], stdin: input).stdoutString)
+        let resolved = unmarked.filter { path, text in
+            // Another merge driver, or none, may leave a conflict without markers.
+            guard ["unspecified", "set", "text"].contains(attributes[path]?["merge"]) else { return false }
+            guard let size = attributes[path]?["conflict-marker-size"].flatMap(Int.init) else { return true }
+            return !ConflictParser.hasMarkers(text, size: size)
+        }
+        return Set(resolved.keys).subtracting(try await binaryConflictPaths(among: resolved.keys))
+    }
+
+    /// The file on disk where the conflict view could show it as text: a regular file, not too large and not binary.
+    private func workingText(at path: String) -> Data? {
+        let file = URL(fileURLWithPath: self.path.string).appendingPathComponent(path)
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: file.path), attributes[.type] as? FileAttributeType == .typeRegular, let size = attributes[.size] as? Int, size <= Self.conflictTextLimit else { return nil }
+        guard let data = try? Data(contentsOf: file), !ConflictParser.isBinary(data) else { return nil }
+        return data
     }
 
     /// One unmerged path with its stages and its content: for text on both sides the three-way merge of the stages, aligned from `git diff` of each side against the base, independent of what the working tree holds now.
     /// Throws `NoConflict` when the path is not unmerged.
     public func conflict(at path: String) async throws -> Conflict {
+        let stages = try await stages(of: path)
+        return Conflict(path: path, stages: stages, content: try await content(of: stages))
+    }
+
+    /// One unmerged path whose status says it is resolved, with the file as it is on disk; the conflict itself when that can no longer be read as text.
+    public func resolvedConflict(at path: String) async throws -> Conflict {
+        guard let data = workingText(at: path) else { return try await conflict(at: path) }
+        return Conflict(path: path, stages: try await stages(of: path), content: .resolved(Self.encoding(of: [data]).decode(data)))
+    }
+
+    private func stages(of path: String) async throws -> ConflictStages {
         let listed = try await runner.run(["ls-files", "-u", "-z", "--", path])
         guard let stages = ConflictParser.parseStages(listed.stdout)[path] else { throw NoConflict(path: path) }
-        return Conflict(path: path, stages: stages, content: try await content(of: stages))
+        return stages
     }
 
     private func content(of stages: ConflictStages) async throws -> Conflict.Content {
@@ -192,8 +245,10 @@ extension Worktree {
     }
 
     /// Writes the files with conflict markers again and makes them unmerged, also after they were marked resolved: git keeps the stages of a resolution until the operation ends.
+    /// A resolution rerere recorded for them is forgotten first, or its next run would put it back and never record a new one; without one, or with rerere off, forgetting does nothing.
     public func restoreConflictMarkers(_ paths: [String]) async throws {
         guard !paths.isEmpty else { return }
+        _ = try await runner.runWrite(["rerere", "forget", "--"] + paths)
         _ = try await runner.runWrite(["checkout", "-m", "--"] + paths)
     }
 

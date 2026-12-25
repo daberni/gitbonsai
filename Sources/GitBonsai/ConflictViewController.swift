@@ -5,6 +5,7 @@ import GitEngine
 /// The conflict view of one unmerged file, shown in the history pane in place of the graph like a diff.
 /// A text conflict shows the file unified: changes of one side are in it already, each open conflict shows ours above theirs with links to take ours, theirs, both or the word merge.
 /// "Resolve…" opens the three columns in their own window, on the same decisions, or the merge tool chosen in the settings; "Mark resolved" in the pane or the window writes the result and stages it.
+/// A file already resolved on disk, by an editor or by rerere, shows as it is there against ours, to mark resolved or to bring its conflict back.
 /// Other conflicts offer whole sides or deleting the file, which act at once. Decisions not yet marked resolved survive closing the view while the file's stages stay the same.
 @MainActor
 final class ConflictViewController: NSObject, CommandProvider {
@@ -25,7 +26,7 @@ final class ConflictViewController: NSObject, CommandProvider {
     private let scroll = NSScrollView()
     private let content = FlippedStack()
     let unified = UnifiedConflictView()
-    let deletedFile = ConflictDeletedFileView()
+    let fileView = ConflictFileView()
     private(set) var conflict: Conflict?
     private(set) var session: ConflictSession?
     private(set) var choiceView: ConflictChoiceView?
@@ -33,8 +34,8 @@ final class ConflictViewController: NSObject, CommandProvider {
     /// The tool `git mergetool --gui` opens in this repository; nil when git names none.
     private(set) var mergeTool: String?
     private let observers = NotificationObservers()
-    /// What runs once the conflict being loaded is in place, kept for Retry.
-    private var pendingReady: (() -> Void)?
+    /// The conflict being loaded and what runs once it is in place.
+    private var pending: (path: String, ready: (() -> Void)?)?
     /// Sessions with decisions not yet marked resolved, per path and stages; a merge window shares the one of its file.
     private var sessions: [String: ConflictSession] = [:]
     private(set) var windows: [String: MergeWindowController] = [:]
@@ -62,9 +63,10 @@ final class ConflictViewController: NSObject, CommandProvider {
         header.onFileAction = { [weak self] action in self?.perform(action) }
         header.onMergeWords = { [weak self] in if self?.session?.mergeAllWords() == false { NSSound.beep() } }
         header.onMarkResolved = { [weak self] in
-            guard let self, let session else { return }
-            markResolved(session)
+            guard let self else { return }
+            if let session { markResolved(session) } else if let path { run(.markResolved([path]), for: path) }
         }
+        header.onRestoreMarkers = { [weak self] in if let path = self?.path { self?.run(.restoreMarkers([path]), for: path) } }
         unified.onLink = { [weak self] link in self?.follow(link) }
         layout()
         observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.updateResolveButton() }
@@ -93,7 +95,7 @@ final class ConflictViewController: NSObject, CommandProvider {
         content.spacing = Theme.Conflict.cardGap
         content.edgeInsets = NSEdgeInsets(top: Theme.Conflict.padding, left: Theme.Conflict.padding, bottom: Theme.Conflict.padding, right: Theme.Conflict.padding)
         content.translatesAutoresizingMaskIntoConstraints = false
-        for subview in [header, scroll, unified, deletedFile] as [NSView] {
+        for subview in [header, scroll, unified, fileView] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(subview)
         }
@@ -111,10 +113,10 @@ final class ConflictViewController: NSObject, CommandProvider {
             unified.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             unified.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             unified.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            deletedFile.topAnchor.constraint(equalTo: header.bottomAnchor),
-            deletedFile.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            deletedFile.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            deletedFile.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            fileView.topAnchor.constraint(equalTo: header.bottomAnchor),
+            fileView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            fileView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            fileView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             content.topAnchor.constraint(equalTo: clip.topAnchor),
             content.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
             content.widthAnchor.constraint(equalTo: clip.widthAnchor),
@@ -125,23 +127,30 @@ final class ConflictViewController: NSObject, CommandProvider {
 
     /// Reads the conflict and only then replaces what is shown; `ready` runs once it is in place. A path that is no longer unmerged counts as resolved; any other failure is reported with Retry and keeps what is shown.
     func show(path: String, ready: (() -> Void)? = nil) {
-        pendingReady = ready
-        model.show(path: path)
+        pending = (path, ready)
+        model.show(path: path, isResolved: isResolved(path))
+    }
+
+    private func isResolved(_ path: String) -> Bool {
+        state.status?.resolvedConflicts.contains { $0.path == path } == true
     }
 
     private func handle(_ event: ConflictModel.Event) {
         switch event {
-        case .loaded(let conflict, let mergeTool, let keptChanges):
+        case .loaded(let conflict, let mergeTool, let changes):
             self.mergeTool = mergeTool
-            build(conflict, keptChanges: keptChanges)
-            pendingReady?()
-            pendingReady = nil
+            let ready = pending?.ready
+            pending = nil
+            // A resolved file is read again after every change in the working tree; unchanged, it keeps its place.
+            if conflict != self.conflict { build(conflict, changes: changes) }
+            updateResolveButton()
+            ready?()
         case .noConflict(let path):
-            pendingReady = nil
+            pending = nil
             onResolved?(path)
         case .failed(let path, let error):
-            let ready = pendingReady
-            pendingReady = nil
+            let ready = pending?.ready
+            pending = nil
             let retry = FailureAction(title: String(localized: "failure.action.retry", defaultValue: "Retry", bundle: .module), choice: { [weak self] in self?.show(path: path, ready: ready) })
             prompter.report(error, title: LocalizedStringResource("failure.conflict.notRead", defaultValue: "Conflict could not be read", bundle: .module), actions: [retry])
         case .resolved(let path):
@@ -163,18 +172,20 @@ final class ConflictViewController: NSObject, CommandProvider {
 
     func close() {
         model.cancel()
-        pendingReady = nil
+        pending = nil
         detach()
         conflict = nil
     }
 
-    /// After the working tree or index changed elsewhere: once the path has no conflict left, the view gives way; otherwise it stays as it is, decisions included.
+    /// After the working tree or index changed elsewhere: once the path has no conflict left, the view gives way. A file resolved on disk, or no longer so, is read again; otherwise the view stays as it is, decisions included.
     func reload() {
-        guard let path else { return }
-        model.checkResolved(path)
+        if let pending { return show(path: pending.path, ready: pending.ready) }
+        guard let conflict else { return }
+        let showsResolution = if case .resolved = conflict.content { true } else { false }
+        if showsResolution || isResolved(conflict.path) { show(path: conflict.path) } else { model.checkResolved(conflict.path) }
     }
 
-    private func build(_ conflict: Conflict, keptChanges: FileDiff?) {
+    private func build(_ conflict: Conflict, changes: FileDiff?) {
         detach()
         self.conflict = conflict
         content.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -185,32 +196,35 @@ final class ConflictViewController: NSObject, CommandProvider {
             model.findWordMerges(for: session)
             self.session = session
             observation = session.observe { [weak self] in self?.showSession() }
-            scroll.isHidden = true
-            unified.isHidden = false
-            deletedFile.isHidden = true
-            header.show(path: conflict.path, kind: conflict.kind, changes: session.resolution.changes.count)
+            showOnly(unified)
+            header.show(path: conflict.path, kind: conflict.kind, content: .text(changes: session.resolution.changes.count))
             showSession()
+        case .resolved:
+            // Its result would replace the resolution.
+            windows[conflict.path]?.close()
+            fileView.show(conflict, changes: changes)
+            showOnly(fileView)
+            header.show(path: conflict.path, kind: conflict.kind, content: .resolved)
         case .oneSided:
             // Shown like a diff of the deletion; the bar's Resolve… menu keeps or deletes the file.
-            deletedFile.show(conflict, keptChanges: keptChanges)
-            scroll.isHidden = true
-            unified.isHidden = true
-            deletedFile.isHidden = false
+            fileView.show(conflict, changes: changes)
+            showOnly(fileView)
             let deleted = conflict.keptSide.map { ConflictHeaderView.DeletedFile(keptSide: $0, explanation: state.conflictSides.explanation(of: conflict).plain) }
-            header.show(path: conflict.path, kind: conflict.kind, changes: nil, deletedFile: deleted)
+            header.show(path: conflict.path, kind: conflict.kind, content: deleted.map { .deletedFile($0) } ?? .wholeSides)
         case .binary, .none:
             let card = ConflictChoiceView(conflict: conflict, sides: state.conflictSides)
             card.onAction = { [weak self] action in self?.perform(action) }
             choiceView = card
             content.addArrangedSubview(card)
             card.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -2 * Theme.Conflict.padding).isActive = true
-            scroll.isHidden = false
-            unified.isHidden = true
-            deletedFile.isHidden = true
-            header.show(path: conflict.path, kind: conflict.kind, changes: nil)
+            showOnly(scroll)
+            header.show(path: conflict.path, kind: conflict.kind, content: .wholeSides)
         }
-        updateResolveButton()
         scrollToTop()
+    }
+
+    private func showOnly(_ shown: NSView) {
+        for view in [scroll, unified, fileView] as [NSView] { view.isHidden = view !== shown }
     }
 
     private func detach() {
@@ -304,11 +318,15 @@ final class ConflictViewController: NSObject, CommandProvider {
 
     // MARK: Resolving
 
-    /// Writes the result and stages it.
+    /// Writes the result and stages it. A file resolved on disk in the meantime keeps its text and is shown instead.
     func markResolved(_ session: ConflictSession) {
         guard let result = session.resolution.text else { return }
         let encoding = session.resolution.document.encoding
         let path = session.path
+        guard !isResolved(path) else {
+            windows[path]?.close()
+            return show(path: path)
+        }
         run(.result(path: path, text: result, encoding: encoding), for: path)
     }
 
@@ -327,7 +345,8 @@ final class ConflictViewController: NSObject, CommandProvider {
             } catch {
                 self?.prompter.report(error, title: LocalizedStringResource("failure.conflict.notResolved", defaultValue: "Conflict not resolved", bundle: .module))
             }
-            self?.model.checkResolved(path)
+            guard let self else { return }
+            if self.path == path { reload() } else { model.checkResolved(path) }
         }
     }
 
@@ -361,9 +380,9 @@ final class ConflictViewController: NSObject, CommandProvider {
 
     // MARK: - Commands
 
-    /// Only while the conflict view shows a file. Both ways to resolve it stay at hand here, whichever one "Resolve…" opens.
+    /// Only while the conflict view shows an open conflict. Both ways to resolve it stay at hand here, whichever one "Resolve…" opens.
     func commands(_ state: CommandRules.State) -> [Command] {
-        guard let conflict else { return [] }
+        guard let conflict, !isResolved(conflict.path) else { return [] }
         let keywords = Command.searchWords(LocalizedStringResource("conflict.command.keywords", defaultValue: "conflict, merge, resolve, mergetool", bundle: .module))
         var commands: [Command] = []
         if case .text = conflict.content {

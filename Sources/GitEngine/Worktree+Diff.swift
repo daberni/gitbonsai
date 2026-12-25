@@ -71,6 +71,13 @@ extension Worktree {
         return DiffParser.parse(result.stdout).first
     }
 
+    /// The working tree file of an unmerged path against ours, over the whole file. Nil when they are equal.
+    public func diffAgainstOurs(ofConflict path: String) async throws -> FileDiff? {
+        let arguments = Self.diffArguments(fullFile: true, whitespace: DiffWhitespace(), words: false)
+        let result = try await runner.run(["diff"] + arguments + [":2:\(path)", "--", path])
+        return DiffParser.parse(result.stdout).first
+    }
+
     private static func diffArguments(fullFile: Bool, whitespace: DiffWhitespace, words: Bool) -> [String] {
         var machineDiff = MachineDiff(.patch)
         machineDiff.textconv = true

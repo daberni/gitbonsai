@@ -33,6 +33,8 @@ public struct StatusEntry: Sendable, Hashable, Identifiable {
     public let isIgnored: Bool
     public let conflict: ConflictKind?
     public let isSubmodule: Bool
+    /// The path is still unmerged, but its conflict is resolved in the working tree, by an editor, a merge tool or rerere; git only needs the file staged.
+    public internal(set) var isResolved = false
 
     public init(path: String, originalPath: String?, indexState: FileState, worktreeState: FileState, isUntracked: Bool, isIgnored: Bool, conflict: ConflictKind?, isSubmodule: Bool) {
         self.path = path
@@ -61,6 +63,9 @@ public struct RepositoryStatus: Sendable, Hashable {
 
     public var staged: [StatusEntry] { entries.filter(\.isStaged) }
     public var unstaged: [StatusEntry] { entries.filter { $0.hasWorktreeChanges && $0.conflict == nil } }
+    /// Every unmerged path, which git needs staged before it continues or commits: the open conflicts and the resolved ones.
     public var conflicted: [StatusEntry] { entries.filter { $0.conflict != nil } }
+    public var openConflicts: [StatusEntry] { conflicted.filter { !$0.isResolved } }
+    public var resolvedConflicts: [StatusEntry] { conflicted.filter(\.isResolved) }
     public var hasConflicts: Bool { !conflicted.isEmpty }
 }

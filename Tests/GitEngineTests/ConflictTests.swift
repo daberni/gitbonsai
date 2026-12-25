@@ -327,7 +327,7 @@ final class ConflictTests: XCTestCase {
             main: { try self.writeData($0, "b.bin", Data([0, 1, 4])); try $0.write("t.txt", "main\n") })
         defer { fixture.remove() }
         let repo = fixture.worktree
-        let binary = try await repo.binaryConflictPaths()
+        let binary = try await repo.binaryConflictPaths(among: repo.conflictStages().keys)
         XCTAssertEqual(binary, ["b.bin"])
 
         let conflict = try await repo.conflict(at: "b.bin")

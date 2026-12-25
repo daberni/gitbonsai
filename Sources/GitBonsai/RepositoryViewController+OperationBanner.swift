@@ -3,14 +3,14 @@ import GitEngine
 
 extension RepositoryViewController: OperationBannerDelegate {
     func operationBannerDidRequestResolve() {
-        guard let path = viewModel.state.status?.conflicted.first?.path else { return }
+        guard let path = conflictStatus.openConflicts.first else { return }
         showWorkingDirectory()
         detail.files.selectedFiles = [FileSelection(path: path, originalPath: nil, source: .unstaged)]
         showConflict(path)
     }
 
     func operationBannerDidRequestMarkAllResolved() {
-        markResolved(conflictStatus.openConflicts)
+        markResolved(conflictStatus.openConflicts + conflictStatus.resolvedConflicts)
     }
 
     func operationBannerDidRequestPlan() {

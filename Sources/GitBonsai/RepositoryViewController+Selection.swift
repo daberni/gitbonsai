@@ -38,7 +38,7 @@ extension RepositoryViewController {
 
     /// The index or the working tree changed: the open diffs read their files again.
     func reloadDiffs() {
-        if historyPane.current === stackedDiff.view { stackedDiff.reload() } else { diff.reload() }
+        if historyPane.current === conflicts.view { conflicts.reload() } else if historyPane.current === stackedDiff.view { stackedDiff.reload() } else { diff.reload() }
     }
 
     /// The file list's selection follows the files the open diff now shows.
