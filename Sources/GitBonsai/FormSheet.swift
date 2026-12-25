@@ -23,10 +23,10 @@ final class FormSheet: NSObject, NSTextViewDelegate {
 
     static let messageKey = "message"
 
-    private let alert = NSAlert()
+    private let dialog: DialogSheet
     private let stack = NSStackView()
     private var fields: [(key: String, field: TextInput, required: Bool)] = []
-    private var checkboxes: [NSButton] = []
+    private var checkboxes: [Checkbox] = []
     private var refPicker: RefPicker?
     private var choices: [(key: String, popup: NSPopUpButton, values: [String])] = []
     private var messageView: NSTextView?
@@ -35,15 +35,13 @@ final class FormSheet: NSObject, NSTextViewDelegate {
 
     /// With `names`, the title stays short and the names show as full pills above `info`, as in a confirmation.
     init(title: LocalizedStringResource, names: RefString? = nil, info: LocalizedStringResource? = nil, confirm: LocalizedStringResource, isDestructive: Bool = false) {
+        dialog = DialogSheet(title: RefString(title), names: names, info: info.map(RefString.init))
         super.init()
-        let confirmButton = alert.addButton(withTitle: confirm.text)
-        confirmButton.hasDestructiveAction = isDestructive
-        confirmButton.setAccessibilityIdentifier("formSheet.confirm")
-        alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module)).setAccessibilityIdentifier("formSheet.cancel")
+        dialog.addButton(confirm.text, isDestructive: isDestructive).setAccessibilityIdentifier("formSheet.confirm")
+        dialog.addButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module)).setAccessibilityIdentifier("formSheet.cancel")
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = Theme.ActionSheet.rowSpacing
-        alert.setConfirmation(RefString(title), names: names, info: info.map(RefString.init), stack: stack)
     }
 
     /// `placeholder` is example input such as `feature/…`, shown as it is.
@@ -70,10 +68,8 @@ final class FormSheet: NSObject, NSTextViewDelegate {
     }
 
     func addCheckbox(_ title: LocalizedStringResource, checked: Bool) {
-        let title = RefString(title)
-        let box = RefCheckbox(checkboxWithTitle: title.plain, target: nil, action: nil)
-        if title.containsNames { box.refTitle = title }
-        box.state = checked ? .on : .off
+        let box = Checkbox(RefString(title))
+        box.isOn = checked
         box.setAccessibilityIdentifier("formSheet.checkbox.\(checkboxes.count)")
         checkboxes.append(box)
         stack.addArrangedSubview(box)
@@ -96,7 +92,7 @@ final class FormSheet: NSObject, NSTextViewDelegate {
         var text = Dictionary(uniqueKeysWithValues: fields.map { ($0.key, $0.field.stringValue) })
         if let messageView { text[Self.messageKey] = messageView.string }
         for choice in choices { text[choice.key] = choice.values[max(choice.popup.indexOfSelectedItem, 0)] }
-        return Values(text: text, selectedRef: refPicker?.selection?.ref, checked: checkboxes.map { $0.state == .on })
+        return Values(text: text, selectedRef: refPicker?.selection?.ref, checked: checkboxes.map(\.isOn))
     }
 
     private var isComplete: Bool {
@@ -107,27 +103,26 @@ final class FormSheet: NSObject, NSTextViewDelegate {
 
     func run(on window: NSWindow) async -> Values? {
         prepare()
-        guard await alert.beginSheet(on: window) == .alertFirstButtonReturn else { return nil }
+        guard await dialog.run(on: window) == 0 else { return nil }
         return values
     }
 
-    /// Sizes the accessory to its content and lays the alert out; called before the sheet is shown or rendered.
+    /// Lays the sheet out before it is shown.
     private func prepare() {
         fitMessage()
-        stack.layoutSubtreeIfNeeded()
-        stack.frame = NSRect(origin: .zero, size: stack.fittingSize)
-        alert.layout()
-        alert.window.initialFirstResponder = fields.first?.field.field ?? messageView
+        if !stack.arrangedSubviews.isEmpty { dialog.addContent(stack) }
+        dialog.layout()
+        dialog.window.initialFirstResponder = fields.first?.field.field ?? messageView
         // A long message opens at its first line, not wherever the text system scrolled while it was filled in.
         messageView?.setSelectedRange(NSRange(location: 0, length: 0))
         messageArea?.scrollToTop()
-        // Showing the sheet lays the alert out once more and moves the clip view; scroll back once it is up.
+        // Showing the sheet lays it out once more and moves the clip view; scroll back once it is up.
         DispatchQueue.main.async { [weak self] in self?.messageArea?.scrollToTop() }
     }
 
     func textDidChange(_ notification: Notification) {
         updateConfirm()
-        if fitMessage() { alert.layout() }
+        if fitMessage() { dialog.layout() }
     }
 
     /// Lets the message box follow its text between its minimum and maximum height; true when the height changed.
@@ -137,33 +132,36 @@ final class FormSheet: NSObject, NSTextViewDelegate {
         let wanted = min(max(area.contentHeight(width: Theme.ActionSheet.fieldWidth), Theme.ActionSheet.messageMinHeight), Theme.ActionSheet.messageMaxHeight)
         guard wanted != height.constant else { return false }
         height.constant = wanted
-        stack.layoutSubtreeIfNeeded()
-        stack.frame.size = stack.fittingSize
         return true
     }
 
-    /// A focused field gets Esc and Return before the alert's key equivalents, so the form presses the buttons itself: Esc cancels with the text kept as typed, Return in a single-line field confirms.
+    /// A focused field gets Esc and Return before the sheet's buttons, so the form answers itself: Esc cancels with the text kept as typed, Return in a single-line field confirms.
     private func fieldCommand(_ commandSelector: Selector) -> Bool {
-        if commandSelector == #selector(NSResponder.insertNewline(_:)), let confirm = alert.buttons.first, confirm.isEnabled {
+        if commandSelector == #selector(NSResponder.insertNewline(_:)), let confirm = dialog.buttons.first, confirm.isEnabled {
             confirm.performClick(nil)
             return true
         }
         return cancels(commandSelector)
     }
 
-    /// The multi-line message keeps Return for new lines.
+    /// The multi-line message keeps Return for new lines; Tab moves between the controls as in the other fields.
     func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-        cancels(commandSelector)
+        switch commandSelector {
+        case #selector(NSResponder.insertTab(_:)): textView.window?.selectNextKeyView(nil)
+        case #selector(NSResponder.insertBacktab(_:)): textView.window?.selectPreviousKeyView(nil)
+        default: return cancels(commandSelector)
+        }
+        return true
     }
 
     private func cancels(_ commandSelector: Selector) -> Bool {
-        guard commandSelector == #selector(NSResponder.cancelOperation(_:)), let cancel = alert.cancelButton else { return false }
-        cancel.performClick(nil)
+        guard commandSelector == #selector(NSResponder.cancelOperation(_:)) else { return false }
+        dialog.cancel()
         return true
     }
 
     private func updateConfirm() {
-        alert.buttons.first?.isEnabled = isComplete
+        dialog.buttons.first?.isEnabled = isComplete
     }
 
     private func makeField(key: String, value: String, placeholder: String, required: Bool) -> TextInput {
@@ -179,20 +177,5 @@ final class FormSheet: NSObject, NSTextViewDelegate {
 
     private func addRow(label: LocalizedStringResource, control: NSView) {
         stack.addArrangedSubview(SheetSupport.captionRow(label, control: control, width: Theme.ActionSheet.fieldWidth))
-    }
-}
-
-/// A checkbox whose title shows names as pills. In a sheet it keeps the pills as first drawn when the sheet takes another appearance, so the title is built again for each one.
-private final class RefCheckbox: NSButton {
-    var refTitle: RefString? { didSet { showRefTitle() } }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        showRefTitle()
-    }
-
-    private func showRefTitle() {
-        guard let refTitle, let font else { return }
-        attributedTitle = RefText.attributed(refTitle, font: font, color: Theme.ink)
     }
 }

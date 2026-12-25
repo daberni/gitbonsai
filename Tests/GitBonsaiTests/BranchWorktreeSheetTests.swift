@@ -136,7 +136,7 @@ final class BranchWorktreeSheetTests: XCTestCase {
         tab.controller.showBranchCreation(from: nil)
 
         let window = try await SheetUI.presented(on: parentWindow)
-        let checkout = try SheetUI.control(LabeledCheckbox.self, identifiedBy: "branchWorktree.checkout", in: window)
+        let checkout = try SheetUI.control(Checkbox.self, identifiedBy: "branchWorktree.checkout", in: window)
         XCTAssertFalse(checkout.isOn)
         XCTAssertFalse(checkout.isEnabled)
         let name = try SheetUI.control(NSTextField.self, identifiedBy: "branchWorktree.name", in: window)
@@ -165,7 +165,7 @@ final class BranchWorktreeSheetTests: XCTestCase {
         tab.controller.showBranchCreation(from: nil)
 
         let window = try await SheetUI.presented(on: parentWindow)
-        let checkout = try SheetUI.control(LabeledCheckbox.self, identifiedBy: "branchWorktree.checkout", in: window)
+        let checkout = try SheetUI.control(Checkbox.self, identifiedBy: "branchWorktree.checkout", in: window)
         XCTAssertTrue(checkout.isOn)
         let name = try SheetUI.control(NSTextField.self, identifiedBy: "branchWorktree.name", in: window)
         let create = try SheetUI.control(NSControl.self, identifiedBy: "branchWorktree.create", in: window)

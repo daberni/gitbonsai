@@ -20,9 +20,9 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     private let problem = NSTextField(labelWithString: "")
     /// Published commits are only mentioned, quietly: the push asks before `--force-with-lease`.
     private let hint = NSTextField(labelWithString: "")
-    private var updateRefsBox: NSButton?
-    private let startButton = NSButton(title: String(localized: "rebase.sheet.start", defaultValue: "Start Rebase", bundle: .module), target: nil, action: nil)
-    private let cancelButton = NSButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module), target: nil, action: nil)
+    private var updateRefsBox: Checkbox?
+    private let startButton = PushButton(String(localized: "rebase.sheet.start", defaultValue: "Start Rebase", bundle: .module))
+    private let cancelButton = PushButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
     /// The step whose message the editor shows.
     private var messageIndex: Int?
 
@@ -106,7 +106,9 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         var options: [NSView] = []
         do {
             // Always there, disabled without stacked branches, so another base never changes the layout.
-            let box = NSButton(checkboxWithTitle: String(localized: "rebase.sheet.updateRefs", defaultValue: "Move dependent branches along (--update-refs)", bundle: .module), target: self, action: #selector(updateRefsChanged(_:)))
+            let box = Checkbox(String(localized: "rebase.sheet.updateRefs", defaultValue: "Move dependent branches along (--update-refs)", bundle: .module))
+            box.target = self
+            box.action = #selector(updateRefsChanged(_:))
             box.toolTip = String(localized: "rebase.sheet.updateRefsToolTip", defaultValue: "Branches that point to commits in the range move with their commits", bundle: .module)
             updateRefsBox = box
             options.append(box)
@@ -174,7 +176,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
             buttons.trailingAnchor.constraint(equalTo: previewFrame.trailingAnchor),
             buttons.bottomAnchor.constraint(equalTo: notes.bottomAnchor),
         ])
-        updateRefsBox?.state = model.plan.updateRefs ? .on : .off
+        updateRefsBox?.isOn = model.plan.updateRefs
     }
 
     /// "3 commits afterwards, 1 dropped"; for an unchanged list onto another commit, how many move there.
@@ -221,7 +223,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         hint.setText(hintText)
         hint.toolTip = hintText.plain
         updateRefsBox?.isEnabled = !model.plan.branches.isEmpty
-        updateRefsBox?.state = model.plan.updateRefs ? .on : .off
+        updateRefsBox?.isOn = model.plan.updateRefs
         modelChanged()
     }
 

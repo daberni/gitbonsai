@@ -10,9 +10,8 @@ extension Theme {
         static let radius = Radius.sm
         static let padding = Space.m
         static let focusWidth: CGFloat = 2
-        static let checkbox: CGFloat = 16
-        static let checkboxRadius: CGFloat = 4
-        static let labelGap = Space.s
+        /// The accent colour chosen in System Settings, as every native control marks its focus.
+        static let focus = NSColor.controlAccentColor
     }
 
     /// Sheets that ask for the values of a commit action: name, folder, message.
@@ -78,7 +77,6 @@ extension Theme {
 
     /// The body of a confirmation: the names it acts on as full pills, then one sentence; also the rows of the "Delete everywhere" sheet.
     enum Confirmation {
-        static let width: CGFloat = 300
         static let wideWidth: CGFloat = 420
         /// Between the line of names and the sentence, and between groups of the delete sheet.
         static let spacing = Space.m
@@ -119,21 +117,31 @@ extension Theme {
         static let pickerAvatar: CGFloat = 20
     }
 
-    /// The sheet of a failed git command, and the disclosure with git's own output that it shares with the clone sheet.
     /// "Export diagnostics…" has the failure sheet's measure.
     enum Diagnostics {
-        static let width = Failure.width
-        static let padding = Failure.padding
-        static let spacing = Failure.spacing
+        static let width = Dialog.failureWidth + 2 * Dialog.padding
+        static let padding = Dialog.padding
+        static let spacing = Dialog.spacing
         static let listSpacing = Space.xs
     }
 
-    enum Failure {
-        static let width: CGFloat = 480
+    /// The buttons of every sheet that asks something.
+    enum Dialog {
+        /// The size macOS 26 gives the buttons of an alert.
+        static let buttonSize: NSControl.ControlSize = .large
+        /// The fill under white text, which stays above a contrast of 4.5:1 in both appearances; systemRed reaches 3.7:1.
+        @MainActor static let destructive = Theme.dynamic(0xd92d2a, 0xb53d27)
+        /// The width of the text; wider content or buttons widen a question, but buttons only up to a failure's width.
+        static let questionWidth: CGFloat = 300
+        static let failureWidth: CGFloat = 432
         static let padding = Space.xl
         static let spacing = Space.m
         static let buttonGap = Space.s
         static let glyph = Icon.large
+    }
+
+    /// The disclosure with git's own output, in the sheet of a failed git command and the clone sheet.
+    enum Failure {
         /// The output box grows with git's text up to this height, then scrolls.
         static let outputMaxHeight: CGFloat = 220
         static let outputMinHeight = TextField.height

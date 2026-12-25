@@ -75,7 +75,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         let form = tab.controller.commitFormController.view
         form.subjectText = "draft"
         form.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
-        XCTAssertFalse(try XCTUnwrap(form.subviews.compactMap { $0 as? PrimaryButton }.first).isEnabled)
+        XCTAssertFalse(try XCTUnwrap(form.subviews.compactMap { $0 as? PushButton }.first).isEnabled)
     }
 
     func testDetachedHeadOpensPushOptionsWithoutPushingTags() async throws {

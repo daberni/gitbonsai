@@ -18,8 +18,8 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
     /// Past the maximum height the body scrolls inside its box.
     private let bodyScroll = NSScrollView()
     private var bodyHeight: NSLayoutConstraint!
-    let saveButton = PrimaryButton(title: String(localized: "commit.editor.save", defaultValue: "Save", bundle: .module, comment: "Saves an edited commit message"))
-    let cancelButton = SecondaryButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
+    let saveButton = PushButton(String(localized: "commit.editor.save", defaultValue: "Save", bundle: .module, comment: "Saves an edited commit message"), role: .primary)
+    let cancelButton = PushButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
     private let note = NSTextField(labelWithString: "")
     private let original: String
     /// The height of the shown message the editor stands in for; nil lets the body grow with its text.
@@ -56,7 +56,7 @@ final class CommitMessageEditor: NSView, NSTextViewDelegate, MessageEditor {
         note.cell?.truncatesLastVisibleLine = true
         note.maximumNumberOfLines = 1
         note.stringValue = " "
-        saveButton.respondsToCommandReturn = true
+        saveButton.respondToCommandReturn()
         saveButton.toolTip = String(localized: "commit.editor.saveToolTip", defaultValue: "Save (⌘⏎)", bundle: .module)
         saveButton.target = self
         saveButton.action = #selector(savePressed(_:))

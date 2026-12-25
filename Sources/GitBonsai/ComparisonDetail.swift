@@ -13,7 +13,7 @@ final class ComparisonDetail: NSObject {
     let headline: NSTextField
     let command: NSTextField
     let note: NSTextField
-    let baseSwitch = LabeledCheckbox(title: String(localized: "detail.comparison.sinceBase", defaultValue: "since common base", bundle: .module, comment: "Checkbox: compare two commits from their merge base"))
+    let baseSwitch = Checkbox(String(localized: "detail.comparison.sinceBase", defaultValue: "since common base", bundle: .module, comment: "Checkbox: compare two commits from their merge base"))
     var filesHeader: FileListSummary?
     var list: FileListView?
     /// The file list was replaced after the base switch changed; an open diff follows its file.
@@ -87,7 +87,7 @@ final class ComparisonDetail: NSObject {
         startLoad { await $0.loadWorkingTreeFiles(against: base, replacing: true) }
     }
 
-    @objc private func toggleBase(_ sender: LabeledCheckbox) {
+    @objc private func toggleBase(_ sender: Checkbox) {
         sinceMergeBase = sender.isOn
         describe()
         startLoad { await $0.loadFiles(replacing: true) }

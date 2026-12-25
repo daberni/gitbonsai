@@ -10,9 +10,9 @@ final class RemoteSheet: NSViewController {
 
     let nameInput = TextInput(placeholder: "upstream")
     let urlInput = TextInput(placeholder: "https://github.com/owner/repository.git")
-    let fetchBox = LabeledCheckbox(title: String(localized: "sidebar.remote.form.fetchAfterAdding", defaultValue: "Fetch after adding", bundle: .module))
-    let confirmButton: PrimaryButton
-    let cancelButton = SecondaryButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
+    let fetchBox = Checkbox(String(localized: "sidebar.remote.form.fetchAfterAdding", defaultValue: "Fetch after adding", bundle: .module))
+    let confirmButton: PushButton
+    let cancelButton = PushButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
     let nameMessage = NSTextField(wrappingLabelWithString: "")
 
     private let mode: EditRemoteUseCase.Question.Mode
@@ -27,7 +27,7 @@ final class RemoteSheet: NSViewController {
         mode = question.mode
         repository = question.repository
         existing = question.existing
-        confirmButton = PrimaryButton(title: question.mode == .add ? String(localized: "sidebar.remote.add.title", defaultValue: "Add Remote", bundle: .module, comment: "Title of the sheet that adds a remote.") : String(localized: "sidebar.remote.form.save", defaultValue: "Save", bundle: .module, comment: "Button that saves a remote's new name and URL."))
+        confirmButton = PushButton(question.mode == .add ? String(localized: "sidebar.remote.add.title", defaultValue: "Add Remote", bundle: .module, comment: "Title of the sheet that adds a remote.") : String(localized: "sidebar.remote.form.save", defaultValue: "Save", bundle: .module, comment: "Button that saves a remote's new name and URL."), role: .primary)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -97,7 +97,7 @@ final class RemoteSheet: NSViewController {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = spacing
-        for view in views where !(view is LabeledCheckbox) {
+        for view in views where !(view is Checkbox) {
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         return stack

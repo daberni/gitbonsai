@@ -68,7 +68,7 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 
 - Fetch all remotes ⇧⌘F, one remote, with pruning, or tags only; optional automatic fetching every time the app becomes active (switching back within a few seconds does not fetch again) and periodically, less often on battery and never in Low Power Mode. While a repository fetches, its tab glows, and the light moves across the tab as the fetch progresses.
 - Pull ⇧⌘L as configured, fast-forward only, merge or rebase; pull a branch that is not checked out.
-- Push ⇧⌘U, push and set the upstream — also for a branch that is not checked out, from its menu — push tags. A rejected push offers to pull and push again or to overwrite with `--force-with-lease`.
+- Push ⇧⌘U, push and set the upstream — also for a branch that is not checked out, from its menu — push tags. A rejected push offers Pull & Push or Force Push, which overwrites with `--force-with-lease`.
 - Fast-forward any local branch to its upstream or to HEAD without checking it out.
 - Fast-forward and rebase carry uncommitted changes along, as pull does.
 - **Delete Branches…** removes a branch everywhere at once, locally and on its remotes, and shows whether its commits exist anywhere else.

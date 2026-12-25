@@ -257,9 +257,9 @@ final class OperationBannerView: NSView {
     private lazy var skipCommitItem = NSMenuItem(title: String(localized: "operation.banner.skipCommit", defaultValue: "Skip Commit", bundle: .module, comment: "Menu item of the Resolve button: leaves out the commit a rebase, cherry-pick or revert stopped at."), action: #selector(skip), keyEquivalent: "")
     private(set) lazy var markAllResolvedItem = NSMenuItem(title: String(localized: "operation.banner.markAllResolvedIgnoringConflicts", defaultValue: "Mark all resolved, ignoring Conflicts", bundle: .module, comment: "Menu item of the banner's Resolve Conflicts button: stages every conflicted file as it is on disk, conflict markers included, like git add"), action: #selector(markAllResolved), keyEquivalent: "")
     private(set) lazy var abortButton: NSButton = {
-        let button = NSButton(title: String(localized: "operation.banner.abort", defaultValue: "Abort", bundle: .module, comment: "Aborts a rebase, cherry-pick, revert or merge."), target: self, action: #selector(abortOperation))
-        button.bezelStyle = .rounded
-        button.hasDestructiveAction = true
+        let button = PushButton(String(localized: "operation.banner.abort", defaultValue: "Abort", bundle: .module, comment: "Aborts a rebase, cherry-pick, revert or merge."), role: .quietDestructive, size: .regular)
+        button.target = self
+        button.action = #selector(abortOperation)
         return button
     }()
     /// The banner floats over the history as a Liquid Glass capsule, tinted while conflicts are open.

@@ -13,12 +13,15 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Merge colours of their own: ours amber, theirs indigo, open conflicts hatched magenta, also in the history's conflict row; pending changes show in the result where they would land.
 - Non-conflicting changes are applied with Ours, Both and Theirs segments instead of a menu.
 - Names the sidebar cuts off, and cut-off labels in the detail panel, rebase sheet and merge window, show their full text in a tooltip.
+- Dialogs and forms use native buttons and checkboxes; solid red confirms losing work.
+- Dialogs for rejected pushes have shorter buttons.
 
 ### Fixed
 
 - Open in editor reliably opens the repository in Visual Studio Code, its Insiders build, Cursor, Windsurf, VSCodium and Code - OSS, also when the editor is not running yet; before, a cold start sometimes only restored its last windows.
 - Dragging a selection past the edge of a diff scrolls along, and Shift with the arrow keys extends or shrinks a selection in the diff, conflict and merge views.
 - The diff's horizontal scroll bar no longer runs under the side panels.
+- Tab and ⌘⏎ work in the message of a new tag or squash.
 
 ## [0.8.0] - 2026-12-17
 

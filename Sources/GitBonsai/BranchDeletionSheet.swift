@@ -8,31 +8,28 @@ final class BranchDeletionSheet: NSObject {
     private typealias M = Theme.Confirmation
     private let deletion: BranchDeletion
     private let worktree: Worktree?
-    private let alert = NSAlert()
-    private var boxes: [NSButton] = []
+    private let dialog = DialogSheet(title: RefString(LocalizedStringResource("branch.deleteBranches.title", defaultValue: "Delete Branches", bundle: .module)))
+    private var boxes: [Checkbox] = []
     private let commands = NSTextField(wrappingLabelWithString: "")
 
     private init(_ deletion: BranchDeletion, worktree: Worktree?) {
         self.deletion = deletion
         self.worktree = worktree
         super.init()
-        alert.alertStyle = .warning
-        alert.messageText = String(localized: "branch.deleteBranches.title", defaultValue: "Delete Branches", bundle: .module)
-        alert.addButton(withTitle: String(localized: "common.delete", defaultValue: "Delete", bundle: .module))
-        alert.addButton(withTitle: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
-        alert.buttons.first?.hasDestructiveAction = true
-        alert.accessoryView = body()
+        dialog.addButton(String(localized: "common.delete", defaultValue: "Delete", bundle: .module), isDestructive: true)
+        dialog.addButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
+        dialog.addContent(body())
     }
 
     /// The checked refs, or nil when cancelled.
     static func ask(_ deletion: BranchDeletion, with worktree: Worktree?, on window: NSWindow) async -> [BranchDeletion.Target]? {
         let sheet = BranchDeletionSheet(deletion, worktree: worktree)
-        guard await sheet.alert.beginSheet(on: window) == .alertFirstButtonReturn else { return nil }
+        guard await sheet.dialog.run(on: window) == 0 else { return nil }
         return sheet.checked
     }
 
     private var checked: [BranchDeletion.Target] {
-        zip(deletion.targets, boxes).filter { $0.1.state == .on }.map(\.0)
+        zip(deletion.targets, boxes).filter { $0.1.isOn }.map(\.0)
     }
 
     private var unmergedText: String { String(localized: "branch.deleteBranches.unmerged", defaultValue: "unmerged", bundle: .module, comment: "Badge of a ref whose commits are on no other branch.") }
@@ -44,8 +41,10 @@ final class BranchDeletionSheet: NSObject {
         stack.alignment = .leading
         stack.spacing = M.rowSpacing
         for target in deletion.targets {
-            let box = NSButton(checkboxWithTitle: "", target: self, action: #selector(toggled))
-            box.state = .on
+            let box = Checkbox("")
+            box.target = self
+            box.action = #selector(toggled)
+            box.isOn = true
             box.setAccessibilityLabel(target.ref.shortName)
             boxes.append(box)
             let pill = RefPillView(target.ref.shortName, kind: target.isRemote ? .remoteBranch : .branch, font: Theme.body)
@@ -101,7 +100,7 @@ final class BranchDeletionSheet: NSObject {
         let removesWorktree = worktree != nil && checked.contains { !$0.isRemote }
         let worktreeCommand = removesWorktree ? worktree.map { ["git worktree remove \($0.path.string)"] } ?? [] : []
         commands.stringValue = (worktreeCommand + checked.map(\.commandLine)).joined(separator: "\n")
-        alert.buttons.first?.isEnabled = !checked.isEmpty
+        dialog.buttons.first?.isEnabled = !checked.isEmpty
     }
 
     @objc private func toggled() {

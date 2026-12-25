@@ -46,7 +46,7 @@ final class PanelListView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
     let filterField = TextInput()
     /// "All" and one segment per scope; hidden without scopes.
     let scopeControl = NSSegmentedControl()
-    private lazy var searchButton = FieldIconButton(symbol: "magnifyingglass", label: String(localized: "panel.filter.search", defaultValue: "Filter", bundle: .module, comment: "Accessibility label of the magnifier in a panel list's filter field, which focuses the field."), target: self, action: #selector(focusFilter(_:)))
+    private lazy var searchButton = NSButton.fieldIcon("magnifyingglass", label: String(localized: "panel.filter.search", defaultValue: "Filter", bundle: .module, comment: "Accessibility label of the magnifier in a panel list's filter field, which focuses the field."), target: self, action: #selector(focusFilter(_:)))
     let tableView = NSTableView()
     private let scrollView = NSScrollView()
     private let emptyLabel = NSTextField(labelWithString: "")

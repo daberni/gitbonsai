@@ -1,5 +1,8 @@
 import Foundation
 
+/// A way forward that a failure offers, such as "Stash changes and try again". The first one is the sheet's default button.
+typealias FailureAction = Confirmation<@MainActor () -> Void>.Button
+
 /// How a repository tab asks and tells the user: forms, confirmations, save locations, reports of failed git commands, toasts and the way to the conflicts.
 /// One implementation per tab, shared by all its controllers.
 @MainActor
@@ -22,8 +25,8 @@ extension Prompting {
     }
 
     /// A question with a confirm button and Cancel; `destructive` marks the confirm button red. `names` are the refs it acts on, shown as full pills between the short title and `info`.
-    func confirm(_ title: LocalizedStringResource, names: RefString? = nil, info: LocalizedStringResource? = nil, button: LocalizedStringResource, destructive: Bool = true, style: Confirmation<Bool>.Style = .warning) async -> Bool {
-        await confirm(.question(title, names: names, info: info.map(RefString.init), confirm: button, destructive: destructive, style: style)).isConfirmed
+    func confirm(_ title: LocalizedStringResource, names: RefString? = nil, info: LocalizedStringResource? = nil, button: LocalizedStringResource, destructive: Bool = true) async -> Bool {
+        await confirm(.question(title, names: names, info: info.map(RefString.init), confirm: button, destructive: destructive)).isConfirmed
     }
 
     func report(_ error: Error, title: LocalizedStringResource, actions: [FailureAction] = []) {

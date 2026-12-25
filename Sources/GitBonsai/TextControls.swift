@@ -1,7 +1,7 @@
 import GitBonsaiCore
 import AppKit
 
-/// A rounded field background in `surface-2` with a hairline border that turns moss while its field has focus, and persimmon while its value is invalid.
+/// A rounded field background in `surface-2` with a hairline border that takes the accent colour while its field has focus, and persimmon while its value is invalid.
 final class FieldBox: NSView {
     var isFocused = false { didSet { needsDisplay = true } }
     var isInvalid = false { didSet { needsDisplay = true } }
@@ -12,7 +12,7 @@ final class FieldBox: NSView {
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: C.radius, yRadius: C.radius)
         Theme.surface2.setFill()
         path.fill()
-        (isInvalid ? Theme.persimmon : isFocused ? Theme.moss : Theme.hairline).setStroke()
+        (isInvalid ? Theme.persimmon : isFocused ? Theme.Control.focus : Theme.hairline).setStroke()
         path.lineWidth = isFocused ? C.focusWidth : Theme.Stroke.hairline
         path.stroke()
     }

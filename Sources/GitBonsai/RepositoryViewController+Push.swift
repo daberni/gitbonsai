@@ -18,9 +18,10 @@ extension RepositoryViewController: PushDelegate {
     func pushChoice(forRejected branch: Ref, upstream: Ref, canPullFirst: Bool, error: GitError) async -> PushUseCase.RejectedChoice {
         var buttons: [Confirmation<PushUseCase.RejectedChoice>.Button] = []
         if canPullFirst {
-            buttons.append(.init(title: String(localized: "push.rejected.pullAndPush", defaultValue: "Pull and Push again", bundle: .module), choice: .pullAndPushAgain))
+            buttons.append(.init(title: String(localized: "push.rejected.pullAndPush", defaultValue: "Pull & Push", bundle: .module, comment: "Pulls the new commits, then pushes again."), choice: .pullAndPushAgain))
         }
-        buttons.append(.init(title: String(localized: "push.rejected.force", defaultValue: "Overwrite with --force-with-lease", bundle: .module), choice: .forceWithLease, isDestructive: true))
+        let forceHint = String(localized: "push.rejected.force.toolTip", defaultValue: "Overwrites the remote branch with git push --force-with-lease", bundle: .module)
+        buttons.append(.init(title: String(localized: "push.rejected.force", defaultValue: "Force Push", bundle: .module), choice: .forceWithLease, isDestructive: true, toolTip: forceHint))
         let summary = LocalizedStringResource("push.rejected.summary", defaultValue: "\(upstream.pill) has commits that \(branch.pill) lacks.", bundle: .module)
         let title = LocalizedStringResource("failure.push.rejected", defaultValue: "Push rejected", bundle: .module)
         return await prompter.chooseFailureAction(title: title, summary: summary, details: error.details, buttons: buttons) ?? .leave

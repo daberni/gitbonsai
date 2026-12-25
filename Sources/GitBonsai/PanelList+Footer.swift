@@ -36,11 +36,10 @@ extension PanelListView {
     func rebuildFooter() {
         footer.arrangedSubviews.forEach { $0.removeFromSuperview() }
         footerButtons = actions.enumerated().map { index, action in
-            let button = NSButton(title: action.title, target: self, action: #selector(runAction(_:)))
+            let button = PushButton(action.title, role: action.isDestructive ? .quietDestructive : .standard, size: .small)
+            button.target = self
+            button.action = #selector(runAction(_:))
             button.tag = index
-            button.bezelStyle = .rounded
-            button.controlSize = .small
-            button.hasDestructiveAction = action.isDestructive
             footer.addArrangedSubview(button)
             return button
         }

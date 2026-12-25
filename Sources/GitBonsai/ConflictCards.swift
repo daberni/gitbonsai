@@ -13,7 +13,7 @@ enum ConflictFileAction: Equatable {
 final class ConflictChoiceView: NSView {
     typealias M = Theme.Conflict
     var onAction: ((ConflictFileAction) -> Void)?
-    private(set) var buttons: [(ConflictFileAction, SecondaryButton)] = []
+    private(set) var buttons: [(ConflictFileAction, PushButton)] = []
 
     init(conflict: Conflict, sides: ConflictSides) {
         super.init(frame: .zero)
@@ -23,8 +23,7 @@ final class ConflictChoiceView: NSView {
         sentence.setText(sides.explanation(of: conflict))
         var views: [NSView] = [sentence]
         for action in Self.actions(for: conflict) {
-            let button = SecondaryButton(title: Self.title(of: action, conflict: conflict))
-            if action == .delete { button.tint = Theme.persimmon }
+            let button = PushButton(Self.title(of: action, conflict: conflict), role: action == .delete ? .quietDestructive : .standard)
             button.target = self
             button.action = #selector(run(_:))
             buttons.append((action, button))
@@ -77,7 +76,7 @@ final class ConflictChoiceView: NSView {
         path.stroke()
     }
 
-    @objc private func run(_ sender: SecondaryButton) {
+    @objc private func run(_ sender: NSButton) {
         guard let action = buttons.first(where: { $0.1 === sender })?.0 else { return }
         onAction?(action)
     }

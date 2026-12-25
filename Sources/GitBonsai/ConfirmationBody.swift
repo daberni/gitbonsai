@@ -58,8 +58,7 @@ final class RefPillView: NSView {
     }
 }
 
-/// What a confirmation shows below its short title: the names it acts on as pills in the sidebar's text size, each on one line, then the sentence that says the consequence.
-/// It replaces NSAlert's message text, so names are never squeezed into the alert's title.
+/// The names a dialog acts on, below its short title: pills in the sidebar's text size, each on one line, so names are never squeezed into the title.
 /// Text next to a pill, such as a commit subject or a stash message, stays on the pill's line, on its baseline, cut at the end with the full text as tooltip.
 final class ConfirmationBody: NSView {
     private struct Item {
@@ -68,14 +67,13 @@ final class ConfirmationBody: NSView {
         let baseline: CGFloat
     }
 
-    init(names: RefString?, info: RefString?, width: CGFloat = Theme.Confirmation.width) {
+    init(names: RefString, width: CGFloat) {
         super.init(frame: NSRect(x: 0, y: 0, width: width, height: 0))
         let font = Theme.caption
         let gap = Theme.Confirmation.pillGap
         var y: CGFloat = 0
         var x: CGFloat = 0
         var line: [Item] = []
-        // An accessory this wide gives the alert its left-aligned layout, so the body is left-aligned like the title.
         func endLine() {
             guard !line.isEmpty else { return }
             let baseline = line.map(\.baseline).max() ?? 0
@@ -97,7 +95,7 @@ final class ConfirmationBody: NSView {
             line.append(Item(view: view, size: size, baseline: baseline))
             x += size.width + gap
         }
-        for part in names?.parts ?? [] {
+        for part in names.parts {
             switch part {
             case .name(let name, let kind):
                 let pill = RefPillView(name, kind: kind, font: Theme.body)
@@ -122,20 +120,7 @@ final class ConfirmationBody: NSView {
             }
         }
         endLine()
-        if let info {
-            if y > 0 { y += Theme.Confirmation.spacing - gap }
-            let label = NSTextField(wrappingLabelWithString: "")
-            label.font = font
-            label.setText(info)
-            label.preferredMaxLayoutWidth = width
-            let height = ceil(label.sizeThatFits(NSSize(width: width, height: .greatestFiniteMagnitude)).height)
-            label.frame = NSRect(x: 0, y: y, width: width, height: height)
-            addSubview(label)
-            y += height
-        } else if y > 0 {
-            y -= gap
-        }
-        frame.size.height = y
+        frame.size.height = max(y - gap, 0)
     }
 
     @available(*, unavailable)
@@ -143,6 +128,6 @@ final class ConfirmationBody: NSView {
 
     override var isFlipped: Bool { true }
 
-    /// The body lays its parts out by frame; in a stack view, such as an action form's, Auto Layout would otherwise give it no height and the next row would draw over it.
+    /// The body lays its parts out by frame; in the dialog's stack view, Auto Layout would otherwise give it no height and the next row would draw over it.
     override var intrinsicContentSize: NSSize { frame.size }
 }

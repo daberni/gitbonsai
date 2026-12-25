@@ -38,7 +38,7 @@ final class PromptedFlowTests: XCTestCase {
         try await waitUntil { form.subjectText == "c" }
         form.subjectText = "c, amended"
         form.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
-        let button = try XCTUnwrap(form.subviews.compactMap { $0 as? PrimaryButton }.first)
+        let button = try XCTUnwrap(form.subviews.compactMap { $0 as? PushButton }.first)
         XCTAssertTrue(button.isEnabled)
         button.performClick(nil)
         try await waitUntil { (try? self.subjects().first) == "c, amended" && !form.isAmend }
@@ -113,7 +113,7 @@ final class PromptedFlowTests: XCTestCase {
         let form = tab.controller.commitFormController.view
         form.subjectText = "include untracked"
         form.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
-        let button = try XCTUnwrap(form.subviews.compactMap { $0 as? PrimaryButton }.first)
+        let button = try XCTUnwrap(form.subviews.compactMap { $0 as? PushButton }.first)
         guard button.isEnabled else { return XCTFail("Commit All must enable submission with only an untracked file") }
         button.performClick(nil)
         try await waitUntil { form.subjectText.isEmpty }
@@ -149,7 +149,7 @@ final class PromptedFlowTests: XCTestCase {
 
         let sheet = try await SheetUI.presented(on: parent)
         let start = try SheetUI.control(RefPickerButton.self, identifiedBy: "branchWorktree.start", in: sheet)
-        let checkout = try SheetUI.control(LabeledCheckbox.self, identifiedBy: "branchWorktree.checkout", in: sheet)
+        let checkout = try SheetUI.control(Checkbox.self, identifiedBy: "branchWorktree.checkout", in: sheet)
         XCTAssertEqual(start.item?.kind, .head(branch: .localBranch("main")))
         XCTAssertTrue(checkout.isOn)
         try await submitCreation(in: sheet, on: parent, name: "topic")
@@ -171,7 +171,7 @@ final class PromptedFlowTests: XCTestCase {
 
         let sheet = try await SheetUI.presented(on: parent)
         let start = try SheetUI.control(RefPickerButton.self, identifiedBy: "branchWorktree.start", in: sheet)
-        let checkout = try SheetUI.control(LabeledCheckbox.self, identifiedBy: "branchWorktree.checkout", in: sheet)
+        let checkout = try SheetUI.control(Checkbox.self, identifiedBy: "branchWorktree.checkout", in: sheet)
         XCTAssertEqual(start.item?.ref, remote)
         XCTAssertEqual(start.item?.kind, .remoteBranch(remote: "origin"))
         if checkout.isOn { checkout.performClick(nil) }
@@ -258,7 +258,7 @@ final class PromptedFlowTests: XCTestCase {
         try XCTUnwrap(menu.entry("Create Branch…")).run()
 
         let sheet = try await SheetUI.presented(on: parent)
-        let worktree = try SheetUI.control(LabeledCheckbox.self, identifiedBy: "branchWorktree.worktree", in: sheet)
+        let worktree = try SheetUI.control(Checkbox.self, identifiedBy: "branchWorktree.worktree", in: sheet)
         worktree.performClick(nil)
         try await submitCreation(in: sheet, on: parent, name: "topic", path: path)
 
@@ -309,10 +309,9 @@ final class PromptedFlowTests: XCTestCase {
         defer { SheetUI.dismiss(on: parent); parent.close() }
         let presentation = Task { await form.run(on: parent) }
         let window = try await SheetUI.presented(on: parent)
-        let heading = try SheetUI.control(NSTextField.self, identifiedBy: "confirmation.heading", in: window)
+        let heading = try SheetUI.control(NSTextField.self, identifiedBy: "dialog.title", in: window)
         let content = try XCTUnwrap(window.contentView)
-        let body = try XCTUnwrap(SheetUI.descendants(of: content).compactMap { $0 as? ConfirmationBody }.first)
-        let infoLabel = try XCTUnwrap(body.subviews.compactMap { $0 as? NSTextField }.first)
+        let infoLabel = try XCTUnwrap(SheetUI.descendants(of: content).compactMap { $0 as? NSTextField }.first { $0 !== heading })
         XCTAssertEqual(heading.accessibilityLabel(), "Rename topic")
         XCTAssertTrue(heading.attributedStringValue.string.contains("\u{fffc}"))
         XCTAssertTrue(infoLabel.attributedStringValue.string.contains("\u{fffc}"))

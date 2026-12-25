@@ -21,7 +21,7 @@ extension RepositoryViewController: PullDelegate {
 
         let counts = RefString(LocalizedStringResource("branch.pull.divergedInfo", defaultValue: "Local has \(newCommits(diverged.ahead)), the upstream \(newCommits(diverged.behind)).", bundle: .module))
         let checkout = Confirmation<PullUseCase.DivergedWayOut>.Button(title: String(localized: "branch.pull.checkoutAndPull", defaultValue: "Checkout and Pull…", bundle: .module), choice: .checkoutAndPull)
-        let reset = Confirmation<PullUseCase.DivergedWayOut>.Button(title: String(localized: "branch.pull.resetTo", defaultValue: "Reset to \(diverged.upstream.shortName)", bundle: .module), choice: .reset)
+        let reset = Confirmation<PullUseCase.DivergedWayOut>.Button(title: String(localized: "branch.pull.resetTo", defaultValue: "Reset to \(diverged.upstream.shortName)", bundle: .module), choice: .reset, isDestructive: true)
         let question = Confirmation(title: RefString(Self.divergedBranchTitle), names: RefString(names: [diverged.branch, diverged.upstream], separator: " ↔ "), info: counts, buttons: [checkout, reset, .cancel])
         return await prompter.confirm(question).choice
     }

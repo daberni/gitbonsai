@@ -4,7 +4,7 @@ import GitEngine
 
 /// The closed ref picker: a field-like control showing the chosen ref with its glyph, the muted SHA and age or subject, and a chevron. A click or ↓ / Space opens the list.
 /// Like a pop-up button it takes the keyboard focus only with full keyboard access.
-final class RefPickerButton: KeyboardControl {
+final class RefPickerButton: NSControl {
     private typealias R = Theme.RefPicker
 
     var item: RefCatalog.Item? { didSet { needsDisplay = true; setAccessibilityValue(item?.title) } }
@@ -24,7 +24,18 @@ final class RefPickerButton: KeyboardControl {
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: R.height) }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    override var showsFocus: Bool { isOpen || super.showsFocus }
+    override var acceptsFirstResponder: Bool { isEnabled && NSApp.isFullKeyboardAccessEnabled }
+    override var canBecomeKeyView: Bool { acceptsFirstResponder && !isHiddenOrHasHiddenAncestor }
+
+    override func becomeFirstResponder() -> Bool {
+        needsDisplay = true
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        needsDisplay = true
+        return true
+    }
 
     override func mouseDown(with event: NSEvent) {
         guard isEnabled else { return }
@@ -32,9 +43,17 @@ final class RefPickerButton: KeyboardControl {
     }
 
     override func keyDown(with event: NSEvent) {
-        // Space opens it through `performClick`, as it presses any `KeyboardControl`.
-        guard [KeyCode.downArrow, KeyCode.upArrow].contains(event.keyCode), isEnabled else { return super.keyDown(with: event) }
+        if moveFocus(for: event) { return }
+        guard [KeyCode.downArrow, KeyCode.upArrow, KeyCode.space].contains(event.keyCode), isEnabled else { return super.keyDown(with: event) }
         onOpen?()
+    }
+
+    /// Tab and ⇧Tab move along the key view loop; a control that does not edit text has to ask for that itself. True when `event` was one of them.
+    private func moveFocus(for event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        guard event.keyCode == KeyCode.tab, modifiers.subtracting(.shift).isEmpty, let window else { return false }
+        if modifiers.contains(.shift) { window.selectPreviousKeyView(self) } else { window.selectNextKeyView(self) }
+        return true
     }
 
     override func performClick(_ sender: Any?) {
@@ -45,12 +64,12 @@ final class RefPickerButton: KeyboardControl {
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         typealias C = Theme.Control
-        let focus = showsFocus
+        let focus = isOpen || window?.firstResponder === self
         let inset = (focus ? C.focusWidth : Theme.Stroke.hairline) / 2
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: C.radius, yRadius: C.radius)
         Theme.surface2.setFill()
         path.fill()
-        (focus ? Theme.moss : Theme.hairline).setStroke()
+        (focus ? Theme.Control.focus : Theme.hairline).setStroke()
         path.lineWidth = focus ? C.focusWidth : Theme.Stroke.hairline
         path.stroke()
 

@@ -9,13 +9,13 @@ import System
 final class CloneSheet: NSObject {
     private let window: SheetWindow
     private let urlInput = TextInput(placeholder: String(localized: "clone.sheet.urlPlaceholder", defaultValue: "https://… or git@host:path.git", bundle: .module))
-    private lazy var destinationInput = TextInput(accessory: FieldIconButton(symbol: "folder", label: String(localized: "common.chooseEllipsis", defaultValue: "Choose …", bundle: .module), target: self, action: #selector(chooseDestination)))
+    private lazy var destinationInput = TextInput(accessory: NSButton.fieldIcon("folder", label: String(localized: "common.chooseEllipsis", defaultValue: "Choose …", bundle: .module), target: self, action: #selector(chooseDestination)))
     private var urlField: PlainTextField { urlInput.field }
     private var destinationField: PlainTextField { destinationInput.field }
-    private let submodules = NSButton(checkboxWithTitle: String(localized: "clone.sheet.submodules", defaultValue: "Include submodules", bundle: .module), target: nil, action: nil)
-    private let shallow = NSButton(checkboxWithTitle: String(localized: "clone.sheet.shallow", defaultValue: "Shallow clone: only the latest commit", bundle: .module), target: nil, action: nil)
-    private let cloneButton = NSButton(title: String(localized: "clone.sheet.clone", defaultValue: "Clone", bundle: .module, comment: "The clone sheet's confirm button."), target: nil, action: nil)
-    private let cancelButton = NSButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module), target: nil, action: nil)
+    private let submodules = Checkbox(String(localized: "clone.sheet.submodules", defaultValue: "Include submodules", bundle: .module))
+    private let shallow = Checkbox(String(localized: "clone.sheet.shallow", defaultValue: "Shallow clone: only the latest commit", bundle: .module))
+    private let cloneButton = PushButton(String(localized: "clone.sheet.clone", defaultValue: "Clone", bundle: .module, comment: "The clone sheet's confirm button."), role: .primary)
+    private let cancelButton = PushButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
     /// Under the destination: why the folder cannot take the clone.
     private let warning = NSTextField(wrappingLabelWithString: "")
     private let progressBar = ProgressBar()
@@ -127,7 +127,6 @@ final class CloneSheet: NSObject {
         failure.spacing = Theme.ActionSheet.labelSpacing
         failure.isHidden = true
         cloneButton.keyEquivalent = "\r"
-        cloneButton.bezelColor = Theme.moss
         cancelButton.keyEquivalent = "\u{1b}"
         let buttons = NSStackView(views: [NSView(), cancelButton, cloneButton])
         buttons.spacing = Theme.Space.s
@@ -294,7 +293,7 @@ final class CloneSheet: NSObject {
     }
 
     private var options: CloneOptions {
-        return CloneOptions(recurseSubmodules: submodules.state == .on, shallow: shallow.state == .on)
+        return CloneOptions(recurseSubmodules: submodules.isOn, shallow: shallow.isOn)
     }
 
     @objc private func chooseDestination() {
@@ -359,7 +358,7 @@ final class CloneSheet: NSObject {
             Theme.hairline.setFill()
             NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
             let filled = CGRect(x: 0, y: 0, width: max(bounds.width * min(max(fraction, 0), 1), bounds.height), height: bounds.height)
-            Theme.moss.setFill()
+            NSColor.controlAccentColor.setFill()
             NSBezierPath(roundedRect: filled, xRadius: radius, yRadius: radius).fill()
         }
     }

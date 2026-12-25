@@ -56,7 +56,7 @@ final class ConflictHeaderView: BarView {
     ], trackingMode: .momentary, target: nil, action: nil)
     private static let nonConflictingSides: [Set<ConflictSide>] = [[.ours], [.ours, .theirs], [.theirs]]
     let wholeFile = NSPopUpButton(frame: .zero, pullsDown: true)
-    let markResolved = PrimaryButton(title: String(localized: "conflict.markResolved", defaultValue: "Mark resolved", bundle: .module, comment: "Button that writes the result of a conflicted file and stages it"))
+    let markResolved = PushButton(String(localized: "conflict.markResolved", defaultValue: "Mark resolved", bundle: .module, comment: "Button that writes the result of a conflicted file and stages it"), role: .primary)
     let close = NSButton()
     private let leading = NSStackView()
     private let trailing = NSStackView()

@@ -26,9 +26,9 @@ final class CommitFormView: NSView, NSTextFieldDelegate, NSTextViewDelegate {
     private let bodyScroll = NSScrollView()
     private let body = PlainTextView()
     private let signing = NSTextField(labelWithString: "")
-    private let amend = LabeledCheckbox(title: String(localized: "commit.form.amend", defaultValue: "Amend", bundle: .module, comment: "Checkbox: amend the last commit instead of making a new one."))
-    private let signOff = LabeledCheckbox(title: String(localized: "commit.form.signOff", defaultValue: "Sign off", bundle: .module, comment: "Checkbox: add a Signed-off-by trailer with the committer's name."))
-    private let commit = PrimaryButton(title: String(localized: CommitFormView.title(of: .commit)))
+    private let amend = Checkbox(String(localized: "commit.form.amend", defaultValue: "Amend", bundle: .module, comment: "Checkbox: amend the last commit instead of making a new one."))
+    private let signOff = Checkbox(String(localized: "commit.form.signOff", defaultValue: "Sign off", bundle: .module, comment: "Checkbox: add a Signed-off-by trailer with the committer's name."))
+    private let commit = PushButton(String(localized: CommitFormView.title(of: .commit)), role: .primary)
 
     init() {
         super.init(frame: .zero)
@@ -42,7 +42,7 @@ final class CommitFormView: NSView, NSTextFieldDelegate, NSTextViewDelegate {
         amend.action = #selector(amendChanged(_:))
         commit.target = self
         commit.action = #selector(commitPressed(_:))
-        commit.respondsToCommandReturn = true
+        commit.respondToCommandReturn()
         commit.toolTip = String(localized: "commit.form.commitToolTip", defaultValue: "Commit (⌘⏎), commit all changes (⇧⌘⏎), amend the last Commit with this message (⌥⌘⏎)", bundle: .module, comment: "Tooltip of the commit button with its shortcuts.")
         buildSignOff()
         layout(views: [subjectBox, bodyBox, signOff, signing, amend, commit])
@@ -135,7 +135,7 @@ final class CommitFormView: NSView, NSTextFieldDelegate, NSTextViewDelegate {
             bodyBox.trailingAnchor.constraint(equalTo: subjectBox.trailingAnchor),
             bodyBox.heightAnchor.constraint(equalToConstant: M.bodyHeight),
             signOff.topAnchor.constraint(equalTo: bodyBox.bottomAnchor, constant: M.spacing),
-            signOff.trailingAnchor.constraint(equalTo: subjectBox.trailingAnchor),
+            signOff.leadingAnchor.constraint(equalTo: subjectBox.leadingAnchor),
             commit.topAnchor.constraint(equalTo: signOff.bottomAnchor, constant: M.spacing),
             commit.trailingAnchor.constraint(equalTo: subjectBox.trailingAnchor),
             commit.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -M.padding),

@@ -15,6 +15,14 @@ final class SheetWindow: NSWindow {
         onCancel?()
     }
 
+    /// ⌘⏎ answers like ⏎ also from a multi-line field, which keeps ⏎ for its own lines.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let isReturn = event.keyCode == KeyCode.return || event.keyCode == KeyCode.keypadEnter
+        guard isReturn, event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command, let onReturn else { return super.performKeyEquivalent(with: event) }
+        onReturn()
+        return true
+    }
+
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
         case KeyCode.escape: onCancel?()

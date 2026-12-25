@@ -7,8 +7,8 @@ import Foundation
 enum RefText {
     private typealias M = Theme.RefText
 
-    /// `color` nil leaves the text colour to the control, so a menu draws disabled and highlighted rows its own way.
-    static func attributed(_ string: RefString, font: NSFont, color: NSColor? = nil) -> NSAttributedString {
+    /// `color` nil leaves the text colour to the control, so a menu draws disabled and highlighted rows its own way. `appearance` fixes the pills' colours for a control that draws them outside its own appearance.
+    static func attributed(_ string: RefString, font: NSFont, color: NSColor? = nil, appearance: NSAppearance? = nil) -> NSAttributedString {
         let result = NSMutableAttributedString()
         var base: [NSAttributedString.Key: Any] = [.font: font]
         if let color { base[.foregroundColor] = color }
@@ -20,7 +20,7 @@ enum RefText {
                 // The name goes in once more as text too small and clear to see, before its pill: the control's plain text then reads
                 // "develop auschecken" instead of "￼ auschecken", so type-select in menus, VoiceOver and copying keep the name.
                 result.append(NSAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: M.hiddenSize), .foregroundColor: NSColor.clear]))
-                result.append(pill(name, kind: kind, font: font))
+                result.append(pill(name, kind: kind, font: font, appearance: appearance))
             }
         }
         return result
@@ -31,9 +31,9 @@ enum RefText {
         text.replacingOccurrences(of: "\u{FFFC}", with: "")
     }
 
-    private static func pill(_ name: String, kind: RefKind, font: NSFont) -> NSAttributedString {
+    private static func pill(_ name: String, kind: RefKind, font: NSFont, appearance: NSAppearance?) -> NSAttributedString {
         let metrics = PillMetrics(kind, like: font)
-        let image = pillImage(name, kind: kind, metrics: metrics)
+        let image = pillImage(name, kind: kind, metrics: metrics, appearance: appearance)
         let attachment = NSTextAttachment()
         attachment.image = image
         attachment.bounds = CGRect(x: 0, y: -metrics.baselineFromBottom, width: image.size.width, height: image.size.height)
@@ -105,7 +105,7 @@ enum RefText {
         }
     }
 
-    private static func pillImage(_ name: String, kind: RefKind, metrics: PillMetrics) -> NSImage {
+    private static func pillImage(_ name: String, kind: RefKind, metrics: PillMetrics, appearance: NSAppearance?) -> NSImage {
         let text = truncatedMiddle(name, font: metrics.textFont)
         let attributes: [NSAttributedString.Key: Any] = [.font: metrics.textFont, .foregroundColor: Theme.ink]
         let textWidth = ceil((text as NSString).size(withAttributes: attributes).width)
@@ -114,11 +114,13 @@ enum RefText {
         // Drawn on demand, so the colours resolve for the appearance the pill is shown in.
         return NSImage(size: size, flipped: true) { rect in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
-            color(kind).mixed(into: Theme.surface0, fraction: Theme.Pill.tint.plain).setFill()
-            NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
-            let glyphRect = CGRect(x: metrics.padding, y: (rect.height - glyph) / 2, width: glyph, height: glyph)
-            drawGlyph(kind, in: glyphRect, context: context)
-            (text as NSString).draw(at: CGPoint(x: metrics.textInset, y: metrics.textTop), withAttributes: attributes)
+            (appearance ?? .currentDrawing()).performAsCurrentDrawingAppearance {
+                color(kind).mixed(into: Theme.surface0, fraction: Theme.Pill.tint.plain).setFill()
+                NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
+                let glyphRect = CGRect(x: metrics.padding, y: (rect.height - glyph) / 2, width: glyph, height: glyph)
+                drawGlyph(kind, in: glyphRect, context: context)
+                (text as NSString).draw(at: CGPoint(x: metrics.textInset, y: metrics.textTop), withAttributes: attributes)
+            }
             return true
         }
     }

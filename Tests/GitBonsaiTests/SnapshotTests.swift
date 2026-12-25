@@ -550,10 +550,9 @@ final class SnapshotTests: XCTestCase {
     func testLongNameConfirmation() throws {
         let worktree = NSHomeDirectory() + "/.agents/worktrees/timr-backend/bugfix/TIMR-12868-delegate-voter-security-checks"
         for (name, look) in Self.looks {
-            let alert = NSAlert()
-            alert.setConfirmation(RefString(LocalizedStringResource("branch.deleteWithWorktree.title", defaultValue: "Delete Branch and Worktree?", bundle: .module)), names: RefString(marked: Pill(text: "origin/feature/TIMR-12584-replace-mysql-only-longtext-columndefinitions-with-portable-jdbctypecode-mapping", kind: .remoteBranch).marked + " " + Pill.worktree(worktree).marked))
-            alert.addButton(withTitle: "Delete Worktree and Branch")
-            alert.addButton(withTitle: "Cancel")
+            let alert = DialogSheet(title: RefString(LocalizedStringResource("branch.deleteWithWorktree.title", defaultValue: "Delete Branch and Worktree?", bundle: .module)), names: RefString(marked: Pill(text: "origin/feature/TIMR-12584-replace-mysql-only-longtext-columndefinitions-with-portable-jdbctypecode-mapping", kind: .remoteBranch).marked + " " + Pill.worktree(worktree).marked))
+            alert.addButton("Delete Worktree and Branch")
+            alert.addButton("Cancel")
             alert.window.appearance = NSAppearance(named: look)
             alert.layout()
             try Snapshot.assert(sheet: alert.window, named: "confirm-longNames-\(name)")
@@ -564,20 +563,21 @@ final class SnapshotTests: XCTestCase {
     func testDiscardLinesConfirmationWithLongPath() throws {
         let path = "management/src/main/java/com/troii/timr/management/repository/FeatureModuleConfigurationFeatureModuleAssociationRepositoryCustomImpl.java"
         for (name, look) in Self.looks {
-            let alert = NSAlert()
-            alert.setConfirmation(RefString(verbatim: "Discard selected Lines?"), names: RefString(Pill.path(path)), info: RefString(verbatim: "The selected lines return to their state in the index. This cannot be undone."))
-            alert.addButton(withTitle: "Discard")
-            alert.addButton(withTitle: "Cancel")
+            let alert = DialogSheet(title: RefString(verbatim: "Discard selected Lines?"), names: RefString(Pill.path(path)), info: RefString(verbatim: "The selected lines return to their state in the index. This cannot be undone."))
+            alert.addButton("Discard")
+            alert.addButton("Cancel")
             alert.window.appearance = NSAppearance(named: look)
             alert.layout()
             try Snapshot.assert(sheet: alert.window, named: "confirm-discardLines-longPath-\(name)")
         }
     }
 
-    /// A failure sheet with its actions and git's output.
+    /// The rejected push: three native buttons side by side, the destructive one in the middle, and git's output.
     func testFailureSheet() async throws {
         for (name, look) in Self.looks {
-            let sheet = FailureSheet(title: RefString(verbatim: "Push rejected"), summary: RefString(verbatim: "The remote has commits that main does not have."), details: "! [rejected]        main -> main (fetch first)\nerror: failed to push some refs", actions: [Confirmation<Bool>.Button(title: "Pull", choice: true)], pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name("snapshots"))))
+            let question = Confirmation<Bool>(title: RefString(verbatim: "Push rejected"), info: RefString(verbatim: "The remote has commits that main does not have."), buttons: [.init(title: "Pull & Push", choice: true), .init(title: "Force Push", choice: false, isDestructive: true), .cancel])
+            let sheet = DialogSheet(question, kind: .failure)
+            sheet.addDetails("! [rejected]        main -> main (fetch first)\nerror: failed to push some refs", pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name("snapshots"))))
             let parent = Snapshot.window(for: NSView(), size: Theme.Window.defaultSize, appearance: look)
             defer {
                 SheetUI.dismiss(on: parent)

@@ -24,7 +24,8 @@ Token names below refer to [tokens.json](tokens.json), which `Sources/GitBonsai/
 
 - Surfaces: `surface-0` for window and graph, `surface-1` for sidebar, toolbar, tabs and status line, `surface-2` for everything that floats above. Separators are always `hairline`.
 - Text: `ink` on all surfaces; `ink-muted` for author, date, counts; `ink-faint` only for dimmed commits outside the current branch and only from 13 px.
-- Accent: `moss` is the only primary colour. Primary button, links, active tab, focus ring, checked-out branch. Text on `moss` in `on-moss`.
+- Accent: `moss` is the app's own primary colour, for its content: links, active tab, checked-out branch. Text on `moss` in `on-moss`.
+- Controls are native and take the accent colour chosen in System Settings: push buttons, checkboxes, focus borders. One filled button per view, the main action. Red has two levels: a button in the main window that can lose work has a `persimmon` title on the neutral button, and the button that confirms it, in its dialog, is solid red with white text.
 - `clay` marks worktrees and crafting interventions (rebase banner, worktree badges). Never a second primary accent for buttons.
 - States: `ochre` warns, `persimmon` endangers, `sky` informs; each with its `-soft` fill as background. A state always carries a word or icon too, never colour alone.
 - Graph strands: the twelve `strand-*` colours in their given order, cycling, so that neighbouring strands never share a hue family. In dark mode they are deliberately muted; the line carries the colour, not the fill.

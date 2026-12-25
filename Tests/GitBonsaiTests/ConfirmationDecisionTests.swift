@@ -76,12 +76,12 @@ final class ConfirmationDecisionTests: XCTestCase {
     }
 
     func testRejectedPushOverwritesTheRemoteBranchOnForce() async throws {
-        tab.prompter.replies = [.button("Overwrite with --force-with-lease")]
+        tab.prompter.replies = [.button("Force Push")]
         let (local, _) = try await pushDivergedFeature()
         await expect { (try? self.fixture.origin.objectName("feature")) == local }
         XCTAssertEqual(tab.prompter.reports, ["Push rejected"])
         // Pulling first is on offer only for the checked-out branch.
-        XCTAssertEqual(tab.prompter.lastButtons, ["Overwrite with --force-with-lease"])
+        XCTAssertEqual(tab.prompter.lastButtons, ["Force Push"])
     }
 
     // MARK: Bringing a checked-out branch up to its remote branch

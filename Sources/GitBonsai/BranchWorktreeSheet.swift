@@ -10,11 +10,11 @@ final class BranchWorktreeSheet: NSViewController {
 
     private let nameInput = TextInput(placeholder: "feature/…")
     private let picker: RefPicker
-    private let worktreeBox = LabeledCheckbox(title: String(localized: "branch.new.inWorktree", defaultValue: "Check out in a new worktree", bundle: .module))
-    private let checkoutBox = LabeledCheckbox(title: String(localized: "branch.new.checkout", defaultValue: "Check out", bundle: .module, comment: "Checkbox in the New Branch sheet: switch to the new branch."))
-    private lazy var pathInput = TextInput(placeholder: String(localized: "common.folder", defaultValue: "Folder", bundle: .module), accessory: FieldIconButton(symbol: "folder", label: String(localized: "branch.new.chooseFolder", defaultValue: "Choose Folder…", bundle: .module), target: self, action: #selector(choosePath(_:))))
-    private lazy var createButton = PrimaryButton(title: isWorktree ? String(localized: "worktree.new.create", defaultValue: "Create Worktree", bundle: .module) : String(localized: "branch.new.create", defaultValue: "Create Branch", bundle: .module))
-    private let cancelButton = SecondaryButton(title: String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
+    private let worktreeBox = Checkbox(String(localized: "branch.new.inWorktree", defaultValue: "Check out in a new worktree", bundle: .module))
+    private let checkoutBox = Checkbox(String(localized: "branch.new.checkout", defaultValue: "Check out", bundle: .module, comment: "Checkbox in the New Branch sheet: switch to the new branch."))
+    private lazy var pathInput = TextInput(placeholder: String(localized: "common.folder", defaultValue: "Folder", bundle: .module), accessory: NSButton.fieldIcon("folder", label: String(localized: "branch.new.chooseFolder", defaultValue: "Choose Folder…", bundle: .module), target: self, action: #selector(choosePath(_:))))
+    private lazy var createButton = PushButton(isWorktree ? String(localized: "worktree.new.create", defaultValue: "Create Worktree", bundle: .module) : String(localized: "branch.new.create", defaultValue: "Create Branch", bundle: .module), role: .primary)
+    private let cancelButton = PushButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
     private let nameMessage = NSTextField(wrappingLabelWithString: "")
     private let pathMessage = NSTextField(wrappingLabelWithString: "")
     private let worktreeHint = NSTextField(wrappingLabelWithString: "")
@@ -156,7 +156,7 @@ final class BranchWorktreeSheet: NSViewController {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = spacing
-        for view in views where !(view is LabeledCheckbox) {
+        for view in views where !(view is Checkbox) {
             view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         return stack

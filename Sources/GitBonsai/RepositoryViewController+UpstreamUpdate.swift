@@ -35,7 +35,7 @@ extension RepositoryViewController: UpstreamUpdateDelegate {
     func upstreamUpdateShouldReset(_ branch: Ref, to upstream: Ref, lostCommits: Int?) async -> Bool {
         let title = LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(branch.pill) not updated to \(upstream.pill)", bundle: .module)
         let reason = LocalizedStringResource("checkout.update.fastForwardOnly", defaultValue: "Both have commits of their own, and Pull is set to fast-forward only (git config pull.ff, pull.rebase). Pull with Merge or Rebase to join them.", bundle: .module)
-        let notice = Confirmation(title: title, info: reason, buttons: [.ok, Self.resetButton(upstream: upstream, lostCommits: lostCommits, choice: true)], style: .informational)
+        let notice = Confirmation(title: title, info: reason, buttons: [.ok, Self.resetButton(upstream: upstream, lostCommits: lostCommits, choice: true)])
         return await prompter.confirm(notice).isConfirmed
     }
 

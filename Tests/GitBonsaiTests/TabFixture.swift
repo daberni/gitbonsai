@@ -53,11 +53,7 @@ final class FakePrompter: Prompting, InteractiveRebaseDelegate {
         let presentation = Task { await form.run(on: parent) }
         do {
             let window = try await SheetUI.presented(on: parent)
-            let heading = SheetUI.find(NSTextField.self, identifiedBy: "confirmation.heading", in: window)
-            let nativeTitle = window.contentView.flatMap {
-                SheetUI.descendants(of: $0).compactMap { $0 as? NSTextField }.first { !$0.isEditable && !$0.stringValue.isEmpty }
-            }
-            asked.append(heading?.accessibilityLabel() ?? nativeTitle?.stringValue ?? "")
+            asked.append(try SheetUI.control(NSTextField.self, identifiedBy: "dialog.title", in: window).accessibilityLabel() ?? "")
             if formReplies.isEmpty {
                 try SheetUI.control(NSButton.self, identifiedBy: "formSheet.cancel", in: window).performClick(nil)
             } else {

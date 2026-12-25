@@ -14400,30 +14400,48 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit --force-with-lease überschreiben"
+            "value" : "Force-Push"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Overwrite with --force-with-lease"
+            "value" : "Force Push"
           }
         }
       }
     },
-    "push.rejected.pullAndPush" : {
+    "push.rejected.force.toolTip" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pullen und erneut pushen"
+            "value" : "Überschreibt den Branch auf dem Remote mit git push --force-with-lease"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Pull and Push again"
+            "value" : "Overwrites the remote branch with git push --force-with-lease"
+          }
+        }
+      }
+    },
+    "push.rejected.pullAndPush" : {
+      "comment" : "Pulls the new commits, then pushes again.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pullen & pushen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pull & Push"
           }
         }
       }
