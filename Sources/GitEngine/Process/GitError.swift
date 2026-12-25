@@ -25,7 +25,7 @@ public struct GitError: Error, Sendable, CustomStringConvertible {
             true
         case .couldNotApply, .couldNotRevert, .conflicts, .emptyStep, .authenticationFailed, .unreachable,
              .unmergedBranch, .dirtyWorktree, .tagAlreadyExists, .rejectedNonFastForward, .staleLease, .divergedPull, .missingStash,
-             .indexNotRestorable, .unbornBranch, .timedOut, .message:
+             .refMoved, .indexNotRestorable, .unbornBranch, .timedOut, .message:
             false
         }
     }
@@ -71,6 +71,8 @@ public struct GitError: Error, Sendable, CustomStringConvertible {
         case staleLease
         /// A fast-forward-only pull refused because both sides have new commits.
         case divergedPull
+        /// A ref is not at the commit an update expected it at: something else moved it meanwhile.
+        case refMoved(Ref)
         /// The stash was dropped or popped meanwhile, so there is nothing left to act on.
         case missingStash
         /// `git stash pop --index` gave up because the staged part no longer applies; a plain pop still brings the changes back.
@@ -118,6 +120,7 @@ public struct GitError: Error, Sendable, CustomStringConvertible {
                 if status.hasSuffix(" (fetch first)") || status.hasSuffix(" (non-fast-forward)") { return .rejectedNonFastForward }
                 if status.hasSuffix(" (stale info)") { return .staleLease }
             }
+            if let moved = stderr.firstMatch(of: /cannot lock ref '([^']+)': is at \S+ but expected/), let ref = Ref(rawValue: String(moved.1)) { return .refMoved(ref) }
             if says("is not fully merged") { return .unmergedBranch }
             if says("contains modified or untracked files") { return .dirtyWorktree }
             if says("Not possible to fast-forward", "Diverging branches can't be fast-forwarded") { return .divergedPull }

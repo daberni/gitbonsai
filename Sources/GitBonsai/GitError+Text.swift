@@ -18,6 +18,7 @@ extension GitError {
         case let .localChangesInTheWay(paths): resource = LocalizedStringResource("failure.reason.localChangesPaths", defaultValue: "Local changes would be overwritten: \(Self.listed(paths)).", bundle: .module)
         case .uncommittedChanges: resource = LocalizedStringResource("failure.reason.uncommittedChanges", defaultValue: "Uncommitted changes are in the way; commit or stash them first.", bundle: .module)
         case .emptyStep: resource = LocalizedStringResource("failure.reason.emptyStep", defaultValue: "The step is empty; there is nothing to commit.", bundle: .module)
+        case .refMoved(let ref): resource = LocalizedStringResource("failure.reason.refMoved", defaultValue: "\(ref.pill) has moved in the meantime and was left as it is.", bundle: .module)
         case .unreachable: resource = LocalizedStringResource("failure.reason.unreachable", defaultValue: "The server cannot be reached; check the network and the remote URL.", bundle: .module)
         case .authenticationFailed: resource = LocalizedStringResource("failure.reason.authenticationFailed", defaultValue: "Sign-in failed. Store the credentials in the credential helper or add the SSH key to the SSH agent.", bundle: .module)
         // A failure without a sentence of its own, and refusals the app answers by asking or retrying: when one reaches the user, git's words say it.

@@ -84,7 +84,7 @@ final class CheckoutTests: XCTestCase {
         try fixture.write("untracked.txt", "new\n")
 
         let result = try await fixture.worktree.repository.fastForward(.localBranch("topic"), to: target.revision)
-        XCTAssertEqual(result.outcome, .diverged(ahead: 1, behind: 1))
+        XCTAssertEqual(result.outcome, .diverged)
         XCTAssertEqual(try currentBranch(fixture), "main")
         XCTAssertEqual(try contents(fixture, "shared.txt"), "edited\n")
         XCTAssertEqual(try contents(fixture, "untracked.txt"), "new\n")

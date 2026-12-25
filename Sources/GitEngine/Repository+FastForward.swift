@@ -25,13 +25,12 @@ extension Repository {
         let commandLine = "git " + arguments.joined(separator: " ")
         let before = try await commit(of: branch.revision)
         do {
-            _ = try await runner.runWrite(arguments)
+            _ = try await runner.runWithoutIndex(arguments)
         } catch let error as GitError where error.kind == .rejectedNonFastForward {
             let other = try await otherSide(of: branch, target)
-            let ahead = try await countCommits(from: other.revision, to: before.revision)
-            let behind = try await countCommits(from: before.revision, to: other.revision)
             // git also refuses to move a branch back to an older state: with nothing new on the other side the branch is up to date.
-            return BranchUpdate(outcome: behind == 0 ? .upToDate(ahead: ahead) : .diverged(ahead: ahead, behind: behind), commandLine: commandLine)
+            guard try await isAncestor(other.revision, of: before.revision) else { return BranchUpdate(outcome: .diverged, commandLine: commandLine) }
+            return BranchUpdate(outcome: .upToDate(ahead: try await countCommits(from: other.revision, to: before.revision)), commandLine: commandLine)
         }
         let after = try await commit(of: branch.revision)
         guard after != before else {

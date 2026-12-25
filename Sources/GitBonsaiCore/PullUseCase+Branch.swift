@@ -55,8 +55,7 @@ extension PullUseCase {
             await context.refreshAfterCancel(fastForwardOnly.commandLine, focus: .followHead)
             return .declined
         } catch let error as GitError where error.kind == .divergedPull {
-            let counts = await repository.branch(branch)
-            result = BranchUpdate(outcome: .diverged(ahead: counts?.ahead ?? 0, behind: counts?.behind ?? 0), commandLine: fastForwardOnly.commandLine)
+            result = BranchUpdate(outcome: .diverged, commandLine: fastForwardOnly.commandLine)
         } catch {
             await context.refresh(focus: .followHead)
             delegate?.pullBranchDidFail(.pull, error, for: branch)
@@ -64,7 +63,7 @@ extension PullUseCase {
         }
         let commandLine = owner.map { "git -C \($0.path) " + fastForwardOnly.arguments.joined(separator: " ") } ?? result.commandLine ?? ""
         // The pull needed the upstream, so only a race can lose it here; the last read one stands in then.
-        guard let upstream = await repository.branch(branch)?.upstream?.trackingBranch ?? context.state.snapshot.refs.branch(branch)?.upstream?.trackingBranch else {
+        guard let current = await repository.branch(branch) ?? context.state.snapshot.refs.branch(branch), let upstream = current.upstream?.trackingBranch else {
             await context.refresh(notes: [.command(commandLine)], focus: .followHead)
             return .succeeded
         }
@@ -88,9 +87,11 @@ extension PullUseCase {
             await context.refresh(notes: [.command(commandLine)])
             delegate?.pullBranchIsUpToDate(branch, with: upstream, ahead: ahead)
             return .declined
-        case .diverged(let ahead, let behind):
+        case .diverged:
             await context.refresh(notes: [.command(commandLine)])
-            return await offerWayOut(branch: branch, upstream: upstream, ahead: ahead, behind: behind, in: owner)
+            // The question takes the counts read together with the commit, so a reset drops only what it named.
+            guard let diverged = DivergedBranch(current) else { return .declined }
+            return await offerWayOut(for: diverged, in: owner)
         }
     }
 
@@ -99,15 +100,14 @@ extension PullUseCase {
     /// Nothing merges or rebases on its own: the branch can be checked out and pulled with the normal pull, or reset to its upstream.
     /// A branch checked out in another worktree is pulled there, so the tab moves to that worktree instead.
     /// Switching to the worktree that holds the branch leaves the pull to the user there, so it ends as declined.
-    private func offerWayOut(branch: Ref, upstream: Ref, ahead: Int, behind: Int, in owner: Worktree?) async -> UseCaseOutcome {
-        let diverged = DivergedBranch(branch: branch, upstream: upstream, ahead: ahead, behind: behind)
+    private func offerWayOut(for diverged: DivergedBranch, in owner: Worktree?) async -> UseCaseOutcome {
         if let worktree = owner {
             await delegate?.pullBranchOfferSwitch(to: worktree, for: diverged)
             return .declined
         }
         switch await delegate?.pullBranchWayOut(for: diverged) {
-        case .checkoutAndPull: return await checkoutAndPull(branch)
-        case .reset: return await reset(branch, to: upstream)
+        case .checkoutAndPull: return await checkoutAndPull(diverged.branch)
+        case .reset: return await reset(diverged)
         case nil: return .declined
         }
     }
@@ -123,14 +123,14 @@ extension PullUseCase {
         }
     }
 
-    /// Runs without asking again: the status line offers Undo, which brings the local commits back. The reset refuses if the branch moved meanwhile.
-    private func reset(_ branch: Ref, to upstream: Ref) async -> UseCaseOutcome {
+    /// Runs without asking again: the status line offers Undo, which brings the local commits back. git refuses it when the branch is no longer at the commit the question was about.
+    private func reset(_ diverged: DivergedBranch) async -> UseCaseOutcome {
         let repository = context.state.repository
-        guard let head = try? await repository.commit(of: branch.revision) else { return .declined }
+        let branch = diverged.branch
         do {
-            try await context.write(undo: .branch(branch), operation: "git update-ref \(branch)") { try await repository.updateBranch(branch, to: Revision("\(branch.shortName)@{upstream}"), expecting: head) }
+            try await context.write(undo: .branch(branch), operation: "git update-ref \(branch)") { try await repository.updateBranch(branch, to: Revision("\(branch.shortName)@{upstream}"), expecting: diverged.commit) }
             await context.refresh(notes: [.command("git update-ref \(branch)")], focus: .followHead)
-            delegate?.pullBranchDidReset(branch, to: upstream)
+            delegate?.pullBranchDidReset(branch, to: diverged.upstream)
             return .succeeded
         } catch {
             await context.refresh(focus: .followHead)

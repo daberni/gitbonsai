@@ -40,9 +40,10 @@ final class RemoteBranchDecisionTests: XCTestCase {
         return (local, remote)
     }
 
-    private func pullFeature(answering wayOut: PullUseCase.DivergedWayOut?) async throws -> PullSpy {
+    private func pullFeature(answering wayOut: PullUseCase.DivergedWayOut?, whileAsked: @escaping () -> Void = {}) async throws -> PullSpy {
         let spy = PullSpy()
         spy.wayOut = wayOut
+        spy.whileAsked = whileAsked
         let pull = PullUseCase(context: loaded.context, checkout: loaded.checkout)
         pull.delegate = spy
         await pull.pullBranch(try loaded.ref("feature"))
@@ -58,6 +59,18 @@ final class RemoteBranchDecisionTests: XCTestCase {
         XCTAssertEqual(spy.resets, [.localBranch("feature")])
         XCTAssertEqual(loaded.context.undoOffer?.operation, "git update-ref refs/heads/feature")
         XCTAssertTrue(spy.failures.isEmpty)
+    }
+
+    /// The question named one commit to drop; another one made while it was open is not dropped with it.
+    func testResetOfADivergedBranchRefusesWhenItMovedDuringTheQuestion() async throws {
+        let (local, _) = try await divergeFeature()
+        let later = ObjectName(try repo.git("commit-tree", "\(local)^{tree}", "-p", local.rawValue, "-m", "made meanwhile"))
+        let repo = repo
+        let spy = try await pullFeature(answering: .reset) { try! repo.git("update-ref", "refs/heads/feature", later) }
+        XCTAssertEqual(try repo.objectName("feature"), later)
+        XCTAssertEqual(spy.resets, [])
+        XCTAssertEqual(spy.failures.compactMap { ($0 as? GitError)?.kind }, [.refMoved(.localBranch("feature"))])
+        XCTAssertEqual(spy.outcomes, [.failed])
     }
 
     func testPullOfADivergedBranchKeepsItWithoutAnAnswer() async throws {

@@ -4,9 +4,21 @@ import GitEngine
 /// A branch and its upstream that both have commits of their own.
 package struct DivergedBranch {
     package let branch: Ref
+    /// Where the branch was when its commits were counted; a reset goes ahead only while it is still there.
+    let commit: ObjectName
     package let upstream: Ref
     package let ahead: Int
     package let behind: Int
+
+    /// Nil when `branch` has no upstream to count against.
+    init?(_ branch: Branch) {
+        guard let upstream = branch.upstream?.trackingBranch, let ahead = branch.ahead, let behind = branch.behind else { return nil }
+        self.branch = branch.ref
+        commit = branch.commit
+        self.upstream = upstream
+        self.ahead = ahead
+        self.behind = behind
+    }
 }
 
 /// The decisions a pull waits for, and how it ended. The caller picks how to tell.
@@ -99,8 +111,6 @@ package final class PullUseCase {
     /// The pull fetched first, so the counts are read again rather than taken from before it.
     private func offerRebase(after error: GitError) async {
         let fresh: Branch? = if let branch { await context.state.repository.branch(branch) } else { nil }
-        var diverged: DivergedBranch?
-        if let fresh, let upstream = fresh.upstream?.trackingBranch, let ahead = fresh.ahead, let behind = fresh.behind { diverged = DivergedBranch(branch: fresh.ref, upstream: upstream, ahead: ahead, behind: behind) }
-        delegate?.pullDidStopDiverged(diverged, error: error) { [self] mode in Task { await invoke(PullVariant(mode: mode)) } }
+        delegate?.pullDidStopDiverged(fresh.flatMap(DivergedBranch.init), error: error) { [self] mode in Task { await invoke(PullVariant(mode: mode)) } }
     }
 }

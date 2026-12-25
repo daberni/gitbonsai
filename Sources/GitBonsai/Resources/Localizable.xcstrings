@@ -10467,6 +10467,23 @@
         }
       }
     },
+    "failure.reason.refMoved" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat sich inzwischen bewegt und wurde nicht verändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ has moved in the meantime and was left as it is."
+          }
+        }
+      }
+    },
     "failure.reason.uncommittedChanges" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

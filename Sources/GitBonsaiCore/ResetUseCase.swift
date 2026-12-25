@@ -35,6 +35,7 @@ package final class ResetUseCase {
                     guard await delegate?.resetShouldProceed(losing: loss, on: branch, to: commit, hint: hint) == true else { return end(.declined) }
                 }
             }
+            // Known limitation: a commit that lands between the question and the reset is dropped too, because `git reset` on the checked-out branch takes no expected old commit; Undo brings that commit back.
             context.runner.runHistoryWrite(note: "git reset --\(mode.rawValue)", published: hint, undo: .reset(mode), failed: { failure in self.delegate?.resetDidFail(failure) }, finished: { self.end($0) }) { active in
                 guard active.path == worktree.path else { throw CancellationError() }
                 try await active.reset(to: commit.id.revision, mode: mode)

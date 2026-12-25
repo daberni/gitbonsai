@@ -34,7 +34,7 @@ final class FastForwardTests: XCTestCase {
 
         let result = try await repo.worktree.integrate("dev", mode: .fastForwardOnly)
 
-        XCTAssertEqual(result.outcome, .diverged(ahead: 1, behind: 2))
+        XCTAssertEqual(result.outcome, .diverged)
         XCTAssertNil(result.commandLine, "nothing ran")
         XCTAssertEqual(try repo.objectName("HEAD"), own)
         XCTAssertNotEqual(own, base)

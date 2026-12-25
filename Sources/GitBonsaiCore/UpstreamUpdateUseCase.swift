@@ -104,6 +104,7 @@ package struct UpstreamUpdateUseCase {
     }
 
     /// Drops the own commits of the branch checked out in this tab's worktree with `git reset --keep`, which refuses rather than lose uncommitted changes. Undo in the status line brings the commits back.
+    /// Known limitation: a commit that lands between the question and the reset is dropped too, because `git reset` on the checked-out branch takes no expected old commit; Undo brings it back as well.
     private func reset(_ branch: Ref, to upstream: Ref) async -> UseCaseOutcome {
         let worktree = context.state.worktree
         let command = "git reset --keep \(upstream.shortName)"

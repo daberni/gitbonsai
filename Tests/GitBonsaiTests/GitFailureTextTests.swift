@@ -26,6 +26,10 @@ final class GitFailureTextTests: XCTestCase {
         XCTAssertEqual(summary("error: could not revert 1a2b3c4"), "Commit 1a2b3c4 could not be reverted.")
     }
 
+    func testRefThatMovedIsNamed() {
+        XCTAssertEqual(summary("fatal: update_ref failed for ref 'refs/heads/topic': cannot lock ref 'refs/heads/topic': is at 1a2b3c4 but expected 5d6e7f8", exitCode: 128), "topic has moved in the meantime and was left as it is.")
+    }
+
     /// Refusals the app normally answers itself still read as git's words, capitalized, when one reaches the user.
     func testRefusalReachingTheUserShowsGitsMessage() {
         XCTAssertEqual(summary("error: the branch 'topic' is not fully merged.\nhint: If you are sure you want to delete it, run 'git branch -D topic'"), "The branch 'topic' is not fully merged.")

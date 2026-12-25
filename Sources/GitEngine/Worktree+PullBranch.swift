@@ -40,7 +40,7 @@ public enum BranchUpdateOutcome: Sendable, Equatable {
     /// Both sides had commits; a merge or rebase integrated them.
     case integrated(PullMode)
     /// Both sides have commits and only a fast-forward was allowed; nothing changed.
-    case diverged(ahead: Int, behind: Int)
+    case diverged
 }
 
 public struct BranchUpdate: Sendable, Equatable {
@@ -102,10 +102,7 @@ extension Worktree {
             arguments = ["merge", "--ff-only", "--autostash", revision.rawValue]
         } else {
             switch mode {
-            case .fastForwardOnly:
-                let ahead = try await countCommits(from: target.revision, to: head.revision)
-                let behind = try await countCommits(from: head.revision, to: target.revision)
-                return BranchUpdate(outcome: .diverged(ahead: ahead, behind: behind), commandLine: nil)
+            case .fastForwardOnly: return BranchUpdate(outcome: .diverged, commandLine: nil)
             case .merge: arguments = ["merge", "--ff", "--no-edit", "--autostash", revision.rawValue]
             // Like `git pull --rebase`: the remote branch's reflog tells which local commits were taken from it, so a rewritten remote branch does not replay their old copies.
             case .rebase: arguments = ["rebase", "--fork-point", "--autostash", revision.rawValue]

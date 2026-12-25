@@ -51,7 +51,7 @@ final class FastForwardToHeadTests: XCTestCase {
 
         let result = try await repo.worktree.repository.fastForward(.localBranch("behind"), to: head.revision)
 
-        XCTAssertEqual(result.outcome, .diverged(ahead: 1, behind: 1))
+        XCTAssertEqual(result.outcome, .diverged)
         XCTAssertEqual(try repo.objectName("refs/heads/behind"), own)
         XCTAssertNotEqual(own, base)
     }

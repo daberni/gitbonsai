@@ -43,6 +43,24 @@ final class FastForwardBranchTests: XCTestCase {
         return Setup(copy: copy)
     }
 
+    /// The fetch waits on the network but touches neither the index nor the files.
+    func testStagingDoesNotWaitForASlowPullOfAnotherBranch() async throws {
+        let setup = try makeSetup()
+        defer { setup.remove() }
+        try setup.advanceRemoteFeature()
+        try setup.local.git("config", "remote.origin.uploadpack", "sleep 3; git-upload-pack")
+        let worktree = setup.local.worktree
+
+        let pull = Task { try await worktree.repository.fastForwardToUpstream(.localBranch("feature")) }
+        try await Task.sleep(for: .milliseconds(300))
+        try setup.local.write("new.txt", "new\n")
+        let started = Date()
+        try await worktree.stage(["new.txt"])
+        XCTAssertLessThan(Date().timeIntervalSince(started), 2)
+        let result = try await pull.value
+        XCTAssertEqual(result.outcome, .fastForwarded(commits: 1))
+    }
+
     func testFastForwardsABranchThatIsCheckedOutNowhere() async throws {
         let setup = try makeSetup()
         defer { setup.remove() }
@@ -111,7 +129,7 @@ final class FastForwardBranchTests: XCTestCase {
 
         let result = try await setup.local.worktree.repository.fastForwardToUpstream(.localBranch("feature"))
 
-        XCTAssertEqual(result.outcome, .diverged(ahead: 1, behind: 2))
+        XCTAssertEqual(result.outcome, .diverged)
         XCTAssertEqual(try setup.local.objectName("refs/heads/feature"), mine)
         XCTAssertEqual(try setup.local.git("rev-list", "--merges", "--count", "refs/heads/feature"), "0")
     }

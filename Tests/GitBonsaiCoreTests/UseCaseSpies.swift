@@ -7,12 +7,15 @@ import GitEngine
 @MainActor
 final class PullSpy: PullDelegate {
     var wayOut: PullUseCase.DivergedWayOut?
+    /// Runs while the question about the diverged branch is open.
+    var whileAsked: () -> Void = {}
     private(set) var diverged: [DivergedBranch] = []
     private(set) var failures: [Error] = []
     private(set) var resets: [Ref] = []
 
     func pullBranchWayOut(for diverged: DivergedBranch) async -> PullUseCase.DivergedWayOut? {
         self.diverged.append(diverged)
+        whileAsked()
         return wayOut
     }
 
