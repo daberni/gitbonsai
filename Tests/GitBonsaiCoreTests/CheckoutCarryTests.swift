@@ -80,6 +80,7 @@ final class CheckoutCarryTests: XCTestCase {
         XCTAssertEqual(try fixture.git("stash", "list"), "")
     }
 
+    /// The staged line conflicts with feature's version while the working tree's edit does not. A staged edit that merely sits next to feature's change is not enough: newer git versions merge it into the index.
     func testStagedChangesComeBackUnstagedWhenTheIndexCannotBeRestored() async throws {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
@@ -87,8 +88,9 @@ final class CheckoutCarryTests: XCTestCase {
         try fixture.git("switch", "-q", "-c", "feature")
         try fixture.commit("feature edits the last line", file: "shared.txt", contents: "one\ntwo\nthree\nFOUR\n")
         try fixture.git("switch", "-q", "main")
-        try fixture.write("shared.txt", "ONE\ntwo\nthree\nfour\n")
+        try fixture.write("shared.txt", "one\ntwo\nthree\nstaged\n")
         try fixture.git("add", "shared.txt")
+        try fixture.write("shared.txt", "ONE\ntwo\nthree\nfour\n")
         let loaded = try await LoadedRepository(fixture)
         defer { loaded.loader.close() }
 
