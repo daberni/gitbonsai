@@ -79,8 +79,11 @@ final class MergeDecisionTests: XCTestCase {
         XCTAssertEqual(try repo.objectName("HEAD"), main)
 
         var left: [ChangesLeftInStash] = []
+        var focuses: [HistoryFocusBehavior] = []
+        loaded.loader.onChange = { if case .rowsRebuilt(_, let focus) = $0 { focuses.append(focus) } }
         retry { left.append($0) }
-        try await waitUntil { !left.isEmpty }
+        try await waitUntil { !left.isEmpty && !focuses.isEmpty }
+        XCTAssertEqual(focuses, [.current], "the history follows HEAD to the merge, as without the stash")
         XCTAssertEqual(try repo.git("log", "-1", "--format=%s"), "Merge branch 'side'")
         XCTAssertEqual(left.first?.conflictedPaths, ["side.txt"], "the local version of the merged file comes back conflicting")
     }

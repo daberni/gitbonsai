@@ -148,7 +148,7 @@ final class StopAndCarryOutcomeTests: XCTestCase {
         let recorder = FailureRecorder()
         var left: [ChangesLeftInStash] = []
 
-        loaded.context.runner.retryStashed(failed: recorder.handler, note: "git merge --ff-only", status: nil, undo: .head, then: nil) { _ = try await $0.integrate(dev.revision, mode: .fastForwardOnly) }({ left.append($0) })
+        loaded.context.runner.retryStashed(.init(failed: recorder.handler, note: "git merge --ff-only", undo: .head) { _ = try await $0.integrate(dev.revision, mode: .fastForwardOnly) })({ left.append($0) })
         try await waitUntil { !left.isEmpty }
 
         XCTAssertEqual(left.map(\.stash), ["GitBonsai: before git merge --ff-only"])

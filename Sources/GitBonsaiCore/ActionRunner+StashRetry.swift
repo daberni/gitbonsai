@@ -2,12 +2,14 @@ import GitEngine
 
 extension ActionRunner {
     /// Runs the operation again with the local changes set aside. If they do not come back cleanly, `leftInStash` hears that they stay in the stash; if the operation stops on conflicts itself, they wait in the stash.
-    func retryStashed(failed: @escaping FailureHandler, note: String, status: StatusLine.Command?, undo: UndoScope?, then: (() -> Void)?, _ operation: @escaping @Sendable (Worktree) async throws -> Void) -> StashedRetry {
-        let message = "GitBonsai: before \(note)"
-        var retried = status ?? StatusLine.Command(line: note)
-        retried.stashed = true
+    func retryStashed(_ action: Action) -> StashedRetry {
+        let message = "GitBonsai: before \(action.note)"
+        let operation = action.operation
         return { leftInStash in
-            run(failed: failed, note: note, status: retried, undo: undo, then: then) { worktree in
+            var retried = action
+            retried.status = action.status ?? StatusLine.Command(line: action.note)
+            retried.status?.stashed = true
+            retried.operation = { worktree in
                 do {
                     let left = try await Self.withStashedChanges(in: worktree, message: message) { try await operation(worktree) }.left
                     if let left { await leftInStash(left) }
@@ -16,6 +18,7 @@ extension ActionRunner {
                     throw both.operationError
                 }
             }
+            run(retried)
         }
     }
 
