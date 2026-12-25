@@ -1142,6 +1142,35 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// The Git settings with a git too old for some features, which lists them below its version.
+    func testGitSettingsWithMissingFeatures() async throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["GIT_BONSAI_GIT"] != nil, "GIT_BONSAI_GIT takes precedence over the preference")
+        // The path shows in the pane, so it is the same in every run.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-snapshots-old-git", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let git = folder.appendingPathComponent("git").path
+        try "#!/bin/sh\necho 'git version 2.40.1'\n".write(toFile: git, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: git)
+        for (name, look) in Self.looks {
+            let suite = "app.gitbonsai.snapshots.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let appSettings = AppSettings(persistence: Persistence(defaults: defaults))
+            appSettings.gitPath = FilePath(git)
+            let avatars = AvatarStore(cacheDirectory: FileManager.default.temporaryDirectory.appendingPathComponent(suite), fetcher: NoAvatars()) { .remoteHost }
+            let accounts = AccountsModel(source: HostingAccounts(tokens: OneAccount(login: "octo-cat"), providers: [GitHubProvider(transport: NoNetwork())]), pasteboard: Pasteboard(pasteboard: NSPasteboard.withUniqueName()), avatars: avatars)
+            let settings = SettingsWindowController(settings: appSettings, accounts: accounts, updater: nil)
+            let window = try XCTUnwrap(settings.window)
+            window.isReleasedWhenClosed = false
+            window.appearance = NSAppearance(named: look)
+            settings.select(.git)
+            try await Task.sleep(for: .seconds(1))
+            try Snapshot.assert(sheet: window, named: "settings-git-missing-features-\(name)")
+            window.close()
+        }
+    }
+
     /// The empty tab with a pinned and a recent repository side by side, as without repository folders.
     func testWelcome() async throws {
         // The welcome list draws the repository's parent folder too, so it lies in a fixed one, not in this process's.

@@ -1,18 +1,13 @@
 import Foundation
-import Synchronization
 
 extension Worktree {
     /// Applies `commit` on top of HEAD as a new commit. A merge commit is taken relative to its first parent.
     /// A conflict leaves git's cherry-pick in progress and is thrown.
     /// A commit whose changes are already there is dropped where git can (`--empty=drop`, git 2.45 and later) instead of stopping.
     public func cherryPick(_ commit: Commit) async throws {
-        let empty = await GitRunner.cachedVersion(ofGitAt: runner.gitPath).map { $0 >= Self.cherryPickEmptyDrop } == true ? ["--empty=drop"] : []
+        let empty = await supports(.cherryPickDropsEmpty) ? ["--empty=drop"] : []
         _ = try await runner.runWrite(["cherry-pick"] + empty + Self.mainlineArguments(for: commit) + [commit.id.rawValue])
     }
-
-    /// The first git whose cherry-pick knows `--empty=drop`.
-    static let cherryPickEmptyDrop = GitVersion(major: 2, minor: 45, patch: 0)
-
 
     /// Records a new commit that undoes `commit`. A merge commit is undone relative to its first parent.
     /// A conflict leaves git's revert in progress and is thrown.

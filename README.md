@@ -104,7 +104,7 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 
 - **General:** appearance, history order, language, the folders whose repositories a new tab suggests, and the automatic update check.
 - **Apps:** your editors and terminals, the default one, and which appear in the "Open with" choices.
-- **Git:** which git binary to use, the merge tool, and automatic fetching.
+- **Git:** which git binary to use, with the features it is too old for, the merge tool, and automatic fetching.
 - **Accounts:** sign in to GitHub with a code entered in the browser; the token stays in the Keychain. Several accounts are possible, each shown with its profile picture; a repository uses the one named like its owner, otherwise the first.
 - **Avatars:** initials only, pictures from the remote host (GitHub, GitLab), or also Gravatar. Signed in to GitHub, authors of private repositories get their pictures too.
 

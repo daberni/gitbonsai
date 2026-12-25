@@ -82,15 +82,15 @@ public actor GitRunner {
         guard let version = GitVersion(versionOutput: result.stdoutString) else {
             throw GitError(arguments: result.arguments, exitCode: result.exitCode, stderr: result.stderr.isEmpty ? result.stdoutString : result.stderr)
         }
+        // The Git settings ask again, so what they show and what the engine decides by stay the same after an update of git.
+        versions.withLock { $0[gitPath] = version }
         return version
     }
 
     /// The version of the git binary at `gitPath`, read once per binary; nil when git cannot tell.
     static func cachedVersion(ofGitAt gitPath: FilePath) async -> GitVersion? {
         if let known = versions.withLock({ $0[gitPath] }) { return known }
-        guard let version = try? await version(ofGitAt: gitPath) else { return nil }
-        versions.withLock { $0[gitPath] = version }
-        return version
+        return try? await version(ofGitAt: gitPath)
     }
 
     private static let versions = Mutex<[FilePath: GitVersion]>([:])

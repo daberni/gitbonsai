@@ -17616,6 +17616,23 @@
         }
       }
     },
+    "settings.git.feature.cherryPickDropsEmpty" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Cherry-pick skips a commit whose changes are already there"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cherry-Pick überspringt einen Commit, dessen Änderungen schon vorhanden sind"
+          }
+        }
+      }
+    },
     "settings.git.found" : {
       "comment" : "The git version and the path of the git program.",
       "extractionState" : "extracted_with_value",
@@ -17680,6 +17697,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resolve conflicts with"
+          }
+        }
+      }
+    },
+    "settings.git.missingFeatures" : {
+      "comment" : "Heading of the list of features the selected git program is too old for.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not available with this git:"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit diesem git nicht verfügbar:"
+          }
+        }
+      }
+    },
+    "settings.git.neededVersion" : {
+      "comment" : "Beside a feature: the first git version that has it.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "needs git %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "braucht git %@"
           }
         }
       }

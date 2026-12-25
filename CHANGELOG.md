@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- The Git settings list the features your git is too old for.
+
 ### Changed
 
 - The conflict view's Resolve… is a labelled split button: it opens the three columns or git's merge tool, marks the file resolved, or marks it resolved ignoring its conflicts; once every conflict is decided it reads Mark resolved.

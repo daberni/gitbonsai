@@ -16,6 +16,8 @@ struct GitSettingsPane: View {
     @Environment(SettingsModel.self) private var model
     @State private var text = ""
     @State private var status = Status.checking
+    /// Kept while another git is checked, so the list does not flicker.
+    @State private var missingFeatures: [GitFeature] = []
     @State private var choosing = false
     @FocusState private var editing: Bool
 
@@ -44,6 +46,7 @@ struct GitSettingsPane: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .accessibilityIdentifier("settings.git.status")
+            if !missingFeatures.isEmpty { missingFeatureList }
         } footer: {
             SettingsCaption(LocalizedStringResource("settings.git.program.caption", defaultValue: "Leave empty to find git automatically. Applies to repositories opened afterwards.", bundle: .module))
         }
@@ -64,6 +67,22 @@ struct GitSettingsPane: View {
 
     private static let programLabel = LocalizedStringResource("settings.git.program.label", defaultValue: "Git program", bundle: .module, comment: "Label of the git binary path.")
 
+    private var missingFeatureList: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            Text(LocalizedStringResource("settings.git.missingFeatures", defaultValue: "Not available with this git:", bundle: .module, comment: "Heading of the list of features the selected git program is too old for."))
+            ForEach(missingFeatures, id: \.self) { feature in
+                LabeledContent {
+                    Text(LocalizedStringResource("settings.git.neededVersion", defaultValue: "needs git \(feature.minimumVersion.release)", bundle: .module, comment: "Beside a feature: the first git version that has it."))
+                } label: {
+                    Text(feature.title).foregroundStyle(.inkMuted)
+                }
+            }
+        }
+        .font(.themeCaption)
+        .foregroundStyle(.inkMuted)
+        .accessibilityIdentifier("settings.git.missingFeatures")
+    }
+
     @ViewBuilder private var statusLine: some View {
         switch status {
         case .checking:
@@ -73,7 +92,7 @@ struct GitSettingsPane: View {
             Text(LocalizedStringResource("settings.git.found", defaultValue: "git \(found) at \(path.string)", bundle: .module, comment: "The git version and the path of the git program.")).font(.themeCaption).foregroundStyle(.inkMuted)
         case .tooOld(let version):
             let found = version.description
-            let minimum = "\(GitVersion.minimumSupported.major).\(GitVersion.minimumSupported.minor)"
+            let minimum = GitVersion.minimumSupported.release
             Text(LocalizedStringResource("settings.git.tooOld", defaultValue: "git \(found) is too old. GitBonsai needs git \(minimum) or later.", bundle: .module)).font(.themeCaption).foregroundStyle(.ochre)
         case .notGit:
             Text(LocalizedStringResource("settings.git.notGit", defaultValue: "This program doesn't identify itself as git.", bundle: .module)).font(.themeCaption).foregroundStyle(.persimmon)
@@ -99,13 +118,25 @@ struct GitSettingsPane: View {
         let path = model.gitExecutable
         status = .checking
         let result: Status
+        var missing: [GitFeature] = []
         do {
             let version = try await GitRunner.version(ofGitAt: path)
             result = version < .minimumSupported ? .tooOld(version) : .found(version, path: path)
+            missing = version.missingFeatures
         } catch {
             result = .notGit
         }
         guard !Task.isCancelled else { return }
         status = result
+        missingFeatures = missing
+    }
+}
+
+extension GitFeature {
+    /// What the user misses without it.
+    var title: LocalizedStringResource {
+        switch self {
+        case .cherryPickDropsEmpty: LocalizedStringResource("settings.git.feature.cherryPickDropsEmpty", defaultValue: "Cherry-pick skips a commit whose changes are already there", bundle: .module)
+        }
     }
 }

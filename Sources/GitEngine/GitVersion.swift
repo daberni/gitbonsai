@@ -27,6 +27,9 @@ public struct GitVersion: Sendable, Comparable, CustomStringConvertible {
 
     public var description: String { "\(major).\(minor).\(patch)" }
 
+    /// The release without its patch number, as a requirement names it: "2.41".
+    public var release: String { "\(major).\(minor)" }
+
     public static func < (lhs: GitVersion, rhs: GitVersion) -> Bool {
         (lhs.major, lhs.minor, lhs.patch) < (rhs.major, rhs.minor, rhs.patch)
     }
