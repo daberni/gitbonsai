@@ -47,7 +47,11 @@ extension Worktree {
         let old: BlobLocation?
         let new: BlobLocation?
         switch source {
-        case .commit(let commit):
+        case .commit(let commit, .automaticMerge):
+            // Of a binary file git's merge takes one parent's blob; its merged text is no object of the repository, so reading that fails.
+            old = diff.indexedOldBlob.map { .object("\($0)") }
+            new = .object("\(commit.id):\(newPath)")
+        case .commit(let commit, .firstParent):
             old = commit.parents.first.map { .object("\($0):\(oldPath)") }
             new = .object("\(commit.id):\(newPath)")
         case .revisions(let base, let target):

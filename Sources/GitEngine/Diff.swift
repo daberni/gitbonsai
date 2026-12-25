@@ -122,6 +122,11 @@ public struct FileDiff: Sendable, Hashable {
     public let hunks: [DiffHunk]
     /// The bytes before the first hunk (`diff --git`, modes, `---`, `+++`), needed to apply a single hunk.
     let rawHeader: Data
+    /// The old side's blob as the header's `index` line names it.
+    var indexedOldBlob: Substring? {
+        let index = String(decoding: rawHeader, as: UTF8.self).split(separator: "\n").first { $0.hasPrefix("index ") }
+        return index?.dropFirst("index ".count).prefix { $0 != "." }
+    }
 
     public init(path: String, oldPath: String?, isCopy: Bool = false, similarity: Int? = nil, isNew: Bool, isDeleted: Bool, isBinary: Bool, oldMode: String? = nil, newMode: String? = nil, hunks: [DiffHunk], rawHeader: Data) {
         self.path = path

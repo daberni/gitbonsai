@@ -22,7 +22,8 @@ struct DiffLoadTrace {
         path = selection.path
         self.repository = repository
         switch selection.source {
-        case .commit(let commit): source = "\(commit.parents.first.map(\.short) ?? "root")..\(commit.id.short)"
+        case .commit(let commit, .automaticMerge): source = "remerge..\(commit.id.short)"
+        case .commit(let commit, .firstParent): source = "\(commit.parents.first.map(\.short) ?? "root")..\(commit.id.short)"
         case .revisions(let base, let target): source = "\(base.short)..\(target.short)"
         case .unstaged: source = "unstaged"
         case .staged: source = "staged"

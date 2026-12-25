@@ -15,9 +15,10 @@ public enum DiffTools {
         let paths = [originalPath, path].compactMap { $0 }
         let arguments: [String]
         switch source {
-        case .commit(let commit):
-            let base = try await worktree.repository.base(before: commit)
-            arguments = ["difftool", "--no-prompt", "-M", base.rawValue, commit.id.rawValue, "--"] + paths
+        case .commit(let commit, let base):
+            precondition(base == .firstParent, "git difftool cannot compare with git's automatic merge")
+            let parent = try await worktree.repository.base(before: commit)
+            arguments = ["difftool", "--no-prompt", "-M", parent.rawValue, commit.id.rawValue, "--"] + paths
         case .revisions(let base, let target):
             arguments = ["difftool", "--no-prompt", "-M", base.rawValue, target.rawValue, "--"] + paths
         case .unstaged:

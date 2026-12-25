@@ -7,6 +7,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Added
 
 - The Git settings list the features your git is too old for.
+- A merge commit's details can show only what was changed by hand (Remerge Diff).
 
 ### Changed
 
@@ -28,6 +29,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - The diff's horizontal scroll bar no longer runs under the side panels.
 - Tab and ⌘⏎ work in the message of a new tag or squash.
 - Conflicts already resolved in your editor or by git's rerere are recognised and no longer overwritten.
+- When a commit's files can't be read, git's reason shows instead of an empty list.
 
 ## [0.8.0] - 2026-12-17
 

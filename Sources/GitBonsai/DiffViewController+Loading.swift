@@ -121,6 +121,7 @@ extension DiffViewController {
         style.prepare(diff: shown, fileLines: fileLines)
         var notices = imageNotice.map { [$0] } ?? []
         notices += style.notice.map { [$0] } ?? []
+        if case .commit(_, .automaticMerge) = selection.source { notices.append(String(localized: "diff.notice.automaticMerge", defaultValue: "Removed lines, markers included, are git’s merge.", bundle: .module, comment: "Above the diff of a merge commit against git's automatic merge; one short line, as the pane can be narrow. Markers are git's conflict markers")) }
         hunkStarts = []
         let showsImages = applyImages()
         let empty = failure.map(Self.failureContent) ?? (showsImages ? nil : onlyLeftOut ? Self.leftOutContent(style.options.whitespace) : Self.emptyContent(for: diff, encoding: encoding))

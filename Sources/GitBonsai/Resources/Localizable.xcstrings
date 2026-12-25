@@ -7684,6 +7684,24 @@
         }
       }
     },
+    "detail.files.failed" : {
+      "comment" : "In place of a commit's file count; the argument is git's error output",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Dateien konnten nicht gelesen werden: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The files could not be read: %@"
+          }
+        }
+      }
+    },
     "detail.files.loading" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -7805,6 +7823,114 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Unstaged  %lld"
+          }
+        }
+      }
+    },
+    "detail.merge.changes" : {
+      "comment" : "Segment in a merge commit's details: what the merge brought into the branch, compared with its first parent",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Changes"
+          }
+        }
+      }
+    },
+    "detail.merge.changesToolTip" : {
+      "comment" : "Tooltip of the segment Changes in a merge commit's details; the git command follows on its own line",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was der Merge in den Branch gebracht hat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What the merge brought into the branch"
+          }
+        }
+      }
+    },
+    "detail.merge.label" : {
+      "comment" : "Accessibility label of the switch between Changes and Remerge Diff in a merge commit's details",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen oder Remerge-Diff"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Changes or Remerge Diff"
+          }
+        }
+      }
+    },
+    "detail.merge.remergeDiff" : {
+      "comment" : "Segment in a merge commit's details: only what was changed by hand, compared with git's automatic merge; named after git's --remerge-diff",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remerge-Diff"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remerge Diff"
+          }
+        }
+      }
+    },
+    "detail.merge.remergeDiffToolTip" : {
+      "comment" : "Tooltip of the segment Remerge Diff in a merge commit's details; the git command follows on its own line",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was von Hand geändert wurde: der Commit im Vergleich mit dem Merge, den git selbst erstellt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What was changed by hand: the commit compared with the merge git makes on its own"
+          }
+        }
+      }
+    },
+    "detail.merge.unchanged" : {
+      "comment" : "In place of the file count of a merge commit compared with git's own merge: they do not differ",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identisch mit gits automatischem Merge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Same as git’s automatic merge"
           }
         }
       }
@@ -8977,6 +9103,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "⏎ missing at end of file"
+          }
+        }
+      }
+    },
+    "diff.notice.automaticMerge" : {
+      "comment" : "Above the diff of a merge commit against git's automatic merge; one short line, as the pane can be narrow. Markers are git's conflict markers",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernte Zeilen samt Markierungen sind gits Merge."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Removed lines, markers included, are git’s merge."
           }
         }
       }

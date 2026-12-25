@@ -59,13 +59,28 @@ extension Repository {
     }
 }
 
+/// What a commit's changes are measured against.
+public enum CommitBase: Sendable, Hashable {
+    /// The first parent, or nothing for a root commit.
+    case firstParent
+    /// The merge git makes of the two parents on its own, conflict markers included: what differs was changed by hand. git skips octopus merges.
+    case automaticMerge
+}
+
+extension Commit {
+    /// The git command that compares the commit with `base`, and the revisions that follow its options.
+    func diffCommand(against base: CommitBase) -> (command: [String], revisions: [ObjectName]) {
+        if base == .automaticMerge { return (["diff-tree", "-r", "--remerge-diff", "--no-commit-id"], [id]) }
+        guard let parent = parents.first else { return (["diff-tree", "-r", "--root", "--no-commit-id"], [id]) }
+        return (["diff"], [parent, id])
+    }
+}
+
 extension Repository {
-    /// Files a commit changed relative to its first parent (a root commit is compared with the empty tree).
-    public func changedFiles(of commit: Commit) async throws -> [ChangedFile] {
-        guard let parent = commit.parents.first else {
-            return try await changedFiles(command: ["diff-tree", "-r", "--root", "--no-commit-id"], revisions: [commit.id])
-        }
-        return try await changedFiles(from: parent, to: commit.id)
+    /// Files in which a commit differs from `base`.
+    public func changedFiles(of commit: Commit, against base: CommitBase = .firstParent) async throws -> [ChangedFile] {
+        let (command, revisions) = commit.diffCommand(against: base)
+        return try await changedFiles(command: command, revisions: revisions)
     }
 
     /// What a stash holds, split like the working directory it was taken from: the index against its base, the working tree against the index, and the untracked files of `git stash -u` (its third parent).

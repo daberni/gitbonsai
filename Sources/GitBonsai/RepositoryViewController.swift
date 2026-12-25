@@ -239,7 +239,7 @@ final class RepositoryViewController: NSObject {
     /// An open diff stays while its file still has changes there and, for a commit, while the commit is still in the history. A comparison of two revisions never changes, so it is not read again.
     private func reconciled() {
         let files = detail.files.selectedFiles
-        let commitGone = files.contains { if case .commit(let commit) = $0.source { viewModel.state.history.rowIndex(of: commit.id) == nil } else { false } }
+        let commitGone = files.contains { if case .commit(let commit, _) = $0.source { viewModel.state.history.rowIndex(of: commit.id) == nil } else { false } }
         let isWorking = files.contains { $0.isStageable || $0.isUnstageable }
         if commitGone {
             showGraph()

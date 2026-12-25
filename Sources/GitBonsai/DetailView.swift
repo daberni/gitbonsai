@@ -212,10 +212,10 @@ final class DetailView: NSView {
     }
 
     /// Adds below the fixed block, where the panel scrolls.
-    func addScrolling(_ view: NSView) {
+    func addScrolling(_ view: NSView, fill: Bool = true) {
         filesStack.addArrangedSubview(view)
         // Only the leading padding: the scroller at the right already keeps the rows off the divider's edge.
-        view.widthAnchor.constraint(equalTo: filesStack.widthAnchor, constant: -M.padding).isActive = true
+        if fill { view.widthAnchor.constraint(equalTo: filesStack.widthAnchor, constant: -M.padding).isActive = true }
     }
 
     /// Back to the first file, for a newly shown commit.

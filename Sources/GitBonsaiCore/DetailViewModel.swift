@@ -26,7 +26,7 @@ package final class DetailViewModel {
     package enum Event {
         /// The commit's files are still loading at the deadline: the panel says so in place of the old list.
         case commitFilesSlow(ObjectName)
-        case commitFiles(Commit, CommitFiles)
+        case commitFiles(Commit, Result<CommitFiles, any Error>)
         /// Counting takes longer than `countWait`: the file names show first, without counts.
         case workingNamesFirst
         case workingStats(WorkingStats)
@@ -49,7 +49,11 @@ package final class DetailViewModel {
     private struct CommitKey: Hashable {
         let id: ObjectName
         let isStash: Bool
+        let base: CommitBase
     }
+
+    /// The merge that is compared with git's automatic merge; every other commit is compared with its first parent.
+    private var remerged: ObjectName?
 
     package init(worktree: Worktree) {
         self.worktree = worktree
@@ -58,12 +62,20 @@ package final class DetailViewModel {
     /// Where a commit's hosting remote is looked up for its author's avatar.
     package var repository: Repository { worktree.repository }
 
-    /// Reports `.commitFiles` once git has answered, and `.commitFilesSlow` first when that is after `slowAfter`. A read that fails lists no files.
+    package func base(of commit: Commit) -> CommitBase { commit.id == remerged ? .automaticMerge : .firstParent }
+
+    /// Holds from the next `showCommit` on, until another merge is compared with git's.
+    package func setBase(_ base: CommitBase, of merge: Commit) {
+        remerged = base == .automaticMerge ? merge.id : nil
+    }
+
+    /// Reports `.commitFiles` once git has answered, and `.commitFilesSlow` first when that is after `slowAfter`.
     package func showCommit(_ commit: Commit, isStash: Bool, slowAfter deadline: ContinuousClock.Instant) {
         cancel()
-        let key = CommitKey(id: commit.id, isStash: isStash)
+        let base = base(of: commit)
+        let key = CommitKey(id: commit.id, isStash: isStash, base: base)
         if let cached = commitFiles[key] {
-            onEvent?(.commitFiles(commit, cached))
+            onEvent?(.commitFiles(commit, .success(cached)))
             return
         }
         let repository = worktree.repository
@@ -73,12 +85,12 @@ package final class DetailViewModel {
                 guard !Task.isCancelled else { return }
                 self?.onEvent?(.commitFilesSlow(commit.id))
             }
-            let read = await withTaskCancellationHandler { await Self.files(of: commit, isStash: isStash, in: repository) } onCancel: { note.cancel() }
+            let read = await withTaskCancellationHandler { await Self.files(of: commit, isStash: isStash, against: base, in: repository) } onCancel: { note.cancel() }
             note.cancel()
             guard let self, !Task.isCancelled else { return }
             task = nil
-            if let read { remember(read, for: key) }
-            onEvent?(.commitFiles(commit, read ?? (isStash ? .stash(StashChanges(staged: [], unstaged: [], untracked: [], untrackedCommit: nil)) : .commit([]))))
+            if case .success(let files) = read { remember(files, for: key) }
+            onEvent?(.commitFiles(commit, read))
         }
     }
 
@@ -106,13 +118,12 @@ package final class DetailViewModel {
         task = nil
     }
 
-    private nonisolated static func files(of commit: Commit, isStash: Bool, in repository: Repository) async -> CommitFiles? {
-        if isStash {
-            guard let changes = try? await repository.stashChanges(of: commit) else { return nil }
-            return .stash(changes)
+    private nonisolated static func files(of commit: Commit, isStash: Bool, against base: CommitBase, in repository: Repository) async -> Result<CommitFiles, any Error> {
+        do {
+            return .success(isStash ? .stash(try await repository.stashChanges(of: commit)) : .commit(try await repository.changedFiles(of: commit, against: base)))
+        } catch {
+            return .failure(error)
         }
-        guard let files = try? await repository.changedFiles(of: commit) else { return nil }
-        return .commit(files)
     }
 
     private nonisolated static func workingStats(of worktree: Worktree, untracked: [String]) async -> WorkingStats {

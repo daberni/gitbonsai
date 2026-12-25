@@ -2,8 +2,8 @@ import Foundation
 
 /// What a diff compares.
 public enum DiffSource: Sendable, Hashable {
-    /// A commit against its first parent, or against nothing for a root commit.
-    case commit(Commit)
+    /// A commit against its first parent, or a merge against the one git makes on its own.
+    case commit(Commit, against: CommitBase = .firstParent)
     /// Two revisions, such as two selected commits or a merge base and a commit: `git diff <base> <target>`.
     case revisions(base: ObjectName, target: ObjectName)
     /// Working tree against the index.
@@ -91,11 +91,9 @@ extension Worktree {
     /// The diff of the sources that one git call reads for any number of paths.
     private func pathLimitedDiff(_ paths: [String], in source: DiffSource, arguments: [String]) async throws -> GitCommandResult {
         switch source {
-        case .commit(let commit):
-            if let parent = commit.parents.first {
-                return try await runner.run(["diff"] + arguments + [parent.rawValue, commit.id.rawValue, "--"] + paths)
-            }
-            return try await runner.run(["diff-tree", "-r", "--root", "--no-commit-id"] + arguments + [commit.id.rawValue, "--"] + paths)
+        case .commit(let commit, let base):
+            let (command, revisions) = commit.diffCommand(against: base)
+            return try await runner.run(command + arguments + revisions.map(\.rawValue) + ["--"] + paths)
         case .revisions(let base, let target):
             return try await runner.run(["diff"] + arguments + [base.rawValue, target.rawValue, "--"] + paths)
         case .added(let commit):

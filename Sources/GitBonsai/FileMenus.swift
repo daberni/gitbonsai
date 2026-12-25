@@ -66,6 +66,8 @@ final class FileMenus {
             return [.action(title, disabledBecause: reason) {}]
         }
         guard file.state != .unmerged else { return [] }
+        // git difftool cannot compare with git's automatic merge.
+        if case .commit(_, .automaticMerge) = file.selection.source { return [] }
         return [MenuEntry(title) { [weak self] in self?.openDiffTool(file.selection) }]
     }
 
@@ -89,7 +91,7 @@ final class FileMenus {
     private func rewriteItems(_ files: [FileTarget]) -> [MenuEntry] {
         let selections = files.map(\.selection)
         let commits = selections.compactMap { selection -> Commit? in
-            if case .commit(let commit) = selection.source { return commit }
+            if case .commit(let commit, .firstParent) = selection.source { return commit }
             return nil
         }
         guard let commit = commits.first else { return [] }

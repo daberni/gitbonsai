@@ -62,7 +62,7 @@ final class PanelViewModelTests: XCTestCase {
     }
 
     private func committedPaths(_ events: [DetailViewModel.Event]) -> [[String]] {
-        events.compactMap { if case .commitFiles(_, let files) = $0 { files.all.map(\.path).sorted() } else { nil } }
+        events.compactMap { if case .commitFiles(_, .success(let files)) = $0 { files.all.map(\.path).sorted() } else { nil } }
     }
 
     func testCommitFilesLoad() async throws {

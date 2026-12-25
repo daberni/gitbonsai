@@ -71,6 +71,7 @@ extension DetailView {
         add(divider())
 
         let section = files.commitSection(for: commit.id, replacing: previous)
+        if commit.parents.count == 2, !isStash { addScrolling(mergeBaseSwitch(for: commit), fill: false) }
         addScrolling(section.header)
         addScrolling(section.list)
         if previous?.commitID != commit.id { scrollFilesToTop() }
@@ -78,6 +79,27 @@ extension DetailView {
     }
 
     // MARK: Parts
+
+    /// What a merge is compared with: its first parent, or git's automatic merge, which leaves what was changed by hand.
+    private func mergeBaseSwitch(for merge: Commit) -> NSSegmentedControl {
+        let titles = [
+            String(localized: "detail.merge.changes", defaultValue: "Changes", bundle: .module, comment: "Segment in a merge commit's details: what the merge brought into the branch, compared with its first parent"),
+            String(localized: "detail.merge.remergeDiff", defaultValue: "Remerge Diff", bundle: .module, comment: "Segment in a merge commit's details: only what was changed by hand, compared with git's automatic merge; named after git's --remerge-diff"),
+        ]
+        let broughtIn = String(localized: "detail.merge.changesToolTip", defaultValue: "What the merge brought into the branch", bundle: .module, comment: "Tooltip of the segment Changes in a merge commit's details; the git command follows on its own line")
+        let byHand = String(localized: "detail.merge.remergeDiffToolTip", defaultValue: "What was changed by hand: the commit compared with the merge git makes on its own", bundle: .module, comment: "Tooltip of the segment Remerge Diff in a merge commit's details; the git command follows on its own line")
+        let control = NSSegmentedControl(labels: titles, trackingMode: .selectOne, target: self, action: #selector(chooseMergeBase(_:)))
+        control.selectedSegment = model.base(of: merge) == .firstParent ? 0 : 1
+        control.setToolTip("\(broughtIn)\ngit diff \(merge.shortID)^ \(merge.shortID)", forSegment: 0)
+        control.setToolTip("\(byHand)\ngit show --remerge-diff \(merge.shortID)", forSegment: 1)
+        control.setAccessibilityLabel(String(localized: "detail.merge.label", defaultValue: "Changes or Remerge Diff", bundle: .module, comment: "Accessibility label of the switch between Changes and Remerge Diff in a merge commit's details"))
+        control.setAccessibilityIdentifier("detail.merge.base")
+        return control
+    }
+
+    @objc private func chooseMergeBase(_ sender: NSSegmentedControl) {
+        files.compareMerge(with: sender.selectedSegment == 0 ? .firstParent : .automaticMerge)
+    }
 
     /// The SHA beside the panel's title and the parent links at the right of its title line, so the parent link sits in one place for commits, merges, stashes and the working directory, whose parent is HEAD.
     func addMeta(commit: (id: ObjectName, shortID: String)?, parents: [ObjectName]) {

@@ -129,7 +129,6 @@ extension RepositoryViewController {
         }
     }
 
-    /// The base switch replaces the files; an open diff moves to the same file in the new comparison, or closes when it is not part of it.
     /// The working directory with one commit compares that commit with the working tree.
     func showComparison(of rows: IndexSet) {
         detail.files.selectedFiles = []
@@ -138,13 +137,16 @@ extension RepositoryViewController {
         let commits = rows.filter { $0 != wipRow }.map { viewModel.state.history.commits[$0] }
         let workingTreeBase = wipRow.flatMap { rows.contains($0) } == true && commits.count == 1 ? commits.first : nil
         let panel = detail.showComparison(of: commits, workingTreeBase: workingTreeBase, worktree: viewModel.state.worktree)
-        panel.onFilesReplaced = { [weak self] models in
-            guard let self, !detail.files.selectedFiles.isEmpty else { return }
-            let matches = detail.files.selectedFiles.compactMap { open in models.first { $0.selection.path == open.path }?.selection }
-            detail.files.selectedFiles = matches
-            if matches.isEmpty { closeDiff() } else { showDiff(matches) }
-        }
+        panel.onFilesReplaced = { [weak self] models in self?.moveOpenFiles(to: models) }
         comparison = panel
+    }
+
+    /// The files are compared with another base: an open diff moves to the same file there, or closes when it is not listed.
+    func moveOpenFiles(to models: [FileRowView.Model]) {
+        guard !detail.files.selectedFiles.isEmpty else { return }
+        let matches = detail.files.selectedFiles.compactMap { open in models.first { $0.selection.path == open.path }?.selection }
+        detail.files.selectedFiles = matches
+        if matches.isEmpty { closeDiff() } else { showDiff(matches) }
     }
 
     /// A new selection in the history starts without a chosen file; a redraw of the same one keeps it.

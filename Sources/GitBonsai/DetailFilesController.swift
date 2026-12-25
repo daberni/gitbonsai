@@ -10,6 +10,8 @@ final class DetailFilesController {
 
     /// The chosen files changed; the history pane shows their diffs, or the graph again when none is left.
     var onSelectFiles: (([FileSelection]) -> Void)?
+    /// The files of a merge were replaced by those of its other base; an open diff follows its file.
+    var onFilesReplaced: (([FileRowView.Model]) -> Void)?
     var onStage: (([String]) -> Void)?
     var onUnstage: (([FileSelection]) -> Void)?
     /// Space in the list: stage or unstage the selected files.
@@ -160,10 +162,7 @@ final class DetailFilesController {
         if let previous {
             section = CommitSection(commitID: commitID, header: previous.header, list: previous.list)
             summary = previous.header
-            if section.list.freshness == .current {
-                section.list.freshness = .stale
-                filesOutdatedSince = .now
-            }
+            markOutdated(section.list)
             list = section.list
         } else {
             section = CommitSection(commitID: commitID, header: makeSummary(), list: makeList())
@@ -171,6 +170,20 @@ final class DetailFilesController {
         }
         commitSection = section
         return section
+    }
+
+    private func markOutdated(_ list: FileListView) {
+        guard list.freshness == .current else { return }
+        list.freshness = .stale
+        filesOutdatedSince = .now
+    }
+
+    /// The shown merge is compared with `base` from now on.
+    func compareMerge(with base: CommitBase) {
+        guard case .commit(let commit, let section) = target else { return }
+        model.setBase(base, of: commit)
+        markOutdated(section.list)
+        loadCommit(commit, isStash: false, into: section)
     }
 
     /// The file list and its stats line follow together once git has answered.
@@ -193,7 +206,16 @@ final class DetailFilesController {
             section.header.stringValue = String(localized: "detail.files.loading", defaultValue: "Loading files…", bundle: .module)
             section.list.freshness = .loading
         case (.commitFiles(let loaded, let files), .commit(let commit, let section)) where loaded.id == commit.id:
-            showCommitFiles(files, of: commit, in: section)
+            switch files {
+            case .success(let files): showCommitFiles(files, of: commit, in: section)
+            case .failure(let error):
+                let reason = (error as? GitError)?.details ?? error.localizedDescription
+                section.header.stringValue = String(localized: "detail.files.failed", defaultValue: "The files could not be read: \(reason)", bundle: .module, comment: "In place of a commit's file count; the argument is git's error output")
+                section.list.show([])
+            }
+            // Only the switch of a merge's base leaves files chosen that the new list has under another source.
+            let source = DiffSource.commit(commit, against: model.base(of: commit))
+            if selectedFiles.contains(where: { if case .commit = $0.source { $0.source != source } else { false } }) { onFilesReplaced?(section.list.models) }
         default:
             break
         }
@@ -201,15 +223,17 @@ final class DetailFilesController {
 
     /// The file list and its stats line follow together. A stash lists its files like the working directory it was taken from, staged and unstaged.
     private func showCommitFiles(_ files: DetailViewModel.CommitFiles, of commit: Commit, in section: CommitSection) {
+        let base = model.base(of: commit)
         let sections: [FileListView.Section]
         switch files {
         case .stash(let changes):
             sections = Self.stashSections(changes, of: commit)
         case .commit(let changed):
-            sections = [FileListView.Section(title: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list"), rows: changed.map { Self.row($0, source: .commit(commit)) })]
+            sections = [FileListView.Section(title: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list"), rows: changed.map { Self.row($0, source: .commit(commit, against: base)) })]
         }
         let all = files.all
         section.header.attributedStringValue = Self.summary(files: all.count, stat: Self.total(all.compactMap(\.stat)))
+        if base == .automaticMerge, all.isEmpty { section.header.stringValue = String(localized: "detail.merge.unchanged", defaultValue: "Same as git’s automatic merge", bundle: .module, comment: "In place of the file count of a merge commit compared with git's own merge: they do not differ") }
         section.list.show(sections)
     }
 
