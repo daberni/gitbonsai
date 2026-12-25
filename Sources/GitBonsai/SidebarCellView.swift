@@ -62,6 +62,16 @@ final class SidebarCellView: NSView {
         needsDisplay = true
     }
 
+    /// The tooltip names the default branch, so its counts are not taken for the badges' upstream counts.
+    func showDistance(_ distance: DefaultBranchDistance) {
+        let name = distance.defaultBranch.shortName
+        toolTip = distance.ahead == 0 && distance.behind == 0
+            ? String(localized: "sidebar.branch.evenWithDefaultToolTip", defaultValue: "Even with \(name)", bundle: .module, comment: "Tooltip of a branch at the same commit as the repository's default branch.")
+            : String(localized: "sidebar.branch.defaultBranchToolTip", defaultValue: "\(distance.ahead) ahead, \(distance.behind) behind \(name)", bundle: .module, comment: "Tooltip of a branch: the commits it has that the repository's default branch lacks, and the reverse.")
+        // Drawing puts the row's tooltip below a cut-off name.
+        needsDisplay = true
+    }
+
     /// Width the rows are laid out in, which keeps the right edge still whether or not a scroller shows.
     private var contentWidth: CGFloat {
         (enclosingScrollView?.documentView as? SidebarOutlineView)?.contentWidth ?? bounds.width

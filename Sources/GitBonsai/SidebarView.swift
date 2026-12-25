@@ -23,6 +23,11 @@ final class SidebarView: NSView {
     /// The entries of a row's context menu.
     var menuItems: ((SidebarMenuSubject) -> [NSMenuItem])?
 
+    /// Compares a branch with the default branch for its tooltip.
+    var distanceFromDefaultBranch: ((Ref) async -> DefaultBranchDistance?)?
+    private var hoveredBranch: Ref?
+    private var distanceTask: Task<Void, Never>?
+
     let outlineView = SidebarOutlineView()
     let scrollView = NSScrollView()
     private(set) var roots: [SidebarNode] = []
@@ -119,6 +124,8 @@ final class SidebarView: NSView {
                 outlineView.selectRowIndexes([row], byExtendingSelection: false)
             }
         }
+        // The reload cleared the tooltips, and the branches may have moved.
+        hoveredBranch = nil
         updateHover()
     }
 
@@ -280,7 +287,25 @@ final class SidebarView: NSView {
         return row.linkedWorktree
     }
 
+    /// Counts for the hovered branch only, once the pointer rests on it, and adds the result to its row's tooltip.
+    private func updateDistanceToolTip() {
+        let node = node(atRow: hoveredRow)
+        let branch: Ref? = if case .row(let row) = node?.item { row.ref } else { nil }
+        guard branch != hoveredBranch else { return }
+        hoveredBranch = branch
+        distanceTask?.cancel()
+        guard let node, let branch, let distanceFromDefaultBranch else { return }
+        distanceTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, let distance = await distanceFromDefaultBranch(branch), !Task.isCancelled, let self else { return }
+            let row = outlineView.row(forItem: node)
+            guard row >= 0, let cell = outlineView.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarCellView else { return }
+            cell.showDistance(distance)
+        }
+    }
+
     func updateHover() {
+        updateDistanceToolTip()
         let linked = hoveredWorktreePath
         outlineView.enumerateAvailableRowViews { rowView, row in
             guard let rowView = rowView as? SidebarRowView else { return }

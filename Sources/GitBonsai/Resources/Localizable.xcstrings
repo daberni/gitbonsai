@@ -18353,6 +18353,42 @@
         }
       }
     },
+    "sidebar.branch.defaultBranchToolTip" : {
+      "comment" : "Tooltip of a branch: the commits it has that the repository's default branch lacks, and the reverse.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld ahead, %2$lld behind %3$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld vor, %2$lld hinter %3$@"
+          }
+        }
+      }
+    },
+    "sidebar.branch.evenWithDefaultToolTip" : {
+      "comment" : "Tooltip of a branch at the same commit as the repository's default branch.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Even with %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleichauf mit %@"
+          }
+        }
+      }
+    },
     "sidebar.branch.synced" : {
       "comment" : "A worktree's branch is even with its upstream.",
       "extractionState" : "extracted_with_value",

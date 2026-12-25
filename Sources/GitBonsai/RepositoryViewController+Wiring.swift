@@ -67,6 +67,7 @@ extension RepositoryViewController {
         sidebar.menuItems = { [weak self] subject in MenuAdapter.items(self?.sidebarMenu(for: subject) ?? []) }
         tagPanel.list.menuItems = { [weak self] name in MenuAdapter.items(self?.tagMenu(.tag(name)) ?? []) }
         stashPanel.list.menuItems = { [weak self] id in MenuAdapter.items(self?.stashMenu(ObjectName(id)) ?? []) }
+        sidebar.distanceFromDefaultBranch = { [weak self] branch in try? await self?.viewModel.state.repository.distanceFromDefaultBranch(branch) }
         sidebar.onNewBranch = { [weak self] in self?.showBranchCreation(from: nil) }
         sidebar.onNewWorktree = { [weak self] in self?.showWorktreeCreation(from: nil) }
         sidebar.onAddRemote = { [weak self] in self?.editRemote.add() }

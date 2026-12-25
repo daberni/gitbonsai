@@ -6,6 +6,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Added
 
+- Hovering a branch in the sidebar tells how many commits it is ahead of and behind the default branch.
 - The Git settings list the features your git is too old for.
 - A merge commit's details can show only what was changed by hand (Remerge Diff).
 

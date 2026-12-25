@@ -58,7 +58,7 @@ The sidebar is ordered by how often you need things:
 
 - **Worktrees** — every worktree with its branch and how many changes it has; click shows its HEAD in the history, double-click switches to it. The + creates a new worktree.
 - **Tags** and **Stashes** — lists in a popover with a filter, to jump to, check out, push, apply, pop or drop; tags switch between all, local only, remote only and diverging. A stash shows its staged and unstaged changes, untracked files included.
-- **Local** — your branches with ahead/behind counts, grouped into folders by their prefix (`feature/`, `fix/`, …). A branch checked out in another worktree is marked. Click shows the branch, double-click checks it out. Its context menu lets you choose a remote branch as its upstream or remove the current upstream. The + creates a branch.
+- **Local** — your branches with ahead/behind counts, grouped into folders by their prefix (`feature/`, `fix/`, …). A branch's tooltip tells how far it is ahead of and behind the default branch. A branch checked out in another worktree is marked. Click shows the branch, double-click checks it out. Its context menu lets you choose a remote branch as its upstream or remove the current upstream. The + creates a branch.
 - **One section per remote** — its branches, likewise in folders, plus **Add Remote…**. Its header shows when the remote was last fetched, a small spinner while it is fetched, and a warning when its last fetch failed, with Git's message as tooltip; its menu fetches just that remote.
 
 Every row has a context menu with what it offers: fast-forward, checkout, merge, rebase, pull, push, rename, upstream, create worktree, delete, fetch, edit or remove a remote, lock or remove a worktree, and more.
