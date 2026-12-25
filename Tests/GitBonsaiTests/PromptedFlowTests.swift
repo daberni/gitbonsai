@@ -103,6 +103,36 @@ final class PromptedFlowTests: XCTestCase {
         XCTAssertTrue(tab.controller.comparison === comparison)
     }
 
+    /// Selects `commits` in the history once the files of `broken` can no longer be read, and waits for the comparison.
+    private func compare(_ commits: [String], breaking broken: String) async throws -> ComparisonDetail {
+        let tree = try repo.objectName("\(broken)^{tree}").rawValue
+        try FileManager.default.removeItem(at: repo.url.appendingPathComponent(".git/objects/\(tree.prefix(2))/\(tree.dropFirst(2))"))
+        let rows = IndexSet(try commits.map { try tab.row(of: try repo.objectName($0)) })
+        tab.controller.history.select(rows: rows, scrollTo: rows.first!)
+        let comparison = try XCTUnwrap(tab.controller.comparison)
+        try await waitUntil { !comparison.isBusy }
+        return comparison
+    }
+
+    func testComparisonThatCannotBeReadShowsGitsReason() async throws {
+        let comparison = try await compare(["HEAD", "HEAD~2"], breaking: "HEAD~2")
+        XCTAssertEqual(comparison.list?.models.count, 0)
+        let summary = try XCTUnwrap(comparison.filesHeader?.stringValue)
+        XCTAssertTrue(summary.hasPrefix("The files could not be read: fatal: "), summary)
+    }
+
+    func testSeparateCommitsShowTheReadableFilesBesideGitsReason() async throws {
+        _ = try repo.commit("d", file: "d.txt")
+        await tab.model.loader.refresh()
+        let broken = try repo.objectName("HEAD~2")
+        let comparison = try await compare(["HEAD", "HEAD~2", "HEAD~3"], breaking: "HEAD~2")
+        XCTAssertEqual(comparison.list?.models.map(\.selection.path), ["d.txt", "a.txt"])
+        XCTAssertEqual(comparison.filesHeader?.stringValue, "2 files · +2")
+        let titles = try XCTUnwrap(comparison.list?.sections.map(\.title))
+        XCTAssertEqual(titles.count, 3)
+        XCTAssertTrue(titles[1].hasPrefix("\(broken.short) unreadable: "), titles[1])
+    }
+
     func testCommitAllCommandKeepsItsScopeWhenSubmittingTheForm() async throws {
         try repo.write("untracked.txt", "included by Commit All")
         await tab.model.loader.refresh()

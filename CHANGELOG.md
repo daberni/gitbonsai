@@ -29,7 +29,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - The diff's horizontal scroll bar no longer runs under the side panels.
 - Tab and ⌘⏎ work in the message of a new tag or squash.
 - Conflicts already resolved in your editor or by git's rerere are recognised and no longer overwritten.
-- When a commit's files can't be read, git's reason shows instead of an empty list.
+- When the files of a commit or of compared commits can't be read, git's reason shows instead of an empty list.
 - Line counts in the file list are no longer cut off when the panel gets narrower.
 - Refreshing a large repository no longer stays slow after many files changed outside git, nor makes scrolling stutter far down the history.
 - Builds writing into ignored folders no longer refresh the tab over and over.

@@ -209,8 +209,7 @@ final class DetailFilesController {
             switch files {
             case .success(let files): showCommitFiles(files, of: commit, in: section)
             case .failure(let error):
-                let reason = (error as? GitError)?.details ?? error.localizedDescription
-                section.header.stringValue = String(localized: "detail.files.failed", defaultValue: "The files could not be read: \(reason)", bundle: .module, comment: "In place of a commit's file count; the argument is git's error output")
+                section.header.stringValue = Self.failureText(error)
                 section.list.show([])
             }
             // Only the switch of a merge's base leaves files chosen that the new list has under another source.
@@ -235,6 +234,12 @@ final class DetailFilesController {
         section.header.attributedStringValue = Self.summary(files: all.count, stat: Self.total(all.compactMap(\.stat)))
         if base == .automaticMerge, all.isEmpty { section.header.stringValue = String(localized: "detail.merge.unchanged", defaultValue: "Same as git’s automatic merge", bundle: .module, comment: "In place of the file count of a merge commit compared with git's own merge: they do not differ") }
         section.list.show(sections)
+    }
+
+    /// In place of the file count when git could not read the files.
+    static func failureText(_ error: any Error) -> String {
+        let reason = (error as? GitError)?.details ?? error.localizedDescription
+        return String(localized: "detail.files.failed", defaultValue: "The files could not be read: \(reason)", bundle: .module, comment: "In place of a commit's file count; the argument is git's error output")
     }
 
     /// "3 files · +18 −9", the counts left out until they are known.

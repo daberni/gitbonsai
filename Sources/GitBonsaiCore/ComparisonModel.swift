@@ -17,7 +17,8 @@ package struct ComparisonModel: Sendable {
         }
 
         package let group: Group
-        package let changed: [ChangedFile]
+        /// Fails only for one of several separate commits; the others still show their files.
+        package let changed: Result<[ChangedFile], any Error>
         package let source: DiffSource
     }
 
@@ -25,32 +26,35 @@ package struct ComparisonModel: Sendable {
         await repository.comparison(of: commits)
     }
 
-    package func files(against base: ObjectName) async -> [Files]? {
-        guard let comparison = try? await worktree.workingTreeComparison(with: base) else { return nil }
+    package func files(against base: ObjectName) async throws -> [Files] {
+        let comparison = try await worktree.workingTreeComparison(with: base)
         let source = DiffSource.workingTree(base: base)
-        var groups = [Files(group: .files, changed: comparison.tracked, source: source)]
-        if !comparison.untracked.isEmpty { groups.append(Files(group: .untracked, changed: comparison.untracked, source: source)) }
+        var groups = [Files(group: .files, changed: .success(comparison.tracked), source: source)]
+        if !comparison.untracked.isEmpty { groups.append(Files(group: .untracked, changed: .success(comparison.untracked), source: source)) }
         return groups
     }
 
-    package func files(in comparison: CommitComparison, sinceMergeBase: Bool) async -> [Files]? {
+    package func files(in comparison: CommitComparison, sinceMergeBase: Bool) async throws -> [Files] {
         switch comparison {
         case .pair(let older, let newer, let base):
             let from = sinceMergeBase ? base ?? older.id : older.id
-            let files = (try? await repository.changedFiles(from: from, to: newer.id)) ?? []
-            return [Files(group: .files, changed: files, source: .revisions(base: from, target: newer.id))]
+            let files = try await repository.changedFiles(from: from, to: newer.id)
+            return [Files(group: .files, changed: .success(files), source: .revisions(base: from, target: newer.id))]
         case .run(let commits):
-            guard let newest = commits.first, let oldest = commits.last, let base = try? await repository.base(before: oldest) else { return nil }
-            let files = (try? await repository.changedFiles(from: base, to: newest.id)) ?? []
-            return [Files(group: .files, changed: files, source: .revisions(base: base, target: newest.id))]
+            let newest = commits[0]
+            let base = try await repository.base(before: commits[commits.count - 1])
+            let files = try await repository.changedFiles(from: base, to: newest.id)
+            return [Files(group: .files, changed: .success(files), source: .revisions(base: base, target: newest.id))]
         case .separate(let commits):
-            return await withTaskGroup(of: (Int, [ChangedFile]).self) { group in
-                for (index, commit) in commits.enumerated() {
-                    group.addTask { (index, (try? await repository.changedFiles(of: commit)) ?? []) }
+            let changed = await withTaskGroup(of: (ObjectName, Result<[ChangedFile], any Error>).self) { group in
+                for commit in commits {
+                    // `Result` instead of a `do`/`catch` that returns from both branches: Swift 6.4.4 loses the group's answers with that in optimized builds.
+                    group.addTask { (commit.id, await Result { try await repository.changedFiles(of: commit) }) }
                 }
-                var perCommit = [[ChangedFile]](repeating: [], count: commits.count)
-                for await (index, files) in group { perCommit[index] = files }
-                return zip(commits, perCommit).map { Files(group: .commit($0), changed: $1, source: .commit($0)) }
+                return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
+            }
+            return commits.compactMap { commit in
+                changed[commit.id].map { Files(group: .commit(commit), changed: $0, source: .commit(commit)) }
             }
         }
     }

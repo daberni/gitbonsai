@@ -89,7 +89,7 @@ final class FileListView: NSView {
     }
     /// Every file, in the order the rows show them; files in a collapsed folder too.
     private(set) var models: [FileRowView.Model] = []
-    private var sections: [Section] = []
+    private(set) var sections: [Section] = []
     /// Where each section's files start in `models`.
     private var sectionStarts: [Int] = []
     /// Each section's folders in tree layout, nil in the flat one.

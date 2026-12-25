@@ -7400,6 +7400,24 @@
         }
       }
     },
+    "detail.comparison.commitFailed" : {
+      "comment" : "Section header of one of several compared commits whose files git could not read; the arguments are its short SHA and git's reason",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ nicht lesbar: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ unreadable: %2$@"
+          }
+        }
+      }
+    },
     "detail.comparison.differentBranches" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

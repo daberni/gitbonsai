@@ -50,7 +50,7 @@ final class ComparisonDetail: NSObject {
     func load() {
         if let base = workingTreeBase {
             describeWorkingTree(against: base)
-            startLoad { await $0.loadWorkingTreeFiles(against: base, replacing: false) }
+            startLoad { await $0.loadFiles(replacing: false) { try await $0.files(against: base.id) } }
             return
         }
         let model = model
@@ -84,7 +84,7 @@ final class ComparisonDetail: NSObject {
     /// The working tree changed, for instance after an edit or staging: the files are read again.
     func workingTreeChanged() {
         guard let base = workingTreeBase else { return }
-        startLoad { await $0.loadWorkingTreeFiles(against: base, replacing: true) }
+        startLoad { await $0.loadFiles(replacing: true) { try await $0.files(against: base.id) } }
     }
 
     @objc private func toggleBase(_ sender: Checkbox) {
@@ -133,35 +133,45 @@ final class ComparisonDetail: NSObject {
 
     // MARK: Files
 
-    private func loadWorkingTreeFiles(against base: Commit, replacing: Bool) async {
-        guard let files = await model.files(against: base.id), !Task.isCancelled else { return }
-        show(files, replacing: replacing)
+    /// Reads the files with `read` and shows them, or git's reason when they cannot be read.
+    private func loadFiles(replacing: Bool, _ read: (ComparisonModel) async throws -> [ComparisonModel.Files]) async {
+        do {
+            let files = try await read(model)
+            guard !Task.isCancelled else { return }
+            show(files)
+        } catch {
+            guard !Task.isCancelled else { return }
+            filesHeader?.stringValue = DetailFilesController.failureText(error)
+            list?.show([])
+        }
+        if replacing, let list { onFilesReplaced?(list.models) }
     }
 
     private func loadFiles(replacing: Bool) async {
-        guard let comparison, let files = await model.files(in: comparison, sinceMergeBase: sinceMergeBase), !Task.isCancelled else { return }
-        show(files, replacing: replacing)
+        guard let comparison else { return }
+        await loadFiles(replacing: replacing) { [sinceMergeBase] in try await $0.files(in: comparison, sinceMergeBase: sinceMergeBase) }
     }
 
-    private func show(_ files: [ComparisonModel.Files], replacing: Bool) {
-        guard let list else { return }
+    /// A commit whose files cannot be read says so in its section's header; the others still list theirs.
+    private func show(_ files: [ComparisonModel.Files]) {
         let sections = files.map { group in
-            let title = switch group.group {
-            case .files: String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list")
-            case .untracked: String(localized: "detail.comparison.untracked", defaultValue: "Untracked", bundle: .module, comment: "Section header of the untracked files in a comparison with the working directory")
-            case .commit(let commit): commit.shortID
+            let title: String = switch (group.group, group.changed) {
+            case (.files, _): String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list")
+            case (.untracked, _): String(localized: "detail.comparison.untracked", defaultValue: "Untracked", bundle: .module, comment: "Section header of the untracked files in a comparison with the working directory")
+            case (.commit(let commit), .success): commit.shortID
+            case (.commit(let commit), .failure(let error)): String(localized: "detail.comparison.commitFailed", defaultValue: "\(commit.shortID) unreadable: \((error as? GitError)?.summary.plain ?? error.localizedDescription)", bundle: .module, comment: "Section header of one of several compared commits whose files git could not read; the arguments are its short SHA and git's reason")
             }
-            var section = FileListView.Section(title: title, rows: group.changed.map { Self.row($0, source: group.source) })
+            var section = FileListView.Section(title: title, rows: ((try? group.changed.get()) ?? []).map { Self.row($0, source: group.source) })
             if case .commit(let commit) = group.group {
                 section.isName = true
-                section.toolTip = commit.subject
+                // A long reason is cut off in the header.
+                section.toolTip = if case .success = group.changed { commit.subject } else { title }
             }
             return section
         }
-        let all = files.flatMap(\.changed)
+        let all = files.flatMap { (try? $0.changed.get()) ?? [] }
         filesHeader?.attributedStringValue = DetailFilesController.summary(files: all.count, stat: DetailFilesController.total(all.compactMap(\.stat)))
-        list.show(sections)
-        if replacing { onFilesReplaced?(list.models) }
+        list?.show(sections)
     }
 
     private static func row(_ file: ChangedFile, source: DiffSource) -> FileRowView.Model {

@@ -88,6 +88,7 @@ final class FileSectionHeaderView: NSTableCellView {
         identifier = Self.identifier
         links.orientation = .horizontal
         links.spacing = Theme.Space.m
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         for view in [title, links] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -95,6 +96,7 @@ final class FileSectionHeaderView: NSTableCellView {
         NSLayoutConstraint.activate([
             title.leadingAnchor.constraint(equalTo: leadingAnchor),
             title.centerYAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.FileList.sectionHeight / 2),
+            title.trailingAnchor.constraint(lessThanOrEqualTo: links.leadingAnchor, constant: -Theme.Space.xs),
             links.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.xs),
             links.centerYAnchor.constraint(equalTo: title.centerYAnchor),
         ])
@@ -104,7 +106,9 @@ final class FileSectionHeaderView: NSTableCellView {
 
     func show(_ section: FileListView.Section, tag: Int, target: AnyObject, action: Selector) {
         let text = section.isName ? section.title : section.title.uppercased(with: AppLanguage.locale)
-        title.attributedStringValue = NSAttributedString(string: text, attributes: [.font: section.isName ? Theme.monoSmall : Theme.label, .foregroundColor: Theme.inkMuted, .kern: section.isName ? 0 : Theme.labelKern])
+        let truncating = NSMutableParagraphStyle()
+        truncating.lineBreakMode = .byTruncatingTail
+        title.attributedStringValue = NSAttributedString(string: text, attributes: [.font: section.isName ? Theme.monoSmall : Theme.label, .foregroundColor: Theme.inkMuted, .kern: section.isName ? 0 : Theme.labelKern, .paragraphStyle: truncating])
         title.toolTip = section.toolTip
         links.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for (index, link) in section.actions.prefix(Self.linksPerSection).enumerated() {
