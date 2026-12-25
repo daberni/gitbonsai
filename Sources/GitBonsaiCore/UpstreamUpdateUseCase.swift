@@ -55,14 +55,21 @@ package struct UpstreamUpdateUseCase {
     private func bringUp(_ branch: Ref, to upstream: Ref, worktreePath: FilePath?) async -> UseCaseOutcome {
         let worktree = context.state.worktree
         let mode = context.state.snapshot.defaultPullMode
-        let preview = try? await worktree.updatePreview(to: upstream)
+        let preview: BranchUpdatePreview
+        do {
+            preview = try await worktree.updatePreview(to: upstream)
+        } catch {
+            // Own commits that were not counted must not be joined unasked.
+            delegate?.upstreamUpdateDidFail(error, updating: branch, to: upstream)
+            return .failed
+        }
         let choice: OwnCommitsChoice
         switch preview {
         case .older:
             choice = await delegate?.upstreamUpdateChoice(forOwnCommitsOf: branch, upstream: upstream, ownCommits: nil, mode: mode) ?? .keep
         case .newer(let count) where count > 0:
             choice = await delegate?.upstreamUpdateChoice(forOwnCommitsOf: branch, upstream: upstream, ownCommits: count, mode: mode) ?? .keep
-        case .same, .newer, nil:
+        case .same, .newer:
             choice = .join
         }
         switch choice {

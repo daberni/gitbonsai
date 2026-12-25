@@ -22,9 +22,9 @@ final class UndoTests: XCTestCase {
 
     func testUndoMixedResetRestoresBranchAndIndex() async throws {
         let worktree = fixture.worktree
-        let point = await worktree.undoPoint(watching: [], reset: .mixed)
+        let point = try await worktree.undoPoint(watching: [], reset: .mixed)
         try await worktree.reset(to: first.revision, mode: .mixed)
-        let finished = await worktree.finishUndoPoint(point)
+        let finished = try await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
         try await worktree.undo(.refs(done))
@@ -35,9 +35,9 @@ final class UndoTests: XCTestCase {
 
     func testUndoSoftResetKeepsNothingStaged() async throws {
         let worktree = fixture.worktree
-        let point = await worktree.undoPoint(watching: [], reset: .soft)
+        let point = try await worktree.undoPoint(watching: [], reset: .soft)
         try await worktree.reset(to: first.revision, mode: .soft)
-        let finished = await worktree.finishUndoPoint(point)
+        let finished = try await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
         try await worktree.undo(.refs(done))
@@ -49,9 +49,9 @@ final class UndoTests: XCTestCase {
     func testUndoBranchDeletionRecreatesIt() async throws {
         try fixture.git("branch", "done", first)
         let worktree = fixture.worktree
-        let point = await worktree.undoPoint(watching: ["refs/heads/done"])
+        let point = try await worktree.undoPoint(watching: ["refs/heads/done"])
         try await worktree.repository.deleteBranch(.localBranch("done"), force: true)
-        let finished = await worktree.finishUndoPoint(point)
+        let finished = try await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
         try await worktree.undo(.refs(done))
@@ -63,9 +63,9 @@ final class UndoTests: XCTestCase {
         try fixture.git("branch", "other", first)
         try fixture.write("notes.txt", "local\n")
         let worktree = fixture.worktree
-        let point = await worktree.undoPoint(watching: [])
+        let point = try await worktree.undoPoint(watching: [])
         try fixture.git("switch", "-q", "other")
-        let finished = await worktree.finishUndoPoint(point)
+        let finished = try await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
         try await worktree.undo(.refs(done))
@@ -76,9 +76,9 @@ final class UndoTests: XCTestCase {
 
     func testNoUndoOnceTheBranchMovedOn() async throws {
         let worktree = fixture.worktree
-        let point = await worktree.undoPoint(watching: [])
+        let point = try await worktree.undoPoint(watching: [])
         try await worktree.reset(to: first.revision, mode: .mixed)
-        let finished = await worktree.finishUndoPoint(point)
+        let finished = try await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
         try fixture.commit("three")
 
@@ -88,8 +88,8 @@ final class UndoTests: XCTestCase {
 
     func testNothingToUndoWhenNothingMoved() async throws {
         let worktree = fixture.worktree
-        let point = await worktree.undoPoint(watching: ["refs/heads/main"])
-        let done = await worktree.finishUndoPoint(point)
+        let point = try await worktree.undoPoint(watching: ["refs/heads/main"])
+        let done = try await worktree.finishUndoPoint(point)
         XCTAssertNil(done)
     }
 }
@@ -99,9 +99,9 @@ extension UndoTests {
         try fixture.git("remote", "add", "origin", fixture.path)
         try fixture.git("update-ref", "refs/remotes/origin/topic", first)
         let worktree = fixture.worktree
-        let point = await worktree.undoPoint(watching: ["refs/heads/topic"])
+        let point = try await worktree.undoPoint(watching: ["refs/heads/topic"])
         try await worktree.switchTo(.remoteBranch(remote: "origin", branch: .localBranch("topic")))
-        let finished = await worktree.finishUndoPoint(point)
+        let finished = try await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
         try await worktree.undo(.refs(done))
@@ -116,10 +116,10 @@ extension UndoTests {
         try fixture.git("update-ref", "refs/remotes/origin/topic", first)
         try fixture.git("branch", "other", second)
         let worktree = fixture.worktree
-        let point = await worktree.undoPoint(watching: ["refs/heads/topic", "refs/heads/other"])
+        let point = try await worktree.undoPoint(watching: ["refs/heads/topic", "refs/heads/other"])
         try await worktree.switchTo(.remoteBranch(remote: "origin", branch: .localBranch("topic")))
         try fixture.git("branch", "-f", "other", first)
-        let finished = await worktree.finishUndoPoint(point)
+        let finished = try await worktree.finishUndoPoint(point)
         return try XCTUnwrap(finished)
     }
 
@@ -157,9 +157,9 @@ extension UndoTests {
         try fixture.git("tag", "-a", "v1", "-m", "Release one", first)
         let tagObject = sha("refs/tags/v1")
         let worktree = fixture.worktree
-        let point = await worktree.undoPoint(watching: ["refs/tags/v1"])
+        let point = try await worktree.undoPoint(watching: ["refs/tags/v1"])
         try await worktree.repository.deleteTag(.tag("v1"))
-        let finished = await worktree.finishUndoPoint(point)
+        let finished = try await worktree.finishUndoPoint(point)
         let done = try XCTUnwrap(finished)
 
         try await worktree.undo(.refs(done))

@@ -22,10 +22,10 @@ extension Worktree {
     /// True while everything the step changed is still as it left it, so that taking it back loses nothing.
     public func canUndo(_ step: UndoStep) async -> Bool {
         switch step {
-        case .refs(let point): await canUndoRefs(point)
+        case .refs(let point): (try? await canUndoRefs(point)) == true
         case .rebase(let undo): await canUndoRebase(undo)
         case .stash(let created): (try? await stashUndoRefusal(created)) == .some(nil)
-        case .remote(let removed): await repository.canRestoreRemote(removed)
+        case .remote(let removed): (try? await repository.canRestoreRemote(removed)) == true
         }
     }
 
@@ -76,36 +76,37 @@ public struct UndoPoint: Sendable, Equatable {
 
 extension Worktree {
     /// Records HEAD and `refs` (full names) before a local operation; `finishUndoPoint` records them after it.
+    /// Throws when they cannot be read: a ref that merely was not read would look as if it had not existed, and undoing would delete it.
     /// `reset` is the mode of a reset the operation runs; a hard reset goes back with `keep`, so that undoing it never discards local changes.
-    public func undoPoint(watching refs: [Ref], reset: ResetMode? = nil) async -> UndoPoint {
+    public func undoPoint(watching refs: [Ref], reset: ResetMode? = nil) async throws -> UndoPoint {
         let headRestore: ResetMode = switch reset {
         case .soft: .soft
         case .mixed: .mixed
         default: .keep
         }
-        return UndoPoint(watched: refs, before: await undoState(refs), after: nil, headRestore: headRestore)
+        return UndoPoint(watched: refs, before: try await undoState(refs), after: nil, headRestore: headRestore)
     }
 
     /// The point with the state the operation left, or nil when it changed nothing.
-    public func finishUndoPoint(_ point: UndoPoint) async -> UndoPoint? {
+    public func finishUndoPoint(_ point: UndoPoint) async throws -> UndoPoint? {
         var point = point
-        let after = await undoState(point.watched)
+        let after = try await undoState(point.watched)
         guard after != point.before else { return nil }
         point.after = after
         return point
     }
 
     /// True while HEAD and every watched ref are still where the operation left them and no other operation is in progress.
-    func canUndoRefs(_ point: UndoPoint) async -> Bool {
+    func canUndoRefs(_ point: UndoPoint) async throws -> Bool {
         guard let after = point.after, await operationInProgress() == nil else { return false }
-        return await undoState(point.watched) == after
+        return try await undoState(point.watched) == after
     }
 
     /// Puts HEAD and the watched refs back where they were before the operation. Local changes stay; git refuses where they would be overwritten.
     /// The refs go back first, in one transaction that checks their current values: if any moved meanwhile nothing changes, and HEAD is only moved once they are back.
     /// Only the branch HEAD leaves goes back after the switch, since git cannot switch away from a branch that is gone; if that last step fails, HEAD is back and the branch merely stays.
     func undoRefs(_ point: UndoPoint) async throws {
-        guard let after = point.after, await canUndoRefs(point) else { throw GitError(arguments: ["update-ref"], exitCode: 1, stderr: "The refs have moved since; there is nothing to undo.") }
+        guard let after = point.after, try await canUndoRefs(point) else { throw GitError(arguments: ["update-ref"], exitCode: 1, stderr: "The refs have moved since; there is nothing to undo.") }
         let before = point.before
         let changed = point.watched.filter { !point.isHeadBranch($0) && before.refs[$0] != after.refs[$0] }
         let left = before.branch != after.branch ? after.branch : nil
@@ -136,18 +137,17 @@ extension Worktree {
         _ = try await runner.runWrite(["update-ref", "--stdin"], stdin: Data(("start\n" + moves.joined() + "commit\n").utf8))
     }
 
-    /// The object a ref points at, unpeeled: an annotated tag comes back as the tag object itself.
-    private func resolveRef(_ ref: Ref) async -> ObjectName? {
-        guard let result = try? await runner.run(["rev-parse", "--verify", "--quiet", "--end-of-options", ref.rawValue]) else { return nil }
-        let id = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return id.isEmpty ? nil : ObjectName(id)
+    /// HEAD and those of `refs` that exist, each with the object it points at, unpeeled: an annotated tag comes back as the tag object itself.
+    private func undoState(_ refs: [Ref]) async throws -> UndoPoint.State {
+        // Exit code 1 means HEAD is detached.
+        let branch = try await runner.run(["symbolic-ref", "-q", "HEAD"], accepting: [0, 1]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        return UndoPoint.State(branch: Ref(branch), head: try await existingCommit(.head), refs: try await objects(of: refs))
     }
 
-    private func undoState(_ refs: [Ref]) async -> UndoPoint.State {
-        var resolved: [Ref: ObjectName] = [:]
-        for ref in refs {
-            if let id = await resolveRef(ref) { resolved[ref] = id }
-        }
-        return UndoPoint.State(branch: await currentHead()?.branch, head: try? await commit(of: .head), refs: resolved)
+    private func objects(of refs: [Ref]) async throws -> [Ref: ObjectName] {
+        // Without a pattern git lists every ref.
+        guard !refs.isEmpty else { return [:] }
+        let result = try await runner.run(["for-each-ref", FieldRecords.formatArgument(["%(refname)", "%(objectname)"], terminator: "%00")] + refs.map(\.rawValue))
+        return Dictionary(uniqueKeysWithValues: FieldRecords.parse(result.stdout, fieldCount: 2).map { (Ref(parsed: $0[0]), ObjectName($0[1])) })
     }
 }

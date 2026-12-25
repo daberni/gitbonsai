@@ -154,24 +154,23 @@ extension Repository {
         _ = try await runner.runWrite(["remote", "remove", "--", name.name])
     }
 
-    /// Removes remote `name` like `removeRemote` and returns what it removed, so that `UndoStep.remote` can bring it back.
+    /// Removes remote `name` like `removeRemote` and returns what it removed, so that `UndoStep.remote` can bring it back; without a complete record nothing is removed.
     public func removeRemoteKeepingConfig(_ name: Remote) async throws -> RemovedRemote {
-        let removed = RemovedRemote(name: name, entries: await configEntries(matching: "^remote\\.\(NSRegularExpression.escapedPattern(for: name.name))\\."), upstreams: await branchesTracking(name), refs: await trackingRefs(of: name))
+        let removed = RemovedRemote(name: name, entries: try await configEntries(removedWith: name), refs: try await trackingRefs(of: name))
         try await removeRemote(name)
         return removed
     }
 
     /// True while no remote of that name has been added since it was removed.
-    func canRestoreRemote(_ removed: RemovedRemote) async -> Bool {
-        let names = ((try? await remotes()) ?? [])
-        return !names.contains(removed.name)
+    func canRestoreRemote(_ removed: RemovedRemote) async throws -> Bool {
+        try await !remotes().contains(removed.name)
     }
 
-    /// Writes the remote's configuration, the upstreams of the branches that tracked it and its remote-tracking branches back, then fetches it to bring them up to date.
+    /// Writes the configuration that went with the remote and its remote-tracking branches back, then fetches it to bring them up to date.
     /// A failed fetch, for example offline, leaves the remote as it was at removal; it is not reported.
     func restoreRemote(_ removed: RemovedRemote) async throws {
-        guard await canRestoreRemote(removed) else { throw GitError(arguments: ["remote"], exitCode: 1, stderr: "A remote named \(removed.name) exists again; there is nothing to undo.") }
-        for entry in removed.entries + removed.upstreams {
+        guard try await canRestoreRemote(removed) else { throw GitError(arguments: ["remote"], exitCode: 1, stderr: "A remote named \(removed.name) exists again; there is nothing to undo.") }
+        for entry in removed.entries {
             _ = try await runner.runWrite(["config", "--add", entry.key, entry.value])
         }
         let direct = removed.refs.filter { $0.symref == nil }.map { "create \($0.ref) \($0.commit)\n" }
@@ -184,8 +183,8 @@ extension Repository {
         _ = try? await fetch(.remote(removed.name, prune: false))
     }
 
-    private func trackingRefs(of remote: Remote) async -> [RemoteTrackingBranch] {
-        guard let result = try? await runner.run(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)", "refs/remotes/\(remote)/"]) else { return [] }
+    private func trackingRefs(of remote: Remote) async throws -> [RemoteTrackingBranch] {
+        let result = try await runner.run(["for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)", "refs/remotes/\(remote)/"])
         return result.stdoutString.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
             guard parts.count == 3 else { return nil }
@@ -193,38 +192,40 @@ extension Repository {
         }
     }
 
-    /// The branches whose upstream is `remote`, as their `branch.<name>.remote` and `branch.<name>.merge` entries.
-    private func branchesTracking(_ remote: Remote) async -> [RemovedRemote.Entry] {
-        let remotes = await configEntries(matching: "^branch\\..*\\.remote$").filter { $0.value == remote.name }
-        var entries: [RemovedRemote.Entry] = []
-        for entry in remotes {
-            let branch = String(entry.key.dropFirst("branch.".count).dropLast(".remote".count))
-            entries.append(entry)
-            entries += await configEntries(matching: "^branch\\.\(NSRegularExpression.escapedPattern(for: branch))\\.merge$")
-        }
-        return entries
-    }
-
-    /// Local configuration entries whose key matches `pattern`, in file order; multi-valued keys keep every value.
-    private func configEntries(matching pattern: String) async -> [RemovedRemote.Entry] {
-        guard let result = try? await runner.run(["config", "--local", "-z", "--get-regexp", pattern]) else { return [] }
-        return result.stdoutString.split(separator: "\0").compactMap { record in
+    /// The local configuration `git remote remove` deletes, in file order; multi-valued keys keep every value: the remote's section, the upstreams on it, and where branches push and `remote.pushDefault` when they name it.
+    private func configEntries(removedWith remote: Remote) async throws -> [RemovedRemote.Entry] {
+        // Exit code 1 means nothing matches.
+        let result = try await runner.run(["config", "--local", "-z", "--get-regexp", #"^(remote|branch)\."#], accepting: [0, 1])
+        let entries = result.stdoutString.split(separator: "\0").compactMap { record -> RemovedRemote.Entry? in
             let parts = record.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
             guard let key = parts.first else { return nil }
             return RemovedRemote.Entry(key: String(key), value: parts.count > 1 ? String(parts[1]) : "")
         }
+        let tracking = Set(entries.filter { $0.section.hasPrefix("branch.") && $0.name == "remote" && $0.value == remote.name }.map(\.section))
+        return entries.filter { entry in
+            switch entry.name {
+            case _ where entry.section == "remote.\(remote)": true
+            case "remote", "merge": tracking.contains(entry.section)
+            case "pushremote", "pushdefault": entry.value == remote.name
+            default: false
+            }
+        }
     }
 }
 
-/// A removed remote's configuration and the upstreams that pointed at it, enough to add it back as it was.
+/// A removed remote's remote-tracking branches and the configuration that went with it, enough to add it back as it was.
 public struct RemovedRemote: Sendable, Equatable {
     public struct Entry: Sendable, Equatable {
+        /// As git prints it: section and name in lower case, the subsection as it is.
         public let key: String
         public let value: String
+
+        /// `branch.<name>` of `branch.<name>.remote`; a branch or remote name may contain dots.
+        var section: Substring { key[..<(key.lastIndex(of: ".") ?? key.endIndex)] }
+        var name: Substring { key[section.endIndex...].dropFirst() }
     }
 
     public let name: Remote
     public let entries: [Entry]
-    public let upstreams: [Entry]
     public let refs: [RemoteTrackingBranch]
 }

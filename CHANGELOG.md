@@ -33,6 +33,9 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Line counts in the file list are no longer cut off when the panel gets narrower.
 - Refreshing a large repository no longer stays slow after many files changed outside git, nor makes scrolling stutter far down the history.
 - Builds writing into ignored folders no longer refresh the tab over and over.
+- Updating a branch stops when git can't tell whether it has commits of its own.
+- Undo no longer deletes a branch that couldn't be read before the operation, and undoing Remove Remote also restores where branches push to.
+- Dropping a stash never deletes the others, even when git fails in between.
 
 ## [0.8.0] - 2026-12-17
 

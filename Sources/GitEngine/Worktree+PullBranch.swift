@@ -142,10 +142,11 @@ extension Worktree {
     }
 
     private func commitsKeptByRebase(onto remoteBranch: Revision) async throws -> Int {
-        let forkPoint = try? await runner.run(["merge-base", "--fork-point", remoteBranch.rawValue, "HEAD"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        let base = forkPoint.flatMap { $0.isEmpty ? nil : $0 }.map { ["^\($0)"] } ?? []
+        // Exit code 1 means there is no fork point.
+        let forkPoint = try await runner.run(["merge-base", "--fork-point", remoteBranch.rawValue, "HEAD"], accepting: [0, 1]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = forkPoint.isEmpty ? [] : ["^\(forkPoint)"]
         let result = try await runner.run(["rev-list", "--count", "--cherry-pick", "--right-only", "--no-merges", "\(remoteBranch.rawValue)...HEAD"] + base)
-        return Int(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+        return try Self.count(in: result)
     }
 
 }

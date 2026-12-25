@@ -35,13 +35,13 @@ final class WriteQueue {
         return try await body()
     }
 
-    /// Runs a write of `worktree` in its turn. With `undo`, `offer` receives the undo offer once the write moved HEAD or a ref of that scope; `operation` is the git command it names.
+    /// Runs a write of `worktree` in its turn. With `undo`, `offer` receives the undo offer once the write moved HEAD or a ref of that scope; `operation` is the git command it names. The write runs without an offer when they cannot be read before or after it.
     func run<T>(undo scope: UndoScope?, in worktree: Worktree, operation: String, offer: (UndoHistory.Offer) -> Void, _ body: () async throws -> T) async throws -> T {
         try await run(operation: operation) {
             guard let scope else { return try await body() }
-            let point = await worktree.undoPoint(watching: scope.refs, reset: scope.reset)
+            let point = try? await worktree.undoPoint(watching: scope.refs, reset: scope.reset)
             let result = try await body()
-            if let finished = await worktree.finishUndoPoint(point) { offer(UndoHistory.Offer(step: .refs(finished), operation: operation)) }
+            if let point, let finished = try? await worktree.finishUndoPoint(point) { offer(UndoHistory.Offer(step: .refs(finished), operation: operation)) }
             return result
         }
     }

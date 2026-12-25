@@ -32,7 +32,7 @@ extension GitScope {
         return ObjectName(try await runner.run(arguments).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    /// The commit `revision` names, nil when it names none; any other failure, cancellation among them, is thrown.
+    /// The commit `revision` names, nil when it names none, as `HEAD` in a repository without commits; any other failure, cancellation among them, is thrown.
     func existingCommit(_ revision: Revision) async throws -> ObjectName? {
         guard !revision.rawValue.isEmpty, !revision.rawValue.hasPrefix("-") else { return nil }
         let result = try await runner.run(["rev-parse", "--verify", "--quiet", "--end-of-options", "\(revision)^{commit}"], accepting: [0, 1])
@@ -76,13 +76,6 @@ extension GitScope {
     /// The tree of a root commit's missing parent, in the repository's hash format.
     func emptyTree() async throws -> ObjectName {
         ObjectName(try await runner.run(["hash-object", "-t", "tree", "/dev/null"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
-    }
-}
-
-extension GitScope {
-    /// Whether `revision` names an object. `HEAD` names none in a repository without commits.
-    func revisionExists(_ revision: String) async -> Bool {
-        (try? await runner.run(["rev-parse", "--verify", "--quiet", revision])) != nil
     }
 }
 

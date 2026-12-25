@@ -11,7 +11,7 @@ extension Worktree {
             let task = Task {
                 var parser = LogParser()
                 do {
-                    let headExists = await repository.revisionExists("HEAD")
+                    let headExists = try await repository.existingCommit(.head) != nil
                     let chunks = runner.stream(options.arguments(includingHead: headExists))
                     for try await chunk in chunks {
                         for commit in parser.feed(chunk) { continuation.yield(commit) }
@@ -47,7 +47,8 @@ extension Worktree {
         options.order = order
         options.stashCommits = stashCommits
         options.worktreeHeads = worktreeHeads
-        let result = try await runner.run(options.revListArguments(includingHead: await revisionExists("HEAD")))
+        let headExists = try await existingCommit(.head) != nil
+        let result = try await runner.run(options.revListArguments(includingHead: headExists))
         return result.stdoutString.split(separator: "\n").map { ObjectName(String($0)) }
     }
 }

@@ -145,7 +145,7 @@ extension Worktree {
     /// Takes the paths out of the index again; in a repository without commits they become untracked.
     public func unstage(_ paths: [String]) async throws {
         guard !paths.isEmpty else { return }
-        let hasHead = await revisionExists("HEAD")
+        let hasHead = try await existingCommit(.head) != nil
         _ = try await runner.runWrite(hasHead ? ["restore", "--staged", "--"] + paths : ["rm", "--cached", "-q", "--"] + paths)
     }
 

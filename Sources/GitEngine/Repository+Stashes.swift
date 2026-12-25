@@ -5,7 +5,7 @@ extension Repository {
     /// want them in the graph pass their ids as extra revisions to `log`.
     public func stashEntries() async throws -> [StashEntry] {
         // `git stash list` needs a working tree; its reflog walk does not.
-        guard await revisionExists("refs/stash") else { return [] }
+        guard try await existingCommit("refs/stash") != nil else { return [] }
         let result = try await runner.run(["log", "-g", "--first-parent", "-m", FieldRecords.formatArgument(["%gd", "%H", "%gs", "%ct"]), "refs/stash", "--"])
         return Self.parseStashes(result.stdout)
     }
@@ -27,7 +27,8 @@ extension Repository {
     public func dropStash(_ stash: StashEntry) async throws {
         // What `git stash drop` does, without the working tree it asks for: drop the reflog entry, and the ref with the last one.
         _ = try await runner.runWrite(["reflog", "delete", "--updateref", "--rewrite", try await currentSelector(of: stash)])
-        if await !revisionExists("refs/stash@{0}") { _ = try await runner.runWrite(["update-ref", "-d", "refs/stash"]) }
+        // The old value keeps a stash pushed since the list was read.
+        if try await stashEntries().isEmpty { _ = try await runner.runWrite(["update-ref", "-d", "refs/stash", stash.commitID.rawValue]) }
     }
     /// The selector that names this stash now. Every worktree of a repository shares one stash list, and a stash pushed or dropped elsewhere shifts the numbers;
     /// the commit id stays, so the list is read again and the stash found by it.

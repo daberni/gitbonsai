@@ -16,8 +16,8 @@ final class LoadedRepository {
     var state: RepositoryState { loader.state }
     var checkout: CheckoutUseCase { CheckoutUseCase(context: context, upstreamUpdate: UpstreamUpdateUseCase(context: context)) }
 
-    init(_ repo: FixtureRepo) async throws {
-        loader = RepositoryLoader(worktree: try await Worktree.open(containing: FilePath(repo.path)), historyOrder: .date)
+    init(_ repo: FixtureRepo, gitPath: FilePath = GitRunner.defaultGitPath()) async throws {
+        loader = RepositoryLoader(worktree: try await Worktree.open(containing: FilePath(repo.path), gitPath: gitPath), historyOrder: .date)
         loader.onActivity = { [weak self] activity in
             if case .actionNotes(let notes) = activity { self?.notes = notes }
         }

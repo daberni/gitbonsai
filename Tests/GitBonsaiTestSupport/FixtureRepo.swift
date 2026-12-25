@@ -1,5 +1,6 @@
 import Foundation
 import GitEngine
+import System
 
 /// Builds throwaway repositories with the real git binary. Each fixture lives in its own temp dir and is removed on `tearDown` of the owning test.
 package final class FixtureRepo {
@@ -28,6 +29,14 @@ package final class FixtureRepo {
 
     package func remove() {
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// A git for this repository that runs `script` before it passes the call on, for a command that fails or for what happens between two commands of one operation; `$git` is the real one.
+    package func git(running script: String) throws -> FilePath {
+        let wrapper = url.appendingPathComponent(".git/wrapped-git")
+        try "#!/bin/sh\ngit='\(TestGitEnvironment.gitPath)'\n\(script)\nexec \"$git\" \"$@\"\n".write(to: wrapper, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: wrapper.path)
+        return FilePath(wrapper.path)
     }
 
     /// Object and ref names go in as git prints them.

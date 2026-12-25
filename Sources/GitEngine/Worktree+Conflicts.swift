@@ -43,7 +43,8 @@ extension Worktree {
 
     /// A merge or pull that stopped on a conflict reports it on stdout, which `error` does not carry. While the merge is in progress this returns `error` with the conflicted paths in git's wording, so that `stoppedOnConflict` holds; otherwise nil.
     func mergeConflictError(from error: GitError) async -> GitError? {
-        guard await revisionExists("MERGE_HEAD") else { return nil }
+        // When git cannot tell, the caller reports `error` as it is.
+        guard (try? await existingCommit("MERGE_HEAD")) != nil else { return nil }
         let lines = await conflictedPaths().map { "CONFLICT: Merge conflict in \($0)" } + [error.stderr.trimmingCharacters(in: .whitespacesAndNewlines)]
         return GitError(arguments: error.arguments, exitCode: error.exitCode, stderr: lines.filter { !$0.isEmpty }.joined(separator: "\n"))
     }

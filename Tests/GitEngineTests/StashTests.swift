@@ -253,6 +253,66 @@ final class StashTests: XCTestCase {
         XCTAssertEqual(unchanged.map(\.text), ["second"])
     }
 
+    /// `git stash drop` removes `refs/stash` with the last entry; a leftover ref would keep the dropped commit reachable.
+    func testDropOfTheLastStashRemovesTheRef() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        try fixture.commit("base", contents: "base\n")
+        try fixture.write("file.txt", "only\n")
+        let repo = fixture.worktree
+        try await repo.stash(message: "only", scope: .includingUntracked)
+
+        try await repo.repository.dropStash(try await newest(repo))
+
+        XCTAssertEqual(try fixture.git("for-each-ref", "refs/stash"), "")
+    }
+
+    func testDropKeepsTheOtherStashesWhenTheListCannotBeReadAfterwards() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        try fixture.commit("base", contents: "base\n")
+        let repo = fixture.worktree
+        for name in ["first", "second", "third"] {
+            try fixture.write("file.txt", "\(name)\n")
+            try await repo.stash(message: name, scope: .includingUntracked)
+        }
+        // Once the entry is deleted, every read fails.
+        let repository = Repository(commonDirectory: fixture.repository.commonDirectory, gitPath: try fixture.git(running: """
+        case " $* " in
+            *" reflog delete "*) touch "$0.dropped" ;;
+            *" rev-parse "*|*" log "*) [ -e "$0.dropped" ] && { echo "fatal: read failed" >&2; exit 128; } ;;
+        esac
+        """))
+
+        do {
+            try await repository.dropStash(try await newest(repo))
+            XCTFail("the failed read is reported")
+        } catch let error as GitError {
+            XCTAssertEqual(error.kind, .message("read failed"))
+        }
+
+        XCTAssertEqual(try fixture.git("stash", "list", "--format=%gs"), "On main: second\nOn main: first")
+    }
+
+    func testDropOfTheLastStashKeepsOnePushedMeanwhile() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        try fixture.commit("base", contents: "base\n")
+        let repo = fixture.worktree
+        try fixture.write("file.txt", "mine\n")
+        try await repo.stash(message: "mine", scope: .includingUntracked)
+        try fixture.write("file.txt", "theirs\n")
+        let repository = Repository(commonDirectory: fixture.repository.commonDirectory, gitPath: try fixture.git(running: """
+        case " $* " in
+            *" update-ref -d "*) (cd '\(fixture.path)' && "$git" stash push -q -m theirs) ;;
+        esac
+        """))
+
+        try? await repository.dropStash(try await newest(repo))
+
+        XCTAssertEqual(try fixture.git("stash", "list", "--format=%gs"), "On main: theirs")
+    }
+
     func testBranchFromStashStartsAtItsBaseAndDropsIt() async throws {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }

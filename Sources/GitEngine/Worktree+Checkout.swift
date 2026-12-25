@@ -28,7 +28,7 @@ extension Worktree {
             _ = try await runner.runWrite(["switch", branch.shortName])
         case .remoteBranch(let remote, let branch):
             let name = branch.shortName
-            let localExists = await revisionExists(Ref.localBranch(name).rawValue)
+            let localExists = try await existingCommit(Ref.localBranch(name).revision) != nil
             _ = try await runner.runWrite(localExists ? ["switch", name] : ["switch", "-c", name, "--track", "\(remote)/\(name)"])
         case .newBranch(let branch, let revision):
             _ = try await runner.runWrite(["switch", "-c", branch.shortName, revision.rawValue])

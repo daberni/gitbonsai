@@ -97,4 +97,43 @@ final class RemoteConfigTests: XCTestCase {
         let again = await repo.canUndo(.remote(removed))
         XCTAssertFalse(again, "the remote exists again, so there is nothing left to undo")
     }
+
+    /// `git remote remove` also clears where branches push and the default push remote when they name the remote.
+    func testRestoringARemovedRemoteBringsBackWhereBranchesPush() async throws {
+        let (local, bare, holder) = try repositoryAndBare()
+        defer { local.remove(); holder.remove() }
+        let repository = local.worktree.repository
+        for remote in ["mine", "theirs"] { try local.git("remote", "add", remote, bare) }
+        try local.git("config", "branch.topic.remote", "theirs")
+        try local.git("config", "branch.topic.merge", "refs/heads/topic")
+        try local.git("config", "branch.topic.pushRemote", "mine")
+        try local.git("config", "branch.Pinned.pushRemote", "mine")
+        try local.git("config", "branch.other.pushRemote", "theirs")
+        try local.git("config", "remote.pushDefault", "mine")
+        func config() throws -> [String] { try local.git("config", "--local", "--get-regexp", "^(remote|branch)\\.").split(separator: "\n").map(String.init).sorted() }
+        let before = try config()
+
+        let removed = try await repository.removeRemoteKeepingConfig("mine")
+        XCTAssertFalse(try config().contains { $0.hasSuffix(" mine") })
+        try await local.worktree.undo(.remote(removed))
+
+        XCTAssertEqual(try config(), before)
+    }
+
+    func testARemoteStaysWhenItsBackupCannotBeRead() async throws {
+        let (local, bare, holder) = try repositoryAndBare()
+        defer { local.remove(); holder.remove() }
+        try local.git("remote", "add", "origin", bare)
+        for read in ["config --local", "for-each-ref"] {
+            let git = try local.git(running: "case \" $* \" in *\" \(read) \"*) echo 'fatal: read failed' >&2; exit 128 ;; esac")
+            let repository = Repository(commonDirectory: local.repository.commonDirectory, gitPath: git)
+            do {
+                _ = try await repository.removeRemoteKeepingConfig("origin")
+                XCTFail("the failed read is reported: \(read)")
+            } catch let error as GitError {
+                XCTAssertEqual(error.kind, .message("read failed"))
+            }
+            XCTAssertEqual(try local.git("remote"), "origin", read)
+        }
+    }
 }

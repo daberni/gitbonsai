@@ -150,6 +150,25 @@ final class CheckoutUseCaseTests: XCTestCase {
         XCTAssertEqual(spy.asked, [1])
         XCTAssertEqual(try fixture.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
     }
+
+    /// Without knowing whether the branch has commits of its own, the update must not join them unasked.
+    func testUpdateStopsWhenOwnCommitsCannotBeCounted() async throws {
+        try fixture.git("switch", "-q", "main")
+        try fixture.git("config", "pull.rebase", "false")
+        try tracking.advanceRemote("main")
+        let own = try fixture.commit("own work", file: "own.txt")
+        for read in ["merge-base --is-ancestor", "merge-base --fork-point", "rev-list --count --cherry-pick"] {
+            let git = try fixture.git(running: "case \" $* \" in *\" \(read) \"*) echo 'fatal: read failed' >&2; exit 128 ;; esac")
+            let loaded = try await LoadedRepository(fixture, gitPath: git)
+            defer { loaded.loader.close() }
+            let spy = UpstreamUpdateSpy()
+            await UpstreamUpdateUseCase(context: loaded.context, delegate: spy).update(.localBranch("main"), to: .remoteBranch("main", on: "origin"), worktreePath: nil)
+            XCTAssertEqual(spy.asked, [], read)
+            XCTAssertEqual(spy.failures.map { ($0 as? GitError)?.kind }, [.message("read failed")], read)
+            XCTAssertEqual(spy.outcomes, [.failed], read)
+            XCTAssertEqual(try fixture.objectName("HEAD"), own, read)
+        }
+    }
 }
 
 @MainActor
