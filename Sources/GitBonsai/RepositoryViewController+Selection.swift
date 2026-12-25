@@ -22,13 +22,13 @@ extension RepositoryViewController {
         if files.count == 1 && isConflict(first) { return showConflict(first.path) }
         conflicts.close()
         if files.count == 1 {
-            stackedDiff.close()
+            stackedDiff.handOver()
             diff.show(first) { [weak self] in
                 guard let self else { return }
                 historyPane.show(diff.view)
             }
         } else {
-            diff.close()
+            diff.clear()
             stackedDiff.show(files) { [weak self] in
                 guard let self else { return }
                 historyPane.show(stackedDiff.view)
@@ -144,7 +144,10 @@ extension RepositoryViewController {
     /// The files are compared with another base: an open diff moves to the same file there, or closes when it is not listed.
     func moveOpenFiles(to models: [FileRowView.Model]) {
         guard !detail.files.selectedFiles.isEmpty else { return }
-        let matches = detail.files.selectedFiles.compactMap { open in models.first { $0.selection.path == open.path }?.selection }
+        var moved: [FileSelection: FileSelection] = [:]
+        for open in detail.files.selectedFiles { moved[open] = models.first { $0.selection.path == open.path }?.selection }
+        let matches = detail.files.selectedFiles.compactMap { moved[$0] }
+        diff.model.keepSettings(in: moved)
         detail.files.selectedFiles = matches
         if matches.isEmpty { closeDiff() } else { showDiff(matches) }
     }

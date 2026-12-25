@@ -693,6 +693,27 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// A changed SVG in the "Whole file" mode: its image alone, and its whole text once the image mode is the text.
+    func testSVGDiffInWholeFileMode() async throws {
+        let repo = try repository()
+        func svg(_ fill: String) -> String { "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\">\n  <circle cx=\"32\" cy=\"32\" r=\"24\" fill=\"\(fill)\"/>\n</svg>\n" }
+        try repo.write("leaf.svg", svg("green"))
+        _ = try repo.git(["add", "-A"], date: "2024-01-01T08:00:00+0000")
+        _ = try repo.git(["commit", "-q", "-m", "Draw a leaf"], date: "2024-01-01T08:00:00+0000")
+        try repo.write("leaf.svg", svg("olive"))
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look) { DiffPreferences(defaults: $0).mode = .file }
+            controller.openFile(FileSelection(path: "leaf.svg", originalPath: nil, source: .unstaged))
+            try await waitUntil { !controller.diff.imageView.isHidden }
+            try await settle()
+            try Snapshot.assert(controller.view, named: "whole-file-svg-image-\(name)")
+            controller.diff.switchImageMode(to: .text)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "whole-file-svg-text-\(name)")
+            window.close()
+        }
+    }
+
     /// A binary file has no lines: the empty state takes their place and keeps its text and drawing between the glass panels.
     func testDiffOfABinaryFile() async throws {
         let repo = try repository()

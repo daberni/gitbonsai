@@ -45,21 +45,36 @@ final class DiffViewController: NSObject, CommandProvider {
     }
     /// The embedded view's height, which follows its content.
     private var embeddedHeight: NSLayoutConstraint?
+    /// What stands below the header: the hunks of the "Diff" mode, the whole file, a changed image, or the reason there is nothing to show.
+    enum Pane { case hunks, file, images, empty }
+
+    var pane = Pane.hunks {
+        didSet {
+            scroll.isHidden = pane != .hunks
+            fileViewer.isHidden = pane != .file
+            fileNotice.isHidden = pane != .file
+            imageView.isHidden = pane != .images
+            emptyState.isHidden = pane != .empty
+            hunksOverview.isHidden = isEmbedded || pane != .hunks
+            fileOverview.isHidden = isEmbedded || pane != .file
+        }
+    }
     /// Takes the place of the lines when there are none to show: binary files, pure renames, mode changes, no changes.
     let emptyState = EmptyStateView()
     /// Takes the place of the lines for a changed image.
     let imageView = ImageDiffView()
     /// Both sides of a changed image, or nil for any other file.
     var images: ImageDiffContent?
-    var imageMode: ImageDiffMode
     /// The diff git applies hunks from, under the whitespace options.
     var diff: FileDiff?
     /// The same changes as a word diff, read in the "Diff" mode while that option is on.
     var words: FileDiff?
     /// The hunks whose lines are shown.
     var shown: FileDiff? { words ?? diff }
-    var mode: DiffMode
-    var style: DiffLineStyle
+    /// The settings of the file shown, as it was read with them.
+    var mode = DiffMode.diff
+    var imageMode = ImageDiffMode.sideBySide
+    var style = DiffLineStyle(options: DiffOptions())
     /// Every line of the file: the "Whole file" mode shows them, the "Diff" mode the unchanged ones between its hunks on request.
     var fileLines: [DiffLine] = []
     /// The unchanged lines the "Diff" mode shows around its hunks.
@@ -77,19 +92,15 @@ final class DiffViewController: NSObject, CommandProvider {
     /// What runs once the file asked for by `show` is in place.
     var readyActions: [() -> Void] = []
 
-    /// The model reads the files and holds the mode and options. A standalone diff has its own; the parts of a stack share the stack's, which routes its events to them.
+    /// The model reads the files and holds their settings. The diff for one file and the stack share the tab's; whichever shows files takes its events.
     init(staging: StagingUseCase, model: DiffViewModel, embedded: Bool = false) {
         self.staging = staging
         self.model = model
-        imageMode = model.imageMode
-        mode = model.mode
-        style = DiffLineStyle(options: model.options)
         isEmbedded = embedded
         view.takesKeys = !embedded
         scroll = embedded ? NestedScrollView() : NSScrollView()
         fileViewer = TextViewer(placement: embedded ? .nested : .standalone)
         super.init()
-        if !embedded { model.onEvent = { [weak self] event in self?.handle(event) } }
         view.onKey = { [weak self] key in self?.handleKey(key) ?? false }
         header.isEmbedded = embedded
         header.onClose = { [weak self] in self?.onClose?() }
@@ -116,11 +127,8 @@ final class DiffViewController: NSObject, CommandProvider {
         scroll.contentView.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled(_:)), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled(_:)), name: NSView.frameDidChangeNotification, object: scroll.contentView)
-        emptyState.isHidden = true
         emptyState.onAction = { [weak self] in self?.retry() }
-        imageView.isHidden = true
-        fileViewer.isHidden = true
-        fileNotice.isHidden = true
+        pane = .hunks
         headerLeading = header.leadingAnchor.constraint(equalTo: view.leadingAnchor)
         headerTrailing = header.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         let fileNoticeHeight = fileNotice.heightAnchor.constraint(equalToConstant: 0)
@@ -169,7 +177,12 @@ final class DiffViewController: NSObject, CommandProvider {
     /// Room for every row, for the images, or for the empty state, plus a horizontal scroller that takes space.
     func fitEmbeddedHeight() {
         guard let embeddedHeight else { return }
-        let lines = !imageView.isHidden ? Theme.Diff.stackedImageHeight : !fileViewer.isHidden ? (fileNoticeHeight?.constant ?? 0) + fileViewer.contentHeight : scroll.isHidden || hunks.contentHeight == 0 ? Theme.Diff.stackedEmptyHeight : hunks.contentHeight
+        let lines = switch pane {
+        case .images: Theme.Diff.stackedImageHeight
+        case .file: (fileNoticeHeight?.constant ?? 0) + fileViewer.contentHeight
+        case .hunks: hunks.contentHeight == 0 ? Theme.Diff.stackedEmptyHeight : hunks.contentHeight
+        case .empty: Theme.Diff.stackedEmptyHeight
+        }
         let scroller = scroll.hasHorizontalScroller && NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
         embeddedHeight.constant = Theme.Diff.headerHeight + lines + scroller
     }
@@ -204,7 +217,7 @@ final class DiffViewController: NSObject, CommandProvider {
 
     /// Near the end of the file several hunks can share one scroll position; a jump goes to the next hunk that actually moves the view, and beeps when none does.
     private func jumpToHunk(forward: Bool) {
-        if !fileViewer.isHidden { return jumpToChange(forward: forward) }
+        if pane == .file { return jumpToChange(forward: forward) }
         let current = clipView?.bounds.minY ?? 0
         let top = hunks.hunk(at: current)
         let all = Array(0..<hunks.hunkCount)
@@ -250,9 +263,9 @@ final class DiffViewController: NSObject, CommandProvider {
     // MARK: - Commands
 
     var keyState: DiffKeyState {
-        let showsWholeFile = !fileViewer.isHidden
+        let showsWholeFile = pane == .file
         let onlyContext = hunks.selectedHunk.map { changedLines(hunks.selectedLines(ofHunk: $0), inHunk: $0).isEmpty } ?? false
-        return DiffKeyState(hasFocus: DiffRootView.focused(in: view.window) === view, stops: showsWholeFile ? hunkStarts.count : scroll.isHidden ? 0 : hunks.hunkCount, showsWholeFile: showsWholeFile, hunksChanged: style.options.changesHunks, selectsOnlyContext: onlyContext, isStageable: selection?.isStageable == true, isUnstageable: selection?.isUnstageable == true)
+        return DiffKeyState(hasFocus: DiffRootView.focused(in: view.window) === view, stops: showsWholeFile ? hunkStarts.count : hunks.hunkCount, showsWholeFile: showsWholeFile, hunksChanged: style.options.changesHunks, selectsOnlyContext: onlyContext, isStageable: selection?.isStageable == true, isUnstageable: selection?.isUnstageable == true)
     }
 
     func stagingCommands() -> [Command] {
@@ -299,7 +312,7 @@ final class DiffViewController: NSObject, CommandProvider {
 
     /// `j` and `k`: the next or previous hunk becomes current and moves to the top; in the "Whole file" mode the next or previous change.
     func stepHunk(forward: Bool) {
-        if !fileViewer.isHidden { return jumpToChange(forward: forward) }
+        if pane == .file { return jumpToChange(forward: forward) }
         let top = hunks.hunk(at: scroll.contentView.bounds.minY)
         guard let target = HunkNavigation.target(current: hunks.currentHunk, top: top, count: hunks.hunkCount, forward: forward) else { NSSound.beep(); return }
         hunks.currentHunk = target

@@ -11,6 +11,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Changed
 
+- The modes and options above a diff change only that file and stay while it is selected; files selected next start with the last choice.
 - The conflict view's Resolve… is a labelled split button: it opens the three columns or git's merge tool, marks the file resolved, or marks it resolved ignoring its conflicts; once every conflict is decided it reads Mark resolved.
 - A file one side deleted shows the other side's changes, and Resolve… offers only Keep File and Delete File.
 - The operation banner's button reads Resolve Conflicts, and its menu marks every conflicted file resolved ignoring its conflicts.
@@ -40,6 +41,9 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - A GitHub remote that can't be reached no longer hides the pull requests of the others.
 - After "Stash changes and try again" the history follows HEAD.
 - A repository that can't be opened says why, and its saved tab stays, with a Retry button.
+- A changed SVG in Whole file mode no longer shows its text on top of its image.
+- Selected lines can still be staged when the lines around them can't be loaded.
+- Go to line moves the cursor along.
 
 ## [0.8.0] - 2026-12-17
 

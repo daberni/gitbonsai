@@ -1,7 +1,7 @@
 import Foundation
 import GitEngine
 
-/// How a file diff is shown: the hunks with context around them, or the whole file with the changes in place. The last choice holds for the next file and the next launch.
+/// How a file diff is shown: the hunks with context around them, or the whole file with the changes in place.
 package enum DiffMode: String, CaseIterable {
     case diff
     case file
@@ -9,7 +9,7 @@ package enum DiffMode: String, CaseIterable {
     static let key = "diffMode"
 }
 
-/// The options of a diff; like the mode they hold for every file and the next launch.
+/// The options of a diff.
 package struct DiffOptions: Equatable {
     /// Marks tabs and trailing spaces in changed lines, line ends with CR, a byte order mark, and names characters without a glyph such as NBSP and ZWSP.
     package var showsInvisibles = false
@@ -35,7 +35,14 @@ package struct DiffOptions: Equatable {
     static let blankLinesKey = "diffIgnoresBlankLines"
 }
 
-/// How diffs are shown, remembered for every file and the next launch: the mode, the options and the mode of image diffs.
+/// How one file's diff is shown: everything the controls in its header choose.
+package struct DiffSettings: Equatable {
+    package var mode = DiffMode.diff
+    package var options = DiffOptions()
+    package var imageMode = ImageDiffMode.sideBySide
+}
+
+/// The last choice made in any diff, for the files chosen next and the next launch.
 @MainActor
 package struct DiffPreferences {
     package let defaults: UserDefaults
@@ -70,4 +77,6 @@ package struct DiffPreferences {
         }
         nonmutating set { defaults.set(newValue.rawValue, forKey: ImageDiffMode.key) }
     }
+
+    var settings: DiffSettings { DiffSettings(mode: mode, options: options, imageMode: imageMode) }
 }

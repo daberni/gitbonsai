@@ -9,6 +9,7 @@ extension DiffViewController {
     /// Shows the file once its diff is read, so the previous diff never flashes up; `ready` runs once it is in place. Standalone only: a stack hands its parts their reads.
     func show(_ selection: FileSelection, ready: (() -> Void)? = nil) {
         if let ready { readyActions.append(ready) }
+        model.onEvent = { [weak self] event in self?.handle(event) }
         model.show([selection])
     }
 
@@ -20,6 +21,11 @@ extension DiffViewController {
     /// The history moved on: a diff still loading must not appear, and a later reload has nothing to read again.
     func close() {
         model.close()
+        clear()
+    }
+
+    /// The stack or the conflict view shows instead; the model goes on with their files.
+    func clear() {
         readyActions = []
         selection = nil
     }
@@ -27,39 +33,38 @@ extension DiffViewController {
     /// The tab shows another worktree: the diff closes and the next reads go to the new one.
     func use(_ newModel: DiffViewModel) {
         close()
-        model.onEvent = nil
         model = newModel
-        newModel.onEvent = { [weak self] event in self?.handle(event) }
     }
 
     func switchMode(to newMode: DiffMode) {
-        model.setMode(newMode)
+        guard let selection else { return }
+        model.setMode(newMode, of: selection)
     }
 
     func changeOptions(to newOptions: DiffOptions) {
-        model.setOptions(newOptions)
+        guard let selection else { return }
+        model.setOptions(newOptions, of: selection)
+        if !newOptions.readsDifferently(from: style.options) { redraw(options: newOptions) }
     }
 
     func retry() {
         model.retry()
     }
 
-    /// The events of the standalone diff's own model; a stack routes its model's events to its parts.
-    func handle(_ event: DiffViewModel.Event) {
+    /// The model's events while one file shows; a stack routes them to its parts.
+    private func handle(_ event: DiffViewModel.Event) {
         switch event {
         case .read(let update):
             // A file without changes left stays on screen until the file list, updated with the same status, chooses what follows it.
             if !update.gone.isEmpty { return }
             guard let (file, result) = update.results.first else { return }
-            apply(result, of: file, scroll: update.scroll)
+            apply(result, of: file, scroll: update.scrolls[file] ?? .keep)
             if !update.moved.isEmpty { onFilesMoved?(update.moved) }
             let ready = readyActions
             readyActions = []
             ready.forEach { $0() }
         case .syntax(let selection, let syntax):
             applySyntax(syntax, of: selection)
-        case .redraw(let options):
-            redraw(options: options)
         }
     }
 
@@ -71,8 +76,10 @@ extension DiffViewController {
 
     /// Shows what the model read for the file.
     func apply(_ result: Result<DiffViewModel.Read, Error>, of selection: FileSelection, scroll: DiffViewModel.Scroll) {
-        mode = model.mode
-        style.options = model.options
+        let settings = model.settings(of: selection)
+        mode = settings.mode
+        style.options = settings.options
+        imageMode = settings.imageMode
         self.selection = selection
         switch result {
         case .success(let read):
@@ -98,10 +105,13 @@ extension DiffViewController {
     }
 
     /// The options changed only how lines are drawn.
-    func redraw(options: DiffOptions) {
+    private func redraw(options: DiffOptions) {
         style.options = options
-        reloadHunks(notices: hunks.notices, force: true)
-        if mode == .file, !fileViewer.isHidden, let diff { showWholeFile(diff, notice: fileNotice.text.isEmpty ? nil : fileNotice.text) }
+        switch pane {
+        case .hunks: reloadHunks(force: true)
+        case .file: showWholeFile()
+        case .images, .empty: break
+        }
     }
 
     private func apply(_ diff: FileDiff?, full: FileDiff?, encoding: WideTextEncoding?, onlyLeftOut: Bool, scrolling: DiffViewModel.Scroll, failure: String? = nil) {
@@ -119,40 +129,44 @@ extension DiffViewController {
         if gaps.needsFileLines, !fileLines.isEmpty { gaps.attach(fileLines: fileLines) }
         header.show(selection, diff: diff, mode: mode, options: style.options)
         style.prepare(diff: shown, fileLines: fileLines)
-        var notices = imageNotice.map { [$0] } ?? []
-        notices += style.notice.map { [$0] } ?? []
-        if case .commit(_, .automaticMerge) = selection.source { notices.append(String(localized: "diff.notice.automaticMerge", defaultValue: "Removed lines, markers included, are git’s merge.", bundle: .module, comment: "Above the diff of a merge commit against git's automatic merge; one short line, as the pane can be narrow. Markers are git's conflict markers")) }
-        hunkStarts = []
-        let showsImages = applyImages()
-        let empty = failure.map(Self.failureContent) ?? (showsImages ? nil : onlyLeftOut ? Self.leftOutContent(style.options.whitespace) : Self.emptyContent(for: diff, encoding: encoding))
+        showContent(insteadOfLines: failure.map(Self.failureContent) ?? (onlyLeftOut ? Self.leftOutContent(style.options.whitespace) : Self.emptyContent(for: diff, encoding: encoding)), scrolling: scrolling)
+    }
+
+    /// Fills the pane the read and the modes ask for: the images of a changed image, else `empty` when there are no lines, else the whole file or the hunks.
+    func showContent(insteadOfLines empty: EmptyStateView.Content?, scrolling: DiffViewModel.Scroll) {
+        guard let selection else { return }
+        pane = applyImages() ? .images : empty != nil ? .empty : mode == .file && !fileLines.isEmpty ? .file : .hunks
         if let empty { emptyState.show(empty) }
-        emptyState.isHidden = empty == nil
-        scroll.isHidden = empty != nil || showsImages
-        let showsFile = diff != nil && empty == nil && mode == .file && !fileLines.isEmpty
-        fileViewer.isHidden = !showsFile
-        fileNotice.isHidden = !showsFile
-        if showsFile { scroll.isHidden = true }
-        let showsHunks = !showsFile && empty == nil && shown != nil
-        if showsFile, let diff {
-            showWholeFile(diff, notice: notices.isEmpty ? nil : notices.joined(separator: " · "))
-        }
+        hunkStarts = []
         if case .start = scrolling { hunks.currentHunk = nil }
-        if showsHunks { reloadHunks(notices: notices, force: false) } else { hunks.reload(notices: [], lineCounts: [], lines: [], gaps: [], force: false) }
+        if pane == .file { showWholeFile() }
+        if pane == .hunks, let shown {
+            reloadHunks(force: false)
+            // The lines show plain until both versions are parsed.
+            model.highlight(shown, context: gaps.shownLines, of: selection)
+        } else {
+            hunks.reload(notices: [], lineCounts: [], lines: [], gaps: [], force: false)
+            model.cancelHighlight(of: selection)
+        }
         fitEmbeddedHeight()
-        showOverview(hunks: showsHunks, file: showsFile)
-        highlightHunks(selection: selection, show: !showsFile && empty == nil)
+        showOverview()
         // The whole file opens where its first change is.
         if case .start(let sideways) = scrolling {
-            if showsFile { fileViewer.scrollToTop(line: hunkStarts.first ?? 0, resettingSideways: sideways) } else { scrollToTop(hunk: nil, resettingSideways: sideways) }
+            if pane == .file { fileViewer.scrollToTop(line: hunkStarts.first ?? 0, resettingSideways: sideways) } else { scrollToTop(hunk: nil, resettingSideways: sideways) }
         }
     }
 
-    /// The marks beside the lines shown, in the coordinates of their documents; each ruler shows only with its lines.
-    func showOverview(hunks showsHunks: Bool, file showsFile: Bool) {
-        hunksOverview.isHidden = isEmbedded || scroll.isHidden
-        fileOverview.isHidden = isEmbedded || !showsFile
+    /// Above the lines, about the file as a whole.
+    var notices: [String] {
+        var notices = [imageNotice, style.notice].compactMap { $0 }
+        if case .commit(_, .automaticMerge) = selection?.source { notices.append(String(localized: "diff.notice.automaticMerge", defaultValue: "Removed lines, markers included, are git’s merge.", bundle: .module, comment: "Above the diff of a merge commit against git's automatic merge; one short line, as the pane can be narrow. Markers are git's conflict markers")) }
+        return notices
+    }
+
+    /// The marks beside the lines shown, in the coordinates of their documents.
+    private func showOverview() {
         var hunkMarks = OverviewMarks()
-        if showsHunks, let shown {
+        if pane == .hunks, let shown {
             for (index, hunk) in shown.hunks.enumerated() {
                 let leading = CGFloat(gaps.leadingCount(ofHunk: index)) * Theme.TextViewer.lineHeight
                 hunkMarks.add(hunk.lines, at: hunks.offset(ofHunk: index) + Theme.Diff.hunkHeight + leading, lineHeight: Theme.TextViewer.lineHeight)
@@ -160,14 +174,8 @@ extension DiffViewController {
         }
         hunksOverview.marks = hunkMarks
         var fileMarks = OverviewMarks()
-        if showsFile { fileMarks.add(fileLines, at: 0, lineHeight: Theme.TextViewer.lineHeight) }
+        if pane == .file { fileMarks.add(fileLines, at: 0, lineHeight: Theme.TextViewer.lineHeight) }
         fileOverview.marks = fileMarks
-    }
-
-    /// Colours the hunks' lines once both versions are parsed; until then they show plain.
-    private func highlightHunks(selection: FileSelection, show: Bool) {
-        guard show, let shown else { return model.cancelHighlight(of: selection) }
-        model.highlight(shown, context: gaps.shownLines, of: selection)
     }
 
     /// The file changed only in whitespace or blank lines the options leave out.
@@ -177,7 +185,7 @@ extension DiffViewController {
     }
 
     /// What to say instead of lines, or nil when the diff has lines to show. A rename or mode change without content change says so rather than "no changes".
-    private static func emptyContent(for diff: FileDiff?, encoding: WideTextEncoding?) -> EmptyStateView.Content? {
+    static func emptyContent(for diff: FileDiff?, encoding: WideTextEncoding?) -> EmptyStateView.Content? {
         guard let diff else { return EmptyStateView.Content(title: String(localized: "diff.empty.noChanges", defaultValue: "No changes", bundle: .module)) }
         if diff.isBinary, let encoding {
             let attribute = "\(diff.path) working-tree-encoding=\(encoding.workingTreeEncoding)"
@@ -208,7 +216,7 @@ extension DiffViewController {
         return gaps.lines(ofHunk: hunk, shown.hunks[hunk].lines)
     }
 
-    private func reloadHunks(notices: [String], force: Bool) {
+    private func reloadHunks(force: Bool) {
         let lines = (shown?.hunks.indices ?? 0..<0).map(shownLines(ofHunk:))
         hunks.reload(notices: notices, lineCounts: lines.map(\.count), lines: lines.flatMap { $0.map(\.text) }, gaps: gaps.hidden, force: force)
     }
@@ -227,10 +235,10 @@ extension DiffViewController {
                 guard self.selection == selection, gaps == before else { return }
                 guard let full, gaps.attach(fileLines: full.hunks.flatMap(\.lines)) else {
                     // Without the file's lines the gaps cannot open; their rows leave instead of reading again on every click.
-                    gaps = DiffGaps(hunks: [])
-                    reloadHunks(notices: hunks.notices, force: false)
+                    gaps.close()
+                    reloadHunks(force: false)
                     fitEmbeddedHeight()
-                    showOverview(hunks: true, file: false)
+                    showOverview()
                     return
                 }
                 expandGap(gap, direction)
@@ -238,9 +246,9 @@ extension DiffViewController {
             return
         }
         gaps.expand(gap, direction)
-        reloadHunks(notices: hunks.notices, force: false)
+        reloadHunks(force: false)
         fitEmbeddedHeight()
-        showOverview(hunks: true, file: false)
+        showOverview()
         if let selection, let shown { model.highlight(shown, context: gaps.shownLines, of: selection) }
     }
 }

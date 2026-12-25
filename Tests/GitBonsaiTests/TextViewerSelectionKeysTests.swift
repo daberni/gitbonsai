@@ -50,6 +50,17 @@ final class TextViewerSelectionKeysTests: XCTestCase {
         XCTAssertEqual(viewer.selectedText, "first ")
     }
 
+    /// The selection keys and the search go on from the line gone to, not from where the caret was before.
+    func testGoToLinePutsTheCaretThere() throws {
+        viewer.goToLine(1)
+        try press(kVK_RightArrow, "\u{F703}", [.shift])
+        XCTAssertEqual(viewer.selections.map(\.lines), [1...1])
+        XCTAssertEqual(viewer.selectedText, "l")
+        viewer.goToLine(1)
+        viewer.search("let")
+        XCTAssertEqual(viewer.currentMatch, 1)
+    }
+
     /// Delivers the key through the window, as AppKit does.
     private func press(_ keyCode: Int, _ characters: String, _ modifiers: NSEvent.ModifierFlags) throws {
         let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers.union(.function), timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: UInt16(keyCode)))

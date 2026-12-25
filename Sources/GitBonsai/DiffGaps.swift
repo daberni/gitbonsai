@@ -25,7 +25,7 @@ struct DiffGaps: Equatable {
         var hidden: Int? { count.map { $0 - down - up } }
     }
 
-    /// One more gap than hunks: before the first, between each pair and after the last; empty without hunks.
+    /// One more gap than hunks: before the first, between each pair and after the last; empty without hunks and once closed.
     private(set) var gaps: [Gap] = []
     private var fileLines: [DiffLine] = []
     private let hunkHeaders: [String]
@@ -68,6 +68,9 @@ struct DiffGaps: Equatable {
         fileLines = lines
         return true
     }
+
+    /// Leaves no gap to expand, for a file whose lines cannot be read; the hunks stay known.
+    mutating func close() { gaps = [] }
 
     /// The same hunks keep the lines `previous` showed around them and the file it read.
     func keepingExpansion(of previous: DiffGaps) -> DiffGaps {

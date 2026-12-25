@@ -7,7 +7,6 @@ extension DiffViewController {
     func applyImages() -> Bool {
         guard case .images(let old, let new, let offersText) = images else {
             header.showImageModes(nil, offered: [])
-            imageView.isHidden = true
             return false
         }
         // Swipe and onion skin need both sides; an added or deleted image only shows alone.
@@ -15,7 +14,6 @@ extension DiffViewController {
         let offered = hasBothSides ? ImageDiffMode.offered(includingText: offersText) : offersText ? [.sideBySide, .text] : []
         let mode = offered.contains(imageMode) ? imageMode : .sideBySide
         header.showImageModes(mode, offered: offered)
-        imageView.isHidden = mode == .text
         guard mode != .text else { return false }
         imageView.show(old: old, new: new, mode: mode)
         return true
@@ -27,15 +25,12 @@ extension DiffViewController {
         return String(localized: "diff.image.lfsPointer", defaultValue: "Git LFS pointer: the image itself is stored on the LFS server", bundle: .module, comment: "Notice above the text diff of an image tracked with Git LFS")
     }
 
-    /// The new mode holds for this image and every image after it; the images are already read.
     func switchImageMode(to newMode: ImageDiffMode) {
-        guard newMode != imageMode, let selection else { return }
+        guard case .images = images, let selection else { return }
+        model.setImageMode(newMode, of: selection)
         imageMode = newMode
-        model.imageMode = newMode
         header.show(selection, diff: diff, mode: mode, options: style.options)
-        scroll.isHidden = applyImages() || !emptyState.isHidden
-        hunksOverview.isHidden = isEmbedded || scroll.isHidden
-        fitEmbeddedHeight()
+        showContent(insteadOfLines: Self.emptyContent(for: diff, encoding: nil), scrolling: .start(sideways: false))
     }
 
     func loadLargeImages() {

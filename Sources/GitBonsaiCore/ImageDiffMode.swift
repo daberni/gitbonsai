@@ -1,6 +1,6 @@
 import Foundation
 
-/// How a changed image is compared: both side by side, a swipe line over both, or the new one faded over the old. A text image (SVG) can also show its source diff. The last choice holds for the next image and the next launch.
+/// How a changed image is compared: both side by side, a swipe line over both, or the new one faded over the old. A text image (SVG) can also show its source diff.
 package enum ImageDiffMode: String, CaseIterable {
     case sideBySide
     case swipe

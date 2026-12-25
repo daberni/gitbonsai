@@ -18,7 +18,7 @@ final class StackedDiffController {
     private var ready: (() -> Void)?
 
     private let staging: StagingUseCase
-    /// Reads every file of the stack together; the parts share it for their mode and options.
+    /// Reads every file of the stack together and holds the settings of each; the diff for one file uses the same one.
     private(set) var model: DiffViewModel
     let bar = StackedDiffBar()
     private let scroll = NSScrollView()
@@ -31,7 +31,6 @@ final class StackedDiffController {
         self.model = model
         bar.onClose = { [weak self] in self?.onClose?() }
         bar.onAction = { [weak self] action in self?.run(action) }
-        model.onEvent = { [weak self] event in self?.handle(event) }
         layout()
     }
 
@@ -89,12 +88,13 @@ final class StackedDiffController {
         scroll.isHidden = !stacks
         countState.isHidden = stacks
         guard stacks else {
-            model.close()
+            model.select(selections)
             countState.show(EmptyStateView.Content(title: String(localized: "diff.stack.count", defaultValue: "\(selections.count) files selected", bundle: .module), detail: [String(localized: "diff.stack.tooMany", defaultValue: "Too many to show their diffs one below the other", bundle: .module)]))
             ready?()
             return
         }
         if let ready { self.ready = ready }
+        model.onEvent = { [weak self] event in self?.handle(event) }
         if !isSame {
             for file in selections {
                 let part = DiffViewController(staging: staging, model: model, embedded: true)
@@ -121,20 +121,29 @@ final class StackedDiffController {
                 onFilesMoved?(update.moved)
             }
             for (file, part) in entries {
-                if let result = update.results[file] { part.apply(result, of: file, scroll: update.scroll) }
+                if let result = update.results[file] { part.apply(result, of: file, scroll: update.scrolls[file] ?? .keep) }
             }
             let ready = self.ready
             self.ready = nil
             ready?()
         case .syntax(let file, let syntax):
             entries.first { $0.file == file }?.part.applySyntax(syntax, of: file)
-        case .redraw(let options):
-            parts.forEach { $0.redraw(options: options) }
         }
     }
 
     func close() {
         model.close()
+        clear()
+    }
+
+    /// One file shows alone instead, as a diff or a conflict. The model lets go of the stack's files, so the one it goes on with starts at the top, and keeps their settings.
+    func handOver() {
+        guard !files.isEmpty else { return }
+        model.select(files)
+        clear()
+    }
+
+    private func clear() {
         clearParts()
         files = []
     }
@@ -142,9 +151,7 @@ final class StackedDiffController {
     /// The tab shows another worktree: the stack closes and new files read from the new one.
     func use(_ newModel: DiffViewModel) {
         close()
-        model.onEvent = nil
         model = newModel
-        newModel.onEvent = { [weak self] event in self?.handle(event) }
     }
 
     private func clearParts() {

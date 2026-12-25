@@ -12,8 +12,10 @@ extension RepositoryViewController {
     }
 
     func showConflict(_ path: String) {
-        diff.close()
-        stackedDiff.close()
+        diff.clear()
+        stackedDiff.handOver()
+        // The file stays selected, so it keeps its settings for a diff of several files.
+        diff.model.select([FileSelection(path: path, originalPath: nil, source: .unstaged)])
         conflicts.show(path: path) { [weak self] in
             guard let self else { return }
             historyPane.show(conflicts.view)
@@ -25,6 +27,7 @@ extension RepositoryViewController {
     func conflictResolved(_ path: String) {
         let remaining = (conflictStatus.openConflicts + conflictStatus.resolvedConflicts).filter { $0 != path }
         guard let next = remaining.first else {
+            diff.close()
             conflicts.close()
             historyPane.show(history.view)
             detail.files.selectedFiles = []

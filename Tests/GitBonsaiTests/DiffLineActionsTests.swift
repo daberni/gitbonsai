@@ -175,4 +175,22 @@ final class DiffLineActionsTests: XCTestCase {
         XCTAssertEqual(viewer.selectedText, "two")
         controller.diff.switchMode(to: .diff)
     }
+
+    /// The file changed on disk after its diff was read, so its lines no longer fit the hunks: the gaps close, and the selected lines can still be staged.
+    func testLinesStayStageableAfterTheSurroundingLinesFailedToLoad() async throws {
+        let lines = (1...60).map { "line \($0)" }
+        try repo.commit("long", file: "g.txt", contents: lines.joined(separator: "\n") + "\n")
+        try repo.write("g.txt", lines.map { $0 == "line 30" ? "LINE 30" : $0 }.joined(separator: "\n") + "\n")
+        let diff = controller.diff
+        controller.openFile(FileSelection(path: "g.txt", originalPath: nil, source: .unstaged))
+        try await waitUntil { diff.selection?.path == "g.txt" && diff.hunks.viewer(ofHunk: 0) != nil }
+        try repo.git("checkout", "--", "g.txt")
+        diff.expandGap(0, .up)
+        try await waitUntil { diff.gaps.hidden.isEmpty }
+        try await waitUntil { diff.hunks.viewer(ofHunk: 0) != nil }
+
+        _ = try select(from: "line 30", to: "LINE 30")
+        XCTAssertEqual(diff.hunks.header(ofHunk: 0)?.action.title, "Stage Lines")
+        XCTAssertEqual(diff.hunks.header(ofHunk: 0)?.action.isEnabled, true)
+    }
 }

@@ -51,6 +51,7 @@ extension TextViewer {
     func goToLine(_ line: Int) {
         guard let document = content?.document else { return }
         let range = document.range(ofLine: min(max(line, 0), document.lineCount - 1))
+        textView.selectionManager.setSelectedRanges([NSRange(location: range.location, length: 0)])
         textView.scrollToRange(range, center: true)
         window?.makeFirstResponder(textView)
     }

@@ -6,9 +6,11 @@ import TextViewerModel
 /// The "Whole file" mode on the shared text viewer: the file's lines with old and new numbers beside them, changed lines washed in the colour of their side and the changed part of a paired line marked.
 extension DiffViewController {
     /// Shows the whole file in the viewer; `hunkStarts` become line indices of the viewer.
-    func showWholeFile(_ diff: FileDiff, notice: String?) {
-        fileNotice.text = notice ?? ""
-        fileNoticeHeight?.constant = notice == nil ? 0 : Theme.Diff.noticeHeight
+    func showWholeFile() {
+        guard let diff else { return }
+        let notices = notices
+        fileNotice.text = notices.joined(separator: " · ")
+        fileNoticeHeight?.constant = notices.isEmpty ? 0 : Theme.Diff.noticeHeight
         let content = wholeFileContent()
         // The same text read again, as whenever the app becomes active, keeps what is selected in it.
         let kept = fileViewer.content?.document.text == content.document.text ? fileViewer.textView.selectionManager.textSelections.map(\.range) : []
