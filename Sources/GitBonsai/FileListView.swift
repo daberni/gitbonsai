@@ -134,14 +134,11 @@ final class FileListView: NSView {
     private var isRestoringExpansion = false
     private let table = FileTable()
     private lazy var hover = ListHover(view: table, cursorUpdate: true)
-    private lazy var heightConstraint = heightAnchor.constraint(equalToConstant: 0)
 
     init() {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        heightConstraint.isActive = true
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("file"))
-        column.resizingMask = []
         table.addTableColumn(column)
         table.headerView = nil
         table.style = .plain
@@ -160,7 +157,15 @@ final class FileListView: NSView {
         table.list = self
         table.dataSource = self
         table.delegate = self
+        table.translatesAutoresizingMaskIntoConstraints = false
         addSubview(table)
+        // The table's intrinsic height is that of its rows, and its column follows its width.
+        NSLayoutConstraint.activate([
+            table.topAnchor.constraint(equalTo: topAnchor),
+            table.leadingAnchor.constraint(equalTo: leadingAnchor),
+            table.trailingAnchor.constraint(equalTo: trailingAnchor),
+            table.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
         hover.onChange = { [weak self] _ in self?.applyHover() }
     }
 
@@ -172,12 +177,6 @@ final class FileListView: NSView {
     required init?(coder: NSCoder) { nil }
 
     override var isFlipped: Bool { true }
-
-    override func layout() {
-        super.layout()
-        table.tableColumns.first?.width = bounds.width
-        table.frame = bounds
-    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         freshness == .current ? super.hitTest(point) : nil
@@ -262,12 +261,10 @@ final class FileListView: NSView {
         if applying { applySelection() }
     }
 
-    /// Folders opened or closed: the navigable rows and the list's height follow.
+    /// Folders opened or closed: the navigable rows follow.
     private func rowsChanged() {
         visibleItems = nil
         visibleItemIndex = nil
-        let headerHeights = sections.indices.reduce(0) { $0 + headerHeight($1) }
-        heightConstraint.constant = headerHeights + CGFloat(table.numberOfRows - sections.count) * Theme.FileList.rowHeight
     }
 
     private func headerHeight(_ section: Int) -> CGFloat {

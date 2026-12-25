@@ -35,6 +35,46 @@ final class FileListViewTests: XCTestCase {
         XCTAssertLessThan(rowViews(in: list), 100, "only the visible rows have views")
     }
 
+    /// The line counts sit at a row's right end, so every row ends where the list ends while the detail panel is dragged narrower and wider; a cell left at an earlier width cuts them off.
+    func testRowsFollowTheListsWidth() throws {
+        for layout in AppSettings.FileListLayout.allCases {
+            let list = FileListView()
+            list.fileLayout = layout
+            let width = list.widthAnchor.constraint(equalToConstant: 400)
+            width.isActive = true
+            let container = FlippedView(frame: CGRect(x: 0, y: 0, width: 900, height: 600))
+            container.addSubview(list)
+            NSLayoutConstraint.activate([list.topAnchor.constraint(equalTo: container.topAnchor), list.leadingAnchor.constraint(equalTo: container.leadingAnchor)])
+            list.show(sections(unstaged: [file("Sources/App/a", .unstaged), file("b", .unstaged)], staged: [file("c", .staged)]))
+            let table = try XCTUnwrap(list.subviews.first { $0 is FileTable } as? FileTable)
+            for step in [400, 390, 340, 280, 300, 900, 280] as [CGFloat] {
+                width.constant = step
+                container.layoutSubtreeIfNeeded()
+                var rows = 0
+                table.enumerateAvailableRowViews { rowView, row in
+                    rows += 1
+                    XCTAssertEqual((rowView.view(atColumn: 0) as? NSView)?.frame.maxX, step, "\(layout), row \(row)")
+                }
+                XCTAssertEqual(rows, table.numberOfRows)
+            }
+        }
+    }
+
+    /// The list is as tall as its rows, also after a folder closed, so the detail panel scrolls exactly to the last one.
+    func testHeightFollowsTheRows() throws {
+        let list = FileListView()
+        list.fileLayout = .tree
+        list.show(sections(unstaged: [file("Sources/a", .unstaged), file("Sources/b", .unstaged)], staged: [file("c", .staged)]))
+        let table = try XCTUnwrap(list.subviews.first { $0 is FileTable } as? FileTable)
+        let headers = 2 * Theme.FileList.sectionHeight + Theme.FileList.sectionGap
+        XCTAssertEqual(list.fittingSize.height, headers + 4 * Theme.FileList.rowHeight)
+        let folder = try XCTUnwrap(list.tableRow(ofFolder: "Sources/", inSection: "Unstaged"))
+        table.collapseItem(table.item(atRow: folder))
+        XCTAssertEqual(list.fittingSize.height, headers + 2 * Theme.FileList.rowHeight)
+        list.show([])
+        XCTAssertEqual(list.fittingSize.height, 0)
+    }
+
     /// Space or ⌘⌫ moves the selected files out of their section; the file then in the first one's place follows, or the one above at the end, never one of another section.
     func testFileFollowingSelectionStaysInItsSection() {
         let list = FileListView()

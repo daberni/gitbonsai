@@ -5,6 +5,7 @@ import GitEngine
 /// One file in one line: status letter, the folder dimmed, the file name, and on the right the line counts.
 /// When space runs out the folder gives way from the front, the file name stays. In the folder tree it shows only the name; the outline view indents it.
 /// The cell of the file table, reused for other files while scrolling; the table handles clicks, keys and menus.
+/// It draws its text itself: with text fields and constraints the first rows of a long list take three times as long and a scrolled page seven times.
 final class FileRowView: NSTableCellView, FileListRow {
     /// What the buttons a hovered row shows do with the whole file.
     enum Action {

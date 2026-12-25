@@ -30,6 +30,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Tab and ⌘⏎ work in the message of a new tag or squash.
 - Conflicts already resolved in your editor or by git's rerere are recognised and no longer overwritten.
 - When a commit's files can't be read, git's reason shows instead of an empty list.
+- Line counts in the file list are no longer cut off when the panel gets narrower.
 
 ## [0.8.0] - 2026-12-17
 
