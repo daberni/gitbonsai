@@ -220,6 +220,25 @@ final class RepositoryWatcherTests: XCTestCase {
         XCTAssertNotNil(reported)
     }
 
+    /// Writing the commit-graph of a large repository takes many seconds; an edit made meanwhile in an editor must still show.
+    func testAnOutsideEditWhileTheCommitGraphIsWrittenIsAChange() async throws {
+        let (watcher, counter) = try await watch(fixture)
+        defer { watcher.stop() }
+        // A git that takes its time over the commit-graph, so the write lasts long enough to edit a file meanwhile.
+        let slowGit = FileManager.default.temporaryDirectory.appendingPathComponent("slow-git-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: slowGit) }
+        try "#!/bin/sh\ncase \"$*\" in *commit-graph\\ write*) sleep 2;; esac\nexec '\(GitRunner.defaultGitPath())' \"$@\"\n".write(to: slowGit, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: slowGit.path)
+        let repository = Repository(commonDirectory: fixture.worktree.repository.commonDirectory, gitPath: FilePath(slowGit.path))
+        let write = Task { await repository.writeCommitGraphIfMissing() }
+        try await Task.sleep(for: .seconds(1))
+        try fixture.write("tracked.txt", "edited in an editor\n")
+        let wrote = await write.value
+        XCTAssertTrue(wrote)
+        let reported = await counter.wait(for: 0)
+        XCTAssertNotNil(reported)
+    }
+
     /// `git remote add` only rewrites `.git/config`, through `config.lock` and a rename.
     func testAddingARemoteInATerminalIsAChange() async throws {
         let (watcher, counter) = try await watch(fixture)

@@ -13,6 +13,7 @@ extension Repository {
         let resolved = result.stdoutString.split(separator: "\n").map(String.init)
         guard resolved.count == paths.count, !resolved.contains(where: { FileManager.default.fileExists(atPath: $0) }) else { return false }
         // The graph lives under objects, which the file watcher ignores; git takes its own commit-graph.lock, and a failure only leaves the history as slow as before.
-        return (try? await runner.runWithoutIndex(["commit-graph", "write", "--reachable"])) != nil
+        // Run like a read: nothing the watcher reports changes, and as the app's own write it would hide outside changes for as long as it takes, many seconds in a large repository.
+        return (try? await runner.run(["commit-graph", "write", "--reachable"])) != nil
     }
 }
