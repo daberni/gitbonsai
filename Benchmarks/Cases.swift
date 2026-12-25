@@ -1,6 +1,7 @@
 import Foundation
 import GitEngine
 import GraphLayout
+import System
 import TextViewerModel
 
 /// The benchmarks with the budget AGENTS.md sets for each. Inputs are built inside each benchmark, so a filtered run prepares only what it measures.
@@ -11,7 +12,7 @@ enum Cases {
     static let changedFiles = 10_000
 
     static var all: [Benchmark] {
-        [historyOpen, layout, search, fileListFirstRows, textOpen, textHighlight]
+        [historyOpen, layout, search, fileListFirstRows, blobSides, textOpen, textHighlight]
     }
 
     /// The app opening the synthetic repository with its commit-graph, until the first 300 history rows are laid out (`repository.open`).
@@ -53,6 +54,31 @@ enum Cases {
         }
         benchmark.launchesApp = true
         return benchmark
+    }
+
+    static let blobFiles = 50
+
+    /// Both sides of 50 staged files one after another, as going through a list of images reads them: size, then content, from HEAD and from the index at the same time.
+    private static var blobSides: Benchmark {
+        Benchmark.timed("blobs.50files.sides", budget: nil, iterations: 5) {
+            let url = try await Fixtures.wideCommit(files: changedFiles)
+            let worktree = try await Worktree.open(containing: FilePath(url.path))
+            let start = ContinuousClock.now
+            for index in 0..<blobFiles {
+                let path = "Sources/Module\(index / 100)/File\(index).swift"
+                async let old = side("HEAD:\(path)", of: worktree)
+                async let new = side(":\(path)", of: worktree)
+                guard try await old == new else { throw FixtureError("the sides of \(path) differ") }
+            }
+            return start.duration(to: .now)
+        }
+    }
+
+    private static func side(_ name: Revision, of worktree: Worktree) async throws -> Data {
+        guard let size = await worktree.blobSize(at: .object(name)) else { throw FixtureError("no blob \(name)") }
+        let content = try await worktree.blobData(at: .object(name))
+        guard content.count == size else { throw FixtureError("\(name) is not \(size) bytes") }
+        return content
     }
 
     static let largeFileLines = 100_000

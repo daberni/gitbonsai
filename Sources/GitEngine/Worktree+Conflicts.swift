@@ -172,9 +172,9 @@ extension Worktree {
 
     /// The blob's content, or nil when it is too large to merge as text.
     private func blob(_ oid: ObjectName) async throws -> Data? {
-        let size = try await runner.run(["cat-file", "-s", oid.rawValue]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let bytes = Int(size), bytes <= Self.conflictTextLimit else { return nil }
-        return try await runner.run(["cat-file", "blob", oid.rawValue]).stdout
+        let name = Revision(oid.rawValue)
+        if let size = try await objects.size(of: name), size > Self.conflictTextLimit { return nil }
+        return try await objects.blob(name)
     }
 
     private static func encoding(of sides: [Data]) -> MergeDocument.Encoding {

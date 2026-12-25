@@ -57,7 +57,7 @@ final class TabLifecycle {
         return await withCheckedContinuation { shownWaiters.append($0) }
     }
 
-    /// The tab or its window closed: watching, reconciling, fetching and loading stop, and waiting questions get no window.
+    /// The tab or its window closed: watching, reconciling, fetching, loading and the running git that reads objects stop, and waiting questions get no window.
     func close() {
         guard !isClosed else { return }
         isClosed = true
@@ -67,6 +67,7 @@ final class TabLifecycle {
         autoFetch?.stop()
         autoFetch = nil
         viewModel.loader.close()
+        viewModel.state.repository.endObjectReaders()
     }
 
     private func resumeShownWaiters(with window: NSWindow?) {

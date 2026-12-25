@@ -99,11 +99,12 @@ The git binary is `GIT_BONSAI_GIT` if set, else the one chosen in Settings › G
 - **Writes** (`runWrite`) run one at a time per working tree through `IndexLockQueue`, whichever runner or tab starts them.
 - **Index-refreshing reads** (`runRefreshingIndex`): `git diff` against the working tree rewrites stale stat information under `index.lock` and ignores `GIT_OPTIONAL_LOCKS`, so these reads wait in the same queue as writes.
 - **Streams**: `stream(_:)` yields stdout chunks as `AsyncThrowingStream<Data, Error>`. Cancelling the consuming task terminates git; a non-zero exit ends the stream with `GitError` carrying the full stderr.
+- **Object reads** (`ObjectReader`): sizes and contents of blobs come from one running `git cat-file --batch-command` per working tree, which resolves `HEAD:<path>` and `:<path>` there. Requests are answered one at a time. A cancelled request is read to its end, or git is stopped when that takes longer than 250 ms; a git that died is replaced and asked once more; a changed index restarts it; it exits after 30 s without a request and when the tab closes.
 - **Timeouts**: none, except the remote tag status, which gives up after 10 s.
 
 ### 2.3 Command log
 
-Every invocation is recorded as a `GitCommandLogEntry` (arguments, exit code, duration, stderr), the last 500 per runner. The app shows the command of each action and its duration in the status line under the history; a panel that lists the whole log is planned (backlog: "Command log").
+Every invocation is recorded as a `GitCommandLogEntry` (arguments, exit code, duration, stderr), the last 500 per runner; so is every request to the object reader. The app shows the command of each action and its duration in the status line under the history; a panel that lists the whole log is planned (backlog: "Command log").
 
 ## 3. Formats
 
@@ -151,6 +152,7 @@ There is no on-disk cache: every open streams the history from git.
 | Level | Isolation | Content |
 |---|---|---|
 | `GitRunner` | actor per worktree path | Processes, command log |
+| `ObjectReader` | actor per worktree path | The running `git cat-file` and its requests |
 | `IndexLockQueue` | one per resolved working tree, process-wide | Order of writes and index-refreshing reads |
 | `Repository` | `Sendable` facade | Runs what all worktrees share (refs, remotes, stashes, config, fetch, push) in the common directory, where `HEAD` names no worktree's checkout |
 | `Worktree` | `Sendable` value | Runs what needs a working tree (HEAD, index, files: status, log, commit, checkout, rebase, stage) on that worktree's runner; its `repository` is shared |
@@ -179,7 +181,7 @@ Budgets are benchmarks, not tests: `swift run -c release Benchmarks` (see [devel
 
 The app cases launch `GitBonsai Dev.app` isolated through `scripts/launch-dev.sh` once per iteration and read the interval from `log stream --signpost`; they include a real launch's cold caches.
 
-Long-running work emits signpost intervals through `Signposts` (subsystem `app.gitbonsai`, Points of Interest): `repository.open` (until the first 300 rows), `history.load`, `history.refresh`, `diff.load`, `files.load` (until the list draws), `fetch`, `pull`, `push`, `clone`, `rebase`, `rebase.interactive`, `search`, `discovery`, `avatar.lookup`, `commitGraph.write`, `pullRequests.load`. They are production telemetry for Instruments and the benchmarks; details that name paths or refs are private. `GitRunner` writes one unified-log line per git call (category `git`).
+Long-running work emits signpost intervals through `Signposts` (subsystem `app.gitbonsai`, Points of Interest): `repository.open` (until the first 300 rows), `history.load`, `history.refresh`, `diff.load`, `files.load` (until the list draws), `fetch`, `pull`, `push`, `clone`, `rebase`, `rebase.interactive`, `search`, `discovery`, `avatar.lookup`, `commitGraph.write`, `pullRequests.load`. They are production telemetry for Instruments and the benchmarks; details that name paths or refs are private. `GitRunner` writes one unified-log line per git call and per request to the object reader (category `git`).
 
 `Benchmarks/baseline.json` holds medians from a developer machine; `--compare` checks against it only locally, while CI measures and uploads its JSON.
 

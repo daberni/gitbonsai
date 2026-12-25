@@ -11,11 +11,21 @@ struct ProcessOutcome: Sendable {
 ///
 /// git runs as the leader of its own process group, so stopping it also stops what it started: ssh, credential and remote helpers, hooks.
 final class ProcessExecution: @unchecked Sendable {
+    /// What git reads on stdin.
+    enum Input: Sendable {
+        /// Written at the start, then end of file; empty for a command that reads nothing.
+        case data(Data)
+        /// Stays open for `send` until `closeInput`, for a git that answers requests.
+        case open
+    }
+
     private let executable: String
     private let arguments: [String]
     private let environment: [String: String]
     private let directory: String
-    private let stdin: Data?
+    private let input: Input
+    /// The write end of an `open` stdin until `closeInput`.
+    private var openInput: Int32?
     private let lock = NSLock()
     private var pid: pid_t?
     private var reaped = false
@@ -32,12 +42,12 @@ final class ProcessExecution: @unchecked Sendable {
     /// How long a stopped git gets to clean up its lock files before the group is killed.
     static let killDelay: TimeInterval = 2
 
-    init(gitPath: FilePath, arguments: [String], environment: [String: String], directory: FilePath, stdin: Data?) {
+    init(gitPath: FilePath, arguments: [String], environment: [String: String], directory: FilePath, input: Input = .data(Data())) {
         self.executable = gitPath.string
         self.arguments = arguments
         self.environment = Self.environment(inherited: ProcessInfo.processInfo.environment, overrides: environment)
         self.directory = directory.string
-        self.stdin = stdin
+        self.input = input
     }
 
     /// Variables a user sets on purpose for git: how to reach remotes, credentials, which config files to read, tracing.
@@ -152,7 +162,10 @@ final class ProcessExecution: @unchecked Sendable {
 
         let group = finished
         group.enter()
-        group.notify(queue: .global()) { [self] in Self.running.remove(self) }
+        group.notify(queue: .global()) { [self] in
+            Self.running.remove(self)
+            closeInput()
+        }
         DispatchQueue.global(qos: .userInitiated).async {
             Self.drain(output.read, onStdout)
             self.pipeClosed()
@@ -167,10 +180,14 @@ final class ProcessExecution: @unchecked Sendable {
             self.pipeClosed()
             group.leave()
         }
-        let payload = stdin
-        DispatchQueue.global(qos: .userInitiated).async {
-            if let payload { Self.write(payload, to: input.write) }
-            close(input.write)
+        switch self.input {
+        case .data(let payload):
+            DispatchQueue.global(qos: .userInitiated).async {
+                Self.write(payload, to: input.write)
+                close(input.write)
+            }
+        case .open:
+            lock.withLock { openInput = input.write }
         }
         group.enter()
         DispatchQueue.global(qos: .userInitiated).async { [self] in
@@ -185,6 +202,21 @@ final class ProcessExecution: @unchecked Sendable {
             if wasTerminated { abandonPipesLater() }
         }
         return spawned
+    }
+
+    /// Writes a request to an `open` stdin; it blocks while the pipe is full, so requests are short and git reads them as they come. A git that has exited misses it, which `outcome()` tells.
+    func send(_ request: Data) {
+        lock.withLock {
+            if let openInput { Self.write(request, to: openInput) }
+        }
+    }
+
+    /// End of file for an `open` stdin, on which git exits by itself.
+    func closeInput() {
+        lock.withLock {
+            if let openInput { close(openInput) }
+            openInput = nil
+        }
     }
 
     /// Waits until git has exited and its output is drained. Cancelling the waiting task terminates git.

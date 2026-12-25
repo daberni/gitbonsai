@@ -39,15 +39,15 @@ extension Worktree {
     }
 
     private func restoreRevision(for path: String, of commit: Commit) async throws -> ObjectName {
-        if await exists(path, in: commit.id) { return commit.id }
-        guard let parent = commit.parents.first, await exists(path, in: parent) else {
+        if try await exists(path, in: commit.id) { return commit.id }
+        guard let parent = commit.parents.first, try await exists(path, in: parent) else {
             throw GitError(arguments: ["restore", "--source=\(commit.id)", "--", path], exitCode: 1, stderr: "\(path) exists neither in \(commit.shortID) nor in its parent.")
         }
         return parent
     }
 
-    private func exists(_ path: String, in commit: ObjectName) async -> Bool {
-        (try? await runner.run(["cat-file", "-e", "\(commit.rawValue):\(path)"])) != nil
+    private func exists(_ path: String, in commit: ObjectName) async throws -> Bool {
+        try await objects.size(of: "\(commit):\(path)") != nil
     }
 
     // MARK: Reverting a commit's changes

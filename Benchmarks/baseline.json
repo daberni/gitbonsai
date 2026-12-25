@@ -35,6 +35,13 @@
       "name" : "files.10k.firstRows"
     },
     {
+      "iterations" : 9,
+      "maxMs" : 27.291667,
+      "medianMs" : 26.022833,
+      "minMs" : 25.5825,
+      "name" : "blobs.50files.sides"
+    },
+    {
       "budgetMs" : 100,
       "iterations" : 5,
       "maxMs" : 18.017458,

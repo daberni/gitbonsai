@@ -10,6 +10,7 @@ public final class Repository: Sendable {
     /// Only the engine runs git; the app reaches it through the repository's operations.
     let runner: GitRunner
     private let runners: Mutex<[FilePath: GitRunner]>
+    private let objectReaders = Mutex<[FilePath: ObjectReader]>([:])
 
     public init(commonDirectory: FilePath, gitPath: FilePath = GitRunner.defaultGitPath()) {
         self.commonDirectory = commonDirectory
@@ -44,6 +45,23 @@ public final class Repository: Sendable {
             runners[path] = runner
             return runner
         }
+    }
+
+    /// The one object reader of the working tree at `path`: `HEAD:<path>` and `:<path>` name another worktree's objects elsewhere.
+    func objectReader(for path: FilePath) -> ObjectReader {
+        let runner = runner(for: path)
+        return objectReaders.withLock { readers in
+            if let reader = readers[path] { return reader }
+            let reader = ObjectReader(runner: runner)
+            readers[path] = reader
+            return reader
+        }
+    }
+
+    /// Ends the processes that stay ready to read objects, for a repository no longer shown; a later read starts one again.
+    public func endObjectReaders() {
+        let readers = objectReaders.withLock { Array($0.values) }
+        for reader in readers { Task { await reader.stop() } }
     }
 
     /// The folder of the main worktree, whichever worktree is shown. A submodule keeps its repository under the superproject's `.git/modules` and is named by that directory.

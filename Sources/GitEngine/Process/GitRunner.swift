@@ -51,7 +51,7 @@ public actor GitRunner {
 
     private var log: [GitCommandLogEntry] = []
     /// Shared with every other runner of the same working tree, so that a second tab or a view model that just moved to another worktree cannot write next to this one.
-    private nonisolated let indexQueue: IndexLockQueue
+    private nonisolated let indexQueue: SerialQueue
 
     public init(repositoryPath: FilePath, gitPath: FilePath = GitRunner.defaultGitPath()) {
         self.repositoryPath = repositoryPath
@@ -174,8 +174,7 @@ public actor GitRunner {
             gitPath: gitPath,
             arguments: Self.baseArguments + arguments,
             environment: Self.readEnvironment.merging(environment) { $1 },
-            directory: repositoryPath,
-            stdin: nil
+            directory: repositoryPath
         )
         let startedAt = Date()
         return AsyncThrowingStream { continuation in
@@ -203,8 +202,7 @@ public actor GitRunner {
             gitPath: gitPath,
             arguments: Self.baseArguments + arguments,
             environment: Self.readEnvironment.merging(environment) { $1 },
-            directory: repositoryPath,
-            stdin: nil
+            directory: repositoryPath
         )
         let collector = DataCollector()
         let startedAt = Date()
@@ -215,15 +213,31 @@ public actor GitRunner {
     /// Most recent invocations, newest last. Capped to a few hundred entries, each keeping at most `commandLogOutputLimit` bytes of stdout and of stderr.
     public var commandLog: [GitCommandLogEntry] { log }
 
-    /// A `cat-file blob` or a full-file diff can be many megabytes; the log keeps only their start.
+    /// A full-file diff can be many megabytes; the log keeps only their start.
     public static let commandLogOutputLimit = 16 * 1024
 
     func record(_ result: GitCommandResult, startedAt: Date) {
         GitCommandTrace.write(result, in: repositoryPath)
-        log.append(GitCommandLogEntry(startedAt: startedAt, result: result.truncated(to: Self.commandLogOutputLimit)))
+        append(GitCommandLogEntry(startedAt: startedAt, result: result.truncated(to: Self.commandLogOutputLimit)))
+    }
+
+    private func append(_ entry: GitCommandLogEntry) {
+        log.append(entry)
         if log.count > Self.commandLogCapacity {
             log.removeFirst(log.count - Self.commandLogCapacity)
         }
+    }
+
+    /// Starts `git cat-file` answering requests on stdin until the reader closes it; the reader records each request and the exit.
+    nonisolated func startObjectReader(_ arguments: [String], onStdout: @escaping @Sendable (Data) -> Void) throws -> (execution: ProcessExecution, processID: pid_t) {
+        let execution = ProcessExecution(gitPath: gitPath, arguments: Self.baseArguments + arguments, environment: Self.readEnvironment, directory: repositoryPath, input: .open)
+        return (execution, try execution.start(onStdout: onStdout))
+    }
+
+    /// Records one request a running `git cat-file` answered like a call of its own.
+    func record(_ request: ObjectRequestRecord) {
+        GitCommandTrace.write(request, in: repositoryPath)
+        append(GitCommandLogEntry(startedAt: request.startedAt, result: GitCommandResult(arguments: request.arguments, stdout: Data(request.answer.utf8), stderr: "", exitCode: 0, duration: request.duration)))
     }
 
     private func execute(_ arguments: [String], environment: [String: String], stdin: Data?, onStderr: (@Sendable (Data) -> Void)? = nil) async throws -> GitCommandResult {
@@ -232,7 +246,7 @@ public actor GitRunner {
             arguments: Self.baseArguments + arguments,
             environment: environment,
             directory: repositoryPath,
-            stdin: stdin
+            input: .data(stdin ?? Data())
         )
         let collector = DataCollector()
         let outcome = try await execution.run(onStdout: { chunk in collector.append(chunk) }, onStderr: onStderr)
@@ -240,63 +254,18 @@ public actor GitRunner {
     }
 }
 
-/// Runs the commands that take one working tree's index lock one after another.
-/// There is one queue per working tree path for the whole process; linked worktrees have their own index and their own queue.
-actor IndexLockQueue {
-    private static let queues = Mutex<[FilePath: IndexLockQueue]>([:])
+/// The queue for the commands that take one working tree's index lock.
+/// There is one per working tree path for the whole process; linked worktrees have their own index and their own queue.
+enum IndexLockQueue {
+    private static let queues = Mutex<[FilePath: SerialQueue]>([:])
 
-    static func shared(for path: FilePath) -> IndexLockQueue {
+    static func shared(for path: FilePath) -> SerialQueue {
         let key = RealPath.of(path)
         return queues.withLock { queues in
             if let queue = queues[key] { return queue }
-            let queue = IndexLockQueue()
+            let queue = SerialQueue()
             queues[key] = queue
             return queue
-        }
-    }
-
-    private var busy = false
-    /// Callers waiting for the lock, first come first served.
-    private var waiting: [(id: UUID, continuation: CheckedContinuation<Void, Error>)] = []
-
-    /// Runs `operation` once every earlier one has finished. A caller cancelled while it waits leaves the queue at once with `CancellationError`; its operation never starts.
-    func enqueue<Result: Sendable>(_ operation: @Sendable () async throws -> Result) async throws -> Result {
-        try await acquire()
-        defer { release() }
-        try Task.checkCancellation()
-        return try await operation()
-    }
-
-    private func acquire() async throws {
-        guard busy else {
-            busy = true
-            return
-        }
-        let id = UUID()
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                if Task.isCancelled {
-                    continuation.resume(throwing: CancellationError())
-                } else {
-                    waiting.append((id, continuation))
-                }
-            }
-        } onCancel: {
-            Task { await self.leave(id) }
-        }
-    }
-
-    private func leave(_ id: UUID) {
-        guard let index = waiting.firstIndex(where: { $0.id == id }) else { return }
-        waiting.remove(at: index).continuation.resume(throwing: CancellationError())
-    }
-
-    /// Hands the lock straight to the next caller, so `busy` stays set.
-    private func release() {
-        if waiting.isEmpty {
-            busy = false
-        } else {
-            waiting.removeFirst().continuation.resume()
         }
     }
 }

@@ -80,8 +80,7 @@ extension Worktree {
     public func blobSize(at location: BlobLocation) async -> Int? {
         switch location {
         case .object(let name):
-            guard let result = try? await runner.run(["cat-file", "-s", name.rawValue]) else { return nil }
-            return Int(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
+            return try? await objects.size(of: name)
         case .workingTree(let relativePath):
             let attributes = try? FileManager.default.attributesOfItem(atPath: workingTreeURL(relativePath).path)
             return (attributes?[.size] as? NSNumber)?.intValue
@@ -91,7 +90,7 @@ extension Worktree {
     /// The raw content of one side as stored: no smudge filters, so an LFS file reads as its pointer.
     public func blobData(at location: BlobLocation) async throws -> Data {
         switch location {
-        case .object(let name): try await runner.run(["cat-file", "blob", name.rawValue]).stdout
+        case .object(let name): try await objects.blob(name)
         case .workingTree(let relativePath): try Data(contentsOf: workingTreeURL(relativePath))
         }
     }

@@ -35,6 +35,8 @@ public struct Worktree: Sendable, Identifiable {
     public let repository: Repository
     /// Runs git inside this working tree; shared with every other value of the same path.
     let runner: GitRunner
+    /// Reads objects through one running git; shared like `runner`.
+    let objects: ObjectReader
 
     public init(path: FilePath, head: Head?, isMain: Bool, isBare: Bool = false, isLocked: Bool = false, lockReason: String? = nil, isPrunable: Bool = false, repository: Repository) {
         self.path = path
@@ -46,6 +48,7 @@ public struct Worktree: Sendable, Identifiable {
         self.isPrunable = isPrunable
         self.repository = repository
         runner = repository.runner(for: path)
+        objects = repository.objectReader(for: path)
     }
 
     /// The worktree that contains `path`, which may be any folder inside it, with the repository it belongs to: `git rev-parse --show-toplevel --git-common-dir`. Throws `GitError` when the folder is not inside a repository.
