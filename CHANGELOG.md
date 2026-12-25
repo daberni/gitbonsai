@@ -37,6 +37,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Undo no longer deletes a branch that couldn't be read before the operation, and undoing Remove Remote also restores where branches push to.
 - Dropping a stash never deletes the others, even when git fails in between.
 - Pulling a branch that isn't checked out no longer holds up staging, status and diffs.
+- A GitHub remote that can't be reached no longer hides the pull requests of the others.
 
 ## [0.8.0] - 2026-12-17
 

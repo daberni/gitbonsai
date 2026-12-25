@@ -4,15 +4,18 @@ import Hosting
 
 /// The pull requests of the branches a tab shows, loaded with one request per hosted repository among the remotes and kept until the next load.
 /// A branch's pull request is the one whose head is that branch on its remote's owner: a remote branch `origin/x` on a fork owned by `me` matches `me:x`, wherever the pull request lives, so pull requests from a fork into its upstream are found through the upstream remote.
-/// Failures keep the last answer and stay quiet; the accounts' sign-in state tells the settings what went wrong.
+/// The repositories answer independently: one that fails keeps its last answer and stays quiet; the accounts' sign-in state tells the settings what went wrong.
 @MainActor
 package final class PullRequestCache {
     /// Called when a load changed what the branches show.
     var onChange: (() -> Void)?
     private let source: (any PullRequestSource)?
+    /// The last answer of each repository; none without an account for its host.
+    private var answers: [HostedRepository: [PullRequest]] = [:]
     private var found: [PullRequest.Head: PullRequest] = [:]
     private var loaded: (heads: Set<PullRequest.Head>, at: ContinuousClock.Instant)?
-    private var running: Task<Void, Never>?
+    /// The request under way or the last one; tests wait for it.
+    private(set) var running: Task<Void, Never>?
 
     /// A load without a reason to expect news is skipped this long after the last one.
     static let freshness: Duration = .seconds(300)
@@ -43,39 +46,30 @@ package final class PullRequestCache {
         let branches = Array(Set(heads.map(\.branch))).sorted()
         running = Task {
             let interval = Signposts.begin("pullRequests.load", repositories.map(\.description).joined(separator: " "))
-            var pullRequests: [PullRequest] = []
-            var outcome = Outcome.noAccount
-            for repository in repositories {
-                do {
-                    guard let listed = try await source.pullRequests(in: repository, branches: branches) else { continue }
-                    pullRequests += listed
-                    if outcome != .failed { outcome = .answered }
-                } catch {
-                    outcome = .failed
+            var failed = false
+            await withTaskGroup(of: (HostedRepository, Result<[PullRequest]?, any Error>).self) { group in
+                for repository in repositories {
+                    // `Result` instead of a `do`/`catch` that returns from both branches: Swift 6.4.4 loses the group's answers with that in optimized builds.
+                    group.addTask { (repository, await Result { try await source.pullRequests(in: repository, branches: branches) }) }
+                }
+                for await (repository, answer) in group where !Task.isCancelled {
+                    switch answer {
+                    case .success(let listed):
+                        answers[repository] = listed
+                        replace(with: Self.pick(repositories.flatMap { answers[$0] ?? [] }, for: heads))
+                    case .failure: failed = true
+                    }
                 }
             }
-            guard !Task.isCancelled else {
-                interval.end("cancelled")
-                return
-            }
-            interval.end(outcome.rawValue)
-            switch outcome {
-            case .answered: replace(with: Self.pick(pullRequests, for: heads))
-            // Without an account nothing shows; after a failure the last answer stays.
-            case .noAccount: replace(with: [:])
-            case .failed: loaded = nil
-            }
+            interval.end(Task.isCancelled ? "cancelled" : failed ? "failed" : answers.isEmpty ? "noAccount" : "answered")
         }
-    }
-
-    private enum Outcome: String {
-        case answered, noAccount, failed
     }
 
     /// Forgets every answer, such as after a sign-out, and loads at the next refresh.
     func discard() {
         running?.cancel()
         loaded = nil
+        answers = [:]
         replace(with: [:])
     }
 
