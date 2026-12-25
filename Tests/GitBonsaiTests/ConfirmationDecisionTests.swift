@@ -55,12 +55,12 @@ final class ConfirmationDecisionTests: XCTestCase {
 
     func testPullOfADivergedBranchResetsItToItsUpstreamOnReset() async throws {
         let (_, remote) = try await divergeFeature()
-        tab.prompter.replies = [.button("Reset to origin/feature")]
+        tab.prompter.replies = [.button("Reset, drop 1 Commit")]
         let menu = tab.controller.sidebarMenu(for: .branch(try tab.ref("feature")))
         try XCTUnwrap(menu.entry("Pull feature")).run()
         await expect { (try? self.repo.objectName("feature")) == remote }
         XCTAssertEqual(tab.prompter.asked, ["Branch and Upstream have diverged"])
-        XCTAssertEqual(tab.prompter.lastButtons, ["Checkout and Pull…", "Reset to origin/feature", "Cancel"])
+        XCTAssertEqual(tab.prompter.lastButtons, ["Checkout and Pull…", "Reset, drop 1 Commit", "Cancel"])
         XCTAssertEqual(tab.prompter.reports, [])
     }
 
@@ -97,7 +97,7 @@ final class ConfirmationDecisionTests: XCTestCase {
 
     func testUpstreamUpdateDropsOwnCommitsOnReset() async throws {
         let (_, remote) = try await divergeMain()
-        tab.prompter.replies = [.button("Reset to origin/main, drop 1 Commit")]
+        tab.prompter.replies = [.button("Reset, drop 1 Commit")]
         await tab.checkout.upstreamUpdate.update(try tab.ref("main"), to: try tab.ref("origin/main"), worktreePath: nil)
         XCTAssertEqual(try repo.objectName("main"), remote)
         XCTAssertEqual(tab.prompter.asked, ["main has 1 Commit of its own"])

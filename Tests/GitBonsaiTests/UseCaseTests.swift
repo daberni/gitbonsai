@@ -60,7 +60,7 @@ final class UseCaseTests: XCTestCase {
         try XCTUnwrap(tab.controller.sidebarMenu(for: .worktree(other, isCurrent: false)).entry("Remove…")).run()
         try await waitUntil { !self.tab.prompter.asked.isEmpty }
         try await settle()
-        XCTAssertEqual(tab.prompter.asked, ["Remove Worktree?"])
+        XCTAssertEqual(tab.prompter.asked, ["Remove wt?"])
         XCTAssertTrue(FileManager.default.fileExists(atPath: fixture.worktreePath))
     }
 }

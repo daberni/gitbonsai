@@ -72,14 +72,16 @@ extension Theme {
         /// Longest name before it is cut in the middle, so its prefix (feature/) and its distinguishing end stay readable.
         static let maxNameWidth: CGFloat = 220
         /// Added to the pill text's line height.
-        static let extraHeight: CGFloat = 0.3
+        static let extraHeight: CGFloat = 0.15
         static let padding: CGFloat = 0.5
         static let trailingPadding: CGFloat = 0.6
-        static let glyphInset: CGFloat = 0.3
+        static let glyphInset: CGFloat = 0.25
         static let glyphGap: CGFloat = 0.3
         static let commitRing: CGFloat = 1.4
         /// Share of the glyph box the commit ring leaves free on each side.
         static let commitInset: CGFloat = 0.22
+        /// Between wrapped lines, so the pills on them stay apart.
+        static let lineSpacing: CGFloat = 2
         /// Size of the hidden copy of each name that keeps a control's plain text readable.
         static let hiddenSize: CGFloat = 0.01
     }

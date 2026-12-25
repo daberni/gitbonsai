@@ -135,6 +135,20 @@ final class OperationBannerController: CommandProvider {
         }
     }
 
+    /// Names what the operation works on: the rebased branch, the merged ref, or the commit a cherry-pick or revert stopped at.
+    private func abortTitle(for progress: OperationProgress) -> RefString {
+        let label = progress.kind.label
+        let subject: RefString? = switch progress.kind {
+        case .rebase: progress.branch.map { RefString($0) }
+        case .merge: progress.commit.map { name(of: $0) }
+        case .cherryPick, .revert: progress.commit.map { RefString($0) }
+        }
+        guard let subject = subject?.marked else {
+            return RefString(LocalizedStringResource("operation.abort.title", defaultValue: "Abort \(label)?", bundle: .module, comment: "The argument is git's operation: Rebase, Cherry-pick, Revert or Merge."))
+        }
+        return RefString(LocalizedStringResource("operation.abort.titleOf", defaultValue: "Abort \(label) of \(subject)?", bundle: .module, comment: "The arguments are git's operation (Rebase, Cherry-pick, Revert or Merge) and the branch or commit it works on."))
+    }
+
     /// The banner's one way forward, named after the state: open the conflicts, continue, or skip a step the resolution left empty.
     func performPrimary() {
         guard let progress = viewModel.state.operationProgress else { return }
@@ -157,10 +171,10 @@ final class OperationBannerController: CommandProvider {
         let label = kind.label
         Task {
             if action == .abort {
-                let title = String(localized: "operation.abort.title", defaultValue: "Abort \(label)?", bundle: .module, comment: "The argument is git's operation: Rebase, Cherry-pick, Revert or Merge.")
+                let title = abortTitle(for: progress)
                 let abort = Confirmation<Bool>.Button(title: String(localized: "operation.abort.confirm", defaultValue: "Abort \(label)", bundle: .module, comment: "Button; the argument is git's operation: Rebase, Cherry-pick, Revert or Merge."), choice: true, isDestructive: true)
                 let keep = Confirmation<Bool>.Button(title: String(localized: "operation.abort.keepResolving", defaultValue: "Keep resolving", bundle: .module), choice: nil)
-                guard await prompter.confirm(Confirmation(title: RefString(verbatim: title), buttons: [abort, keep])).isConfirmed else { return }
+                guard await prompter.confirm(Confirmation(title: title, buttons: [abort, keep])).isConfirmed else { return }
             }
             guard blocker(for: action, in: viewModel.state.commandState) == nil, viewModel.state.worktree.path == worktree.path, viewModel.state.operationProgress == progress else { return }
             isRunning = true

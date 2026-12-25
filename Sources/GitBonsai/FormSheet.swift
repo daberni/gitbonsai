@@ -32,10 +32,10 @@ final class FormSheet: NSObject, NSTextViewDelegate {
     private var messageView: NSTextView?
     private var messageArea: TextArea?
     private var messageHeight: NSLayoutConstraint?
+    private var width = Theme.ActionSheet.fieldWidth
 
-    /// With `names`, the title stays short and the names show as full pills above `info`, as in a confirmation.
-    init(title: LocalizedStringResource, names: RefString? = nil, info: LocalizedStringResource? = nil, confirm: LocalizedStringResource, isDestructive: Bool = false) {
-        dialog = DialogSheet(title: RefString(title), names: names, info: info.map(RefString.init))
+    init(title: LocalizedStringResource, info: LocalizedStringResource? = nil, confirm: LocalizedStringResource, isDestructive: Bool = false) {
+        dialog = DialogSheet(title: RefString(title), info: info.map(RefString.init))
         super.init()
         dialog.addButton(confirm.text, isDestructive: isDestructive).setAccessibilityIdentifier("formSheet.confirm")
         dialog.addButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module)).setAccessibilityIdentifier("formSheet.cancel")
@@ -109,8 +109,13 @@ final class FormSheet: NSObject, NSTextViewDelegate {
 
     /// Lays the sheet out before it is shown.
     private func prepare() {
+        if !stack.arrangedSubviews.isEmpty {
+            dialog.addContent(stack)
+            // A long title widens the sheet; the fields fill it.
+            width = dialog.contentWidth
+            stack.widthAnchor.constraint(equalToConstant: width).isActive = true
+        }
         fitMessage()
-        if !stack.arrangedSubviews.isEmpty { dialog.addContent(stack) }
         dialog.layout()
         dialog.window.initialFirstResponder = fields.first?.field.field ?? messageView
         // A long message opens at its first line, not wherever the text system scrolled while it was filled in.
@@ -129,7 +134,7 @@ final class FormSheet: NSObject, NSTextViewDelegate {
     @discardableResult
     private func fitMessage() -> Bool {
         guard let area = messageArea, let height = messageHeight else { return false }
-        let wanted = min(max(area.contentHeight(width: Theme.ActionSheet.fieldWidth), Theme.ActionSheet.messageMinHeight), Theme.ActionSheet.messageMaxHeight)
+        let wanted = min(max(area.contentHeight(width: width), Theme.ActionSheet.messageMinHeight), Theme.ActionSheet.messageMaxHeight)
         guard wanted != height.constant else { return false }
         height.constant = wanted
         return true
@@ -176,6 +181,9 @@ final class FormSheet: NSObject, NSTextViewDelegate {
     }
 
     private func addRow(label: LocalizedStringResource, control: NSView) {
-        stack.addArrangedSubview(SheetSupport.captionRow(label, control: control, width: Theme.ActionSheet.fieldWidth))
+        let row = SheetSupport.captionRow(label, control: control)
+        stack.addArrangedSubview(row)
+        row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        row.widthAnchor.constraint(greaterThanOrEqualToConstant: Theme.ActionSheet.fieldWidth).isActive = true
     }
 }

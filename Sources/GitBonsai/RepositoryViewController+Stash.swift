@@ -15,7 +15,7 @@ extension RepositoryViewController: CreateStashDelegate, ApplyStashDelegate, Dro
     }
 
     func stashShouldDrop(_ stash: StashEntry) async -> Bool {
-        await prompter.confirm(LocalizedStringResource("stash.drop.title", defaultValue: "Drop Stash?", bundle: .module), names: RefString(marked: stash.pill.marked + " " + stash.text), button: LocalizedStringResource("stash.drop.confirm", defaultValue: "Drop", bundle: .module, comment: "Button that deletes a stash."))
+        await prompter.confirm(LocalizedStringResource("stash.drop.title", defaultValue: "Drop \(stash.pill)?", bundle: .module), info: .verbatim(stash.text), button: LocalizedStringResource("stash.drop.confirm", defaultValue: "Drop", bundle: .module, comment: "Button that deletes a stash."))
     }
 
     func stashBranchName(for stash: StashEntry) async -> String? {

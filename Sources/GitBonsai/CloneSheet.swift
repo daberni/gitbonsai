@@ -186,7 +186,9 @@ final class CloneSheet: NSObject {
     }
 
     private func row(_ label: LocalizedStringResource, _ control: NSView) -> NSView {
-        SheetSupport.captionRow(label, control: control, width: M.width - 2 * M.padding)
+        let row = SheetSupport.captionRow(label, control: control)
+        row.widthAnchor.constraint(equalToConstant: M.width - 2 * M.padding).isActive = true
+        return row
     }
 
     // MARK: - Presentation

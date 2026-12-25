@@ -8,11 +8,13 @@ enum RefText {
     private typealias M = Theme.RefText
 
     /// `color` nil leaves the text colour to the control, so a menu draws disabled and highlighted rows its own way. `appearance` fixes the pills' colours for a control that draws them outside its own appearance.
-    static func attributed(_ string: RefString, font: NSFont, color: NSColor? = nil, appearance: NSAppearance? = nil) -> NSAttributedString {
+    /// `lineWidth` lets a name take a whole line of wrapping text; without it a name is cut at `Theme.RefText.maxNameWidth`.
+    static func attributed(_ string: RefString, font: NSFont, color: NSColor? = nil, appearance: NSAppearance? = nil, lineWidth: CGFloat? = nil) -> NSAttributedString {
         let result = NSMutableAttributedString()
         var base: [NSAttributedString.Key: Any] = [.font: font]
         if let color { base[.foregroundColor] = color }
-        for part in string.parts {
+        let parts = string.parts
+        for (index, part) in parts.enumerated() {
             switch part {
             case .text(let text):
                 result.append(NSAttributedString(string: text, attributes: base))
@@ -20,10 +22,41 @@ enum RefText {
                 // The name goes in once more as text too small and clear to see, before its pill: the control's plain text then reads
                 // "develop auschecken" instead of "￼ auschecken", so type-select in menus, VoiceOver and copying keep the name.
                 result.append(NSAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: M.hiddenSize), .foregroundColor: NSColor.clear]))
-                result.append(pill(name, kind: kind, font: font, appearance: appearance))
+                result.append(pill(name, kind: kind, font: font, appearance: appearance, maxNameWidth: maxNameWidth(at: index, of: parts, font: font, lineWidth: lineWidth)))
             }
         }
         return result
+    }
+
+    /// The width of `string` on one line with every name in full.
+    static func fullWidth(_ string: RefString, font: NSFont) -> CGFloat {
+        ceil(attributed(string, font: font, lineWidth: .greatestFiniteMagnitude).size().width)
+    }
+
+    /// Whether `attributed` cuts one of the names, so the text needs a tooltip.
+    static func cutsNames(_ string: RefString, font: NSFont, lineWidth: CGFloat) -> Bool {
+        let parts = string.parts
+        return parts.enumerated().contains { index, part in
+            guard case .name(let name, let kind) = part else { return false }
+            return width(name, font: textFont(kind, like: font)) > maxNameWidth(at: index, of: parts, font: font, lineWidth: lineWidth)
+        }
+    }
+
+    /// The first name stays beside the words before it, as in "Delete feature/…", instead of leaving a gap by wrapping, unless they leave it less than `Theme.RefText.maxNameWidth`; any other name may fill a line of its own.
+    private static func maxNameWidth(at index: Int, of parts: [RefString.Part], font: NSFont, lineWidth: CGFloat?) -> CGFloat {
+        guard let lineWidth, case .name(_, let kind) = parts[index] else { return M.maxNameWidth }
+        // The punctuation right after the pill would otherwise wrap onto a line of its own.
+        var punctuation = ""
+        if index + 1 < parts.count, case .text(let text) = parts[index + 1] { punctuation = String(text.prefix { !$0.isWhitespace }) }
+        let metrics = PillMetrics(kind, like: font)
+        let ownLine = lineWidth - metrics.textInset - metrics.trailingPadding - width(punctuation, font: font)
+        guard index == 1, case .text(let lead) = parts[0] else { return ownLine }
+        let besideLead = ownLine - width(lead, font: font)
+        return besideLead >= M.maxNameWidth ? besideLead : ownLine
+    }
+
+    private static func width(_ text: String, font: NSFont) -> CGFloat {
+        ceil((text as NSString).size(withAttributes: [.font: font]).width)
     }
 
     /// The plain text of a control that shows a `RefString`, without the pills' attachment characters.
@@ -31,9 +64,9 @@ enum RefText {
         text.replacingOccurrences(of: "\u{FFFC}", with: "")
     }
 
-    private static func pill(_ name: String, kind: RefKind, font: NSFont, appearance: NSAppearance?) -> NSAttributedString {
+    private static func pill(_ name: String, kind: RefKind, font: NSFont, appearance: NSAppearance?, maxNameWidth: CGFloat) -> NSAttributedString {
         let metrics = PillMetrics(kind, like: font)
-        let image = pillImage(name, kind: kind, metrics: metrics, appearance: appearance)
+        let image = pillImage(name, kind: kind, metrics: metrics, appearance: appearance, maxNameWidth: maxNameWidth)
         let attachment = NSTextAttachment()
         attachment.image = image
         attachment.bounds = CGRect(x: 0, y: -metrics.baselineFromBottom, width: image.size.width, height: image.size.height)
@@ -105,8 +138,8 @@ enum RefText {
         }
     }
 
-    private static func pillImage(_ name: String, kind: RefKind, metrics: PillMetrics, appearance: NSAppearance?) -> NSImage {
-        let text = truncatedMiddle(name, font: metrics.textFont)
+    private static func pillImage(_ name: String, kind: RefKind, metrics: PillMetrics, appearance: NSAppearance?, maxNameWidth: CGFloat) -> NSImage {
+        let text = truncatedMiddle(name, font: metrics.textFont, maxWidth: maxNameWidth)
         let attributes: [NSAttributedString.Key: Any] = [.font: metrics.textFont, .foregroundColor: Theme.ink]
         let textWidth = ceil((text as NSString).size(withAttributes: attributes).width)
         let glyph = metrics.glyph
@@ -136,16 +169,16 @@ enum RefText {
         context.strokeEllipse(in: rect.insetBy(dx: rect.width * M.commitInset, dy: rect.height * M.commitInset))
     }
 
-    /// Cuts the middle out of a name wider than `Theme.RefText.maxNameWidth`, keeping its start (feature/) and its distinguishing end.
-    private static func truncatedMiddle(_ name: String, font: NSFont) -> String {
+    /// Cuts the middle out of a name wider than `maxWidth`, keeping its start (feature/) and its distinguishing end.
+    private static func truncatedMiddle(_ name: String, font: NSFont, maxWidth: CGFloat) -> String {
         let attributes: [NSAttributedString.Key: Any] = [.font: font]
-        guard (name as NSString).size(withAttributes: attributes).width > M.maxNameWidth else { return name }
+        guard (name as NSString).size(withAttributes: attributes).width > maxWidth else { return name }
         let characters = Array(name)
         var keep = characters.count - 1
         while keep > 2 {
             let head = keep / 2
             let candidate = String(characters[..<head]) + "…" + String(characters[(characters.count - (keep - head))...])
-            if (candidate as NSString).size(withAttributes: attributes).width <= M.maxNameWidth { return candidate }
+            if (candidate as NSString).size(withAttributes: attributes).width <= maxWidth { return candidate }
             keep -= 1
         }
         return "…"
@@ -183,16 +216,19 @@ extension NSMenuItem {
 }
 
 extension NSTextField {
-    /// Shows `text` in the field's font and colour, its names as pills.
-    @MainActor func setText(_ text: RefString) {
+    /// Shows `text` in the field's font and colour, its names as pills. With `lineWidth`, the width the field wraps at, a name may fill a line, and the tooltip carries the text when one is cut even so.
+    @MainActor func setText(_ text: RefString, lineWidth: CGFloat? = nil) {
         guard text.containsNames, let font else {
             stringValue = text.plain
             return
         }
-        let rendered = NSMutableAttributedString(attributedString: RefText.attributed(text, font: font, color: textColor))
+        let rendered = NSMutableAttributedString(attributedString: RefText.attributed(text, font: font, color: textColor, lineWidth: lineWidth))
+        if let lineWidth { toolTip = RefText.cutsNames(text, font: font, lineWidth: lineWidth) ? text.plain : nil }
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = alignment
         paragraph.lineBreakMode = lineBreakMode
+        // A pill is as tall as its line, so pills on wrapped lines would touch.
+        paragraph.lineSpacing = Theme.RefText.lineSpacing
         rendered.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: rendered.length))
         attributedStringValue = rendered
     }

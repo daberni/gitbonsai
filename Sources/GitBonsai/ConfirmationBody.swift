@@ -58,7 +58,7 @@ final class RefPillView: NSView {
     }
 }
 
-/// The names a dialog acts on, below its short title: pills in the sidebar's text size, each on one line, so names are never squeezed into the title.
+/// The names a dialog acts on when its title cannot hold them, such as file paths or two refs: pills in the sidebar's text size, each on one line below the title. A single name belongs into the title.
 /// Text next to a pill, such as a commit subject or a stash message, stays on the pill's line, on its baseline, cut at the end with the full text as tooltip.
 final class ConfirmationBody: NSView {
     private struct Item {

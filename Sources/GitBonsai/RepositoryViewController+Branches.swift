@@ -41,15 +41,15 @@ extension RepositoryViewController: MergeDelegate, RenameBranchDelegate, SetBran
     }
 
     func confirmDeletingUnmerged(_ branch: Ref, unmergedCommits: Int) async -> Bool {
-        await prompter.confirm(LocalizedStringResource("branch.deleteUnmerged.title", defaultValue: "Delete Branch?", bundle: .module), names: RefString(names: [branch]), info: LocalizedStringResource("branch.deleteUnmerged.info", defaultValue: "Deleting it loses \(unmergedCommits) commits that are on no other branch.", bundle: .module), button: LocalizedStringResource("branch.deleteUnmerged.confirm", defaultValue: "Delete anyway", bundle: .module))
+        await prompter.confirm(LocalizedStringResource("common.deleteNamed.title", defaultValue: "Delete \(branch.pill)?", bundle: .module, comment: "Dialog title; the branch or tag."), info: LocalizedStringResource("branch.deleteUnmerged.info", defaultValue: "Deleting it loses \(unmergedCommits) commits that are on no other branch.", bundle: .module), button: LocalizedStringResource("branch.deleteUnmerged.confirm", defaultValue: "Delete anyway", bundle: .module))
     }
 
     func confirmRemovingWithChanges(_ worktree: Worktree) async -> Bool {
-        await prompter.confirm(LocalizedStringResource("worktree.removeDirty.title", defaultValue: "Remove Worktree with Changes?", bundle: .module), names: RefString(names: [worktree]), button: LocalizedStringResource("worktree.removeDirty.confirm", defaultValue: "Remove anyway", bundle: .module))
+        await prompter.confirm(LocalizedStringResource("worktree.remove.title", defaultValue: "Remove \(worktree.pill)?", bundle: .module), info: LocalizedStringResource("worktree.removeDirty.info", defaultValue: "Its uncommitted changes and untracked files will be lost.", bundle: .module), button: LocalizedStringResource("worktree.removeDirty.confirm", defaultValue: "Remove anyway", bundle: .module))
     }
 
     func deleteBranchShouldDeleteRemote(_ branch: Ref, on remote: Remote) async -> Bool {
-        await prompter.confirm(LocalizedStringResource("branch.deleteRemote.title", defaultValue: "Delete Remote Branch?", bundle: .module), names: RefString(Ref.remoteBranch(branch.shortName, on: remote)), button: LocalizedStringResource("branch.deleteRemote.confirm", defaultValue: "Delete on Remote", bundle: .module), destructive: true)
+        await prompter.confirm(LocalizedStringResource("common.deleteNamed.title", defaultValue: "Delete \(Ref.remoteBranch(branch.shortName, on: remote).pill)?", bundle: .module, comment: "Dialog title; the branch or tag."), button: LocalizedStringResource("branch.deleteRemote.confirm", defaultValue: "Delete on Remote", bundle: .module), destructive: true)
     }
 
     func deleteBranchTargets(_ deletion: BranchDeletion, with worktree: Worktree?) async -> [BranchDeletion.Target]? {

@@ -122,7 +122,7 @@ final class MenuBuilderTests: XCTestCase {
         let push = try XCTUnwrap(tab.controller.tagMenu(.tag("v1")).entry("Push v1 to origin"))
         push.run()
         try await waitUntil { !self.tab.prompter.asked.isEmpty || !self.tab.prompter.reports.isEmpty }
-        XCTAssertEqual(tab.prompter.asked, ["Replace Tag on Remote?"])
+        XCTAssertEqual(tab.prompter.asked, ["Replace v1 on origin?"])
         XCTAssertEqual(try fixture.origin.objectName("refs/tags/v1"), fixture.head)
 
         let footer = try XCTUnwrap(tab.controller.tagPanel.list.actions.first { $0.title == "Push Tag" })
@@ -168,7 +168,7 @@ final class MenuBuilderTests: XCTestCase {
         try XCTUnwrap(deleteMenu.entry("Delete v1…")).run()
         try await waitUntil { (try? self.fixture.origin.git("tag", "--list", "v1"))?.isEmpty == true }
 
-        XCTAssertEqual(tab.prompter.asked.last, "Delete Tag?")
+        XCTAssertEqual(tab.prompter.asked.last, "Delete v1?")
         XCTAssertEqual(try fixture.repo.git("tag", "--list", "v1"), "")
         XCTAssertEqual(try fixture.origin.git("tag", "--list", "v1"), "")
     }
@@ -185,7 +185,7 @@ final class MenuBuilderTests: XCTestCase {
         let menu = tab.controller.tagMenu(.tag("lost"))
         let delete = try XCTUnwrap(menu.entry("Delete lost…"))
         delete.run()
-        try await waitUntil { self.tab.prompter.asked.last == "Delete Tag?" }
+        try await waitUntil { self.tab.prompter.asked.last == "Delete lost?" }
         XCTAssertEqual(try fixture.repo.git("tag", "--list", "lost").trimmingCharacters(in: .whitespacesAndNewlines), "lost", "cancelled, the tag stays")
 
         tab.prompter.formReplies = [.confirm]
@@ -200,7 +200,7 @@ final class MenuBuilderTests: XCTestCase {
         let deleteMenu = tab.controller.tagMenu(.tag("v1"))
         try XCTUnwrap(deleteMenu.entry("Delete v1")).run()
         try await waitUntil { (try? self.fixture.repo.git("tag", "--list", "v1"))?.isEmpty == true }
-        XCTAssertFalse(tab.prompter.asked.contains("Delete Tag?"))
+        XCTAssertFalse(tab.prompter.asked.contains("Delete v1?"))
     }
 
     /// Left unchecked, origin keeps the tag; only the local one goes.
@@ -365,7 +365,7 @@ final class MenuBuilderTests: XCTestCase {
         try await waitUntil {
             self.tab.prompter.asked.count == 1 || (try? self.fixture.repo.git("branch", "--list", "unmerged"))?.isEmpty == true
         }
-        XCTAssertEqual(tab.prompter.asked.last, "Delete Branch?")
+        XCTAssertEqual(tab.prompter.asked.last, "Delete unmerged?")
         XCTAssertEqual(try fixture.repo.objectName("unmerged"), unmerged)
 
         tab.prompter.replies = [.confirm]

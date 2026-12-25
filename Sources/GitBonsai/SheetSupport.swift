@@ -4,8 +4,8 @@ import AppKit
 /// Parts that the clone sheet, the new-branch sheet and the action forms share.
 @MainActor
 enum SheetSupport {
-    /// A caption above its control, the control as wide as the form.
-    static func captionRow(_ label: LocalizedStringResource, control: NSView, width: CGFloat) -> NSStackView {
+    /// A caption above its control, the control as wide as the row, whose width the form sets.
+    static func captionRow(_ label: LocalizedStringResource, control: NSView) -> NSStackView {
         let caption = NSTextField(labelWithString: label.text)
         caption.font = Theme.caption
         caption.textColor = Theme.inkMuted
@@ -13,7 +13,7 @@ enum SheetSupport {
         row.orientation = .vertical
         row.alignment = .leading
         row.spacing = Theme.ActionSheet.labelSpacing
-        control.widthAnchor.constraint(equalToConstant: width).isActive = true
+        control.widthAnchor.constraint(equalTo: row.widthAnchor).isActive = true
         return row
     }
 

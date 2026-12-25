@@ -11,7 +11,7 @@ extension RepositoryViewController: CreateTagDelegate, SyncTagDelegate, DeleteTa
         case .commit(let id): id.pill.marked
         case .ref(let ref): ref.pill.marked
         }
-        let title: LocalizedStringResource = annotated ? LocalizedStringResource("commit.createTag.annotatedTitle", defaultValue: "Create annotated Tag at \(place)", bundle: .module) : LocalizedStringResource("commit.createTag.title", defaultValue: "Create Tag at \(place)", bundle: .module)
+        let title = LocalizedStringResource("commit.createTag.title", defaultValue: "Create Tag at \(place)", bundle: .module)
         let form = FormSheet(title: title, info: subject.map { .verbatim($0) }, confirm: LocalizedStringResource("common.create", defaultValue: "Create", bundle: .module))
         form.addField(key: "name", label: LocalizedStringResource("common.name", defaultValue: "Name", bundle: .module), placeholder: "v1.0")
         if annotated { form.addMessage(label: LocalizedStringResource("commit.createTag.message", defaultValue: "Message", bundle: .module)) }
@@ -21,7 +21,7 @@ extension RepositoryViewController: CreateTagDelegate, SyncTagDelegate, DeleteTa
 
     func tagShouldReplace(_ tag: Ref, on remote: Remote) async -> Bool {
         await tagPanel.stayingOpen {
-            await prompter.confirm(LocalizedStringResource("tag.replaceRemote.title", defaultValue: "Replace Tag on Remote?", bundle: .module), names: RefString(names: [tag, remote]), button: LocalizedStringResource("tag.replaceRemote.confirm", defaultValue: "Replace", bundle: .module))
+            await prompter.confirm(LocalizedStringResource("tag.replaceRemote.title", defaultValue: "Replace \(tag.pill) on \(remote.pill)?", bundle: .module), button: LocalizedStringResource("tag.replaceRemote.confirm", defaultValue: "Replace", bundle: .module))
         }
     }
 
@@ -32,7 +32,7 @@ extension RepositoryViewController: CreateTagDelegate, SyncTagDelegate, DeleteTa
             case (true, false): LocalizedStringResource("tag.delete.info.unmergedAndRemote", defaultValue: "The tag has commits that no branch contains. Undo brings the local tag back, but not the tag deleted on a remote.", bundle: .module)
             default: LocalizedStringResource("tag.delete.info", defaultValue: "Undo brings the local tag back, but not the tag deleted on a remote.", bundle: .module)
             }
-            let form = FormSheet(title: LocalizedStringResource("tag.delete.title", defaultValue: "Delete Tag?", bundle: .module), names: RefString(tag), info: info, confirm: LocalizedStringResource("common.delete", defaultValue: "Delete", bundle: .module), isDestructive: true)
+            let form = FormSheet(title: LocalizedStringResource("common.deleteNamed.title", defaultValue: "Delete \(tag.pill)?", bundle: .module, comment: "Dialog title; the branch or tag."), info: info, confirm: LocalizedStringResource("common.delete", defaultValue: "Delete", bundle: .module), isDestructive: true)
             for candidate in candidates { form.addCheckbox(LocalizedStringResource("tag.delete.alsoOn", defaultValue: "Also delete on \(candidate.remote.pill)", bundle: .module), checked: candidate.isChecked) }
             guard let values = await prompter.ask(form) else { return nil }
             return zip(candidates, values.checked).filter(\.1).map(\.0.remote)
@@ -41,7 +41,7 @@ extension RepositoryViewController: CreateTagDelegate, SyncTagDelegate, DeleteTa
 
     func tagShouldDelete(_ tag: Ref, on remote: Remote) async -> Bool {
         await tagPanel.stayingOpen {
-            await prompter.confirm(LocalizedStringResource("tag.deleteRemote.title", defaultValue: "Delete Tag on Remote?", bundle: .module), names: RefString(names: [tag, remote]), button: LocalizedStringResource("tag.deleteRemote.confirm", defaultValue: "Delete on \(remote.name)", bundle: .module))
+            await prompter.confirm(LocalizedStringResource("tag.deleteRemote.title", defaultValue: "Delete \(tag.pill) on \(remote.pill)?", bundle: .module), button: LocalizedStringResource("tag.deleteRemote.confirm", defaultValue: "Delete on \(remote.name)", bundle: .module))
         }
     }
 

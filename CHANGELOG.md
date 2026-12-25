@@ -14,7 +14,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Non-conflicting changes are applied with Ours, Both and Theirs segments instead of a menu.
 - Names the sidebar cuts off, and cut-off labels in the detail panel, rebase sheet and merge window, show their full text in a tooltip.
 - Dialogs and forms use native buttons and checkboxes; solid red confirms losing work.
-- Dialogs for rejected pushes have shorter buttons.
+- Dialogs name the branch, tag, worktree or stash in their title.
+- Dialogs for diverged branches and rejected pushes have shorter buttons.
 
 ### Fixed
 

@@ -84,11 +84,19 @@ final class DialogSheet {
 
     // MARK: - Layout
 
-    private func root() -> NSView {
-        let rowWidth = buttons.map(\.intrinsicContentSize.width).reduce(0, +) + CGFloat(max(buttons.count - 1, 0)) * M.buttonGap
-        let minimum = kind == .failure ? M.failureWidth : M.questionWidth
-        let width = max(minimum, contents.map(\.fittingSize.width).max() ?? 0, min(rowWidth, M.failureWidth))
+    private var buttonRowWidth: CGFloat {
+        buttons.map(\.intrinsicContentSize.width).reduce(0, +) + CGFloat(max(buttons.count - 1, 0)) * M.buttonGap
+    }
 
+    /// The width between the paddings, for the title, buttons and content added so far.
+    var contentWidth: CGFloat {
+        let titleWidth = RefText.fullWidth(title, font: Theme.title) + 2 * M.labelInset
+        let minimum = kind == .failure ? M.failureWidth : M.questionWidth
+        return max(minimum, contents.map(\.fittingSize.width).max() ?? 0, min(max(buttonRowWidth, titleWidth), M.failureWidth))
+    }
+
+    private func root() -> NSView {
+        let width = contentWidth
         var rows = [header(width: width)]
         if let names { rows.append(ConfirmationBody(names: names, width: width)) }
         if let info, !info.plain.isEmpty {
@@ -97,7 +105,7 @@ final class DialogSheet {
             rows.append(label)
         }
         rows += contents
-        let footer = rowWidth > width ? buttonColumn() : buttonRow()
+        let footer = buttonRowWidth > width ? buttonColumn() : buttonRow()
         rows.append(footer)
 
         let stack = NSStackView(views: rows)
@@ -154,8 +162,8 @@ final class DialogSheet {
         label.isSelectable = false
         label.font = font
         label.textColor = Theme.ink
-        label.setText(text)
         label.preferredMaxLayoutWidth = width
+        label.setText(text, lineWidth: width - 2 * M.labelInset)
         return label
     }
 }

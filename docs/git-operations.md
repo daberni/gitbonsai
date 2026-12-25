@@ -110,7 +110,7 @@ Double-clicking `<remote>/<branch>`, as a history pill or in the sidebar (writte
 | `L` == `R` | none | none (the tab only shows it) |
 | `L` behind `R` | none | `git merge --ff-only --autostash R` |
 | Diverged, no own commits (only old copies of a rewritten `R`) | none | rebase mode: `git rebase --fork-point --autostash R`; merge mode: `git merge --ff --no-edit --autostash R`; ff-only: info "not updated" with a Reset button |
-| Diverged, own commits | Rebase onto R / Merge R · Reset (drop N) · Cancel | join as in the row above; Reset: `git reset --keep R` |
+| Diverged, own commits | Rebase / Merge · Reset, drop N Commits · Cancel | join as in the row above; Reset: `git reset --keep R` |
 | Diverged, own commits, ff-only | Reset (drop N) · Keep | Reset: `git reset --keep R` |
 | `R` older state of `L` (ahead, or `R` force-pushed back) | Reset · Keep Commits | Reset: `git reset --keep R` |
 

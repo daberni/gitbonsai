@@ -88,23 +88,6 @@
         }
       }
     },
-    "branch.deleteRemote.title" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remote-Branch löschen?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Delete Remote Branch?"
-          }
-        }
-      }
-    },
     "branch.deleteUnmerged.confirm" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -158,23 +141,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "branch.deleteUnmerged.title" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Branch löschen?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Delete Branch?"
           }
         }
       }
@@ -939,23 +905,6 @@
         }
       }
     },
-    "branch.pull.resetTo" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf %@ zurücksetzen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Reset to %@"
-          }
-        }
-      }
-    },
     "branch.pull.upToDate" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -1321,62 +1270,8 @@
         }
       }
     },
-    "checkout.own.merge" : {
-      "comment" : "Button; the argument is a remote branch.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ mergen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Merge %@"
-          }
-        }
-      }
-    },
-    "checkout.own.rebase" : {
-      "comment" : "Button; the argument is a remote branch.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf %@ rebasen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Rebase onto %@"
-          }
-        }
-      }
-    },
-    "checkout.own.reset" : {
-      "comment" : "Destructive button; the argument is a remote branch.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf %@ zurücksetzen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Reset to %@"
-          }
-        }
-      }
-    },
     "checkout.own.resetDropping" : {
-      "comment" : "Destructive button; a remote branch and the number of local commits it drops.",
+      "comment" : "Destructive button; the number of local commits it drops.",
       "localizations" : {
         "de" : {
           "variations" : {
@@ -1384,13 +1279,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Auf %1$@ zurücksetzen, %2$lld Commit verwerfen"
+                  "value" : "Zurücksetzen, %lld Commit verwerfen"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Auf %1$@ zurücksetzen, %2$lld Commits verwerfen"
+                  "value" : "Zurücksetzen, %lld Commits verwerfen"
                 }
               }
             }
@@ -1402,13 +1297,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Reset to %1$@, drop %2$lld Commit"
+                  "value" : "Reset, drop %lld Commit"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Reset to %1$@, drop %2$lld Commits"
+                  "value" : "Reset, drop %lld Commits"
                 }
               }
             }
@@ -1417,18 +1312,18 @@
       }
     },
     "checkout.own.resetDroppingUnknown" : {
-      "comment" : "Destructive button; the argument is a remote branch. The number of local commits it drops is not known.",
+      "comment" : "Destructive button. The number of local commits it drops is not known.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf %@ zurücksetzen, eigene Commits verwerfen"
+            "value" : "Zurücksetzen, eigene Commits verwerfen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reset to %@, drop the own Commits"
+            "value" : "Reset, drop own Commits"
           }
         }
       }
@@ -4652,23 +4547,6 @@
         }
       }
     },
-    "commit.createTag.annotatedTitle" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Annotierten Tag bei %@ anlegen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Create annotated Tag at %@"
-          }
-        }
-      }
-    },
     "commit.createTag.message" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -5781,6 +5659,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Delete"
+          }
+        }
+      }
+    },
+    "common.deleteNamed.title" : {
+      "comment" : "Dialog title; the branch or tag.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Delete %@?"
           }
         }
       }
@@ -8021,16 +7917,16 @@
     "diagnostics.export.confirm" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Export…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exportieren …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Export…"
           }
         }
       }
@@ -8038,16 +7934,16 @@
     "diagnostics.export.info" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "GitBonsai writes a zip file you can attach to a bug report. Nothing is sent anywhere. It contains:"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "GitBonsai schreibt eine ZIP-Datei zum Anhängen an einen Fehlerbericht. Nichts wird verschickt. Sie enthält:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "GitBonsai writes a zip file you can attach to a bug report. Nothing is sent anywhere. It contains:"
           }
         }
       }
@@ -8055,16 +7951,16 @@
     "diagnostics.export.log" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "GitBonsai's log of the last hour: commands, git calls, loads and failures. Paths, names and messages appear as <private> unless this Mac logs private data."
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "GitBonsais Protokoll der letzten Stunde: Befehle, git-Aufrufe, Ladevorgänge und Fehler. Pfade, Namen und Nachrichten erscheinen als <private>, außer dieser Mac protokolliert private Daten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "GitBonsai's log of the last hour: commands, git calls, loads and failures. Paths, names and messages appear as <private> unless this Mac logs private data."
           }
         }
       }
@@ -8072,16 +7968,16 @@
     "diagnostics.export.replaceNames" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Replace repository paths and branch names with placeholders"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Repository-Pfade und Branch-Namen durch Platzhalter ersetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Replace repository paths and branch names with placeholders"
           }
         }
       }
@@ -8089,16 +7985,16 @@
     "diagnostics.export.settings" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Settings that identify no one, such as the fetch interval; no paths, accounts or license name"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Einstellungen, die niemanden identifizieren, etwa das Fetch-Intervall; keine Pfade, Accounts oder Lizenznamen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Settings that identify no one, such as the fetch interval; no paths, accounts or license name"
           }
         }
       }
@@ -8106,16 +8002,16 @@
     "diagnostics.export.title" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Export diagnostics"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diagnosedaten exportieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Export diagnostics"
           }
         }
       }
@@ -8123,16 +8019,16 @@
     "diagnostics.export.versions" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "The versions of GitBonsai, macOS and git"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Versionen von GitBonsai, macOS und git"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The versions of GitBonsai, macOS and git"
           }
         }
       }
@@ -13276,16 +13172,16 @@
     "menu.help.exportDiagnostics" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Export diagnostics…"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diagnosedaten exportieren …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Export diagnostics…"
           }
         }
       }
@@ -13494,6 +13390,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Abort %@?"
+          }
+        }
+      }
+    },
+    "operation.abort.titleOf" : {
+      "comment" : "The arguments are git's operation (Rebase, Cherry-pick, Revert or Merge) and the branch or commit it works on.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@ abbrechen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Abort %1$@ of %2$@?"
           }
         }
       }
@@ -18701,13 +18615,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stash löschen?"
+            "value" : "%@ löschen?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Drop Stash?"
+            "value" : "Drop %@?"
           }
         }
       }
@@ -19194,23 +19108,6 @@
         }
       }
     },
-    "tag.delete.title" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tag löschen?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Delete Tag?"
-          }
-        }
-      }
-    },
     "tag.deleteRemote.confirm" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -19234,13 +19131,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tag auf dem Remote löschen?"
+            "value" : "%1$@ auf %2$@ löschen?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Delete Tag on Remote?"
+            "value" : "Delete %1$@ on %2$@?"
           }
         }
       }
@@ -19563,13 +19460,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tag auf dem Remote ersetzen?"
+            "value" : "%1$@ auf %2$@ ersetzen?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Replace Tag on Remote?"
+            "value" : "Replace %1$@ on %2$@?"
           }
         }
       }
@@ -20952,13 +20849,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Worktree entfernen?"
+            "value" : "%@ entfernen?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Remove Worktree?"
+            "value" : "Remove %@?"
           }
         }
       }
@@ -21020,19 +20917,19 @@
         }
       }
     },
-    "worktree.removeDirty.title" : {
+    "worktree.removeDirty.info" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Worktree mit Änderungen entfernen?"
+            "value" : "Nicht committete Änderungen und untracked Dateien darin gehen verloren."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Remove Worktree with Changes?"
+            "value" : "Its uncommitted changes and untracked files will be lost."
           }
         }
       }
@@ -21067,23 +20964,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Its folder is gone, but it is locked: %@"
-          }
-        }
-      }
-    },
-    "worktree.removeLocked.title" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gesperrten Worktree entfernen?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove locked Worktree?"
           }
         }
       }

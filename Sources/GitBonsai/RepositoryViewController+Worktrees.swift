@@ -18,7 +18,7 @@ extension RepositoryViewController: WorktreeLockDelegate, RemoveWorktreeDelegate
 
     func worktreeRemoval(of worktree: Worktree, unmergedCommits: Int) async -> RemoveWorktreeUseCase.Removal? {
         let info = unmergedCommits > 0 ? LocalizedStringResource("worktree.remove.unmergedInfo", defaultValue: "Deleting the branch as well loses \(unmergedCommits) commits that are on no other branch.", bundle: .module) : nil
-        let form = FormSheet(title: LocalizedStringResource("worktree.remove.title", defaultValue: "Remove Worktree?", bundle: .module), names: RefString(worktree), info: info, confirm: Self.removeWorktreeButton, isDestructive: true)
+        let form = FormSheet(title: LocalizedStringResource("worktree.remove.title", defaultValue: "Remove \(worktree.pill)?", bundle: .module), info: info, confirm: Self.removeWorktreeButton, isDestructive: true)
         if let branch = worktree.branch { form.addCheckbox(LocalizedStringResource("worktree.remove.deleteBranch", defaultValue: "Also delete branch \(branch.pill)", bundle: .module), checked: false) }
         guard let values = await prompter.ask(form) else { return nil }
         return values.isChecked ? .withBranch : .worktreeOnly
@@ -26,7 +26,7 @@ extension RepositoryViewController: WorktreeLockDelegate, RemoveWorktreeDelegate
 
     func worktreeShouldRemoveLocked(_ worktree: Worktree) async -> Bool {
         let info: LocalizedStringResource = worktree.lockReason.map { reason -> LocalizedStringResource in LocalizedStringResource("worktree.removeLocked.infoReason", defaultValue: "Its folder is gone, but it is locked: \(reason)", bundle: .module) } ?? LocalizedStringResource("worktree.removeLocked.info", defaultValue: "Its folder is gone, but it is locked.", bundle: .module)
-        return await prompter.confirm(LocalizedStringResource("worktree.removeLocked.title", defaultValue: "Remove locked Worktree?", bundle: .module), names: RefString(worktree), info: info, button: Self.removeWorktreeButton)
+        return await prompter.confirm(LocalizedStringResource("worktree.remove.title", defaultValue: "Remove \(worktree.pill)?", bundle: .module), info: info, button: Self.removeWorktreeButton)
     }
 
     // MARK: Outcomes

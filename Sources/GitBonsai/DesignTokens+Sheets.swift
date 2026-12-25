@@ -131,9 +131,11 @@ extension Theme {
         static let buttonSize: NSControl.ControlSize = .large
         /// The fill under white text, which stays above a contrast of 4.5:1 in both appearances; systemRed reaches 3.7:1.
         @MainActor static let destructive = Theme.dynamic(0xd92d2a, 0xb53d27)
-        /// The width of the text; wider content or buttons widen a question, but buttons only up to a failure's width.
+        /// The width of the text; wider content, buttons or a title that fits on one line widen a question, the latter two only up to a failure's width.
         static let questionWidth: CGFloat = 300
         static let failureWidth: CGFloat = 432
+        /// What NSTextField keeps free on each side of its text.
+        static let labelInset: CGFloat = 2
         static let padding = Space.xl
         static let spacing = Space.m
         static let buttonGap = Space.s

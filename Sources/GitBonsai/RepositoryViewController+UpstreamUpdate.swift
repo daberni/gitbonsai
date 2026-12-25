@@ -9,8 +9,8 @@ extension RepositoryViewController: UpstreamUpdateDelegate {
         let remote = upstream.pill.marked
         let join: String? = switch mode {
         case _ where ownCommits == nil, .fastForwardOnly: nil
-        case .rebase: String(localized: "checkout.own.rebase", defaultValue: "Rebase onto \(upstream.shortName)", bundle: .module, comment: "Button; the argument is a remote branch.")
-        case .merge: String(localized: "checkout.own.merge", defaultValue: "Merge \(upstream.shortName)", bundle: .module, comment: "Button; the argument is a remote branch.")
+        case .rebase: String(localized: "pull.mode.rebase", defaultValue: "Rebase", bundle: .module, comment: "Pull mode.")
+        case .merge: String(localized: "pull.mode.merge", defaultValue: "Merge", bundle: .module, comment: "Pull mode.")
         }
         let title: LocalizedStringResource
         let info: LocalizedStringResource
@@ -28,14 +28,14 @@ extension RepositoryViewController: UpstreamUpdateDelegate {
         let keep: Confirmation<UpstreamUpdateUseCase.OwnCommitsChoice>.Button = join == nil
             ? Confirmation.Button(title: String(localized: "checkout.own.keep", defaultValue: "Keep Commits", bundle: .module, comment: "Button that leaves the branch with its own commits."), choice: .keep)
             : .cancel
-        let buttons = (join.map { [Confirmation.Button(title: $0, choice: .join)] } ?? []) + [Self.resetButton(upstream: upstream, lostCommits: ownCommits, choice: UpstreamUpdateUseCase.OwnCommitsChoice.reset), keep]
+        let buttons = (join.map { [Confirmation.Button(title: $0, choice: .join)] } ?? []) + [Self.resetButton(lostCommits: ownCommits, choice: UpstreamUpdateUseCase.OwnCommitsChoice.reset), keep]
         return await prompter.confirm(Confirmation(title: title, info: info, buttons: buttons)).choice ?? .keep
     }
 
     func upstreamUpdateShouldReset(_ branch: Ref, to upstream: Ref, lostCommits: Int?) async -> Bool {
         let title = LocalizedStringResource("checkout.update.notUpdated", defaultValue: "\(branch.pill) not updated to \(upstream.pill)", bundle: .module)
         let reason = LocalizedStringResource("checkout.update.fastForwardOnly", defaultValue: "Both have commits of their own, and Pull is set to fast-forward only (git config pull.ff, pull.rebase). Pull with Merge or Rebase to join them.", bundle: .module)
-        let notice = Confirmation(title: title, info: reason, buttons: [.ok, Self.resetButton(upstream: upstream, lostCommits: lostCommits, choice: true)])
+        let notice = Confirmation(title: title, info: reason, buttons: [.ok, Self.resetButton(lostCommits: lostCommits, choice: true)])
         return await prompter.confirm(notice).isConfirmed
     }
 
@@ -55,12 +55,12 @@ extension RepositoryViewController: UpstreamUpdateDelegate {
         prompter.report(error, title: LocalizedStringResource("failure.branch.notReset", defaultValue: "\(branch.pill) not reset", bundle: .module))
     }
 
-    /// "Reset to origin/x" names how many commits it drops when that is known, and that it drops some when the count is unknown (nil); plain text only, as buttons take no pills.
-    private static func resetButton<Choice>(upstream: Ref, lostCommits: Int?, choice: Choice) -> Confirmation<Choice>.Button {
+    /// Resets a branch to its upstream, which the dialog names above the buttons. Says how many commits that drops, or that it drops some when the count is unknown (nil).
+    static func resetButton<Choice>(lostCommits: Int?, choice: Choice) -> Confirmation<Choice>.Button {
         let title = switch lostCommits {
-        case nil: String(localized: "checkout.own.resetDroppingUnknown", defaultValue: "Reset to \(upstream.shortName), drop the own Commits", bundle: .module, comment: "Destructive button; the argument is a remote branch. The number of local commits it drops is not known.")
-        case let count? where count > 0: String(localized: "checkout.own.resetDropping", defaultValue: "Reset to \(upstream.shortName), drop \(count) Commits", bundle: .module, comment: "Destructive button; a remote branch and the number of local commits it drops.")
-        default: String(localized: "checkout.own.reset", defaultValue: "Reset to \(upstream.shortName)", bundle: .module, comment: "Destructive button; the argument is a remote branch.")
+        case nil: String(localized: "checkout.own.resetDroppingUnknown", defaultValue: "Reset, drop own Commits", bundle: .module, comment: "Destructive button. The number of local commits it drops is not known.")
+        case let count? where count > 0: String(localized: "checkout.own.resetDropping", defaultValue: "Reset, drop \(count) Commits", bundle: .module, comment: "Destructive button; the number of local commits it drops.")
+        default: String(localized: "common.reset", defaultValue: "Reset", bundle: .module, comment: "Button that resets a branch.")
         }
         return Confirmation.Button(title: title, choice: choice, isDestructive: true)
     }
