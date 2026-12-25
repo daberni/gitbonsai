@@ -274,13 +274,10 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     func numberOfRows(in tableView: NSTableView) -> Int { viewModel.state.history.rows.count }
 
-    /// Asked for clicks and arrow keys only, not for selections made in code. The working directory is no commit to compare, so it leaves a selection of several rows.
+    /// Asked for clicks and arrow keys only, not for selections made in code. ⇧ with an arrow key follows the same rule for the working directory as a ⇧-click.
     func tableView(_ tableView: NSTableView, selectionIndexesForProposedSelection proposed: IndexSet) -> IndexSet {
         search.userSelected()
-        guard proposed.count > 1, let wip = viewModel.state.history.kinds.firstIndex(of: .wip) else { return proposed }
-        var rows = proposed
-        rows.remove(wip)
-        return rows
+        return HistoryMultiSelection.pairing(proposed, wipRow: viewModel.state.history.kinds.firstIndex(of: .wip))
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {

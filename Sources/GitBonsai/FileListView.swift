@@ -458,12 +458,12 @@ final class FileListView: NSView {
 
     /// The file that takes the selection's place once the selected files leave their section, as in Finder: the first other file after the first selected one in its section, else the last one before it, else none.
     func fileFollowingSelection() -> FileSelection? {
-        guard let first = models.firstIndex(where: { selection.contains($0.selection) }) else { return nil }
+        guard let first = models.firstIndex(where: { selectedSet.contains($0.selection) }) else { return nil }
         var start = 0
         for section in sections {
             let end = start + section.rows.count
             if first < end {
-                let remaining = models[start..<end].filter { !selection.contains($0.selection) }
+                let remaining = models[start..<end].filter { !selectedSet.contains($0.selection) }
                 let after = remaining.first { rowOfFile[$0.selection]! > first }
                 return (after ?? remaining.last)?.selection
             }
@@ -604,7 +604,7 @@ extension FileListView: NSOutlineViewDataSource, NSOutlineViewDelegate {
                 cell.identifier = Self.fileRowIdentifier
             }
             cell.showsDirectory = fileLayout == .flat
-            cell.isSelected = selectedSet.contains(model.selection)
+            cell.isSelected = isSelected(.file(model.selection))
             cell.setHover(hover(of: cell, at: row))
             return cell
         }

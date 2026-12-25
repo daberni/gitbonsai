@@ -44,6 +44,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - A changed SVG in Whole file mode no longer shows its text on top of its image.
 - Selected lines can still be staged when the lines around them can't be loaded.
 - Go to line moves the cursor along.
+- Scrolling after clicking a folder, or a slow search in the branch picker, no longer changes what looks selected.
+- ⇧↓ from the working directory compares it with the next commit, as a ⇧-click does.
 
 ## [0.8.0] - 2026-12-17
 

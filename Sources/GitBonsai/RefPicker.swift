@@ -21,8 +21,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
     private let worktree: Worktree?
     private var catalog = RefCatalog(refs: RefListing(), current: [])
     private var rows: [Row] = []
-    /// Each query starts a new SHA lookup; only the latest one may update the list.
-    private var lookup = 0
+    /// The commit the current query names, once git looked it up.
     private var resolved: CommitSummary?
 
     private(set) var selection: RefCatalog.Item? {
@@ -128,8 +127,6 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
     private var query: String { search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private func queryChanged() {
-        lookup += 1
-        let current = lookup
         let text = query
         resolved = nil
         reload(keepingSelection: false)
@@ -137,7 +134,8 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
         guard let worktree, !text.isEmpty, catalog.item(titled: text) == nil else { return }
         Task {
             let commit = await worktree.commitSummary(Revision(text))
-            guard current == lookup, let commit else { return }
+            // The query may have changed meanwhile, also to nothing by opening the list again; typed again, the first answer stands.
+            guard text == query, resolved == nil, let commit else { return }
             resolved = commit
             reload(keepingSelection: false)
         }

@@ -114,6 +114,39 @@ final class FileListViewTests: XCTestCase {
         XCTAssertEqual(chosen.count, 3, "an unchanged selection is no change")
     }
 
+    /// A chosen folder shows as selected instead of its files, also for the rows that scroll into view later.
+    func testFilesOfASelectedFolderStayPlainWhenScrolledIntoView() throws {
+        let scroll = NSScrollView(frame: CGRect(x: 0, y: 0, width: 360, height: 300))
+        let document = FlippedView(frame: scroll.bounds)
+        document.translatesAutoresizingMaskIntoConstraints = false
+        scroll.documentView = document
+        let list = FileListView()
+        list.fileLayout = .tree
+        document.addSubview(list)
+        NSLayoutConstraint.activate([
+            document.widthAnchor.constraint(equalToConstant: 360),
+            list.topAnchor.constraint(equalTo: document.topAnchor),
+            list.leadingAnchor.constraint(equalTo: document.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo: document.trailingAnchor),
+            list.bottomAnchor.constraint(equalTo: document.bottomAnchor),
+        ])
+        list.show(sections(unstaged: (100..<300).map { file("Sources/File\($0).swift", .unstaged) }, staged: []))
+        scroll.layoutSubtreeIfNeeded()
+        let folder = try XCTUnwrap(list.tableRow(ofFolder: "Sources/", inSection: "Unstaged"))
+        list.click(atTableRow: folder, flags: [])
+        XCTAssertEqual(list.selection.count, 200)
+
+        document.scroll(CGPoint(x: 0, y: 3000))
+        scroll.layoutSubtreeIfNeeded()
+        let table = try XCTUnwrap(list.subviews.first { $0 is FileTable } as? FileTable)
+        let cells = table.rows(in: table.visibleRect).lowerBound..<table.rows(in: table.visibleRect).upperBound
+        XCTAssertGreaterThan(cells.lowerBound, 50)
+        for row in cells {
+            let cell = try XCTUnwrap(table.view(atColumn: 0, row: row, makeIfNecessary: true) as? FileListRow)
+            XCTAssertFalse(cell.isSelected, "row \(row)")
+        }
+    }
+
     private func file(_ name: String, _ source: DiffSource) -> FileSelection {
         FileSelection(path: name, originalPath: nil, source: source)
     }
