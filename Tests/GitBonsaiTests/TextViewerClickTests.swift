@@ -4,7 +4,7 @@ import XCTest
 @testable import GitBonsai
 @testable import GitBonsaiCore
 
-/// Double and triple clicks into read-only text select the word and the line under the pointer, as in a native text view.
+/// Clicks and drags in read-only text select as in a native text view: a double click the word, a triple click the line, a drag also while the pointer is over the line numbers.
 @MainActor
 final class TextViewerClickTests: XCTestCase {
     private var viewer: TextViewer!
@@ -38,6 +38,31 @@ final class TextViewerClickTests: XCTestCase {
         XCTAssertEqual(viewer.selectedText, "first")
     }
 
+    /// Left of the text a drag selects to the start of the line beside the pointer.
+    func testADragOverTheLineNumbersSelectsToTheStartOfTheLine() throws {
+        viewer.placeCaret(at: try point(atOffset: 20))
+        viewer.textView.mouseDragged(with: try event(.leftMouseDragged, at: viewer.textView.convert(point(atOffset: 20), to: nil)))
+        let secondLine = try point(atOffset: 14).y
+        let gutter = viewer.gutter
+        for x in [gutter.bounds.maxX - 1, gutter.bounds.midX, 1] {
+            let besideSecondLine = NSPoint(x: gutter.convert(NSPoint(x: x, y: 0), to: nil).x, y: viewer.textView.convert(NSPoint(x: 0, y: secondLine), to: nil).y)
+            viewer.textView.mouseDragged(with: try event(.leftMouseDragged, at: besideSecondLine))
+            XCTAssertEqual(viewer.selectedText, "let se", "at \(x) in the line numbers")
+        }
+        let besideFirstLine = NSPoint(x: gutter.convert(NSPoint(x: 1, y: 0), to: nil).x, y: viewer.textView.convert(try point(atOffset: 0), to: nil).y)
+        viewer.textView.mouseDragged(with: try event(.leftMouseDragged, at: besideFirstLine))
+        XCTAssertEqual(viewer.selectedText, "let first = 1\nlet se")
+    }
+
+    private func point(atOffset offset: Int) throws -> NSPoint {
+        let rect = try XCTUnwrap(viewer.textView.layoutManager.rectForOffset(offset))
+        return NSPoint(x: rect.minX + 1, y: rect.midY)
+    }
+
+    private func event(_ type: NSEvent.EventType, at location: NSPoint, clickCount: Int = 1) throws -> NSEvent {
+        try XCTUnwrap(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clickCount, pressure: 1))
+    }
+
     /// Plays the clicks as AppKit delivers them: each earlier click ends with the viewer's own single-click handling, the last one reaches the text view.
     private func click(atOffset offset: Int, count: Int) throws {
         let rect = try XCTUnwrap(viewer.textView.layoutManager.rectForOffset(offset))
@@ -45,8 +70,7 @@ final class TextViewerClickTests: XCTestCase {
         for clickCount in 1...count {
             if clickCount == 1 { viewer.placeCaret(at: point) }
             let location = viewer.textView.convert(point, to: nil)
-            let event = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: location, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clickCount, pressure: 1))
-            viewer.textView.mouseDown(with: event)
+            viewer.textView.mouseDown(with: try event(.leftMouseDown, at: location, clickCount: clickCount))
         }
     }
 }

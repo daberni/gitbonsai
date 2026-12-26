@@ -76,7 +76,7 @@ final class TextViewer: NSView {
         if placement == .hunk { scroll.contentView = HunkClipView() }
         textView.viewer = self
         textView.delegate = self
-        textView.edgeInsets = HorizontalEdgeInsets(left: Theme.TextViewer.textInset, right: Theme.TextViewer.textInset)
+        textView.edgeInsets = HorizontalEdgeInsets(left: 0, right: Theme.TextViewer.textInset)
         textView.selectionManager.highlightSelectedLine = false
         // The backdrop draws the selection: CodeEditTextView ends a selected line's fill at a text width it never measures (see `fitWidth`).
         textView.selectionManager.selectionBackgroundColor = .clear
@@ -133,7 +133,8 @@ final class TextViewer: NSView {
             gutter.bottomAnchor.constraint(equalTo: bottomAnchor),
             gutterWidth,
             scroll.topAnchor.constraint(equalTo: findBar.bottomAnchor),
-            scroll.leadingAnchor.constraint(equalTo: gutter.trailingAnchor),
+            // The text keeps its distance from the gutter here and not as its own left inset: CodeEditTextView finds no character in that inset, so a drag over the gutter would stop changing the selection.
+            scroll.leadingAnchor.constraint(equalTo: gutter.trailingAnchor, constant: Theme.TextViewer.textInset),
             scrollTrailing,
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             backdrop.topAnchor.constraint(equalTo: findBar.bottomAnchor),
@@ -307,7 +308,7 @@ final class TextViewer: NSView {
         let longest = (0..<document.lineCount).map { document.range(ofLine: $0) }.max { $0.length < $1.length }
         let longestWidth = longest.map { NSAttributedString(string: text.substring(with: $0), attributes: textView.typingAttributes).size().width.rounded(.up) } ?? 0
         let width = max(longestWidth, minimumTextWidth)
-        textView.edgeInsets = HorizontalEdgeInsets(left: Theme.TextViewer.textInset, right: Theme.TextViewer.textInset + width)
+        textView.edgeInsets = HorizontalEdgeInsets(left: 0, right: Theme.TextViewer.textInset + width)
     }
 
     /// The width of the longest of `lines` as the viewer lays it out, for callers that line up several viewers.
