@@ -82,6 +82,9 @@ extension Theme {
     /// The diff of one file in the history pane.
     enum Diff {
         static let headerHeight = Window.columnHeader + Space.m
+        /// Room the header keeps for the file name before its mode choices turn into drop-downs, and the least it leaves the name before badges and buttons drop out.
+        static let roomyName: CGFloat = 180
+        static let minimumName: CGFloat = 80
         static let lineHeight: CGFloat = 20
         static let hunkHeight: CGFloat = 32
         /// The bar at the leading edge of the current hunk's header.

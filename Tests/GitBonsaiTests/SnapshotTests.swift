@@ -659,7 +659,7 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
-    /// A changed SVG as images and as its text: the image toggle stays in place when the text mode brings in the diff modes and options.
+    /// A changed SVG as images and as its text: the image toggle keeps its trailing edge when the text mode brings in the diff modes and options.
     func testSVGDiffInBothModes() async throws {
         let repo = try repository()
         func svg(_ fill: String) -> String { "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\">\n  <circle cx=\"32\" cy=\"32\" r=\"24\" fill=\"\(fill)\"/>\n</svg>\n" }
@@ -686,7 +686,7 @@ final class SnapshotTests: XCTestCase {
             try await settle()
             controller.view.layoutSubtreeIfNeeded()
             XCTAssertFalse(controller.diff.header.modes.isHidden)
-            XCTAssertEqual(toggle.convert(toggle.bounds, to: nil).minX, imageFrame.minX, "the image toggle moved when switching to the text")
+            XCTAssertEqual(toggle.convert(toggle.bounds, to: nil).maxX, imageFrame.maxX, "the image toggle moved when switching to the text")
             try Snapshot.assert(controller.view, named: "diff-svg-text-\(name)")
             controller.diff.switchImageMode(to: .sideBySide)
             window.close()

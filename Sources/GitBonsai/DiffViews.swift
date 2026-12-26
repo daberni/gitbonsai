@@ -14,18 +14,18 @@ final class DiffHeaderView: BarView {
     /// One file among several stacked ones: the stack closes them all and scrolls through them, so close and hunk navigation are left out.
     var isEmbedded = false {
         didSet {
-            close.isHidden = isEmbedded
+            want(close, !isEmbedded)
             close.keyEquivalent = isEmbedded ? "" : "\u{1b}"
         }
     }
 
     private let indicator = NSTextField(labelWithString: "")
-    private let title = NSTextField(labelWithString: "")
+    let title = FilePathField()
     private let badge = BadgeView()
     private let stat = NSTextField(labelWithString: "")
-    let modes = NSSegmentedControl(labels: DiffMode.allCases.map(\.title), trackingMode: .selectOne, target: nil, action: nil)
+    let modes = ModePicker(toolTip: String(localized: "diff.toolbar.modeToolTip", defaultValue: "Show only the changes or the whole file", bundle: .module))
     /// Takes the place of `modes` for a changed image.
-    let imageModes = NSSegmentedControl(labels: [], trackingMode: .selectOne, target: nil, action: nil)
+    let imageModes = ModePicker(toolTip: String(localized: "diff.image.modeToolTip", defaultValue: "Compare the images side by side, with a swipe line or faded over each other", bundle: .module))
     private(set) var offeredImageModes: [ImageDiffMode] = []
     /// Options of how a diff is shown: invisible characters, word diff and which whitespace differences are left out.
     let optionsButton = NSPopUpButton(frame: .zero, pullsDown: true)
@@ -34,14 +34,18 @@ final class DiffHeaderView: BarView {
     let next = NSButton()
     private let fileAction = NSButton()
     let close = NSButton()
+    private let leading: NSStackView
+    private let trailing: NSStackView
+    private let minimumTitle: NSLayoutConstraint
+    /// Controls the shown file or mode has no use for. A wanted one can still be hidden for lack of room.
+    private var unwanted: Set<NSView> = []
 
     init() {
+        leading = NSStackView(views: [indicator, title, badge, stat])
+        // The image toggle sits right of every control its text mode shows or hides, so switching leaves it under the pointer.
+        trailing = NSStackView(views: [modes, optionsButton, previous, next, imageModes, fileAction, close])
+        minimumTitle = title.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
         super.init(edge: .bottom)
-        // One line at a constant height: the folder gives way from the front before the file name, like in the file lists; for a rename the old part goes before the new one.
-        title.usesSingleLineMode = true
-        title.maximumNumberOfLines = 1
-        title.cell?.wraps = false
-        title.lineBreakMode = .byTruncatingHead
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         indicator.font = Theme.monoStrong
         indicator.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -52,13 +56,12 @@ final class DiffHeaderView: BarView {
             button.action = action
             button.toolTip = tip
         }
-        modes.target = self
-        modes.action = #selector(changeMode(_:))
-        modes.toolTip = String(localized: "diff.toolbar.modeToolTip", defaultValue: "Show only the changes or the whole file", bundle: .module)
-        imageModes.target = self
-        imageModes.action = #selector(changeImageMode(_:))
-        imageModes.toolTip = String(localized: "diff.image.modeToolTip", defaultValue: "Compare the images side by side, with a swipe line or faded over each other", bundle: .module)
-        imageModes.isHidden = true
+        modes.onChange = { [weak self] in self?.onModeChange?(DiffMode.allCases[$0]) }
+        imageModes.onChange = { [weak self] index in
+            guard let self else { return }
+            onImageModeChange?(offeredImageModes[index])
+        }
+        want(imageModes, false)
         configureOptions()
         let closeSymbol = NSImage.SymbolConfiguration(pointSize: Theme.Icon.small, weight: .medium)
         close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "diff.toolbar.close", defaultValue: "Close", bundle: .module))?.withSymbolConfiguration(closeSymbol)
@@ -71,11 +74,8 @@ final class DiffHeaderView: BarView {
         fileAction.target = self
         fileAction.action = #selector(runFileAction(_:))
 
-        let leading = NSStackView(views: [indicator, title, badge, stat])
         leading.spacing = Theme.Space.m
         leading.setCustomSpacing(Theme.Space.s, after: indicator)
-        // The image toggle sits right of every control its text mode shows or hides, so switching leaves it under the pointer.
-        let trailing = NSStackView(views: [modes, optionsButton, previous, next, imageModes, fileAction, close])
         trailing.spacing = Theme.Space.s
         trailing.setCustomSpacing(Theme.Space.m, after: optionsButton)
         trailing.setCustomSpacing(Theme.Space.m, after: imageModes)
@@ -86,6 +86,7 @@ final class DiffHeaderView: BarView {
             addSubview(stack)
         }
         NSLayoutConstraint.activate([
+            minimumTitle,
             leading.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
             leading.centerYAnchor.constraint(equalTo: centerYAnchor),
             trailing.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
@@ -95,6 +96,58 @@ final class DiffHeaderView: BarView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    override func layout() {
+        fitToWidth()
+        super.layout()
+    }
+
+    /// Keeps the file name readable: first the mode choices turn into drop-downs, the wide image modes before the diff modes, then the name is shortened, and where that is still too wide whole elements drop out. The name, the image modes and Close always stay.
+    /// The room is measured with everything expanded, whatever shows now, so a width always gives the same result and the layout this triggers settles at once.
+    private func fitToWidth() {
+        guard bounds.width > 0 else { return }
+        let titleWidth = min(title.nameWidth, Theme.Diff.roomyName)
+        var missing = expandedWidth(of: leading, titleWidth: titleWidth) + expandedWidth(of: trailing, titleWidth: titleWidth) + 3 * Theme.Space.m - bounds.width
+        for picker in [imageModes, modes] where isWanted(picker) {
+            picker.isCollapsed = missing > 0
+            if picker.isCollapsed { missing -= picker.expandedWidth - picker.collapsedWidth }
+        }
+        missing -= titleWidth - minimumTitle.constant
+        for (group, stack) in [([stat], leading), ([badge], leading), ([optionsButton], trailing), ([previous, next], trailing), ([fileAction], trailing), ([modes], trailing)] as [([NSView], NSStackView)] {
+            let isHidden = missing > 0
+            for view in group where isWanted(view) {
+                if isHidden { missing -= ((view as? ModePicker)?.collapsedWidth ?? view.fittingSize.width) + gap(after: view, in: stack) }
+                if view.isHidden != isHidden { view.isHidden = isHidden }
+            }
+        }
+    }
+
+    private func isWanted(_ view: NSView) -> Bool {
+        view === badge ? badge.text != nil : !unwanted.contains(view)
+    }
+
+    private func want(_ view: NSView, _ wanted: Bool) {
+        if wanted { unwanted.remove(view) } else { unwanted.insert(view) }
+        view.isHidden = !wanted
+        needsLayout = true
+    }
+
+    private func expandedWidth(of stack: NSStackView, titleWidth: CGFloat) -> CGFloat {
+        let shown = stack.arrangedSubviews.filter { isWanted($0) }
+        let views = shown.reduce(0) { sum, view in
+            switch view {
+            case title: sum + titleWidth
+            case let picker as ModePicker: sum + picker.expandedWidth
+            default: sum + view.fittingSize.width
+            }
+        }
+        return views + shown.dropLast().reduce(0) { $0 + gap(after: $1, in: stack) }
+    }
+
+    private func gap(after view: NSView, in stack: NSStackView) -> CGFloat {
+        let custom = stack.customSpacing(after: view)
+        return custom == NSStackView.useDefaultSpacing ? stack.spacing : custom
+    }
 
     private func configureOptions() {
         optionsButton.bezelStyle = .rounded
@@ -139,16 +192,10 @@ final class DiffHeaderView: BarView {
         let change = DiffChange(selection: selection, diff: diff)
         indicator.stringValue = change.letter
         indicator.textColor = change.color
-        indicator.isHidden = change.letter.isEmpty
+        want(indicator, !change.letter.isEmpty)
         indicator.toolTip = change.word
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineBreakMode = .byTruncatingHead
-        let muted: [NSAttributedString.Key: Any] = [.font: Theme.body, .foregroundColor: Theme.inkMuted, .paragraphStyle: paragraph]
-        let path = change.oldPath.map { RenamedPath.text(old: $0, new: selection.path) } ?? selection.path
-        let name = selection.name
-        let text = NSMutableAttributedString(string: String(path.dropLast(name.count)), attributes: muted)
-        text.append(NSAttributedString(string: name, attributes: [.font: Theme.bodyStrong, .foregroundColor: Theme.ink, .paragraphStyle: paragraph]))
-        title.attributedStringValue = text
+        title.show(path: change.oldPath.map { RenamedPath.text(old: $0, new: selection.path) } ?? selection.path, name: selection.name)
+        minimumTitle.constant = min(title.nameWidth, Theme.Diff.minimumName)
         title.toolTip = change.description
         switch selection.source {
         case .commit: badge.text = nil
@@ -160,47 +207,32 @@ final class DiffHeaderView: BarView {
         }
         stat.attributedStringValue = diff.map { FileRowView.statText($0.stat) } ?? NSAttributedString()
         // Binary files and files without changes have nothing to show in full.
-        modes.isHidden = diff.map { $0.isBinary || $0.hunks.isEmpty } ?? true
-        modes.selectedSegment = DiffMode.allCases.firstIndex(of: mode) ?? 0
+        let hasLines = diff.map { !$0.isBinary && !$0.hunks.isEmpty } ?? false
+        want(modes, hasLines)
+        modes.show(DiffMode.allCases.map(\.title), selected: DiffMode.allCases.firstIndex(of: mode) ?? 0)
         // A file whose changes the options leave out keeps the menu, so they can be turned off again.
-        optionsButton.isHidden = modes.isHidden && !(diff != nil && options.changesHunks)
+        want(optionsButton, hasLines || diff != nil && options.changesHunks)
         self.options = options
         showOptionStates()
         let hasHunks = (diff?.hunks.count ?? 0) > 1 && !isEmbedded
-        previous.isHidden = !hasHunks
-        next.isHidden = !hasHunks
-        fileAction.isHidden = !(selection.isStageable || selection.isUnstageable) || diff == nil
+        want(previous, hasHunks)
+        want(next, hasHunks)
+        want(fileAction, (selection.isStageable || selection.isUnstageable) && diff != nil)
         fileAction.title = selection.isUnstageable ? String(localized: "diff.toolbar.unstageFile", defaultValue: "Unstage file", bundle: .module) : String(localized: "diff.toolbar.stageFile", defaultValue: "Stage file", bundle: .module)
     }
 
     /// For a changed image the image modes replace "Diff | Whole file", except in the text mode; outside it there are no hunks to step through. Nil puts the diff modes back.
     func showImageModes(_ mode: ImageDiffMode?, offered: [ImageDiffMode]) {
         offeredImageModes = offered
-        imageModes.isHidden = mode == nil || offered.count < 2
+        want(imageModes, mode != nil && offered.count >= 2)
         guard let mode else { return }
-        imageModes.segmentCount = offered.count
-        for (index, offeredMode) in offered.enumerated() {
-            imageModes.setLabel(offeredMode.title, forSegment: index)
-            imageModes.setWidth(0, forSegment: index)
-        }
-        imageModes.selectedSegment = offered.firstIndex(of: mode) ?? 0
+        imageModes.show(offered.map(\.title), selected: offered.firstIndex(of: mode) ?? 0)
         // The text of an SVG keeps "Diff | Whole file" and the options beside the image toggle.
         guard mode != .text else { return }
-        modes.isHidden = true
-        optionsButton.isHidden = true
-        previous.isHidden = true
-        next.isHidden = true
+        for control in [modes, optionsButton, previous, next] as [NSView] { want(control, false) }
     }
 
     @objc private func closeDiff(_ sender: Any?) { onClose?() }
-    @objc private func changeMode(_ sender: Any?) {
-        guard DiffMode.allCases.indices.contains(modes.selectedSegment) else { return }
-        onModeChange?(DiffMode.allCases[modes.selectedSegment])
-    }
-    @objc private func changeImageMode(_ sender: Any?) {
-        guard offeredImageModes.indices.contains(imageModes.selectedSegment) else { return }
-        onImageModeChange?(offeredImageModes[imageModes.selectedSegment])
-    }
     @objc private func goPrevious(_ sender: Any?) { onPrevious?() }
     @objc private func goNext(_ sender: Any?) { onNext?() }
     @objc private func runFileAction(_ sender: Any?) { onFileAction?() }

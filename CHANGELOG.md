@@ -46,6 +46,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Go to line moves the cursor along.
 - Scrolling after clicking a folder, or a slow search in the branch picker, no longer changes what looks selected.
 - ⇧↓ from the working directory compares it with the next commit, as a ⇧-click does.
+- The diff header keeps the file name and its buttons in narrow windows; the view modes turn into drop-downs.
 
 ## [0.8.0] - 2026-12-17
 
