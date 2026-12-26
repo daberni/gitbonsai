@@ -9,7 +9,7 @@ final class TextInput: NSView, NSTextFieldDelegate {
     let field = PlainTextField()
     private let box = FieldBox()
     private(set) var accessory: NSView?
-    private var fieldLeading: NSLayoutConstraint!
+    private lazy var fieldLeading = field.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: T.inset.width)
 
     /// A view inside the box before the text, such as the command bar's mode; nil gives the text the whole box.
     var leadingAddon: NSView? {
@@ -59,47 +59,50 @@ final class TextInput: NSView, NSTextFieldDelegate {
         set { box.isInvalid = newValue }
     }
 
-    /// An accessory such as a counter can ask for its own `accessoryWidth`; icons take the standard square.
-    init(placeholder: String = "", accessory: NSView? = nil, accessoryWidth: CGFloat? = nil) {
+    /// An accessory such as a counter can ask for its own `accessoryWidth`; icons take the standard square. `accessoryInset` is its distance from the box's edge.
+    init(placeholder: String = "", accessory: NSView? = nil, accessoryWidth: CGFloat? = nil, accessoryInset: CGFloat = T.inset.width - T.accessoryGap) {
         self.accessory = accessory
         super.init(frame: .zero)
+
         field.placeholderString = placeholder
         field.delegate = self
         field.onFocusChange = { [weak self] focused in
             self?.box.isFocused = focused
             self?.onFocusChange?(focused)
         }
+
         box.translatesAutoresizingMaskIntoConstraints = false
         field.translatesAutoresizingMaskIntoConstraints = false
         addSubview(box)
         box.addSubview(field)
-        fieldLeading = field.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: T.inset.width)
         // Just below required, so a container can collapse a hidden field to zero height.
         let height = heightAnchor.constraint(equalToConstant: T.height)
         height.priority = .required - 1
-        var constraints = [
+        NSLayoutConstraint.activate([
             box.topAnchor.constraint(equalTo: topAnchor),
             box.bottomAnchor.constraint(equalTo: bottomAnchor),
             box.leadingAnchor.constraint(equalTo: leadingAnchor),
             box.trailingAnchor.constraint(equalTo: trailingAnchor),
             height,
-            fieldLeading!,
+            fieldLeading,
             field.centerYAnchor.constraint(equalTo: box.centerYAnchor),
-        ]
+        ])
+
+        // The text ends at the accessory, or at the inset of the box without one.
         if let accessory {
             accessory.translatesAutoresizingMaskIntoConstraints = false
             box.addSubview(accessory)
-            constraints += [
-                accessory.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -T.inset.width + T.accessoryGap),
+            let square = T.accessory + T.accessoryGap
+            NSLayoutConstraint.activate([
+                accessory.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -accessoryInset),
                 accessory.centerYAnchor.constraint(equalTo: box.centerYAnchor),
-                accessory.widthAnchor.constraint(equalToConstant: accessoryWidth ?? T.accessory + T.accessoryGap),
+                accessory.widthAnchor.constraint(equalToConstant: accessoryWidth ?? square),
                 field.trailingAnchor.constraint(equalTo: accessory.leadingAnchor, constant: -T.accessoryGap),
-            ]
-            if accessoryWidth == nil { constraints.append(accessory.heightAnchor.constraint(equalToConstant: T.accessory + T.accessoryGap)) }
+            ])
+            if accessoryWidth == nil { accessory.heightAnchor.constraint(equalToConstant: square).isActive = true }
         } else {
-            constraints.append(field.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -T.inset.width))
+            field.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -T.inset.width).isActive = true
         }
-        NSLayoutConstraint.activate(constraints)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -132,35 +135,30 @@ extension NSButton {
     }
 }
 
-/// The multi-line counterpart of `TextInput`: a `FieldBox` with a borderless, scrolling `PlainTextView`, the commit form body's style.
+/// The multi-line counterpart of `TextInput`: a `FieldBox` with AppKit's scrolling text view as a borderless `PlainTextView`, the commit form body's style.
 final class TextArea: NSView {
-    let textView = PlainTextView()
+    let textView: PlainTextView
+    private let scroll = PlainTextView.scrollableTextView()
     private let box = FieldBox()
-    private let scroll = NSScrollView()
 
     init() {
+        textView = scroll.documentView as! PlainTextView
         super.init(frame: .zero)
+
         textView.font = Theme.body
         textView.textColor = Theme.ink
         textView.insertionPointColor = Theme.ink
         textView.drawsBackground = false
-        textView.isRichText = false
         textView.allowsUndo = true
         textView.textContainer?.lineFragmentPadding = 0
         textView.textContainerInset = NSSize(width: Theme.TextField.inset.width - Theme.Control.focusWidth, height: Theme.TextField.inset.height)
-        textView.isVerticallyResizable = true
-        textView.autoresizingMask = [.width]
-        textView.textContainer?.widthTracksTextView = true
         textView.focusRingType = .none
         textView.onFocusChange = { [weak self] focused in self?.box.isFocused = focused }
-        scroll.documentView = textView
-        scroll.hasVerticalScroller = true
+
         scroll.autohidesScrollers = true
-        scroll.drawsBackground = false
-        scroll.borderType = .noBorder
         // In a sheet the window's safe area would add a top content inset that scrolls the first line under the border.
         scroll.automaticallyAdjustsContentInsets = false
-        scroll.contentInsets = NSEdgeInsetsZero
+
         for view in [box, scroll] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }

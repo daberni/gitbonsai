@@ -60,10 +60,8 @@ extension Theme {
     enum CommitForm {
         static let padding = Space.m
         static let spacing = Space.s
-        static let subjectHeight = TextField.height
         static let bodyHeight: CGFloat = 64
-        /// Text inset inside the fields, and the room the subject keeps free for its counter.
-        static let fieldInset = TextField.inset
+        /// The room the subject keeps free for its counter.
         static let counterWidth: CGFloat = 26
         /// The subject counter turns ochre and then persimmon past these lengths.
         static let subjectWarning = 50
@@ -76,7 +74,6 @@ extension Theme {
         /// The body starts at the commit form's height and grows with its text up to the maximum, then scrolls; in the detail panel it takes the height of the message it replaces instead.
         static let bodyMinimumHeight = CommitForm.bodyHeight
         static let bodyMaximumHeight: CGFloat = 160
-        static let counterWidth = CommitForm.counterWidth
         /// The pencil at the right of the panel's title, and the SF Symbol point size that matches its weight beside it.
         static let pencil = Icon.small
         static let pencilSymbol: CGFloat = 11

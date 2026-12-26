@@ -5083,7 +5083,7 @@
       }
     },
     "commit.message.body" : {
-      "comment" : "Placeholder of the commit message body.\nPlaceholder: the commit message after the subject",
+      "comment" : "Placeholder of the commit message body.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
@@ -5101,7 +5101,7 @@
       }
     },
     "commit.message.subject" : {
-      "comment" : "Placeholder of the commit message subject.\nPlaceholder: first line of a commit message",
+      "comment" : "Placeholder of the commit message subject.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {

@@ -74,7 +74,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(buttons.first { $0.title == "Stash" }).isEnabled)
         let form = tab.controller.commitFormController.view
         form.subjectText = "draft"
-        form.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        form.onEdit?()
         XCTAssertFalse(try XCTUnwrap(form.subviews.compactMap { $0 as? PushButton }.first).isEnabled)
     }
 

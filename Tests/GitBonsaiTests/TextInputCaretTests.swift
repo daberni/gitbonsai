@@ -7,7 +7,7 @@ import XCTest
 final class TextInputCaretTests: XCTestCase {
     func testCaretAtTheEndOfALongTextStaysInsideTheField() throws {
         OffscreenTesting.prepared
-        let input = TextInput(accessory: NSTextField(labelWithString: "49"), accessoryWidth: Theme.MessageEditor.counterWidth)
+        let input = TextInput(accessory: NSTextField(labelWithString: "49"), accessoryWidth: Theme.CommitForm.counterWidth)
         input.font = Theme.title
         input.stringValue = "Keep long names in confirmation pills on one line, far beyond the field"
         let window = NSWindow(contentRect: CGRect(origin: OffscreenTesting.origin, size: CGSize(width: 300, height: 60)), styleMask: [.titled], backing: .buffered, defer: false)

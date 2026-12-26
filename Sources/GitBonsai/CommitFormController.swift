@@ -48,17 +48,11 @@ final class CommitFormController {
         ]
     }
 
-    private var message: String {
-        let subject = view.subjectText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let body = view.bodyText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return body.isEmpty ? subject : subject + "\n\n" + body
-    }
-
     private func canSubmit(_ operation: CommitUseCase.Operation) -> Bool {
-        guard !isCommitting, !view.subjectText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        guard !isCommitting, view.hasSubject else { return false }
         let state = model.state.commandState
         guard operation.blocker(in: state) == nil else { return false }
-        return operation != .amend || state.stagedCount > 0 || message != amendedMessage || view.isSignOff
+        return operation != .amend || state.stagedCount > 0 || view.message != amendedMessage || view.isSignOff
     }
 
     private func applyTemplate() {
@@ -101,16 +95,14 @@ final class CommitFormController {
             let last = commit?.message ?? ""
             amendedHead = commit?.id
             amendedMessage = last
-            let parts = last.components(separatedBy: "\n")
-            view.subjectText = parts.first ?? ""
-            view.bodyText = parts.dropFirst().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+            view.message = last
             updateButton()
         }
     }
 
     private func submit(_ operation: CommitUseCase.Operation) {
         guard canSubmit(operation) else { return }
-        let message = message
+        let message = view.message
         let signOff = view.isSignOff
         // Without the box ticked no message was loaded: the amend replaces the HEAD the tab shows.
         let head = amendedHead ?? model.state.headSHA

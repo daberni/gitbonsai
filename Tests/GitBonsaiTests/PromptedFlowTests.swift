@@ -37,7 +37,7 @@ final class PromptedFlowTests: XCTestCase {
         tab.controller.amendAtEditStop()
         try await waitUntil { form.subjectText == "c" }
         form.subjectText = "c, amended"
-        form.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        form.onEdit?()
         let button = try XCTUnwrap(form.subviews.compactMap { $0 as? PushButton }.first)
         XCTAssertTrue(button.isEnabled)
         button.performClick(nil)
@@ -142,7 +142,7 @@ final class PromptedFlowTests: XCTestCase {
 
         let form = tab.controller.commitFormController.view
         form.subjectText = "include untracked"
-        form.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        form.onEdit?()
         let button = try XCTUnwrap(form.subviews.compactMap { $0 as? PushButton }.first)
         guard button.isEnabled else { return XCTFail("Commit All must enable submission with only an untracked file") }
         button.performClick(nil)
@@ -152,7 +152,7 @@ final class PromptedFlowTests: XCTestCase {
         try repo.write("second.txt", "wait for staging")
         await tab.model.loader.refresh()
         form.subjectText = "ordinary commit"
-        form.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        form.onEdit?()
         XCTAssertFalse(button.isEnabled, "The next draft starts with the normal staged-only scope")
     }
 
