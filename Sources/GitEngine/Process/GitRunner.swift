@@ -97,9 +97,10 @@ public actor GitRunner {
 
     /// Runs a read-only command to completion. Throws `GitError` on an exit code outside `accepting`;
     /// `git diff --no-index` for instance exits with 1 when the files differ. `stdin` feeds filters such as `git patch-id`.
-    public func run(_ arguments: [String], environment: [String: String] = [:], accepting exitCodes: Set<Int32> = [0], stdin: Data? = nil) async throws -> GitCommandResult {
+    /// `onStart` gets the process group of git and everything it starts as soon as git runs.
+    public func run(_ arguments: [String], environment: [String: String] = [:], accepting exitCodes: Set<Int32> = [0], stdin: Data? = nil, onStart: (@Sendable (pid_t) -> Void)? = nil) async throws -> GitCommandResult {
         let startedAt = Date()
-        let result = try await execute(arguments, environment: Self.readEnvironment.merging(environment) { $1 }, stdin: stdin)
+        let result = try await execute(arguments, environment: Self.readEnvironment.merging(environment) { $1 }, stdin: stdin, onStart: onStart)
         record(result, startedAt: startedAt)
         guard exitCodes.contains(result.exitCode) else {
             throw GitError(arguments: arguments, exitCode: result.exitCode, stderr: result.stderr)
@@ -198,21 +199,6 @@ public actor GitRunner {
         }
     }
 
-    /// Starts a read-only command, like `run`, for a caller that needs the running process before it waits for it, such as the process group of a merge tool. `result()` waits; the returned process must be awaited.
-    func start(_ arguments: [String], environment: [String: String] = [:], accepting exitCodes: Set<Int32> = [0]) throws -> GitProcess {
-        let execution = ProcessExecution(
-            gitPath: gitPath,
-            arguments: Self.baseArguments + arguments,
-            environment: Self.readEnvironment.merging(environment) { $1 },
-            directory: repositoryPath,
-            stdin: nil
-        )
-        let collector = DataCollector()
-        let startedAt = Date()
-        let group = try execution.start(onStdout: { chunk in collector.append(chunk) })
-        return GitProcess(processGroup: group, execution: execution, runner: self, arguments: arguments, accepting: exitCodes, collector: collector, startedAt: startedAt)
-    }
-
     /// Most recent invocations, newest last. Capped to a few hundred entries, each keeping at most `commandLogOutputLimit` bytes of stdout and of stderr.
     public var commandLog: [GitCommandLogEntry] { log }
 
@@ -227,7 +213,7 @@ public actor GitRunner {
         }
     }
 
-    private func execute(_ arguments: [String], environment: [String: String], stdin: Data?, onStderr: (@Sendable (Data) -> Void)? = nil) async throws -> GitCommandResult {
+    private func execute(_ arguments: [String], environment: [String: String], stdin: Data?, onStart: (@Sendable (pid_t) -> Void)? = nil, onStderr: (@Sendable (Data) -> Void)? = nil) async throws -> GitCommandResult {
         let execution = ProcessExecution(
             gitPath: gitPath,
             arguments: Self.baseArguments + arguments,
@@ -236,7 +222,7 @@ public actor GitRunner {
             stdin: stdin
         )
         let collector = DataCollector()
-        let outcome = try await execution.run(onStdout: { chunk in collector.append(chunk) }, onStderr: onStderr)
+        let outcome = try await execution.run(onStart: onStart, onStdout: { chunk in collector.append(chunk) }, onStderr: onStderr)
         return GitCommandResult(arguments: arguments, stdout: collector.data, stderr: outcome.stderr, exitCode: outcome.exitCode, duration: outcome.duration)
     }
 }

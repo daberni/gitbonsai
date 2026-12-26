@@ -44,11 +44,9 @@ public enum MergeTools {
         let configured = try? await worktree.runner.run(["config", "--get", "mergetool.keepBackup"], accepting: [0, 1])
         let keepsBackupAsConfigured = configured?.exitCode == 0
         let backupOption = keepsBackupAsConfigured ? [] : ["-c", "mergetool.keepBackup=false"]
-        let process = try await worktree.runner.start(backupOption + ["mergetool", "--gui", "--no-prompt", "--", path], accepting: [0, 1])
         let run = MergeToolRuns.Run(repositoryPath: worktree.path, file: path)
-        MergeToolRuns.begin(run, group: process.processGroup)
         defer { MergeToolRuns.end(run) }
-        let result = try await process.result()
+        let result = try await worktree.runner.run(backupOption + ["mergetool", "--gui", "--no-prompt", "--", path], accepting: [0, 1], onStart: { group in MergeToolRuns.begin(run, group: group) })
         return result.exitCode == 0
     }
 

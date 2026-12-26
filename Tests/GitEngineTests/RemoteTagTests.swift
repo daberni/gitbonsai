@@ -160,15 +160,14 @@ final class RemoteTagTests: XCTestCase {
     }
 
     /// A caller that stops waiting stops git too, instead of leaving it to run until the timeout.
-    func testTimedCallEndsWhenTheCallerIsCancelled() async throws {
+    func testTheLookupEndsWhenTheCallerIsCancelled() async throws {
+        let setup = try setUpRemote()
+        defer { setup.remove() }
+        try setup.local.git("config", "remote.origin.uploadpack", "sleep 30; git-upload-pack")
+        let repository = setup.local.worktree.repository
         let started = ContinuousClock.now
-        let call = Task {
-            try await Repository.withTimeout(.seconds(60), arguments: ["ls-remote"]) {
-                try await Task.sleep(for: .seconds(60))
-                return 0
-            }
-        }
-        try await Task.sleep(for: .milliseconds(50))
+        let call = Task { try await repository.remoteTags(on: "origin", timeout: .seconds(60)) }
+        try await Task.sleep(for: .milliseconds(300))
         call.cancel()
         do {
             _ = try await call.value

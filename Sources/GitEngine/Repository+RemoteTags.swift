@@ -5,10 +5,18 @@ extension Repository {
     /// git cannot prompt (`GIT_TERMINAL_PROMPT=0`); a remote that does not answer within `timeout` fails with `GitError.kind == .timedOut`, so a caller never waits on the network.
     public func remoteTags(on remote: Remote, timeout: Duration = .seconds(10)) async throws -> [Ref: RemoteTag] {
         let arguments = ["ls-remote", "--tags", remote.name]
-        let output = try await Self.withTimeout(timeout, arguments: arguments) { [runner] in try await runner.run(arguments).stdout }
+        let output = try await withThrowingTaskGroup(of: Data.self) { [runner] group in
+            group.addTask { try await runner.run(arguments).stdout }
+            group.addTask {
+                try await Task.sleep(for: timeout)
+                throw GitError(arguments: arguments, exitCode: GitError.timeoutExitCode, stderr: "no answer within \(timeout)")
+            }
+            // The first to end decides; the group cancels the other and waits for it, which `ProcessExecution` bounds for a git that does not stop.
+            defer { group.cancelAll() }
+            return try await group.next()!
+        }
         return Self.parseRemoteTags(output)
     }
-
 
     /// `<object>\trefs/tags/<name>` per tag, followed by `<commit>\trefs/tags/<name>^{}` for an annotated one.
     static func parseRemoteTags(_ data: Data) -> [Ref: RemoteTag] {
@@ -49,61 +57,6 @@ extension Repository {
             states[name] = compareTag(local: localByName[name], otherLocal: otherLocal[name], remote: remote[name])
         }
         return states
-    }
-
-    /// Returns as soon as the operation finishes, the time is up or the caller is cancelled; the last two cancel git. A git that does not stop on cancellation, an ssh still holding its pipes for instance, is left to finish on its own.
-    static func withTimeout<T: Sendable>(_ timeout: Duration, arguments: [String], _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
-        let work = Task { try await operation() }
-        let gate = ResumeOnce<T>()
-        let timer = Task {
-            try await Task.sleep(for: timeout)
-            work.cancel()
-            gate.resume(with: .failure(GitError(arguments: arguments, exitCode: GitError.timeoutExitCode, stderr: "no answer within \(timeout)")))
-        }
-        return try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                gate.set(continuation)
-                Task {
-                    let result = await work.result
-                    timer.cancel()
-                    gate.resume(with: result)
-                }
-            }
-        } onCancel: {
-            work.cancel()
-            timer.cancel()
-            gate.resume(with: .failure(CancellationError()))
-        }
-    }
-}
-/// Resumes a continuation once, whichever of several racing tasks gets there first. A result that arrives before the continuation is set, a cancellation before the wait began for instance, is kept for it.
-private final class ResumeOnce<T: Sendable>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<T, Error>?
-    private var early: Result<T, Error>?
-    private var done = false
-
-    func set(_ continuation: CheckedContinuation<T, Error>) {
-        let result: Result<T, Error>? = lock.withLock {
-            if let early { return early }
-            self.continuation = continuation
-            return nil
-        }
-        if let result { continuation.resume(with: result) }
-    }
-
-    func resume(with result: Result<T, Error>) {
-        let pending: CheckedContinuation<T, Error>? = lock.withLock {
-            guard !done else { return nil }
-            done = true
-            guard let continuation else {
-                early = result
-                return nil
-            }
-            self.continuation = nil
-            return continuation
-        }
-        pending?.resume(with: result)
     }
 }
 
