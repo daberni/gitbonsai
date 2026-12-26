@@ -81,8 +81,8 @@ extension CommandSpec {
 
     // MARK: View
 
-    static let toggleSidebar = CommandSpec(id: "view.sidebar", title: LocalizedStringResource("command.hideSidebar.title", defaultValue: "Hide sidebar", bundle: .module), keywords: LocalizedStringResource("command.toggleSidebar.keywords", defaultValue: "sidebar, show, hide", bundle: .module), glyph: .symbol("sidebar.left"), shortcut: .toggleSidebar)
-    static let toggleDetail = CommandSpec(id: "view.detail", title: LocalizedStringResource("command.hideDetail.title", defaultValue: "Hide detail panel", bundle: .module), keywords: LocalizedStringResource("command.toggleDetail.keywords", defaultValue: "inspector, detail, show, hide", bundle: .module), glyph: .symbol("sidebar.right"), shortcut: .toggleDetail)
+    static let toggleSidebar = CommandSpec(id: "view.sidebar", title: LocalizedStringResource("command.toggleSidebar.title", defaultValue: "Toggle sidebar", bundle: .module), keywords: LocalizedStringResource("command.toggleSidebar.keywords", defaultValue: "sidebar, show, hide", bundle: .module), glyph: .symbol("sidebar.left"), shortcut: .toggleSidebar)
+    static let toggleDetail = CommandSpec(id: "view.detail", title: LocalizedStringResource("command.toggleDetail.title", defaultValue: "Toggle detail panel", bundle: .module), keywords: LocalizedStringResource("command.toggleDetail.keywords", defaultValue: "inspector, detail, show, hide", bundle: .module), glyph: .symbol("sidebar.right"), shortcut: .toggleDetail)
     static let toggleLineWrapping = CommandSpec(id: "view.wrapLines", title: LocalizedStringResource("command.toggleLineWrapping.title", defaultValue: "Toggle line wrapping", bundle: .module), keywords: LocalizedStringResource("command.toggleLineWrapping.keywords", defaultValue: "word wrap, soft wrap, long lines, diff", bundle: .module), glyph: .glyph(.wrapLines))
 
     // MARK: Window and app

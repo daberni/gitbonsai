@@ -86,7 +86,7 @@ struct Command {
         self.action = action
     }
 
-    /// `keywords` add search words that depend on the state, such as the name of the default editor; `title` replaces the spec's for a toggle that names its next state.
+    /// `keywords` add search words that depend on the state, such as the name of the default editor; `title` replaces the spec's where it names the place it leads to.
     init(
         _ spec: CommandSpec,
         title: LocalizedStringResource? = nil,

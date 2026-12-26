@@ -454,22 +454,21 @@ final class RepositoryViewController: NSObject {
     // MARK: View
 
     private func viewCommands() -> [Command] {
-        // Each title on its own: the compiler extracts only the first branch of a conditional expression into the String Catalog.
-        let sidebarTitle: LocalizedStringResource
-        if split.showsSidebar { sidebarTitle = LocalizedStringResource("command.hideSidebar.title", defaultValue: "Hide sidebar", bundle: .module) } else { sidebarTitle = LocalizedStringResource("command.showSidebar.title", defaultValue: "Show sidebar", bundle: .module) }
-        let detailTitle: LocalizedStringResource
-        if split.showsDetail { detailTitle = LocalizedStringResource("command.hideDetail.title", defaultValue: "Hide detail panel", bundle: .module) } else { detailTitle = LocalizedStringResource("command.showDetail.title", defaultValue: "Show detail panel", bundle: .module) }
         let settings = context.settings
         return [
             Command(.toggleLineWrapping, action: .run { settings.wrapsLines.toggle() }),
-            Command(.toggleSidebar, title: sidebarTitle, action: .run { [weak self] in self?.split.toggleSidebar() }),
-            Command(.toggleDetail, title: detailTitle, action: .run { [weak self] in self?.split.toggleDetail() }),
+            Command(.toggleSidebar, action: .run { [weak self] in self?.split.toggleSidebar() }),
+            Command(.toggleDetail, action: .run { [weak self] in self?.split.toggleDetail() }),
         ]
     }
 
-    /// The settings that are on, for the checkmarks in the View menu.
+    /// The settings and panels that are on, for the checkmarks in the View menu.
     var checkedCommands: Set<String> {
-        context.settings.wrapsLines ? [CommandSpec.toggleLineWrapping.id] : []
+        var checked: [CommandSpec] = []
+        if context.settings.wrapsLines { checked.append(.toggleLineWrapping) }
+        if split.showsSidebar { checked.append(.toggleSidebar) }
+        if split.showsDetail { checked.append(.toggleDetail) }
+        return Set(checked.map(\.id))
     }
 
     private func searchCommands() -> [Command] {

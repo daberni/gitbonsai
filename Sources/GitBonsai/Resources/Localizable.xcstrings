@@ -4326,6 +4326,23 @@
         }
       }
     },
+    "command.toggleDetail.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detail-Panel ein- oder ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Toggle detail panel"
+          }
+        }
+      }
+    },
     "command.toggleHunk.keywords" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -4441,6 +4458,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "sidebar, show, hide"
+          }
+        }
+      }
+    },
+    "command.toggleSidebar.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenleiste ein- oder ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Toggle sidebar"
           }
         }
       }
