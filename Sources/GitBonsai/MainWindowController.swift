@@ -317,6 +317,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         (activeRepository?.allCommands() ?? []) + windowCommands()
     }
 
+    /// The commands whose menu entries have a checkmark, by id; none in a tab without a repository.
+    var checkedCommands: Set<String> { activeRepository?.checkedCommands ?? [] }
+
     func showCommandBar(_ sender: Any?) {
         guard let window else { return }
         commandBar.toggle(in: window, commands: allCommands())

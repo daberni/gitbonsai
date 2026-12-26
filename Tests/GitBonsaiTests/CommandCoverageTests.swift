@@ -23,7 +23,7 @@ final class CommandCoverageTests: XCTestCase {
 
         let offered = Set(controller.allCommands().map(\.id))
         let placed = MainMenu.sections.flatMap(\.entries).compactMap { entry -> CommandSpec? in
-            guard case .command(let spec) = entry, spec.scope == .repository else { return nil }
+            guard let spec = entry.spec, spec.scope == .repository else { return nil }
             return spec
         }
         XCTAssertFalse(placed.isEmpty)

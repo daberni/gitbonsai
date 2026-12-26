@@ -459,10 +459,17 @@ final class RepositoryViewController: NSObject {
         if split.showsSidebar { sidebarTitle = LocalizedStringResource("command.hideSidebar.title", defaultValue: "Hide sidebar", bundle: .module) } else { sidebarTitle = LocalizedStringResource("command.showSidebar.title", defaultValue: "Show sidebar", bundle: .module) }
         let detailTitle: LocalizedStringResource
         if split.showsDetail { detailTitle = LocalizedStringResource("command.hideDetail.title", defaultValue: "Hide detail panel", bundle: .module) } else { detailTitle = LocalizedStringResource("command.showDetail.title", defaultValue: "Show detail panel", bundle: .module) }
+        let settings = context.settings
         return [
+            Command(.toggleLineWrapping, action: .run { settings.wrapsLines.toggle() }),
             Command(.toggleSidebar, title: sidebarTitle, action: .run { [weak self] in self?.split.toggleSidebar() }),
             Command(.toggleDetail, title: detailTitle, action: .run { [weak self] in self?.split.toggleDetail() }),
         ]
+    }
+
+    /// The settings that are on, for the checkmarks in the View menu.
+    var checkedCommands: Set<String> {
+        context.settings.wrapsLines ? [CommandSpec.toggleLineWrapping.id] : []
     }
 
     private func searchCommands() -> [Command] {

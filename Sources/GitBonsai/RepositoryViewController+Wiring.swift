@@ -94,15 +94,12 @@ extension RepositoryViewController {
         detail.files.onFilesReplaced = { [weak self] models in self?.moveOpenFiles(to: models) }
         detail.files.onStage = { [weak self] paths in self?.staging.stage(paths) }
         detail.files.onUnstage = { [weak self] files in self?.staging.unstage(files) }
-        detail.files.layout = context.settings.fileListLayout
         detail.files.onToggleLayout = { [weak self] in
             guard let settings = self?.context.settings else { return }
             settings.fileListLayout = settings.fileListLayout == .flat ? .tree : .flat
         }
-        appObservers.observe(AppSettings.didChange, object: context.settings) { [weak self] in
-            guard let self else { return }
-            detail.files.layout = context.settings.fileListLayout
-        }
+        applySettings()
+        appObservers.observe(AppSettings.didChange, object: context.settings) { [weak self] in self?.applySettings() }
         detail.files.onToggleFiles = { [weak self] in
             guard let self else { return }
             staging.toggleFiles(detail.files.focusedFiles)
@@ -133,6 +130,8 @@ extension RepositoryViewController {
         detail.showNothing()
         staging.onChange = { [weak self] in self?.filesDidChange() }
         diff.onClose = { [weak self] in self?.showGraph() }
+        diff.onWrapsLinesChange = { [weak self] in self?.context.settings.wrapsLines = $0 }
+        stackedDiff.bar.toggles.onChange = { [weak self] _, isOn in self?.context.settings.wrapsLines = isOn }
         diff.onStepFile = { [weak self] offset in self?.detail.files.list?.moveSelection(by: offset) }
         stackedDiff.onClose = { [weak self] in self?.showGraph() }
         diff.onFilesMoved = { [weak self] moved in self?.filesMoved(moved) }
@@ -172,6 +171,13 @@ extension RepositoryViewController {
         lockWorktree.delegate = self
         removeWorktree.delegate = self
         undo.history.delegate = self
+    }
+
+    /// Hands the views the settings they follow.
+    private func applySettings() {
+        detail.files.layout = context.settings.fileListLayout
+        diff.wrapping = context.settings.wrapsLines ? .view : .none
+        stackedDiff.wrapsLines = context.settings.wrapsLines
     }
 }
 

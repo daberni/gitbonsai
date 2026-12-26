@@ -52,6 +52,7 @@ extension MainMenu {
             .command(.nextFile),
             .command(.previousFile),
             .separator,
+            .toggle(.toggleLineWrapping, title: LocalizedStringResource("command.wrapLines.title", defaultValue: "Wrap lines", bundle: .module)),
             .command(.toggleSidebar),
             .command(.toggleDetail),
             .separator,

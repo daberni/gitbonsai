@@ -9,6 +9,8 @@ final class MainMenu: NSObject, NSMenuDelegate {
     enum Entry {
         /// Always listed; disabled from its spec while the tab offers no such command, as in the empty tab.
         case command(CommandSpec)
+        /// A command that turns something on or off. The title names what is on, with a checkmark while it is, where the command bar names the command by what it does.
+        case toggle(CommandSpec, title: LocalizedStringResource)
         /// Every command whose id starts with the prefix and is not placed on its own elsewhere: per remote, per pull mode, the running operation.
         case family(String)
         /// An action AppKit implements, sent along the responder chain.
@@ -17,6 +19,14 @@ final class MainMenu: NSObject, NSMenuDelegate {
         case recent
         case services
         case commandBar
+
+        /// The one command the entry stands for; nil for families and AppKit's own entries.
+        var spec: CommandSpec? {
+            switch self {
+            case .command(let spec), .toggle(let spec, _): spec
+            default: nil
+            }
+        }
     }
 
     struct Section {
@@ -31,14 +41,11 @@ final class MainMenu: NSObject, NSMenuDelegate {
     }
 
     /// Ids placed on their own somewhere; a family leaves them out.
-    private static let placedIDs: Set<String> = Set(sections.flatMap(\.entries).compactMap { entry in
-        switch entry {
-        case .command(let spec): spec.id
-        default: nil
-        }
-    })
+    private static let placedIDs: Set<String> = Set(sections.flatMap(\.entries).compactMap(\.spec?.id))
 
     private let commands: () -> [Command]
+    /// The ids of the commands whose `toggle` entries are on now.
+    private let checkedCommands: () -> Set<String>
     private let recents: () -> [FilePath]
     private weak var target: AnyObject?
     private let runAction: Selector
@@ -48,12 +55,13 @@ final class MainMenu: NSObject, NSMenuDelegate {
     private let recentMenu = NSMenu(title: String(localized: "menu.file.openRecent", defaultValue: "Open Recent", bundle: .module))
 
     /// `target` receives `runAction` with the command id as the item's `representedObject`, `commandBarAction`, and `openRecentAction` with the path as `representedObject`.
-    init(target: AnyObject, runAction: Selector, commandBarAction: Selector, openRecentAction: Selector, commands: @escaping () -> [Command], recents: @escaping () -> [FilePath]) {
+    init(target: AnyObject, runAction: Selector, commandBarAction: Selector, openRecentAction: Selector, commands: @escaping () -> [Command], checkedCommands: @escaping () -> Set<String>, recents: @escaping () -> [FilePath]) {
         self.target = target
         self.openRecentAction = openRecentAction
         self.runAction = runAction
         self.commandBarAction = commandBarAction
         self.commands = commands
+        self.checkedCommands = checkedCommands
         self.recents = recents
         super.init()
         recentMenu.delegate = self
@@ -82,11 +90,12 @@ final class MainMenu: NSObject, NSMenuDelegate {
 
     // MARK: NSMenuDelegate
 
-    /// A section with families is rebuilt, since its entries change with the remotes or the running operation; the others keep their items, so AppKit's window list and submenus stay, and only take the commands' current titles.
+    /// A section with families is rebuilt, since its entries change with the remotes or the running operation; the others keep their items, so AppKit's window list and submenus stay, and only take the commands' current titles and the checkmarks.
     func menuNeedsUpdate(_ menu: NSMenu) {
         if menu === recentMenu { return fillRecents() }
         guard let section = menus[ObjectIdentifier(menu)] else { return }
         let live = commands()
+        let checked = checkedCommands()
         let byID = Dictionary(live.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         if Self.isRebuilt(section) {
             menu.removeAllItems()
@@ -94,8 +103,9 @@ final class MainMenu: NSObject, NSMenuDelegate {
             return
         }
         for item in menu.items {
-            guard let id = item.representedObject as? String, let spec = Self.spec(id: id) else { continue }
-            item.title = byID[id]?.title ?? spec.title.text
+            guard let id = item.representedObject as? String, let entry = section.entries.first(where: { $0.spec?.id == id }) else { continue }
+            if case .command(let spec) = entry { item.title = byID[id]?.title ?? spec.title.text }
+            if case .toggle = entry { item.state = checked.contains(id) ? .on : .off }
             item.toolTip = byID[id]?.disabledReason
         }
     }
@@ -109,13 +119,6 @@ final class MainMenu: NSObject, NSMenuDelegate {
         }
     }
 
-    private static func spec(id: String) -> CommandSpec? {
-        for entry in sections.flatMap(\.entries) {
-            if case .command(let spec) = entry, spec.id == id { return spec }
-        }
-        return nil
-    }
-
     // MARK: Entries
 
     /// A section's entries as data, in groups between its separators: commands with the tab's current titles, shortcuts and disabled reasons; families only as far as the tab offers them.
@@ -126,6 +129,10 @@ final class MainMenu: NSObject, NSMenuDelegate {
             switch entry {
             case .command(let spec):
                 add(commands[spec.id].map(Self.entry(for:)) ?? Self.entry(title: spec.title.text, id: spec.id, shortcut: spec.shortcut))
+            case .toggle(let spec, let title):
+                var item = Self.entry(title: title.text, id: spec.id, shortcut: spec.shortcut)
+                item.disabledReason = commands[spec.id]?.disabledReason
+                add(item)
             case .family(let prefix):
                 order.filter { $0.hasPrefix(prefix) && !Self.placedIDs.contains($0) }.compactMap { commands[$0] }.forEach { add(Self.entry(for: $0)) }
             case .standard(let title, let action, let shortcut):

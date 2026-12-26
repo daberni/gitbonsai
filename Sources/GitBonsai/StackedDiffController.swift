@@ -11,6 +11,12 @@ final class StackedDiffController {
     var onClose: (() -> Void)?
     var onFilesMoved: (([FileSelection: FileSelection]) -> Void)?
     private(set) var files: [FileSelection] = []
+    var wrapsLines = false {
+        didSet {
+            bar.toggles.set(.wrapping, on: wrapsLines)
+            wrapParts()
+        }
+    }
     /// One part per file, in the order of `files`.
     private var entries: [(file: FileSelection, part: DiffViewController)] = []
     var parts: [DiffViewController] { entries.map(\.part) }
@@ -49,6 +55,8 @@ final class StackedDiffController {
         // The files' hunks do not scroll vertically themselves, so their pinned headers follow the stack.
         scroll.contentView.postsBoundsChangedNotifications = true
         observers.observe(NSView.boundsDidChangeNotification, object: scroll.contentView) { [weak self] in self?.parts.forEach { $0.hunks.updateStickyHeader() } }
+        scroll.contentView.postsFrameChangedNotifications = true
+        observers.observe(NSView.frameDidChangeNotification, object: scroll.contentView) { [weak self] in self?.wrapParts() }
         for subview in [bar, scroll, countState] as [NSView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(subview)
@@ -98,6 +106,7 @@ final class StackedDiffController {
         if !isSame {
             for file in selections {
                 let part = DiffViewController(staging: staging, model: model, embedded: true)
+                part.wrapping = wrapping
                 entries.append((file, part))
                 stack.addArrangedSubview(part.view)
                 part.view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
@@ -172,6 +181,35 @@ final class StackedDiffController {
         // The file list, updated with the same status, keeps the remaining files selected or chooses what follows them.
     }
 
+    // MARK: Wrapping
+
+    /// The files take the stack's width from here and not from their own views: a file whose height changes while its views are being laid out would keep them at the old height.
+    private var wrapping: TextViewer.Wrapping { wrapsLines ? .width(scroll.contentView.bounds.width) : .none }
+
+    /// Wraps every file at the width there is now, or not at all; what is at the top of the view stays there.
+    private func wrapParts() {
+        guard parts.contains(where: { $0.wrapping != wrapping }) else { return }
+        let top = topAnchor()
+        parts.forEach { $0.wrapping = wrapping }
+        guard let top else { return }
+        let last = max(0, parts.reduce(-stack.spacing) { $0 + $1.fittedHeight + stack.spacing } - scroll.contentView.bounds.height)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: min(max(top(), 0), last)))
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
+    /// The top of a file's diff in the document, from the heights above it: the views take new ones only at the next layout.
+    private func top(of part: DiffViewController) -> CGFloat {
+        parts.prefix { $0 !== part }.reduce(0) { $0 + $1.fittedHeight + stack.spacing }
+    }
+
+    /// What is at the top of the view now, as a question for where it is later.
+    private func topAnchor() -> (() -> CGFloat)? {
+        let y = scroll.contentView.bounds.minY
+        guard let part = parts.last(where: { top(of: $0) <= max(y, 0) }) else { return nil }
+        let anchor = part.anchor(at: y - top(of: part))
+        return { self.top(of: part) + anchor() }
+    }
+
     // MARK: Actions
 
     /// What fits every file: working directory files that all have unstaged changes, or that are all staged.
@@ -195,7 +233,7 @@ final class StackedDiffController {
 
 }
 
-/// The bar above stacked diffs: how many files, the actions they share, and close.
+/// The bar above stacked diffs: how many files, wrapping, the actions they share, and close.
 final class StackedDiffBar: BarView {
     enum Action { case stage, unstage, discard }
 
@@ -203,6 +241,7 @@ final class StackedDiffBar: BarView {
     var onAction: ((Action) -> Void)?
     private let title = NSTextField(labelWithString: "")
     private let buttons = NSStackView()
+    let toggles = DiffToggles([.wrapping])
     let close = NSButton()
     private var actions: [Action] = []
 
@@ -219,7 +258,7 @@ final class StackedDiffBar: BarView {
         close.keyEquivalent = "\u{1b}"
         buttons.orientation = .horizontal
         buttons.spacing = Theme.Space.s
-        let trailing = NSStackView(views: [buttons, close])
+        let trailing = NSStackView(views: [toggles, buttons, close])
         trailing.orientation = .horizontal
         trailing.spacing = Theme.Space.m
         for view in [title, trailing] as [NSView] {

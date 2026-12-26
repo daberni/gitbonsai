@@ -776,6 +776,30 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// Wrapped lines in the hunks of one file and in several files stacked: spaces, tabs, words longer than a row, wide characters, changed words across rows and a missing newline at the end.
+    func testDiffWithWrappedLines() async throws {
+        let repo = try repository()
+        let words = String(repeating: "wraps at the end of a row and ", count: 9)
+        let before = ["short", "\told value\t\(words)", String(repeating: "x", count: 260), "漢字🙂 " + String(repeating: "漢字🙂", count: 50), "same", "last " + words]
+        let after = ["short", "\tnew value\t\(words)now", String(repeating: "y", count: 260), "漢字🙂 " + String(repeating: "漢字🙂", count: 60), "same", "last line " + words]
+        let files = ["Wrapped.txt", "Wrapped too.txt"]
+        for file in files { try repo.write(file, before.joined(separator: "\n") + "\n") }
+        _ = try repo.git(["add", "."], date: nil)
+        _ = try repo.git(["commit", "-q", "-m", "Add long lines"], date: "2024-01-01T08:00:00+0000")
+        for file in files { try repo.write(file, after.joined(separator: "\n")) }
+        let selections = files.map { FileSelection(path: $0, originalPath: nil, source: .unstaged) }
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look) { $0.set(true, forKey: "wrapsLines") }
+            controller.openFile(selections[0])
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-wrapped-\(name)")
+            controller.openFiles(selections)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-wrapped-stacked-\(name)")
+            window.close()
+        }
+    }
+
     /// A diff scrolled into its second hunk, with the hunk's header pinned at the top, and a moment later pushed up by the next one.
     func testDiffWithPinnedHunkHeader() async throws {
         let repo = try repository()

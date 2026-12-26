@@ -7,17 +7,20 @@ final class DiffHeaderView: BarView {
     var onClose: (() -> Void)?
     var onModeChange: ((DiffMode) -> Void)?
     var onOptionsChange: ((DiffOptions) -> Void)?
+    var onWrapsLinesChange: ((Bool) -> Void)?
     var onPrevious: (() -> Void)?
     var onNext: (() -> Void)?
     var onFileAction: (() -> Void)?
     var onImageModeChange: ((ImageDiffMode) -> Void)?
-    /// One file among several stacked ones: the stack closes them all and scrolls through them, so close and hunk navigation are left out.
+    /// One file among several stacked ones: the stack closes them all and scrolls through them, so close, hunk navigation and wrapping, which holds for every file, are left out.
     var isEmbedded = false {
         didSet {
             want(close, !isEmbedded)
             close.keyEquivalent = isEmbedded ? "" : "\u{1b}"
+            toggles.offer(isEmbedded ? [.invisibles] : [.invisibles, .wrapping])
         }
     }
+    var wrapsLines = false { didSet { toggles.set(.wrapping, on: wrapsLines) } }
 
     private let indicator = NSTextField(labelWithString: "")
     let title = FilePathField()
@@ -27,11 +30,17 @@ final class DiffHeaderView: BarView {
     /// Takes the place of `modes` for a changed image.
     let imageModes = ModePicker(toolTip: String(localized: "diff.image.modeToolTip", defaultValue: "Compare the images side by side, with a swipe line or faded over each other", bundle: .module))
     private(set) var offeredImageModes: [ImageDiffMode] = []
-    /// Options of how a diff is shown: invisible characters, word diff and which whitespace differences are left out.
+    let toggles = DiffToggles([.invisibles, .wrapping])
+    /// Options that change what the diff contains: word diff and which whitespace differences are left out.
     let optionsButton = NSPopUpButton(frame: .zero, pullsDown: true)
     private var options = DiffOptions()
-    private let previous = NSButton()
-    let next = NSButton()
+    /// Previous and next hunk.
+    let hunkSteps: NSSegmentedControl = {
+        let steps = NSSegmentedControl()
+        steps.segmentCount = 2
+        steps.trackingMode = .momentary
+        return steps
+    }()
     private let fileAction = NSButton()
     let close = NSButton()
     private let leading: NSStackView
@@ -43,19 +52,18 @@ final class DiffHeaderView: BarView {
     init() {
         leading = NSStackView(views: [indicator, title, badge, stat])
         // The image toggle sits right of every control its text mode shows or hides, so switching leaves it under the pointer.
-        trailing = NSStackView(views: [modes, optionsButton, previous, next, imageModes, fileAction, close])
+        trailing = NSStackView(views: [modes, toggles, optionsButton, hunkSteps, imageModes, fileAction, close])
         minimumTitle = title.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
         super.init(edge: .bottom)
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         indicator.font = Theme.monoStrong
         indicator.setContentCompressionResistancePriority(.required, for: .horizontal)
-        for (button, symbol, action, tip) in [(previous, "chevron.up", #selector(goPrevious(_:)), String(localized: "diff.toolbar.previousHunk", defaultValue: "Previous Hunk", bundle: .module)), (next, "chevron.down", #selector(goNext(_:)), String(localized: "diff.toolbar.nextHunk", defaultValue: "Next Hunk", bundle: .module))] {
-            button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tip)
-            button.bezelStyle = .rounded
-            button.target = self
-            button.action = action
-            button.toolTip = tip
+        for (index, symbol, tip) in [(0, "chevron.up", String(localized: "diff.toolbar.previousHunk", defaultValue: "Previous Hunk", bundle: .module)), (1, "chevron.down", String(localized: "diff.toolbar.nextHunk", defaultValue: "Next Hunk", bundle: .module))] {
+            hunkSteps.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: tip), forSegment: index)
+            hunkSteps.setToolTip(tip, forSegment: index)
         }
+        hunkSteps.target = self
+        hunkSteps.action = #selector(stepHunk(_:))
         modes.onChange = { [weak self] in self?.onModeChange?(DiffMode.allCases[$0]) }
         imageModes.onChange = { [weak self] index in
             guard let self else { return }
@@ -63,6 +71,12 @@ final class DiffHeaderView: BarView {
         }
         want(imageModes, false)
         configureOptions()
+        toggles.onChange = { [weak self] toggle, isOn in
+            switch toggle {
+            case .invisibles: self?.change { $0.showsInvisibles = isOn }
+            case .wrapping: self?.onWrapsLinesChange?(isOn)
+            }
+        }
         let closeSymbol = NSImage.SymbolConfiguration(pointSize: Theme.Icon.small, weight: .medium)
         close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "diff.toolbar.close", defaultValue: "Close", bundle: .module))?.withSymbolConfiguration(closeSymbol)
         close.bezelStyle = .rounded
@@ -113,7 +127,7 @@ final class DiffHeaderView: BarView {
             if picker.isCollapsed { missing -= picker.expandedWidth - picker.collapsedWidth }
         }
         missing -= titleWidth - minimumTitle.constant
-        for (group, stack) in [([stat], leading), ([badge], leading), ([optionsButton], trailing), ([previous, next], trailing), ([fileAction], trailing), ([modes], trailing)] as [([NSView], NSStackView)] {
+        for (group, stack) in [([stat], leading), ([badge], leading), ([optionsButton], trailing), ([toggles], trailing), ([hunkSteps], trailing), ([fileAction], trailing), ([modes], trailing)] as [([NSView], NSStackView)] {
             let isHidden = missing > 0
             for view in group where isWanted(view) {
                 if isHidden { missing -= ((view as? ModePicker)?.collapsedWidth ?? view.fittingSize.width) + gap(after: view, in: stack) }
@@ -158,6 +172,7 @@ final class DiffHeaderView: BarView {
 
     /// The pull-down's first item is its face; the options follow from their data, with the current states.
     private func showOptionStates() {
+        toggles.set(.invisibles, on: options.showsInvisibles)
         let menu = NSMenu()
         menu.autoenablesItems = false
         let face = NSMenuItem()
@@ -174,12 +189,11 @@ final class DiffHeaderView: BarView {
             entry.toolTip = toolTip
             return entry
         }
-        let invisibles = option(String(localized: "diff.options.invisibles", defaultValue: "Show invisible characters", bundle: .module, comment: "Diff option: mark tabs, trailing spaces, line endings and characters without a glyph"), isOn: options.showsInvisibles, toolTip: nil) { $0.showsInvisibles.toggle() }
         let words = option(String(localized: "diff.options.wordDiff", defaultValue: "Word diff", bundle: .module, comment: "Diff option: mark changed words within a line instead of whole lines"), isOn: options.wordDiff, toolTip: "git diff --word-diff") { $0.wordDiff.toggle() }
         let ignoreAll = option(String(localized: "diff.options.ignoreWhitespace", defaultValue: "Ignore whitespace", bundle: .module, comment: "Diff option: leave out every whitespace difference, git diff -w"), isOn: options.whitespace.ignoring == .all, toolTip: "git diff -w --ignore-cr-at-eol") { $0.whitespace.ignoring = $0.whitespace.ignoring == .all ? .nothing : .all }
         let ignoreAmount = option(String(localized: "diff.options.ignoreWhitespaceAmount", defaultValue: "Ignore whitespace changes", bundle: .module, comment: "Diff option: leave out changes in the amount of whitespace but not whitespace where there was none, git diff -b"), isOn: options.whitespace.ignoring == .changes, toolTip: "git diff -b --ignore-cr-at-eol") { $0.whitespace.ignoring = $0.whitespace.ignoring == .changes ? .nothing : .changes }
         let blankLines = option(String(localized: "diff.options.ignoreBlankLines", defaultValue: "Ignore blank lines", bundle: .module, comment: "Diff option: leave out added or removed empty lines, git diff --ignore-blank-lines"), isOn: options.whitespace.ignoresBlankLines, toolTip: "git diff --ignore-blank-lines") { $0.whitespace.ignoresBlankLines.toggle() }
-        return [[invisibles], [words], [ignoreAll, ignoreAmount, blankLines]]
+        return [[words], [ignoreAll, ignoreAmount, blankLines]]
     }
 
     private func change(_ edit: (inout DiffOptions) -> Void) {
@@ -212,11 +226,11 @@ final class DiffHeaderView: BarView {
         modes.show(DiffMode.allCases.map(\.title), selected: DiffMode.allCases.firstIndex(of: mode) ?? 0)
         // A file whose changes the options leave out keeps the menu, so they can be turned off again.
         want(optionsButton, hasLines || diff != nil && options.changesHunks)
+        want(toggles, hasLines)
         self.options = options
         showOptionStates()
         let hasHunks = (diff?.hunks.count ?? 0) > 1 && !isEmbedded
-        want(previous, hasHunks)
-        want(next, hasHunks)
+        want(hunkSteps, hasHunks)
         want(fileAction, (selection.isStageable || selection.isUnstageable) && diff != nil)
         fileAction.title = selection.isUnstageable ? String(localized: "diff.toolbar.unstageFile", defaultValue: "Unstage file", bundle: .module) : String(localized: "diff.toolbar.stageFile", defaultValue: "Stage file", bundle: .module)
     }
@@ -229,12 +243,11 @@ final class DiffHeaderView: BarView {
         imageModes.show(offered.map(\.title), selected: offered.firstIndex(of: mode) ?? 0)
         // The text of an SVG keeps "Diff | Whole file" and the options beside the image toggle.
         guard mode != .text else { return }
-        for control in [modes, optionsButton, previous, next] as [NSView] { want(control, false) }
+        for control in [modes, toggles, optionsButton, hunkSteps] as [NSView] { want(control, false) }
     }
 
     @objc private func closeDiff(_ sender: Any?) { onClose?() }
-    @objc private func goPrevious(_ sender: Any?) { onPrevious?() }
-    @objc private func goNext(_ sender: Any?) { onNext?() }
+    @objc private func stepHunk(_ sender: Any?) { if hunkSteps.selectedSegment == 0 { onPrevious?() } else { onNext?() } }
     @objc private func runFileAction(_ sender: Any?) { onFileAction?() }
 }
 

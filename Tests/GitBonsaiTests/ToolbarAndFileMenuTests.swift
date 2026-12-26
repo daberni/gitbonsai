@@ -376,7 +376,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
 
         let menu = try XCTUnwrap(header.optionsButton.menu)
         let items = menu.items.dropFirst()
-        XCTAssertEqual(items.map { $0.isSeparatorItem ? "|" : $0.title }, ["Show invisible characters", "|", "Word diff", "|", "Ignore whitespace", "Ignore whitespace changes", "Ignore blank lines"])
+        XCTAssertEqual(items.map { $0.isSeparatorItem ? "|" : $0.title }, ["Word diff", "|", "Ignore whitespace", "Ignore whitespace changes", "Ignore blank lines"])
         XCTAssertEqual(items.filter { $0.state == .on }.map(\.title), ["Ignore whitespace"])
 
         let title = "Ignore whitespace changes"

@@ -44,7 +44,7 @@ extension TextViewer {
         guard let index else { return }
         currentMatch = index
         let range = find.matches[index]
-        textView.scrollToRange(range, center: true)
+        reveal(range)
         findBar.showCount(find.matches.count, current: index)
         backdrop.needsDisplay = true
     }

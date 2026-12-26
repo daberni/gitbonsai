@@ -4360,6 +4360,40 @@
         }
       }
     },
+    "command.toggleLineWrapping.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilenumbruch, umbrechen, lange Zeilen, Diff"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "word wrap, soft wrap, long lines, diff"
+          }
+        }
+      }
+    },
+    "command.toggleLineWrapping.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilenumbruch ein- oder ausschalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Toggle line wrapping"
+          }
+        }
+      }
+    },
     "command.toggleLines.keywords" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -4509,6 +4543,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Unstage Lines"
+          }
+        }
+      }
+    },
+    "command.wrapLines.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen umbrechen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Wrap lines"
           }
         }
       }

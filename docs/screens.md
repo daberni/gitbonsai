@@ -82,7 +82,7 @@ File context menu: open, show in Finder, open in the external diff tool, restore
 
 ### 1.5 Diff
 
-Replaces the history while open. Header with change letter, path and a close button; a "Diff | File" toggle (the whole newer file with the changes marked in place), hunk navigation, an options menu with invisible characters. In the working directory each hunk has Stage or Unstage and Discard (asks first). Binary files show their size and encoding hints. Side-by-side view, word diff, ignoring whitespace and image diffs are *planned*.
+Replaces the history while open. Header with change letter, path and a close button; a "Diff | File" toggle (the whole newer file with the changes marked in place), toggles for invisible characters and wrapped lines, an options menu, hunk navigation. In the working directory each hunk has Stage or Unstage and Discard (asks first). Binary files show their size and encoding hints. Side-by-side view, word diff, ignoring whitespace and image diffs are *planned*.
 
 ### 1.6 Operation banner
 

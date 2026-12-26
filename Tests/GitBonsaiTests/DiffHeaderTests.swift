@@ -22,7 +22,7 @@ final class DiffHeaderTests: XCTestCase {
     }
 
     private func frames(_ header: DiffHeaderView) -> [String: NSRect] {
-        let views: [(String, NSView)] = [("title", header.title), ("modes", header.modes), ("options", header.optionsButton), ("next", header.next), ("images", header.imageModes), ("close", header.close)]
+        let views: [(String, NSView)] = [("title", header.title), ("modes", header.modes), ("options", header.optionsButton), ("toggles", header.toggles), ("steps", header.hunkSteps), ("images", header.imageModes), ("close", header.close)]
         return Dictionary(uniqueKeysWithValues: views.filter { $0.1.superview != nil && !$0.1.isHidden }.map { ($0.0, $0.1.convert($0.1.bounds, to: header)) })
     }
 
@@ -34,7 +34,7 @@ final class DiffHeaderTests: XCTestCase {
                 for source in [DiffSource.unstaged, .staged] {
                     let header = self.header(path: path, source: source, image: image)
                     lay(header, width: 2000)
-                    XCTAssertEqual(frames(header).keys.sorted(), (image == .sideBySide ? ["close", "images", "title"] : ["close", "modes", "next", "options", "title"] + (image == nil ? [] : ["images"])).sorted())
+                    XCTAssertEqual(frames(header).keys.sorted(), (image == .sideBySide ? ["close", "images", "title"] : ["close", "modes", "options", "steps", "title", "toggles"] + (image == nil ? [] : ["images"])).sorted())
                     let closeWidth = header.close.frame.width
                     XCTAssertFalse(header.modes.isCollapsed)
                     XCTAssertFalse(header.imageModes.isCollapsed)

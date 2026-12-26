@@ -172,6 +172,12 @@ final class AppSettings {
         set { store(newValue == .flat ? nil : newValue.rawValue, forKey: "fileListLayout") }
     }
 
+    /// Whether long lines go on in a row below instead of off to the right, in the diff, the whole file and the conflict view's file. The columns of a merge never wrap: their lines and bands stand side by side.
+    var wrapsLines: Bool {
+        get { defaults.bool(forKey: "wrapsLines") }
+        set { store(newValue ? true : nil, forKey: "wrapsLines") }
+    }
+
     /// Plain initials, or pictures from the remote host and optionally Gravatar; by default pictures from the remote host only.
     var avatarMode: AvatarMode {
         get {
@@ -204,6 +210,7 @@ final class AppSettings {
             ("language", language.rawValue),
             ("historyOrder", historyOrder.rawValue),
             ("fileListLayout", fileListLayout.rawValue),
+            ("wrapsLines", String(wrapsLines)),
             ("conflictResolver", conflictResolver.rawValue),
             ("avatarMode", avatarMode.rawValue),
             ("autoFetchMinutes", String(autoFetchMinutes)),

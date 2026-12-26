@@ -96,7 +96,7 @@ final class TextViewerGutter: NSView {
                 CGRect(x: rect.minX, y: y - Theme.Stroke.hairline / 2, width: rect.width, height: Theme.Stroke.hairline).fill()
             }
             if let side = content.sideColumn {
-                side.draw(line: row.line, in: rect)
+                side.draw(line: row.line, in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: row.rows.first?.height ?? rect.height))
             } else {
                 let number = NSAttributedString(string: "\(row.line + 1)", attributes: attributes)
                 number.draw(at: CGPoint(x: rect.maxX - Theme.TextViewer.textInset - number.size().width, y: rect.minY + textTop))
@@ -125,7 +125,7 @@ final class TextViewerBackdrop: NSView {
         beforeGutter.fill()
         let document = content.document
         let lines = viewer.visibleLines()
-        let decorated = lines.compactMap { row -> (row: (line: Int, y: CGFloat, height: CGFloat), rect: CGRect, decoration: TextViewerDecoration)? in
+        let decorated = lines.compactMap { row -> (row: TextViewerLine, rect: CGRect, decoration: TextViewerDecoration)? in
             let rowRect = CGRect(x: 0, y: convert(NSPoint(x: 0, y: row.y), from: viewer).y, width: bounds.width, height: row.height)
             guard rowRect.intersects(dirtyRect), let decoration = content.decorations[row.line] else { return nil }
             return (row, rowRect, decoration)
@@ -158,25 +158,30 @@ final class TextViewerBackdrop: NSView {
                 }
             }
             for mark in decoration.marks {
-                guard let rect = rect(of: TextViewer.range(of: mark.columns, inLine: row.line, of: document)) else { continue }
                 mark.tint.setFill()
-                CGRect(x: rect.minX, y: rowRect.minY, width: rect.width, height: rowRect.height).fill()
+                rects(of: TextViewer.range(of: mark.columns, inLine: row.line, of: document), in: row.rows).forEach { $0.fill() }
             }
-            if decoration.showsInvisibles { drawInvisibles(line: row.line, decoration: decoration, in: rowRect, document: document) }
+            if decoration.showsInvisibles { drawInvisibles(line: row.line, decoration: decoration, in: row.rows, document: document) }
         }
         drawRules(in: lines, content: content)
         drawCaretLine(in: lines, document: document)
-        drawSelection(in: lines, document: document)
+        drawSelection(in: lines)
         drawMatches(in: lines)
         drawMissingNewlines(in: lines, content: content)
     }
 
-    private func rect(of range: NSRange) -> CGRect? {
-        guard let viewer, let rect = viewer.rect(of: range) else { return nil }
-        return convert(rect, from: viewer)
+    private func rects(of range: NSRange, in rows: [TextViewerRow]) -> [CGRect] {
+        guard let viewer else { return [] }
+        return viewer.rects(of: range, in: rows).map { convert($0, from: viewer) }
     }
 
-    private func drawRules(in lines: [(line: Int, y: CGFloat, height: CGFloat)], content: TextViewer.Content) {
+    /// Where `offset` stands in `row`: its place sideways and the row's top.
+    private func point(of offset: Int, in row: TextViewerRow) -> CGPoint? {
+        guard let viewer, let x = viewer.x(of: offset, in: row) else { return nil }
+        return convert(CGPoint(x: x, y: row.y), from: viewer)
+    }
+
+    private func drawRules(in lines: [TextViewerLine], content: TextViewer.Content) {
         guard let viewer else { return }
         for row in lines {
             guard let decoration = content.decorations[row.line] else { continue }
@@ -190,7 +195,7 @@ final class TextViewerBackdrop: NSView {
     }
 
     /// Over the line washes, so the caret's line shows on a band too; only while the caret selects nothing.
-    private func drawCaretLine(in lines: [(line: Int, y: CGFloat, height: CGFloat)], document: TextDocument) {
+    private func drawCaretLine(in lines: [TextViewerLine], document: TextDocument) {
         guard let viewer, let wash = viewer.caretLineWash else { return }
         let selections = viewer.textView.selectionManager.textSelections.map(\.range)
         guard selections.count == 1, let caret = selections.first, caret.length == 0 else { return }
@@ -200,8 +205,8 @@ final class TextViewerBackdrop: NSView {
         CGRect(x: 0, y: convert(NSPoint(x: 0, y: row.y), from: viewer).y, width: bounds.width, height: row.height).fill(using: .sourceOver)
     }
 
-    /// A line selected through its end is filled to the right edge, as in native text views, and shows `⏎` for its line break, so a selected blank line is visible too; grey while the text has no focus.
-    private func drawSelection(in lines: [(line: Int, y: CGFloat, height: CGFloat)], document: TextDocument) {
+    /// A line selected through its end is filled to the right edge, as in native text views, as is every row the selection goes on from; the line shows `⏎` for its line break, so a selected blank line is visible too; grey while the text has no focus.
+    private func drawSelection(in lines: [TextViewerLine]) {
         guard let viewer else { return }
         let selections = viewer.textView.selectionManager.textSelections.map(\.range).filter { $0.length > 0 }
         guard !selections.isEmpty else { return }
@@ -211,39 +216,45 @@ final class TextViewerBackdrop: NSView {
         let carriageReturnWidth = NSAttributedString(string: "␍", attributes: [.font: Theme.mono]).size().width
         let textLeft = convert(viewer.scroll.frame, from: viewer).minX
         for row in lines {
-            let lineRange = document.range(ofLine: row.line)
-            let y = convert(NSPoint(x: 0, y: row.y), from: viewer).y
-            for selection in selections {
-                let start = max(selection.location, lineRange.location)
-                guard start <= NSMaxRange(lineRange), NSMaxRange(selection) > start || NSMaxRange(selection) > NSMaxRange(lineRange) else { continue }
-                guard let from = rect(of: NSRange(location: start, length: 0)) else { continue }
-                let throughEnd = NSMaxRange(selection) > NSMaxRange(lineRange)
-                let to = throughEnd ? bounds.maxX : (rect(of: NSRange(location: NSMaxRange(selection), length: 0))?.minX ?? from.minX)
-                let minX = max(from.minX, textLeft)
-                guard to > minX else { continue }
-                wash.setFill()
-                CGRect(x: minX, y: y, width: to - minX, height: row.height).fill()
-                guard throughEnd, let end = rect(of: NSRange(location: NSMaxRange(lineRange), length: 0)) else { continue }
-                // After the `␍` that invisibles draw for a CR LF line.
-                let decoration = viewer.content?.decorations[row.line]
-                let shift = decoration.map { $0.showsInvisibles && $0.carriageReturn } == true ? carriageReturnWidth : 0
-                lineBreak.draw(at: CGPoint(x: max(end.minX, textLeft) + shift, y: y + (row.height - lineBreak.size().height) / 2))
+            let decoration = viewer.content?.decorations[row.line]
+            let lastRow = row.rows.count - 1
+            for (index, row) in row.rows.enumerated() {
+                let isLast = index == lastRow
+                for selection in selections {
+                    let start = max(selection.location, row.range.location)
+                    let rowEnd = NSMaxRange(row.range)
+                    // A selection from the end of a wrapped row on starts in the next one.
+                    guard isLast ? start <= rowEnd : start < rowEnd, NSMaxRange(selection) > start || NSMaxRange(selection) > rowEnd else { continue }
+                    guard let from = point(of: start, in: row) else { continue }
+                    let throughEnd = NSMaxRange(selection) > rowEnd
+                    let to = throughEnd ? bounds.maxX : (point(of: NSMaxRange(selection), in: row)?.x ?? from.x)
+                    let minX = max(from.x, textLeft)
+                    guard to > minX else { continue }
+                    wash.setFill()
+                    CGRect(x: minX, y: from.y, width: to - minX, height: row.height).fill()
+                    guard isLast, throughEnd, let end = point(of: rowEnd, in: row) else { continue }
+                    // After the `␍` that invisibles draw for a CR LF line.
+                    let shift = decoration.map { $0.showsInvisibles && $0.carriageReturn } == true ? carriageReturnWidth : 0
+                    lineBreak.draw(at: CGPoint(x: max(end.x, textLeft) + shift, y: from.y + (row.height - lineBreak.size().height) / 2))
+                }
             }
         }
     }
 
-    private func drawMatches(in lines: [(line: Int, y: CGFloat, height: CGFloat)]) {
+    private func drawMatches(in lines: [TextViewerLine]) {
         guard let viewer, let find = viewer.find, let document = viewer.content?.document, let first = lines.first?.line, let last = lines.last?.line else { return }
         let visible = NSRange(location: document.lineStarts[first], length: NSMaxRange(document.range(ofLine: last)) - document.lineStarts[first])
+        let rows = lines.flatMap(\.rows)
         for (index, match) in find.matches.enumerated() where NSIntersectionRange(match, visible).length > 0 {
-            guard let rect = rect(of: match) else { continue }
             Theme.ochre.withAlphaComponent(index == viewer.currentMatch ? Theme.TextViewer.currentMatchWash : Theme.TextViewer.matchWash).setFill()
-            NSBezierPath(roundedRect: rect, xRadius: Theme.Radius.xs, yRadius: Theme.Radius.xs).fill()
+            for rect in rects(of: match, in: rows) {
+                NSBezierPath(roundedRect: rect, xRadius: Theme.Radius.xs, yRadius: Theme.Radius.xs).fill()
+            }
         }
     }
 
     /// `→` for a tab, `·` for a trailing space, a dot under characters that take no room or look like a space, `␍` after a CR LF line.
-    private func drawInvisibles(line: Int, decoration: TextViewerDecoration, in rowRect: CGRect, document: TextDocument) {
+    private func drawInvisibles(line: Int, decoration: TextViewerDecoration, in rows: [TextViewerRow], document: TextDocument) {
         let lineRange = document.range(ofLine: line)
         let text = (document.text as NSString).substring(with: lineRange) as NSString
         let attributes: [NSAttributedString.Key: Any] = [.font: Theme.mono, .foregroundColor: Theme.inkFaint]
@@ -257,24 +268,23 @@ final class TextViewerBackdrop: NSView {
             case 0x00A0, 0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD: "•"
             default: nil
             }
-            guard let marker, let rect = rect(of: NSRange(location: lineRange.location + column, length: 1)) else { continue }
+            guard let marker, let rect = rects(of: NSRange(location: lineRange.location + column, length: 1), in: rows).first else { continue }
             let glyph = NSAttributedString(string: marker, attributes: attributes)
-            glyph.draw(at: CGPoint(x: rect.minX, y: rowRect.midY - glyph.size().height / 2))
+            glyph.draw(at: CGPoint(x: rect.minX, y: rect.midY - glyph.size().height / 2))
         }
-        if decoration.carriageReturn, let end = rect(of: NSRange(location: NSMaxRange(lineRange), length: 0)) {
+        if decoration.carriageReturn, let last = rows.last, let end = point(of: NSMaxRange(lineRange), in: last) {
             let glyph = NSAttributedString(string: "␍", attributes: attributes)
-            glyph.draw(at: CGPoint(x: end.minX, y: rowRect.midY - glyph.size().height / 2))
+            glyph.draw(at: CGPoint(x: end.x, y: end.y + (last.height - glyph.size().height) / 2))
         }
     }
 
-    private func drawMissingNewlines(in lines: [(line: Int, y: CGFloat, height: CGFloat)], content: TextViewer.Content) {
+    private func drawMissingNewlines(in lines: [TextViewerLine], content: TextViewer.Content) {
         let note = NSAttributedString(string: "  " + String(localized: "diff.noNewlineAtEnd", defaultValue: "⏎ missing at end of file", bundle: .module, comment: "Marks a last line without a newline"), attributes: [.font: Theme.caption, .foregroundColor: Theme.inkFaint])
         for row in lines {
             let isLast = row.line == content.document.lineCount - 1
             let missing = content.decorations[row.line]?.missingNewline ?? (isLast && content.document.missingFinalNewline)
-            guard missing, let end = rect(of: NSRange(location: NSMaxRange(content.document.range(ofLine: row.line)), length: 0)) else { continue }
-            let y = convert(NSPoint(x: 0, y: row.y), from: viewer).y
-            note.draw(at: CGPoint(x: end.minX, y: y + (row.height - note.size().height) / 2))
+            guard missing, let last = row.rows.last, let end = point(of: NSMaxRange(last.range), in: last) else { continue }
+            note.draw(at: CGPoint(x: end.x, y: end.y + (last.height - note.size().height) / 2))
         }
     }
 }

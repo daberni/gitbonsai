@@ -26,6 +26,30 @@ final class TextViewer: NSView {
         case hunk
     }
 
+    /// Where long lines go on in a row below.
+    enum Wrapping: Equatable {
+        /// Nowhere: the text scrolls sideways.
+        case none
+        /// At the width the view has.
+        case view
+        /// In a view this wide, for a caller that needs the height before the view takes that width.
+        case width(CGFloat)
+        /// Where the caller counted, who needs the height before there is a view.
+        case counted(LinePositions)
+    }
+
+    var wrapping = Wrapping.none {
+        didSet {
+            guard wrapping != oldValue else { return }
+            scroll.hasHorizontalScroller = wrapping == .none && placement != .hunk
+            rewrap()
+        }
+    }
+    /// The lines took other places without a new text, since the wrapping or the width changed.
+    var onRewrap: (() -> Void)?
+    /// Where every line stands, also far from what is laid out.
+    private(set) var linePositions = LinePositions(lineCount: 0, rowHeight: Theme.TextViewer.lineHeight)
+    private let rowRenderer = WrappedRowRenderer()
     /// The selection as line and column ranges, after every change.
     var onSelectionChange: (([TextSelection]) -> Void)?
     /// The items of the context menu over the text, given the line under the pointer; Copy comes first by itself.
@@ -76,6 +100,7 @@ final class TextViewer: NSView {
         if placement == .hunk { scroll.contentView = HunkClipView() }
         textView.viewer = self
         textView.delegate = self
+        textView.layoutManager.renderDelegate = rowRenderer
         textView.edgeInsets = HorizontalEdgeInsets(left: 0, right: Theme.TextViewer.textInset)
         textView.selectionManager.highlightSelectedLine = false
         // The backdrop draws the selection: CodeEditTextView ends a selected line's fill at a text width it never measures (see `fitWidth`).
@@ -87,6 +112,9 @@ final class TextViewer: NSView {
         let click = NSClickGestureRecognizer(target: self, action: #selector(clicked))
         click.delaysPrimaryMouseButtonEvents = false
         textView.addGestureRecognizer(click)
+        // Before the text view observes the same: at a new width the viewer hands over the lines' heights first, or the text view would lay out the lines in view with the old ones and move the text while it does.
+        NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        NotificationCenter.default.addObserver(self, selector: #selector(resized), name: NSView.frameDidChangeNotification, object: scroll.contentView)
         scroll.documentView = textView
         scroll.hasVerticalScroller = placement == .standalone
         scroll.hasHorizontalScroller = placement != .hunk
@@ -94,6 +122,7 @@ final class TextViewer: NSView {
         scroll.drawsBackground = false
         scroll.contentView.drawsBackground = false
         scroll.contentView.postsBoundsChangedNotifications = true
+        scroll.contentView.postsFrameChangedNotifications = true
         gutter.viewer = self
         backdrop.viewer = self
         // A line scrolled partly out of view starts above the gutter and the backdrop; AppKit no longer clips drawing to a view's bounds by default, so its wash would cover what sits above the viewer, such as the file header.
@@ -102,7 +131,6 @@ final class TextViewer: NSView {
         findBar.viewer = self
         findBar.isHidden = true
         arrangeViews()
-        NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
         NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: TextSelectionManager.selectionChangedNotification, object: textView.selectionManager)
     }
 
@@ -206,10 +234,12 @@ final class TextViewer: NSView {
         highlighting = nil
         find = nil
         currentMatch = nil
-        textView.string = content.document.text
-        fitWidth(to: content.document)
-        applyStruckMarks(content)
         gutterWidth?.constant = content.sideColumn?.width ?? Theme.TextViewer.lineNumberColumn
+        textView.string = content.document.text
+        // A new text starts with one row for every line.
+        linePositions = LinePositions(lineCount: content.document.lineCount, rowHeight: Theme.TextViewer.lineHeight)
+        placeLines(of: content.document)
+        applyStruckMarks(content)
         textView.selectionManager.setSelectedRanges([])
         textView.layoutManager.setNeedsLayout()
         textView.needsLayout = true
@@ -252,16 +282,76 @@ final class TextViewer: NSView {
         self.content = content
         highlighting?.cancel()
         highlighting = TextViewerHighlighting(viewer: self, document: content.document, language: content.language)
-        fitWidth(to: content.document)
+        placeLines(of: content.document)
         refresh()
     }
 
     /// Height of the whole text, for a viewer that grows with its content.
-    var contentHeight: CGFloat { CGFloat(content?.document.lineCount ?? 0) * Theme.TextViewer.lineHeight }
+    var contentHeight: CGFloat { linePositions.height }
+
+    // MARK: Wrapping
+
+    /// The width there is for the lines now, which `linePositions` follow; nil without wrapping and while the view has no room yet.
+    private var availableWrapWidth: CGFloat? {
+        switch wrapping {
+        case .none: return nil
+        case .counted(let positions): return positions.wrapWidth
+        case .view: return Self.wrapWidth(inRoom: scroll.contentSize.width)
+        case .width(let width): return Self.wrapWidth(inRoom: width - (gutterWidth?.constant ?? 0) - Theme.TextViewer.textInset)
+        }
+    }
+
+    /// The width lines wrap at where the text has `room` between its start and the edge it keeps its inset from; nil while a view that is still being laid out has no room for the widest character, at which CodeEditTextView 0.12.1 would never stop breaking.
+    static func wrapWidth(inRoom room: CGFloat) -> CGFloat? {
+        let width = (room - Theme.TextViewer.textInset).rounded(.down)
+        return width > 2 * Theme.TextViewer.lineHeight ? width : nil
+    }
+
+    /// CodeEditTextView knows a wrapped line's height only once the line was in view; every line takes its counted height at once instead, so the text's height and the place of each line are right from the start and scrolling never shifts them.
+    private func placeLines(of document: TextDocument) {
+        let before = linePositions
+        linePositions = switch (wrapping, availableWrapWidth) {
+        case (.counted(let positions), _): positions
+        case (_, let width?): LinePositions(document, wrappedAt: width)
+        case (_, nil): LinePositions(lineCount: document.lineCount, rowHeight: Theme.TextViewer.lineHeight)
+        }
+        // Before the new width, at which the text view may lay lines out at once.
+        if linePositions != before { textView.layoutManager.takeHeights(from: linePositions, replacing: before) }
+        let wrapWidth = linePositions.wrapWidth
+        if textView.wrapLines != (wrapWidth != nil) { textView.wrapLines = wrapWidth != nil }
+        if let wrapWidth { fitInsets(toWrapWidth: wrapWidth) } else { fitWidth(to: document) }
+        textView.updateFrameIfNeeded()
+    }
+
+    /// CodeEditTextView wraps at the width of the scroll view less the insets, so the right inset takes what the wrapped text leaves free.
+    private func fitInsets(toWrapWidth width: CGFloat) {
+        let insets = HorizontalEdgeInsets(left: 0, right: scroll.contentSize.width - width)
+        if textView.edgeInsets != insets { textView.edgeInsets = insets }
+    }
+
+    /// Wraps the shown text anew once the wrapping or the width changed; what is at the top of the view stays there.
+    private func rewrap() {
+        guard let document = content?.document else { return }
+        guard availableWrapWidth != linePositions.wrapWidth else {
+            if let wrapWidth = linePositions.wrapWidth { fitInsets(toWrapWidth: wrapWidth) }
+            return
+        }
+        let top = linePositions.place(at: topOffset)
+        placeLines(of: document)
+        if placement != .hunk { scrollText(to: linePositions.y(of: top)) }
+        refresh()
+        onRewrap?()
+    }
+
+    @objc private func resized() { rewrap() }
 
     // MARK: Following the text
 
-    @objc private func scrolled() { refresh() }
+    @objc private func scrolled() {
+        // The room also changes with the scroll view's insets, which move its bounds alone.
+        rewrap()
+        refresh()
+    }
 
     func refresh() {
         gutter.needsDisplay = true
@@ -270,10 +360,10 @@ final class TextViewer: NSView {
     }
 
     /// The lines in view with their top and height in this view's coordinates; only the visible part of the text is laid out, so this is what the gutter and the washes draw.
-    func visibleLines() -> [(line: Int, y: CGFloat, height: CGFloat)] {
-        guard let layoutManager = textView.layoutManager, content != nil else { return [] }
+    func visibleLines() -> [TextViewerLine] {
+        guard let layoutManager = textView.layoutManager, let document = content?.document else { return [] }
         let visible = textView.visibleRect
-        var result: [(Int, CGFloat, CGFloat)] = []
+        var result: [TextViewerLine] = []
         // While the scroll view rubber-bands past either end, the visible rect reaches outside the text, where the lookup finds no line.
         let textHeight = max(textView.frame.height - 1, 0)
         let y = min(max(visible.minY, 0), textHeight)
@@ -282,7 +372,14 @@ final class TextViewer: NSView {
         var index = first.index
         while let position = layoutManager.textLineForIndex(index), position.yPos < visible.maxY {
             let top = convert(NSPoint(x: 0, y: position.yPos), from: textView).y
-            result.append((position.index, top, position.height))
+            let lineEnd = NSMaxRange(document.range(ofLine: index))
+            let rows: [TextViewerRow] = position.data.lineFragments.map { fragment in
+                let start = position.range.location + fragment.range.location
+                // The last fragment holds the line break, which is no part of the line's range.
+                let end = min(start + fragment.range.length, lineEnd)
+                return TextViewerRow(range: NSRange(location: start, length: max(end - start, 0)), y: top + fragment.yPos, height: fragment.height, fragment: fragment.data)
+            }
+            result.append(TextViewerLine(line: position.index, y: top, height: position.height, rows: rows))
             index += 1
         }
         return result
@@ -295,11 +392,22 @@ final class TextViewer: NSView {
         return first...last
     }
 
-    /// The rectangle of a character range within one line, in this view's coordinates.
-    func rect(of range: NSRange) -> CGRect? {
-        guard let start = textView.layoutManager.rectForOffset(range.location), let end = textView.layoutManager.rectForOffset(NSMaxRange(range)) else { return nil }
-        let rect = CGRect(x: start.minX, y: start.minY, width: max(end.minX - start.minX, 0), height: start.height)
-        return convert(rect, from: textView)
+    /// Where the character at `offset` starts in `row`, in this view's coordinates; the end of the row for the offset after its last character.
+    func x(of offset: Int, in row: TextViewerRow) -> CGFloat? {
+        guard let layoutManager = textView.layoutManager, let text = content?.document.text as NSString? else { return nil }
+        // A joined emoji starts where its first part does.
+        let start = offset < NSMaxRange(row.range) ? text.rangeOfComposedCharacterSequence(at: offset).location : offset
+        let x = layoutManager.edgeInsets.left + layoutManager.characterXPosition(in: row.fragment, for: start - row.range.location)
+        return convert(NSPoint(x: x, y: 0), from: textView).x
+    }
+
+    /// The rectangles a character range covers in `rows`, one for each row it reaches, in this view's coordinates.
+    func rects(of range: NSRange, in rows: [TextViewerRow]) -> [CGRect] {
+        rows.compactMap { row in
+            let part = NSIntersectionRange(range, row.range)
+            guard part.length > 0, let start = x(of: part.location, in: row), let end = x(of: NSMaxRange(part), in: row) else { return nil }
+            return CGRect(x: start, y: row.y, width: max(end - start, 0), height: row.height)
+        }
     }
 
     /// CodeEditTextView 0.12.1 never records its widest line, so the text view would stay as wide as the view and not scroll sideways; the longest line's width goes into the right inset instead, which the text view adds to its width.

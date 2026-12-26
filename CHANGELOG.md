@@ -8,10 +8,12 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 - The Git settings list the features your git is too old for.
 - A merge commit's details can show only what was changed by hand (Remerge Diff).
+- Wrap lines in the diff’s header, the View menu and the command bar wraps long lines at the view’s width in diffs, the whole file and the conflict view’s file.
 
 ### Changed
 
 - The modes and options above a diff change only that file and stay while it is selected; files selected next start with the last choice.
+- Invisible characters are a button in the diff’s header instead of an entry in its options menu.
 - The conflict view's Resolve… is a labelled split button: it opens the three columns or git's merge tool, marks the file resolved, or marks it resolved ignoring its conflicts; once every conflict is decided it reads Mark resolved.
 - A file one side deleted shows the other side's changes, and Resolve… offers only Keep File and Delete File.
 - The operation banner's button reads Resolve Conflicts, and its menu marks every conflicted file resolved ignoring its conflicts.

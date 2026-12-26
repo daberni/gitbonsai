@@ -31,7 +31,7 @@ struct TextViewerDecoration {
 @MainActor
 protocol TextViewerSideColumn: AnyObject {
     var width: CGFloat { get }
-    /// Draws one line's part of the column; `rect` is that line's row in the gutter.
+    /// Draws one line's part of the column; `rect` is that line's row in the gutter, the first one where the line wraps.
     func draw(line: Int, in rect: CGRect)
 }
 

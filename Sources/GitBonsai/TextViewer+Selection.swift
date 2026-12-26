@@ -52,24 +52,38 @@ extension TextViewer {
         guard let document = content?.document else { return }
         let range = document.range(ofLine: min(max(line, 0), document.lineCount - 1))
         textView.selectionManager.setSelectedRanges([NSRange(location: range.location, length: 0)])
-        textView.scrollToRange(range, center: true)
+        reveal(range)
         window?.makeFirstResponder(textView)
+    }
+
+    /// Brings a range to the middle of the view.
+    func reveal(_ range: NSRange) {
+        guard wrapping != .none, let document = content?.document else { return textView.scrollToRange(range, center: true) }
+        // CodeEditTextView would also centre sideways, though wrapped text always fits. Which of its rows holds the range shows once the line is laid out.
+        let line = document.line(atOffset: range.location)
+        let middle = scroll.contentView.bounds.height / 2
+        scrollText(to: linePositions.y(ofLine: line) - middle)
+        textView.layoutManager.layoutLines()
+        guard let row = textView.layoutManager.rectForOffset(range.location) else { return }
+        scrollText(to: row.midY - middle)
     }
 
     /// Brings a line to the top of the view, for callers that jump between places such as the changes of a diff.
     func scrollToTop(line: Int, resettingSideways: Bool) {
         // A text set just now has no height until it is laid out.
         layoutSubtreeIfNeeded()
-        let y = CGFloat(max(line, 0)) * Theme.TextViewer.lineHeight
-        let maxY = max(0, textView.frame.height - scroll.contentView.bounds.height)
-        let x = resettingSideways ? 0 : scroll.contentView.bounds.minX
-        scroll.contentView.scroll(to: NSPoint(x: x, y: min(y, maxY)))
-        scroll.reflectScrolledClipView(scroll.contentView)
+        scrollText(to: linePositions.y(ofLine: line), sideways: resettingSideways ? 0 : nil)
         refresh()
     }
 
+    /// Scrolls as far down as the text reaches; nil keeps the place sideways.
+    func scrollText(to y: CGFloat, sideways x: CGFloat? = nil) {
+        scroll.contentView.scroll(to: NSPoint(x: x ?? scroll.contentView.bounds.minX, y: min(max(y, 0), lastTopOffset)))
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
     /// The first line at the top of the view.
-    var topLine: Int { Int(scroll.contentView.bounds.minY / Theme.TextViewer.lineHeight) }
+    var topLine: Int { linePositions.line(at: topOffset) }
     var topOffset: CGFloat { scroll.contentView.bounds.minY }
     var lastTopOffset: CGFloat { max(0, textView.frame.height - scroll.contentView.bounds.height) }
 }

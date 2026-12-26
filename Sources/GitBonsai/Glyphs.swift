@@ -1,7 +1,7 @@
 import AppKit
 import GitBonsaiCore
 
-/// Drawing of the glyphs: SF Symbols for the generic ones, hand-drawn paths on a 24 pt grid for the bonsai family, the laptop and the pencil.
+/// Drawing of the glyphs: SF Symbols for the generic ones, hand-drawn paths on a 24 pt grid for the bonsai family, the laptop, the pencil and wrapped lines.
 extension Glyph {
     /// The hand-drawn paths are designed on this grid (icons/*.svg) with this stroke, then scaled to the box.
     private static let grid: CGFloat = 24
@@ -119,6 +119,16 @@ extension Glyph {
             line([(4, 9), (20, 9)])
             line([(5, 9), (6.2, 16), (8, 17), (16, 17), (17.8, 16), (19, 9)])
             line([(8, 17), (8, 19)]); line([(16, 17), (16, 19)])
+        // Lines of text, the second of which turns back at the right edge.
+        case .wrapLines:
+            line([(3, 5.5), (21, 5.5)]); line([(3, 18.5), (8.5, 18.5)])
+            context.beginPath()
+            context.move(to: CGPoint(x: 3, y: 12))
+            context.addLine(to: CGPoint(x: 17.75, y: 12))
+            context.addArc(center: CGPoint(x: 17.75, y: 15.25), radius: 3.25, startAngle: -.pi / 2, endAngle: .pi / 2, clockwise: false)
+            context.addLine(to: CGPoint(x: 12.5, y: 18.5))
+            context.strokePath()
+            line([(15.1, 15.9), (12.5, 18.5), (15.1, 21.1)])
         // Pull requests in the shapes GitHub uses for them: the base branch on the left; the head on the right, its tip pointing back into the base while open, dashed while a draft, crossed out once closed, joined into the base once merged.
         case .pullRequestOpen, .pullRequestDraft, .pullRequestClosed:
             ellipse(6, 5, 2.3, 2.3); ellipse(6, 19, 2.3, 2.3)

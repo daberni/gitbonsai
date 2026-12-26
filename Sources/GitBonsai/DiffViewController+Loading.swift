@@ -145,7 +145,7 @@ extension DiffViewController {
             // The lines show plain until both versions are parsed.
             model.highlight(shown, context: gaps.shownLines, of: selection)
         } else {
-            hunks.reload(notices: [], lineCounts: [], lines: [], gaps: [], force: false)
+            hunks.reload(notices: [], lines: [], gaps: [], force: false)
             model.cancelHighlight(of: selection)
         }
         fitEmbeddedHeight()
@@ -163,18 +163,22 @@ extension DiffViewController {
         return notices
     }
 
+    func linesRewrapped() {
+        fitEmbeddedHeight()
+        showOverview()
+    }
+
     /// The marks beside the lines shown, in the coordinates of their documents.
     private func showOverview() {
         var hunkMarks = OverviewMarks()
         if pane == .hunks, let shown {
             for (index, hunk) in shown.hunks.enumerated() {
-                let leading = CGFloat(gaps.leadingCount(ofHunk: index)) * Theme.TextViewer.lineHeight
-                hunkMarks.add(hunk.lines, at: hunks.offset(ofHunk: index) + Theme.Diff.hunkHeight + leading, lineHeight: Theme.TextViewer.lineHeight)
+                hunkMarks.add(hunk.lines, from: gaps.leadingCount(ofHunk: index), of: hunks.linePositions(ofHunk: index), at: hunks.linesOffset(ofHunk: index))
             }
         }
         hunksOverview.marks = hunkMarks
         var fileMarks = OverviewMarks()
-        if pane == .file { fileMarks.add(fileLines, at: 0, lineHeight: Theme.TextViewer.lineHeight) }
+        if pane == .file { fileMarks.add(fileLines, from: 0, of: fileViewer.linePositions, at: 0) }
         fileOverview.marks = fileMarks
     }
 
@@ -217,8 +221,8 @@ extension DiffViewController {
     }
 
     private func reloadHunks(force: Bool) {
-        let lines = (shown?.hunks.indices ?? 0..<0).map(shownLines(ofHunk:))
-        hunks.reload(notices: notices, lineCounts: lines.map(\.count), lines: lines.flatMap { $0.map(\.text) }, gaps: gaps.hidden, force: force)
+        let lines = (shown?.hunks.indices ?? 0..<0).map { shownLines(ofHunk: $0).map(\.text) }
+        hunks.reload(notices: notices, lines: lines, gaps: gaps.hidden, force: force)
     }
 
     /// Shows more of the unchanged lines before, between or after the hunks; the first time in a file it reads the whole file for them.

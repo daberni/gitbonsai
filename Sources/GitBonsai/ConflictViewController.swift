@@ -69,7 +69,11 @@ final class ConflictViewController: NSObject, CommandProvider {
         header.onRestoreMarkers = { [weak self] in if let path = self?.path { self?.run(.restoreMarkers([path]), for: path) } }
         unified.onLink = { [weak self] link in self?.follow(link) }
         layout()
-        observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.updateResolveButton() }
+        wrapFile()
+        observers.observe(AppSettings.didChange, object: settings) { [weak self] in
+            self?.updateResolveButton()
+            self?.wrapFile()
+        }
     }
 
     /// The merge tool "Resolve…" opens: only when the settings choose one over the merge window and git names one here.
@@ -77,6 +81,10 @@ final class ConflictViewController: NSObject, CommandProvider {
         guard settings.conflictResolver == .mergeTool else { return nil }
         if case .binary? = conflict?.content { return nil }
         return mergeTool
+    }
+
+    private func wrapFile() {
+        fileView.viewer.wrapping = settings.wrapsLines ? .view : .none
     }
 
     private func updateResolveButton() {

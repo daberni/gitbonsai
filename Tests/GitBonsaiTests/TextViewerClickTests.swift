@@ -54,6 +54,25 @@ final class TextViewerClickTests: XCTestCase {
         XCTAssertEqual(viewer.selectedText, "let first = 1\nlet se")
     }
 
+    /// Beside a wrapped line the pointer picks the row it is next to, not the line.
+    func testADragOverTheLineNumbersSelectsToTheStartOfTheRowOfAWrappedLine() throws {
+        viewer.wrapping = .view
+        let text = String(repeating: "wrapped words ", count: 20)
+        viewer.show(.init(document: TextDocument(lines: [text]), language: nil))
+        window.layoutIfNeeded()
+        viewer.textView.layoutManager.layoutLines()
+        let rows = try XCTUnwrap(viewer.visibleLines().first).rows
+        XCTAssertGreaterThan(rows.count, 2)
+        let start = rows[2].range.location + 5
+        viewer.placeCaret(at: try point(atOffset: start))
+        viewer.textView.mouseDragged(with: try event(.leftMouseDragged, at: viewer.textView.convert(point(atOffset: start), to: nil)))
+        for row in rows[...2].reversed() {
+            let y = viewer.textView.convert(try point(atOffset: row.range.location), to: nil).y
+            viewer.textView.mouseDragged(with: try event(.leftMouseDragged, at: NSPoint(x: viewer.gutter.convert(NSPoint(x: 1, y: 0), to: nil).x, y: y)))
+            XCTAssertEqual(viewer.selectedText, (text as NSString).substring(with: NSRange(location: row.range.location, length: start - row.range.location)))
+        }
+    }
+
     private func point(atOffset offset: Int) throws -> NSPoint {
         let rect = try XCTUnwrap(viewer.textView.layoutManager.rectForOffset(offset))
         return NSPoint(x: rect.minX + 1, y: rect.midY)

@@ -1,6 +1,7 @@
 import GitBonsaiCore
 import AppKit
 import GitEngine
+import TextViewerModel
 import os
 
 /// The diff of one file, shown in the history pane in place of the graph. In the working directory each hunk can be staged or unstaged, and unstaged or untracked hunks discarded.
@@ -14,7 +15,20 @@ final class DiffViewController: NSObject, CommandProvider {
     var onFilesMoved: (([FileSelection: FileSelection]) -> Void)?
     /// `n` and `p`: the file list selects the next or previous file.
     var onStepFile: ((Int) -> Void)?
+    /// The header turned wrapping on or off; the setting comes back through `wrapping`.
+    var onWrapsLinesChange: ((Bool) -> Void)?
     var selection: FileSelection?
+    /// Where long lines go on in a row below instead of off to the right.
+    var wrapping = TextViewer.Wrapping.none {
+        didSet {
+            guard wrapping != oldValue else { return }
+            header.wrapsLines = wrapping != .none
+            scroll.hasHorizontalScroller = wrapping == .none
+            hunks.wrapping = wrapping
+            fileViewer.wrapping = wrapping
+            fitEmbeddedHeight()
+        }
+    }
 
     let staging: StagingUseCase
     var model: DiffViewModel
@@ -106,6 +120,7 @@ final class DiffViewController: NSObject, CommandProvider {
         header.onClose = { [weak self] in self?.onClose?() }
         header.onModeChange = { [weak self] in self?.switchMode(to: $0) }
         header.onOptionsChange = { [weak self] in self?.changeOptions(to: $0) }
+        header.onWrapsLinesChange = { [weak self] in self?.onWrapsLinesChange?($0) }
         header.onPrevious = { [weak self] in self?.jumpToHunk(forward: false) }
         header.onNext = { [weak self] in self?.jumpToHunk(forward: true) }
         header.onFileAction = { [weak self] in self?.runFileAction() }
@@ -113,6 +128,7 @@ final class DiffViewController: NSObject, CommandProvider {
         imageView.onLoadLarge = { [weak self] in self?.loadLargeImages() }
         hunks.delegate = self
         hunks.keepsAllHunks = embedded
+        fileViewer.onRewrap = { [weak self] in self?.linesRewrapped() }
         layout()
     }
 
@@ -187,6 +203,25 @@ final class DiffViewController: NSObject, CommandProvider {
         embeddedHeight.constant = Theme.Diff.headerHeight + lines + scroller
     }
 
+    /// The height an embedded diff takes in its stack.
+    var fittedHeight: CGFloat { embeddedHeight?.constant ?? view.frame.height }
+
+    /// What is at `y` of an embedded diff now, as a question for where it is once the lines wrapped anew.
+    func anchor(at y: CGFloat) -> () -> CGFloat {
+        let top = Theme.Diff.headerHeight
+        switch pane {
+        case .hunks:
+            guard let anchor = hunks.anchor(at: y - top) else { return { y } }
+            return { top + anchor() }
+        case .file:
+            let fileTop = top + (fileNoticeHeight?.constant ?? 0)
+            let place = fileViewer.linePositions.place(at: y - fileTop)
+            return { fileTop + self.fileViewer.linePositions.y(of: place) }
+        case .images, .empty:
+            return { y }
+        }
+    }
+
     /// The hunks follow the scroll view: which have views, and the sideways offset they all share.
     @objc private func scrolled(_ notification: Notification) {
         hunks.update()
@@ -231,7 +266,7 @@ final class DiffViewController: NSObject, CommandProvider {
     func jumpToChange(forward: Bool) {
         let top = fileViewer.topLine
         let current = fileViewer.topOffset
-        let offset = { (line: Int) in min(CGFloat(line) * Theme.TextViewer.lineHeight, self.fileViewer.lastTopOffset) }
+        let offset = { (line: Int) in min(self.fileViewer.linePositions.y(ofLine: line), self.fileViewer.lastTopOffset) }
         let candidates = forward ? hunkStarts.filter { $0 > top } : hunkStarts.filter { $0 < top }.reversed()
         let target = candidates.first { forward ? offset($0) > current : offset($0) < current }
         guard let target else { NSSound.beep(); return }

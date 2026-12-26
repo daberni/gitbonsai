@@ -1,6 +1,7 @@
 import GitBonsaiCore
 import AppKit
 import GitEngine
+import TextViewerModel
 
 /// Where the changed and conflicted lines of a document sit, as runs of rows; built once per diff or conflict, in time linear in its lines.
 struct OverviewMarks: Equatable {
@@ -30,12 +31,12 @@ struct OverviewMarks: Equatable {
         }
     }
 
-    /// The added and removed lines of `lines`, the first one at `y`, one `lineHeight` each. A word diff line that holds both counts as removed.
-    mutating func add(_ lines: [DiffLine], at y: CGFloat, lineHeight: CGFloat) {
+    /// The added and removed lines of `lines`, which start with line `first` of a text whose top is at `y`. A word diff line that holds both counts as removed.
+    mutating func add(_ lines: [DiffLine], from first: Int, of positions: LinePositions, at y: CGFloat) {
         for (index, line) in lines.enumerated() {
             let changed = line.kind == .context ? line.segments.map(\.kind).filter { $0 != .context } : [line.kind]
             let kind: Kind? = changed.contains(.removed) ? .removed : changed.contains(.added) ? .added : nil
-            if let kind { add(kind, minY: y + CGFloat(index) * lineHeight, height: lineHeight) }
+            if let kind { add(kind, minY: y + positions.y(ofLine: first + index), height: positions.height(ofLine: first + index)) }
         }
     }
 }

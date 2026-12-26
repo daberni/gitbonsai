@@ -1,0 +1,51 @@
+import AppKit
+
+/// Settings of how text shows in a diff, one click away: segments that stay pressed while they are on.
+final class DiffToggles: NSSegmentedControl {
+    enum Toggle {
+        /// Of the shown file alone.
+        case invisibles
+        /// Of every file at once.
+        case wrapping
+    }
+
+    var onChange: ((Toggle, Bool) -> Void)?
+    private var toggles: [Toggle] = []
+
+    init(_ toggles: [Toggle]) {
+        super.init(frame: .zero)
+        trackingMode = .selectAny
+        target = self
+        action = #selector(change(_:))
+        setAccessibilityIdentifier("diff.toggles")
+        offer(toggles)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    /// Shows these toggles, all off.
+    func offer(_ toggles: [Toggle]) {
+        self.toggles = toggles
+        segmentCount = toggles.count
+        for (index, toggle) in toggles.enumerated() {
+            let (image, title) = switch toggle {
+            case .invisibles: (NSImage(systemSymbolName: "paragraphsign", accessibilityDescription: nil), String(localized: "diff.options.invisibles", defaultValue: "Show invisible characters", bundle: .module, comment: "Diff option: mark tabs, trailing spaces, line endings and characters without a glyph"))
+            case .wrapping: (Glyph.wrapLines.templateImage(size: Theme.Icon.regular, accessibilityDescription: nil), String(localized: "command.wrapLines.title", defaultValue: "Wrap lines", bundle: .module))
+            }
+            image?.accessibilityDescription = title
+            setImage(image, forSegment: index)
+            setToolTip(title, forSegment: index)
+            setSelected(false, forSegment: index)
+        }
+    }
+
+    func set(_ toggle: Toggle, on isOn: Bool) {
+        guard let index = toggles.firstIndex(of: toggle) else { return }
+        setSelected(isOn, forSegment: index)
+    }
+
+    @objc private func change(_ sender: Any?) {
+        guard toggles.indices.contains(selectedSegment) else { return }
+        onChange?(toggles[selectedSegment], isSelected(forSegment: selectedSegment))
+    }
+}

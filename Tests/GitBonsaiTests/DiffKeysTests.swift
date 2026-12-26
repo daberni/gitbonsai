@@ -184,7 +184,7 @@ final class DiffKeysTests: XCTestCase {
 final class MenuShortcutTests: XCTestCase {
     func testNoMenuCommandTakesABareKey() {
         let bare = MainMenu.sections.flatMap(\.entries).compactMap { entry -> String? in
-            guard case .command(let spec) = entry, let shortcut = spec.shortcut, shortcut.modifiers.isEmpty else { return nil }
+            guard let spec = entry.spec, let shortcut = spec.shortcut, shortcut.modifiers.isEmpty else { return nil }
             return spec.id
         }
         XCTAssertEqual(bare, [])

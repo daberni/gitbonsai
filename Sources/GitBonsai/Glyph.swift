@@ -31,6 +31,7 @@ enum Glyph: Hashable {
     case bonsaiDetached
     case bonsaiPrunable
     case stashBowl
+    case wrapLines
     case pullRequestOpen
     case pullRequestDraft
     case pullRequestMerged
