@@ -1,7 +1,7 @@
 import AppKit
 import GitBonsaiCore
 
-/// Drawing of the glyphs: SF Symbols for the generic ones, hand-drawn paths on a 24 pt grid for the bonsai family, the laptop, the pencil and wrapped lines.
+/// Drawing of the glyphs: SF Symbols for the generic ones, hand-drawn paths on a 24 pt grid for the bonsai family, the laptop, the pencil, wrapped lines and ignored whitespace.
 extension Glyph {
     /// The hand-drawn paths are designed on this grid (icons/*.svg) with this stroke, then scaled to the box.
     private static let grid: CGFloat = 24
@@ -129,6 +129,10 @@ extension Glyph {
             context.addLine(to: CGPoint(x: 12.5, y: 18.5))
             context.strokePath()
             line([(15.1, 15.9), (12.5, 18.5), (15.1, 21.1)])
+        // The sign for a space, struck through.
+        case .ignoreWhitespace:
+            line([(3, 10), (3, 16), (21, 16), (21, 10)])
+            line([(6, 20), (18, 4)])
         // Pull requests in the shapes GitHub uses for them: the base branch on the left; the head on the right, its tip pointing back into the base while open, dashed while a draft, crossed out once closed, joined into the base once merged.
         case .pullRequestOpen, .pullRequestDraft, .pullRequestClosed:
             ellipse(6, 5, 2.3, 2.3); ellipse(6, 19, 2.3, 2.3)

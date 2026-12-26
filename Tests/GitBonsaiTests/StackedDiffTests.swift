@@ -91,12 +91,12 @@ final class StackedDiffTests: XCTestCase {
         parts[2].switchMode(to: .file)
         try await settle(tab)
         parts[2].changeOptions(to: DiffOptions(showsInvisibles: true))
-        parts[1].changeOptions(to: DiffOptions(wordDiff: true))
+        parts[1].changeOptions(to: DiffOptions(ignoresWhitespace: true))
         try await settle(tab)
 
         XCTAssertEqual(parts.prefix(2).map(\.imageMode), [.swipe, .sideBySide])
         XCTAssertEqual(parts.map(\.mode), [.diff, .diff, .file])
-        XCTAssertEqual(parts.map(\.style.options), [DiffOptions(), DiffOptions(wordDiff: true), DiffOptions(showsInvisibles: true)])
+        XCTAssertEqual(parts.map(\.style.options), [DiffOptions(), DiffOptions(ignoresWhitespace: true), DiffOptions(showsInvisibles: true)])
         XCTAssertFalse(parts[2].fileViewer.isHidden)
     }
 

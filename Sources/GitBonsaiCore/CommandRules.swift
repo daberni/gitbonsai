@@ -110,8 +110,6 @@ package enum CommandRules {
         case noHunks
         /// Hunks are staged in the "Diff" mode only.
         case wholeFileMode
-        /// Word diff or ignored whitespace changes the hunks, so they no longer apply to the file.
-        case hunksChangedByOptions
         case onlyContextSelected
         /// A commit's or stash's diff: nothing in it can be staged or discarded.
         case notWorkingDirectory
@@ -316,7 +314,6 @@ package enum CommandRules {
         if !state.hasFocus { return .diffNotFocused }
         if state.showsWholeFile { return .wholeFileMode }
         if state.stops == 0 { return .noHunks }
-        if state.hunksChanged { return .hunksChangedByOptions }
         if state.selectsOnlyContext { return .onlyContextSelected }
         return nil
     }

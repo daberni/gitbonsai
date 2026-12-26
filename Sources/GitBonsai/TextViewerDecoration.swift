@@ -7,8 +7,6 @@ struct TextViewerDecoration {
         /// UTF-16 columns of the line.
         let columns: Range<Int>
         let tint: NSColor
-        /// Only the other side has this text, as in a word diff.
-        var struck = false
     }
 
     var wash: NSColor?

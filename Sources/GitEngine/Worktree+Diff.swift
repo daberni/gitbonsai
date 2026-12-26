@@ -22,16 +22,16 @@ extension Worktree {
     /// The diff of one file, or nil when the file has no changes in that source.
     /// For a renamed or copied file pass `originalPath` too; limited to the new path alone git would show it as entirely new.
     /// With `fullFile` the context reaches over the whole file, so its one hunk holds every line of both sides with the changes in place.
-    /// `whitespace` leaves out whitespace differences; a file whose only changes are left out has no diff then. With `words` changed words are marked within their line (`--word-diff=porcelain`); such hunks cannot be applied.
-    public func diff(of path: String, originalPath: String? = nil, in source: DiffSource, fullFile: Bool = false, whitespace: DiffWhitespace = DiffWhitespace(), words: Bool = false) async throws -> FileDiff? {
+    /// `ignoringWhitespace` leaves out whitespace differences; a file whose only changes are left out has no diff then.
+    public func diff(of path: String, originalPath: String? = nil, in source: DiffSource, fullFile: Bool = false, ignoringWhitespace: Bool = false) async throws -> FileDiff? {
         let paths = [originalPath, path].compactMap { $0 }
-        let arguments = Self.diffArguments(fullFile: fullFile, whitespace: whitespace, words: words)
+        let arguments = Self.diffArguments(fullFile: fullFile, ignoringWhitespace: ignoringWhitespace)
         let result: GitCommandResult
         switch source {
         case .workingTree(let base):
             result = try await runner.runRefreshingIndex(["diff"] + arguments + [base.rawValue, "--"] + paths)
             // `git diff <base>` leaves untracked files out.
-            if result.stdout.isEmpty { return try await diff(of: path, in: .untracked, fullFile: fullFile, whitespace: whitespace, words: words) }
+            if result.stdout.isEmpty { return try await diff(of: path, in: .untracked, fullFile: fullFile, ignoringWhitespace: ignoringWhitespace) }
         case .untracked:
             // Once the file is in the index it is no longer untracked, even though it still differs from nothing.
             let tracked = try await runner.run(["ls-files", "--cached", "-z", "--", path])
@@ -41,24 +41,24 @@ extension Worktree {
         default:
             result = try await pathLimitedDiff(paths, in: source, arguments: arguments)
         }
-        return DiffParser.parse(result.stdout, words: words).first
+        return DiffParser.parse(result.stdout, ignoringWhitespace: ignoringWhitespace).first
     }
 
     /// The diffs of several files of one source, keyed by their path; a file without changes has no entry. For a renamed or copied file pass its `originalPath` too.
     /// Most sources read all files with one git call, which matters for many files; untracked files and a comparison with the working tree read file by file.
-    public func diffs(of files: [(path: String, originalPath: String?)], in source: DiffSource, whitespace: DiffWhitespace = DiffWhitespace()) async throws -> [String: FileDiff] {
+    public func diffs(of files: [(path: String, originalPath: String?)], in source: DiffSource, ignoringWhitespace: Bool = false) async throws -> [String: FileDiff] {
         var found: [String: FileDiff] = [:]
         switch source {
         case .untracked, .workingTree:
             for file in files {
-                if let diff = try await diff(of: file.path, originalPath: file.originalPath, in: source, whitespace: whitespace) { found[file.path] = diff }
+                if let diff = try await diff(of: file.path, originalPath: file.originalPath, in: source, ignoringWhitespace: ignoringWhitespace) { found[file.path] = diff }
             }
         default:
             guard !files.isEmpty else { return [:] }
             let paths = files.flatMap { [$0.originalPath, $0.path].compactMap { $0 } }
-            let result = try await pathLimitedDiff(paths, in: source, arguments: Self.diffArguments(fullFile: false, whitespace: whitespace, words: false))
+            let result = try await pathLimitedDiff(paths, in: source, arguments: Self.diffArguments(fullFile: false, ignoringWhitespace: ignoringWhitespace))
             let wanted = Set(files.map(\.path))
-            for diff in DiffParser.parse(result.stdout) where wanted.contains(diff.path) { found[diff.path] = diff }
+            for diff in DiffParser.parse(result.stdout, ignoringWhitespace: ignoringWhitespace) where wanted.contains(diff.path) { found[diff.path] = diff }
         }
         return found
     }
@@ -66,25 +66,24 @@ extension Worktree {
     /// What one side of a conflict changed against the merge base, over the whole file: `git diff :1:<path> :2:<path>` (or `:3:` for theirs). Nil when the stages are equal.
     public func diff(ofConflict path: String, side: ConflictStage) async throws -> FileDiff? {
         let number = side == .theirs ? 3 : side == .ours ? 2 : 1
-        let arguments = Self.diffArguments(fullFile: true, whitespace: DiffWhitespace(), words: false)
+        let arguments = Self.diffArguments(fullFile: true, ignoringWhitespace: false)
         let result = try await runner.run(["diff"] + arguments + [":1:\(path)", ":\(number):\(path)"])
         return DiffParser.parse(result.stdout).first
     }
 
     /// The working tree file of an unmerged path against ours, over the whole file. Nil when they are equal.
     public func diffAgainstOurs(ofConflict path: String) async throws -> FileDiff? {
-        let arguments = Self.diffArguments(fullFile: true, whitespace: DiffWhitespace(), words: false)
+        let arguments = Self.diffArguments(fullFile: true, ignoringWhitespace: false)
         let result = try await runner.run(["diff"] + arguments + [":2:\(path)", "--", path])
         return DiffParser.parse(result.stdout).first
     }
 
-    private static func diffArguments(fullFile: Bool, whitespace: DiffWhitespace, words: Bool) -> [String] {
+    private static func diffArguments(fullFile: Bool, ignoringWhitespace: Bool) -> [String] {
         var machineDiff = MachineDiff(.patch)
         machineDiff.textconv = true
         // git takes the context length as a C int.
         if fullFile { machineDiff.context = Int32.max }
-        machineDiff.whitespace = whitespace
-        machineDiff.words = words
+        machineDiff.ignoresWhitespace = ignoringWhitespace
         return machineDiff.arguments
     }
 
@@ -149,9 +148,10 @@ extension Worktree {
         _ = try await runner.runWrite(hasHead ? ["restore", "--staged", "--"] + paths : ["rm", "--cached", "-q", "--"] + paths)
     }
 
-    /// Stages one hunk of an unstaged or untracked file, takes one of a staged file out of the index, or reverts one of an unstaged file in the working tree (the one hunk of an untracked file deletes it).
+    /// Stages one hunk of an unstaged or untracked file, takes one of a staged file out of the index, or reverts one of an unstaged file in the working tree (the one hunk of an untracked file deletes it). Whitespace changes the diff left out stay where they are.
     public func apply(_ hunk: DiffHunk, of file: FileDiff, _ direction: PatchDirection) async throws {
-        _ = try await runner.runWrite(direction.applyArguments, stdin: file.patch(for: hunk))
+        let applicable = try await matchingContext(of: [hunk], in: file, to: direction)
+        _ = try await runner.runWrite(direction.applyArguments, stdin: file.rawHeader + applicable[0].rawPatch)
     }
 
     // MARK: Discarding

@@ -44,7 +44,7 @@ extension DiffViewController {
     func changeOptions(to newOptions: DiffOptions) {
         guard let selection else { return }
         model.setOptions(newOptions, of: selection)
-        if !newOptions.readsDifferently(from: style.options) { redraw(options: newOptions) }
+        if newOptions.ignoresWhitespace == style.options.ignoresWhitespace { redraw(options: newOptions) }
     }
 
     func retry() {
@@ -84,7 +84,6 @@ extension DiffViewController {
         switch result {
         case .success(let read):
             images = read.images.flatMap { sides in read.diff.flatMap { ImageDiffLoader.content(of: sides, diff: $0) } }
-            words = read.words
             apply(read.diff, full: read.full, encoding: read.encoding, onlyLeftOut: read.onlyLeftOut, scrolling: scroll)
         case .failure(let error):
             let message: String
@@ -94,7 +93,6 @@ extension DiffViewController {
                 message = error.localizedDescription
             }
             images = nil
-            words = nil
             apply(nil, full: nil, encoding: nil, onlyLeftOut: false, scrolling: scroll, failure: message)
         }
     }
@@ -119,7 +117,7 @@ extension DiffViewController {
         self.diff = diff
         fileLines = full?.hunks.flatMap(\.lines) ?? []
         // The lines shown around the hunks stay while the same file is read again with the same hunks; another file with equal hunks starts afresh.
-        let fresh = DiffGaps(hunks: shown?.hunks ?? [])
+        let fresh = DiffGaps(hunks: diff?.hunks ?? [])
         if gapsSelection != selection {
             wholeFileRead?.cancel()
             wholeFileRead = nil
@@ -128,8 +126,8 @@ extension DiffViewController {
         gapsSelection = selection
         if gaps.needsFileLines, !fileLines.isEmpty { gaps.attach(fileLines: fileLines) }
         header.show(selection, diff: diff, mode: mode, options: style.options)
-        style.prepare(diff: shown, fileLines: fileLines)
-        showContent(insteadOfLines: failure.map(Self.failureContent) ?? (onlyLeftOut ? Self.leftOutContent(style.options.whitespace) : Self.emptyContent(for: diff, encoding: encoding)), scrolling: scrolling)
+        style.prepare(diff: diff, fileLines: fileLines)
+        showContent(insteadOfLines: failure.map(Self.failureContent) ?? (onlyLeftOut ? Self.leftOutContent : Self.emptyContent(for: diff, encoding: encoding)), scrolling: scrolling)
     }
 
     /// Fills the pane the read and the modes ask for: the images of a changed image, else `empty` when there are no lines, else the whole file or the hunks.
@@ -140,10 +138,10 @@ extension DiffViewController {
         hunkStarts = []
         if case .start = scrolling { hunks.currentHunk = nil }
         if pane == .file { showWholeFile() }
-        if pane == .hunks, let shown {
+        if pane == .hunks, let diff {
             reloadHunks(force: false)
             // The lines show plain until both versions are parsed.
-            model.highlight(shown, context: gaps.shownLines, of: selection)
+            model.highlight(diff, context: gaps.shownLines, of: selection)
         } else {
             hunks.reload(notices: [], lines: [], gaps: [], force: false)
             model.cancelHighlight(of: selection)
@@ -171,8 +169,8 @@ extension DiffViewController {
     /// The marks beside the lines shown, in the coordinates of their documents.
     private func showOverview() {
         var hunkMarks = OverviewMarks()
-        if pane == .hunks, let shown {
-            for (index, hunk) in shown.hunks.enumerated() {
+        if pane == .hunks, let diff {
+            for (index, hunk) in diff.hunks.enumerated() {
                 hunkMarks.add(hunk.lines, from: gaps.leadingCount(ofHunk: index), of: hunks.linePositions(ofHunk: index), at: hunks.linesOffset(ofHunk: index))
             }
         }
@@ -182,10 +180,9 @@ extension DiffViewController {
         fileOverview.marks = fileMarks
     }
 
-    /// The file changed only in whitespace or blank lines the options leave out.
-    private static func leftOutContent(_ whitespace: DiffWhitespace) -> EmptyStateView.Content {
-        let title = whitespace.ignoring == .nothing ? String(localized: "diff.empty.onlyBlankLines", defaultValue: "Only blank lines changed", bundle: .module) : String(localized: "diff.empty.onlyWhitespace", defaultValue: "Only whitespace changed", bundle: .module)
-        return EmptyStateView.Content(title: title, detail: [String(localized: "diff.empty.leftOutHint", defaultValue: "The diff options hide these changes.", bundle: .module, comment: "Below 'Only whitespace changed' while Ignore Whitespace or Ignore blank Lines is on")])
+    /// The file changed only in whitespace, which its options leave out.
+    private static var leftOutContent: EmptyStateView.Content {
+        EmptyStateView.Content(title: String(localized: "diff.empty.onlyWhitespace", defaultValue: "Only whitespace changed", bundle: .module), detail: [String(localized: "diff.empty.leftOutHint", defaultValue: "Ignore whitespace hides these changes.", bundle: .module, comment: "Below 'Only whitespace changed'; names the toggle in the diff's header")])
     }
 
     /// What to say instead of lines, or nil when the diff has lines to show. A rename or mode change without content change says so rather than "no changes".
@@ -216,12 +213,12 @@ extension DiffViewController {
 
     /// The lines of each shown hunk, with the unchanged lines shown around it.
     func shownLines(ofHunk hunk: Int) -> [DiffLine] {
-        guard let shown, shown.hunks.indices.contains(hunk) else { return [] }
-        return gaps.lines(ofHunk: hunk, shown.hunks[hunk].lines)
+        guard let diff, diff.hunks.indices.contains(hunk) else { return [] }
+        return gaps.lines(ofHunk: hunk, diff.hunks[hunk].lines)
     }
 
     private func reloadHunks(force: Bool) {
-        let lines = (shown?.hunks.indices ?? 0..<0).map { shownLines(ofHunk: $0).map(\.text) }
+        let lines = (diff?.hunks.indices ?? 0..<0).map { shownLines(ofHunk: $0).map(\.text) }
         hunks.reload(notices: notices, lines: lines, gaps: gaps.hidden, force: force)
     }
 
@@ -253,6 +250,6 @@ extension DiffViewController {
         reloadHunks(force: false)
         fitEmbeddedHeight()
         showOverview()
-        if let selection, let shown { model.highlight(shown, context: gaps.shownLines, of: selection) }
+        if let selection, let diff { model.highlight(diff, context: gaps.shownLines, of: selection) }
     }
 }

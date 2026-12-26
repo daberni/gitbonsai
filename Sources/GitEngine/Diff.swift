@@ -24,58 +24,14 @@ public struct DiffLine: Sendable, Hashable {
     public let missingNewline: Bool
     /// The line ended with CR LF.
     public let carriageReturn: Bool
-    /// In a word diff, the words of a line that kept some and changed others, in order; `text` joins them. Empty for every other line.
-    public let segments: [DiffSegment]
 
-    public init(kind: Kind, text: String, oldNumber: Int?, newNumber: Int?, missingNewline: Bool = false, carriageReturn: Bool = false, segments: [DiffSegment] = []) {
+    public init(kind: Kind, text: String, oldNumber: Int?, newNumber: Int?, missingNewline: Bool = false, carriageReturn: Bool = false) {
         self.kind = kind
         self.text = text
         self.oldNumber = oldNumber
         self.newNumber = newNumber
         self.missingNewline = missingNewline
         self.carriageReturn = carriageReturn
-        self.segments = segments
-    }
-}
-
-/// A run of a word-diff line that both sides share, or that only the old or the new side has.
-public struct DiffSegment: Sendable, Hashable {
-    public let kind: DiffLine.Kind
-    public let text: String
-
-    public init(kind: DiffLine.Kind, text: String) {
-        self.kind = kind
-        self.text = text
-    }
-}
-
-/// Which whitespace differences a diff leaves out: none, changes in the amount of whitespace (`-b`) or all of it (`-w`); optionally also added or removed blank lines.
-public struct DiffWhitespace: Sendable, Hashable {
-    public enum Ignoring: String, Sendable, Hashable, CaseIterable {
-        case nothing
-        case changes
-        case all
-    }
-
-    public var ignoring: Ignoring
-    public var ignoresBlankLines: Bool
-
-    public init(ignoring: Ignoring = .nothing, ignoresBlankLines: Bool = false) {
-        self.ignoring = ignoring
-        self.ignoresBlankLines = ignoresBlankLines
-    }
-
-    /// Some difference is left out, so a hunk no longer matches the file and cannot be applied.
-    public var isFiltering: Bool { ignoring != .nothing || ignoresBlankLines }
-
-    /// A changed line ending counts as whitespace too.
-    var arguments: [String] {
-        let ignoring: [String] = switch self.ignoring {
-        case .nothing: []
-        case .changes: ["-b", "--ignore-cr-at-eol"]
-        case .all: ["-w", "--ignore-cr-at-eol"]
-        }
-        return ignoring + (ignoresBlankLines ? ["--ignore-blank-lines"] : [])
     }
 }
 
@@ -120,6 +76,8 @@ public struct FileDiff: Sendable, Hashable {
     public let oldMode: String?
     public let newMode: String?
     public let hunks: [DiffHunk]
+    /// Read without whitespace changes: a line that changed only in whitespace is a context line with the text of the new side.
+    public let ignoresWhitespace: Bool
     /// The bytes before the first hunk (`diff --git`, modes, `---`, `+++`), needed to apply a single hunk.
     let rawHeader: Data
     /// The old side's blob as the header's `index` line names it.
@@ -128,7 +86,7 @@ public struct FileDiff: Sendable, Hashable {
         return index?.dropFirst("index ".count).prefix { $0 != "." }
     }
 
-    public init(path: String, oldPath: String?, isCopy: Bool = false, similarity: Int? = nil, isNew: Bool, isDeleted: Bool, isBinary: Bool, oldMode: String? = nil, newMode: String? = nil, hunks: [DiffHunk], rawHeader: Data) {
+    public init(path: String, oldPath: String?, isCopy: Bool = false, similarity: Int? = nil, isNew: Bool, isDeleted: Bool, isBinary: Bool, oldMode: String? = nil, newMode: String? = nil, hunks: [DiffHunk], ignoresWhitespace: Bool = false, rawHeader: Data) {
         self.path = path
         self.oldPath = oldPath
         self.isCopy = isCopy
@@ -139,6 +97,7 @@ public struct FileDiff: Sendable, Hashable {
         self.oldMode = oldMode
         self.newMode = newMode
         self.hunks = hunks
+        self.ignoresWhitespace = ignoresWhitespace
         self.rawHeader = rawHeader
     }
 
@@ -158,10 +117,5 @@ public struct FileDiff: Sendable, Hashable {
     public var stat: DiffStat {
         let lines = hunks.flatMap(\.lines)
         return DiffStat(added: lines.filter { $0.kind == .added }.count, removed: lines.filter { $0.kind == .removed }.count)
-    }
-
-    /// A patch that contains only `hunk`, ready for `git apply`.
-    func patch(for hunk: DiffHunk) -> Data {
-        rawHeader + hunk.rawPatch
     }
 }

@@ -54,7 +54,8 @@ State: **✓** implemented, **planned** (in the project backlog), **–** not pl
 | Commit, amend, signing hint, amend warning for pushed HEAD | ✓ |
 | Commit template, amend shortcut | planned |
 | Unified diff, full-file view, hunk navigation, invisible characters | ✓ |
-| Ignore whitespace, word diff, image diff, Markdown preview | planned |
+| Ignore whitespace, image diff | ✓ |
+| Markdown preview | planned |
 | File history and blame | planned |
 | External diff tool | ✓ |
 | Staging single lines, side-by-side diff, syntax highlighting | – (not yet in the backlog) |

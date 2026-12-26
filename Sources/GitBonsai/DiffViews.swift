@@ -17,7 +17,7 @@ final class DiffHeaderView: BarView {
         didSet {
             want(close, !isEmbedded)
             close.keyEquivalent = isEmbedded ? "" : "\u{1b}"
-            toggles.offer(isEmbedded ? [.invisibles] : [.invisibles, .wrapping])
+            toggles.offer(isEmbedded ? [.invisibles, .whitespace] : [.invisibles, .whitespace, .wrapping])
         }
     }
     var wrapsLines = false { didSet { toggles.set(.wrapping, on: wrapsLines) } }
@@ -30,9 +30,7 @@ final class DiffHeaderView: BarView {
     /// Takes the place of `modes` for a changed image.
     let imageModes = ModePicker(toolTip: String(localized: "diff.image.modeToolTip", defaultValue: "Compare the images side by side, with a swipe line or faded over each other", bundle: .module))
     private(set) var offeredImageModes: [ImageDiffMode] = []
-    let toggles = DiffToggles([.invisibles, .wrapping])
-    /// Options that change what the diff contains: word diff and which whitespace differences are left out.
-    let optionsButton = NSPopUpButton(frame: .zero, pullsDown: true)
+    let toggles = DiffToggles([.invisibles, .whitespace, .wrapping])
     private var options = DiffOptions()
     /// Previous and next hunk.
     let hunkSteps: NSSegmentedControl = {
@@ -52,7 +50,7 @@ final class DiffHeaderView: BarView {
     init() {
         leading = NSStackView(views: [indicator, title, badge, stat])
         // The image toggle sits right of every control its text mode shows or hides, so switching leaves it under the pointer.
-        trailing = NSStackView(views: [modes, toggles, optionsButton, hunkSteps, imageModes, fileAction, close])
+        trailing = NSStackView(views: [modes, toggles, hunkSteps, imageModes, fileAction, close])
         minimumTitle = title.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
         super.init(edge: .bottom)
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -70,10 +68,10 @@ final class DiffHeaderView: BarView {
             onImageModeChange?(offeredImageModes[index])
         }
         want(imageModes, false)
-        configureOptions()
         toggles.onChange = { [weak self] toggle, isOn in
             switch toggle {
             case .invisibles: self?.change { $0.showsInvisibles = isOn }
+            case .whitespace: self?.change { $0.ignoresWhitespace = isOn }
             case .wrapping: self?.onWrapsLinesChange?(isOn)
             }
         }
@@ -91,7 +89,7 @@ final class DiffHeaderView: BarView {
         leading.spacing = Theme.Space.m
         leading.setCustomSpacing(Theme.Space.s, after: indicator)
         trailing.spacing = Theme.Space.s
-        trailing.setCustomSpacing(Theme.Space.m, after: optionsButton)
+        trailing.setCustomSpacing(Theme.Space.m, after: toggles)
         trailing.setCustomSpacing(Theme.Space.m, after: imageModes)
         trailing.setCustomSpacing(Theme.Space.m, after: fileAction)
         for stack in [leading, trailing] {
@@ -127,7 +125,7 @@ final class DiffHeaderView: BarView {
             if picker.isCollapsed { missing -= picker.expandedWidth - picker.collapsedWidth }
         }
         missing -= titleWidth - minimumTitle.constant
-        for (group, stack) in [([stat], leading), ([badge], leading), ([optionsButton], trailing), ([toggles], trailing), ([hunkSteps], trailing), ([fileAction], trailing), ([modes], trailing)] as [([NSView], NSStackView)] {
+        for (group, stack) in [([stat], leading), ([badge], leading), ([toggles], trailing), ([hunkSteps], trailing), ([fileAction], trailing), ([modes], trailing)] as [([NSView], NSStackView)] {
             let isHidden = missing > 0
             for view in group where isWanted(view) {
                 if isHidden { missing -= ((view as? ModePicker)?.collapsedWidth ?? view.fittingSize.width) + gap(after: view, in: stack) }
@@ -163,42 +161,13 @@ final class DiffHeaderView: BarView {
         return custom == NSStackView.useDefaultSpacing ? stack.spacing : custom
     }
 
-    private func configureOptions() {
-        optionsButton.bezelStyle = .rounded
-        optionsButton.imagePosition = .imageOnly
-        optionsButton.toolTip = String(localized: "diff.toolbar.options", defaultValue: "Diff Options", bundle: .module, comment: "Tooltip of the menu with options of how a diff is shown")
-        showOptionStates()
-    }
-
-    /// The pull-down's first item is its face; the options follow from their data, with the current states.
     private func showOptionStates() {
         toggles.set(.invisibles, on: options.showsInvisibles)
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        let face = NSMenuItem()
-        face.image = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: optionsButton.toolTip)
-        menu.addItem(face)
-        MenuAdapter.items(optionEntries()).forEach(menu.addItem)
-        optionsButton.menu = menu
-    }
-
-    private func optionEntries() -> [[MenuEntry]] {
-        func option(_ title: String, isOn: Bool, toolTip: String?, _ edit: @escaping (inout DiffOptions) -> Void) -> MenuEntry {
-            var entry = MenuEntry(RefString(verbatim: title)) { [weak self] in self?.change(edit) }
-            entry.isChecked = isOn
-            entry.toolTip = toolTip
-            return entry
-        }
-        let words = option(String(localized: "diff.options.wordDiff", defaultValue: "Word diff", bundle: .module, comment: "Diff option: mark changed words within a line instead of whole lines"), isOn: options.wordDiff, toolTip: "git diff --word-diff") { $0.wordDiff.toggle() }
-        let ignoreAll = option(String(localized: "diff.options.ignoreWhitespace", defaultValue: "Ignore whitespace", bundle: .module, comment: "Diff option: leave out every whitespace difference, git diff -w"), isOn: options.whitespace.ignoring == .all, toolTip: "git diff -w --ignore-cr-at-eol") { $0.whitespace.ignoring = $0.whitespace.ignoring == .all ? .nothing : .all }
-        let ignoreAmount = option(String(localized: "diff.options.ignoreWhitespaceAmount", defaultValue: "Ignore whitespace changes", bundle: .module, comment: "Diff option: leave out changes in the amount of whitespace but not whitespace where there was none, git diff -b"), isOn: options.whitespace.ignoring == .changes, toolTip: "git diff -b --ignore-cr-at-eol") { $0.whitespace.ignoring = $0.whitespace.ignoring == .changes ? .nothing : .changes }
-        let blankLines = option(String(localized: "diff.options.ignoreBlankLines", defaultValue: "Ignore blank lines", bundle: .module, comment: "Diff option: leave out added or removed empty lines, git diff --ignore-blank-lines"), isOn: options.whitespace.ignoresBlankLines, toolTip: "git diff --ignore-blank-lines") { $0.whitespace.ignoresBlankLines.toggle() }
-        return [[words], [ignoreAll, ignoreAmount, blankLines]]
+        toggles.set(.whitespace, on: options.ignoresWhitespace)
     }
 
     private func change(_ edit: (inout DiffOptions) -> Void) {
         edit(&options)
-        showOptionStates()
         onOptionsChange?(options)
     }
 
@@ -224,9 +193,8 @@ final class DiffHeaderView: BarView {
         let hasLines = diff.map { !$0.isBinary && !$0.hunks.isEmpty } ?? false
         want(modes, hasLines)
         modes.show(DiffMode.allCases.map(\.title), selected: DiffMode.allCases.firstIndex(of: mode) ?? 0)
-        // A file whose changes the options leave out keeps the menu, so they can be turned off again.
-        want(optionsButton, hasLines || diff != nil && options.changesHunks)
-        want(toggles, hasLines)
+        // A file whose changes are all left out keeps the toggles, so they can be shown again.
+        want(toggles, hasLines || diff != nil && options.ignoresWhitespace)
         self.options = options
         showOptionStates()
         let hasHunks = (diff?.hunks.count ?? 0) > 1 && !isEmbedded
@@ -241,9 +209,9 @@ final class DiffHeaderView: BarView {
         want(imageModes, mode != nil && offered.count >= 2)
         guard let mode else { return }
         imageModes.show(offered.map(\.title), selected: offered.firstIndex(of: mode) ?? 0)
-        // The text of an SVG keeps "Diff | Whole file" and the options beside the image toggle.
+        // The text of an SVG keeps "Diff | Whole file" and the toggles beside the image toggle.
         guard mode != .text else { return }
-        for control in [modes, toggles, optionsButton, hunkSteps] as [NSView] { want(control, false) }
+        for control in [modes, toggles, hunkSteps] as [NSView] { want(control, false) }
     }
 
     @objc private func closeDiff(_ sender: Any?) { onClose?() }

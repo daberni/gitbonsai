@@ -170,14 +170,11 @@ final class DiffKeyRulesTests: XCTestCase {
         XCTAssertNil(CommandRules.stepHunk(commit), "a commit's diff can still be stepped through")
     }
 
-    func testWholeFileAndOptionsBlockHunkActionsButNotSteps() {
+    func testWholeFileBlocksHunkActionsButNotSteps() {
         var whole = unstaged
         whole.showsWholeFile = true
         XCTAssertEqual(CommandRules.stageHunk(whole), .wholeFileMode)
         XCTAssertNil(CommandRules.stepHunk(whole))
-        var words = unstaged
-        words.hunksChanged = true
-        XCTAssertEqual(CommandRules.discardHunk(words), .hunksChangedByOptions)
         var empty = unstaged
         empty.stops = 0
         XCTAssertEqual(CommandRules.stepHunk(empty), .noHunks)

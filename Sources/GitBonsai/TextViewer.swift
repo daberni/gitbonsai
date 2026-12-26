@@ -239,25 +239,12 @@ final class TextViewer: NSView {
         // A new text starts with one row for every line.
         linePositions = LinePositions(lineCount: content.document.lineCount, rowHeight: Theme.TextViewer.lineHeight)
         placeLines(of: content.document)
-        applyStruckMarks(content)
         textView.selectionManager.setSelectedRanges([])
         textView.layoutManager.setNeedsLayout()
         textView.needsLayout = true
         highlighting = TextViewerHighlighting(viewer: self, document: content.document, language: content.language)
         if !findBar.isHidden { findBar.searchAgain() }
         refresh()
-    }
-
-    /// Word diff marks that belong to one side only are struck through, in the text itself so the line keeps its width.
-    private func applyStruckMarks(_ content: Content) {
-        guard let storage = textView.textStorage else { return }
-        let struck = content.decorations.flatMap { line, decoration in
-            decoration.marks.filter(\.struck).map { mark in Self.range(of: mark.columns, inLine: line, of: content.document) }
-        }
-        guard !struck.isEmpty else { return }
-        storage.beginEditing()
-        for range in struck { storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: range) }
-        storage.endEditing()
     }
 
     static func range(of columns: Range<Int>, inLine line: Int, of document: TextDocument) -> NSRange {

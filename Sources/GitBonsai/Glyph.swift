@@ -32,6 +32,7 @@ enum Glyph: Hashable {
     case bonsaiPrunable
     case stashBowl
     case wrapLines
+    case ignoreWhitespace
     case pullRequestOpen
     case pullRequestDraft
     case pullRequestMerged

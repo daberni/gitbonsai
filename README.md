@@ -47,7 +47,7 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 - The unchanged lines before, between and after hunks expand step by step from either side, as context that is never staged.
 - The vertical scroll bar of the diff, the whole file and the conflict view marks added, removed and conflicted lines; click it to jump there.
 - Keyboard staging: in the file list Space stages or unstages the selected files and ⌘⌫ discards them (asks first), letters select files by name; in the diff s, u, Space and d stage, unstage, toggle and discard the selected lines, else the current hunk, with j/k for the next and previous hunk and n/p for the next and previous file.
-- Word diff, ignore whitespace, ignore changes in whitespace amount, ignore blank lines, and invisible characters (tabs, trailing spaces, CR, BOM, non-breaking spaces).
+- Ignore whitespace, with hunks and lines still staged, unstaged and discarded one by one, and invisible characters (tabs, trailing spaces, CR, BOM, non-breaking spaces).
 - Image diff side by side, as a swipe or as an onion skin, for PNG, JPEG, GIF, WebP, HEIC, TIFF, SVG, PDF and more.
 - Open a file in your diff tool, editor or default app.
 

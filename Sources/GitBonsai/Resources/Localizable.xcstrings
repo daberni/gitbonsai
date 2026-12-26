@@ -1932,23 +1932,6 @@
         }
       }
     },
-    "command.blocker.hunksChangedByOptions" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Word Diff oder Ignorieren-Optionen sind an"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Word Diff or Ignore options are on"
-          }
-        }
-      }
-    },
     "command.blocker.mergeAbove" : {
       "localizations" : {
         "de" : {
@@ -8437,19 +8420,19 @@
       }
     },
     "diff.empty.leftOutHint" : {
-      "comment" : "Below 'Only whitespace changed' while Ignore Whitespace or Ignore blank Lines is on",
+      "comment" : "Below 'Only whitespace changed'; names the toggle in the diff's header",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Diff-Optionen blenden diese Änderungen aus."
+            "value" : "„Whitespace ignorieren“ blendet diese Änderungen aus."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "The diff options hide these changes."
+            "value" : "Ignore whitespace hides these changes."
           }
         }
       }
@@ -8484,23 +8467,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "No changes"
-          }
-        }
-      }
-    },
-    "diff.empty.onlyBlankLines" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur Leerzeilen geändert"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Only blank lines changed"
           }
         }
       }
@@ -8729,24 +8695,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "renamed from %1$@ to %2$@ (similarity %3$lld %%)"
-          }
-        }
-      }
-    },
-    "diff.hunk.blockedByOptions" : {
-      "comment" : "Tooltip of the disabled hunk buttons while the diff options change the hunks",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wort-Diff und die Ignorieren-Optionen ausschalten, um einzelne Hunks zu stagen oder zu verwerfen. Ganze Dateien lassen sich weiterhin stagen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Turn off Word Diff and the Ignore options to stage or discard single hunks. Whole files can still be staged."
           }
         }
       }
@@ -9228,24 +9176,6 @@
         }
       }
     },
-    "diff.options.ignoreBlankLines" : {
-      "comment" : "Diff option: leave out added or removed empty lines, git diff --ignore-blank-lines",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leerzeilen ignorieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Ignore blank lines"
-          }
-        }
-      }
-    },
     "diff.options.ignoreWhitespace" : {
       "comment" : "Diff option: leave out every whitespace difference, git diff -w",
       "extractionState" : "extracted_with_value",
@@ -9253,31 +9183,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Leerraum ignorieren"
+            "value" : "Whitespace ignorieren"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Ignore whitespace"
-          }
-        }
-      }
-    },
-    "diff.options.ignoreWhitespaceAmount" : {
-      "comment" : "Diff option: leave out changes in the amount of whitespace but not whitespace where there was none, git diff -b",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leerraumänderungen ignorieren"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Ignore whitespace changes"
           }
         }
       }
@@ -9296,24 +9208,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Show invisible characters"
-          }
-        }
-      }
-    },
-    "diff.options.wordDiff" : {
-      "comment" : "Diff option: mark changed words within a line instead of whole lines",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wort-Diff"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Word diff"
           }
         }
       }
@@ -9488,24 +9382,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Next Hunk"
-          }
-        }
-      }
-    },
-    "diff.toolbar.options" : {
-      "comment" : "Tooltip of the menu with options of how a diff is shown",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diff-Optionen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Diff Options"
           }
         }
       }

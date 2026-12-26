@@ -13,7 +13,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Changed
 
 - The modes and options above a diff change only that file and stay while it is selected; files selected next start with the last choice.
-- Invisible characters are a button in the diff’s header instead of an entry in its options menu.
+- Invisible characters and Ignore whitespace are buttons in the diff’s header; the options menu is gone, and with it Word diff, Ignore whitespace changes and Ignore blank lines.
+- Hunks and lines can be staged, unstaged and discarded while Ignore whitespace is on; the hidden whitespace changes stay as they are.
 - Show sidebar and Show detail panel in the View menu keep their names and have a checkmark while the panel shows; the command bar calls them Toggle sidebar and Toggle detail panel.
 - The conflict view's Resolve… is a labelled split button: it opens the three columns or git's merge tool, marks the file resolved, or marks it resolved ignoring its conflicts; once every conflict is decided it reads Mark resolved.
 - A file one side deleted shows the other side's changes, and Resolve… offers only Keep File and Delete File.

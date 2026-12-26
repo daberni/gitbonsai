@@ -26,9 +26,8 @@ struct MachineDiff: Sendable {
     /// Lines of context around each change; git's default of 3 unless set.
     var context: Int32 = 3
     var algorithm: Algorithm = .myers
-    var whitespace = DiffWhitespace()
-    /// `--word-diff=porcelain`: changed words marked within their line; such hunks cannot be applied.
-    var words = false
+    /// `-w`: lines that differ only in whitespace read as unchanged, with the text of the new side. A changed line ending counts as whitespace too.
+    var ignoresWhitespace = false
 
     enum Algorithm: String, Sendable {
         case myers
@@ -54,8 +53,7 @@ struct MachineDiff: Sendable {
         if binary { args.append("--binary") }
         if forcesText { args.append("--text") }
         if nulTerminated { args.append("-z") }
-        args += whitespace.arguments
-        if words { args.append("--word-diff=porcelain") }
+        if ignoresWhitespace { args += ["-w", "--ignore-cr-at-eol"] }
         return args
     }
 

@@ -22,7 +22,7 @@ final class DiffHeaderTests: XCTestCase {
     }
 
     private func frames(_ header: DiffHeaderView) -> [String: NSRect] {
-        let views: [(String, NSView)] = [("title", header.title), ("modes", header.modes), ("options", header.optionsButton), ("toggles", header.toggles), ("steps", header.hunkSteps), ("images", header.imageModes), ("close", header.close)]
+        let views: [(String, NSView)] = [("title", header.title), ("modes", header.modes), ("toggles", header.toggles), ("steps", header.hunkSteps), ("images", header.imageModes), ("close", header.close)]
         return Dictionary(uniqueKeysWithValues: views.filter { $0.1.superview != nil && !$0.1.isHidden }.map { ($0.0, $0.1.convert($0.1.bounds, to: header)) })
     }
 
@@ -34,7 +34,7 @@ final class DiffHeaderTests: XCTestCase {
                 for source in [DiffSource.unstaged, .staged] {
                     let header = self.header(path: path, source: source, image: image)
                     lay(header, width: 2000)
-                    XCTAssertEqual(frames(header).keys.sorted(), (image == .sideBySide ? ["close", "images", "title"] : ["close", "modes", "options", "steps", "title", "toggles"] + (image == nil ? [] : ["images"])).sorted())
+                    XCTAssertEqual(frames(header).keys.sorted(), (image == .sideBySide ? ["close", "images", "title"] : ["close", "modes", "steps", "title", "toggles"] + (image == nil ? [] : ["images"])).sorted())
                     let closeWidth = header.close.frame.width
                     XCTAssertFalse(header.modes.isCollapsed)
                     XCTAssertFalse(header.imageModes.isCollapsed)
@@ -76,5 +76,14 @@ final class DiffHeaderTests: XCTestCase {
             XCTAssertEqual(picker.segments.selectedSegment, index)
         }
         XCTAssertEqual(chosen, [ImageDiffMode.swipe.title, DiffMode.allCases[0].title])
+    }
+
+    /// A file whose changes are all left out has no lines, but keeps the toggle that brings them back.
+    func testIgnoreWhitespaceStaysWhenItLeavesNothing() {
+        let header = self.header(path: "leaf.txt", hunks: 0)
+        XCTAssertTrue(header.toggles.isHidden)
+        header.show(FileSelection(path: "leaf.txt", originalPath: nil, source: .unstaged), diff: FileDiff(path: "leaf.txt", oldPath: nil, isNew: false, isDeleted: false, isBinary: false, hunks: [], rawHeader: Data()), mode: .diff, options: DiffOptions(ignoresWhitespace: true))
+        XCTAssertFalse(header.toggles.isHidden)
+        XCTAssertTrue(header.toggles.isSelected(forSegment: 1))
     }
 }

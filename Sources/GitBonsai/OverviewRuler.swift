@@ -31,11 +31,14 @@ struct OverviewMarks: Equatable {
         }
     }
 
-    /// The added and removed lines of `lines`, which start with line `first` of a text whose top is at `y`. A word diff line that holds both counts as removed.
+    /// The added and removed lines of `lines`, which start with line `first` of a text whose top is at `y`.
     mutating func add(_ lines: [DiffLine], from first: Int, of positions: LinePositions, at y: CGFloat) {
         for (index, line) in lines.enumerated() {
-            let changed = line.kind == .context ? line.segments.map(\.kind).filter { $0 != .context } : [line.kind]
-            let kind: Kind? = changed.contains(.removed) ? .removed : changed.contains(.added) ? .added : nil
+            let kind: Kind? = switch line.kind {
+            case .removed: .removed
+            case .added: .added
+            case .context: nil
+            }
             if let kind { add(kind, minY: y + positions.y(ofLine: first + index), height: positions.height(ofLine: first + index)) }
         }
     }

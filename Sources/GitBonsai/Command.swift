@@ -251,7 +251,6 @@ extension CommandRules.Blocker: LocalizedError {
         case .noHunks: LocalizedStringResource("command.blocker.noHunks", defaultValue: "No hunks", bundle: .module)
         case .wholeFileMode: LocalizedStringResource("command.blocker.wholeFileMode", defaultValue: "Only in the Diff mode", bundle: .module, comment: "Hunks are staged in the diff's Diff mode, not in its Whole file mode")
         case .onlyContextSelected: LocalizedStringResource("diff.lines.onlyContext", defaultValue: "Select added or removed lines to stage, unstage or discard them.", bundle: .module, comment: "Tooltip of the disabled line actions while only unchanged lines are selected")
-        case .hunksChangedByOptions: LocalizedStringResource("command.blocker.hunksChangedByOptions", defaultValue: "Word Diff or Ignore options are on", bundle: .module)
         case .notWorkingDirectory: LocalizedStringResource("command.blocker.notWorkingDirectory", defaultValue: "Not a change in the working directory", bundle: .module)
         case .notAllStageable: LocalizedStringResource("files.menu.notAllUnstaged", defaultValue: "Not every selected file has unstaged changes", bundle: .module)
         case .notAllUnstageable: LocalizedStringResource("files.menu.notAllStaged", defaultValue: "Not every selected file is staged", bundle: .module)

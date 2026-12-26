@@ -5,6 +5,8 @@ final class DiffToggles: NSSegmentedControl {
     enum Toggle {
         /// Of the shown file alone.
         case invisibles
+        /// Of the shown file alone.
+        case whitespace
         /// Of every file at once.
         case wrapping
     }
@@ -28,13 +30,14 @@ final class DiffToggles: NSSegmentedControl {
         self.toggles = toggles
         segmentCount = toggles.count
         for (index, toggle) in toggles.enumerated() {
-            let (image, title) = switch toggle {
-            case .invisibles: (NSImage(systemSymbolName: "paragraphsign", accessibilityDescription: nil), String(localized: "diff.options.invisibles", defaultValue: "Show invisible characters", bundle: .module, comment: "Diff option: mark tabs, trailing spaces, line endings and characters without a glyph"))
-            case .wrapping: (Glyph.wrapLines.templateImage(size: Theme.Icon.regular, accessibilityDescription: nil), String(localized: "command.wrapLines.title", defaultValue: "Wrap lines", bundle: .module))
+            let (image, title, command): (NSImage?, String, String?) = switch toggle {
+            case .invisibles: (NSImage(systemSymbolName: "paragraphsign", accessibilityDescription: nil), String(localized: "diff.options.invisibles", defaultValue: "Show invisible characters", bundle: .module, comment: "Diff option: mark tabs, trailing spaces, line endings and characters without a glyph"), nil)
+            case .whitespace: (Glyph.ignoreWhitespace.templateImage(size: Theme.Icon.regular, accessibilityDescription: nil), String(localized: "diff.options.ignoreWhitespace", defaultValue: "Ignore whitespace", bundle: .module, comment: "Diff option: leave out every whitespace difference, git diff -w"), "git diff -w --ignore-cr-at-eol")
+            case .wrapping: (Glyph.wrapLines.templateImage(size: Theme.Icon.regular, accessibilityDescription: nil), String(localized: "command.wrapLines.title", defaultValue: "Wrap lines", bundle: .module), nil)
             }
             image?.accessibilityDescription = title
             setImage(image, forSegment: index)
-            setToolTip(title, forSegment: index)
+            setToolTip([title, command].compactMap { $0 }.joined(separator: "\n"), forSegment: index)
             setSelected(false, forSegment: index)
         }
     }

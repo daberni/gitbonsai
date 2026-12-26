@@ -2,9 +2,10 @@ import Foundation
 
 extension Worktree {
     /// Stages, unstages or discards only the selected lines of `file`, given by hunk index and line index within the hunk, as shown from `source` (`.unstaged` or `.untracked` to stage or discard, `.staged` to unstage). Context lines in the selection are ignored; a selection without added or removed lines does nothing.
-    /// The patch comes from a fresh read without textconv and with `--binary`, so it carries the file's own bytes; when its hunks differ from the shown ones, nothing is applied and `LinePatchMismatch` is thrown.
+    /// The patch comes from a fresh read without textconv and with `--binary`, so it carries the file's own bytes; when its hunks differ from the shown ones, nothing is applied and `LinePatchMismatch` is thrown. Whitespace changes the diff left out stay where they are.
     public func apply(lines selection: [Int: IndexSet], of file: FileDiff, in source: DiffSource, _ direction: PatchDirection) async throws {
-        guard let applicable = try await applicableDiff(of: file, in: source), applicable.hunks.count == file.hunks.count, zip(applicable.hunks, file.hunks).allSatisfy({ $0.header == $1.header && $0.lines == $1.lines }) else { throw LinePatchMismatch() }
+        guard var applicable = try await applicableDiff(of: file, in: source), applicable.hunks.count == file.hunks.count, zip(applicable.hunks, file.hunks).allSatisfy({ $0.header == $1.header && $0.lines == $1.lines }) else { throw LinePatchMismatch() }
+        applicable = applicable.replacingHunks(with: try await matchingContext(of: applicable.hunks, in: applicable, to: direction))
         guard let patch = LinePatch.patch(of: applicable, selecting: selection, direction: direction) else { return }
         _ = try await runner.runWrite(direction.applyArguments, stdin: patch)
     }
@@ -13,6 +14,7 @@ extension Worktree {
     private func applicableDiff(of file: FileDiff, in source: DiffSource) async throws -> FileDiff? {
         var machineDiff = MachineDiff(.patch)
         machineDiff.binary = true
+        machineDiff.ignoresWhitespace = file.ignoresWhitespace
         let options = machineDiff.arguments
         let paths = [file.oldPath, file.path].compactMap { $0 }
         let result: GitCommandResult
@@ -27,11 +29,50 @@ extension Worktree {
         default:
             return nil
         }
-        return DiffParser.parse(result.stdout).first
+        return DiffParser.parse(result.stdout, ignoringWhitespace: file.ignoresWhitespace).first
+    }
+
+    /// The hunks with the context lines of the side a patch applies to. Without whitespace changes git prints the new side's text for lines that differ only in whitespace, so staging needs the index's lines in their place and throws `LinePatchMismatch` when they differ in more than whitespace; in reverse the new side is what is there.
+    func matchingContext(of hunks: [DiffHunk], in file: FileDiff, to direction: PatchDirection) async throws -> [DiffHunk] {
+        guard file.ignoresWhitespace, direction == .stage, let location = blobSides(of: file, in: .unstaged).old else { return hunks }
+        let old = try await blobData(at: location)
+        var oldLines = old.split(separator: 0x0A, omittingEmptySubsequences: false)
+        let endsWithNewline = oldLines.last?.isEmpty == true
+        if endsWithNewline { oldLines.removeLast() }
+        return try hunks.map { hunk in
+            var patch = Data(hunk.header.utf8) + Data([0x0A])
+            // git's "\ No newline" marker follows its line, so the raw lines are taken in step with the parsed ones.
+            var raw = hunk.rawPatch.split(separator: 0x0A, omittingEmptySubsequences: false).dropFirst()
+            for line in hunk.lines {
+                guard let printed = raw.popFirst() else { throw LinePatchMismatch() }
+                if raw.first?.first == UInt8(ascii: "\\") { raw.removeFirst() }
+                var bytes = Data(printed)
+                var missingNewline = line.missingNewline
+                if line.kind == .context, let number = line.oldNumber {
+                    // The replaced context always matches the index, so git can no longer notice that the index changed since the diff was read.
+                    guard oldLines.indices.contains(number - 1), Self.withoutWhitespace(oldLines[number - 1]) == Self.withoutWhitespace(printed.dropFirst()) else { throw LinePatchMismatch() }
+                    bytes = Data(" ".utf8) + oldLines[number - 1]
+                    missingNewline = number == oldLines.count && !endsWithNewline
+                }
+                patch += bytes + Data([0x0A])
+                if missingNewline { patch += Data("\\ No newline at end of file\n".utf8) }
+            }
+            return DiffHunk(oldStart: hunk.oldStart, oldCount: hunk.oldCount, newStart: hunk.newStart, newCount: hunk.newCount, section: hunk.section, lines: hunk.lines, header: hunk.header, rawPatch: patch)
+        }
+    }
+
+    /// The bytes `git diff -w` compares.
+    private static func withoutWhitespace(_ line: Data) -> Data {
+        line.filter { ![0x20, 0x09, 0x0A, 0x0D].contains($0) }
     }
 }
 
-/// Which way a patch of selected lines goes: into the index, out of it, or out of the working tree.
+private extension FileDiff {
+    func replacingHunks(with hunks: [DiffHunk]) -> FileDiff {
+        FileDiff(path: path, oldPath: oldPath, isCopy: isCopy, similarity: similarity, isNew: isNew, isDeleted: isDeleted, isBinary: isBinary, oldMode: oldMode, newMode: newMode, hunks: hunks, ignoresWhitespace: ignoresWhitespace, rawHeader: rawHeader)
+    }
+}
+
 /// Where a hunk or a selection of lines goes with `git apply`.
 public enum PatchDirection: Sendable {
     /// An unstaged or untracked diff, applied to the index.

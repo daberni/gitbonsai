@@ -2,7 +2,7 @@ import Foundation
 import System
 import GitEngine
 
-/// What the diff pane reads for the files it shows, one file or several stacked: the diffs with one git call per source, and per file the whole file or the word diff by its mode and options, the raw sides of an image, and the syntax colours.
+/// What the diff pane reads for the files it shows, one file or several stacked: the diffs with one git call per source, and per file the whole file by its mode, the raw sides of an image, and the syntax colours.
 /// It holds the settings of every selected file: a file that enters the selection starts with the last choice made in any diff and keeps its own until it leaves. It also holds the rules every diff view follows: a new selection shows each file even without changes, a reload drops files whose changes are gone and keeps what a file shows when its read fails.
 /// One read runs at a time; a newer one replaces it and keeps what the older one promised.
 @MainActor
@@ -26,10 +26,9 @@ package final class DiffViewModel {
     package struct Read: Sendable {
         package var diff: FileDiff?
         package var full: FileDiff?
-        package var words: FileDiff?
         package var encoding: WideTextEncoding?
         package var images: ImageSides?
-        /// The file changed, but only in what the whitespace options leave out; `diff` then has the file without hunks.
+        /// The file changed, but only in whitespace, which its options leave out; `diff` then has the file without hunks.
         package var onlyLeftOut = false
     }
 
@@ -128,18 +127,16 @@ package final class DiffViewModel {
         read([file], scroll: .start(sideways: false), dropsGone: false)
     }
 
-    /// Word diff and whitespace read the file again; invisibles only change how its lines are drawn.
+    /// Ignoring whitespace reads the file again; invisibles only change how its lines are drawn.
     package func setOptions(_ newOptions: DiffOptions, of file: FileSelection) {
         guard let old = settings[file]?.options, newOptions != old else { return }
         settings[file]?.options = newOptions
         // Only what changed here is the last choice; the file's other options may be older than those of another file.
         var last = preferences.options
         if newOptions.showsInvisibles != old.showsInvisibles { last.showsInvisibles = newOptions.showsInvisibles }
-        if newOptions.wordDiff != old.wordDiff { last.wordDiff = newOptions.wordDiff }
-        if newOptions.whitespace.ignoring != old.whitespace.ignoring { last.whitespace.ignoring = newOptions.whitespace.ignoring }
-        if newOptions.whitespace.ignoresBlankLines != old.whitespace.ignoresBlankLines { last.whitespace.ignoresBlankLines = newOptions.whitespace.ignoresBlankLines }
+        if newOptions.ignoresWhitespace != old.ignoresWhitespace { last.ignoresWhitespace = newOptions.ignoresWhitespace }
         preferences.options = last
-        if newOptions.readsDifferently(from: old) { read([file], scroll: .keep, dropsGone: false) }
+        if newOptions.ignoresWhitespace != old.ignoresWhitespace { read([file], scroll: .keep, dropsGone: false) }
     }
 
     /// Both sides of the image are already read.
@@ -243,7 +240,7 @@ package final class DiffViewModel {
 
     /// The whole file of `selection`, read as the "Whole file" mode reads it, once the "Diff" mode first shows unchanged lines between its hunks.
     package func wholeFile(of selection: FileSelection, options: DiffOptions) async throws -> FileDiff? {
-        try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, whitespace: options.whitespace, words: options.wordDiff)
+        try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, ignoringWhitespace: options.ignoresWhitespace)
     }
 
     // MARK: Highlighting
@@ -293,15 +290,15 @@ package final class DiffViewModel {
     /// The files whose diffs one git call reads.
     private struct Call: Hashable {
         let source: DiffSource
-        let whitespace: DiffWhitespace
+        let ignoresWhitespace: Bool
     }
 
-    /// Every file's read: the diffs with one git call per source and whitespace options, then for each file what its settings add. When a call fails, its files fail with that error.
+    /// Every file's read: the diffs with one git call per source and whitespace option, then for each file what its settings add. When a call fails, its files fail with that error.
     private nonisolated static func read(_ jobs: [Job], from worktree: Worktree) async -> [FileSelection: Result<Read, Error>] {
         var diffs: [FileSelection: Result<FileDiff?, Error>] = [:]
-        for (call, group) in Dictionary(grouping: jobs, by: { Call(source: $0.file.source, whitespace: $0.settings.options.whitespace) }) {
+        for (call, group) in Dictionary(grouping: jobs, by: { Call(source: $0.file.source, ignoresWhitespace: $0.settings.options.ignoresWhitespace) }) {
             do {
-                let found = try await worktree.diffs(of: group.map { ($0.file.path, $0.file.originalPath) }, in: call.source, whitespace: call.whitespace)
+                let found = try await worktree.diffs(of: group.map { ($0.file.path, $0.file.originalPath) }, in: call.source, ignoringWhitespace: call.ignoresWhitespace)
                 for job in group { diffs[job.file] = .success(found[job.file.path]) }
             } catch {
                 for job in group { diffs[job.file] = .failure(error) }
@@ -342,20 +339,17 @@ package final class DiffViewModel {
         return moved
     }
 
-    /// What the mode and options add to a file's diff. A file without a diff under a whitespace filter is checked with the plain diff, which tells changes the filter leaves out from no changes.
+    /// What the mode and options add to a file's diff. When ignoring whitespace leaves a file without a diff, the plain diff tells hidden changes from no changes.
     private nonisolated static func complete(_ job: Job, diff readDiff: FileDiff?, from worktree: Worktree) async throws -> Read {
         let (selection, mode, options) = (job.file, job.settings.mode, job.settings.options)
-        let whitespace = options.whitespace
-        async let full = mode == .file ? worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, whitespace: whitespace, words: options.wordDiff) : nil
-        async let words = mode == .diff && options.wordDiff ? worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, whitespace: whitespace, words: true) : nil
-        let (readFull, readWords) = try await (full, words)
+        let full = mode == .file ? try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, ignoringWhitespace: options.ignoresWhitespace) : nil
         guard let readDiff else {
             // git prints nothing for a file whose every change is left out; the plain diff tells it from a file without changes.
-            guard whitespace.isFiltering, let plain = try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source) else { return Read() }
+            guard options.ignoresWhitespace, let plain = try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source) else { return Read() }
             let withoutHunks = FileDiff(path: plain.path, oldPath: plain.oldPath, isCopy: plain.isCopy, similarity: plain.similarity, isNew: plain.isNew, isDeleted: plain.isDeleted, isBinary: plain.isBinary, oldMode: plain.oldMode, newMode: plain.newMode, hunks: [], rawHeader: Data())
             return Read(diff: withoutHunks, onlyLeftOut: true)
         }
-        var read = Read(diff: readDiff, full: readFull, words: readWords)
+        var read = Read(diff: readDiff, full: full)
         read.images = await imageSides(of: readDiff, selection: selection, from: worktree, loadingLarge: job.loadsLargeImages)
         if case .sides = read.images { return read }
         if readDiff.isBinary { read.encoding = await worktree.wideTextEncoding(of: readDiff, in: selection.source) }

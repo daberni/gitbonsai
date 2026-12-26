@@ -16,19 +16,10 @@ extension DiffViewController {
         let kept = fileViewer.content?.document.text == content.document.text ? fileViewer.textView.selectionManager.textSelections.map(\.range) : []
         fileViewer.show(content)
         if !kept.isEmpty { fileViewer.textView.selectionManager.setSelectedRanges(kept) }
-        if style.options.wordDiff {
-            // Word diff numbers follow the lines as shown, not the line diff's; navigation stops at each run of changed lines instead.
-            let changed = fileLines.map { $0.kind != .context || !$0.segments.isEmpty }
-            hunkStarts = changed.indices.filter { changed[$0] && ($0 == 0 || !changed[$0 - 1]) }.map { max(0, $0 - Self.contextAboveChange) }
-        } else {
-            // A hunk starts with the same line in both views, and a line's pair of old and new number occurs once in the file.
-            let lineOfNumbers = Dictionary(fileLines.enumerated().map { (NumberPair($1), $0) }, uniquingKeysWith: { first, _ in first })
-            hunkStarts = diff.hunks.compactMap { $0.lines.first.flatMap { lineOfNumbers[NumberPair($0)] } }
-        }
+        // A hunk starts with the same line in both views, and a line's pair of old and new number occurs once in the file.
+        let lineOfNumbers = Dictionary(fileLines.enumerated().map { (NumberPair($1), $0) }, uniquingKeysWith: { first, _ in first })
+        hunkStarts = diff.hunks.compactMap { $0.lines.first.flatMap { lineOfNumbers[NumberPair($0)] } }
     }
-
-    /// git's default context, so a jump in a word diff lands where the hunk would start.
-    static var contextAboveChange: Int { 3 }
 
     private func wholeFileContent() -> TextViewer.Content {
         diffContent(of: fileLines, language: selection.flatMap { SyntaxLanguage(path: $0.path) }) { self.style.change(ofFileLine: $0) }
@@ -51,17 +42,8 @@ extension DiffViewController {
         return TextViewer.Content(document: document, language: language, decorations: decorations, sideColumn: DiffSideColumn(lines: lines))
     }
 
-    /// The changed part of a paired line, or each changed word of a word diff line in the colour of its side.
+    /// The changed part of a paired line.
     private func marks(of line: DiffLine, change: IntralineChange?) -> [TextViewerDecoration.Mark] {
-        guard line.segments.isEmpty else {
-            var column = 0
-            return line.segments.compactMap { segment in
-                let length = segment.text.utf16.count
-                defer { column += length }
-                guard let tint = Self.tint(of: segment.kind) else { return nil }
-                return TextViewerDecoration.Mark(columns: column..<(column + length), tint: tint.withAlphaComponent(Theme.Diff.emphasisTint), struck: segment.kind == .removed)
-            }
-        }
         guard let tint = Self.tint(of: line.kind), let scalars = change?.range else { return [] }
         let columns = Self.utf16Columns(of: scalars, in: line.text)
         return [TextViewerDecoration.Mark(columns: columns, tint: tint.withAlphaComponent(Theme.Diff.emphasisTint))]

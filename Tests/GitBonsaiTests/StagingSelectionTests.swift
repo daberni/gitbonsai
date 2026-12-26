@@ -37,7 +37,7 @@ final class StagingSelectionTests: XCTestCase {
             close?()
         }
         controller.openFile(unstaged("b"))
-        try await waitUntil { self.controller.diff.selection == self.unstaged("b") && self.controller.diff.shown != nil }
+        try await waitUntil { self.controller.diff.selection == self.unstaged("b") && self.controller.diff.diff != nil }
         window.makeFirstResponder(fileTable)
         chosen = []
     }
@@ -59,12 +59,12 @@ final class StagingSelectionTests: XCTestCase {
         _ = await controller.viewModel.loader.reconcile()
         try await waitUntil { self.list?.models.contains { $0.selection == self.staged("a") } == true }
         controller.openFile(unstaged("c"))
-        try await waitUntil { self.controller.diff.selection == self.unstaged("c") && self.controller.diff.shown != nil }
+        try await waitUntil { self.controller.diff.selection == self.unstaged("c") && self.controller.diff.diff != nil }
         window.makeFirstResponder(fileTable)
         chosen = []
         fileTable?.keyDown(with: try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)))
         try await waitUntil { self.list?.models.contains { $0.selection == self.staged("c") } == true }
-        try await waitUntil { self.controller.diff.selection == self.unstaged("b") && self.controller.diff.shown?.path == "b.txt" }
+        try await waitUntil { self.controller.diff.selection == self.unstaged("b") && self.controller.diff.diff?.path == "b.txt" }
         try await Task.sleep(for: .milliseconds(400))
         XCTAssertEqual(controller.detail.files.selectedFiles, [unstaged("b")])
         XCTAssertEqual(chosen, [["b.txt"]], "the file above is chosen once, with nothing in between")
@@ -92,11 +92,11 @@ final class StagingSelectionTests: XCTestCase {
         _ = await controller.viewModel.loader.reconcile()
         try await waitUntil { self.list?.models.allSatisfy { $0.selection.source == .staged } == true }
         controller.openFile(staged("b"))
-        try await waitUntil { self.controller.diff.selection == self.staged("b") && self.controller.diff.shown != nil }
+        try await waitUntil { self.controller.diff.selection == self.staged("b") && self.controller.diff.diff != nil }
         chosen = []
         list?.onAction?([staged("b")], .unstage)
         try await waitUntil { (try? self.repo.git("diff", "--name-only")) == "b.txt" }
-        try await waitUntil { self.controller.diff.selection == self.staged("c") && self.controller.diff.shown?.path == "c.txt" }
+        try await waitUntil { self.controller.diff.selection == self.staged("c") && self.controller.diff.diff?.path == "c.txt" }
         try await Task.sleep(for: .milliseconds(400))
         XCTAssertEqual(controller.detail.files.selectedFiles, [staged("c")])
         XCTAssertEqual(chosen, [["c.txt"]])
@@ -106,7 +106,7 @@ final class StagingSelectionTests: XCTestCase {
     private func assertNextFileShown() async throws {
         try await waitUntil { (try? self.repo.git("diff", "--cached", "--name-only")) == "b.txt" }
         try await waitUntil { self.list?.models.count == 3 && self.list?.models.contains { $0.selection == self.staged("b") } == true }
-        try await waitUntil { self.controller.diff.selection == self.unstaged("c") && self.controller.diff.shown?.path == "c.txt" }
+        try await waitUntil { self.controller.diff.selection == self.unstaged("c") && self.controller.diff.diff?.path == "c.txt" }
         // Late reads of the staged file must not move or close anything.
         try await Task.sleep(for: .milliseconds(400))
         XCTAssertEqual(controller.detail.files.selectedFiles, [unstaged("c")])

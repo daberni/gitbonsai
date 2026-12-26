@@ -4,17 +4,14 @@ package struct DiffKeyState: Equatable {
     /// Hunks in the "Diff" mode, changes in the "Whole file" mode.
     package var stops: Int
     package var showsWholeFile: Bool
-    /// Word diff or ignored whitespace: the hunks shown do not match the file.
-    package var hunksChanged: Bool
     package var selectsOnlyContext: Bool
     package var isStageable: Bool
     package var isUnstageable: Bool
 
-    package init(hasFocus: Bool = false, stops: Int = 0, showsWholeFile: Bool = false, hunksChanged: Bool = false, selectsOnlyContext: Bool = false, isStageable: Bool = false, isUnstageable: Bool = false) {
+    package init(hasFocus: Bool = false, stops: Int = 0, showsWholeFile: Bool = false, selectsOnlyContext: Bool = false, isStageable: Bool = false, isUnstageable: Bool = false) {
         self.hasFocus = hasFocus
         self.stops = stops
         self.showsWholeFile = showsWholeFile
-        self.hunksChanged = hunksChanged
         self.selectsOnlyContext = selectsOnlyContext
         self.isStageable = isStageable
         self.isUnstageable = isUnstageable

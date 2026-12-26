@@ -69,7 +69,7 @@ final class DiffViewModelTests: XCTestCase {
 
     /// A file whose only change is whitespace has no diff under the filter, yet it still has changes, so a reload keeps it.
     func testWhitespaceFilterKeepsFilesWithOnlyLeftOutChanges() async throws {
-        preferences.options = DiffOptions(whitespace: DiffWhitespace(ignoring: .changes))
+        preferences.options = DiffOptions(ignoresWhitespace: true)
         model.show([file("spaces.txt")])
         _ = try await nextUpdate()
 
@@ -156,12 +156,11 @@ final class DiffViewModelTests: XCTestCase {
     /// The last choice is the control that was used, not everything its file shows with.
     func testTheLastChoiceLeavesOlderOnesOfTheFileOut() async throws {
         model.show([file("one.txt"), file("two.txt")])
-        model.setOptions(DiffOptions(wordDiff: true), of: file("one.txt"))
-        model.setOptions(DiffOptions(wordDiff: true, whitespace: DiffWhitespace(ignoring: .all)), of: file("two.txt"))
-        model.setOptions(DiffOptions(whitespace: DiffWhitespace(ignoring: .all)), of: file("two.txt"))
-        model.setOptions(DiffOptions(showsInvisibles: true, wordDiff: true), of: file("one.txt"))
+        model.setOptions(DiffOptions(ignoresWhitespace: true), of: file("one.txt"))
+        model.setOptions(DiffOptions(showsInvisibles: true), of: file("two.txt"))
+        model.setOptions(DiffOptions(), of: file("two.txt"))
 
-        XCTAssertEqual(preferences.options, DiffOptions(showsInvisibles: true, whitespace: DiffWhitespace(ignoring: .all)))
+        XCTAssertEqual(preferences.options, DiffOptions(ignoresWhitespace: true))
     }
 
     /// Staged and unstaged changes of a path are two entries, and a new file keeps its choice when it moves to its unstaged changes.

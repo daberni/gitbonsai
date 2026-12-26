@@ -361,34 +361,4 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         try await waitUntil { (try? String(contentsOf: url, encoding: .utf8)) == committed }
         XCTAssertEqual(tab.prompter.asked, ["Restore File?"])
     }
-
-    // MARK: Diff options
-
-    /// Ignoring all whitespace and only its amount exclude each other; the checkmarks follow the options.
-    func testDiffOptionsShowTheirStateAndExcludeEachOther() throws {
-        var options = DiffOptions()
-        options.whitespace.ignoring = .all
-        let header = DiffHeaderView()
-        let file = FileSelection(path: "file.txt", originalPath: nil, source: .unstaged)
-        header.show(file, diff: nil, mode: .diff, options: options)
-        var changed: DiffOptions?
-        header.onOptionsChange = { changed = $0 }
-
-        let menu = try XCTUnwrap(header.optionsButton.menu)
-        let items = menu.items.dropFirst()
-        XCTAssertEqual(items.map { $0.isSeparatorItem ? "|" : $0.title }, ["Word diff", "|", "Ignore whitespace", "Ignore whitespace changes", "Ignore blank lines"])
-        XCTAssertEqual(items.filter { $0.state == .on }.map(\.title), ["Ignore whitespace"])
-
-        let title = "Ignore whitespace changes"
-        let item = try XCTUnwrap(menu.item(withTitle: title))
-        menu.performActionForItem(at: menu.index(of: item))
-        XCTAssertEqual(changed?.whitespace.ignoring, .changes)
-
-        let updatedMenu = try XCTUnwrap(header.optionsButton.menu)
-        let checked = try XCTUnwrap(updatedMenu.item(withTitle: title))
-        XCTAssertEqual(checked.state, .on)
-        XCTAssertEqual(updatedMenu.item(withTitle: "Ignore whitespace")?.state, .off)
-        updatedMenu.performActionForItem(at: updatedMenu.index(of: checked))
-        XCTAssertEqual(changed?.whitespace.ignoring, .nothing, "choosing the checked option turns it off")
-    }
 }

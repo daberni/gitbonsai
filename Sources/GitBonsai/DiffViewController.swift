@@ -79,12 +79,7 @@ final class DiffViewController: NSObject, CommandProvider {
     let imageView = ImageDiffView()
     /// Both sides of a changed image, or nil for any other file.
     var images: ImageDiffContent?
-    /// The diff git applies hunks from, under the whitespace options.
     var diff: FileDiff?
-    /// The same changes as a word diff, read in the "Diff" mode while that option is on.
-    var words: FileDiff?
-    /// The hunks whose lines are shown.
-    var shown: FileDiff? { words ?? diff }
     /// The settings of the file shown, as it was read with them.
     var mode = DiffMode.diff
     var imageMode = ImageDiffMode.sideBySide
@@ -236,7 +231,7 @@ final class DiffViewController: NSObject, CommandProvider {
 
     /// Stages or unstages the hunk, or only its selected lines when it has some.
     func runHunkAction(_ index: Int) {
-        guard !style.options.changesHunks, let selection, let diff, diff.hunks.indices.contains(index) else { return }
+        guard let selection, let diff, diff.hunks.indices.contains(index) else { return }
         let lines = hunks.selectedLines(ofHunk: index)
         if !lines.isEmpty { return runLineAction(changedLines(lines, inHunk: index), inHunk: index, discarding: false) }
         if selection.isUnstageable { staging.unstage(diff.hunks[index], of: diff) } else { staging.stage(diff.hunks[index], of: diff) }
@@ -244,7 +239,7 @@ final class DiffViewController: NSObject, CommandProvider {
 
     /// Discards the hunk, or only its selected lines when it has some.
     func discardHunk(_ index: Int) {
-        guard !style.options.changesHunks, let selection, selection.isStageable, let diff, diff.hunks.indices.contains(index) else { return }
+        guard let selection, selection.isStageable, let diff, diff.hunks.indices.contains(index) else { return }
         let lines = hunks.selectedLines(ofHunk: index)
         if !lines.isEmpty { return runLineAction(changedLines(lines, inHunk: index), inHunk: index, discarding: true) }
         staging.discard(diff.hunks[index], of: diff, untracked: selection.source == .untracked)
@@ -289,18 +284,12 @@ final class DiffViewController: NSObject, CommandProvider {
         return min(max(0, hunks.offset(ofHunk: hunk)), lastOffset)
     }
 
-    /// Hunks of a word diff or a diff without some whitespace do not match the file; staging or discarding them needs the plain diff.
-    var hunkBlockedReason: String? {
-        guard style.options.changesHunks else { return nil }
-        return String(localized: "diff.hunk.blockedByOptions", defaultValue: "Turn off Word Diff and the Ignore options to stage or discard single hunks. Whole files can still be staged.", bundle: .module, comment: "Tooltip of the disabled hunk buttons while the diff options change the hunks")
-    }
-
     // MARK: - Commands
 
     var keyState: DiffKeyState {
         let showsWholeFile = pane == .file
         let onlyContext = hunks.selectedHunk.map { changedLines(hunks.selectedLines(ofHunk: $0), inHunk: $0).isEmpty } ?? false
-        return DiffKeyState(hasFocus: DiffRootView.focused(in: view.window) === view, stops: showsWholeFile ? hunkStarts.count : hunks.hunkCount, showsWholeFile: showsWholeFile, hunksChanged: style.options.changesHunks, selectsOnlyContext: onlyContext, isStageable: selection?.isStageable == true, isUnstageable: selection?.isUnstageable == true)
+        return DiffKeyState(hasFocus: DiffRootView.focused(in: view.window) === view, stops: showsWholeFile ? hunkStarts.count : hunks.hunkCount, showsWholeFile: showsWholeFile, selectsOnlyContext: onlyContext, isStageable: selection?.isStageable == true, isUnstageable: selection?.isUnstageable == true)
     }
 
     func stagingCommands() -> [Command] {

@@ -3,95 +3,193 @@ import XCTest
 @testable import GitEngine
 
 final class DiffWhitespaceTests: XCTestCase {
-    func testWordDiffMarksChangedWordsWithinTheLine() async throws {
-        let fixture = try FixtureRepo()
-        defer { fixture.remove() }
-        try fixture.commit("base", file: "text.txt", contents: "one two three\nkeep\nüber alles\n")
-        try fixture.write("text.txt", "one TWO three\nkeep\nübel straße alles\nnew line\n")
+    private var fixture: FixtureRepo!
 
-        let diff = try XCTUnwrapAsync(await fixture.worktree.diff(of: "text.txt", in: .unstaged, words: true))
-        let lines = try XCTUnwrap(diff.hunks.first?.lines)
-        XCTAssertEqual(lines.count, 4)
-        XCTAssertEqual(lines[0].kind, .context)
-        XCTAssertEqual(lines[0].segments, [DiffSegment(kind: .context, text: "one "), DiffSegment(kind: .removed, text: "two"), DiffSegment(kind: .added, text: "TWO"), DiffSegment(kind: .context, text: " three")])
-        XCTAssertEqual(lines[0].oldNumber, 1)
-        XCTAssertEqual(lines[0].newNumber, 1)
-        XCTAssertEqual(lines[1], DiffLine(kind: .context, text: "keep", oldNumber: 2, newNumber: 2))
-        XCTAssertEqual(lines[2].segments.filter { $0.kind == .added }.map(\.text), ["übel straße"])
-        XCTAssertEqual(lines[2].segments.filter { $0.kind == .removed }.map(\.text), ["über"])
-        XCTAssertEqual(lines[3], DiffLine(kind: .added, text: "new line", oldNumber: nil, newNumber: 4), "a line of only added words is an added line, without segments")
-        XCTAssertTrue(diff.hunks[0].rawPatch.isEmpty, "a word diff cannot be applied")
+    override func setUpWithError() throws {
+        fixture = try FixtureRepo(name: "whitespace")
     }
 
-    func testWordDiffOfRemovedLinesAndADeletedFile() async throws {
-        let fixture = try FixtureRepo()
-        defer { fixture.remove() }
-        try fixture.commit("base", file: "a.txt", contents: "first\nsecond\nthird\n")
-        try fixture.commit("gone", file: "b.txt", contents: "only\n")
-        try fixture.write("a.txt", "first\nthird\n")
-        try FileManager.default.removeItem(at: fixture.url.appendingPathComponent("b.txt"))
-
-        let removed = try XCTUnwrapAsync(await fixture.worktree.diff(of: "a.txt", in: .unstaged, words: true))
-        XCTAssertEqual(removed.hunks[0].lines.map(\.kind), [.context, .removed, .context])
-        XCTAssertEqual(removed.hunks[0].lines.map(\.newNumber), [1, nil, 2])
-        XCTAssertEqual(removed.hunks[0].lines.map(\.oldNumber), [1, 2, 3])
-
-        let deleted = try XCTUnwrapAsync(await fixture.worktree.diff(of: "b.txt", in: .unstaged, words: true))
-        XCTAssertTrue(deleted.isDeleted)
-        XCTAssertEqual(deleted.hunks[0].lines, [DiffLine(kind: .removed, text: "only", oldNumber: 1, newNumber: nil)])
+    override func tearDown() {
+        fixture.remove()
     }
 
-    /// git prints no "\ No newline" in porcelain word diffs of its own, but the marker is part of the format and binds to the line before it.
-    func testWordDiffNoNewlineMarkerAndALastLineWithoutTilde() throws {
-        let output = """
-        diff --git a/f b/f
-        index 1..2 100644
-        --- a/f
-        +++ b/f
-        @@ -1,2 +1,2 @@
-         a
-        ~
-        -b
-        +c
-        \\ No newline at end of file
-        ~
-         z
-        """
-        let diff = try XCTUnwrap(DiffParser.parse(Data(output.utf8), words: true).first)
-        let lines = diff.hunks[0].lines
-        XCTAssertEqual(lines.map(\.text), ["a", "bc", "z"])
-        XCTAssertEqual(lines[1].segments.map(\.kind), [.removed, .added])
-        XCTAssertEqual(lines[1].kind, .context, "a line of removed and added words exists on both sides")
-        XCTAssertFalse(lines[0].missingNewline)
-        XCTAssertTrue(lines[1].missingNewline)
-        XCTAssertEqual(lines[2], DiffLine(kind: .context, text: "z", oldNumber: 3, newNumber: 3), "a run at the end without its tilde still ends a line")
+    private func shown(_ source: DiffSource, path: String = "f.txt", originalPath: String? = nil) async throws -> FileDiff {
+        try XCTUnwrapAsync(await fixture.worktree.diff(of: path, originalPath: originalPath, in: source, ignoringWhitespace: true))
     }
 
-    func testIgnoringWhitespace() async throws {
-        let fixture = try FixtureRepo()
-        defer { fixture.remove() }
+    private func index(_ path: String = "f.txt") async throws -> String {
+        String(decoding: try await fixture.worktree.blobData(at: .object("\(":" + path)")), as: UTF8.self)
+    }
+
+    private func working(_ path: String = "f.txt") throws -> String { try String(contentsOf: fixture.url.appendingPathComponent(path), encoding: .utf8) }
+
+    private func changes(in hunk: DiffHunk, _ texts: String...) -> IndexSet {
+        IndexSet(hunk.lines.indices.filter { hunk.lines[$0].kind != .context && texts.contains(hunk.lines[$0].text) })
+    }
+
+    // Indentation, a changed line ending and inner spaces change right beside "b" and "f", the changes that show.
+    private let base = "a\nb\nc\nd\ne\nf\ng\n"
+    private let edited = "  a\nB\n\tc\nd\r\ne\nF\n g\n"
+
+    func testLeavesWhitespaceChangesOut() async throws {
         try fixture.commit("base", file: "code.txt", contents: "if x {\n\tcall()\n}\n")
         try fixture.write("code.txt", "if  x {\r\n    call ()\n\n}\n")
-
         let plain = try XCTUnwrapAsync(await fixture.worktree.diff(of: "code.txt", in: .unstaged))
         XCTAssertEqual(plain.stat, DiffStat(added: 3, removed: 2))
-        let changes = try XCTUnwrapAsync(await fixture.worktree.diff(of: "code.txt", in: .unstaged, whitespace: DiffWhitespace(ignoring: .changes)))
-        XCTAssertEqual(changes.stat, DiffStat(added: 2, removed: 1), "-b still sees whitespace where there was none, and the blank line")
-        let all = try XCTUnwrapAsync(await fixture.worktree.diff(of: "code.txt", in: .unstaged, whitespace: DiffWhitespace(ignoring: .all)))
-        XCTAssertEqual(all.stat, DiffStat(added: 1, removed: 0), "only the blank line is left")
-        let none = try await fixture.worktree.diff(of: "code.txt", in: .unstaged, whitespace: DiffWhitespace(ignoring: .all, ignoresBlankLines: true))
+        let ignoring = try await shown(.unstaged, path: "code.txt")
+        XCTAssertEqual(ignoring.stat, DiffStat(added: 1, removed: 0), "only the blank line is left")
+
+        try fixture.write("code.txt", "if  x {\r\n    call ()\n}\n")
+        let none = try await fixture.worktree.diff(of: "code.txt", in: .unstaged, ignoringWhitespace: true)
         XCTAssertNil(none, "a file whose only changes are whitespace has no diff")
     }
 
-    func testIgnoringWhitespaceInAnUntrackedFile() async throws {
-        let fixture = try FixtureRepo()
-        defer { fixture.remove() }
-        try fixture.commit("base")
-        try fixture.write("new.txt", "\n\nhello  world\n")
+    func testStagesAHunkWithoutTheWhitespaceChanges() async throws {
+        try fixture.commit("base", file: "f.txt", contents: base)
+        try fixture.write("f.txt", edited)
+        let file = try await shown(.unstaged)
+        XCTAssertEqual(file.hunks.count, 1)
 
-        let diff = try XCTUnwrapAsync(await fixture.worktree.diff(of: "new.txt", in: .untracked, whitespace: DiffWhitespace(ignoring: .all), words: true))
-        XCTAssertTrue(diff.isNew)
-        XCTAssertEqual(diff.hunks[0].lines.last?.text, "hello  world")
-        XCTAssertEqual(diff.hunks[0].lines.last?.kind, .added)
+        try await fixture.worktree.apply(file.hunks[0], of: file, .stage)
+
+        let staged = try await index()
+        XCTAssertEqual(staged, "a\nB\nc\nd\ne\nF\ng\n")
+        XCTAssertEqual(try working(), edited)
+        let left = try await fixture.worktree.diff(of: "f.txt", in: .unstaged, ignoringWhitespace: true)
+        XCTAssertNil(left, "only the hidden changes are left")
+    }
+
+    func testUnstagesAHunkWithoutTheWhitespaceChanges() async throws {
+        try fixture.commit("base", file: "f.txt", contents: base)
+        try fixture.write("f.txt", edited)
+        try fixture.git("add", "f.txt")
+        let file = try await shown(.staged)
+
+        try await fixture.worktree.apply(file.hunks[0], of: file, .unstage)
+
+        let staged = try await index()
+        XCTAssertEqual(staged, "  a\nb\n\tc\nd\r\ne\nf\n g\n")
+    }
+
+    func testDiscardsAHunkWithoutTheWhitespaceChanges() async throws {
+        try fixture.commit("base", file: "f.txt", contents: base)
+        try fixture.write("f.txt", edited)
+        let file = try await shown(.unstaged)
+
+        try await fixture.worktree.apply(file.hunks[0], of: file, .discard)
+
+        XCTAssertEqual(try working(), "  a\nb\n\tc\nd\r\ne\nf\n g\n")
+        let staged = try await index()
+        XCTAssertEqual(staged, base)
+    }
+
+    func testAppliesSelectedLinesInEveryDirection() async throws {
+        try fixture.commit("base", file: "f.txt", contents: base)
+        try fixture.write("f.txt", edited)
+        var file = try await shown(.unstaged)
+        try await fixture.worktree.apply(lines: [0: changes(in: file.hunks[0], "f", "F")], of: file, in: .unstaged, .stage)
+        let staged = try await index()
+        XCTAssertEqual(staged, "a\nb\nc\nd\ne\nF\ng\n")
+
+        file = try await shown(.unstaged)
+        try await fixture.worktree.apply(lines: [0: changes(in: file.hunks[0], "b", "B")], of: file, in: .unstaged, .discard)
+        XCTAssertEqual(try working(), "  a\nb\n\tc\nd\r\ne\nF\n g\n")
+
+        try fixture.write("f.txt", edited)
+        try fixture.git("add", "f.txt")
+        file = try await shown(.staged)
+        try await fixture.worktree.apply(lines: [0: changes(in: file.hunks[0], "b", "B")], of: file, in: .staged, .unstage)
+        let unstaged = try await index()
+        XCTAssertEqual(unstaged, "  a\nb\n\tc\nd\r\ne\nF\n g\n")
+    }
+
+    /// A block moved into a new scope: its lines are only indented, the lines around them are new.
+    func testStagesTheLinesAroundAnIndentedBlock() async throws {
+        try fixture.commit("base", file: "f.txt", contents: "start\none\ntwo\nend\n")
+        try fixture.write("f.txt", "start\nif x {\n    one\n    two\n}\nend\n")
+        let file = try await shown(.unstaged)
+        XCTAssertEqual(file.stat, DiffStat(added: 2, removed: 0))
+
+        try await fixture.worktree.apply(file.hunks[0], of: file, .stage)
+
+        let staged = try await index()
+        XCTAssertEqual(staged, "start\nif x {\none\ntwo\n}\nend\n")
+    }
+
+    /// The final newline counts as whitespace too, so either side can lack it on a line that reads as unchanged.
+    func testKeepsTheFinalNewlineOfTheSideItAppliesTo() async throws {
+        for (old, new) in [("a\nb\nc", "A\nb\nc\n"), ("a\nb\nc\n", "A\nb\nc")] {
+            try fixture.commit("base", file: "f.txt", contents: old)
+            try fixture.write("f.txt", new)
+            var file = try await shown(.unstaged)
+            try await fixture.worktree.apply(file.hunks[0], of: file, .stage)
+            let staged = try await index()
+            XCTAssertEqual(staged, "A" + old.dropFirst())
+            try fixture.git("reset", "-q")
+            file = try await shown(.unstaged)
+            try await fixture.worktree.apply(file.hunks[0], of: file, .discard)
+            XCTAssertEqual(try working(), "a" + new.dropFirst())
+        }
+    }
+
+    func testStagesLinesOfBytesThatAreNotUTF8() async throws {
+        let url = fixture.url.appendingPathComponent("f.txt")
+        try fixture.commit("base", file: "f.txt", contents: "x\n")
+        try Data([0xE4, 0x0A, 0x62, 0x0A]).write(to: url)
+        try fixture.git("commit", "-qam", "latin")
+        try Data([0x20, 0xE4, 0x0A, 0x42, 0x0A]).write(to: url)
+        let file = try await shown(.unstaged)
+
+        try await fixture.worktree.apply(file.hunks[0], of: file, .stage)
+
+        let staged = try await fixture.worktree.blobData(at: .object(":f.txt"))
+        XCTAssertEqual(staged, Data([0xE4, 0x0A, 0x42, 0x0A]))
+    }
+
+    func testUntrackedFileStagesInPart() async throws {
+        try fixture.commit("base")
+        try fixture.write("new.txt", "\n\nhello  world\nlast\n")
+        let file = try await shown(.untracked, path: "new.txt")
+        XCTAssertTrue(file.isNew)
+        XCTAssertEqual(file.stat.added, 4)
+
+        try await fixture.worktree.apply(lines: [0: changes(in: file.hunks[0], "hello  world")], of: file, in: .untracked, .stage)
+
+        let staged = try await index("new.txt")
+        XCTAssertEqual(staged, "hello  world\n")
+    }
+
+    func testRefusesWhenTheFileChangedSince() async throws {
+        try fixture.commit("base", file: "f.txt", contents: base)
+        try fixture.write("f.txt", edited)
+        let file = try await shown(.unstaged)
+        try fixture.write("f.txt", edited + "more\n")
+        do {
+            try await fixture.worktree.apply(lines: [0: changes(in: file.hunks[0], "f", "F")], of: file, in: .unstaged, .stage)
+            XCTFail("applied")
+        } catch is LinePatchMismatch {}
+        let staged = try await index()
+        XCTAssertEqual(staged, base)
+    }
+
+    /// The hunk only adds a line, so nothing but its context tells git that the index moved on.
+    func testRefusesAHunkWhenTheIndexChangedSince() async throws {
+        let shownLines = "a\nb\nc\nd\ne\nf\ng\nh\n"
+        try fixture.commit("base", file: "f.txt", contents: shownLines)
+        let edited = "a\nb\nc\nd\nNEW\n  e\nf\ng\nh\n"
+        try fixture.write("f.txt", edited)
+        let file = try await shown(.unstaged)
+        let moved = "x1\nx2\nx3\nx4\n" + shownLines
+        try fixture.write("f.txt", moved)
+        try fixture.git("add", "f.txt")
+        try fixture.write("f.txt", edited)
+
+        do {
+            try await fixture.worktree.apply(file.hunks[0], of: file, .stage)
+            XCTFail("applied")
+        } catch is LinePatchMismatch {}
+
+        let staged = try await index()
+        XCTAssertEqual(staged, moved)
     }
 }
