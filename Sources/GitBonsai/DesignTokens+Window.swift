@@ -44,6 +44,8 @@ extension Theme {
         static let radius = Radius.md
         static let titleInset: CGFloat = 18
         static let closeSlot: CGFloat = 28
+        /// Room for the warning sign before the name of a tab that could not be opened.
+        static let failedSlot = Icon.small + Space.s
         static let closeButton = Icon.regular
         static let closeGlyphInset: CGFloat = 3.5
         static let width: ClosedRange<CGFloat> = 96...240

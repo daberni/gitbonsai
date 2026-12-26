@@ -39,6 +39,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Pulling a branch that isn't checked out no longer holds up staging, status and diffs.
 - A GitHub remote that can't be reached no longer hides the pull requests of the others.
 - After "Stash changes and try again" the history follows HEAD.
+- A repository that can't be opened says why, and its saved tab stays, with a Retry button.
 
 ## [0.8.0] - 2026-12-17
 

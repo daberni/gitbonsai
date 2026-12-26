@@ -22,7 +22,7 @@ extension GitError {
         case .unreachable: resource = LocalizedStringResource("failure.reason.unreachable", defaultValue: "The server cannot be reached; check the network and the remote URL.", bundle: .module)
         case .authenticationFailed: resource = LocalizedStringResource("failure.reason.authenticationFailed", defaultValue: "Sign-in failed. Store the credentials in the credential helper or add the SSH key to the SSH agent.", bundle: .module)
         // A failure without a sentence of its own, and refusals the app answers by asking or retrying: when one reaches the user, git's words say it.
-        case .message, .unmergedBranch, .dirtyWorktree, .tagAlreadyExists, .rejectedNonFastForward, .staleLease, .divergedPull, .missingStash, .indexNotRestorable, .unbornBranch, .timedOut:
+        case .message, .unmergedBranch, .dirtyWorktree, .tagAlreadyExists, .rejectedNonFastForward, .staleLease, .divergedPull, .missingStash, .indexNotRestorable, .unbornBranch, .notARepository, .timedOut:
             let text = GitError.Kind.firstMessage(of: stderr)
             guard text.isEmpty else { return RefString(verbatim: text.prefix(1).uppercased() + text.dropFirst()) }
             resource = LocalizedStringResource("failure.reason.exitCode", defaultValue: "git reports an error (exit code \(Int(exitCode))).", bundle: .module)

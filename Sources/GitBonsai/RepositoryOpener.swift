@@ -8,16 +8,27 @@ import GitEngine
 struct RepositoryOpener {
     let settings: AppSettings
 
-    /// Resolves all folders at once and returns their worktrees in the order of `paths`, with nil for a folder outside any repository.
-    func worktrees(containing paths: [FilePath]) async -> [Worktree?] {
+    /// A folder to open and the worktree that contains it, or why git cannot open it.
+    struct Folder {
+        let path: FilePath
+        let worktree: Result<Worktree, any Error>
+
+        var error: (any Error)? {
+            if case .failure(let error) = worktree { error } else { nil }
+        }
+    }
+
+    /// Resolves all folders at once, in the order of `paths`.
+    func resolve(_ paths: [FilePath]) async -> [Folder] {
         let gitPath = settings.gitExecutable
-        return await withTaskGroup(of: (Int, Worktree?).self) { group in
+        return await withTaskGroup(of: (Int, Folder).self) { group in
             for (index, path) in paths.enumerated() {
-                group.addTask { (index, try? await Worktree.open(containing: path, gitPath: gitPath)) }
+                // `Result` instead of a `do`/`catch` that returns from both branches: Swift 6.4.4 loses the index with that in optimized builds.
+                group.addTask { (index, Folder(path: path, worktree: await Result { try await Worktree.open(containing: path, gitPath: gitPath) })) }
             }
-            var worktrees = [Worktree?](repeating: nil, count: paths.count)
-            for await (index, worktree) in group { worktrees[index] = worktree }
-            return worktrees
+            var folders: [(Int, Folder)] = []
+            for await folder in group { folders.append(folder) }
+            return folders.sorted { $0.0 < $1.0 }.map(\.1)
         }
     }
 
@@ -56,10 +67,32 @@ struct RepositoryOpener {
         alert.beginSheetModal(for: window)
     }
 
-    func reportNotARepository(_ path: FilePath, on window: NSWindow) {
+    /// One alert names every folder that could not be opened and why.
+    func reportFailures(_ failures: [(path: FilePath, error: any Error)], on window: NSWindow) {
         let alert = NSAlert()
-        alert.messageText = String(localized: "repository.open.notRepositoryTitle", defaultValue: "Not a Git Repository", bundle: .module)
-        alert.informativeText = String(localized: "repository.open.notRepositoryInfo", defaultValue: "\(path.abbreviated) isn't inside a repository.", bundle: .module)
+        alert.messageText = String(localized: "repository.open.failedTitle", defaultValue: "\(failures.count) folders couldn't be opened", bundle: .module)
+        alert.informativeText = failures.map { path, error in
+            Self.knownReason(error, folder: path) ?? String(localized: "repository.open.failedInfo", defaultValue: "\(path.abbreviated): \(Self.details(error))", bundle: .module, comment: "A folder that could not be opened; the arguments are its path and git's error output")
+        }.joined(separator: "\n\n")
         alert.beginSheetModal(for: window)
+    }
+
+    /// What the tab of a folder that could not be opened shows; a click on its button tries again.
+    static func placeholder(for error: any Error, folder: FilePath) -> EmptyStateView.Content {
+        let known = knownReason(error, folder: folder)
+        let reason = known ?? details(error)
+        let retry = EmptyStateView.Content.Action(title: String(localized: "diff.failed.retry", defaultValue: "Retry", bundle: .module), identifier: "tab.retry")
+        return EmptyStateView.Content(title: String(localized: "window.tabs.unopenedTitle", defaultValue: "The repository couldn't be opened", bundle: .module, comment: "In a tab whose folder could not be opened, above the reason"), detail: reason.split(whereSeparator: \.isNewline).map(String.init), detailIsCode: known == nil, toolTip: reason, action: retry)
+    }
+
+    /// A sentence of the app's own; nil where git's words say it.
+    private static func knownReason(_ error: any Error, folder: FilePath) -> String? {
+        if error is MissingWorkingDirectory { return String(localized: "repository.open.missingInfo", defaultValue: "\(folder.abbreviated) no longer exists.", bundle: .module) }
+        if (error as? GitError)?.kind == .notARepository { return String(localized: "repository.open.notRepositoryInfo", defaultValue: "\(folder.abbreviated) isn't inside a repository.", bundle: .module) }
+        return nil
+    }
+
+    private static func details(_ error: any Error) -> String {
+        (error as? GitError)?.details ?? error.localizedDescription
     }
 }

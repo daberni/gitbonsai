@@ -16689,6 +16689,82 @@
         }
       }
     },
+    "repository.open.failedInfo" : {
+      "comment" : "A folder that could not be opened; the arguments are its path and git's error output",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "repository.open.failedTitle" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "1 Ordner konnte nicht geöffnet werden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Ordner konnten nicht geöffnet werden"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "1 folder couldn't be opened"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld folders couldn't be opened"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "repository.open.missingInfo" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ existiert nicht mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ no longer exists."
+          }
+        }
+      }
+    },
     "repository.open.notRepositoryInfo" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -16702,23 +16778,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%@ isn't inside a repository."
-          }
-        }
-      }
-    },
-    "repository.open.notRepositoryTitle" : {
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein Git-Repository"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Not a Git Repository"
           }
         }
       }
@@ -20814,6 +20873,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Search tabs"
+          }
+        }
+      }
+    },
+    "window.tabs.unopenedTitle" : {
+      "comment" : "In a tab whose folder could not be opened, above the reason",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Repository konnte nicht geöffnet werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The repository couldn't be opened"
           }
         }
       }

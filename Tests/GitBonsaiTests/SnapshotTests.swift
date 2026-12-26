@@ -2,7 +2,7 @@ import GitBonsaiTestSupport
 import System
 import AppKit
 import XCTest
-import GitEngine
+@testable import GitEngine
 import Hosting
 @testable import GitBonsai
 @testable import GitBonsaiCore
@@ -617,6 +617,27 @@ final class SnapshotTests: XCTestCase {
             try Snapshot.assert(sheet: window, named: "failure-\(name)")
             SheetUI.dismiss(on: parent)
             _ = await presentation.value
+        }
+    }
+
+    /// A saved tab whose folder is gone, and one with a broken configuration and a path longer than the text column.
+    func testTabThatCouldNotBeOpened() throws {
+        let long = FilePath("/Volumes/Archive/customers/a-rather-long-customer-name/projects/2026/garden-planner")
+        let broken = GitError(arguments: ["rev-parse"], exitCode: 128, stderr: "fatal: bad config line 1 in file \(long)/.git/config")
+        for (name, look) in Self.looks {
+            for (kind, error, folder) in [("missing", MissingWorkingDirectory(path: "/Volumes/Archive/garden") as any Error, FilePath("/Volumes/Archive/garden")), ("broken", broken, long)] {
+                let bar = TabBarView(frame: CGRect(x: 0, y: 500 - TabBarView.height, width: 800, height: TabBarView.height))
+                bar.items = [.init(title: "bonsai", toolTip: nil), .init(title: folder.name, toolTip: nil, hasFailed: true), .init(title: "roots", toolTip: nil, hasFailed: true)]
+                bar.activeIndex = 1
+                let placeholder = EmptyStateView(frame: CGRect(x: 0, y: 0, width: 800, height: 500 - TabBarView.height))
+                placeholder.show(RepositoryOpener.placeholder(for: error, folder: folder))
+                let view = NSView(frame: CGRect(x: 0, y: 0, width: 800, height: 500))
+                view.addSubview(bar)
+                view.addSubview(placeholder)
+                let window = Snapshot.window(for: view, size: view.frame.size, appearance: look)
+                try Snapshot.assert(view, named: "tab-unopened-\(kind)-\(name)")
+                window.close()
+            }
         }
     }
 

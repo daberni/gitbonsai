@@ -25,7 +25,7 @@ public struct GitError: Error, Sendable, CustomStringConvertible {
             true
         case .couldNotApply, .couldNotRevert, .conflicts, .emptyStep, .authenticationFailed, .unreachable,
              .unmergedBranch, .dirtyWorktree, .tagAlreadyExists, .rejectedNonFastForward, .staleLease, .divergedPull, .missingStash,
-             .refMoved, .indexNotRestorable, .unbornBranch, .timedOut, .message:
+             .refMoved, .indexNotRestorable, .unbornBranch, .notARepository, .timedOut, .message:
             false
         }
     }
@@ -79,6 +79,8 @@ public struct GitError: Error, Sendable, CustomStringConvertible {
         case indexNotRestorable
         /// `git log` on a branch without any commit yet.
         case unbornBranch
+        /// The folder lies in no repository.
+        case notARepository
         /// The command was stopped because it did not finish in time.
         case timedOut
         /// Anything else: git's first `fatal:` or `error:` line, or its first line.
@@ -127,6 +129,8 @@ public struct GitError: Error, Sendable, CustomStringConvertible {
             if says("is no longer in the stash list") { return .missingStash }
             if says("Conflicts in index", "Try without --index") { return .indexNotRestorable }
             if says("does not have any commits") { return .unbornBranch }
+            // A `.git` file that points nowhere is "not a git repository: <path>" and keeps git's words.
+            if says("not a git repository (or any") { return .notARepository }
             return nil
         }
 

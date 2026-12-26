@@ -80,7 +80,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     func activate(_ index: Int) {
         guard let tab = tabs.activate(index) else { return }
-        Log.window.info("show tab \(index, privacy: .public): \(tab.repository?.repositoryPath.string ?? "empty", privacy: .private)")
+        Log.window.info("show tab \(index, privacy: .public): \(tab.path?.string ?? "empty", privacy: .private)")
         if let welcome = tab.welcome {
             welcome.recents = store.recentRepositories
             welcome.openPaths = tabs.repositoryPaths
@@ -99,8 +99,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     private func close(_ index: Int) {
         guard tabs.indices.contains(index) else { return }
-        Log.window.info("close tab \(index, privacy: .public): \(self.tabs[index].repository?.repositoryPath.string ?? "empty", privacy: .private)")
-        if let path = tabs[index].repository?.repositoryPath { closedTabs.push(path: path, index: index) }
+        Log.window.info("close tab \(index, privacy: .public): \(self.tabs[index].path?.string ?? "empty", privacy: .private)")
+        if let path = tabs[index].path { closedTabs.push(path: path, index: index) }
         tabs[index].repository?.closed()
         guard let next = tabs.remove(at: index) else {
             newTab()
@@ -137,7 +137,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         welcome.onClone = { [weak self] in self?.cloneRepository() }
         welcome.onNewRepository = { [weak self] in self?.newRepository() }
         welcome.onOpenSettings = { [weak self] in self?.openSettings(.general) }
-        let tab = WindowTab(welcome: welcome)
+        let tab = WindowTab(.welcome(welcome))
         activate(tabs.append(tab))
     }
 
@@ -209,7 +209,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var recentRepositories: [FilePath] { store.recentRepositories }
 
     var diagnosticsNames: DiagnosticsExport.Names {
-        var names = DiagnosticsExport.Names(repositoryPaths: store.recentRepositories.map(\.string))
+        var names = DiagnosticsExport.Names(repositoryPaths: (store.recentRepositories + tabs.tabs.compactMap(\.path)).map(\.string))
         for index in tabs.indices {
             guard let state = tabs[index].repository?.viewModel.state else { continue }
             names.repositoryPaths += [state.worktree.path.string, state.repository.mainWorktreePath.string, state.repository.commonDirectory.string] + state.snapshot.worktrees.map(\.worktree.path.string)
@@ -312,7 +312,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    /// Repository commands of the active tab first, then the window's own. The empty tab only gets the window's.
+    /// Repository commands of the active tab first, then the window's own. A tab without a repository only gets the window's.
     func allCommands() -> [Command] {
         (activeRepository?.allCommands() ?? []) + windowCommands()
     }

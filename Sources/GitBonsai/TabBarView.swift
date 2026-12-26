@@ -7,6 +7,8 @@ final class TabBarView: NSView, NSViewToolTipOwner {
     struct Item: Equatable {
         let title: String
         let toolTip: String?
+        /// The tab's folder could not be opened.
+        var hasFailed = false
         /// A fetch runs in the tab's repository.
         var isFetching = false
         /// How far it has come; nil while git reports no share yet.
@@ -69,7 +71,7 @@ final class TabBarView: NSView, NSViewToolTipOwner {
         super.layout()
         let attributes: [NSAttributedString.Key: Any] = [.font: Theme.bodyStrong]
         var widths = items.map { item -> CGFloat in
-            let natural = ceil((item.title as NSString).size(withAttributes: attributes).width) + M.titleInset + M.closeSlot
+            let natural = ceil((item.title as NSString).size(withAttributes: attributes).width) + M.titleInset + M.closeSlot + (item.hasFailed ? M.failedSlot : 0)
             return min(max(natural, M.width.lowerBound), M.width.upperBound)
         }
         let available = bounds.width - leadingInset - M.newTabSlot - Theme.Space.m
@@ -181,14 +183,18 @@ final class TabBarView: NSView, NSViewToolTipOwner {
             }
 
             let showsClose = isHovered
-            let textWidth = frame.width - M.titleInset - (showsClose ? M.closeSlot : Theme.Cell.leading)
+            let titleX = frame.minX + M.titleInset + (items[index].hasFailed ? M.failedSlot : 0)
+            let textWidth = frame.maxX - titleX - (showsClose ? M.closeSlot : Theme.Cell.leading)
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineBreakMode = .byTruncatingTail
             let attributes: [NSAttributedString.Key: Any] = [.font: isActive ? Theme.bodyStrong : Theme.body, .foregroundColor: isActive ? Theme.ink : Theme.inkMuted, .paragraphStyle: paragraph]
             let title = NSAttributedString(string: items[index].title, attributes: attributes)
             let textHeight = title.size().height
-            title.draw(in: CGRect(x: frame.minX + M.titleInset, y: frame.midY - textHeight / 2, width: max(textWidth, 0), height: textHeight))
+            title.draw(in: CGRect(x: titleX, y: frame.midY - textHeight / 2, width: max(textWidth, 0), height: textHeight))
 
+            if items[index].hasFailed {
+                Glyph.warning.draw(in: CGRect(x: frame.minX + M.titleInset, y: frame.midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: Theme.clay, context: context)
+            }
             if showsClose {
                 let box = closeFrame(in: frame)
                 if hover == .close(index) {

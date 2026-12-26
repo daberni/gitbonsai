@@ -2,26 +2,58 @@ import GitBonsaiCore
 import System
 import AppKit
 
-/// One tab of the window: a repository or, until one is chosen, the welcome view.
+/// One tab of the window: a repository, the welcome view until one is chosen, or a saved folder that could not be opened.
 @MainActor
 final class WindowTab {
-    let repository: RepositoryViewController?
-    let welcome: WelcomeView?
-    var isLoaded = false
-
-    init(repository: RepositoryViewController) {
-        self.repository = repository
-        welcome = nil
+    enum Content {
+        case repository(RepositoryViewController)
+        case welcome(WelcomeView)
+        case unopened(FilePath, EmptyStateView)
     }
 
-    init(welcome: WelcomeView) {
-        repository = nil
-        self.welcome = welcome
-        isLoaded = true
+    let content: Content
+    var isLoaded: Bool
+
+    init(_ content: Content) {
+        self.content = content
+        if case .repository = content { isLoaded = false } else { isLoaded = true }
     }
 
-    var title: String { repository?.name ?? String(localized: "window.tabs.untitled", defaultValue: "New tab", bundle: .module) }
-    var view: NSView { repository?.view ?? welcome ?? NSView() }
+    var repository: RepositoryViewController? { if case .repository(let controller) = content { controller } else { nil } }
+    var welcome: WelcomeView? { if case .welcome(let view) = content { view } else { nil } }
+
+    /// The folder the tab stands for; nil for the welcome tab.
+    var path: FilePath? {
+        switch content {
+        case .repository(let controller): controller.repositoryPath
+        case .welcome: nil
+        case .unopened(let path, _): path
+        }
+    }
+
+    var title: String {
+        switch content {
+        case .repository(let controller): controller.name
+        case .welcome: String(localized: "window.tabs.untitled", defaultValue: "New tab", bundle: .module)
+        case .unopened(let path, _): path.name
+        }
+    }
+
+    var view: NSView {
+        switch content {
+        case .repository(let controller): controller.view
+        case .welcome(let view): view
+        case .unopened(_, let view): view
+        }
+    }
+
+    var barItem: TabBarView.Item {
+        var item = TabBarView.Item(title: title, toolTip: path?.abbreviated)
+        if case .unopened = content { item.hasFailed = true }
+        item.isFetching = repository?.isFetching ?? false
+        item.fetchProgress = repository?.fetchProgress
+        return item
+    }
 }
 
 /// The tabs of the window in their order and which one is active.
@@ -41,8 +73,8 @@ struct TabList {
         tabs.firstIndex { $0 === tab }
     }
 
-    func index(showing repositoryPath: FilePath) -> Int? {
-        tabs.firstIndex { $0.repository?.repositoryPath == repositoryPath }
+    func index(showing path: FilePath) -> Int? {
+        tabs.firstIndex { $0.path == path }
     }
 
     var repositoryPaths: Set<FilePath> { Set(tabs.compactMap { $0.repository?.repositoryPath }) }
@@ -54,6 +86,10 @@ struct TabList {
         guard tabs.indices.contains(index) else { return nil }
         activeIndex = index
         return tabs[index]
+    }
+
+    mutating func replace(at index: Int, with tab: WindowTab) {
+        tabs[index] = tab
     }
 
     mutating func append(_ tab: WindowTab) -> Int {
@@ -95,15 +131,13 @@ struct TabList {
     }
 
     var barItems: [TabBarView.Item] {
-        tabs.map { tab in
-            TabBarView.Item(title: tab.title, toolTip: tab.repository.map { $0.repositoryPath.abbreviated }, isFetching: tab.repository?.isFetching ?? false, fetchProgress: tab.repository?.fetchProgress)
-        }
+        tabs.map(\.barItem)
     }
 
-    /// The repositories to restore next launch and the active one among them; welcome tabs are not saved.
+    /// The folders to restore next launch and the active one among them; welcome tabs are not saved.
     var session: (paths: [FilePath], active: Int) {
-        let repositoryIndices = tabs.indices.filter { tabs[$0].repository != nil }
-        let paths = repositoryIndices.compactMap { tabs[$0].repository?.repositoryPath }
-        return (paths, repositoryIndices.firstIndex(of: activeIndex) ?? 0)
+        let savedIndices = tabs.indices.filter { tabs[$0].path != nil }
+        let paths = savedIndices.compactMap { tabs[$0].path }
+        return (paths, savedIndices.firstIndex(of: activeIndex) ?? 0)
     }
 }
