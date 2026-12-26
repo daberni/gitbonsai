@@ -45,7 +45,7 @@ extension SidebarView: NSOutlineViewDelegate {
             rowView.takesHover = true
         case .row(let row):
             rowView.mark = row.isCheckedOut ? .current : .none
-            rowView.takesHover = row.target != nil || row.slot == .chevronRight
+            rowView.takesHover = row.target != nil || node.isExpandable
         }
         return rowView
     }
@@ -79,7 +79,7 @@ extension SidebarView: NSOutlineViewDelegate {
         case .worktree(let info, _):
             if let head = info.worktree.headSHA { onSelectCommit?(head) }
         case .row(let row):
-            if let target = row.target.map({ ObjectName($0) }), row.ref != nil || target == HistoryRows.wipID || target == model?.headSHA, !node.isExpandable { onSelectCommit?(target) }
+            if case .commit(let commit) = row.target { onSelectCommit?(commit) }
         case .header:
             break
         }

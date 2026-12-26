@@ -199,7 +199,7 @@ final class SidebarCellView: NSView {
             }
             if let slotGlyph = row.slot {
                 let inset = slotGlyph == .chevronRight ? M.slotChevronInset : M.slotInset
-                slotGlyph.draw(in: slot.insetBy(dx: inset, dy: inset), color: row.slotColor ?? Theme.inkMuted, context: context)
+                slotGlyph.draw(in: slot.insetBy(dx: inset, dy: inset), color: row.isCheckedOut ? Theme.moss : Theme.inkMuted, context: context)
             }
             // A folder counts its branches only while they are hidden.
             let value = node.isExpandable && isExpanded ? "" : row.value
@@ -211,7 +211,7 @@ final class SidebarCellView: NSView {
             }
             // The add-remote row is the one exception to the grid: its text starts right after the plus.
             let x = row.ghost ? columnB.minX : textX + row.indent
-            drawText(row.text, font: row.strong ? Theme.bodyStrong : Theme.body, color: row.ghost ? Theme.inkFaint : Theme.ink, x: x, midY: rect.midY, maxX: limit)
+            drawText(row.text, font: row.isCheckedOut ? Theme.bodyStrong : Theme.body, color: row.ghost ? Theme.inkFaint : Theme.ink, x: x, midY: rect.midY, maxX: limit)
         }
     }
 

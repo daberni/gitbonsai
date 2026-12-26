@@ -200,15 +200,11 @@ final class SidebarView: NSView {
             // Same as a branch row: one click shows where it stands in the history, a double click goes there.
             if let head = info.worktree.headSHA { onSelectCommit?(head) }
         case .row(let entry):
-            guard let target = entry.target else { break }
-            if target == SidebarItem.addRemoteTarget {
-                onAddRemote?()
-            } else if let panel = SidebarPanel(target: target) {
-                onOpenPanel?(panel, anchor(ofRow: row))
-            } else if node.isExpandable {
-                toggle(node)
-            } else {
-                onSelectCommit?(ObjectName(target))
+            switch entry.target {
+            case .commit(let commit): onSelectCommit?(commit)
+            case .panel(let panel): onOpenPanel?(panel, anchor(ofRow: row))
+            case .addRemote: onAddRemote?()
+            case nil: toggle(node)
             }
         }
     }

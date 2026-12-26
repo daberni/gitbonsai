@@ -5,15 +5,8 @@ import GitEngine
 import Hosting
 
 /// Lists that open from a sidebar row in a popover instead of in the tree.
-enum SidebarPanel: String {
+enum SidebarPanel {
     case tags, stashes
-
-    var target: String { "panel:" + rawValue }
-
-    init?(target: String) {
-        guard target.hasPrefix("panel:") else { return nil }
-        self.init(rawValue: String(target.dropFirst("panel:".count)))
-    }
 }
 
 /// What a section header shows before its title: a glyph, or for a remote its owner's picture.
@@ -40,12 +33,18 @@ enum SidebarItem {
 
     /// Section keys of remotes start with this, followed by the remote's name.
     static let remotePrefix = "remote:"
-    /// The target of the "Add Remote…" row.
-    static let addRemoteTarget = "action:addRemote"
 }
 
 /// A line of the sidebar other than a header or worktree: a branch, a folder of branches, or an entry that opens something.
 struct SidebarRow {
+    /// What a click selects or opens.
+    enum Target {
+        /// A commit in the history, or the working directory's row there.
+        case commit(ObjectName)
+        case panel(SidebarPanel)
+        case addRemote
+    }
+
     var text: String
     /// The count or other value right of the text; a folder shows its count only while collapsed.
     var value: String = ""
@@ -55,11 +54,8 @@ struct SidebarRow {
     /// Drawn in the first column, as the plus of "Add Remote…".
     var expander: Glyph?
     var icon: Glyph?
-    /// The glyph in the status slot at the right edge, with its colour.
-    var slot: Glyph?
-    var slotColor: NSColor?
     var indent: CGFloat = 0
-    var strong = false
+    /// The branch HEAD is on: its name is strong and the status slot holds a check.
     var isCheckedOut = false
     /// The worktree that has the branch checked out, drawn left of the name where the Worktrees section draws its glyphs.
     var worktreeGlyph: Glyph?
@@ -67,14 +63,21 @@ struct SidebarRow {
     var pullRequest: PullRequest?
     /// Faint, for an entry that adds something.
     var ghost = false
-    /// What a click selects or opens: a commit, a panel or a folder.
-    var target: String?
+    /// Nil for a folder, which a click folds.
+    var target: Target?
     /// The worktree that has this branch checked out, if another one.
     var linkedWorktree: FilePath?
     /// What a double click checks out.
     var checkout: CheckoutTarget?
     /// Set on branch rows; their context menu acts on it.
     var ref: Ref?
+
+    /// The glyph in the status slot at the right edge.
+    var slot: Glyph? {
+        if isCheckedOut { return .check }
+        if case .panel = target { return .chevronRight }
+        return nil
+    }
 }
 
 /// The thing a sidebar context menu acts on.
@@ -163,9 +166,8 @@ struct SidebarOutline {
                 let isHead = ref == content.checkedOut
                 let linked = isHead ? nil : content.worktreesByBranch[ref]
                 let branch = content.refs.branch(ref)
-                let slot: Glyph? = isHead ? .check : nil
                 let checkout: CheckoutTarget? = if ref.kind == .branch { .localBranch(ref) } else if let remote = content.refs.remoteTrackingBranch(ref) { .remoteBranch(remote: remote.remote, branch: remote.branchOnRemote) } else { nil }
-                let row = SidebarRow(text: name, ahead: branch?.ahead ?? 0, behind: branch?.behind ?? 0, slot: slot, slotColor: isHead ? Theme.moss : nil, indent: indent, strong: isHead, isCheckedOut: isHead, worktreeGlyph: linked.map(Glyph.worktree), pullRequest: content.pullRequests[ref], target: content.refs.commit(of: ref)?.rawValue, linkedWorktree: linked?.path, checkout: isHead ? nil : checkout, ref: ref)
+                let row = SidebarRow(text: name, ahead: branch?.ahead ?? 0, behind: branch?.behind ?? 0, indent: indent, isCheckedOut: isHead, worktreeGlyph: linked.map(Glyph.worktree), pullRequest: content.pullRequests[ref], target: content.refs.commit(of: ref).map(SidebarRow.Target.commit), linkedWorktree: linked?.path, checkout: isHead ? nil : checkout, ref: ref)
                 return SidebarNode(.row(row), id: "ref:" + ref.rawValue)
             }
             return BranchTree.entries(refs.map { (name: display($0), item: $0) }).map { entry in
@@ -174,7 +176,7 @@ struct SidebarOutline {
                     return leaf(name, ref, indent: 0)
                 case .folder(let folder, let children):
                     let folderKey = key + "/" + folder
-                    let row = SidebarRow(text: folder, value: "\(children.count)", icon: .chevronRight, target: "folder:" + folderKey)
+                    let row = SidebarRow(text: folder, value: "\(children.count)", icon: .chevronRight)
                     return SidebarNode(.row(row), id: "folder:" + folderKey, expansionKey: folderKey, children: children.map { leaf($0.name, $0.item, indent: Theme.Sidebar.folderIndent) })
                 }
             }
@@ -188,12 +190,12 @@ struct SidebarOutline {
         result.append(section("worktrees", title: String(localized: "sidebar.section.worktrees", defaultValue: "Worktrees", bundle: .module, comment: "Sidebar section."), count: content.worktrees.count, icon: .glyph(.bonsaiMain), plus: true, children: worktrees))
 
         let tags = content.refs.tags.count
-        result.append(SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.tags", defaultValue: "Tags", bundle: .module, comment: "Sidebar row that opens the tag list."), value: "\(tags)", icon: .tag, slot: .chevronRight, target: SidebarPanel.tags.target)), id: SidebarPanel.tags.target))
+        result.append(SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.tags", defaultValue: "Tags", bundle: .module, comment: "Sidebar row that opens the tag list."), value: "\(tags)", icon: .tag, target: .panel(.tags))), id: "panel:tags"))
 
         let locals = content.refs.branches.map(\.ref)
         // The uncommitted changes of this worktree; a click selects their row in the history, or HEAD when there are none.
-        let workingDirectory = SidebarNode(.row(SidebarRow(text: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"), value: "\(content.changes)", icon: .pencil, target: (content.changes > 0 ? HistoryRows.wipID : content.headSHA)?.rawValue)), id: "workingDirectory")
-        let stashes = SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.stashes", defaultValue: "Stashes", bundle: .module, comment: "Sidebar row that opens the stash list."), value: "\(content.stashes)", icon: .stashBowl, slot: .chevronRight, target: SidebarPanel.stashes.target)), id: SidebarPanel.stashes.target)
+        let workingDirectory = SidebarNode(.row(SidebarRow(text: String(localized: "common.workingDirectory", defaultValue: "Working Directory", bundle: .module, comment: "Detail panel title for uncommitted changes"), value: "\(content.changes)", icon: .pencil, target: (content.changes > 0 ? HistoryRows.wipID : content.headSHA).map(SidebarRow.Target.commit))), id: "workingDirectory")
+        let stashes = SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.stashes", defaultValue: "Stashes", bundle: .module, comment: "Sidebar row that opens the stash list."), value: "\(content.stashes)", icon: .stashBowl, target: .panel(.stashes))), id: "panel:stashes")
         result.append(section("local", title: String(localized: "sidebar.section.local", defaultValue: "Local", bundle: .module, comment: "Sidebar section of local branches."), count: locals.count, icon: .glyph(.laptop), plus: CommandRules.newBranch(head: content.headSHA) == nil, children: [workingDirectory, stashes] + branches(locals, display: { $0.shortName }, section: "local")))
 
         var remotes = Dictionary(uniqueKeysWithValues: content.remotes.map { ($0, [Ref]()) })
@@ -203,7 +205,7 @@ struct SidebarOutline {
             let key = SidebarItem.remotePrefix + remote.name
             result.append(section(key, title: remote.name, count: refs.count, icon: content.remoteAvatars[remote].map(SidebarIcon.owner) ?? .glyph(.cloud), fetch: content.remoteFetch[remote] ?? RemoteFetchStates.State(), startCollapsed: index > 0 || refs.count > Self.expandedRemoteLimit, children: branches(refs, display: { String($0.shortName.dropFirst(remote.name.count + 1)) }, section: key)))
         }
-        result.append(SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.addRemote", defaultValue: "Add Remote…", bundle: .module), expander: .plus, ghost: true, target: SidebarItem.addRemoteTarget)), id: SidebarItem.addRemoteTarget))
+        result.append(SidebarNode(.row(SidebarRow(text: String(localized: "sidebar.row.addRemote", defaultValue: "Add Remote…", bundle: .module), expander: .plus, ghost: true, target: .addRemote)), id: "addRemote"))
         return result
     }
 

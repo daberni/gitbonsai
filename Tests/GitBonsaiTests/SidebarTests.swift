@@ -32,7 +32,7 @@ final class SidebarTests: XCTestCase {
         var outline = SidebarOutline()
         let roots = outline.nodes(from: SidebarContent(refs: listing(refs), checkedOut: "refs/heads/main", remotes: ["origin", "upstream", "empty"]))
 
-        XCTAssertEqual(ids(roots), ["section:worktrees", "panel:tags", "section:local", "section:remote:origin", "section:remote:empty", "section:remote:upstream", SidebarItem.addRemoteTarget], "a configured remote without branches still gets its header")
+        XCTAssertEqual(ids(roots), ["section:worktrees", "panel:tags", "section:local", "section:remote:origin", "section:remote:empty", "section:remote:upstream", "addRemote"], "a configured remote without branches still gets its header")
         guard case .row(let tags) = roots[1].item else { return XCTFail("tags row") }
         XCTAssertEqual(tags.value, "2")
         let local = roots[2]
