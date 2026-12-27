@@ -210,7 +210,9 @@ final class RepositoryViewController: NSObject {
         restoration.delegate = self
         let reversion = RevertFileChangesUseCase(context: context.repositoryContext)
         reversion.delegate = self
-        return FileMenus(context: context, copy: copyCommands, staging: staging, restoration: restoration, reversion: reversion) { [weak self] paths in
+        let ignoring = IgnoreFilesUseCase(context: context.repositoryContext)
+        ignoring.delegate = self
+        return FileMenus(context: context, copy: copyCommands, staging: staging, ignoring: ignoring, restoration: restoration, reversion: reversion) { [weak self] paths in
             guard let self else { return [] }
             return conflictMenu(for: paths, sides: viewModel.state.conflictSides)
         } reportOpenError: { [weak self] in

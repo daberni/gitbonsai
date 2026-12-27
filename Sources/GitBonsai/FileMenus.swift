@@ -13,15 +13,17 @@ final class FileMenus {
     private let copy: CopyCommands
     private let context: TabContext
     private let staging: StagingUseCase
+    private let ignoring: IgnoreFilesUseCase
     private let restoration: RestoreFilesUseCase
     private let reversion: RevertFileChangesUseCase
     private let conflictMenu: @MainActor ([String]) -> [[MenuEntry]]
     private let reportOpenError: @MainActor (Error) -> Void
 
-    init(context: TabContext, copy: CopyCommands, staging: StagingUseCase, restoration: RestoreFilesUseCase, reversion: RevertFileChangesUseCase, conflictMenu: @escaping @MainActor ([String]) -> [[MenuEntry]], reportOpenError: @escaping @MainActor (Error) -> Void) {
+    init(context: TabContext, copy: CopyCommands, staging: StagingUseCase, ignoring: IgnoreFilesUseCase, restoration: RestoreFilesUseCase, reversion: RevertFileChangesUseCase, conflictMenu: @escaping @MainActor ([String]) -> [[MenuEntry]], reportOpenError: @escaping @MainActor (Error) -> Void) {
         self.copy = copy
         self.context = context
         self.staging = staging
+        self.ignoring = ignoring
         self.restoration = restoration
         self.reversion = reversion
         self.conflictMenu = conflictMenu
@@ -38,7 +40,7 @@ final class FileMenus {
     func fileMenu(for files: [FileTarget]) -> [[MenuEntry]] {
         guard !files.isEmpty else { return [] }
         let selections = files.map(\.selection)
-        let first = files.allSatisfy { $0.state == .unmerged } ? conflictMenu(selections.map(\.path)) : [staging.indexItems(files)]
+        let first = files.allSatisfy { $0.state == .unmerged } ? conflictMenu(selections.map(\.path)) : [staging.indexItems(files) + ignoring.menuEntries(for: selections)]
         return first + [openItems(files), copy.fileItems(selections, state: context.model.state), rewriteItems(files)]
     }
 

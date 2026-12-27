@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- Ignore in the menu of untracked files adds them, all files with their extension or their folder to the repository's `.gitignore`.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added

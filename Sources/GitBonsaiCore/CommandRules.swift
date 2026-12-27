@@ -115,6 +115,8 @@ package enum CommandRules {
         case notWorkingDirectory
         /// Staged changes are unstaged, not discarded.
         case stagedChanges
+        /// Ignore rules have no effect on a file git tracks.
+        case notAllUntracked
         case notAllStageable
         case notAllUnstageable
     }
@@ -364,5 +366,9 @@ package enum CommandRules {
         if state.hasConflicts { return .conflicts }
         let blocker = stageFiles(state)
         return blocker == .notAllStageable && state.allUnstageable ? .stagedChanges : blocker
+    }
+
+    package static func ignoreFiles(_ files: [FileSelection]) -> Blocker? {
+        files.allSatisfy { $0.source == .untracked } ? nil : .notAllUntracked
     }
 }

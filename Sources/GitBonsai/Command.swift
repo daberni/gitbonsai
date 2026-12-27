@@ -247,6 +247,7 @@ extension CommandRules.Blocker: LocalizedError {
         case .notWorkingDirectory: LocalizedStringResource("command.blocker.notWorkingDirectory", defaultValue: "Not a change in the working directory", bundle: .module)
         case .notAllStageable: LocalizedStringResource("files.menu.notAllUnstaged", defaultValue: "Not every selected file has unstaged changes", bundle: .module)
         case .notAllUnstageable: LocalizedStringResource("files.menu.notAllStaged", defaultValue: "Not every selected file is staged", bundle: .module)
+        case .notAllUntracked: LocalizedStringResource("files.menu.notAllUntracked", defaultValue: "Git already tracks some of the selected files; ignore rules have no effect on them", bundle: .module)
         case .stagedChanges: LocalizedStringResource("command.blocker.stagedChanges", defaultValue: "Staged changes are unstaged, not discarded", bundle: .module)
         }
     }

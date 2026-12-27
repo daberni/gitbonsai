@@ -83,7 +83,7 @@ extension Worktree {
             guard let result = try? await runner.run(["cat-file", "-s", name.rawValue]) else { return nil }
             return Int(result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
         case .workingTree(let relativePath):
-            let attributes = try? FileManager.default.attributesOfItem(atPath: workingTreeURL(relativePath).path)
+            let attributes = try? FileManager.default.attributesOfItem(atPath: url(of: relativePath).path)
             return (attributes?[.size] as? NSNumber)?.intValue
         }
     }
@@ -92,11 +92,12 @@ extension Worktree {
     public func blobData(at location: BlobLocation) async throws -> Data {
         switch location {
         case .object(let name): try await runner.run(["cat-file", "blob", name.rawValue]).stdout
-        case .workingTree(let relativePath): try Data(contentsOf: workingTreeURL(relativePath))
+        case .workingTree(let relativePath): try Data(contentsOf: url(of: relativePath))
         }
     }
 
-    private func workingTreeURL(_ relativePath: String) -> URL {
+    /// Where the file or folder at `relativePath` of this working tree is on disk.
+    func url(of relativePath: String) -> URL {
         URL(fileURLWithPath: path.string).appendingPathComponent(relativePath)
     }
 }

@@ -3,7 +3,7 @@ import GitBonsaiCore
 import GitEngine
 
 /// What the file menu asks and tells in this tab: the texts, shown through the tab's prompter.
-extension RepositoryViewController: RestoreFilesDelegate, RevertFileChangesDelegate {
+extension RepositoryViewController: RestoreFilesDelegate, RevertFileChangesDelegate, IgnoreFilesDelegate {
     func restoreFilesShouldOverwrite(_ files: [RestoreSource]) async -> Bool {
         let groups = files.map { Pill.paths($0.paths, separator: "\n") + "\n← " + $0.revision.pill.marked }
         let names = RefString(marked: groups.joined(separator: "\n"))
@@ -21,6 +21,10 @@ extension RepositoryViewController: RestoreFilesDelegate, RevertFileChangesDeleg
 
     func revertFileChangesDidFail(_ failure: ActionRunner.Failure) {
         report(failure, title: LocalizedStringResource("failure.file.notReverted", defaultValue: "Couldn’t Revert Changes", bundle: .module))
+    }
+
+    func ignoreFilesDidFail(_ failure: ActionRunner.Failure) {
+        report(failure, title: LocalizedStringResource("failure.files.notIgnored", defaultValue: "Couldn’t Ignore Files", bundle: .module))
     }
 
     func filesDidChange() {

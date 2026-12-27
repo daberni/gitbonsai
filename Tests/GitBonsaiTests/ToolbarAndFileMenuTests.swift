@@ -276,7 +276,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         try fixture.repo.write("new.txt", "new\n")
         await tab.model.loader.refresh()
         let menu = tab.fileMenus.fileMenu(for: [file("new.txt", .untracked, state: .added)])
-        XCTAssertEqual(menu.outline[0], ["Stage", "Discard…"])
+        XCTAssertEqual(menu[0].map(\.plainTitle), ["Stage", "Discard…", "Ignore"])
         tab.prompter.replies = [.confirm]
         try XCTUnwrap(menu.entry("Discard…")).run()
         let path = fixture.repo.url.appendingPathComponent("new.txt").path

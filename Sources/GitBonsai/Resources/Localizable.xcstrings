@@ -10009,6 +10009,23 @@
         }
       }
     },
+    "failure.files.notIgnored" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateien konnten nicht ignoriert werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Couldn’t Ignore Files"
+          }
+        }
+      }
+    },
     "failure.merge.conflicts" : {
       "localizations" : {
         "de" : {
@@ -11695,6 +11712,57 @@
         }
       }
     },
+    "files.menu.ignore" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ignore"
+          }
+        }
+      }
+    },
+    "files.menu.ignoreExtension" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %@-Dateien"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "All %@ files"
+          }
+        }
+      }
+    },
+    "files.menu.ignoreFolder" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Folder %@"
+          }
+        }
+      }
+    },
     "files.menu.notAllOnDisk" : {
       "localizations" : {
         "de" : {
@@ -11739,6 +11807,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not every selected file has unstaged changes"
+          }
+        }
+      }
+    },
+    "files.menu.notAllUntracked" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige ausgewählte Dateien trackt git bereits; Ignore-Regeln wirken auf sie nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Git already tracks some of the selected files; ignore rules have no effect on them"
           }
         }
       }
