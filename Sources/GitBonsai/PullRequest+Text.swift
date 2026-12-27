@@ -15,7 +15,7 @@ extension PullRequest.State {
         }
     }
 
-    var glyph: Glyph {
+    var glyph: NSImage {
         switch self {
         case .draft: .pullRequestDraft
         case .merged: .pullRequestMerged
@@ -46,7 +46,7 @@ extension PullRequest.State {
 
     /// Draws the glyph with its dot into `rect`; `ground` rings the dot so it stands off the glyph.
     @MainActor func drawGlyph(in rect: CGRect, ground: NSColor, context: CGContext) {
-        glyph.draw(in: rect, color: color, context: context)
+        glyph.draw(in: rect, tint: color, context: context)
         guard let attention else { return }
         let size = rect.width * Theme.PullRequest.badge
         let dot = CGRect(x: rect.maxX - size, y: rect.maxY - size, width: size, height: size)

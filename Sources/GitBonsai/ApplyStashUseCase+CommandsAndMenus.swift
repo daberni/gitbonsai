@@ -4,7 +4,7 @@ import GitEngine
 
 extension ApplyStashUseCase: CommandProvider, StashMenuContributing {
     func commands(_ state: CommandRules.State) -> [Command] {
-        [Command(.pop, context: state.stashCount > 0 ? "stash@{0}" : nil, blocker: CommandRules.pop(state), action: .run { [weak self] in self?.popNewest() })]
+        [Command(.pop, subtitle: state.stashCount > 0 ? "stash@{0}" : nil, blocker: CommandRules.pop(state), action: .run { [weak self] in self?.popNewest() })]
     }
 
     func sections(for id: ObjectName, state: RepositoryState) -> MenuSections {

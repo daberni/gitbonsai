@@ -4,7 +4,7 @@ import GitBonsaiCore
 /// One entry of a sidebar panel: two lines, a glyph on the left and the age and short SHA on the right.
 struct PanelRow: Equatable {
     let id: String
-    let glyph: Glyph
+    let glyph: NSImage
     let title: String
     /// Drawn after the title in muted ink, for example ◆ for an annotated tag.
     let marker: String?
@@ -27,7 +27,7 @@ struct PanelRow: Equatable {
 struct PanelBadge: Equatable {
     enum Tone: Equatable { case muted, faint, alert }
 
-    let glyph: Glyph
+    let glyph: NSImage
     let label: String?
     let tone: Tone
 }

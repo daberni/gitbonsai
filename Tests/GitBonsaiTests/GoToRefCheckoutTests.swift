@@ -28,7 +28,7 @@ final class GoToRefCheckoutTests: XCTestCase {
         func checkoutReason(_ name: String) throws -> String? {
             let command = try XCTUnwrap(tab.controller.allCommands().first { $0.id == CommandSpec.goToRef.id })
             guard case .choose(_, let choices) = command.action else { XCTFail("Missing ref picker"); return nil }
-            let entry = try XCTUnwrap(choices().compactMap(\.ref).first { $0.target.name == name })
+            let entry = try XCTUnwrap(choices().compactMap(\.refEntry).first { $0.target.name == name })
             return entry.checkoutBlocked
         }
 

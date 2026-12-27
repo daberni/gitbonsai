@@ -77,7 +77,7 @@ final class RefPickerButton: NSControl {
         let right = bounds.width - Theme.TextField.inset.width
         let midY = bounds.midY
         let chevron = CGRect(x: right - R.chevron, y: midY - R.chevron / 2, width: R.chevron, height: R.chevron)
-        Glyph.chevronDown.draw(in: chevron, color: Theme.inkMuted, context: context)
+        NSImage.chevronDown.draw(in: chevron, tint: Theme.inkMuted, context: context)
         guard let item else { return }
         RefItemStyle.drawGlyph(of: item, in: CGRect(x: left, y: midY - R.glyph / 2, width: R.glyph, height: R.glyph), color: Theme.inkMuted, context: context)
 

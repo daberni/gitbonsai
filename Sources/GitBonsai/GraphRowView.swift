@@ -242,21 +242,21 @@ final class GraphRowView: NSView {
         if let counts = model.wipCounts {
             var x = textX
             if counts.conflicts > 0 {
-                Glyph.warning.draw(in: CGRect(x: x, y: midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: Theme.magenta, context: context)
+                NSImage.warning.draw(in: CGRect(x: x, y: midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), tint: Theme.magenta, context: context)
                 let text = NSAttributedString(string: String(localized: "history.wip.conflicts", defaultValue: "Conflicts in \(counts.conflicts) files", bundle: .module, comment: "Working directory row in the history while files have unresolved conflicts"), attributes: [.font: Theme.bodyStrong, .foregroundColor: Theme.magenta])
                 let textX = x + Theme.Icon.small + G.counterGap
                 text.draw(at: CGPoint(x: textX, y: midY - text.size().height / 2))
                 x = textX + text.size().width + G.counterSpacing
             }
             // Each count takes the colour of its letter in the file list: changed files are modified, added and untracked ones green, deleted ones red; staged mixes kinds and stays neutral.
-            let items: [(Glyph, Int, NSColor, NSColor)] = [
+            let items: [(NSImage, Int, NSColor, NSColor)] = [
                 (.pencil, counts.changed, FileState.modified.tint, FileState.modified.tint),
                 (.plus, counts.added, FileState.added.tint, FileState.added.tint),
                 (.minus, counts.deleted, FileState.deleted.tint, FileState.deleted.tint),
                 (.staged, counts.staged, Theme.inkMuted, Theme.ink),
             ]
             for (glyph, count, glyphColor, countColor) in items where count > 0 {
-                glyph.draw(in: CGRect(x: x, y: midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: glyphColor, context: context)
+                glyph.draw(in: CGRect(x: x, y: midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), tint: glyphColor, context: context)
                 let text = NSAttributedString(string: "\(count)", attributes: [.font: Theme.bodyDigits, .foregroundColor: countColor])
                 let numberX = x + Theme.Icon.small + G.counterGap
                 text.draw(at: CGPoint(x: numberX, y: midY - text.size().height / 2))

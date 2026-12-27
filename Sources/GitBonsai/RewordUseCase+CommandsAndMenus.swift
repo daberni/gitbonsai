@@ -5,7 +5,7 @@ import GitEngine
 extension RewordUseCase: CommitMenuContributing {
     /// ⌘E on the selected commit.
     func editMessageCommand(for selection: Commit?, branch: Ref?) -> Command {
-        Command(.editMessage, context: selection?.shortID, disabledReason: disabledReason(for: selection, branch: branch), action: .run { [weak self] in
+        Command(.editMessage, subtitle: selection?.shortID, disabledReason: disabledReason(for: selection, branch: branch), action: .run { [weak self] in
             guard let selection else { return NSSound.beep() }
             self?.begin(selection)
         })

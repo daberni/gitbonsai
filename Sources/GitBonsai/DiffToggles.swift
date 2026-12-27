@@ -32,8 +32,8 @@ final class DiffToggles: NSSegmentedControl {
         for (index, toggle) in toggles.enumerated() {
             let (image, title, command): (NSImage?, String, String?) = switch toggle {
             case .invisibles: (NSImage(systemSymbolName: "paragraphsign", accessibilityDescription: nil), String(localized: "diff.options.invisibles", defaultValue: "Show invisible characters", bundle: .module, comment: "Diff option: mark tabs, trailing spaces, line endings and characters without a glyph"), nil)
-            case .whitespace: (Glyph.ignoreWhitespace.templateImage(size: Theme.Icon.regular, accessibilityDescription: nil), String(localized: "diff.options.ignoreWhitespace", defaultValue: "Ignore whitespace", bundle: .module, comment: "Diff option: leave out every whitespace difference, git diff -w"), "git diff -w --ignore-cr-at-eol")
-            case .wrapping: (Glyph.wrapLines.templateImage(size: Theme.Icon.regular, accessibilityDescription: nil), String(localized: "command.wrapLines.title", defaultValue: "Wrap lines", bundle: .module), nil)
+            case .whitespace: (NSImage.ignoreWhitespace.sized(Theme.Icon.regular), String(localized: "diff.options.ignoreWhitespace", defaultValue: "Ignore whitespace", bundle: .module, comment: "Diff option: leave out every whitespace difference, git diff -w"), "git diff -w --ignore-cr-at-eol")
+            case .wrapping: (NSImage.wrapLines.sized(Theme.Icon.regular), String(localized: "command.wrapLines.title", defaultValue: "Wrap lines", bundle: .module), nil)
             }
             image?.accessibilityDescription = title
             setImage(image, forSegment: index)

@@ -11,7 +11,7 @@ final class FileRowView: NSTableCellView, FileListRow {
     enum Action {
         case stage, unstage, discard
 
-        var glyph: Glyph {
+        var glyph: NSImage {
             switch self {
             case .stage: .plus
             case .unstage: .minus
@@ -147,7 +147,7 @@ final class FileRowView: NSTableCellView, FileListRow {
                 Theme.ink.withAlphaComponent(Theme.Wash.pressed).setFill()
                 NSBezierPath(roundedRect: rect, xRadius: Theme.Radius.sm, yRadius: Theme.Radius.sm).fill()
             }
-            action.glyph.draw(in: rect.insetBy(dx: Theme.Space.xs, dy: Theme.Space.xs), color: Theme.ink, context: context)
+            action.glyph.draw(in: rect.insetBy(dx: Theme.Space.xs, dy: Theme.Space.xs), tint: Theme.ink, context: context)
         }
     }
 

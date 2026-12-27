@@ -8,7 +8,7 @@ import GitEngine
 final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private struct Step {
         let title: String?
-        let glyph: CommandGlyph?
+        let icon: NSImage?
         let placeholder: String
         let commands: [Command]
         var query = ""
@@ -54,9 +54,9 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
         panel.table.delegate = self
         panel.search.onChange = { [weak self] text in self?.queryChanged(text) }
         panel.search.onCommand = { [weak self] command in self?.handle(command) ?? false }
-        steps = [Step(title: nil, glyph: nil, placeholder: String(localized: "commandBar.search.placeholder", defaultValue: "Search commands", bundle: .module), commands: commands)]
+        steps = [Step(title: nil, icon: nil, placeholder: String(localized: "commandBar.search.placeholder", defaultValue: "Search commands", bundle: .module), commands: commands)]
         if let step, case .choose(let placeholder, let build) = step.action {
-            steps.append(Step(title: step.title, glyph: step.glyph, placeholder: placeholder.text, commands: build()))
+            steps.append(Step(title: step.title, icon: step.icon, placeholder: placeholder.text, commands: build()))
         }
         showStep()
         window.makeFirstResponder(panel.search.field)
@@ -105,7 +105,7 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
 
     private func showStep() {
         guard let panel, let step = steps.last else { return }
-        panel.showMode(steps.count > 1 ? step.title.map(Self.withoutEllipsis) : nil, glyph: step.glyph)
+        panel.showMode(steps.count > 1 ? step.title.map(Self.withoutEllipsis) : nil, icon: step.icon)
         panel.search.placeholder = step.placeholder
         panel.search.stringValue = step.query
         reload()
@@ -127,17 +127,17 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
     private func reload() {
         guard let panel, let step = steps.last else { return }
         let byID = Dictionary(step.commands.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let targets = step.commands.compactMap(\.ref?.target)
+        let targets = step.commands.compactMap(\.refEntry?.target)
         if !targets.isEmpty {
             rows = RefJump.group(RefJump.rank(targets, query: step.query)).compactMap { group in
                 guard let command = byID[group.best.target.id] else { return nil }
-                let sameCommit = group.matches.dropFirst().compactMap { match in byID[match.target.id]?.ref.map { (ref: $0, ranges: match.nameRanges) } }
-                return CommandRowView.Content(command: command, titleRanges: group.best.nameRanges, sameCommit: sameCommit, checkout: byID[group.checkoutTarget.id]?.ref)
+                let sameCommit = group.matches.dropFirst().compactMap { match in byID[match.target.id]?.refEntry.map { (ref: $0, ranges: match.nameRanges) } }
+                return CommandRowView.Content(command: command, titleRanges: group.best.nameRanges, sameCommit: sameCommit, checkout: byID[group.checkoutTarget.id]?.refEntry)
             }
         } else {
             let commands = steps.count == 1 ? Command.searchable(step.commands, query: step.query) : step.commands
             let byID = Dictionary(commands.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let candidates = commands.map { CommandRanking.Candidate(id: $0.id, title: $0.title, keywords: $0.keywords + [$0.context].compactMap { $0 }, isEnabled: $0.isEnabled) }
+            let candidates = commands.map { CommandRanking.Candidate(id: $0.id, title: $0.title, keywords: $0.keywords + [$0.subtitle].compactMap { $0 }, isEnabled: $0.isEnabled) }
             let recent = steps.count == 1 ? recents.ids : []
             rows = CommandRanking.rank(candidates, query: step.query, recent: recent).compactMap { result in byID[result.id].map { CommandRowView.Content(command: $0, titleRanges: result.titleRanges) } }
         }
@@ -190,14 +190,14 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
             close()
             perform()
         case .choose(let placeholder, let build):
-            steps.append(Step(title: command.title, glyph: command.glyph, placeholder: placeholder.text, commands: build()))
+            steps.append(Step(title: command.title, icon: command.icon, placeholder: placeholder.text, commands: build()))
             showStep()
         }
     }
 
     /// ⌥⏎ on a ref of "Go to Ref…" checks it out; elsewhere, or where it cannot be checked out, it beeps.
     private func checkout(row: Int) {
-        guard rows.indices.contains(row), let ref = rows[row].checkout ?? rows[row].command.ref, ref.checkoutBlocked == nil else { return NSSound.beep() }
+        guard rows.indices.contains(row), let ref = rows[row].checkout ?? rows[row].command.refEntry, ref.checkoutBlocked == nil else { return NSSound.beep() }
         close()
         ref.checkout()
     }

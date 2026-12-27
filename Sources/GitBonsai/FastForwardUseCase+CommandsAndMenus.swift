@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import GitBonsaiCore
 import GitEngine
@@ -5,7 +6,7 @@ import GitEngine
 /// The command bar and context menus share target availability and the action that runs it.
 extension FastForwardUseCase: CommandProvider, BranchMenuContributing, CommitMenuContributing {
     func commands(_ state: CommandRules.State) -> [Command] {
-        [Command(.fastForward, context: state.branch?.shortName, blocker: CommandRules.movingCurrentBranch(state), action: .choose(placeholder: LocalizedStringResource("checkout.command.searchPlaceholder", defaultValue: "Search Branches", bundle: .module)) { [weak self] in self?.choices() ?? [] })]
+        [Command(.fastForward, subtitle: state.branch?.shortName, blocker: CommandRules.movingCurrentBranch(state), action: .choose(placeholder: LocalizedStringResource("checkout.command.searchPlaceholder", defaultValue: "Search Branches", bundle: .module)) { [weak self] in self?.choices() ?? [] })]
     }
 
     func sections(for menu: BranchMenuContext) -> MenuSections {
@@ -34,8 +35,8 @@ extension FastForwardUseCase: CommandProvider, BranchMenuContributing, CommitMen
             let isLocal = ref.kind == .branch
             guard ref != current else { return nil }
             let target = FastForwardUseCase.Target.ref(ref, at: commit)
-            let glyph: Glyph = isLocal ? .localBranch(checkedOutIn: snapshot.worktreesByBranch[ref]) : .cloud
-            return Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(glyph), blocker: state.fastForwardBlocker(to: target.commitID), action: .run(action(to: target)))
+            let glyph: NSImage = isLocal ? .localBranch(checkedOutIn: snapshot.worktreesByBranch[ref]) : .cloud
+            return Command(id: ref.rawValue, title: .verbatim(ref.shortName), icon: glyph, blocker: state.fastForwardBlocker(to: target.commitID), action: .run(action(to: target)))
         }
     }
 

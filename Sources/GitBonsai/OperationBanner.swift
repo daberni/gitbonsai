@@ -221,17 +221,17 @@ final class OperationBannerController: CommandProvider {
         let label = kind.label
         let continueTitle = LocalizedStringResource("operation.command.continue", defaultValue: "Continue \(label)", bundle: .module)
         let continueKeywords = Command.searchWords(LocalizedStringResource("operation.command.continueKeywords", defaultValue: "continue, resume", bundle: .module))
-        var commands = [Command(id: "operation.continue", title: continueTitle, keywords: continueKeywords, glyph: .symbol("play"), blocker: blocker(for: .continue, in: state), action: .run { [weak self] in self?.perform(.continue) })]
+        var commands = [Command(id: "operation.continue", title: continueTitle, keywords: continueKeywords, icon: .play, blocker: blocker(for: .continue, in: state), action: .run { [weak self] in self?.perform(.continue) })]
 
         if kind.canSkip {
             let skipTitle = LocalizedStringResource("operation.command.skip", defaultValue: "Skip \(label)", bundle: .module)
             let skipKeywords = Command.searchWords(LocalizedStringResource("operation.command.skipKeywords", defaultValue: "skip", bundle: .module))
-            commands.append(Command(id: "operation.skip", title: skipTitle, keywords: skipKeywords, glyph: .symbol("forward"), blocker: blocker(for: .skip, in: state), action: .run { [weak self] in self?.perform(.skip) }))
+            commands.append(Command(id: "operation.skip", title: skipTitle, keywords: skipKeywords, icon: .forward, blocker: blocker(for: .skip, in: state), action: .run { [weak self] in self?.perform(.skip) }))
         }
 
         let abortTitle = LocalizedStringResource("operation.command.abort", defaultValue: "Abort \(label)…", bundle: .module)
         let abortKeywords = Command.searchWords(LocalizedStringResource("operation.command.abortKeywords", defaultValue: "abort, cancel", bundle: .module))
-        commands.append(Command(id: "operation.abort", title: abortTitle, keywords: abortKeywords, glyph: .glyph(.xmark), blocker: blocker(for: .abort, in: state), action: .run { [weak self] in self?.perform(.abort) }))
+        commands.append(Command(id: "operation.abort", title: abortTitle, keywords: abortKeywords, icon: .xmark, blocker: blocker(for: .abort, in: state), action: .run { [weak self] in self?.perform(.abort) }))
         return commands
     }
 }

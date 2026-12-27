@@ -49,7 +49,7 @@ final class FolderRowView: NSTableCellView, FileListRow {
         let glyph = Theme.Icon.small
         // In the letter column of a file row, so the name lines up with the file names one level down.
         let folderRect = CGRect(x: Theme.Space.xs, y: midY - glyph / 2, width: glyph, height: glyph)
-        Glyph.folder.draw(in: folderRect, color: Theme.inkMuted, context: context)
+        NSImage.folder.draw(in: folderRect, tint: Theme.inkMuted, context: context)
 
         let trailingWidth: CGFloat
         if hover != nil && !model.actions.isEmpty {

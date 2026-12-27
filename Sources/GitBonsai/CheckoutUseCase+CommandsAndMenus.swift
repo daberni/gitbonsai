@@ -4,7 +4,7 @@ import GitEngine
 
 extension CheckoutUseCase: CommandProvider, CommitMenuContributing, BranchMenuContributing {
     func commands(_ state: CommandRules.State) -> [Command] {
-        [Command(.checkout, context: state.branch?.shortName, blocker: CommandRules.movingHead(operation: state.operation), action: .choose(placeholder: LocalizedStringResource("checkout.command.searchPlaceholder", defaultValue: "Search Branches", bundle: .module)) { [weak self] in self?.checkoutChoices() ?? [] })]
+        [Command(.checkout, subtitle: state.branch?.shortName, blocker: CommandRules.movingHead(operation: state.operation), action: .choose(placeholder: LocalizedStringResource("checkout.command.searchPlaceholder", defaultValue: "Search Branches", bundle: .module)) { [weak self] in self?.checkoutChoices() ?? [] })]
     }
 
     func sections(for row: CommitMenuContext, subject _: PillRef?) -> MenuSections {
@@ -25,7 +25,7 @@ extension CheckoutUseCase: CommandProvider, CommitMenuContributing, BranchMenuCo
             let worktree = isCheckedOut ? nil : snapshot.worktreesByBranch[ref]
             let context = worktree.map { String(localized: "checkout.command.inWorktree", defaultValue: "in worktree \($0.path.name)", bundle: .module, comment: "Where a branch in the checkout list is checked out.") }
             let target = CheckoutTarget.localBranch(ref)
-            return Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(isCheckedOut ? .check : .localBranch(checkedOutIn: worktree)), context: context, blocker: blocker(for: target), action: .run { [weak self] in
+            return Command(id: ref.rawValue, title: .verbatim(ref.shortName), icon: isCheckedOut ? .check : .localBranch(checkedOutIn: worktree), subtitle: context, blocker: blocker(for: target), action: .run { [weak self] in
                 self?.perform(target)
             })
         }
@@ -33,7 +33,7 @@ extension CheckoutUseCase: CommandProvider, CommitMenuContributing, BranchMenuCo
             let remote = remoteBranch.remote
             let branch = remoteBranch.branchOnRemote
             let target = CheckoutTarget.remoteBranch(remote: remote, branch: branch)
-            return Command(id: remoteBranch.ref.rawValue, title: .verbatim(remoteBranch.name), glyph: .glyph(.cloud), context: remote.name, blocker: blocker(for: target), action: .run { [weak self] in
+            return Command(id: remoteBranch.ref.rawValue, title: .verbatim(remoteBranch.name), icon: .cloud, subtitle: remote.name, blocker: blocker(for: target), action: .run { [weak self] in
                 self?.perform(target)
             })
         }

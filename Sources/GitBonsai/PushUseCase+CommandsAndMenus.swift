@@ -7,10 +7,10 @@ extension PushUseCase: CommandProvider, BranchMenuContributing {
     func commands(_ state: CommandRules.State) -> [Command] {
         let known: String? = if case .toUpstream(_, let upstream) = offeredForCurrent { upstream.trackingBranch.shortName } else { nil }
         let pushContext = known ?? state.upstream ?? (state.branch == nil ? nil : String(localized: "pull.command.setUpstream", defaultValue: "Set upstream", bundle: .module, comment: "Command bar context of Push for a branch without upstream."))
-        var commands = [Command(.push, context: pushContext, blocker: CommandRules.push(state), action: .run { [weak self] in self?.pushCurrent() })]
+        var commands = [Command(.push, subtitle: pushContext, blocker: CommandRules.push(state), action: .run { [weak self] in self?.pushCurrent() })]
         let tagRemotes = state.remotes.isEmpty ? [nil] : state.remotes.map(Optional.some)
         for remote in tagRemotes {
-            commands.append(Command(id: "push.tags.\(remote?.name ?? "")", title: LocalizedStringResource("push.command.tags", defaultValue: "Push Tags", bundle: .module), keywords: Command.searchWords(LocalizedStringResource("command.push.keywords", defaultValue: "push, upload, publish", bundle: .module)), glyph: .glyph(.tag), context: remote?.name, blocker: CommandRules.pushToRemote(state), action: .run(pushTagsAction(to: remote))))
+            commands.append(Command(id: "push.tags.\(remote?.name ?? "")", title: LocalizedStringResource("push.command.tags", defaultValue: "Push Tags", bundle: .module), keywords: Command.searchWords(LocalizedStringResource("command.push.keywords", defaultValue: "push, upload, publish", bundle: .module)), icon: .tag, subtitle: remote?.name, blocker: CommandRules.pushToRemote(state), action: .run(pushTagsAction(to: remote))))
         }
         return commands
     }

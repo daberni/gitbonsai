@@ -10,7 +10,7 @@ final class MainMenuTests: XCTestCase {
     }
 
     private func command(_ id: String, _ title: String, disabledBecause reason: LocalizedStringResource? = nil) -> Command {
-        Command(id: id, title: .verbatim(title), glyph: .symbol("circle"), disabledReason: reason, action: .run {})
+        Command(id: id, title: .verbatim(title), icon: .check, disabledReason: reason, action: .run {})
     }
 
     /// Every shortcut is taken once across the menu bar; two items with the same key equivalent would leave one unreachable.

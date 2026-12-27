@@ -247,8 +247,6 @@ extension Theme {
         static let glyphGap = Space.s
         /// Between the title and the muted context, and before the shortcut.
         static let detailGap = Space.s
-        /// SF Symbols carry their own padding; at this share of the box they match the drawn glyphs.
-        static let symbolScale: CGFloat = 0.78
         /// The mode pill at the start of the field while a second list is open: glyph and the command's name on an ink wash.
         static let modeHeight: CGFloat = 22
         static let modeGlyph = Icon.small

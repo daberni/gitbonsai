@@ -157,7 +157,7 @@ enum RefPills {
         }
         var x = rect.minX + P.padding
         for glyph in pill.glyphs {
-            glyph.draw(in: CGRect(x: x, y: midY - P.glyph / 2, width: P.glyph, height: P.glyph), color: Theme.ink, context: context)
+            glyph.draw(in: CGRect(x: x, y: midY - P.glyph / 2, width: P.glyph, height: P.glyph), tint: Theme.ink, context: context)
             x += P.glyph + P.glyphGap
         }
         let title = title ?? Self.title(pill)

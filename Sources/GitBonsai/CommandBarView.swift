@@ -115,12 +115,12 @@ final class CommandBarPanel: NSView {
     }
 
     /// The mode pill at the start of the field while a second step is open, such as "Go to Ref"; nil for the root list.
-    func showMode(_ title: String?, glyph: CommandGlyph?) {
-        guard let title, let glyph else { return search.leadingAddon = nil }
+    func showMode(_ title: String?, icon: NSImage?) {
+        guard let title, let icon else { return search.leadingAddon = nil }
         if let pill = search.leadingAddon as? CommandModePill {
-            pill.update(title: title, glyph: glyph)
+            pill.update(title: title, icon: icon)
         } else {
-            search.leadingAddon = CommandModePill(title: title, glyph: glyph)
+            search.leadingAddon = CommandModePill(title: title, icon: icon)
         }
     }
 
@@ -131,16 +131,16 @@ final class CommandBarPanel: NSView {
     }
 }
 
-/// The mode of the command bar inside its field: the glyph and name of the command whose list is open, on an ink wash.
+/// The mode of the command bar inside its field: the icon and name of the command whose list is open, on an ink wash.
 final class CommandModePill: NSView {
     private typealias C = Theme.CommandBar
 
     private(set) var title: String
-    private var glyph: CommandGlyph
+    private var icon: NSImage
 
-    init(title: String, glyph: CommandGlyph) {
+    init(title: String, icon: NSImage) {
         self.title = title
-        self.glyph = glyph
+        self.icon = icon
         super.init(frame: .zero)
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
@@ -149,9 +149,9 @@ final class CommandModePill: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func update(title: String, glyph: CommandGlyph) {
+    func update(title: String, icon: NSImage) {
         self.title = title
-        self.glyph = glyph
+        self.icon = icon
         setAccessibilityLabel(title)
         invalidateIntrinsicContentSize()
         needsDisplay = true
@@ -173,7 +173,7 @@ final class CommandModePill: NSView {
         Theme.ink.withAlphaComponent(Theme.Wash.pressed).setFill()
         path.fill()
         let midY = bounds.midY
-        CommandRowView.drawGlyph(glyph, in: CGRect(x: C.modePadding, y: midY - C.modeGlyph / 2, width: C.modeGlyph, height: C.modeGlyph), color: Theme.inkMuted, context: context)
+        icon.draw(in: CGRect(x: C.modePadding, y: midY - C.modeGlyph / 2, width: C.modeGlyph, height: C.modeGlyph), tint: Theme.inkMuted, context: context)
         let label = text
         let size = label.size()
         label.draw(at: CGPoint(x: C.modePadding + C.modeGlyph + C.modeGap, y: midY - size.height / 2))

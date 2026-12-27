@@ -11,7 +11,7 @@ enum SidebarPanel {
 
 /// What a section header shows before its title: a glyph, or for a remote its owner's picture.
 enum SidebarIcon {
-    case glyph(Glyph)
+    case glyph(NSImage)
     case owner(OwnerAvatar)
 }
 
@@ -52,13 +52,13 @@ struct SidebarRow {
     var ahead = 0
     var behind = 0
     /// Drawn in the first column, as the plus of "Add Remote…".
-    var expander: Glyph?
-    var icon: Glyph?
+    var expander: NSImage?
+    var icon: NSImage?
     var indent: CGFloat = 0
     /// The branch HEAD is on: its name is strong and the status slot holds a check.
     var isCheckedOut = false
     /// The worktree that has the branch checked out, drawn left of the name where the Worktrees section draws its glyphs.
-    var worktreeGlyph: Glyph?
+    var worktreeGlyph: NSImage?
     /// Shown as its state's glyph in the status slot, or left of the value when the slot holds the checked-out mark.
     var pullRequest: PullRequest?
     /// Faint, for an entry that adds something.
@@ -73,7 +73,7 @@ struct SidebarRow {
     var ref: Ref?
 
     /// The glyph in the status slot at the right edge.
-    var slot: Glyph? {
+    var slot: NSImage? {
         if isCheckedOut { return .check }
         if case .panel = target { return .chevronRight }
         return nil
@@ -167,7 +167,7 @@ struct SidebarOutline {
                 let linked = isHead ? nil : content.worktreesByBranch[ref]
                 let branch = content.refs.branch(ref)
                 let checkout: CheckoutTarget? = if ref.kind == .branch { .localBranch(ref) } else if let remote = content.refs.remoteTrackingBranch(ref) { .remoteBranch(remote: remote.remote, branch: remote.branchOnRemote) } else { nil }
-                let row = SidebarRow(text: name, ahead: branch?.ahead ?? 0, behind: branch?.behind ?? 0, indent: indent, isCheckedOut: isHead, worktreeGlyph: linked.map(Glyph.worktree), pullRequest: content.pullRequests[ref], target: content.refs.commit(of: ref).map(SidebarRow.Target.commit), linkedWorktree: linked?.path, checkout: isHead ? nil : checkout, ref: ref)
+                let row = SidebarRow(text: name, ahead: branch?.ahead ?? 0, behind: branch?.behind ?? 0, indent: indent, isCheckedOut: isHead, worktreeGlyph: linked.map(\.icon), pullRequest: content.pullRequests[ref], target: content.refs.commit(of: ref).map(SidebarRow.Target.commit), linkedWorktree: linked?.path, checkout: isHead ? nil : checkout, ref: ref)
                 return SidebarNode(.row(row), id: "ref:" + ref.rawValue)
             }
             return BranchTree.entries(refs.map { (name: display($0), item: $0) }).map { entry in

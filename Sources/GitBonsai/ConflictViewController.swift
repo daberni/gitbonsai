@@ -394,13 +394,13 @@ final class ConflictViewController: NSObject, CommandProvider {
         let keywords = Command.searchWords(LocalizedStringResource("conflict.command.keywords", defaultValue: "conflict, merge, resolve, mergetool", bundle: .module))
         var commands: [Command] = []
         if case .text = conflict.content {
-            commands.append(Command(id: "conflict.window", title: LocalizedStringResource("conflict.command.window", defaultValue: "Resolve in merge window", bundle: .module, comment: "Command that opens the conflicted file in the app's merge window"), keywords: keywords, glyph: .symbol("rectangle.split.3x1"), action: .run { [weak self] in self?.openWindow() }))
+            commands.append(Command(id: "conflict.window", title: LocalizedStringResource("conflict.command.window", defaultValue: "Resolve in merge window", bundle: .module, comment: "Command that opens the conflicted file in the app's merge window"), keywords: keywords, icon: .threeColumns, action: .run { [weak self] in self?.openWindow() }))
         }
         if let mergeTool {
             let path = conflict.path
             let reason = tools.mergeToolBlocker(for: path, isBinary: conflict.content == .binary)
             let title = LocalizedStringResource("conflict.command.mergeTool", defaultValue: "Open in \(mergeTool)", bundle: .module, comment: "Command that opens the conflicted file in git's merge tool; the argument is git's name of the tool")
-            commands.append(Command(id: "conflict.mergeTool", title: title, keywords: keywords, glyph: .symbol("arrow.up.forward.app"), disabledReason: reason, action: .run { [weak self] in self?.openMergeTool(for: path) }))
+            commands.append(Command(id: "conflict.mergeTool", title: title, keywords: keywords, icon: .arrowUpForwardApp, disabledReason: reason, action: .run { [weak self] in self?.openMergeTool(for: path) }))
         }
         return commands
     }

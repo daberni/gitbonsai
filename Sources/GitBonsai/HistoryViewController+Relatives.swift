@@ -25,7 +25,7 @@ extension HistoryViewController {
 
     /// Compares the selected commit with the working directory by selecting both rows.
     private func compareCommand(_ commit: Commit?, state: CommandRules.State) -> Command {
-        Command(.compareWithWorkingDirectory, context: commit?.shortID, blocker: CommandRules.compareWithWorkingDirectory(state, selectedCommit: commit?.id), action: .run { [weak self] in if let commit { self?.compareWithWorkingDirectory(commit) } })
+        Command(.compareWithWorkingDirectory, subtitle: commit?.shortID, blocker: CommandRules.compareWithWorkingDirectory(state, selectedCommit: commit?.id), action: .run { [weak self] in if let commit { self?.compareWithWorkingDirectory(commit) } })
     }
 
     /// The shortcut in the history (⌘↓ parent, ⌘↑ child).
@@ -51,12 +51,12 @@ extension HistoryViewController {
         let spec: CommandSpec = relation == .parent ? .goToParent : .goToChild
         guard let found, found.count > 1 else {
             let target = found?.first?.id
-            return Command(spec, context: target?.short, blocker: blocker, action: .run { [weak self] in if let target { self?.show(target) } })
+            return Command(spec, subtitle: target?.short, blocker: blocker, action: .run { [weak self] in if let target { self?.show(target) } })
         }
         let placeholder: LocalizedStringResource
         if relation == .parent { placeholder = LocalizedStringResource("command.goToParent.placeholder", defaultValue: "Search Parents", bundle: .module) } else { placeholder = LocalizedStringResource("command.goToChild.placeholder", defaultValue: "Search Children", bundle: .module) }
         let context = String(localized: "common.commitCount", defaultValue: "\(found.count) commits", bundle: .module)
-        return Command(spec, context: context, blocker: blocker, action: .choose(placeholder: placeholder) { [weak self] in self?.relativeEntries(found, relation: relation) ?? [] })
+        return Command(spec, subtitle: context, blocker: blocker, action: .choose(placeholder: placeholder) { [weak self] in self?.relativeEntries(found, relation: relation) ?? [] })
     }
 
     /// Stash rows stand for their base only, as in the graph; children are the loaded commits, stashes and working directory left out.
@@ -79,7 +79,7 @@ extension HistoryViewController {
             if relation == .parent, relative.isFirstParent { parts.append(String(localized: "command.goToParent.firstParent", defaultValue: "first parent", bundle: .module, comment: "Marks the parent a merge was made on in the Go to Parent list.")) }
             parts += (viewModel.state.snapshot.refsByCommit[relative.id] ?? []).filter { $0.kind == .branch || $0.kind == .remoteTrackingBranch }.map(\.shortName)
             let title = commit?.subject ?? relative.id.short
-            return Command(id: "relative.\(relative.id)", title: .verbatim(title), glyph: .symbol(relation == .parent ? "arrow.down.circle" : "arrow.up.circle"), context: parts.joined(separator: " · "), action: .run { [weak self] in self?.show(relative.id) })
+            return Command(id: "relative.\(relative.id)", title: .verbatim(title), icon: relation == .parent ? .arrowDownCircle : .arrowUpCircle, subtitle: parts.joined(separator: " · "), action: .run { [weak self] in self?.show(relative.id) })
         }
     }
 

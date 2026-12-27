@@ -16,6 +16,6 @@ extension SquashUseCase: CommitMenuContributing, CommandProvider {
         let selected = selectedCommitIDs?() ?? []
         let blocker = blocker(for: selected)
         let context = selected.count > 1 ? String(localized: "common.commitCount", defaultValue: "\(selected.count) commits", bundle: .module) : nil
-        return [Command(.squash, context: context, blocker: blocker, action: .run { [weak self] in self?.squash(selected) })]
+        return [Command(.squash, subtitle: context, blocker: blocker, action: .run { [weak self] in self?.squash(selected) })]
     }
 }

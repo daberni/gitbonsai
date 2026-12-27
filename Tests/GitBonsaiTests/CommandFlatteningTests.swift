@@ -6,12 +6,12 @@ import XCTest
 @MainActor
 final class CommandFlatteningTests: XCTestCase {
     private func commands() -> [Command] {
-        var choose = Command(id: "open.editor.choose", title: .verbatim("Open in editor with…"), keywords: ["code", "ide", "Visual Studio Code", "Zed"], glyph: .symbol("x"), action: .choose(placeholder: .verbatim("Search editors")) { [] })
-        choose.direct = [
-            Command(id: "open.editor.choose.vscode", title: .verbatim("Open in editor — Visual Studio Code"), keywords: ["code", "ide", "Visual Studio Code"], glyph: .symbol("x"), action: .run {}),
-            Command(id: "open.editor.choose.zed", title: .verbatim("Open in editor — Zed"), keywords: ["code", "ide", "Zed"], glyph: .symbol("x"), action: .run {}),
+        var choose = Command(id: "open.editor.choose", title: .verbatim("Open in editor with…"), keywords: ["code", "ide", "Visual Studio Code", "Zed"], icon: .check, action: .choose(placeholder: .verbatim("Search editors")) { [] })
+        choose.searchChoices = [
+            Command(id: "open.editor.choose.vscode", title: .verbatim("Open in editor — Visual Studio Code"), keywords: ["code", "ide", "Visual Studio Code"], icon: .check, action: .run {}),
+            Command(id: "open.editor.choose.zed", title: .verbatim("Open in editor — Zed"), keywords: ["code", "ide", "Zed"], icon: .check, action: .run {}),
         ]
-        return [Command(id: "fetch", title: .verbatim("Fetch"), glyph: .symbol("x"), action: .run {}), choose]
+        return [Command(id: "fetch", title: .verbatim("Fetch"), icon: .check, action: .run {}), choose]
     }
 
     private func ranked(_ query: String) -> [String] {

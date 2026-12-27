@@ -278,7 +278,7 @@ final class RepositoryRowView: NSView {
             RefPickerRowView.draw(title, x: x, width: titleWidth, midY: bounds.midY)
             x += titleWidth + Theme.RefPicker.detailGap
             if repository.isPrivate, x + Theme.Icon.small < right {
-                Glyph.lock.draw(in: CGRect(x: x, y: bounds.midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: Theme.inkMuted, context: context)
+                NSImage.lock.draw(in: CGRect(x: x, y: bounds.midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), tint: Theme.inkMuted, context: context)
                 x += Theme.Icon.small + Theme.RefPicker.detailGap
             }
             if let summary = repository.summary, x < right {

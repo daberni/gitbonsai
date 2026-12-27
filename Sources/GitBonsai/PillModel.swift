@@ -1,10 +1,11 @@
+import AppKit
 import System
 import Foundation
 import Hosting
 
 struct PillModel: Hashable {
     let name: String
-    let glyphs: [Glyph]
+    let glyphs: [NSImage]
     let isHead: Bool
     let ref: PillRef
     /// The pull request of the pill's branch, drawn as a glyph in its state's colour after the others.

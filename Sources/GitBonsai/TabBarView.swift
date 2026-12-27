@@ -193,7 +193,7 @@ final class TabBarView: NSView, NSViewToolTipOwner {
             title.draw(in: CGRect(x: titleX, y: frame.midY - textHeight / 2, width: max(textWidth, 0), height: textHeight))
 
             if items[index].hasFailed {
-                Glyph.warning.draw(in: CGRect(x: frame.minX + M.titleInset, y: frame.midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: Theme.clay, context: context)
+                NSImage.warning.draw(in: CGRect(x: frame.minX + M.titleInset, y: frame.midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), tint: Theme.clay, context: context)
             }
             if showsClose {
                 let box = closeFrame(in: frame)
@@ -201,7 +201,7 @@ final class TabBarView: NSView, NSViewToolTipOwner {
                     Theme.ink.withAlphaComponent(Theme.Wash.pressed).setFill()
                     NSBezierPath(roundedRect: box, xRadius: M.closeRadius, yRadius: M.closeRadius).fill()
                 }
-                Glyph.xmark.draw(in: box.insetBy(dx: M.closeGlyphInset, dy: M.closeGlyphInset), color: Theme.inkMuted, context: context)
+                NSImage.xmark.draw(in: box.insetBy(dx: M.closeGlyphInset, dy: M.closeGlyphInset), tint: Theme.inkMuted, context: context)
             }
         }
 
@@ -209,7 +209,7 @@ final class TabBarView: NSView, NSViewToolTipOwner {
             Theme.ink.withAlphaComponent(Theme.Wash.hoverStrong).setFill()
             NSBezierPath(roundedRect: plusFrame, xRadius: Theme.Radius.sm, yRadius: Theme.Radius.sm).fill()
         }
-        Glyph.plus.draw(in: CGRect(x: plusFrame.midX - Theme.Icon.small / 2, y: plusFrame.midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: Theme.inkMuted, context: context)
+        NSImage.plus.draw(in: CGRect(x: plusFrame.midX - Theme.Icon.small / 2, y: plusFrame.midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), tint: Theme.inkMuted, context: context)
     }
 
     /// The active tab's outline without its bottom edge, where it opens into the toolbar.

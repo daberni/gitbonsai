@@ -6,7 +6,7 @@ import GitEngine
 @MainActor
 enum RefItemStyle {
     static func drawGlyph(of item: RefCatalog.Item, in rect: CGRect, color: NSColor, context: CGContext) {
-        let glyph: Glyph? = switch item.kind {
+        let glyph: NSImage? = switch item.kind {
         case .head(let branch): branch == nil ? .bonsaiDetached : .check
         case .localBranch(let isHead, let worktree): isHead ? .check : .localBranch(checkedOutIn: worktree)
         case .remoteBranch: .cloud
@@ -14,7 +14,7 @@ enum RefItemStyle {
         case .commit: nil
         }
         if let glyph {
-            glyph.draw(in: rect, color: color, context: context)
+            glyph.draw(in: rect, tint: color, context: context)
             return
         }
         let radius = Theme.RefPicker.commitRing

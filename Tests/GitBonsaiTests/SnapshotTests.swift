@@ -374,7 +374,7 @@ final class SnapshotTests: XCTestCase {
             try await waitUntil { controller.historyPane.current === controller.conflicts.view }
             try await settle()
             let bar = CommandBarController(persistence: fixture.context.app.persistence)
-            bar.open(in: window, commands: [Command(id: "probe", title: .verbatim("Open in Editor"), glyph: .symbol("chevron.left.forwardslash.chevron.right"), context: "repo · Visual Studio Code", action: .run {})])
+            bar.open(in: window, commands: [Command(id: "probe", title: .verbatim("Open in Editor"), icon: .code, subtitle: "repo · Visual Studio Code", action: .run {})])
             let panel = try XCTUnwrap(window.contentView?.subviews.compactMap { ($0 as? CommandBarOverlay)?.panel }.first)
             window.contentView?.layoutSubtreeIfNeeded()
             let paneTop = controller.historyPane.convert(controller.historyPane.bounds, to: nil).maxY
@@ -1262,6 +1262,16 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// Every glyph from an SVG file at the sizes the app draws, on the plain and the selected ground, then as template images in buttons.
+    func testIconGlyphs() throws {
+        for (name, look) in Self.looks {
+            let sheet = GlyphSheet(frame: CGRect(origin: .zero, size: GlyphSheet.size))
+            let window = Snapshot.window(for: sheet, size: GlyphSheet.size, appearance: look)
+            try Snapshot.assert(sheet, named: "icon-glyphs-\(name)")
+            window.close()
+        }
+    }
+
     /// The empty tab with a pinned and a recent repository side by side, as without repository folders.
     func testWelcome() async throws {
         // The welcome list draws the repository's parent folder too, so it lies in a fixed one, not in this process's.
@@ -1286,6 +1296,44 @@ final class SnapshotTests: XCTestCase {
             try await settle()
             try Snapshot.assert(welcome, named: "welcome-\(name)")
             window.close()
+        }
+    }
+}
+
+/// A column per glyph and a row per size; the last row holds the template images.
+private final class GlyphSheet: NSView {
+    private static let glyphs: [NSImage] = [.laptop, .bonsaiMain, .bonsaiLinked, .bonsaiLocked, .bonsaiDetached, .bonsaiPrunable, .pencil, .stashBowl, .wrapLines, .ignoreWhitespace, .pullRequestOpen, .pullRequestDraft, .pullRequestClosed, .pullRequestMerged]
+    private static let sizes: [CGFloat] = [10, 12, 14, 16, 18, 32]
+    private static let cell: CGFloat = 40
+    static let size = CGSize(width: cell * CGFloat(glyphs.count), height: cell * CGFloat(sizes.count * 2 + 1))
+
+    override var isFlipped: Bool { true }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        for (column, glyph) in Self.glyphs.enumerated() {
+            let button = NSButton(image: glyph.sized(Theme.Icon.regular), target: nil, action: nil)
+            button.frame = CGRect(x: CGFloat(column) * Self.cell, y: Self.size.height - Self.cell, width: Self.cell, height: Self.cell)
+            addSubview(button)
+        }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        Theme.surface0.setFill()
+        bounds.fill()
+        for (half, (ground, color)) in [(Theme.surface0, Theme.ink), (NSColor.selectedContentBackgroundColor, NSColor.alternateSelectedControlTextColor)].enumerated() {
+            let top = CGFloat(half * Self.sizes.count) * Self.cell
+            ground.setFill()
+            CGRect(x: 0, y: top, width: bounds.width, height: CGFloat(Self.sizes.count) * Self.cell).fill()
+            for (row, size) in Self.sizes.enumerated() {
+                for (column, glyph) in Self.glyphs.enumerated() {
+                    let center = CGPoint(x: (CGFloat(column) + 0.5) * Self.cell, y: top + (CGFloat(row) + 0.5) * Self.cell)
+                    glyph.draw(in: CGRect(x: center.x - size / 2, y: center.y - size / 2, width: size, height: size), tint: color, context: context)
+                }
+            }
         }
     }
 }

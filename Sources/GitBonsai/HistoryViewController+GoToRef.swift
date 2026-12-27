@@ -36,11 +36,11 @@ extension HistoryViewController {
                 activate = {}
             }
             let entry = RefEntry(target: target, pill: Self.pill(for: target), strand: strand(of: target.commit), checkoutBlocked: blocker?.reason.text, checkout: activate)
-            var command = Command(id: target.id, title: .verbatim(target.name), glyph: .glyph(glyph(for: target)), context: Self.context(of: target), action: .run { [weak self, weak sidebar] in
+            var command = Command(id: target.id, title: .verbatim(target.name), icon: glyph(for: target), subtitle: Self.context(of: target), action: .run { [weak self, weak sidebar] in
                 if let commit = target.commit { self?.navigate(to: commit) }
                 sidebar?.reveal(target)
             })
-            command.ref = entry
+            command.refEntry = entry
             return command
         }
     }
@@ -62,12 +62,12 @@ extension HistoryViewController {
     }
 
     /// The sidebar's glyphs: check where checked out, laptop, cloud, tag, bonsai, stash bowl.
-    private func glyph(for target: RefJump.Target) -> Glyph {
+    private func glyph(for target: RefJump.Target) -> NSImage {
         switch target.kind {
         case .localBranch(let isHead): isHead ? .check : .localBranch(checkedOutIn: target.ref.flatMap { viewModel.state.snapshot.worktreesByBranch[$0] })
         case .remoteBranch: .cloud
         case .tag: .tag
-        case .worktree(let path, _): viewModel.state.snapshot.worktrees.first { $0.worktree.path == path }.map { .worktree($0.worktree) } ?? .bonsaiLinked
+        case .worktree(let path, _): viewModel.state.snapshot.worktrees.first { $0.worktree.path == path }.map(\.worktree.icon) ?? .bonsaiLinked
         case .stash: .stashBowl
         }
     }

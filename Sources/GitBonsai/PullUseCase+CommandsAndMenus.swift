@@ -41,9 +41,9 @@ extension PullUseCase: CommandProvider {
         // The mode is taken now, so the title and what runs always agree.
         let standard = self.state.snapshot.defaultPullMode
         let standardContext = context.map { "\($0) · \(Self.label(of: standard))" }
-        var commands = [Command(.pull, context: standardContext, blocker: blocker, action: .run(action(for: PullVariant(mode: standard))))]
+        var commands = [Command(.pull, subtitle: standardContext, blocker: blocker, action: .run(action(for: PullVariant(mode: standard))))]
         for mode in PullMode.allCases where mode != standard {
-            commands.append(Command(id: "pull.\(mode)", title: Self.commandTitle(of: mode), glyph: .symbol("arrow.down"), context: context, blocker: blocker, action: .run(action(for: PullVariant(mode: mode)))))
+            commands.append(Command(id: "pull.\(mode)", title: Self.commandTitle(of: mode), icon: .arrowDown, subtitle: context, blocker: blocker, action: .run(action(for: PullVariant(mode: mode)))))
         }
         return commands
     }

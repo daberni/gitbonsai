@@ -1,10 +1,11 @@
+import AppKit
 import Foundation
 import GitBonsaiCore
 import GitEngine
 
 extension InteractiveRebaseUseCase: CommandProvider, CommitMenuContributing {
     func commands(_ state: CommandRules.State) -> [Command] {
-        [Command(.rebaseInteractive, context: state.branch?.shortName, blocker: CommandRules.movingCurrentBranch(state), action: .choose(placeholder: LocalizedStringResource("rebase.command.ontoPlaceholder", defaultValue: "Rebase onto branch or tag", bundle: .module)) { [weak self] in self?.interactiveRebaseChoices() ?? [] })]
+        [Command(.rebaseInteractive, subtitle: state.branch?.shortName, blocker: CommandRules.movingCurrentBranch(state), action: .choose(placeholder: LocalizedStringResource("rebase.command.ontoPlaceholder", defaultValue: "Rebase onto branch or tag", bundle: .module)) { [weak self] in self?.interactiveRebaseChoices() ?? [] })]
     }
 
     /// Branches and tags to rebase the current branch onto, with the base the commit menu would detect.
@@ -12,15 +13,15 @@ extension InteractiveRebaseUseCase: CommandProvider, CommitMenuContributing {
     private func interactiveRebaseChoices() -> [Command] {
         candidates().map { candidate in
             let ref = candidate.ref
-            let glyph: Glyph = switch ref.kind {
+            let glyph: NSImage = switch ref.kind {
             case .branch: .localBranch(checkedOutIn: candidate.worktree)
             case .tag: .tag
             default: .cloud
             }
             guard let commit = candidate.commit else {
-                return Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(glyph), disabledReason: LocalizedStringResource("rebase.command.notLoaded", defaultValue: "Not in the loaded history", bundle: .module), action: .run {})
+                return Command(id: ref.rawValue, title: .verbatim(ref.shortName), icon: glyph, disabledReason: LocalizedStringResource("rebase.command.notLoaded", defaultValue: "Not in the loaded history", bundle: .module), action: .run {})
             }
-            return Command(id: ref.rawValue, title: .verbatim(ref.shortName), glyph: .glyph(glyph), context: commit.id.short, disabledReason: candidate.blocker.map { .verbatim($0.reason) }, action: .run { [weak self] in self?.planRebase(onto: candidate) })
+            return Command(id: ref.rawValue, title: .verbatim(ref.shortName), icon: glyph, subtitle: commit.id.short, disabledReason: candidate.blocker.map { .verbatim($0.reason) }, action: .run { [weak self] in self?.planRebase(onto: candidate) })
         }
     }
 

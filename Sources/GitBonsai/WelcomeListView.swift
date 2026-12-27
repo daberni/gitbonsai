@@ -222,12 +222,12 @@ final class WelcomeListView: NSView {
         }
         if entry.isWorktree {
             textX += M.worktreeIndent
-            Glyph.bonsaiLinked.draw(in: CGRect(x: textX - M.worktreeGlyph - Theme.Space.xs, y: frame.minY + M.nameLine.top, width: M.worktreeGlyph, height: M.worktreeGlyph), color: Theme.inkMuted, context: context)
+            NSImage.bonsaiLinked.draw(in: CGRect(x: textX - M.worktreeGlyph - Theme.Space.xs, y: frame.minY + M.nameLine.top, width: M.worktreeGlyph, height: M.worktreeGlyph), tint: Theme.inkMuted, context: context)
         }
         // The star shows on pinned rows and, as the way to pin, under the pointer.
         let star = starBox(in: frame)
         if entry.isFavorite || hovered == index {
-            (entry.isFavorite ? Glyph.starFill : Glyph.star).draw(in: star, color: entry.isFavorite ? Theme.moss : Theme.inkFaint, context: context)
+            (entry.isFavorite ? NSImage.starFill : NSImage.star).draw(in: star, tint: entry.isFavorite ? Theme.moss : Theme.inkFaint, context: context)
         }
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingMiddle
@@ -243,7 +243,7 @@ final class WelcomeListView: NSView {
             let text = NSAttributedString(string: branch, attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted, .paragraphStyle: trailing])
             let width = min(ceil(text.size().width), sideWidth - Theme.Icon.small - Theme.Space.xs)
             text.draw(in: CGRect(x: rightEdge - width, y: frame.minY + M.nameLine.top + M.branchShift, width: width, height: M.folderLine.height))
-            Glyph.branch.draw(in: CGRect(x: rightEdge - width - Theme.Space.xs - Theme.Icon.small, y: frame.minY + M.nameLine.top + M.branchShift, width: Theme.Icon.small, height: Theme.Icon.small), color: Theme.inkFaint, context: context)
+            NSImage.branch.draw(in: CGRect(x: rightEdge - width - Theme.Space.xs - Theme.Icon.small, y: frame.minY + M.nameLine.top + M.branchShift, width: Theme.Icon.small, height: Theme.Icon.small), tint: Theme.inkFaint, context: context)
         }
         if entry.isOpen {
             NSAttributedString(string: String(localized: "welcome.list.opened", defaultValue: "Opened", bundle: .module, comment: "Badge on a welcome page entry whose repository is open in a tab."), attributes: [.font: Theme.pillStrong, .foregroundColor: Theme.moss, .paragraphStyle: trailing]).draw(in: CGRect(x: rightEdge - sideWidth, y: frame.minY + M.folderLine.top, width: sideWidth, height: M.folderLine.height))

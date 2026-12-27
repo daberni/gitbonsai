@@ -20,10 +20,10 @@ struct CopyCommands: CommandProvider, BranchMenuContributing, CommitMenuContribu
 
     func commands(_ state: CommandRules.State) -> [Command] {
         return [
-            Command(.copyBranch, context: state.branch?.shortName, blocker: CommandRules.copyBranchName(state), action: .run { [self] in
+            Command(.copyBranch, subtitle: state.branch?.shortName, blocker: CommandRules.copyBranchName(state), action: .run { [self] in
                 if let branch = state.branch { copyName(of: branch) }
             }),
-            Command(.copyHead, context: state.headSHA?.short, blocker: CommandRules.copyHead(state), action: .run { [self] in
+            Command(.copyHead, subtitle: state.headSHA?.short, blocker: CommandRules.copyHead(state), action: .run { [self] in
                 if let sha = state.headSHA { copySHA(sha) }
             }),
         ]

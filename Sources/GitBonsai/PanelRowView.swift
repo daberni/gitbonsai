@@ -47,7 +47,7 @@ final class PanelRowView: NSView {
         let right = bounds.width - P.rowPadding
         let firstLine = bounds.height * P.firstLine
         let secondLine = bounds.height * P.secondLine
-        row.glyph.draw(in: CGRect(x: left, y: firstLine - Theme.Icon.regular / 2, width: Theme.Icon.regular, height: Theme.Icon.regular), color: row.isDimmed ? Theme.inkFaint : Theme.inkMuted, context: context)
+        row.glyph.draw(in: CGRect(x: left, y: firstLine - Theme.Icon.regular / 2, width: Theme.Icon.regular, height: Theme.Icon.regular), tint: row.isDimmed ? Theme.inkFaint : Theme.inkMuted, context: context)
         let textLeft = left + Theme.Icon.regular + Theme.Space.s
 
         let age = row.date.map(DateText.shortRelative) ?? ""
@@ -81,7 +81,7 @@ final class PanelRowView: NSView {
                 x -= draw(label, font: Theme.caption, color: color, rightEdge: x, midY: midY) + Theme.Space.xs / 2
             }
             x -= Theme.Icon.small
-            badge.glyph.draw(in: CGRect(x: x, y: midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), color: color, context: context)
+            badge.glyph.draw(in: CGRect(x: x, y: midY - Theme.Icon.small / 2, width: Theme.Icon.small, height: Theme.Icon.small), tint: color, context: context)
             x -= Theme.Space.s
         }
         return x

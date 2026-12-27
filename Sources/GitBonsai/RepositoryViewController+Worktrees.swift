@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import GitBonsaiCore
 import GitEngine
@@ -64,10 +65,10 @@ extension RepositoryViewController: BranchMenuContributing, WorktreeMenuContribu
         let others = viewModel.state.snapshot.worktrees.map(\.worktree).filter { canSwitch(to: $0, isShown: $0 == viewModel.state.worktree) }
         let current = viewModel.state.worktree.path.name
         return [
-            Command(.switchWorktree, context: current, disabledReason: others.isEmpty ? LocalizedStringResource("command.switchWorktree.noOther", defaultValue: "No other worktree", bundle: .module) : nil, action: .choose(placeholder: LocalizedStringResource("command.switchWorktree.searchPlaceholder", defaultValue: "Search worktrees", bundle: .module)) { [weak self] in
+            Command(.switchWorktree, subtitle: current, disabledReason: others.isEmpty ? LocalizedStringResource("command.switchWorktree.noOther", defaultValue: "No other worktree", bundle: .module) : nil, action: .choose(placeholder: LocalizedStringResource("command.switchWorktree.searchPlaceholder", defaultValue: "Search worktrees", bundle: .module)) { [weak self] in
                 others.map { worktree in
                     let folder = worktree.path.name
-                    return Command(id: worktree.path.string, title: .verbatim(folder), glyph: .glyph(.worktree(worktree)), context: worktree.branch?.rawValue ?? String(localized: "common.detachedHead", defaultValue: "Detached HEAD", bundle: .module), action: .run { _ = self?.onSwitchWorktree?(worktree) })
+                    return Command(id: worktree.path.string, title: .verbatim(folder), icon: worktree.icon, subtitle: worktree.branch?.rawValue ?? String(localized: "common.detachedHead", defaultValue: "Detached HEAD", bundle: .module), action: .run { _ = self?.onSwitchWorktree?(worktree) })
                 }
             })
         ]

@@ -42,7 +42,7 @@ final class CommitFormController {
 
     func commands(_ state: CommandRules.State, showForm: @escaping (CommitUseCase.Operation) -> Void) -> [Command] {
         [
-            Command(.commit, context: state.stagedCount > 0 ? String(localized: "command.commit.stagedCount", defaultValue: "\(state.stagedCount) staged", bundle: .module, comment: "Count of staged files after the Commit command.") : nil, blocker: CommitUseCase.Operation.commit.blocker(in: state), action: .run { showForm(.commit) }),
+            Command(.commit, subtitle: state.stagedCount > 0 ? String(localized: "command.commit.stagedCount", defaultValue: "\(state.stagedCount) staged", bundle: .module, comment: "Count of staged files after the Commit command.") : nil, blocker: CommitUseCase.Operation.commit.blocker(in: state), action: .run { showForm(.commit) }),
             Command(.commitAll, blocker: CommitUseCase.Operation.commitAll.blocker(in: state), action: .run { showForm(.commitAll) }),
             Command(.amend, blocker: CommitUseCase.Operation.amend.blocker(in: state), action: .run { showForm(.amend) }),
         ]

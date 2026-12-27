@@ -44,7 +44,7 @@ final class FileListSummary: NSView {
     private func updateSwitch() {
         let toTree = layout == .flat
         let title = toTree ? String(localized: "files.layout.showTree", defaultValue: "Show as folder tree", bundle: .module, comment: "Tooltip of the switch above a file list to the folder tree") : String(localized: "files.layout.showPaths", defaultValue: "Show as paths", bundle: .module, comment: "Tooltip of the switch above a file list to the flat list of paths")
-        toggle.image = (toTree ? Glyph.listTree : Glyph.listFlat).templateImage(size: Theme.Icon.small, accessibilityDescription: title)
+        toggle.image = (toTree ? NSImage.listTree : NSImage.listFlat).sized(Theme.Icon.small, description: title)
         toggle.toolTip = title
     }
 

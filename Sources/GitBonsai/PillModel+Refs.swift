@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import GitBonsaiCore
 import GitEngine
@@ -25,7 +26,7 @@ extension PillModel {
             }
         }
         let branches = order.map { name -> PillModel in
-            var glyphs: [Glyph] = []
+            var glyphs: [NSImage] = []
             if let ref = local[name] {
                 if ref == checkedOut { glyphs += [.check, .localBranch(checkedOutIn: current)] }
                 else { glyphs.append(.localBranch(checkedOutIn: snapshot?.worktreesByBranch[ref])) }
@@ -35,8 +36,8 @@ extension PillModel {
             return PillModel(name: name, glyphs: glyphs, isHead: local[name] != nil && local[name] == checkedOut, ref: .branch(name), pullRequest: found, remotes: remoteBranches.map { remoteAvatar($0.remote) })
         }
         // The pill list is drawn right to left, so the most important label comes first.
-        let head = detachedHead ? [PillModel(name: "HEAD", glyphs: [.check, current.map(Glyph.worktree) ?? .localBranch], isHead: true, ref: .detachedHead)] : []
-        let detachedWorktrees = (commit.flatMap { snapshot?.detachedWorktrees[$0] } ?? []).filter { $0.path != current?.path }.map { PillModel(name: $0.path.name, glyphs: [Glyph.worktree($0)], isHead: false, ref: .worktree($0.path)) }
+        let head = detachedHead ? [PillModel(name: "HEAD", glyphs: [.check, .localBranch(checkedOutIn: current)], isHead: true, ref: .detachedHead)] : []
+        let detachedWorktrees = (commit.flatMap { snapshot?.detachedWorktrees[$0] } ?? []).filter { $0.path != current?.path }.map { PillModel(name: $0.path.name, glyphs: [$0.icon], isHead: false, ref: .worktree($0.path)) }
         return head + branches.sorted { $0.isHead && !$1.isHead } + detachedWorktrees + others
     }
 }

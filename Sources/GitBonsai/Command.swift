@@ -42,18 +42,19 @@ struct Command {
     let id: String
     let title: String
     var keywords: [String] = []
-    var glyph: CommandGlyph
+    /// A template image, or an app's own icon for editors and terminals.
+    var icon: NSImage
     var shortcut: CommandShortcut? = nil
     var scope: Scope = .repository
     /// Muted text after the title: the branch, remote or repository the command acts on.
-    var context: String? = nil
+    var subtitle: String? = nil
     /// Why the command cannot run now; the bar shows it greyed out with this text instead of hiding it.
     var disabledReason: String? = nil
     let action: Action
     /// Set on the entries of "Go to Ref…": the bar ranks such a list by ref name and draws the name as a pill.
-    var ref: RefEntry? = nil
+    var refEntry: RefEntry? = nil
     /// The choices of a `.choose` step as entries of their own, such as "Open in editor — Zed": the bar lists them instead of this command while a search text is entered, so one search finds and runs the combination.
-    var direct: [Command] = []
+    var searchChoices: [Command] = []
 
     var isEnabled: Bool { disabledReason == nil }
 
@@ -67,10 +68,10 @@ struct Command {
         id: String,
         title: LocalizedStringResource,
         keywords: [String] = [],
-        glyph: CommandGlyph,
+        icon: NSImage,
         shortcut: CommandShortcut? = nil,
         scope: Scope = .repository,
-        context: String? = nil,
+        subtitle: String? = nil,
         blocker: CommandRules.Blocker? = nil,
         disabledReason: LocalizedStringResource? = nil,
         action: Action
@@ -78,10 +79,10 @@ struct Command {
         self.id = id
         self.title = title.text
         self.keywords = keywords
-        self.glyph = glyph
+        self.icon = icon
         self.shortcut = shortcut
         self.scope = scope
-        self.context = context
+        self.subtitle = subtitle
         self.disabledReason = (disabledReason ?? blocker?.reason)?.text
         self.action = action
     }
@@ -91,12 +92,12 @@ struct Command {
         _ spec: CommandSpec,
         title: LocalizedStringResource? = nil,
         keywords: [String] = [],
-        context: String? = nil,
+        subtitle: String? = nil,
         blocker: CommandRules.Blocker? = nil,
         disabledReason: LocalizedStringResource? = nil,
         action: Action
     ) {
-        self.init(id: spec.id, title: title ?? spec.title, keywords: (spec.keywords.map(Command.searchWords) ?? []) + keywords, glyph: spec.glyph, shortcut: spec.shortcut, scope: spec.scope, context: context, blocker: blocker, disabledReason: disabledReason, action: action)
+        self.init(id: spec.id, title: title ?? spec.title, keywords: (spec.keywords.map(Command.searchWords) ?? []) + keywords, icon: spec.icon, shortcut: spec.shortcut, scope: spec.scope, subtitle: subtitle, blocker: blocker, disabledReason: disabledReason, action: action)
     }
 
     /// Splits a comma-separated list of search words from the catalog. The English words always count, so git's own terms find a command in every language; a translation adds its own words.
@@ -111,10 +112,10 @@ struct Command {
         return words
     }
 
-    /// The entries the bar searches: with a search text, a command that offers `direct` choices is replaced by them; without one the two-step entry stays, which keeps the list short.
+    /// The entries the bar searches: with a search text, a command that offers `searchChoices` choices is replaced by them; without one the two-step entry stays, which keeps the list short.
     static func searchable(_ commands: [Command], query: String) -> [Command] {
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return commands }
-        return commands.flatMap { $0.direct.isEmpty || !$0.isEnabled ? [$0] : $0.direct }
+        return commands.flatMap { $0.searchChoices.isEmpty || !$0.isEnabled ? [$0] : $0.searchChoices }
     }
 }
 
@@ -126,14 +127,6 @@ struct RefEntry {
     let strand: NSColor
     var checkoutBlocked: String? = nil
     let checkout: @MainActor () -> Void
-}
-
-/// What a command row draws before its title.
-enum CommandGlyph {
-    case glyph(Glyph)
-    case symbol(String)
-    /// An app's own icon, for editors and terminals.
-    case app(URL)
 }
 
 /// A key equivalent of the main menu, shown on the right of a command row.

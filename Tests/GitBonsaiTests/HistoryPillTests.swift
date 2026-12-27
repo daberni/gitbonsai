@@ -1,3 +1,4 @@
+import AppKit
 import System
 import XCTest
 import GitEngine
@@ -12,7 +13,7 @@ final class HistoryPillTests: XCTestCase {
         Worktree(path: FilePath(path), head: .branch(.localBranch(branch), at: ObjectName("sha-" + branch)), isMain: isMain, repository: Repository(commonDirectory: FilePath("/nonexistent")))
     }
 
-    private func glyphs(_ branch: String, checkedOut: String?, current: Worktree?, elsewhere: [Ref: Worktree] = [:], detached: Bool = false) -> [Glyph] {
+    private func glyphs(_ branch: String, checkedOut: String?, current: Worktree?, elsewhere: [Ref: Worktree] = [:], detached: Bool = false) -> [NSImage] {
         let listing = RefListing(branches: [Branch(ref: .localBranch(branch), commit: ObjectName("sha-" + branch))])
         let listed = ([current].compactMap { $0 } + elsewhere.values).map { WorktreeInfo(worktree: $0, status: nil) }
         let worktrees = RepositorySnapshot(refs: RefListing(), stashes: [], worktrees: listed)

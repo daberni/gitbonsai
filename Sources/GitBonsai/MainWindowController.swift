@@ -282,14 +282,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             Command(.newRepository, action: .run { [weak self] in self?.newRepository() }),
             Command(.openRepository, action: .run { [weak self] in self?.openRepository() }),
             Command(.clone, action: .run { [weak self] in self?.cloneRepository() }),
-            Command(.closeTab, context: titles.indices.contains(active) ? titles[active] : nil, action: .run { [weak self] in self?.closeTab() }),
+            Command(.closeTab, subtitle: titles.indices.contains(active) ? titles[active] : nil, action: .run { [weak self] in self?.closeTab() }),
             Command(.reopenClosedTab, blocker: TabRules.reopenTab(reopenableCount: closedTabs.reopenableCount()), action: .run { [weak self] in self?.reopenClosedTab() }),
             Command(.nextTab, blocker: several, action: .run { [weak self] in self?.selectNextTab() }),
             Command(.previousTab, blocker: several, action: .run { [weak self] in self?.selectPreviousTab() }),
         ] + numberedTabCommands(titles: titles) + [
             Command(.switchTab, blocker: several, action: .choose(placeholder: LocalizedStringResource("window.tabs.searchPlaceholder", defaultValue: "Search tabs", bundle: .module)) { [weak self] in
                 titles.enumerated().map { index, title in
-                    Command(id: "tab.\(index)", title: .verbatim(title), glyph: .symbol("square"), scope: .app, context: index == active ? String(localized: "window.tabs.active", defaultValue: "Active", bundle: .module, comment: "Marks the current tab in the command bar's tab list.") : nil, action: .run { self?.showTab(at: index) })
+                    Command(id: "tab.\(index)", title: .verbatim(title), icon: .square, scope: .app, subtitle: index == active ? String(localized: "window.tabs.active", defaultValue: "Active", bundle: .module, comment: "Marks the current tab in the command bar's tab list.") : nil, action: .run { self?.showTab(at: index) })
                 }
             }),
             Command(.settings, action: .run { [weak self] in self?.openSettings(nil) }),

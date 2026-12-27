@@ -159,8 +159,8 @@ enum RefText {
     }
 
     static func drawGlyph(_ kind: RefKind, in rect: CGRect, context: CGContext) {
-        if let glyph = Glyph.pill(kind) {
-            glyph.draw(in: rect, color: Theme.ink, context: context)
+        if let glyph = kind.icon {
+            glyph.draw(in: rect, tint: Theme.ink, context: context)
             return
         }
         // The graph's commit node, small: a ring.

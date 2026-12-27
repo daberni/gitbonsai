@@ -58,7 +58,7 @@ Token names below refer to [tokens.json](tokens.json), which `Sources/GitBonsai/
 
 - Interface: SF Symbols in regular weight, line width `stroke-icon`, round caps. No filled variants except for states (conflict, error).
 - Bonsai glyphs in [icons/](icons/README.md) for everything that is a worktree: `bonsai-main` (tree in a bowl, the main worktree), `bonsai-linked` (young tree in a small bowl, linked worktree), `bonsai-locked` (bowl with a band), `bonsai-detached` (shoot in a water glass, detached HEAD), `bonsai-prunable` (bare shoot). Monochrome in `ink`, as a badge in `clay`.
-- `stash-bowl` (an empty bowl) is the stash icon in the sidebar, popover and toolbar. All other metaphors stay git icons: branch, tag, remote (cloud), laptop for local. All glyphs monochrome in `currentColor`; the checked-out branch carries the same check mark everywhere, never a coloured dot.
+- `stash-bowl` (an empty bowl) is the stash icon in the sidebar, popover and toolbar. All other metaphors stay git icons: branch, tag, remote (cloud), laptop for local. All glyphs monochrome, tinted by the app; the checked-out branch carries the same check mark everywhere, never a coloured dot.
 
 ## Motion
 

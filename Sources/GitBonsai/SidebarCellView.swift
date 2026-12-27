@@ -129,11 +129,11 @@ final class SidebarCellView: NSView {
 
         switch node.item {
         case .header(_, let title, let count, let icon, _, let fetch):
-            (isExpanded ? Glyph.chevronDown : .chevronRight).draw(in: columnA.insetBy(dx: M.chevronInset, dy: M.chevronInset), color: Theme.inkMuted, context: context)
+            (isExpanded ? NSImage.chevronDown : .chevronRight).draw(in: columnA.insetBy(dx: M.chevronInset, dy: M.chevronInset), tint: Theme.inkMuted, context: context)
             let iconRect = columnB.insetBy(dx: M.iconInset, dy: M.iconInset)
             switch icon {
             case .glyph(let glyph):
-                glyph.draw(in: iconRect, color: Theme.inkMuted, context: context)
+                glyph.draw(in: iconRect, tint: Theme.inkMuted, context: context)
             case .owner(let owner):
                 owner.draw(in: iconRect, font: M.avatarFont, context: context)
                 // A neutral outline keeps a pale picture from dissolving into the sidebar.
@@ -146,7 +146,7 @@ final class SidebarCellView: NSView {
             if let fetch {
                 // A running fetch spins in the slot and covers a failure from before.
                 if fetch.failure != nil, !fetch.isRunning {
-                    Glyph.warning.draw(in: slot.insetBy(dx: M.slotInset, dy: M.slotInset), color: Theme.clay, context: context)
+                    NSImage.warning.draw(in: slot.insetBy(dx: M.slotInset, dy: M.slotInset), tint: Theme.clay, context: context)
                 }
                 if let lastFetched = fetch.lastFetched {
                     let time = NSAttributedString(string: DateText.reference(lastFetched), attributes: [.font: Theme.caption, .foregroundColor: Theme.inkFaint])
@@ -166,7 +166,7 @@ final class SidebarCellView: NSView {
             let worktree = info.worktree
             let faint = worktree.isPrunable
             let line1 = rect.minY + M.worktreeLines.first, line2 = rect.minY + M.worktreeLines.second
-            Glyph.worktree(worktree).draw(in: CGRect(x: columnB.minX - M.worktreeGlyphShift, y: line1 - M.slot / 2, width: M.slot, height: M.slot), color: faint ? Theme.inkFaint : Theme.ink, context: context)
+            worktree.icon.draw(in: CGRect(x: columnB.minX - M.worktreeGlyphShift, y: line1 - M.slot / 2, width: M.slot, height: M.slot), tint: faint ? Theme.inkFaint : Theme.ink, context: context)
             let dirtyCount = info.status?.entries.count ?? 0
             var limit = valueRight
             if dirtyCount > 0 {
@@ -185,21 +185,21 @@ final class SidebarCellView: NSView {
 
         case .row(let row):
             let shift = CGAffineTransform(translationX: row.indent, y: 0)
-            row.expander?.draw(in: columnA.insetBy(dx: M.expanderInset, dy: M.expanderInset), color: row.ghost ? Theme.inkFaint : Theme.inkMuted, context: context)
-            let icon = node.isExpandable ? (isExpanded ? Glyph.chevronDown : .chevronRight) : row.icon
+            row.expander?.draw(in: columnA.insetBy(dx: M.expanderInset, dy: M.expanderInset), tint: row.ghost ? Theme.inkFaint : Theme.inkMuted, context: context)
+            let icon = node.isExpandable ? (isExpanded ? NSImage.chevronDown : .chevronRight) : row.icon
             if let icon {
                 let inset = icon == .chevronDown || icon == .chevronRight ? M.chevronInset : M.iconInset
-                icon.draw(in: columnB.insetBy(dx: inset, dy: inset).applying(shift), color: Theme.inkMuted, context: context)
+                icon.draw(in: columnB.insetBy(dx: inset, dy: inset).applying(shift), tint: Theme.inkMuted, context: context)
             }
             if let worktreeGlyph = row.worktreeGlyph {
-                worktreeGlyph.draw(in: CGRect(x: columnB.minX - M.worktreeGlyphShift, y: rect.midY - M.slot / 2, width: M.slot, height: M.slot).insetBy(dx: M.slotInset, dy: M.slotInset), color: Theme.inkMuted, context: context)
+                worktreeGlyph.draw(in: CGRect(x: columnB.minX - M.worktreeGlyphShift, y: rect.midY - M.slot / 2, width: M.slot, height: M.slot).insetBy(dx: M.slotInset, dy: M.slotInset), tint: Theme.inkMuted, context: context)
             }
             if row.slot == nil, let pullRequest = row.pullRequest {
                 pullRequest.state.drawGlyph(in: slot.insetBy(dx: M.slotInset, dy: M.slotInset), ground: Theme.surface0, context: context)
             }
             if let slotGlyph = row.slot {
                 let inset = slotGlyph == .chevronRight ? M.slotChevronInset : M.slotInset
-                slotGlyph.draw(in: slot.insetBy(dx: inset, dy: inset), color: row.isCheckedOut ? Theme.moss : Theme.inkMuted, context: context)
+                slotGlyph.draw(in: slot.insetBy(dx: inset, dy: inset), tint: row.isCheckedOut ? Theme.moss : Theme.inkMuted, context: context)
             }
             // A folder counts its branches only while they are hidden.
             let value = node.isExpandable && isExpanded ? "" : row.value
@@ -319,7 +319,7 @@ final class SidebarCellView: NSView {
             let circle = NSBezierPath(ovalIn: rect.insetBy(dx: Theme.Stroke.hairline / 2, dy: Theme.Stroke.hairline / 2))
             Theme.surface2.setFill(); circle.fill()
             Theme.hairline.setStroke(); circle.stroke()
-            Glyph.plus.draw(in: rect.insetBy(dx: M.plusInset, dy: M.plusInset), color: Theme.inkMuted, context: context)
+            NSImage.plus.draw(in: rect.insetBy(dx: M.plusInset, dy: M.plusInset), tint: Theme.inkMuted, context: context)
             return true
         }
     }()

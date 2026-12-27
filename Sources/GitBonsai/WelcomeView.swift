@@ -31,10 +31,10 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
         searchField.placeholderString = String(localized: "welcome.search.placeholder", defaultValue: "Search repositories", bundle: .module)
         searchField.controlSize = .large
         searchField.delegate = self
-        for (button, glyph, action) in [(newButton, Glyph.folderNew, #selector(newRepository(_:))), (openButton, Glyph.folder, #selector(chooseFolder(_:))), (cloneButton, Glyph.cloneDown, #selector(clone(_:)))] {
+        for (button, glyph, action) in [(newButton, NSImage.folderNew, #selector(newRepository(_:))), (openButton, NSImage.folder, #selector(chooseFolder(_:))), (cloneButton, NSImage.arrowDownCircle, #selector(clone(_:)))] {
             button.bezelStyle = .rounded
             button.controlSize = .large
-            button.image = glyph.templateImage(size: Theme.Icon.small, accessibilityDescription: nil)
+            button.image = glyph.sized(Theme.Icon.small)
             button.imagePosition = .imageLeading
             button.target = self
             button.action = action
@@ -112,7 +112,7 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
         Theme.surface0.setFill()
         bounds.fill()
         let x = headerX
-        Glyph.bonsaiMain.draw(in: CGRect(x: x + M.textInset, y: M.top, width: M.mark, height: M.mark), color: Theme.moss, context: context)
+        NSImage.bonsaiMain.draw(in: CGRect(x: x + M.textInset, y: M.top, width: M.mark, height: M.mark), tint: Theme.moss, context: context)
         let title = NSAttributedString(string: String(localized: "welcome.title", defaultValue: "Open Repository", bundle: .module, comment: "Heading of the welcome page."), attributes: [.font: Theme.heading, .foregroundColor: Theme.ink])
         title.draw(at: CGPoint(x: x + M.textInset + M.mark + Theme.Space.m, y: M.top + (M.mark - title.size().height) / 2))
     }
