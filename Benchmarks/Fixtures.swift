@@ -1,4 +1,3 @@
-import System
 import Foundation
 import GitEngine
 
@@ -7,15 +6,14 @@ enum Fixtures {
     static let packageRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     static let directory = packageRoot.appendingPathComponent(".build/benchmark-fixtures")
 
-    /// A repository from `scripts/make-synthetic-repo.sh` with a commit-graph, as the app writes one on opening.
-    static func syntheticRepository(commits: Int, branches: Int) async throws -> URL {
+    /// A repository from `scripts/make-synthetic-repo.sh`, which writes the commit-graph the app would otherwise write on opening.
+    static func syntheticRepository(commits: Int, branches: Int) throws -> URL {
         let url = directory.appendingPathComponent("synthetic-\(commits)-\(branches)")
         let ready = directory.appendingPathComponent("synthetic-\(commits)-\(branches).ready")
         if FileManager.default.fileExists(atPath: ready.path) { return url }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         log("Generating \(url.path) …")
         try run(packageRoot.appendingPathComponent("scripts/make-synthetic-repo.sh"), [url.path, String(commits), String(branches)])
-        guard await Repository(commonDirectory: FilePath(url.appendingPathComponent(".git").path)).writeCommitGraphIfMissing() else { throw FixtureError("could not write the commit-graph of \(url.path)") }
         FileManager.default.createFile(atPath: ready.path, contents: Data())
         return url
     }

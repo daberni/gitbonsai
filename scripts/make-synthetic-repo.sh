@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates a synthetic repository with many commits, parallel branches and merges for graph benchmarks.
+# Creates a synthetic repository with many commits, parallel branches, merges and a commit-graph for graph benchmarks.
 # Usage: scripts/make-synthetic-repo.sh <target-dir> [commit-count] [branch-count]
 set -euo pipefail
 target="${1:?target dir}"
@@ -56,5 +56,5 @@ for i in range(1, count):
     else:
         commit(b, [heads[b]], f"Commit {i} on {b}", i)
 PY
-git -C "$target" commit-graph write --reachable --quiet 2>/dev/null || true
+git -C "$target" commit-graph write --reachable --no-progress
 echo "$(git -C "$target" rev-list --all --count) commits in $target"

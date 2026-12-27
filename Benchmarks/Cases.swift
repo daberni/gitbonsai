@@ -17,7 +17,7 @@ enum Cases {
     /// The app opening the synthetic repository with its commit-graph, until the first 300 history rows are laid out (`repository.open`).
     private static var historyOpen: Benchmark {
         var benchmark = Benchmark.timed("history.open300", budget: .milliseconds(100), iterations: 5) {
-            let url = try await Fixtures.syntheticRepository(commits: syntheticCommits, branches: syntheticBranches)
+            let url = try Fixtures.syntheticRepository(commits: syntheticCommits, branches: syntheticBranches)
             return try await AppRun.interval("repository.open", repository: url)
         }
         benchmark.launchesApp = true
