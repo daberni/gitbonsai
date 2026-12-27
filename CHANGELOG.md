@@ -4,32 +4,32 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
 ### Added
 
+- Wrap lines breaks long lines at the view’s width in diffs, the whole file and the conflict view; it is in the diff’s header, the View menu and the command bar.
 - The Git settings list the features your git is too old for.
-- A merge commit's details can show only what was changed by hand (Remerge Diff).
-- Wrap lines in the diff’s header, the View menu and the command bar wraps long lines at the view’s width in diffs, the whole file and the conflict view’s file.
+- Remerge Diff in a merge commit's details shows only what was changed by hand.
 
 ### Changed
 
-- The modes and options above a diff change only that file and stay while it is selected; files selected next start with the last choice.
-- Invisible characters and Ignore whitespace are buttons in the diff’s header; the options menu is gone, and with it Word diff, Ignore whitespace changes and Ignore blank lines.
+- Modes, invisible characters and Ignore whitespace change only the file they are set on and stay while it is selected; files selected next start with the last choice.
+- Invisible characters and Ignore whitespace are buttons in the diff’s header; Word diff, Ignore whitespace changes and Ignore blank lines are gone.
 - Hunks and lines can be staged, unstaged and discarded while Ignore whitespace is on; the hidden whitespace changes stay as they are.
 - Show sidebar and Show detail panel in the View menu keep their names and have a checkmark while the panel shows; the command bar calls them Toggle sidebar and Toggle detail panel.
 - The conflict view's Resolve… is a labelled split button: it opens the three columns or git's merge tool, marks the file resolved, or marks it resolved ignoring its conflicts; once every conflict is decided it reads Mark resolved.
 - A file one side deleted shows the other side's changes, and Resolve… offers only Keep File and Delete File.
 - The operation banner's button reads Resolve Conflicts, and its menu marks every conflicted file resolved ignoring its conflicts.
-- The merge window shows each side as its diff against the base, dims the read-only sides and lets you edit the highlighted result column.
-- Merge colours of their own: ours amber, theirs indigo, open conflicts hatched magenta, also in the history's conflict row; pending changes show in the result where they would land.
+- The merge window shows each side as its diff against the base, lets you edit the result and shows pending changes where they would land.
+- Merge colours of their own: ours amber, theirs indigo, open conflicts hatched magenta, also in the history's conflict row.
 - Non-conflicting changes are applied with Ours, Both and Theirs segments instead of a menu.
 - Names the sidebar cuts off, and cut-off labels in the detail panel, rebase sheet and merge window, show their full text in a tooltip.
-- Dialogs and forms use native buttons and checkboxes; solid red confirms losing work.
-- Dialogs name the branch, tag, worktree or stash in their title.
-- Dialogs for diverged branches and rejected pushes have shorter buttons.
+- Dialogs use native buttons and checkboxes, name the branch, tag, worktree or stash in their title, and confirm losing work in solid red.
 
 ### Fixed
 
-- Open in editor reliably opens the repository in Visual Studio Code, its Insiders build, Cursor, Windsurf, VSCodium and Code - OSS, also when the editor is not running yet; before, a cold start sometimes only restored its last windows.
+- Open in editor opens the repository in Visual Studio Code and its forks also when the editor is not running yet.
 - Dragging a selection past the edge of a diff scrolls along, dragging it over the line numbers keeps selecting, and Shift with the arrow keys extends or shrinks a selection in the diff, conflict and merge views.
 - The diff's horizontal scroll bar no longer runs under the side panels.
 - Tab and ⌘⏎ work in the message of a new tag or squash.
@@ -316,7 +316,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 First release: a native macOS Git client around the commit graph, with history, diff, staging and committing, branches, remotes, tags, stashes and worktrees, all running the `git` command line tool.
 
-[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.8.0...HEAD
+[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.9.0...HEAD
+[0.9.0]: https://github.com/daberni/gitbonsai/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/daberni/gitbonsai/compare/0.7.2...0.8.0
 [0.7.2]: https://github.com/daberni/gitbonsai/compare/0.7.1...0.7.2
 [0.7.1]: https://github.com/daberni/gitbonsai/compare/0.7.0...0.7.1
