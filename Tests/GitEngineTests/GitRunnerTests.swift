@@ -119,6 +119,36 @@ final class GitRunnerTests: XCTestCase {
         XCTAssertEqual(try fixture.git("for-each-ref", "--format=%(refname)", "refs/test/").split(separator: "\n").count, 2)
     }
 
+    func testManyConcurrentRunsAllFinish() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        // More than a pipe holds, so git only exits once both its input is written and its output is drained.
+        let payload = Data(repeating: UInt8(ascii: "x"), count: 200_000)
+        try fixture.commit("large", file: "large.txt", contents: String(decoding: payload, as: UTF8.self))
+        let runner = GitRunner(repositoryPath: FilePath(fixture.path))
+
+        let finished = expectation(description: "every git finishes")
+        finished.expectedFulfillmentCount = 200
+        for index in 0..<200 {
+            // Unstructured, so that runs that never finish fail the test instead of hanging it.
+            Task {
+                do {
+                    if index.isMultiple(of: 2) {
+                        let shown = try await runner.run(["show", "HEAD:large.txt"])
+                        XCTAssertEqual(shown.stdout.count, payload.count)
+                    } else {
+                        let filtered = try await runner.run(["stripspace"], stdin: payload)
+                        XCTAssertEqual(filtered.stdout.count, payload.count + 1)
+                    }
+                } catch {
+                    XCTFail("git failed: \(error)")
+                }
+                finished.fulfill()
+            }
+        }
+        await fulfillment(of: [finished], timeout: 30)
+    }
+
     private func withTimeout(seconds: Double, _ work: @escaping @Sendable () async -> Void) async -> Bool {
         await withTaskGroup(of: Bool.self) { group in
             group.addTask { await work(); return true }

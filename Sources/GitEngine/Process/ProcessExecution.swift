@@ -23,9 +23,11 @@ final class ProcessExecution: @unchecked Sendable {
     private var openPipes = 2
     private var terminated = false
     private var startedAt = Date()
+    /// Empty once git is reaped and both pipes are at end of file.
     private let finished = DispatchGroup()
-    /// Signalled once git was stopped and reaped: a helper outside its group, such as an ssh ControlPersist master that called setsid, can hold the pipes open for good.
-    private let abandoned = DispatchSemaphore(value: 0)
+    /// Empty once `outcome()` need not wait any longer: git finished, or its pipes were abandoned. Waiting for it holds no thread: the global queue has only so many, and draining and reaping every git needs them.
+    private let settled = DispatchGroup()
+    private var isSettled = false
     private let exitStatus = ExitStatus()
     private let stderrCollector = DataCollector()
 
@@ -74,11 +76,19 @@ final class ProcessExecution: @unchecked Sendable {
     }
 
     /// A stopped git that has exited gets `killDelay` for its helpers to close the pipes; then `outcome()` stops waiting for them.
+    /// A helper outside its group, such as an ssh ControlPersist master that called setsid, can hold them open for good.
     private func abandonPipesLater() {
-        DispatchQueue.global().asyncAfter(deadline: .now() + Self.killDelay) { [self] in
-            Self.running.remove(self)
-            abandoned.signal()
+        DispatchQueue.global().asyncAfter(deadline: .now() + Self.killDelay) { [self] in settle() }
+    }
+
+    /// The first of finishing and abandoning the pipes ends the wait.
+    private func settle() {
+        Self.running.remove(self)
+        let first = lock.withLock {
+            defer { isSettled = true }
+            return !isSettled
         }
+        if first { settled.leave() }
     }
 
     // MARK: Every running git
@@ -152,8 +162,8 @@ final class ProcessExecution: @unchecked Sendable {
         close(input.read)
 
         let group = finished
+        settled.enter()
         group.enter()
-        group.notify(queue: .global()) { [self] in Self.running.remove(self) }
         DispatchQueue.global(qos: .userInitiated).async {
             Self.drain(output.read, onStdout)
             self.pipeClosed()
@@ -185,24 +195,16 @@ final class ProcessExecution: @unchecked Sendable {
             group.leave()
             if wasTerminated { abandonPipesLater() }
         }
+        // Registered once everything has entered the group; before that it could be empty for a moment while git still runs.
+        group.notify(queue: .global()) { [self] in settle() }
         return spawned
     }
 
     /// Waits until git has exited and its output is drained. Cancelling the waiting task terminates git.
     private func outcome() async throws -> ProcessOutcome {
-        let group = finished
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                let resumed = OneShot()
-                group.notify(queue: .global()) { [abandoned] in
-                    if resumed.claim() { continuation.resume() }
-                    abandoned.signal()
-                }
-                DispatchQueue.global().async { [abandoned] in
-                    abandoned.wait()
-                    abandoned.signal()
-                    if resumed.claim() { continuation.resume() }
-                }
+                settled.notify(queue: .global()) { continuation.resume() }
             }
         } onCancel: {
             terminate()
@@ -302,19 +304,6 @@ public enum GitProcesses {
     /// Cancels every running git and what it started, like Ctrl+C in a terminal, and returns within about `grace`: for the app's exit, where nothing waits for the outcomes.
     public static func terminateAll(grace: TimeInterval = quitGrace) {
         ProcessExecution.terminateAll(grace: grace)
-    }
-}
-
-/// Lets exactly one of several racing callbacks through.
-private final class OneShot: @unchecked Sendable {
-    private let lock = NSLock()
-    private var claimed = false
-
-    func claim() -> Bool {
-        lock.withLock {
-            defer { claimed = true }
-            return !claimed
-        }
     }
 }
 
