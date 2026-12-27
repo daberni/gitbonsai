@@ -1,4 +1,5 @@
 import Foundation
+import System
 
 /// How a changed image is compared: both side by side, a swipe line over both, or the new one faded over the old. A text image (SVG) can also show its source diff.
 package enum ImageDiffMode: String, CaseIterable {
@@ -21,7 +22,7 @@ enum ImageFile {
     private static let vector: Set<String> = ["svg", "pdf"]
 
     static func isImage(_ path: String) -> Bool {
-        let ext = (path as NSString).pathExtension.lowercased()
+        let ext = FilePath(path).extension?.lowercased() ?? ""
         return raster.contains(ext) || vector.contains(ext)
     }
 }

@@ -30,10 +30,6 @@ final class FileMenus {
         self.reportOpenError = reportOpenError
     }
 
-    private func url(of selection: FileSelection) -> URL {
-        URL(fileURLWithPath: context.repositoryContext.worktree.path.string).appendingPathComponent(selection.path)
-    }
-
     /// The entries in groups: index operations (working directory only), external apps, copying, and what rewrites the files.
     /// Every entry acts on all `files` at once. For one file, entries that need it on disk are left out when it is not there; for several, an entry that does not fit every file stays visible, disabled, with the reason as its tooltip.
     /// Conflicted files alone get the conflict entries in place of the index operations.
@@ -46,7 +42,8 @@ final class FileMenus {
 
     private func openItems(_ files: [FileTarget]) -> [MenuEntry] {
         let selections = files.map(\.selection)
-        let urls = selections.map(url(of:))
+        let worktree = context.repositoryContext.worktree
+        let urls = selections.map { worktree.url(of: $0.path) }
         let onDisk = urls.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
         var items = diffToolItems(files)
         if files.count == 1, !onDisk { return items }

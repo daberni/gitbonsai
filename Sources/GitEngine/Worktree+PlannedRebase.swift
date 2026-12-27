@@ -1,4 +1,5 @@
 import Foundation
+import System
 
 /// An interactive rebase git has started and that waits, before its first step, for the user's plan.
 /// git wrote its own todo list, following the user's configuration (`rebase.autoSquash`, `rebase.updateRefs`, `rebase.instructionFormat` …), stashed local changes and checked out the commit it replays onto; nothing else ran yet.
@@ -109,7 +110,7 @@ extension Worktree.RebaseSession {
 
     /// Whether the app's planning record lies next to git's `rebase-merge` folder at `rebaseDirectory`.
     static func isPlanning(rebaseDirectory: String) -> Bool {
-        let gitDirectory = (rebaseDirectory as NSString).deletingLastPathComponent
+        let gitDirectory = FilePath(rebaseDirectory).removingLastComponent().string
         return FileManager.default.fileExists(atPath: gitDirectory + "/gitbonsai-rebase/planning.json")
     }
 

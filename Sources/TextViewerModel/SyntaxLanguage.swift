@@ -1,5 +1,6 @@
 import Foundation
 import SwiftTreeSitter
+import System
 import TreeSitterBash
 import TreeSitterC
 import TreeSitterCPP
@@ -32,8 +33,8 @@ public enum SyntaxLanguage: String, Sendable, CaseIterable {
 
     /// The language of a path by its extension or name; nil for anything else, which shows as plain text.
     public init?(path: String) {
-        let name = (path as NSString).lastPathComponent.lowercased()
-        let pathExtension = (name as NSString).pathExtension
+        let name = FilePath(path).lastComponent?.string.lowercased() ?? ""
+        let pathExtension = FilePath(name).extension ?? ""
         switch pathExtension {
         case "sh", "bash", "zsh": self = .bash
         case "c", "h": self = .c

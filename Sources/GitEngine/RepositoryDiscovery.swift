@@ -147,7 +147,7 @@ public enum RepositoryDiscovery {
         let worktrees = names.compactMap { name -> DiscoveredRepository? in
             let entry = administrative + "/" + name
             guard let marker = firstLine(of: entry + "/gitdir") else { return nil }
-            let path = URL(fileURLWithPath: marker).deletingLastPathComponent().path
+            let path = FilePath(marker).removingLastComponent().string
             guard FileManager.default.fileExists(atPath: path) else { return nil }
             return DiscoveredRepository(path: FilePath(path), branch: branch(inGitDirectory: entry), isLinked: true)
         }

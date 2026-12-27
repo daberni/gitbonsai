@@ -1,5 +1,6 @@
 import Foundation
 import GitEngine
+import System
 
 /// A chosen file, together with the change it is shown for.
 package struct FileSelection: Hashable {
@@ -23,9 +24,9 @@ package struct FileSelection: Hashable {
 
     package var isUnstageable: Bool { source == .staged }
 
-    package var name: String { (path as NSString).lastPathComponent }
+    package var name: String { FilePath(path).name }
     package var directory: String {
-        let directory = (path as NSString).deletingLastPathComponent
+        let directory = FilePath(path).removingLastComponent().string
         return directory.isEmpty ? "" : directory + "/"
     }
 }

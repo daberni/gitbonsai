@@ -107,7 +107,7 @@ extension Worktree {
 
     /// The file on disk where the conflict view could show it as text: a regular file, not too large and not binary.
     private func workingText(at path: String) -> Data? {
-        let file = URL(fileURLWithPath: self.path.string).appendingPathComponent(path)
+        let file = url(of: path)
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: file.path), attributes[.type] as? FileAttributeType == .typeRegular, let size = attributes[.size] as? Int, size <= Self.conflictTextLimit else { return nil }
         guard let data = try? Data(contentsOf: file), !ConflictParser.isBinary(data) else { return nil }
         return data
@@ -203,7 +203,7 @@ extension Worktree {
         guard let data = encoding.encode(text) else {
             throw GitError(arguments: ["add", "--", path], exitCode: 1, stderr: "The result cannot be written in the file's encoding.")
         }
-        let file = URL(fileURLWithPath: self.path.string).appendingPathComponent(path)
+        let file = url(of: path)
         WriteActivity.began(self.path)
         defer { WriteActivity.ended(self.path) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

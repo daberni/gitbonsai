@@ -84,7 +84,7 @@ enum MergeToolRuns {
     }
 
     static func isTemporaryFile(_ candidate: String, of file: String, group: pid_t) -> Bool {
-        let name = (file as NSString).lastPathComponent
+        let name = FilePath(file).lastComponent?.string ?? ""
         // As git-mergetool: everything from the last dot of the name on, a leading dot included.
         let ext = name.lastIndex(of: ".").map { String(name[$0...]) } ?? ""
         let stem = String(file.dropLast(ext.count))

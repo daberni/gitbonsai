@@ -97,7 +97,7 @@ extension Worktree {
     }
 
     /// Where the file or folder at `relativePath` of this working tree is on disk.
-    func url(of relativePath: String) -> URL {
+    public func url(of relativePath: String) -> URL {
         URL(fileURLWithPath: path.string).appendingPathComponent(relativePath)
     }
 }

@@ -1,6 +1,7 @@
 import GitBonsaiCore
 import AppKit
 import GitEngine
+import System
 
 /// The bar above the conflict view: the file and the kind of conflict, the navigation between conflicts, the word merge of simple conflicts, the non-conflicting changes of either side, the choices for every open conflict, "Resolve…", "Mark resolved" and the close button (also Esc), which leads back to the graph.
 /// In the history pane it counts the open conflicts, has the word merge and leads to the merge window or the chosen merge tool; one split button is the way forward: "Resolve…" while conflicts are open, "Mark resolved" once none is, with the other choices in its menu. For a file one side deleted, the button's menu offers only keeping or deleting it; for a file already resolved on disk, only marking it resolved or restoring its conflict markers. The merge window counts the changes and open conflicts, has the word merge, the non-conflicting changes and the choice for open conflicts, and closes like any window.
@@ -187,7 +188,7 @@ final class ConflictHeaderView: BarView {
         self.content = content
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingHead
-        let name = (path as NSString).lastPathComponent
+        let name = FilePath(path).name
         let text = NSMutableAttributedString(string: String(path.dropLast(name.count)), attributes: [.font: Theme.body, .foregroundColor: Theme.inkMuted, .paragraphStyle: paragraph])
         text.append(NSAttributedString(string: name, attributes: [.font: Theme.bodyStrong, .foregroundColor: Theme.ink, .paragraphStyle: paragraph]))
         title.attributedStringValue = text
