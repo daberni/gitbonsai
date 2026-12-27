@@ -52,6 +52,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - ⇧↓ from the working directory compares it with the next commit, as a ⇧-click does.
 - The diff header keeps the file name and its buttons in narrow windows; the view modes turn into drop-downs.
 - Warning triangles in the tabs, the sidebar and the history show their exclamation mark.
+- The overview beside the diff of a new or deleted file is marked from the very top.
 
 ## [0.8.0] - 2026-12-17
 

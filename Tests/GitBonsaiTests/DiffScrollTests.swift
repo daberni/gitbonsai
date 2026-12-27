@@ -44,6 +44,22 @@ final class DiffScrollTests: XCTestCase {
         try await waitUntil { self.controller.diff.selection?.path == path && self.controller.diff.hunks.viewer(ofHunk: 0) != nil }
     }
 
+    /// The hunk header above the first line is no unchanged part of the file.
+    func testTheOverviewOfANewFileIsMarkedFromTopToBottom() async throws {
+        try repo.write("new.txt", (0..<200).map { "line \($0)" }.joined(separator: "\n") + "\n")
+        try await tab.load()
+        controller.openFile(FileSelection(path: "new.txt", originalPath: nil, source: .untracked))
+        try await waitUntil { self.controller.diff.hunks.viewer(ofHunk: 0) != nil }
+        let diff = controller.diff
+        XCTAssertEqual(diff.hunksOverview.marks.runs, [OverviewMarks.Run(kind: .added, minY: 0, maxY: diff.hunks.contentHeight)])
+
+        // A change in the first line of a file that goes on unchanged stays beside its line.
+        try repo.write("d.txt", (0..<300).map { $0 == 0 ? "changed" : "line \($0)" }.joined(separator: "\n") + "\n")
+        try await tab.load()
+        try await open("d.txt")
+        XCTAssertEqual(diff.hunksOverview.marks.runs.first?.minY, diff.hunks.linesOffset(ofHunk: 0))
+    }
+
     func testAnotherFileStartsAtTheLeft() async throws {
         try await open("a.txt")
         let diff = try XCTUnwrap(controller.diff)

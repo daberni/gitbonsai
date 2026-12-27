@@ -170,8 +170,13 @@ extension DiffViewController {
     private func showOverview() {
         var hunkMarks = OverviewMarks()
         if pane == .hunks, let diff {
-            for (index, hunk) in diff.hunks.enumerated() {
-                hunkMarks.add(hunk.lines, from: gaps.leadingCount(ofHunk: index), of: hunks.linePositions(ofHunk: index), at: hunks.linesOffset(ofHunk: index))
+            if diff.isNew || diff.isDeleted {
+                // One mark over everything: beside its lines alone, the hunk header above them would look like an unchanged start.
+                hunkMarks.add(diff.isNew ? .added : .removed, minY: 0, height: hunks.contentHeight)
+            } else {
+                for (index, hunk) in diff.hunks.enumerated() {
+                    hunkMarks.add(hunk.lines, from: gaps.leadingCount(ofHunk: index), of: hunks.linePositions(ofHunk: index), at: hunks.linesOffset(ofHunk: index))
+                }
             }
         }
         hunksOverview.marks = hunkMarks
