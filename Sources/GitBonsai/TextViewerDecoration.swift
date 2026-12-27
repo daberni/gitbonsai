@@ -31,6 +31,23 @@ protocol TextViewerSideColumn: AnyObject {
     var width: CGFloat { get }
     /// Draws one line's part of the column; `rect` is that line's row in the gutter, the first one where the line wraps.
     func draw(line: Int, in rect: CGRect)
+    /// What the pointer finds at `x` of a line's part of the column; nil where the column only shows something.
+    func target(line: Int, x: CGFloat) -> TextViewerSideTarget?
+}
+
+extension TextViewerSideColumn {
+    func target(line: Int, x: CGFloat) -> TextViewerSideTarget? { nil }
+}
+
+/// A part of a side column that explains itself under the pointer, such as a block of blamed lines.
+struct TextViewerSideTarget {
+    /// The lines the part covers and how far it reaches from the column's leading edge; they are washed while the pointer is on them.
+    let lines: ClosedRange<Int>
+    let width: CGFloat
+    let toolTip: String
+    /// Nil where a click does nothing.
+    let onClick: (() -> Void)?
+    let menuItems: () -> [NSMenuItem]
 }
 
 /// Diagonal stripes anchored to the document, so they run on unbroken across rows and views that share `phase`.

@@ -78,7 +78,7 @@ Follows the selection:
 - **Comparison**: the files changed between the selected commits; for two commits on different branches a switch "since common base".
 - **Stash**: its files split like the working directory it came from: unstaged (working tree changes and the untracked files of `stash -u`) and staged (the index); its one parent is the commit it was made on. Its index and untracked helper commits never show in the history.
 
-File context menu: open, show in Finder, open in the external diff tool, restore from this commit, copy path; in the working directory stage, unstage and discard. File history and blame are *planned*.
+File context menu: open, show in Finder, open in the external diff tool, restore from this commit, copy path, show the file's history or its blame (section 1.8); in the working directory stage, unstage and discard. Untracked files have neither history nor blame.
 
 ### 1.5 Diff
 
@@ -91,6 +91,12 @@ Above the history while a rebase, cherry-pick, revert or merge is in progress: s
 ### 1.7 Status line
 
 Under the history: the commit, lane and stash counts with the load time, the git command of the last action with its duration, hints such as published commits rewritten, and Undo after an interactive rebase. A panel with the whole command log is *planned*.
+
+### 1.8 File history and blame
+
+A window for each file, opened from the file menus or the command bar. On the left the file's commits, newest first, with the change letter, subject, author, age and short SHA, and both names where a commit renamed the file; uncommitted changes are the first row. Opened from an older commit, that commit is selected and the newer ones stand above it; a commit outside HEAD's history starts the list itself. On the right the diff of the selected row, as in 1.5.
+
+"Blame" is a third mode beside "Diff | File": the file as the selected version left it, without its changes, and beside it author, date and short SHA once for each run of lines from the same commit, "Uncommitted" beside uncommitted lines. Hovering shows subject, author, date and SHA; a click selects the commit in the list and scrolls to the line there. The context menu offers "Blame previous Version", "Show Commit in graph" and "Copy SHA". A failed read shows git's message with Retry in the list, or above the file for the blame.
 
 ## 2. Empty tab, opening and cloning
 

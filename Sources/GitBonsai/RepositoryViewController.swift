@@ -22,6 +22,8 @@ final class RepositoryViewController: NSObject {
     var onSwitchWorktree: ((Worktree) -> RepositoryViewController?)? {
         didSet { checkout.onSwitchWorktree = { [weak self] worktree in self?.onSwitchWorktree?(worktree)?.checkout } }
     }
+    /// A history window leads to a commit: the window shows this tab and the commit in its graph.
+    var onShowInGraph: ((ObjectName) -> Void)?
     /// The shown worktree was removed outside the app and the tab moved to the main worktree.
     var onWorktreeReplaced: (() -> Void)?
     /// A fetch started, moved on or ended; the tab row shows it.
@@ -138,6 +140,7 @@ final class RepositoryViewController: NSObject {
     let remoteLinks: RemoteLinkMenus
 
     lazy var fileMenus = makeFileMenus()
+    let fileHistory: FileHistoryWindows
 
     // MARK: - Initialization
 
@@ -168,6 +171,7 @@ final class RepositoryViewController: NSObject {
         openRepository = OpenRepositoryCommands(settings: context.settings)
         remoteLinks = RemoteLinkMenus(links: RemoteLinkUseCase(context: context.repositoryContext), copier: copyCommands)
         staging = StagingUseCase(context: context.repositoryContext)
+        fileHistory = FileHistoryWindows(context: context, staging: staging, copier: copyCommands)
         conflictStatus = ConflictStatus(state: viewModel.state)
         conflictResolution = ConflictResolutionUseCase(context: context.repositoryContext)
         conflictTools = ConflictToolsUseCase(context: context.repositoryContext)
@@ -212,7 +216,7 @@ final class RepositoryViewController: NSObject {
         reversion.delegate = self
         let ignoring = IgnoreFilesUseCase(context: context.repositoryContext)
         ignoring.delegate = self
-        return FileMenus(context: context, copy: copyCommands, staging: staging, ignoring: ignoring, restoration: restoration, reversion: reversion) { [weak self] paths in
+        return FileMenus(context: context, copy: copyCommands, staging: staging, ignoring: ignoring, history: fileHistory, restoration: restoration, reversion: reversion) { [weak self] paths in
             guard let self else { return [] }
             return conflictMenu(for: paths, sides: viewModel.state.conflictSides)
         } reportOpenError: { [weak self] in
@@ -282,6 +286,7 @@ final class RepositoryViewController: NSObject {
 
     /// The tab closed or its window did: nothing of it runs any more.
     func closed() {
+        fileHistory.closeAll()
         context.lifecycle.close()
     }
 
@@ -341,6 +346,7 @@ final class RepositoryViewController: NSObject {
         diff.use(diffModel)
         stackedDiff.use(diffModel)
         conflicts.use(ConflictModel(worktree: worktree))
+        fileHistory.closeAll()
     }
 
     /// The refs, stashes, worktrees or status changed: the sidebar and the pills on the visible rows follow.
@@ -356,6 +362,7 @@ final class RepositoryViewController: NSObject {
         history.metadataChanged()
         let previous = status
         status = viewModel.state.status
+        fileHistory.refresh()
         commitFormController.updateButton()
         if viewModel.state.status != previous {
             conflictStatus.update()
@@ -441,6 +448,7 @@ final class RepositoryViewController: NSObject {
             return openRepository.commands(in: repositoryPath)
         },
         copyCommands,
+        fileHistory,
         CommandGroup { [weak self] _ in self?.viewCommands() ?? [] },
         CommandGroup { [weak self] _ in
             guard let self else { return [] }

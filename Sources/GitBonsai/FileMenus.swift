@@ -14,30 +14,32 @@ final class FileMenus {
     private let context: TabContext
     private let staging: StagingUseCase
     private let ignoring: IgnoreFilesUseCase
+    private let history: FileHistoryWindows
     private let restoration: RestoreFilesUseCase
     private let reversion: RevertFileChangesUseCase
     private let conflictMenu: @MainActor ([String]) -> [[MenuEntry]]
     private let reportOpenError: @MainActor (Error) -> Void
 
-    init(context: TabContext, copy: CopyCommands, staging: StagingUseCase, ignoring: IgnoreFilesUseCase, restoration: RestoreFilesUseCase, reversion: RevertFileChangesUseCase, conflictMenu: @escaping @MainActor ([String]) -> [[MenuEntry]], reportOpenError: @escaping @MainActor (Error) -> Void) {
+    init(context: TabContext, copy: CopyCommands, staging: StagingUseCase, ignoring: IgnoreFilesUseCase, history: FileHistoryWindows, restoration: RestoreFilesUseCase, reversion: RevertFileChangesUseCase, conflictMenu: @escaping @MainActor ([String]) -> [[MenuEntry]], reportOpenError: @escaping @MainActor (Error) -> Void) {
         self.copy = copy
         self.context = context
         self.staging = staging
         self.ignoring = ignoring
+        self.history = history
         self.restoration = restoration
         self.reversion = reversion
         self.conflictMenu = conflictMenu
         self.reportOpenError = reportOpenError
     }
 
-    /// The entries in groups: index operations (working directory only), external apps, copying, and what rewrites the files.
+    /// The entries in groups: index operations (working directory only), history and blame, external apps, copying, and what rewrites the files.
     /// Every entry acts on all `files` at once. For one file, entries that need it on disk are left out when it is not there; for several, an entry that does not fit every file stays visible, disabled, with the reason as its tooltip.
     /// Conflicted files alone get the conflict entries in place of the index operations.
     func fileMenu(for files: [FileTarget]) -> [[MenuEntry]] {
         guard !files.isEmpty else { return [] }
         let selections = files.map(\.selection)
         let first = files.allSatisfy { $0.state == .unmerged } ? conflictMenu(selections.map(\.path)) : [staging.indexItems(files) + ignoring.menuEntries(for: selections)]
-        return first + [openItems(files), copy.fileItems(selections, state: context.model.state), rewriteItems(files)]
+        return first + [history.menuItems(selections), openItems(files), copy.fileItems(selections, state: context.model.state), rewriteItems(files)]
     }
 
     private func openItems(_ files: [FileTarget]) -> [MenuEntry] {

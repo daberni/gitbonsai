@@ -1,0 +1,82 @@
+import GitBonsaiTestSupport
+import AppKit
+import GitEngine
+import XCTest
+@testable import GitBonsai
+@testable import GitBonsaiCore
+
+/// Where the history window leads: from blamed lines to the commit that made them, and which window a file opens in.
+@MainActor
+final class FileHistoryWindowTests: XCTestCase {
+    private var repo: FixtureRepo!
+    private var tab: TabFixture!
+    private var added: ObjectName!
+    private var edited: ObjectName!
+
+    /// `old.txt` is edited and renamed to `new.txt`; then another file takes the old name.
+    override func setUp() async throws {
+        repo = try FixtureRepo()
+        let lines = (1...8).map { "line \($0)\n" }
+        added = try repo.commit("add", file: "old.txt", contents: lines.joined())
+        edited = try repo.commit("edit", file: "old.txt", contents: (lines + ["edited\n"]).joined())
+        try repo.git("mv", "old.txt", "new.txt")
+        try repo.git("commit", "-q", "-m", "rename")
+        try repo.commit("another", file: "old.txt", contents: "something else\n")
+        tab = TabFixture(repo)
+        try await tab.load()
+    }
+
+    override func tearDown() async throws {
+        tab.controller.fileHistory.closeAll()
+        tab.context.lifecycle.close()
+        repo.remove()
+    }
+
+    private func open(_ path: String, _ source: DiffSource) async throws -> FileHistoryWindowController {
+        let history = tab.controller.fileHistory
+        history.open(try XCTUnwrap(FileHistoryModel.Start(FileSelection(path: path, originalPath: nil, source: source), status: tab.controller.viewModel.state.status)), blames: true)
+        let window = try XCTUnwrap(history.windows.last)
+        try await settle(window)
+        return window
+    }
+
+    private func settle(_ window: FileHistoryWindowController) async throws {
+        try await waitUntil { !window.model.isBusy && !window.diff.model.isBusy }
+    }
+
+    private func blameTarget(_ window: FileHistoryWindowController, line: Int) throws -> TextViewerSideTarget {
+        try XCTUnwrap(window.diff.fileViewer.content?.sideColumn?.target(line: line, x: 0))
+    }
+
+    func testBlamedLinesLeadToTheirCommit() async throws {
+        let window = try await open("new.txt", .unstaged)
+        // The renaming commit changed no line, so its blame shows the file all the same.
+        XCTAssertEqual(window.diff.fileLines.count, 9)
+        let block = try blameTarget(window, line: 8)
+        XCTAssertEqual(block.lines, 8...8)
+        XCTAssertEqual(try blameTarget(window, line: 3).lines, 0...7)
+
+        try XCTUnwrap(block.onClick)()
+        try await settle(window)
+        XCTAssertEqual(window.model.selected?.id, .commit(edited))
+        XCTAssertEqual(window.diff.fileViewer.content?.decorations.isEmpty, true, "blame shows the file, not its changes")
+        XCTAssertNil(try blameTarget(window, line: 8).onClick, "the shown commit's own lines lead nowhere else")
+
+        let items = try blameTarget(window, line: 8).menuItems()
+        XCTAssertEqual(items.first?.title, "Blame previous Version")
+        let previous = try XCTUnwrap(items.first)
+        _ = previous.target?.perform(try XCTUnwrap(previous.action), with: previous)
+        try await settle(window)
+        XCTAssertEqual(window.model.selected?.id, .commit(added))
+        XCTAssertEqual(try blameTarget(window, line: 0).menuItems().first?.isEnabled, false, "the first version has none before it")
+    }
+
+    func testAReusedNameGetsAWindowOfItsOwn() async throws {
+        let old = try await open("old.txt", .revisions(base: added, target: edited))
+        XCTAssertEqual(old.model.path, "new.txt")
+        let other = try await open("old.txt", .unstaged)
+        XCTAssertFalse(old === other)
+        _ = try await open("new.txt", .unstaged)
+        XCTAssertEqual(tab.controller.fileHistory.windows.count, 2)
+    }
+}

@@ -38,6 +38,11 @@ extension DiffViewController {
 
     func switchMode(to newMode: DiffMode) {
         guard let selection else { return }
+        if blame.isOn {
+            blame.isOn = false
+            model.cancelBlame()
+            if newMode == mode { return model.retry() }
+        }
         model.setMode(newMode, of: selection)
     }
 
@@ -65,6 +70,8 @@ extension DiffViewController {
             ready.forEach { $0() }
         case .syntax(let selection, let syntax):
             applySyntax(syntax, of: selection)
+        case .blame(let selection, let result):
+            applyBlame(result, of: selection)
         }
     }
 
@@ -86,20 +93,19 @@ extension DiffViewController {
             images = read.images.flatMap { sides in read.diff.flatMap { ImageDiffLoader.content(of: sides, diff: $0) } }
             apply(read.diff, full: read.full, encoding: read.encoding, onlyLeftOut: read.onlyLeftOut, scrolling: scroll)
         case .failure(let error):
-            let message: String
-            if let gitError = error as? GitError {
-                message = gitError.details ?? gitError.localizedDescription
-            } else {
-                message = error.localizedDescription
-            }
             images = nil
-            apply(nil, full: nil, encoding: nil, onlyLeftOut: false, scrolling: scroll, failure: message)
+            apply(nil, full: nil, encoding: nil, onlyLeftOut: false, scrolling: scroll, failure: Self.message(of: error))
         }
     }
 
-    private static func failureContent(_ message: String) -> EmptyStateView.Content {
+    static func message(of error: any Error) -> String {
+        guard let gitError = error as? GitError else { return error.localizedDescription }
+        return gitError.details ?? gitError.localizedDescription
+    }
+
+    static func failureContent(_ message: String, title: String = String(localized: "diff.failed.title", defaultValue: "The diff could not be read", bundle: .module)) -> EmptyStateView.Content {
         let retry = EmptyStateView.Content.Action(title: String(localized: "diff.failed.retry", defaultValue: "Retry", bundle: .module, comment: "Button below a diff that could not be read"), identifier: "diff.retry")
-        return EmptyStateView.Content(title: String(localized: "diff.failed.title", defaultValue: "The diff could not be read", bundle: .module), detail: [message], detailIsCode: true, toolTip: message, action: retry)
+        return EmptyStateView.Content(title: title, detail: [message], detailIsCode: true, toolTip: message, action: retry)
     }
 
     /// The options changed only how lines are drawn.
@@ -115,7 +121,10 @@ extension DiffViewController {
     private func apply(_ diff: FileDiff?, full: FileDiff?, encoding: WideTextEncoding?, onlyLeftOut: Bool, scrolling: DiffViewModel.Scroll, failure: String? = nil) {
         guard let selection else { return }
         self.diff = diff
-        fileLines = full?.hunks.flatMap(\.lines) ?? []
+        let lines = full?.hunks.flatMap(\.lines) ?? []
+        // Lines read anew may stand elsewhere than those blamed before.
+        if gapsSelection != selection || lines != fileLines || blame.failure != nil { blame.clear() }
+        fileLines = lines
         // The lines shown around the hunks stay while the same file is read again with the same hunks; another file with equal hunks starts afresh.
         let fresh = DiffGaps(hunks: diff?.hunks ?? [])
         if gapsSelection != selection {
@@ -125,9 +134,9 @@ extension DiffViewController {
         gaps = gapsSelection == selection ? fresh.keepingExpansion(of: gaps) : fresh
         gapsSelection = selection
         if gaps.needsFileLines, !fileLines.isEmpty { gaps.attach(fileLines: fileLines) }
-        header.show(selection, diff: diff, mode: mode, options: style.options)
+        header.show(selection, diff: diff, mode: mode, options: style.options, blames: showsBlame)
         style.prepare(diff: diff, fileLines: fileLines)
-        showContent(insteadOfLines: failure.map(Self.failureContent) ?? (onlyLeftOut ? Self.leftOutContent : Self.emptyContent(for: diff, encoding: encoding)), scrolling: scrolling)
+        showContent(insteadOfLines: failure.map { Self.failureContent($0) } ?? (onlyLeftOut ? Self.leftOutContent : Self.emptyContent(for: diff, encoding: encoding)), scrolling: scrolling)
     }
 
     /// Fills the pane the read and the modes ask for: the images of a changed image, else `empty` when there are no lines, else the whole file or the hunks.
@@ -146,6 +155,7 @@ extension DiffViewController {
             hunks.reload(notices: [], lines: [], gaps: [], force: false)
             model.cancelHighlight(of: selection)
         }
+        if showsBlame, blame.isMissing { model.blame(selection) }
         fitEmbeddedHeight()
         showOverview()
         // The whole file opens where its first change is.
@@ -156,7 +166,7 @@ extension DiffViewController {
 
     /// Above the lines, about the file as a whole.
     var notices: [String] {
-        var notices = [imageNotice, style.notice].compactMap { $0 }
+        var notices = [imageNotice, style.notice, blame.failure.map { String(localized: "diff.notice.blameFailed", defaultValue: "Blame could not be read: \($0)", bundle: .module, comment: "Above the whole file; the argument is git's message") }].compactMap { $0 }
         if case .commit(_, .automaticMerge) = selection?.source { notices.append(String(localized: "diff.notice.automaticMerge", defaultValue: "Removed lines, markers included, are git’s merge.", bundle: .module, comment: "Above the diff of a merge commit against git's automatic merge; one short line, as the pane can be narrow. Markers are git's conflict markers")) }
         return notices
     }
@@ -181,7 +191,7 @@ extension DiffViewController {
         }
         hunksOverview.marks = hunkMarks
         var fileMarks = OverviewMarks()
-        if pane == .file { fileMarks.add(fileLines, from: 0, of: fileViewer.linePositions, at: 0) }
+        if pane == .file, !showsBlame { fileMarks.add(fileLines, from: 0, of: fileViewer.linePositions, at: 0) }
         fileOverview.marks = fileMarks
     }
 

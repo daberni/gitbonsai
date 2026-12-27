@@ -179,7 +179,7 @@ Budgets are benchmarks, not tests: `swift run -c release Benchmarks` (see [devel
 
 The app cases launch `GitBonsai Dev.app` isolated through `scripts/launch-dev.sh` once per iteration and read the interval from `log stream --signpost`; they include a real launch's cold caches.
 
-Long-running work emits signpost intervals through `Signposts` (subsystem `app.gitbonsai`, Points of Interest): `repository.open` (until the first 300 rows), `history.load`, `history.refresh`, `diff.load`, `files.load` (until the list draws), `fetch`, `pull`, `push`, `clone`, `rebase`, `rebase.interactive`, `search`, `discovery`, `avatar.lookup`, `commitGraph.write`, `pullRequests.load`. They are production telemetry for Instruments and the benchmarks; details that name paths or refs are private. `GitRunner` writes one unified-log line per git call (category `git`).
+Long-running work emits signpost intervals through `Signposts` (subsystem `app.gitbonsai`, Points of Interest): `repository.open` (until the first 300 rows), `history.load`, `history.refresh`, `diff.load`, `files.load` (until the list draws), `fileHistory.load`, `blame.load`, `fetch`, `pull`, `push`, `clone`, `rebase`, `rebase.interactive`, `search`, `discovery`, `avatar.lookup`, `commitGraph.write`, `pullRequests.load`. They are production telemetry for Instruments and the benchmarks; details that name paths or refs are private. `GitRunner` writes one unified-log line per git call (category `git`).
 
 `Benchmarks/baseline.json` holds medians from a developer machine; `--compare` checks against it only locally, while CI measures and uploads its JSON.
 

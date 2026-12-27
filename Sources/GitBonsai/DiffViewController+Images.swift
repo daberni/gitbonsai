@@ -29,7 +29,7 @@ extension DiffViewController {
         guard case .images = images, let selection else { return }
         model.setImageMode(newMode, of: selection)
         imageMode = newMode
-        header.show(selection, diff: diff, mode: mode, options: style.options)
+        header.show(selection, diff: diff, mode: mode, options: style.options, blames: showsBlame)
         showContent(insteadOfLines: Self.emptyContent(for: diff, encoding: nil), scrolling: .start(sideways: false))
     }
 

@@ -24,6 +24,17 @@ package struct FileSelection: Hashable {
 
     package var isUnstageable: Bool { source == .staged }
 
+    /// The version the diff's new side shows, for blame; nil where git has none to blame.
+    var blameTarget: BlameTarget? {
+        switch source {
+        case .commit(let commit, _): .commit(commit.id)
+        case .revisions(_, let target): .commit(target)
+        case .unstaged, .workingTree: .workingTree
+        // The index has no blame of its own: the history shows staged and unstaged changes together.
+        case .staged, .untracked, .added: nil
+        }
+    }
+
     package var name: String { FilePath(path).name }
     package var directory: String {
         let directory = FilePath(path).removingLastComponent().string

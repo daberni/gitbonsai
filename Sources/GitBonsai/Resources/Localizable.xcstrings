@@ -1849,6 +1849,40 @@
         }
       }
     },
+    "command.blame.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "annotieren, Autor, Zeilen, Datei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "annotate, author, lines, praise, file"
+          }
+        }
+      }
+    },
+    "command.blame.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blame"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Blame"
+          }
+        }
+      }
+    },
     "command.blocker.conflicts" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -2214,6 +2248,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not on the current Branch"
+          }
+        }
+      }
+    },
+    "command.blocker.noTrackedFileSelected" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine versionierte Datei auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Select one tracked file"
           }
         }
       }
@@ -3044,6 +3095,40 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "fetch, prune, clean up"
+          }
+        }
+      }
+    },
+    "command.fileHistory.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log, Commits, Versionen, Umbenennungen, Datei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "log, follow, commits, versions, renames, file"
+          }
+        }
+      }
+    },
+    "command.fileHistory.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dateiverlauf anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show File History"
           }
         }
       }
@@ -8368,6 +8453,24 @@
         }
       }
     },
+    "diff.blame.uncommitted" : {
+      "comment" : "In the blame column beside lines that are not committed yet",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht committet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Uncommitted"
+          }
+        }
+      }
+    },
     "diff.empty.added" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -8501,6 +8604,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Renamed, content unchanged"
+          }
+        }
+      }
+    },
+    "diff.failed.blameTitle" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blame konnte nicht gelesen werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The blame could not be read"
           }
         }
       }
@@ -9172,6 +9292,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Removed lines, markers included, are git’s merge."
+          }
+        }
+      }
+    },
+    "diff.notice.blameFailed" : {
+      "comment" : "Above the whole file; the argument is git's message",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blame konnte nicht gelesen werden: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Blame could not be read: %@"
           }
         }
       }
@@ -11609,6 +11747,111 @@
         }
       }
     },
+    "files.history.blamePrevious" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blame der vorherigen Version"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Blame previous Version"
+          }
+        }
+      }
+    },
+    "files.history.empty" : {
+      "comment" : "In the history window of a file that no commit on the current branch has",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Commits"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No commits"
+          }
+        }
+      }
+    },
+    "files.history.failed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Verlauf konnte nicht gelesen werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The history could not be read"
+          }
+        }
+      }
+    },
+    "files.history.noPreviousVersion" : {
+      "comment" : "Why Blame previous Version is disabled",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Commit hat die Datei angelegt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This Commit created the file"
+          }
+        }
+      }
+    },
+    "files.history.showInGraph" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commit im Graph anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show Commit in graph"
+          }
+        }
+      }
+    },
+    "files.history.title" : {
+      "comment" : "Title of a file's history window; the argument is the file name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf von %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "History of %@"
+          }
+        }
+      }
+    },
     "files.layout.showPaths" : {
       "comment" : "Tooltip of the switch above a file list to the flat list of paths",
       "extractionState" : "extracted_with_value",
@@ -11708,6 +11951,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Discard…"
+          }
+        }
+      }
+    },
+    "files.menu.historyOneAtATime" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlauf und Blame öffnen nur eine Datei auf einmal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "History and Blame open one file at a time"
           }
         }
       }
@@ -16754,7 +17014,6 @@
       }
     },
     "repository.open.failedTitle" : {
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "variations" : {

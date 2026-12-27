@@ -19,7 +19,7 @@ struct LogParser: Sendable {
         return parser.feed(data)
     }
 
-    private static func parseRecord(_ fields: [Data]) -> Commit? {
+    static func parseRecord(_ fields: [Data]) -> Commit? {
         func string(_ index: Int) -> String { String(decoding: fields[index], as: UTF8.self) }
         let id = string(0)
         // SHA-1 or SHA-256 object IDs.

@@ -56,7 +56,7 @@ State: **✓** implemented, **planned** (in the project backlog), **–** not pl
 | Unified diff, full-file view, hunk navigation, invisible characters | ✓ |
 | Ignore whitespace, image diff | ✓ |
 | Markdown preview | planned |
-| File history and blame | planned |
+| File history and blame | ✓ |
 | External diff tool | ✓ |
 | Staging single lines, side-by-side diff, syntax highlighting | – (not yet in the backlog) |
 

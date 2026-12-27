@@ -136,6 +136,8 @@ extension RepositoryViewController {
         stackedDiff.onClose = { [weak self] in self?.showGraph() }
         diff.onFilesMoved = { [weak self] moved in self?.filesMoved(moved) }
         stackedDiff.onFilesMoved = { [weak self] moved in self?.filesMoved(moved) }
+        fileHistory.selectedFiles = { [weak self] in self?.detail.files.selectedFiles ?? [] }
+        fileHistory.onShowInGraph = { [weak self] commit in self?.onShowInGraph?(commit) }
         wireConflicts()
         operationBanner.delegate = self
         fetch.delegate = self

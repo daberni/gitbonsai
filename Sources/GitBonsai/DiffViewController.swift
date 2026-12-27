@@ -36,7 +36,13 @@ final class DiffViewController: NSObject, CommandProvider {
     /// The "Diff" mode: each hunk with its header and its selectable lines.
     let hunks = DiffHunkStack()
     let scroll: NSScrollView
-    let isEmbedded: Bool
+    /// Where a diff shows: in the history pane, as one of several stacked files, or in the history window of its file.
+    enum Placement { case pane, stack, window }
+
+    private let placement: Placement
+    var isEmbedded: Bool { placement == .stack }
+    /// Who last changed each line, beside the file as it is; only the history window turns it on.
+    let blame = DiffBlame()
     /// Where the changes sit, beside the hunks and beside the whole file; a stacked file has none, the stack scrolls it.
     let hunksOverview = OverviewRuler()
     let fileOverview = OverviewRuler()
@@ -102,19 +108,20 @@ final class DiffViewController: NSObject, CommandProvider {
     var readyActions: [() -> Void] = []
 
     /// The model reads the files and holds their settings. The diff for one file and the stack share the tab's; whichever shows files takes its events.
-    init(staging: StagingUseCase, model: DiffViewModel, embedded: Bool = false) {
+    init(staging: StagingUseCase, model: DiffViewModel, placement: Placement = .pane) {
         self.staging = staging
         self.model = model
-        isEmbedded = embedded
-        view.takesKeys = !embedded
-        scroll = embedded ? NestedScrollView() : NSScrollView()
-        fileViewer = TextViewer(placement: embedded ? .nested : .standalone)
+        self.placement = placement
+        view.takesKeys = placement != .stack
+        scroll = placement == .stack ? NestedScrollView() : NSScrollView()
+        fileViewer = TextViewer(placement: placement == .stack ? .nested : .standalone)
         super.init()
         view.onKey = { [weak self] key in self?.handleKey(key) ?? false }
-        header.isEmbedded = embedded
+        header.placement = placement
         header.onClose = { [weak self] in self?.onClose?() }
         header.onModeChange = { [weak self] in self?.switchMode(to: $0) }
         header.onOptionsChange = { [weak self] in self?.changeOptions(to: $0) }
+        header.onBlame = { [weak self] in self?.showBlame() }
         header.onWrapsLinesChange = { [weak self] in self?.onWrapsLinesChange?($0) }
         header.onPrevious = { [weak self] in self?.jumpToHunk(forward: false) }
         header.onNext = { [weak self] in self?.jumpToHunk(forward: true) }
@@ -122,7 +129,7 @@ final class DiffViewController: NSObject, CommandProvider {
         header.onImageModeChange = { [weak self] in self?.switchImageMode(to: $0) }
         imageView.onLoadLarge = { [weak self] in self?.loadLargeImages() }
         hunks.delegate = self
-        hunks.keepsAllHunks = embedded
+        hunks.keepsAllHunks = placement == .stack
         fileViewer.onRewrap = { [weak self] in self?.linesRewrapped() }
         layout()
     }

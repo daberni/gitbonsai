@@ -49,6 +49,8 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 - The vertical scroll bar of the diff, the whole file and the conflict view marks added, removed and conflicted lines; click it to jump there.
 - Keyboard staging: in the file list Space stages or unstages the selected files and ⌘⌫ discards them (asks first), letters select files by name; in the diff s, u, Space and d stage, unstage, toggle and discard the selected lines, else the current hunk, with j/k for the next and previous hunk and n/p for the next and previous file.
 - Ignore whitespace, with hunks and lines still staged, unstaged and discarded one by one, and invisible characters (tabs, trailing spaces, CR, BOM, non-breaking spaces).
+- **File history** in a window of its own: every commit that changed a file, followed through renames, with its diffs beside the list. Opened from an older commit it lists the newer ones too.
+- **Blame** in the same window: author, date and commit beside each line; a click selects that commit, the context menu blames the version before it or shows the commit in the graph.
 - Image diff side by side, as a swipe or as an onion skin, for PNG, JPEG, GIF, WebP, HEIC, TIFF, SVG, PDF and more.
 - Open a file in your diff tool, editor or default app.
 

@@ -66,6 +66,7 @@ package final class DiffViewModel {
         /// A read finished; the model has traced it.
         case read(Update)
         case syntax(FileSelection, DiffSyntax)
+        case blame(FileSelection, Result<Blame, any Error>)
     }
 
     /// Sides up to this size load with the diff; larger ones wait until asked for.
@@ -92,8 +93,9 @@ package final class DiffViewModel {
     private var runningTraces: [DiffLoadTrace] = []
     private var readTask: Task<Void, Never>?
     private var highlightTasks: [FileSelection: Task<Void, Never>] = [:]
-    /// A read or a file's syntax colours are still under way; tests wait for it before they look at the diff.
-    package var isBusy: Bool { readTask != nil || !highlightTasks.isEmpty }
+    private var blameTask: Task<Void, Never>?
+    /// A read, a file's syntax colours or its blame are still under way; tests wait for it before they look at the diff.
+    package var isBusy: Bool { readTask != nil || !highlightTasks.isEmpty || blameTask != nil }
 
     package init(worktree: Worktree, trace: TraceSink, preferences: DiffPreferences) {
         self.worktree = worktree
@@ -119,11 +121,16 @@ package final class DiffViewModel {
         for (old, new) in moved { settings[new] = settings.removeValue(forKey: old) }
     }
 
-    /// Reads the file in the new mode.
-    package func setMode(_ newMode: DiffMode, of file: FileSelection) {
+    /// The file starts in `mode` instead of the last one chosen, before it shows.
+    package func start(_ file: FileSelection, in mode: DiffMode) {
+        settings[file, default: preferences.settings].mode = mode
+    }
+
+    /// Reads the file in the new mode. Files chosen next follow it, unless the mode only comes along with something else, as with blame.
+    package func setMode(_ newMode: DiffMode, of file: FileSelection, isChoice: Bool = true) {
         guard let old = settings[file]?.mode, newMode != old else { return }
         settings[file]?.mode = newMode
-        preferences.mode = newMode
+        if isChoice { preferences.mode = newMode }
         read([file], scroll: .start(sideways: false), dropsGone: false)
     }
 
@@ -264,6 +271,26 @@ package final class DiffViewModel {
         highlightTasks[selection] = nil
     }
 
+    // MARK: Blame
+
+    /// Reads who last changed each line of the file's new version. A newer read replaces a running one.
+    package func blame(_ file: FileSelection) {
+        cancelBlame()
+        guard let target = file.blameTarget else { return }
+        let worktree = worktree
+        blameTask = Task { [weak self] in
+            let result = await Signposts.measure("blame.load", file.path) { await Result { try await worktree.blame(file.path, at: target) } }
+            guard let self, !Task.isCancelled else { return }
+            blameTask = nil
+            onEvent?(.blame(file, result))
+        }
+    }
+
+    package func cancelBlame() {
+        blameTask?.cancel()
+        blameTask = nil
+    }
+
     private func cancelRead() {
         readTask?.cancel()
         readTask = nil
@@ -276,6 +303,7 @@ package final class DiffViewModel {
         promises = [:]
         highlightTasks.values.forEach { $0.cancel() }
         highlightTasks = [:]
+        cancelBlame()
     }
 
     // MARK: Git

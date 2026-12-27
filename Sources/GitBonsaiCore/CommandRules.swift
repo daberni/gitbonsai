@@ -106,6 +106,8 @@ package enum CommandRules {
         case diffNotFocused
         /// The file commands act on the selection of the focused file list.
         case fileListNotFocused
+        /// The file's history and blame need one selected file that git tracks.
+        case noTrackedFileSelected
         /// The diff shows no hunk to step to or act on.
         case noHunks
         /// Hunks are staged in the "Diff" mode only.

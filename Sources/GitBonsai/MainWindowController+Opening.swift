@@ -141,6 +141,12 @@ extension MainWindowController {
             guard let self, let tab, let index = tabs.index(of: tab) else { return nil }
             return showWorktree(worktree, inTab: index)
         }
+        controller.onShowInGraph = { [weak self, weak tab, weak controller] commit in
+            guard let self, let tab, let index = tabs.index(of: tab) else { return }
+            activate(index)
+            window?.makeKeyAndOrderFront(nil)
+            controller?.history.navigate(to: commit)
+        }
         controller.onWorktreeReplaced = { [weak self] in self?.refreshTabBar() }
         controller.onFetchingChange = { [weak self] in self?.refreshTabItems() }
         return tab

@@ -264,11 +264,12 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         try fixture.repo.write("one.txt", "edited\n")
         let menu = tab.fileMenus.fileMenu(for: [file("one.txt", .unstaged)])
         XCTAssertEqual(menu.outline[0], ["Stage", "Discard…"])
-        XCTAssertEqual(menu.outline[1].first, "Open in diff tool")
-        XCTAssertEqual(menu.outline[1].suffix(2), ["Open with default app", "Show in Finder"])
-        XCTAssertEqual(menu.outline[2], ["Copy path", "Copy full path"])
-        XCTAssertTrue(menu[2][1].isOptionAlternate)
-        XCTAssertEqual(menu.outline.count, 3, "nothing rewrites a working-directory file beyond Discard")
+        XCTAssertEqual(menu.outline[1], ["Show File History", "Blame"])
+        XCTAssertEqual(menu.outline[2].first, "Open in diff tool")
+        XCTAssertEqual(menu.outline[2].suffix(2), ["Open with default app", "Show in Finder"])
+        XCTAssertEqual(menu.outline[3], ["Copy path", "Copy full path"])
+        XCTAssertTrue(menu[3][1].isOptionAlternate)
+        XCTAssertEqual(menu.outline.count, 4, "nothing rewrites a working-directory file beyond Discard")
     }
 
     /// An untracked file is discarded like a tracked one; it goes to the Trash, which the question says.

@@ -386,6 +386,47 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// The history window of a file renamed on the way, with uncommitted changes: the diff of the rename, and the working tree with its blame, wide and at its smallest.
+    func testFileHistoryWindow() async throws {
+        let folder = Self.folder("gitbonsai-snapshots-file-history")
+        try? FileManager.default.removeItem(at: folder)
+        let repo = try FixtureRepo(at: folder)
+        let head = "struct Leaves {\n    let color = \"green\"\n"
+        let tail = "    let shape = \"oval\"\n    let veins = true\n\n    func fall() {}\n}\n"
+        try repo.write("Leaf.swift", head + tail)
+        _ = try repo.git(["add", "-A"], date: "2024-01-01T08:00:00+0000")
+        _ = try repo.git(["commit", "-q", "-m", "Plant the seed"], date: "2024-01-01T08:00:00+0000")
+        _ = try repo.git(["mv", "Leaf.swift", "Leaves.swift"])
+        try repo.write("Leaves.swift", head + "    let count = 3\n" + tail)
+        _ = try repo.git(["commit", "-q", "-am", "Count the leaves"], date: "2024-02-01T08:00:00+0000")
+        try repo.write("Leaves.swift", head + "    let count = 5\n" + tail)
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            let file = FileSelection(path: "Leaves.swift", originalPath: nil, source: .unstaged)
+            let start = try XCTUnwrap(FileHistoryModel.Start(file, status: controller.viewModel.state.status))
+            controller.fileHistory.open(start, blames: true)
+            let history = try XCTUnwrap(controller.fileHistory.windows.first)
+            let shown = try XCTUnwrap(history.window)
+            shown.appearance = NSAppearance(named: look)
+            shown.setContentSize(NSSize(width: 1200, height: 420))
+            try await waitUntil { history.diff.blame.shown != nil }
+            try await settle()
+            try Snapshot.assert(sheet: shown, named: "fileHistory-blame-\(name)")
+            shown.setContentSize(Theme.FileHistory.windowMinimumSize)
+            try await settle()
+            try Snapshot.assert(sheet: shown, named: "fileHistory-blame-narrow-\(name)")
+            shown.setContentSize(NSSize(width: 1200, height: 420))
+            history.diff.switchMode(to: .file)
+            history.list.moveSelection(by: 1)
+            try await waitUntil { !history.diff.model.isBusy }
+            try await settle()
+            try Snapshot.assert(sheet: shown, named: "fileHistory-rename-\(name)")
+            shown.close()
+            XCTAssertTrue(controller.fileHistory.windows.isEmpty)
+            window.close()
+        }
+    }
+
     /// The merge window of a file with a non-conflicting change and two conflicts: ours taken in the first and theirs added below it, the second still open; bands lead from each side to the result.
     func testMergeWindow() async throws {
         let folder = Self.folder("gitbonsai-snapshots-merge")

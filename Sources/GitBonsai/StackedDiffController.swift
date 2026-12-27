@@ -105,7 +105,7 @@ final class StackedDiffController {
         model.onEvent = { [weak self] event in self?.handle(event) }
         if !isSame {
             for file in selections {
-                let part = DiffViewController(staging: staging, model: model, embedded: true)
+                let part = DiffViewController(staging: staging, model: model, placement: .stack)
                 part.wrapping = wrapping
                 entries.append((file, part))
                 stack.addArrangedSubview(part.view)
@@ -137,6 +137,8 @@ final class StackedDiffController {
             ready?()
         case .syntax(let file, let syntax):
             entries.first { $0.file == file }?.part.applySyntax(syntax, of: file)
+        // Stacked files offer no blame.
+        case .blame: break
         }
     }
 

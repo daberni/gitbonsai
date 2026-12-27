@@ -34,6 +34,18 @@ enum DateText {
         exactFormatter.string(from: date)
     }
 
+    /// "14.03.2024", as short as the language writes a whole date, in the blame column.
+    static func day(_ date: Date) -> String {
+        dayFormatter.string(from: date)
+    }
+
+    private static let dayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = AppLanguage.locale
+        formatter.setLocalizedDateFormatFromTemplate("yyyyMMdd")
+        return formatter
+    }()
+
     private static let fullRelative = relativeFormatter(.full)
     private static let shortRelativeFormatter = relativeFormatter(.short)
 

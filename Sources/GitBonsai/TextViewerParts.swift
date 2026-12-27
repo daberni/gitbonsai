@@ -76,6 +76,71 @@ final class TextViewerGutter: NSView {
     weak var viewer: TextViewer?
     override var isFlipped: Bool { true }
 
+    private var hover: ListHover?
+    private var hovered: TextViewerSideTarget? {
+        didSet {
+            guard hovered?.lines != oldValue?.lines else { return }
+            toolTip = hovered?.toolTip
+            needsDisplay = true
+        }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        let hover = ListHover(view: self, cursorUpdate: true)
+        self.hover = hover
+        hover.onChange = { [weak self] point in
+            guard let self else { return }
+            hovered = point.flatMap(target(at:))
+            // Beside its targets the gutter has no cursor of its own.
+            if point != nil { LinkCursor.set(overLink: hovered?.onClick != nil) }
+        }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    /// The text moved under a pointer that may stand still.
+    func contentMoved() {
+        needsDisplay = true
+        hover?.refresh()
+    }
+
+    /// Another text or column: what was under the pointer is gone.
+    func contentReplaced() {
+        hovered = nil
+        contentMoved()
+    }
+
+    private func target(at point: NSPoint) -> TextViewerSideTarget? {
+        guard let viewer, let side = viewer.content?.sideColumn else { return nil }
+        let y = viewer.convert(point, from: self).y
+        guard let row = viewer.visibleLines().first(where: { y >= $0.y && y < $0.y + $0.height }) else { return nil }
+        return side.target(line: row.line, x: point.x)
+    }
+
+    /// Like the lists of the app, its targets take the click that brings the window to the front.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        event.flatMap { target(at: convert($0.locationInWindow, from: nil)) }?.onClick != nil
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard target(at: convert(event.locationInWindow, from: nil))?.onClick == nil else { return }
+        super.mouseDown(with: event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard event.clickCount == 1, let onClick = target(at: convert(event.locationInWindow, from: nil))?.onClick else { return super.mouseUp(with: event) }
+        onClick()
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let items = target(at: convert(event.locationInWindow, from: nil))?.menuItems(), !items.isEmpty else { return super.menu(for: event) }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        items.forEach(menu.addItem)
+        return menu
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         Theme.surface1.setFill()
         bounds.fill()
@@ -88,6 +153,10 @@ final class TextViewerGutter: NSView {
             if let wash = content.decorations[row.line]?.gutterWash {
                 wash.setFill()
                 rect.fill()
+            }
+            if let hovered, hovered.lines.contains(row.line) {
+                Theme.ink.withAlphaComponent(Theme.Wash.hover).setFill()
+                CGRect(x: rect.minX, y: rect.minY, width: hovered.width, height: rect.height).fill(using: .sourceOver)
             }
             let decoration = content.decorations[row.line]
             for (colour, y) in [(decoration?.ruleAbove, rect.minY), (decoration?.ruleBelow, rect.maxY)] {

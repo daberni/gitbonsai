@@ -8,17 +8,22 @@ extension DiffViewController {
     /// Shows the whole file in the viewer; `hunkStarts` become line indices of the viewer.
     func showWholeFile() {
         guard let diff else { return }
-        let notices = notices
-        fileNotice.text = notices.joined(separator: " · ")
-        fileNoticeHeight?.constant = notices.isEmpty ? 0 : Theme.Diff.noticeHeight
-        let content = wholeFileContent()
+        showFileNotice()
+        let content = showsBlame ? blameContent() : wholeFileContent()
         // The same text read again, as whenever the app becomes active, keeps what is selected in it.
         let kept = fileViewer.content?.document.text == content.document.text ? fileViewer.textView.selectionManager.textSelections.map(\.range) : []
         fileViewer.show(content)
         if !kept.isEmpty { fileViewer.textView.selectionManager.setSelectedRanges(kept) }
+        guard !showsBlame else { return }
         // A hunk starts with the same line in both views, and a line's pair of old and new number occurs once in the file.
         let lineOfNumbers = Dictionary(fileLines.enumerated().map { (NumberPair($1), $0) }, uniquingKeysWith: { first, _ in first })
         hunkStarts = diff.hunks.compactMap { $0.lines.first.flatMap { lineOfNumbers[NumberPair($0)] } }
+    }
+
+    func showFileNotice() {
+        let notices = notices
+        fileNotice.text = notices.joined(separator: " · ")
+        fileNoticeHeight?.constant = notices.isEmpty ? 0 : Theme.Diff.noticeHeight
     }
 
     private func wholeFileContent() -> TextViewer.Content {

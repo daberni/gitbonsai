@@ -47,6 +47,11 @@ final class DiffToggles: NSSegmentedControl {
         setSelected(isOn, forSegment: index)
     }
 
+    func setEnabled(_ isEnabled: Bool, for toggle: Toggle) {
+        guard let index = toggles.firstIndex(of: toggle) else { return }
+        setEnabled(isEnabled, forSegment: index)
+    }
+
     @objc private func change(_ sender: Any?) {
         guard toggles.indices.contains(selectedSegment) else { return }
         onChange?(toggles[selectedSegment], isSelected(forSegment: selectedSegment))

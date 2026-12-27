@@ -244,6 +244,7 @@ final class TextViewer: NSView {
         textView.needsLayout = true
         highlighting = TextViewerHighlighting(viewer: self, document: content.document, language: content.language)
         if !findBar.isHidden { findBar.searchAgain() }
+        gutter.contentReplaced()
         refresh()
     }
 
@@ -341,7 +342,7 @@ final class TextViewer: NSView {
     }
 
     func refresh() {
-        gutter.needsDisplay = true
+        gutter.contentMoved()
         backdrop.needsDisplay = true
         highlighting?.highlightVisibleLines()
     }

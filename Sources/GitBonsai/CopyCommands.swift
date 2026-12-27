@@ -45,7 +45,7 @@ struct CopyCommands: CommandProvider, BranchMenuContributing, CommitMenuContribu
         return [relative, full]
     }
 
-    private func sha(_ sha: ObjectName) -> MenuEntry {
+    func sha(_ sha: ObjectName) -> MenuEntry {
         MenuEntry(LocalizedStringResource("commit.menu.copySHA", defaultValue: "Copy SHA \(sha.pill)", bundle: .module)) { [self] in copySHA(sha) }
     }
 

@@ -6,6 +6,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Added
 
+- Show File History in a file's menu and the command bar opens a window with every commit that changed the file, followed through renames, and its uncommitted changes.
+- Blame shows author, date and commit beside each line of the file; a click selects that commit in the file's history.
 - Ignore in the menu of untracked files adds them, all files with their extension or their folder to the repository's `.gitignore`.
 
 ## [0.9.0] - 2026-12-27

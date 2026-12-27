@@ -12,12 +12,13 @@ final class DiffHeaderView: BarView {
     var onNext: (() -> Void)?
     var onFileAction: (() -> Void)?
     var onImageModeChange: ((ImageDiffMode) -> Void)?
-    /// One file among several stacked ones: the stack closes them all and scrolls through them, so close, hunk navigation and wrapping, which holds for every file, are left out.
-    var isEmbedded = false {
+    var onBlame: (() -> Void)?
+    /// One file among several stacked ones: the stack closes them all and scrolls through them, so close, hunk navigation and wrapping, which holds for every file, are left out. The history window closes itself and offers blame as a third mode.
+    var placement = DiffViewController.Placement.pane {
         didSet {
-            want(close, !isEmbedded)
-            close.keyEquivalent = isEmbedded ? "" : "\u{1b}"
-            toggles.offer(isEmbedded ? [.invisibles, .whitespace] : [.invisibles, .whitespace, .wrapping])
+            want(close, placement == .pane)
+            close.keyEquivalent = placement == .pane ? "\u{1b}" : ""
+            toggles.offer(placement == .stack ? [.invisibles, .whitespace] : [.invisibles, .whitespace, .wrapping])
         }
     }
     var wrapsLines = false { didSet { toggles.set(.wrapping, on: wrapsLines) } }
@@ -62,7 +63,7 @@ final class DiffHeaderView: BarView {
         }
         hunkSteps.target = self
         hunkSteps.action = #selector(stepHunk(_:))
-        modes.onChange = { [weak self] in self?.onModeChange?(DiffMode.allCases[$0]) }
+        modes.onChange = { [weak self] in if DiffMode.allCases.indices.contains($0) { self?.onModeChange?(DiffMode.allCases[$0]) } else { self?.onBlame?() } }
         imageModes.onChange = { [weak self] index in
             guard let self else { return }
             onImageModeChange?(offeredImageModes[index])
@@ -171,7 +172,7 @@ final class DiffHeaderView: BarView {
         onOptionsChange?(options)
     }
 
-    func show(_ selection: FileSelection, diff: FileDiff?, mode: DiffMode, options: DiffOptions) {
+    func show(_ selection: FileSelection, diff: FileDiff?, mode: DiffMode, options: DiffOptions, blames: Bool) {
         let change = DiffChange(selection: selection, diff: diff)
         indicator.stringValue = change.letter
         indicator.textColor = change.color
@@ -188,17 +189,24 @@ final class DiffHeaderView: BarView {
         case .untracked, .added: badge.text = String(localized: "files.state.untracked", defaultValue: "untracked", bundle: .module, comment: "Note on a file row: a file git does not track yet")
         case .workingTree(let base): badge.text = String(localized: "diff.badge.toWorkingDirectory", defaultValue: "\(base.short) → Working Directory", bundle: .module, comment: "Badge on a diff of a commit against the working directory; the argument is the commit's short SHA.")
         }
-        stat.attributedStringValue = diff.map { FileRowView.statText($0.stat) } ?? NSAttributedString()
+        stat.attributedStringValue = blames ? NSAttributedString() : diff.map { FileRowView.statText($0.stat) } ?? NSAttributedString()
         // Binary files and files without changes have nothing to show in full.
         let hasLines = diff.map { !$0.isBinary && !$0.hunks.isEmpty } ?? false
-        want(modes, hasLines)
-        modes.show(DiffMode.allCases.map(\.title), selected: DiffMode.allCases.firstIndex(of: mode) ?? 0)
+        // A renamed file without other changes has no hunks but lines to blame.
+        let offersBlame = placement == .window && diff.map { !$0.isBinary && !$0.isDeleted } ?? false
+        want(modes, hasLines || offersBlame)
+        let blameTitle = offersBlame ? [String(localized: "command.blame.title", defaultValue: "Blame", bundle: .module)] : []
+        modes.show(DiffMode.allCases.map(\.title) + blameTitle, selected: blames && offersBlame ? DiffMode.allCases.count : DiffMode.allCases.firstIndex(of: mode) ?? 0)
         // A file whose changes are all left out keeps the toggles, so they can be shown again.
-        want(toggles, hasLines || diff != nil && options.ignoresWhitespace)
+        want(toggles, hasLines || blames || diff != nil && options.ignoresWhitespace)
         self.options = options
         showOptionStates()
-        let hasHunks = (diff?.hunks.count ?? 0) > 1 && !isEmbedded
+        let hasHunks = (diff?.hunks.count ?? 0) > 1 && placement != .stack
         want(hunkSteps, hasHunks)
+        // Blame shows nothing of the changes. What acts on them stays in place, so the modes do not move under the pointer.
+        hunkSteps.isEnabled = !blames
+        toggles.setEnabled(!blames, for: .invisibles)
+        toggles.setEnabled(!blames, for: .whitespace)
         want(fileAction, (selection.isStageable || selection.isUnstageable) && diff != nil)
         fileAction.title = selection.isUnstageable ? String(localized: "diff.toolbar.unstageFile", defaultValue: "Unstage file", bundle: .module) : String(localized: "diff.toolbar.stageFile", defaultValue: "Stage file", bundle: .module)
     }

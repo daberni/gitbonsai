@@ -240,6 +240,7 @@ extension CommandRules.Blocker: LocalizedError {
         case .containsMerge: LocalizedStringResource("command.blocker.containsMerge", defaultValue: "Contains a merge", bundle: .module)
         case .mergeAbove: LocalizedStringResource("command.blocker.mergeAbove", defaultValue: "A merge lies above", bundle: .module)
         case .diffNotFocused: LocalizedStringResource("command.blocker.diffNotFocused", defaultValue: "Only while the diff has the focus", bundle: .module)
+        case .noTrackedFileSelected: LocalizedStringResource("command.blocker.noTrackedFileSelected", defaultValue: "Select one tracked file", bundle: .module)
         case .fileListNotFocused: LocalizedStringResource("command.blocker.fileListNotFocused", defaultValue: "Only while the file list has the focus", bundle: .module)
         case .noHunks: LocalizedStringResource("command.blocker.noHunks", defaultValue: "No hunks", bundle: .module)
         case .wholeFileMode: LocalizedStringResource("command.blocker.wholeFileMode", defaultValue: "Only in the Diff mode", bundle: .module, comment: "Hunks are staged in the diff's Diff mode, not in its Whole file mode")
