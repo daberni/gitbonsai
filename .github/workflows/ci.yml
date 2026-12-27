@@ -18,7 +18,8 @@ jobs:
     if: github.event_name != 'schedule'
     # The code needs Swift 6.4 (Xcode 27); the macos-26 image's Xcode 26 cannot compile it. See docs/release.md.
     runs-on: xcode-27
-    timeout-minutes: 45
+    # One job, because macOS runners are scarce and a second one would fetch the packages and compile the grammars again. A run is expected to take 30 to 45 minutes.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - name: Select Xcode
@@ -29,12 +30,19 @@ jobs:
           xcodebuild -version
           swift --version
       - name: Debug build
-        run: swift build -Xswiftc -warnings-as-errors
-      - name: Release build
-        run: swift build -c release -Xswiftc -warnings-as-errors
-      - name: Tests
+        # With the tests, so that their warnings are errors too and the test step has nothing left to compile.
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
+      - name: Optimized build
+        id: optimized-build
+        # -enable-testing opens the modules to @testable imports. The build without it, which ships, is made by release.yml; see docs/release.md.
+        run: swift build -c release --build-tests -Xswiftc -enable-testing -Xswiftc -warnings-as-errors
+      - name: Debug tests
         # One process per test, as many at a time as the runner has cores; see docs/development.md.
-        run: swift test --parallel
+        run: swift test --skip-build --parallel
+      - name: Optimized tests
+        # Swift 6.4 miscompiles some code only with optimization (swiftlang/swift#92698, #93208). Runs after failed debug tests too, so one run reports both.
+        if: ${{ !cancelled() && steps.optimized-build.outcome == 'success' }}
+        run: swift test -c release -Xswiftc -enable-testing --skip-build --parallel
 
   benchmarks:
     # Medians on a shared virtualised Mac vary with its neighbours and are not comparable with the baseline from a developer machine, so this job only measures and keeps the JSON.

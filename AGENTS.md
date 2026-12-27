@@ -31,7 +31,7 @@ GitBonsai is a native macOS Git client with a graph-centric UX. The app is AppKi
 ## Working rules
 
 - Build with `swift build`; it must pass before a commit. The build stays free of compiler warnings, in debug and release (`swift build -c release`); a change fixes the warnings it introduces.
-- A task session runs the tests its change can affect (`swift test --filter <suite>`), the snapshot tests only when it changes how something looks. The full `swift test --parallel` runs once per integration, on the rebased branch before the coordinator fast-forwards `main`.
+- A task session runs the tests its change can affect (`swift test --filter <suite>`), the snapshot tests only when it changes how something looks. The full `swift test --parallel` runs once per integration, on the rebased branch before the coordinator fast-forwards `main`. CI runs the suite in debug and optimized, because Swift 6.4 miscompiles some code only with optimization; a change to task groups or other concurrent code runs its tests optimized as well ([docs/development.md](docs/development.md), Tests and verification).
 - Keep `GitEngine`, `GraphLayout` and `GitBonsaiCore` free of AppKit/SwiftUI imports.
 - A new third-party dependency or bundled binary lands only after a check that its license allows distribution under PolyForm Noncommercial and under the separately sold commercial license.
 - Run every `git` with `GIT_TERMINAL_PROMPT=0`, `-c core.quotepath=off`, `-c color.ui=never`; reads additionally with `GIT_OPTIONAL_LOCKS=0`.

@@ -50,6 +50,15 @@ Views are checked without a window on screen: `SnapshotTests` render the main sc
 
 `swift test --parallel` runs every test in a process of its own, as many at a time as the machine has cores, and takes a little over two minutes where the serial `swift test` takes several times as long. Tests therefore share nothing but the checkout: fixture repositories get folders of their own, and the snapshot tests, whose folder names show in the sidebar, keep those names under a parent folder named after the process (`gitbonsai-snapshots.<pid>`); only the welcome snapshot, which draws the parent folder too, uses a fixed one. A snapshot waits for the reads it shows instead of a fixed time: the history, the detail panel, a diff and its syntax colours report when they are under way, and the views must stay free of pending layout and drawing for a moment; the diff overview's knob does not flash in snapshots. Tests wait for the event they check with `waitUntil`; a fixed sleep stays only where a test shows that something does not happen. Two test runs in one checkout, or snapshot runs in two worktrees at once, still collide.
 
+Swift 6.4 miscompiles some code only with optimization (swiftlang/swift#92698, #93208: a task group whose child returns a tuple from both branches of a `do`/`catch` loses its results), so a green debug run does not prove the app that ships. CI runs the suite in both configurations ([release.md](release.md#ci)); locally, the optimized run is:
+
+```bash
+swift build -c release --build-tests -Xswiftc -enable-testing
+swift test -c release -Xswiftc -enable-testing --skip-build --parallel
+```
+
+`-enable-testing` gives `@testable import` access to an optimized module. Without `--filter` it is the full suite, with it (`--filter PullRequestCacheTests`) a quick check of concurrent code.
+
 Fixture repositories that many tests share are built once and kept between runs: `CachedFixture` (`Tests/GitBonsaiTestSupport/CachedFixture.swift`) lays a fixture out once into `.build/test-fixtures`, keyed by the source file that builds it, the fixture support and the git version, and gives every test an APFS copy, with remote URLs and worktree links rewritten to the copy and the indexes refreshed. An edit to a fixture's source file builds it anew on the next run; deleting `.build/test-fixtures` builds them all anew. A test that builds a repository of its own and does most of its git work afterwards gains little from it; a shared or large setup does.
 
 Tests run off screen and never take the focus: the test process is an accessory app that never becomes active, and windows that sheets, clicks or popovers need are ordered in outside every display (`Tests/GitBonsaiTests/OffscreenTesting.swift`). AppKit still slides a window onto a display when a sheet opens on it and places windows that app code opens there itself, so every window of a test is transparent and lets clicks through. A guard asks the window server whenever a window moves, resizes or appears and fails any test that shows a window on a display at any moment, sheets included, or makes the app active; only the README screenshot test needs the screen.
