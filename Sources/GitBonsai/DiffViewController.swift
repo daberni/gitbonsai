@@ -159,8 +159,7 @@ final class DiffViewController: NSObject, CommandProvider {
             show(update)
         case .syntax(let selection, let syntax):
             guard let file = file(selection) else { return }
-            file.take(syntax)
-            text.recolour(file)
+            if file.take(syntax) { show() } else { text.recolour(file) }
         case .blame(let selection, let result):
             guard let file = file(selection), file.showsBlame else { return }
             show(scroll: file.takeBlame(result) && blame.failure == nil ? .start(sideways: true) : .keep)

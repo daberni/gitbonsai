@@ -7,6 +7,8 @@ package struct DiffSyntax: Sendable {
     /// Styled stretches of each line, by line number of each side; a style is an index into `SyntaxToken.allCases`.
     var old: [Int: [DiffLineText.StyledRange]] = [:]
     var new: [Int: [DiffLineText.StyledRange]] = [:]
+    /// How many lines the new version has, as git counts them; nil when it was not read. The hunks do not tell how many follow the last one.
+    package var lineCount: Int?
 
     package func styles(of line: DiffLine) -> [DiffLineText.StyledRange] {
         switch line.kind {
@@ -19,23 +21,34 @@ package struct DiffSyntax: Sendable {
         SyntaxToken.allCases.indices.contains(style) ? SyntaxToken.allCases[style] : nil
     }
 
-    /// Nil for a language without a grammar or when neither side can be read. `context` are unchanged lines shown beside the hunks.
+    /// Without a grammar for the language only the new version is read, for its line count. Nil when neither side can be read. `context` are unchanged lines shown beside the hunks.
     static func load(_ diff: FileDiff, context: [DiffLine], path: String, source: DiffSource, from worktree: Worktree) async -> DiffSyntax? {
-        guard let language = SyntaxLanguage(path: path), !diff.isBinary else { return nil }
+        guard !diff.isBinary else { return nil }
+        let sides = worktree.blobSides(of: diff, in: source)
+        guard let language = SyntaxLanguage(path: path) else {
+            guard let location = sides.new, let data = try? await worktree.blobData(at: location) else { return nil }
+            return DiffSyntax(lineCount: lineCount(of: data))
+        }
         let interval = Signposts.begin("diff.highlight", language.rawValue)
         defer { interval.end() }
-        let sides = worktree.blobSides(of: diff, in: source)
         let lines = diff.hunks.flatMap(\.lines) + context
         async let old = side(sides.old, numbers: lines.filter { $0.kind == .removed }.compactMap(\.oldNumber), texts: lines, language: language, from: worktree, number: \.oldNumber)
         async let new = side(sides.new, numbers: lines.filter { $0.kind != .removed }.compactMap(\.newNumber), texts: lines, language: language, from: worktree, number: \.newNumber)
-        let syntax = DiffSyntax(old: await old, new: await new)
-        return syntax.old.isEmpty && syntax.new.isEmpty ? nil : syntax
+        let syntax = DiffSyntax(old: await old.styles, new: await new.styles, lineCount: await new.lineCount)
+        return syntax.old.isEmpty && syntax.new.isEmpty && syntax.lineCount == nil ? nil : syntax
     }
 
-    private static func side(_ location: BlobLocation?, numbers: [Int], texts: [DiffLine], language: SyntaxLanguage, from worktree: Worktree, number: KeyPath<DiffLine, Int?>) async -> [Int: [DiffLineText.StyledRange]] {
-        guard let location, !numbers.isEmpty, let data = try? await worktree.blobData(at: location) else { return [:] }
+    /// Git ends a line only at a line feed; what follows the last one is a line as well.
+    private static func lineCount(of data: Data) -> Int {
+        let feeds = data.count { $0 == UInt8(ascii: "\n") }
+        return data.isEmpty || data.last == UInt8(ascii: "\n") ? feeds : feeds + 1
+    }
+
+    private static func side(_ location: BlobLocation?, numbers: [Int], texts: [DiffLine], language: SyntaxLanguage, from worktree: Worktree, number: KeyPath<DiffLine, Int?>) async -> (styles: [Int: [DiffLineText.StyledRange]], lineCount: Int?) {
+        guard let location, !numbers.isEmpty, let data = try? await worktree.blobData(at: location) else { return ([:], nil) }
+        let lineCount = lineCount(of: data)
         let document = TextDocument(data: data)
-        guard let highlighter = await SyntaxHighlighter.make(for: document, language: language) else { return [:] }
+        guard let highlighter = await SyntaxHighlighter.make(for: document, language: language) else { return ([:], lineCount) }
         let textOf = Dictionary(texts.compactMap { line in line[keyPath: number].map { ($0, line.text) } }, uniquingKeysWith: { first, _ in first })
         var result: [Int: [DiffLineText.StyledRange]] = [:]
         for run in runs(of: Set(numbers).sorted()) {
@@ -58,7 +71,7 @@ package struct DiffSyntax: Sendable {
                 if !styles.isEmpty { result[line + 1] = styles }
             }
         }
-        return result
+        return (result, lineCount)
     }
 
     /// Consecutive numbers grouped, so each hunk is highlighted in one request.

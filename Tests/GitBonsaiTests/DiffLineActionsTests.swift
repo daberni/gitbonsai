@@ -89,12 +89,76 @@ final class DiffLineActionsTests: XCTestCase {
         let diff = controller.diff
         controller.openFile(FileSelection(path: "a.txt", originalPath: nil, source: .unstaged))
         try await waitUntil { diff.selection?.path == "a.txt" && diff.hunkCount == 1 }
-        XCTAssertEqual(diff.file?.gaps.hidden, [46, nil])
+        XCTAssertEqual(diff.file?.gaps.hidden.first, 46)
         diff.expandGap(0, .up, of: diff.files[0])
         try await waitUntil { diff.file?.gaps.hidden == [26, 7] }
         controller.openFile(FileSelection(path: "b.txt", originalPath: nil, source: .unstaged))
         try await waitUntil { diff.selection?.path == "b.txt" && diff.hunkCount == 1 }
-        XCTAssertEqual(diff.file?.gaps.hidden, [46, nil])
+        XCTAssertEqual(diff.file?.gaps.hidden.first, 46)
+    }
+
+    /// The row after the last hunk tells how many lines follow once the file was read in the background, for a language with syntax colours and for one without; where none follow, there is no row.
+    func testTheRowAfterTheLastHunkCountsTheLinesBelowIt() async throws {
+        let lines = (1...60).map { "// line \($0)" }
+        var files: [(name: String, below: Int, changed: String)] = []
+        for type in ["swift", "txt"] {
+            for (ending, suffix) in [("\n", ""), ("", "-open")] {
+                for (line, below) in [(30, 27), (57, 0), (59, 0)] {
+                    let name = "count\(line)\(suffix).\(type)"
+                    try repo.write(name, lines.joined(separator: "\n") + ending)
+                    files.append((name, below, lines.map { $0 == "// line \(line)" ? $0.uppercased() : $0 }.joined(separator: "\n") + ending))
+                }
+            }
+        }
+        try repo.commit("long")
+        for file in files { try repo.write(file.name, file.changed) }
+        let diff = controller.diff
+        for (name, below, _) in files {
+            controller.openFile(FileSelection(path: name, originalPath: nil, source: .unstaged))
+            try await waitUntil { diff.selection?.path == name && diff.hunkCount == 1 && diff.file?.gaps.hidden.last == below }
+            let rows = diff.text.subviews.flatMap(\.subviews).compactMap { $0 as? DiffGapView }.filter { !$0.isHidden && $0.accessibilityIdentifier() == "diff.gap.expandDown" }
+            XCTAssertEqual(rows.map { $0.accessibilityLabel()?.contains("27 unmodified lines") }, below == 0 ? [] : [true], name)
+        }
+        // The lines themselves are read with the first click and fit the number.
+        controller.openFile(FileSelection(path: "count30.swift", originalPath: nil, source: .unstaged))
+        try await waitUntil { diff.selection?.path == "count30.swift" && diff.file?.gaps.hidden.last == 27 }
+        diff.expandGap(1, .down, of: diff.files[0])
+        try await waitUntil { diff.file?.gaps.hidden == [26, 7] }
+    }
+
+    /// Exactly the context git gives after the last change leaves open whether more follows; the row leaves once the file is read, and the text keeps its selection and gets its colours.
+    func testTheRowAfterTheLastHunkLeavesWithoutTheSelection() async throws {
+        let lines = (1...60).map { "let value\($0) = 0" }
+        try repo.commit("long", file: "g.swift", contents: lines.joined(separator: "\n") + "\n")
+        try repo.write("g.swift", lines.map { $0 == "let value57 = 0" ? "let value57 = 1" : $0 }.joined(separator: "\n") + "\n")
+        let diff = controller.diff
+        controller.openFile(FileSelection(path: "g.swift", originalPath: nil, source: .unstaged))
+        try await waitUntil { diff.selection?.path == "g.swift" && diff.file?.style.syntax != nil }
+        let syntax = try XCTUnwrap(diff.file?.style.syntax)
+        window.setContentSize(NSSize(width: 1600, height: 520))
+        window.layoutIfNeeded()
+        for mode in [DiffMode.diff, .sideBySide] {
+            // The same diff before the file was read.
+            let file = DiffFile(diff.files[0].selection, blame: DiffBlame())
+            var settings = diff.model.settings(of: file.selection)
+            settings.mode = mode
+            file.take(.success(DiffViewModel.Read(diff: diff.files[0].diff)), of: file.selection, settings: settings, options: diff.model.options)
+            file.needsColours = false
+            diff.text.show([file], scroll: .keep)
+            XCTAssertEqual(file.gaps.hidden, [53, nil])
+            let viewers = mode == .diff ? [diff.viewer] : try XCTUnwrap(diff.text.sidesView.map { [$0.old.viewer, $0.new.viewer] })
+            // Only one side holds a selection.
+            let selected = try XCTUnwrap(viewers.last)
+            selected.textView.selectionManager.setSelectedRanges([(selected.textView.string as NSString).range(of: "value57")])
+            XCTAssertTrue(file.take(syntax))
+            diff.text.show([file], scroll: .keep)
+            XCTAssertEqual(file.gaps.hidden, [53, 0])
+            XCTAssertEqual(selected.selectedText, "value57", "\(mode)")
+            for viewer in viewers {
+                let start = (viewer.textView.string as NSString).range(of: "let value57").location
+                XCTAssertEqual(viewer.textView.textStorage.attribute(.foregroundColor, at: start, effectiveRange: nil) as? NSColor, Theme.Syntax.color(.keyword), "\(mode)")
+            }
+        }
     }
 
     /// Lines shown from a gap above a hunk shift its lines in the viewer; a selection maps back to the hunk's own lines, and lines of the gap are never staged.
@@ -105,8 +169,7 @@ final class DiffLineActionsTests: XCTestCase {
         let diff = controller.diff
         controller.openFile(FileSelection(path: "g.txt", originalPath: nil, source: .unstaged))
         try await waitUntil { diff.selection?.path == "g.txt" && diff.hunkCount == 2 }
-        // The hunks give every gap but the last; the first expansion reads the whole file for the lines and the last gap.
-        XCTAssertEqual(diff.file?.gaps.hidden, [1, 38, nil])
+        XCTAssertEqual(diff.file?.gaps.hidden.prefix(2), [1, 38])
         diff.expandGap(1, .up, of: diff.files[0])
         try await waitUntil { diff.file?.gaps.hidden == [1, 18, 7] }
         diff.expandGap(1, .down, of: diff.files[0])

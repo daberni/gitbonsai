@@ -77,7 +77,15 @@ final class DiffFile {
         chooseContent()
     }
 
-    func take(_ syntax: DiffSyntax) { style.syntax = syntax }
+    /// Takes the colours, and with the length of the file how many lines follow the last hunk; returns whether none do, so the row over them leaves.
+    func take(_ syntax: DiffSyntax) -> Bool {
+        style.syntax = syntax
+        // A read of the whole file under way brings the number itself, and drops its lines when the gaps change meanwhile.
+        guard wholeFileRead == nil, let lineCount = syntax.lineCount else { return false }
+        let before = gaps.hidden.last
+        gaps.take(lineCount: lineCount)
+        return gaps.hidden.last == 0 && before != 0
+    }
 
     /// The options changed only how lines are drawn.
     func draw(with options: DiffOptions) { style.options = options }

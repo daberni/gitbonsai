@@ -19,7 +19,6 @@ final class DiffPane {
     /// Shows another text. `isPlain` tells lines that only keep room and have no look.
     func show(_ column: DiffColumn, spacers: [(line: Int, height: CGFloat)], isPlain: @escaping (Int) -> Bool = { _ in false }) {
         self.column = column
-        coloured = []
         let sideColumn: TextViewerSideColumn = if let file = column.files.first, file.showsBlame, let block = column.blocks.first {
             BlameSideColumn(file: file, firstLine: block.lines.lowerBound)
         } else {
@@ -27,6 +26,8 @@ final class DiffPane {
         }
         let decoration: (Int) -> TextViewerDecoration? = { [weak self] in isPlain($0) ? nil : self?.column?.decoration(ofLine: $0) }
         viewer.show(TextViewer.Content(document: column.document, decoration: decoration, sideColumn: sideColumn, spacers: spacers))
+        // While the text was replaced, lines may have counted as coloured whose colours the new text does not have.
+        coloured = []
     }
 
     /// The same text was read again.

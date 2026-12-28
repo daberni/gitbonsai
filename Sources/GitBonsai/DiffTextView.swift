@@ -1,5 +1,6 @@
 import GitBonsaiCore
 import AppKit
+import CodeEditTextView
 import GitEngine
 import TextViewerModel
 
@@ -163,7 +164,9 @@ final class DiffTextView: NSView {
 
     private func replaceText(with new: DiffText, restarted: [DiffFile]) {
         let place = place(in: new, restarted: restarted)
-        let selections = new.hasSameText(as: text) ? panes.map { pane in (pane, pane.viewer.textView.selectionManager.textSelections.map(\.range)) } : []
+        let hasSameFiles = new.files.count == text.files.count && zip(new.files, text.files).allSatisfy { $0 === $1 }
+        // The same files keep a selection the change of their text comes after, as when the row after the last hunk leaves.
+        let selections = hasSameFiles || new.hasSameText(as: text) ? panes.map(KeptSelection.init) : []
         removeViews()
         sidesView?.clear()
         text = new
@@ -172,11 +175,12 @@ final class DiffTextView: NSView {
         let rooms = IndexSet(new.spacers.filter { if case .sides = $0.part { true } else { false } }.map(\.line))
         main.show(new.main, spacers: spacerHeights, isPlain: rooms.contains)
         showSides()
-        for (pane, ranges) in selections where !ranges.isEmpty { pane.viewer.textView.selectionManager.setSelectedRanges(ranges) }
+        selections.forEach { $0.restore() }
         viewer.layoutSubtreeIfNeeded()
         // The bar searched the main text as it was shown, before the sides had theirs.
         if new.sides != nil, !viewer.findBar.isHidden { viewer.findBar.searchAgain() }
         viewer.scrollText(to: place())
+        colourVisibleLines()
     }
 
     /// The width crossed the one two versions need: the files show the other way with the same hunk at the top.
@@ -556,9 +560,10 @@ final class DiffTextView: NSView {
 
     // MARK: Colours
 
-    /// Syntax colours of a file arrived.
+    /// Syntax colours of a file arrived, and with them how many lines follow its last hunk.
     func recolour(_ file: DiffFile) {
         guard let index = text.files.firstIndex(where: { $0 === file }) else { return }
+        for (place, view) in placed where view is DiffGapView && text.spacers[place].file == index { configure(place, view) }
         panes.forEach { $0.forgetColours(ofFile: index) }
         colourVisibleLines()
     }
@@ -591,6 +596,25 @@ final class DiffTextView: NSView {
     }
 
     var pinnedHeader: DiffHunkView? { stickyHunk == nil ? nil : stickyHeader }
+}
+
+/// What is selected in a pane, to select it again in the pane's next text where that is the same up to the end of the selection.
+@MainActor
+private struct KeptSelection {
+    private let textView: TextView
+    private let ranges: [NSRange]
+    private let text: String
+
+    init(_ pane: DiffPane) {
+        textView = pane.viewer.textView
+        ranges = textView.selectionManager.textSelections.map(\.range)
+        text = (textView.string as NSString).substring(to: ranges.map(\.upperBound).max() ?? 0)
+    }
+
+    func restore() {
+        guard !ranges.isEmpty, textView.string.hasPrefix(text) else { return }
+        textView.selectionManager.setSelectedRanges(ranges)
+    }
 }
 
 /// Holds the views over the text. Between them the mouse reaches the text, and scrolling over them scrolls it.

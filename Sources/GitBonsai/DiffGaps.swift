@@ -2,7 +2,7 @@ import Foundation
 import GitEngine
 
 /// The unchanged lines a diff leaves out before, between and after its hunks, and how many of them are shown: below the hunk above a gap, above the hunk below it.
-/// The hunks alone give the size of every gap but the last; the lines themselves, and the last gap's size, come from the whole file, read only once the first gap is expanded.
+/// The hunks alone give the size of every gap but the last, which follows once the new version's length is known; the lines themselves come from the whole file, read only once the first gap is expanded.
 /// It knows nothing of how hunks are laid out, so a unified and a side-by-side diff can show the same expansion.
 struct DiffGaps: Equatable {
     /// Lines one click shows, or the rest of the gap when fewer are left.
@@ -14,7 +14,7 @@ struct DiffGaps: Equatable {
     }
 
     struct Gap: Equatable {
-        /// Nil while unknown: the gap after the last hunk, until the whole file is read.
+        /// Nil while unknown: the gap after the last hunk, until the file's length is known.
         var count: Int?
         /// The gap's lines as indices into the whole file's lines, once it is read.
         var lines: Range<Int>?
@@ -30,6 +30,8 @@ struct DiffGaps: Equatable {
     private var fileLines: [DiffLine] = []
     private let hunkHeaders: [String]
     private let hunkLines: [[DiffLine]]
+    /// The last hunk's last line in the new version; nil where nothing can follow it.
+    private var lastHunkEnd: Int?
 
     init(hunks: [DiffHunk]) {
         hunkHeaders = hunks.map(\.header)
@@ -39,10 +41,11 @@ struct DiffGaps: Equatable {
         func before(_ hunk: DiffHunk) -> Int { hunk.oldCount == 0 ? hunk.oldStart : hunk.oldStart - 1 }
         let ends = hunks.map { before($0) + $0.oldCount }
         let counts = hunks.indices.map { before(hunks[$0]) - ($0 == 0 ? 0 : ends[$0 - 1]) }
-        // A side without lines, as in an added or deleted file, leaves nothing after the last hunk.
+        // Nothing follows a last hunk that ends with less context than git gives, nor one without a side, as in an added or deleted file.
         let last = hunks[hunks.count - 1]
-        let trailing: Int? = last.oldStart == 0 || last.newStart == 0 ? 0 : nil
-        gaps = (counts.map { Optional($0) } + [trailing]).map { Gap(count: $0) }
+        let endsFile = last.oldStart == 0 || last.newStart == 0 || last.lines.reversed().prefix { $0.kind == .context }.count < FileDiff.contextLineCount
+        if !endsFile { lastHunkEnd = last.newStart + last.newCount - 1 }
+        gaps = (counts.map { Optional($0) } + [endsFile ? 0 : nil]).map { Gap(count: $0) }
     }
 
     /// Whether expanding needs the whole file first.
@@ -60,13 +63,20 @@ struct DiffGaps: Equatable {
             bounds.append(start..<(start + hunk.count))
         }
         let ranges = zip([0] + bounds.map(\.upperBound), bounds.map(\.lowerBound) + [lines.count]).map { $0..<$1 }
-        guard zip(gaps, ranges).allSatisfy({ $0.count == nil || $0.count == $1.count }) else { return false }
+        // The last gap's size came from a read of its own, so only the hunks' own gaps have to fit.
+        guard zip(gaps, ranges).dropLast().allSatisfy({ $0.count == $1.count }) else { return false }
         for index in gaps.indices {
             gaps[index].lines = ranges[index]
             gaps[index].count = ranges[index].count
         }
         fileLines = lines
         return true
+    }
+
+    /// Sizes the gap after the last hunk from the length of the file's new version; once the whole file is attached, its lines have done that.
+    mutating func take(lineCount: Int) {
+        guard needsFileLines, let last = lastHunkEnd, last <= lineCount else { return }
+        gaps[gaps.count - 1].count = lineCount - last
     }
 
     /// Leaves no gap to expand, for a file whose lines cannot be read; the hunks stay known.

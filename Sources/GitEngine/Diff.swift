@@ -62,6 +62,9 @@ public struct DiffHunk: Sendable, Hashable {
 
 /// The unified diff of one file.
 public struct FileDiff: Sendable, Hashable {
+    /// Unchanged lines git shows around a change; a hunk ends with fewer only where the file ends.
+    public static let contextLineCount = 3
+
     public let path: String
     /// Set when the file was renamed or copied.
     public let oldPath: String?

@@ -24,6 +24,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - In diffs, files, Blame and the merge window, a selection of several lines and text scrolled sideways reach the line numbers instead of ending just before them.
 - A selection in the diff can go on into the next hunk once every line between them is shown; staging and discarding then take the lines of both.
 - Paths or folder tree for the file lists is chosen in the list header only; the settings no longer repeat it.
+- The row after the last hunk of a diff tells how many unmodified lines follow, and is left out when none do.
 
 ### Fixed
 

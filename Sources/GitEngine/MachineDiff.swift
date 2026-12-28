@@ -24,7 +24,7 @@ struct MachineDiff: Sendable {
     var forcesText = false
     var nulTerminated = false
     /// Lines of context around each change; git's default of 3 unless set.
-    var context: Int32 = 3
+    var context = Int32(FileDiff.contextLineCount)
     var algorithm: Algorithm = .myers
     /// `-w`: lines that differ only in whitespace read as unchanged, with the text of the new side. A changed line ending counts as whitespace too.
     var ignoresWhitespace = false
