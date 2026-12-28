@@ -83,7 +83,7 @@ public enum PatchDirection: Sendable {
     case discard
 
     /// The patch is applied backwards: its new side is what is there now.
-    var isReverse: Bool { self != .stage }
+    fileprivate var isReverse: Bool { self != .stage }
 
     var applyArguments: [String] {
         switch self {
@@ -96,7 +96,7 @@ public enum PatchDirection: Sendable {
 
 /// Builds a patch that carries only some changed lines of a diff, from git's own bytes so that line endings and encodings stay as they are.
 /// Applied forwards, an unselected removed line stays as context and an unselected added line is left out; applied in reverse the other way round, since there the new side is what exists.
-enum LinePatch {
+private enum LinePatch {
     /// One line of a hunk as it goes into the patch.
     private struct Line {
         var kind: DiffLine.Kind

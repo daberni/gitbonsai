@@ -81,13 +81,13 @@ extension Worktree {
         /// git's `rebase-merge` folder of the same worktree, whose `done` file the message script reads.
         let rebaseDirectory: URL
 
-        var todoFile: URL { directory.appendingPathComponent("todo") }
+        private var todoFile: URL { directory.appendingPathComponent("todo") }
         var messagesDirectory: URL { directory.appendingPathComponent("messages", isDirectory: true) }
         var sequenceEditor: URL { directory.appendingPathComponent("sequence-editor.sh") }
         var messageEditor: URL { directory.appendingPathComponent("message-editor.sh") }
-        var stateFile: URL { directory.appendingPathComponent("state.json") }
+        private var stateFile: URL { directory.appendingPathComponent("state.json") }
         /// What a finished rebase left to undo; it outlives the rest of the session until the next rebase or the undo.
-        var undoFile: URL { directory.appendingPathComponent("undo.json") }
+        private var undoFile: URL { directory.appendingPathComponent("undo.json") }
 
         var exists: Bool { FileManager.default.fileExists(atPath: messageEditor.path) }
 
@@ -113,7 +113,7 @@ extension Worktree {
             try JSONEncoder().encode(state).write(to: stateFile)
         }
 
-        func readState() -> RebaseUndo? {
+        fileprivate func readState() -> RebaseUndo? {
             guard let data = try? Data(contentsOf: stateFile) else { return nil }
             return try? JSONDecoder().decode(RebaseUndo.self, from: data)
         }
@@ -133,7 +133,7 @@ extension Worktree {
             }
         }
 
-        func readUndo() -> RebaseUndo? {
+        fileprivate func readUndo() -> RebaseUndo? {
             guard let data = try? Data(contentsOf: undoFile) else { return nil }
             return try? JSONDecoder().decode(RebaseUndo.self, from: data)
         }
@@ -143,7 +143,7 @@ extension Worktree {
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         }
 
-        static func sequenceEditorScript(todo: String) -> String {
+        private static func sequenceEditorScript(todo: String) -> String {
             """
             #!/bin/sh
             # GitBonsai: hands git the todo list the app prepared.
@@ -183,7 +183,7 @@ extension Worktree {
         }
 
         /// Single quotes keep spaces and every other character literal; a single quote itself is closed, escaped and reopened.
-        static func shellQuoted(_ text: String) -> String {
+        private static func shellQuoted(_ text: String) -> String {
             "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
         }
     }

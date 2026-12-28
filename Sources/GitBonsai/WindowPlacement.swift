@@ -10,13 +10,13 @@ struct WindowPlacement: Codable, Equatable {
     var isZoomed = false
     var isFullScreen = false
 
-    struct Screen {
+    fileprivate struct Screen {
         let id: UInt32?
         let visibleFrame: CGRect
     }
 
     /// The frame to restore: on its own screen while that is attached, otherwise on `main`; moved and shrunk until it lies within that screen's visible area.
-    func restoredFrame(screens: [Screen], main: Screen, minimum: CGSize) -> CGRect {
+    fileprivate func restoredFrame(screens: [Screen], main: Screen, minimum: CGSize) -> CGRect {
         let target = screens.first { $0.id != nil && $0.id == screen } ?? main
         let visible = target.visibleFrame
         let width = min(max(frame.width, minimum.width), visible.width)
@@ -28,9 +28,9 @@ struct WindowPlacement: Codable, Equatable {
 }
 
 extension NSScreen {
-    var displayID: UInt32? { (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value }
+    fileprivate var displayID: UInt32? { (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value }
 
-    var placementScreen: WindowPlacement.Screen { WindowPlacement.Screen(id: displayID, visibleFrame: visibleFrame) }
+    fileprivate var placementScreen: WindowPlacement.Screen { WindowPlacement.Screen(id: displayID, visibleFrame: visibleFrame) }
 }
 
 /// Saves the window's frame, screen, zoom and full screen while it moves and when the app quits, and puts them back on launch.
@@ -76,9 +76,9 @@ final class WindowFrameKeeper {
         if entersFullScreen { window.toggleFullScreen(nil) }
     }
 
-    var isFullScreen: Bool { window.styleMask.contains(.fullScreen) }
+    private var isFullScreen: Bool { window.styleMask.contains(.fullScreen) }
 
-    var placement: WindowPlacement {
+    private var placement: WindowPlacement {
         WindowPlacement(frame: normalFrame, screen: window.screen?.displayID, isZoomed: zoomsWhenShown || !isFullScreen && window.isZoomed, isFullScreen: isFullScreen || entersFullScreenWhenShown)
     }
 

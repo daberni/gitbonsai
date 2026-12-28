@@ -33,7 +33,7 @@ package final class DetailViewModel {
     }
 
     /// How long a newly shown working directory waits for its line counts before its names show alone.
-    static let countWait = Duration.milliseconds(150)
+    private static let countWait = Duration.milliseconds(150)
 
     package var onEvent: ((Event) -> Void)?
 

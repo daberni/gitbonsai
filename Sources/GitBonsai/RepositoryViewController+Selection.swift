@@ -6,14 +6,10 @@ import GitEngine
 extension RepositoryViewController {
     // MARK: Diff
 
-    /// Opens files as if they were chosen in the detail panel.
-    func openFile(_ selection: FileSelection) {
-        openFiles([selection])
-    }
-
-    func openFiles(_ files: [FileSelection]) {
-        detail.files.selectedFiles = files
-        showDiff(files)
+    /// Opens a file as if it were chosen in the detail panel.
+    private func openFile(_ selection: FileSelection) {
+        detail.files.selectedFiles = [selection]
+        showDiff([selection])
     }
 
     /// One file shows its diff or conflict view, several their diffs stacked, none the graph again.
@@ -130,7 +126,7 @@ extension RepositoryViewController {
     }
 
     /// The working directory with one commit compares that commit with the working tree.
-    func showComparison(of rows: IndexSet) {
+    private func showComparison(of rows: IndexSet) {
         detail.files.selectedFiles = []
         rightColumn.showsBar = false
         let wipRow = viewModel.state.history.kinds.firstIndex(of: .wip)

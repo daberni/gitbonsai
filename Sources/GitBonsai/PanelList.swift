@@ -34,16 +34,15 @@ final class PanelListView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
         }
     }
 
-    private(set) var rows: [PanelRow] = []
+    private var rows: [PanelRow] = []
     private(set) var shownRows: [PanelRow] = []
     private let titleLabel = NSTextField(labelWithString: "")
-    let countLabel = NSTextField(labelWithString: "")
+    private let countLabel = NSTextField(labelWithString: "")
     private let noteLabel = NSTextField(labelWithString: "")
-    let busyIndicator = NSProgressIndicator()
-    let filterPlaceholder: String
+    private let busyIndicator = NSProgressIndicator()
     private let empty: String
     private let noMatch: String
-    let filterField = TextInput()
+    private let filterField = TextInput()
     /// "All" and one segment per scope; hidden without scopes.
     let scopeControl = NSSegmentedControl()
     private lazy var searchButton = NSButton.fieldIcon("magnifyingglass", label: String(localized: "panel.filter.search", defaultValue: "Filter", bundle: .module, comment: "Accessibility label of the magnifier in a panel list's filter field, which focuses the field."), target: self, action: #selector(focusFilter(_:)))
@@ -57,7 +56,6 @@ final class PanelListView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
 
     /// `empty` is shown without entries, `noMatch` when the filter text matches none.
     init(title: LocalizedStringResource, empty: LocalizedStringResource, noMatch: LocalizedStringResource, filterPlaceholder: LocalizedStringResource) {
-        self.filterPlaceholder = filterPlaceholder.text
         self.empty = empty.text
         self.noMatch = noMatch.text
         super.init(frame: .zero)
@@ -165,6 +163,9 @@ final class PanelListView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
         return shownRows.indices.contains(row) ? shownRows[row].id : nil
     }
 
+    /// The filter field once there is one, otherwise the list.
+    var preferredFirstResponder: NSView { filterField.isHidden ? tableView : filterField.field }
+
     /// Replaces the entries in place: the filter text, the scroll position and the selection, while its entry exists, stay.
     func show(_ newRows: [PanelRow]) {
         let selected = selectedID
@@ -188,14 +189,14 @@ final class PanelListView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
         updateFooter()
     }
 
-    func select(id: String) {
+    private func select(id: String) {
         guard let index = shownRows.firstIndex(where: { $0.id == id }) else { return }
         tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
         tableView.scrollRowToVisible(index)
     }
 
     /// Characters of the query in order anywhere in the title, like GitHub's ref picker, or the query as a whole in the other words.
-    static func matches(_ row: PanelRow, query: String) -> Bool {
+    private static func matches(_ row: PanelRow, query: String) -> Bool {
         let query = query.lowercased().filter { !$0.isWhitespace }
         guard !query.isEmpty else { return true }
         if row.searchText.lowercased().contains(query) { return true }

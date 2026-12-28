@@ -7,7 +7,7 @@ final class PanelPopover: NSObject, NSPopoverDelegate {
     let list: PanelListView
     private let popover = NSPopover()
     private let controller = NSViewController()
-    var onClose: (() -> Void)?
+    private var onClose: (() -> Void)?
     private var holds = 0
 
     init(list: PanelListView) {
@@ -25,7 +25,7 @@ final class PanelPopover: NSObject, NSPopoverDelegate {
         list.layoutSubtreeIfNeeded()
         popover.contentSize = list.fittingSize
         popover.show(relativeTo: rect, of: view, preferredEdge: .maxX)
-        list.window?.makeFirstResponder(list.filterField.isHidden ? list.tableView : list.filterField.field)
+        list.window?.makeFirstResponder(list.preferredFirstResponder)
     }
 
     func close() {

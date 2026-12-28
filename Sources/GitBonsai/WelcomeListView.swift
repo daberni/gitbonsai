@@ -34,7 +34,7 @@ final class WelcomeListView: NSView {
     private lazy var favoritesTable = WelcomeFavoritesTable(list: self)
     var onOpenSettings: (() -> Void)?
 
-    private(set) var selection: Int? { didSet { if selection != oldValue { redraw() } } }
+    private var selection: Int? { didSet { if selection != oldValue { redraw() } } }
     private var hovered: Int? { didSet { if hovered != oldValue { redraw() } } }
     private lazy var pointer: ListHover = {
         let hover = ListHover(view: self)

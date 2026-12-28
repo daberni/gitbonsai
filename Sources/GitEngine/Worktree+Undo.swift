@@ -70,7 +70,7 @@ public struct UndoPoint: Sendable, Equatable {
     }
 
     /// The branch HEAD stayed on goes back with the reset; after a switch, the branch left behind is an ordinary ref again.
-    func isHeadBranch(_ ref: Ref) -> Bool { before.branch == after?.branch && ref == before.branch }
+    fileprivate func isHeadBranch(_ ref: Ref) -> Bool { before.branch == after?.branch && ref == before.branch }
 
 }
 
@@ -97,7 +97,7 @@ extension Worktree {
     }
 
     /// True while HEAD and every watched ref are still where the operation left them and no other operation is in progress.
-    func canUndoRefs(_ point: UndoPoint) async throws -> Bool {
+    private func canUndoRefs(_ point: UndoPoint) async throws -> Bool {
         guard let after = point.after, await operationInProgress() == nil else { return false }
         return try await undoState(point.watched) == after
     }
@@ -105,7 +105,7 @@ extension Worktree {
     /// Puts HEAD and the watched refs back where they were before the operation. Local changes stay; git refuses where they would be overwritten.
     /// The refs go back first, in one transaction that checks their current values: if any moved meanwhile nothing changes, and HEAD is only moved once they are back.
     /// Only the branch HEAD leaves goes back after the switch, since git cannot switch away from a branch that is gone; if that last step fails, HEAD is back and the branch merely stays.
-    func undoRefs(_ point: UndoPoint) async throws {
+    private func undoRefs(_ point: UndoPoint) async throws {
         guard let after = point.after, try await canUndoRefs(point) else { throw GitError(arguments: ["update-ref"], exitCode: 1, stderr: "The refs have moved since; there is nothing to undo.") }
         let before = point.before
         let changed = point.watched.filter { !point.isHeadBranch($0) && before.refs[$0] != after.refs[$0] }

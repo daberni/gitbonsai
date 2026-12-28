@@ -33,7 +33,7 @@ struct ClosedTabs {
         entries.filter { exists($0.path) }.count
     }
 
-    static func folderExists(_ path: FilePath) -> Bool {
+    private static func folderExists(_ path: FilePath) -> Bool {
         var isDirectory: ObjCBool = false
         return FileManager.default.fileExists(atPath: path.string, isDirectory: &isDirectory) && isDirectory.boolValue
     }

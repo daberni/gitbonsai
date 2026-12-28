@@ -20,7 +20,7 @@ final class InteractiveRebaseTests: XCTestCase {
     }
 
     private func plan(_ repo: Worktree, base: ObjectName, _ actions: [String: RebaseAction] = [:], order: [String]? = nil) async throws -> RebasePlan {
-        let commits = try await repo.rebaseCommits(after: base)
+        let commits = try await repo.rebaseRange(from: base, onto: base).commits
         var plan = RebasePlan(base: base, commits: commits)
         if let order { plan.steps = order.map { subject in plan.steps.first { $0.commit?.subject == subject }! } }
         for index in plan.steps.indices { if let action = actions[plan.steps[index].commit!.subject] { plan.steps[index].action = action } }
@@ -258,7 +258,7 @@ final class InteractiveRebaseTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: linked) }
         try fixture.git("worktree", "add", "-q", linked, "elsewhere")
         let repo = fixture.worktree
-        let commits = try await repo.rebaseCommits(after: base)
+        let commits = try await repo.rebaseRange(from: base, onto: base).commits
         let branches = await repo.repository.stackedBranches(in: commits)
         XCTAssertEqual(branches, [commits[1].id: ["refs/heads/stacked"]], "main is current and elsewhere is checked out in a worktree")
         var plan = RebasePlan(base: base, commits: commits, branches: branches)
@@ -289,7 +289,7 @@ final class InteractiveRebaseTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.git("branch", "stacked", "HEAD~2")
         let repo = fixture.worktree
-        let commits = try await repo.rebaseCommits(after: base)
+        let commits = try await repo.rebaseRange(from: base, onto: base).commits
         var plan = RebasePlan(base: base, commits: commits, branches: await repo.repository.stackedBranches(in: commits))
         plan.steps[0].action = .reword
         plan.messages[commits[0].id] = "a2"
@@ -356,7 +356,7 @@ final class InteractiveRebaseTests: XCTestCase {
         let repo = fixture.worktree
 
         do {
-            _ = try await repo.rebaseCommits(after: base)
+            _ = try await repo.rebaseRange(from: base, onto: base).commits
             XCTFail("the merge brings in a commit the base does not have")
         } catch let error as RebasePlanError {
             guard case let .mergeInRange(broughtIn) = error else { return XCTFail("\(error)") }
@@ -366,7 +366,7 @@ final class InteractiveRebaseTests: XCTestCase {
         try fixture.git("switch", "-q", "-c", "other", base)
         try fixture.commit("other", file: "other.txt")
         do {
-            _ = try await repo.rebaseCommits(after: side)
+            _ = try await repo.rebaseRange(from: side, onto: side).commits
             XCTFail("side is not in other's history")
         } catch let error as RebasePlanError {
             XCTAssertEqual(error, .baseNotInHistory)

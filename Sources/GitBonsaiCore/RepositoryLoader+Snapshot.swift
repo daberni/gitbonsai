@@ -16,7 +16,7 @@ extension RepositoryLoader {
     }
 
     /// Gathers the worktrees' change counters, which are slow and nothing waits for, into the current snapshot.
-    func loadWorktreeStatuses() async {
+    private func loadWorktreeStatuses() async {
         guard state.hasSnapshot else { return }
         // The tab's own worktree has its status in the state already; a second read would cost as much again on a large working tree.
         var statuses = await WorktreeLoader.statuses(of: snapshot.worktrees.map(\.worktree).filter { $0.path != worktree.path })

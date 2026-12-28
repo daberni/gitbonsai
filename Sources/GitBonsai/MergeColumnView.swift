@@ -4,19 +4,19 @@ import GitEngine
 
 /// One column of the conflict view: read-only mono lines of one fixed height, never wrapped, with the bands of changes drawn behind them. Action rows show links, which `onLink` reports.
 final class MergeColumnView: NSTextView, NSTextViewDelegate {
-    static let linkScheme = "gitbonsai-conflict"
+    private static let linkScheme = "gitbonsai-conflict"
     var onLink: ((String) -> Void)?
-    private(set) var bands: [MergeLayout.Band] = []
+    private var bands: [MergeLayout.Band] = []
     private var actionRows: [Int] = []
     /// The line number of each row; nil for padding and action rows. `LineNumberMargin` draws them over the column's left inset.
-    private(set) var numbers: [Int?] = []
-    private(set) var numberWidth: CGFloat = 0
-    var onNumbersChanged: (() -> Void)?
+    fileprivate var numbers: [Int?] = []
+    fileprivate var numberWidth: CGFloat = 0
+    fileprivate var onNumbersChanged: (() -> Void)?
     /// The layout manager holds its storage only weakly; the column keeps it.
     private let storage = NSTextStorage()
     /// The change the keyboard navigation stands on, as a place in rows.
     var current: MergeLayout.Place? { didSet { needsDisplay = true } }
-    static let lineHeight: CGFloat = {
+    fileprivate static let lineHeight: CGFloat = {
         let layout = NSLayoutManager()
         return ceil(layout.defaultLineHeight(for: Theme.mono))
     }()

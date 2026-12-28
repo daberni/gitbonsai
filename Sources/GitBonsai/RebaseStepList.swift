@@ -9,9 +9,9 @@ import GitEngine
 final class RebaseStepList: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     let table = RebaseStepTable()
     let scrollView = NSScrollView()
-    let header = RebaseColumnHeaderView()
+    private let header = RebaseColumnHeaderView()
     private let guide = ColumnGuideView()
-    private(set) var columns: RebaseColumns
+    private var columns: RebaseColumns
     private let store: ColumnStore
     private let model: InteractiveRebaseUseCase.Model
     private let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("step"))
@@ -77,7 +77,7 @@ final class RebaseStepList: NSObject, NSTableViewDataSource, NSTableViewDelegate
     var selectedIndex: Int? { table.selectedRow >= 0 ? index(ofRow: table.selectedRow) : nil }
 
     /// Selects the step at `index` of the plan.
-    func select(_ index: Int) {
+    private func select(_ index: Int) {
         guard model.steps.indices.contains(index) else { return }
         let row = self.index(ofRow: index)
         table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
@@ -168,11 +168,11 @@ final class RebaseStepList: NSObject, NSTableViewDataSource, NSTableViewDelegate
 /// The table of the step list. A press on a row that is not on one of its controls selects it, and dragging from there moves it; the row lands where the line shows.
 /// The drag follows the mouse in a tracking loop, so it works for queued events too, such as posted ones.
 final class RebaseStepTable: NSTableView {
-    var dividers: () -> [(RebaseColumns.Column, CGFloat)] = { [] }
-    var onDrag: ((RebaseColumns.Column, CGFloat) -> Void)?
-    var onMove: ((Int, Int) -> Void)?
-    var onShift: ((Int) -> Void)?
-    var onAction: ((RebaseAction) -> Void)?
+    fileprivate var dividers: () -> [(RebaseColumns.Column, CGFloat)] = { [] }
+    fileprivate var onDrag: ((RebaseColumns.Column, CGFloat) -> Void)?
+    fileprivate var onMove: ((Int, Int) -> Void)?
+    fileprivate var onShift: ((Int) -> Void)?
+    fileprivate var onAction: ((RebaseAction) -> Void)?
     private let insertionLine = FillView(color: Theme.moss)
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -233,7 +233,7 @@ final class RebaseStepTable: NSTableView {
 }
 
 /// The selection inside the card: a rounded moss wash that keeps clear of the card's edges.
-final class RebaseStepSelectionRowView: NSTableRowView {
+private final class RebaseStepSelectionRowView: NSTableRowView {
     override var isSelected: Bool { didSet { needsDisplay = true } }
 
     override func drawSelection(in dirtyRect: NSRect) {}

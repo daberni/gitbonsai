@@ -47,8 +47,8 @@ public struct StatusEntry: Sendable, Hashable, Identifiable {
         self.isSubmodule = isSubmodule
     }
 
-    public var isStaged: Bool { indexState != .unmodified && conflict == nil && !isUntracked }
-    public var hasWorktreeChanges: Bool { worktreeState != .unmodified || isUntracked }
+    fileprivate var isStaged: Bool { indexState != .unmodified && conflict == nil && !isUntracked }
+    fileprivate var hasWorktreeChanges: Bool { worktreeState != .unmodified || isUntracked }
 }
 
 public struct RepositoryStatus: Sendable, Hashable {

@@ -61,7 +61,7 @@ final class CommitSearchViewModel {
         }
     }
 
-    func clear() {
+    private func clear() {
         debounceTask?.cancel()
         scanTask?.cancel()
         scanTask = nil

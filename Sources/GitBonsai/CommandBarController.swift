@@ -50,16 +50,15 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
         overlay.onClickOutside = { [weak self] in self?.close() }
         self.overlay = overlay
         let panel = overlay.panel
-        panel.table.dataSource = self
-        panel.table.delegate = self
-        panel.search.onChange = { [weak self] text in self?.queryChanged(text) }
-        panel.search.onCommand = { [weak self] command in self?.handle(command) ?? false }
+        panel.rows = self
+        panel.onQuery = { [weak self] text in self?.queryChanged(text) }
+        panel.onCommand = { [weak self] command in self?.handle(command) ?? false }
         steps = [Step(title: nil, icon: nil, placeholder: String(localized: "commandBar.search.placeholder", defaultValue: "Search commands", bundle: .module), commands: commands)]
         if let step, case .choose(let placeholder, let build) = step.action {
             steps.append(Step(title: step.title, icon: step.icon, placeholder: placeholder.text, commands: build()))
         }
         showStep()
-        window.makeFirstResponder(panel.search.field)
+        panel.focusSearch()
     }
 
     /// The panel's distance from the top of `host`: below the visible history header with a gap, so the header stays readable; when the history column shows a diff or the conflict view instead, below the top of that column, so toolbar and operation banner stay readable; without either, below the window's title bar and tabs.
@@ -106,8 +105,7 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
     private func showStep() {
         guard let panel, let step = steps.last else { return }
         panel.showMode(steps.count > 1 ? step.title.map(Self.withoutEllipsis) : nil, icon: step.icon)
-        panel.search.placeholder = step.placeholder
-        panel.search.stringValue = step.query
+        panel.showQuery(step.query, placeholder: step.placeholder)
         reload()
     }
 
@@ -141,31 +139,23 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
             let recent = steps.count == 1 ? recents.ids : []
             rows = CommandRanking.rank(candidates, query: step.query, recent: recent).compactMap { result in byID[result.id].map { CommandRowView.Content(command: $0, titleRanges: result.titleRanges) } }
         }
-        panel.table.reloadData()
         panel.showRows(rows.count)
-        select(rows.isEmpty ? nil : 0)
-    }
-
-    private func select(_ index: Int?) {
-        guard let table = panel?.table else { return }
-        guard let index else { return table.deselectAll(nil) }
-        table.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
-        table.scrollRowToVisible(index)
+        panel.select(rows.isEmpty ? nil : 0)
     }
 
     // MARK: Keys
 
     private func handle(_ command: Selector) -> Bool {
-        guard let table = panel?.table else { return false }
+        guard let panel else { return false }
         switch command {
         case #selector(NSResponder.moveDown(_:)):
-            if !rows.isEmpty { select(min(table.selectedRow + 1, rows.count - 1)) }
+            if !rows.isEmpty { panel.select(min(panel.selectedRow + 1, rows.count - 1)) }
         case #selector(NSResponder.moveUp(_:)):
-            if !rows.isEmpty { select(max(table.selectedRow - 1, 0)) }
+            if !rows.isEmpty { panel.select(max(panel.selectedRow - 1, 0)) }
         case #selector(NSResponder.insertNewline(_:)):
-            run(row: table.selectedRow)
+            run(row: panel.selectedRow)
         case #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
-            checkout(row: table.selectedRow)
+            checkout(row: panel.selectedRow)
         case #selector(NSResponder.cancelOperation(_:)):
             close()
         case #selector(NSResponder.deleteBackward(_:)):
@@ -179,7 +169,7 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
     }
 
     /// Runs the command in `row`: a second step opens in place, anything else closes the bar first so its sheets and focus land on the window.
-    func run(row: Int) {
+    private func run(row: Int) {
         guard rows.indices.contains(row) else { return }
         let command = rows[row].command
         guard command.isEnabled else { return NSSound.beep() }
@@ -218,7 +208,7 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
 
 /// Ids of the commands run from the bar's first list, most recent first.
 @MainActor
-final class CommandRecents {
+private final class CommandRecents {
     private static let key = "commandBarRecents"
     private static let limit = 8
     private let defaults: UserDefaults

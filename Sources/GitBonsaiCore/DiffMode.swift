@@ -5,7 +5,7 @@ package enum DiffMode: String, CaseIterable {
     case diff
     case file
 
-    static let key = "diffMode"
+    fileprivate static let key = "diffMode"
 }
 
 /// The options of a diff.
@@ -20,8 +20,8 @@ package struct DiffOptions: Equatable {
         self.ignoresWhitespace = ignoresWhitespace
     }
 
-    static let invisiblesKey = "diffShowsInvisibles"
-    static let whitespaceKey = "diffIgnoresWhitespace"
+    fileprivate static let invisiblesKey = "diffShowsInvisibles"
+    fileprivate static let whitespaceKey = "diffIgnoresWhitespace"
 }
 
 /// How one file's diff is shown: everything the controls in its header choose.

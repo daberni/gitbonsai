@@ -16,7 +16,7 @@ final class SidebarModel {
 
     /// The worktree the tab shows; the sidebar keeps its collapsed sections per worktree.
     var worktreePath: FilePath { state.worktree.path }
-    var headSHA: ObjectName? { state.headSHA }
+    private var headSHA: ObjectName? { state.headSHA }
 
     var content: SidebarContent {
         var content = SidebarContent(refs: state.snapshot.refs, checkedOut: state.currentBranch, worktrees: state.snapshot.worktrees, currentWorktree: worktreePath, changes: state.status?.entries.count ?? 0, stashes: state.snapshot.stashes.count, headSHA: headSHA, remotes: state.snapshot.remotes)

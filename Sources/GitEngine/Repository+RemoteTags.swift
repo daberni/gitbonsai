@@ -19,7 +19,7 @@ extension Repository {
     }
 
     /// `<object>\trefs/tags/<name>` per tag, followed by `<commit>\trefs/tags/<name>^{}` for an annotated one.
-    static func parseRemoteTags(_ data: Data) -> [Ref: RemoteTag] {
+    private static func parseRemoteTags(_ data: Data) -> [Ref: RemoteTag] {
         var objects: [String: String] = [:]
         var peeled: [String: String] = [:]
         for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {

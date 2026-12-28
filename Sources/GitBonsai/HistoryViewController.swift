@@ -35,7 +35,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     /// While the table takes in new rows, its passing selections are no choice of the user's.
     var isApplyingRows = false
     private var multiSelection = HistoryMultiSelection()
-    let toolTips = HistoryRowToolTips()
+    private let toolTips = HistoryRowToolTips()
     private var isExtendingRange = false
     /// The selected commit, the others selected with it, and how far its row sat below the top of the visible area.
     struct Anchor {
@@ -56,7 +56,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     /// A refresh kept its place after the selected commit left the history; nothing is selected on its behalf until the user picks a row.
     var staysUnselected = false
     let search: CommitSearchViewModel
-    private(set) weak var searchField: CommitSearchField?
+    private weak var searchField: CommitSearchField?
 
     /// The selection changed; empty when nothing is selected.
     var onSelect: ((IndexSet) -> Void)?
@@ -232,7 +232,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     /// Selects the next or previous match; without matches the counter already says so.
-    func stepSearch(forward: Bool) {
+    private func stepSearch(forward: Bool) {
         guard let row = search.step(from: selectedRow, forward: forward) else { return }
         search.userSelected()
         select(row: row, scroll: true)

@@ -57,7 +57,7 @@ final class FileRowView: NSTableCellView, FileListRow {
     /// With its folder in front, or only by name under its folder's row.
     var showsDirectory = true { didSet { if showsDirectory != oldValue { needsDisplay = true } } }
     /// The file list tracks the pointer for all rows and tells the one under it; nil while the pointer is elsewhere.
-    private(set) var hover: Hover? { didSet { if hover != oldValue { needsDisplay = true } } }
+    private var hover: Hover? { didSet { if hover != oldValue { needsDisplay = true } } }
     private var isHovered: Bool { hover != nil }
     private var hoveredAction: Action? { hover?.action }
 
@@ -69,7 +69,7 @@ final class FileRowView: NSTableCellView, FileListRow {
     func setHover(_ hover: Hover?) { self.hover = hover }
 
     /// The action buttons take the place of the counts at the right end while the row is hovered, the first one outermost.
-    func actionRect(_ index: Int) -> CGRect {
+    private func actionRect(_ index: Int) -> CGRect {
         Self.actionRect(index, in: bounds)
     }
 

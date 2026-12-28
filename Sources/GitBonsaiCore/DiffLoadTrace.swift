@@ -33,7 +33,7 @@ struct DiffLoadTrace {
         }
     }
 
-    var line: String { "\(source) \(path) in \(repository.string)" }
+    private var line: String { "\(source) \(path) in \(repository.string)" }
 
     /// Writes the phase to the unified log, which stores it lazily.
     @MainActor

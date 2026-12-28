@@ -70,7 +70,7 @@ package final class RemoteFetchStates {
     }
 
     /// `git fetch --all` reports each remote it could not fetch as "error: could not fetch <remote>"; a single remote's failure names none, so all of `remotes` failed.
-    static func failedRemotes(in message: String, of remotes: [Remote]) -> Set<Remote> {
+    private static func failedRemotes(in message: String, of remotes: [Remote]) -> Set<Remote> {
         guard remotes.count > 1 else { return Set(remotes) }
         let named = Set(message.split(separator: "\n").compactMap { line -> String? in
             guard let range = line.range(of: "could not fetch ") else { return nil }

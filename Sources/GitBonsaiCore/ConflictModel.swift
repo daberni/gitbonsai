@@ -18,7 +18,7 @@ package final class ConflictModel {
     package var onEvent: ((Event) -> Void)?
 
     /// The worktree the panel shows; another worktree gets new models.
-    let worktree: Worktree
+    private let worktree: Worktree
     private var task: Task<Void, Never>?
 
     package init(worktree: Worktree) {

@@ -6,7 +6,7 @@ import GitEngine
 /// Remembers which repositories were open as tabs and which were used recently, across launches.
 @MainActor
 final class SessionStore {
-    static let recentLimit = 12
+    private static let recentLimit = 12
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults) {

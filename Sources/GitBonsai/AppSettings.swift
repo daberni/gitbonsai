@@ -232,7 +232,7 @@ final class AppSettings {
 
 extension ExternalApps.Kind {
     /// The middle of the defaults keys: `defaultEditor`, `hiddenTerminals`, `addedEditors`.
-    var settingsKey: String {
+    fileprivate var settingsKey: String {
         switch self {
         case .editor: "Editor"
         case .terminal: "Terminal"

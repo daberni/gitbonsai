@@ -9,7 +9,7 @@ import System
 final class RepositoryViewModel {
     let loader: RepositoryLoader
     let repositoryName: String
-    private(set) var statusLine = StatusLine()
+    private var statusLine = StatusLine()
     var onStatusLine: ((StatusLine) -> Void)?
     private let settingsObservers = NotificationObservers()
 

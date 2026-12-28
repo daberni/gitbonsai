@@ -7,7 +7,7 @@ import GitEngine
 /// The widths follow the same column layout and fonts `GraphRowView` draws with.
 @MainActor
 final class HistoryRowToolTips {
-    struct Tip: Equatable {
+    private struct Tip: Equatable {
         let range: ClosedRange<CGFloat>
         let text: String
     }
@@ -23,7 +23,7 @@ final class HistoryRowToolTips {
         regions[key] = viewRegions
     }
 
-    static func tips(for model: GraphRowContent, width: CGFloat) -> [Tip] {
+    private static func tips(for model: GraphRowContent, width: CGFloat) -> [Tip] {
         typealias C = Theme.Cell
         let layout = model.columns.layout(in: width)
         var tips: [Tip] = []

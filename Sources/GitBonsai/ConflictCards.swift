@@ -13,7 +13,7 @@ enum ConflictFileAction: Equatable {
 final class ConflictChoiceView: NSView {
     typealias M = Theme.Conflict
     var onAction: ((ConflictFileAction) -> Void)?
-    private(set) var buttons: [(ConflictFileAction, PushButton)] = []
+    private var buttons: [(ConflictFileAction, PushButton)] = []
 
     init(conflict: Conflict, sides: ConflictSides) {
         super.init(frame: .zero)
@@ -50,7 +50,7 @@ final class ConflictChoiceView: NSView {
     required init?(coder: NSCoder) { nil }
 
     /// Binary and too large files offer both sides; a file one side deleted can be kept as the other side has it, or deleted.
-    static func actions(for conflict: Conflict) -> [ConflictFileAction] {
+    private static func actions(for conflict: Conflict) -> [ConflictFileAction] {
         switch (conflict.stages.ours, conflict.stages.theirs) {
         case (.some, .some): [.take(.ours), .take(.theirs)]
         case (.some, nil): [.take(.ours), .delete]
@@ -59,7 +59,7 @@ final class ConflictChoiceView: NSView {
         }
     }
 
-    static func title(of action: ConflictFileAction, conflict: Conflict) -> String {
+    private static func title(of action: ConflictFileAction, conflict: Conflict) -> String {
         switch (action, conflict.kind) {
         case (.delete, _): String(localized: "conflict.menu.deleteFile", defaultValue: "Delete File", bundle: .module, comment: "Resolves a conflict by deleting the file.")
         case (.take(.ours), .bothModified), (.take(.ours), .bothAdded): String(localized: "conflict.action.useOurs", defaultValue: "Use Ours", bundle: .module, comment: "Resolve a binary conflict with our whole file")
@@ -84,7 +84,7 @@ final class ConflictChoiceView: NSView {
 
 /// A conflicted file with one version to look at, as a diff over the whole file: for a file one side deleted what the other side changed against the base, for a resolved file the result against ours. Without changes the file shows plain. The bar holds the choices.
 final class ConflictFileView: NSView {
-    let viewer = TextViewer()
+    private let viewer = TextViewer()
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -99,6 +99,10 @@ final class ConflictFileView: NSView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    func wrapLines(_ wraps: Bool) {
+        viewer.wrapping = wraps ? .view : .none
+    }
 
     func show(_ conflict: Conflict, changes: FileDiff?) {
         let lines = changes?.hunks.flatMap(\.lines) ?? Self.plainLines(of: conflict)

@@ -76,7 +76,7 @@ public enum RebaseTodoLine: Sendable, Equatable {
     }
 
     /// The lines of a todo or done file, comments and blank lines left out.
-    public static func parseList(_ text: String) -> [RebaseTodoLine] {
+    static func parseList(_ text: String) -> [RebaseTodoLine] {
         text.split(whereSeparator: \.isNewline).compactMap(parse)
     }
 }
@@ -301,7 +301,7 @@ public struct RebasePlan: Sendable, Equatable {
     // MARK: Todo
 
     /// The todo list git runs. With `updateRefs` each stacked branch follows its commit: its `update-ref` line comes after the squashes and fixups that melt into that commit.
-    public var todoLines: [RebaseTodoLine] {
+    private var todoLines: [RebaseTodoLine] {
         var lines: [RebaseTodoLine] = []
         var pendingRefs: [Ref] = []
         for (index, step) in steps.enumerated() {
@@ -321,11 +321,11 @@ public struct RebasePlan: Sendable, Equatable {
         return lines
     }
 
-    public var todoText: String { todoLines.map(\.text).joined(separator: "\n") + "\n" }
+    var todoText: String { todoLines.map(\.text).joined(separator: "\n") + "\n" }
 
     /// The messages git asks for while it runs, keyed by the SHA of the todo line it has just done.
     /// A reword asks right after its commit; a squash chain asks once, at its last line, so every folding line of a chain gets the joined message.
-    public var editorMessages: [String: String] {
+    var editorMessages: [String: String] {
         var result: [String: String] = [:]
         for group in groups {
             guard let head = group.first, let commit = head.commit else { continue }

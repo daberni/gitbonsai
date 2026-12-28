@@ -13,7 +13,7 @@ public enum ConflictStage: String, Sendable {
 }
 
 /// A folder for the files a git command compares or merges, removed afterwards.
-struct TemporaryFolder {
+private struct TemporaryFolder {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-merge-\(UUID().uuidString)", isDirectory: true)
 
     init() throws {
@@ -50,7 +50,7 @@ extension Worktree {
     }
 
     /// Files larger than this are offered as whole sides only, like binaries; the merge of their text is not read.
-    static let conflictTextLimit = 8 << 20
+    private static let conflictTextLimit = 8 << 20
 
     // MARK: Reading
 

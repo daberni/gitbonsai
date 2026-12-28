@@ -145,7 +145,7 @@ extension Theme {
         static let rowHeight: CGFloat = 36
         static let lane: CGFloat = 28
         /// Commit nodes and ref pills share this size.
-        static let nodeDiameter: CGFloat = 24
+        fileprivate static let nodeDiameter: CGFloat = 24
         static let nodeRadius = nodeDiameter / 2
         static let mergeRadius: CGFloat = 5.5
         static let stashHalf: CGFloat = 9
@@ -178,7 +178,7 @@ extension Theme {
         static let counterGap: CGFloat = 5
         static let counterSpacing: CGFloat = 14
         /// The strip that holds avatars of lanes out of view: room around the avatar, and the width of its shadow over the graph.
-        static let pinStripPadding = Space.xs
+        private static let pinStripPadding = Space.xs
         static let pinStripWidth = nodeDiameter + 2 * pinStripPadding
         /// Room a selected node needs beside it to count as in view, so one under an avatar strip still scrolls to the centre.
         static let revealMargin = pinStripWidth

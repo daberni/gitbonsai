@@ -45,8 +45,6 @@ final class ListHover: NSResponder {
         set(view.visibleRect.contains(local) ? local : nil)
     }
 
-    func clear() { set(nil) }
-
     override func mouseEntered(with event: NSEvent) { update(event) }
     override func mouseMoved(with event: NSEvent) { update(event) }
     override func cursorUpdate(with event: NSEvent) { update(event) }

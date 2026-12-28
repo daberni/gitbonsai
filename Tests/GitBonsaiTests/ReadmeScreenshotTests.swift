@@ -66,8 +66,8 @@ final class ReadmeScreenshotTests: XCTestCase {
         window.layoutIfNeeded()
         main.titlebar.placeBesideTrafficLights()
         main.open(paths: [FilePath(repo.path)], activate: 0)
-        try await waitUntil { main.activeRepository.map { !$0.context.model.loader.isLoading && $0.context.model.state.history.commitCount > 0 } ?? false }
-        let tab = try XCTUnwrap(main.activeRepository)
+        try await waitUntil { main.tabs.active?.repository.map { !$0.context.model.loader.isLoading && $0.context.model.state.history.commitCount > 0 } ?? false }
+        let tab = try XCTUnwrap(main.tabs.active?.repository)
         let leaves = try repo.objectName("feature/leaves")
         tab.history.select(row: try XCTUnwrap(tab.context.model.state.history.rowIndex(of: leaves)), scroll: true)
         try await waitUntil { tab.context.model.state.pullRequest(for: .localBranch("feature/leaves")) != nil }

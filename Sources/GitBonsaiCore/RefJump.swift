@@ -24,7 +24,7 @@ package enum RefJump {
         }
 
         /// Order of the refs after the best match inside a merged row.
-        var groupOrder: Int {
+        fileprivate var groupOrder: Int {
             switch self {
             case .localBranch: 0
             case .remoteBranch: 1

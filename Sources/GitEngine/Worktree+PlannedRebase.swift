@@ -84,17 +84,17 @@ extension Worktree {
 }
 
 /// What the app keeps about a rebase that waits for its plan, which git's own files do not say.
-struct PlanningRecord: Codable, Equatable {
+private struct PlanningRecord: Codable, Equatable {
     let base: ObjectName
     let target: ObjectName
     let targetRef: Ref?
 }
 
 extension Worktree.RebaseSession {
-    var planningFile: URL { directory.appendingPathComponent("planning.json") }
+    private var planningFile: URL { directory.appendingPathComponent("planning.json") }
 
     /// Writes a session whose sequence editor keeps git's own list and puts a `break` in front of it, so git stops before the first step.
-    func createPlanning(_ record: PlanningRecord) throws {
+    fileprivate func createPlanning(_ record: PlanningRecord) throws {
         let files = FileManager.default
         try? files.removeItem(at: directory)
         try files.createDirectory(at: messagesDirectory, withIntermediateDirectories: true)
@@ -103,7 +103,7 @@ extension Worktree.RebaseSession {
         try JSONEncoder().encode(record).write(to: planningFile)
     }
 
-    func readPlanning() -> PlanningRecord? {
+    fileprivate func readPlanning() -> PlanningRecord? {
         guard let data = try? Data(contentsOf: planningFile) else { return nil }
         return try? JSONDecoder().decode(PlanningRecord.self, from: data)
     }
@@ -114,7 +114,7 @@ extension Worktree.RebaseSession {
         return FileManager.default.fileExists(atPath: gitDirectory + "/gitbonsai-rebase/planning.json")
     }
 
-    static let planningSequenceEditorScript = """
+    private static let planningSequenceEditorScript = """
         #!/bin/sh
         # GitBonsai: keeps git's todo list and stops before its first step, so the app can show the list and hand back the user's plan.
         list=$(cat "$1") || exit 1

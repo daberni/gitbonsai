@@ -73,7 +73,7 @@ final class IgnoreFilesMenuTests: XCTestCase {
 
     /// The deepest folder around the files of a folder row is the row's own.
     func testAFolderRowOffersItsFolder() async throws {
-        let row = try XCTUnwrap(list?.tableRow(ofFolder: "build/", inSection: "unstaged"))
+        let row = try XCTUnwrap(list?.row(ofFolder: "build", inSection: 0))
         let menu = try XCTUnwrap(list?.menu(atTableRow: row))
         let ignore = try XCTUnwrap(menu.items.first { $0.title == "Ignore" }?.submenu)
         XCTAssertEqual(ignore.items.count, 2, "the files share no extension")

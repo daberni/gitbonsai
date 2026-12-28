@@ -32,7 +32,7 @@ final class ProcessExecution: @unchecked Sendable {
     private let stderrCollector = DataCollector()
 
     /// How long a stopped git gets to clean up its lock files before the group is killed.
-    static let killDelay: TimeInterval = 2
+    private static let killDelay: TimeInterval = 2
 
     init(gitPath: FilePath, arguments: [String], environment: [String: String], directory: FilePath, stdin: Data?) {
         self.executable = gitPath.string
@@ -43,12 +43,12 @@ final class ProcessExecution: @unchecked Sendable {
     }
 
     /// Variables a user sets on purpose for git: how to reach remotes, credentials, which config files to read, tracing.
-    static let keptVariables: Set<String> = [
+    private static let keptVariables: Set<String> = [
         "GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT", "GIT_ASKPASS", "GIT_PROXY_COMMAND",
         "GIT_SSL_CAINFO", "GIT_SSL_CAPATH", "GIT_SSL_NO_VERIFY", "GIT_SSL_CERT", "GIT_SSL_KEY",
         "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM",
     ]
-    static let keptPrefixes = ["GIT_TRACE", "GIT_CURL_", "GIT_LFS_"]
+    private static let keptPrefixes = ["GIT_TRACE", "GIT_CURL_", "GIT_LFS_"]
 
     /// The app's environment without the `GIT_*` variables that would point git at another repository or change what it writes.
     /// A hook or a parent git exports `GIT_DIR`, `GIT_INDEX_FILE`, `GIT_WORK_TREE`, `GIT_CONFIG_PARAMETERS` or author dates; an app or test started from there would inherit them.

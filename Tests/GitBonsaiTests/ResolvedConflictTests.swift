@@ -83,13 +83,13 @@ final class ResolvedConflictTests: XCTestCase {
         let conflicts = try XCTUnwrap(tab.controller.conflicts)
         open("a.txt")
         try await waitUntil { conflicts.session != nil }
-        conflicts.follow("take/\(try XCTUnwrap(conflicts.session).current)/ours")
-        conflicts.openWindow()
+        conflicts.unified.onLink?("take/\(try XCTUnwrap(conflicts.session).current)/ours")
+        conflicts.header.onOpenWindow?()
         try await resolveByHand()
         // The merge window is still open and its result complete.
-        conflicts.windows["a.txt"]?.onMarkResolved?()
+        try XCTUnwrap(shownMergeWindow).onMarkResolved?()
         try await waitUntil { conflicts.conflict?.content == .resolved(StoppedMergeFixture.resolution) }
-        XCTAssertNil(conflicts.windows["a.txt"])
+        XCTAssertNil(shownMergeWindow)
         XCTAssertEqual(conflicts.header.resolve.title, "Mark resolved")
         conflicts.header.onMarkResolved?()
         try await waitUntil { self.status?.conflicted.map(\.path) == ["b.txt"] }
@@ -101,7 +101,7 @@ final class ResolvedConflictTests: XCTestCase {
         try await resolveByHand()
         open("a.txt")
         try await waitUntil { conflicts.conflict?.content == .resolved(StoppedMergeFixture.resolution) }
-        XCTAssertEqual(conflicts.header.resolveMenu.items.map(\.title), ["Mark resolved", "Restore Conflict Markers"])
+        XCTAssertEqual(conflicts.header.resolve.menu.items.map(\.title), ["Mark resolved", "Restore Conflict Markers"])
         conflicts.header.onRestoreMarkers?()
         try await waitUntil { conflicts.session?.resolution.openConflicts == 1 }
         XCTAssertEqual(status?.openConflicts.count, 2)

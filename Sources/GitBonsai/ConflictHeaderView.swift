@@ -8,7 +8,7 @@ import System
 final class ConflictHeaderView: BarView {
     enum Mode { case pane, window }
 
-    let mode: Mode
+    private let mode: Mode
     var onBack: (() -> Void)?
     var onPrevious: (() -> Void)?
     var onNext: (() -> Void)?
@@ -30,15 +30,15 @@ final class ConflictHeaderView: BarView {
     private let indicator = NSTextField(labelWithString: "U")
     private let title = NSTextField(labelWithString: "")
     private let badge = BadgeView()
-    let previous = NSButton()
-    let next = NSButton()
-    let counter = NSTextField(labelWithString: "")
+    private let previous = NSButton()
+    private let next = NSButton()
+    private let counter = NSTextField(labelWithString: "")
     private(set) lazy var resolve: NSComboButton = {
         let button = NSComboButton(title: resolveTitle, menu: resolveMenu, target: self, action: #selector(runPrimary(_:)))
         button.style = .split
         return button
     }()
-    let resolveMenu = NSMenu()
+    private let resolveMenu = NSMenu()
     private let resolveTitle = String(localized: "conflict.resolve.title", defaultValue: "Resolve…", bundle: .module, comment: "Button that opens the conflicted file in the merge window or in the merge tool chosen in the settings")
     /// A file one side deleted: the side that still has it, and what each side did.
     struct DeletedFile {
@@ -60,9 +60,9 @@ final class ConflictHeaderView: BarView {
     private var deletedFile: DeletedFile? { if case .deletedFile(let file) = content { file } else { nil } }
     private var isResolved: Bool { if case .resolved = content { true } else { false } }
     let mergeWords = NSButton()
-    let changes = NSTextField(labelWithString: "")
+    private let changes = NSTextField(labelWithString: "")
     /// "Apply non-conflicting:" with one segment per choice, so what it does reads without opening a menu.
-    let nonConflicting = NSStackView()
+    private let nonConflicting = NSStackView()
     private let nonConflictingLabel = NSTextField(labelWithString: String(localized: "conflict.nonConflicting.label", defaultValue: "Apply non-conflicting:", bundle: .module, comment: "Label before the segments that put the changes only one side made into the result"))
     private let nonConflictingChoice = NSSegmentedControl(labels: [
         String(localized: "conflict.nonConflicting.ours", defaultValue: "Ours", bundle: .module, comment: "Segment that applies the non-conflicting changes of our side"),
@@ -70,9 +70,9 @@ final class ConflictHeaderView: BarView {
         String(localized: "conflict.nonConflicting.theirs", defaultValue: "Theirs", bundle: .module, comment: "Segment that applies the non-conflicting changes of their side"),
     ], trackingMode: .momentary, target: nil, action: nil)
     private static let nonConflictingSides: [Set<ConflictSide>] = [[.ours], [.ours, .theirs], [.theirs]]
-    let wholeFile = NSPopUpButton(frame: .zero, pullsDown: true)
+    private let wholeFile = NSPopUpButton(frame: .zero, pullsDown: true)
     let markResolved = PushButton(String(localized: "conflict.markResolved", defaultValue: "Mark resolved", bundle: .module, comment: "Button that writes the result of a conflicted file and stages it"), role: .primary)
-    let close = NSButton()
+    private let close = NSButton()
     private let leading = NSStackView()
     private let trailing = NSStackView()
     /// The elements `show` made visible that give way when the bar is too narrow; nothing is squeezed.

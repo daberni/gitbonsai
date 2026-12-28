@@ -49,7 +49,7 @@ extension Worktree {
     }
 
     /// `Name <email>` of the committer as git would record it, from `git var GIT_COMMITTER_IDENT`.
-    public func committerIdentity() async -> String? {
+    private func committerIdentity() async -> String? {
         guard let result = try? await runner.run(["var", "GIT_COMMITTER_IDENT"]), let close = result.stdoutString.lastIndex(of: ">") else { return nil }
         return String(result.stdoutString[...close])
     }

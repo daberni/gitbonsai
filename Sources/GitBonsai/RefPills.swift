@@ -45,12 +45,12 @@ enum RefPills {
     }
 
     /// The capsule a pill fills, inset by half its border.
-    static func shape(of rect: CGRect) -> CGPath {
+    private static func shape(of rect: CGRect) -> CGPath {
         let edge = P.stroke / 2
         return CGPath(roundedRect: rect.insetBy(dx: edge, dy: edge), cornerWidth: P.height / 2 - edge, cornerHeight: P.height / 2 - edge, transform: nil)
     }
 
-    static func title(_ pill: PillModel) -> NSAttributedString {
+    private static func title(_ pill: PillModel) -> NSAttributedString {
         NSAttributedString(string: pill.name, attributes: [.font: pill.isHead ? P.fontStrong : P.font, .foregroundColor: Theme.ink, .paragraphStyle: untightened])
     }
 
@@ -67,14 +67,14 @@ enum RefPills {
     }
 
     /// From the pill's left edge to its name.
-    static func leading(_ pill: PillModel) -> CGFloat {
+    private static func leading(_ pill: PillModel) -> CGFloat {
         let glyphs = CGFloat(pill.glyphs.count)
         guard glyphs > 0 else { return P.padding + P.textGap }
         return P.padding + glyphs * P.glyph + (glyphs - 1) * P.glyphGap + P.glyphTextGap + P.textGap
     }
 
     /// From the end of the name to the pill's right edge; a pull request's glyph and the remotes' owners sit at the end so the name stays where it was before they loaded.
-    static func trailing(_ pill: PillModel) -> CGFloat {
+    private static func trailing(_ pill: PillModel) -> CGFloat {
         let pullRequest = pill.pullRequest == nil ? 0 : P.glyphTextGap + P.glyph
         guard !pill.remotes.isEmpty else { return pill.pullRequest == nil ? P.trailingPadding : pullRequest + P.padding }
         return pullRequest + P.glyphTextGap + avatarsWidth(pill)
@@ -96,7 +96,7 @@ enum RefPills {
     }
 
     /// The second line a pill with a pull request shows when it expands on hover: number and title.
-    static func pullRequestLine(_ pill: PillModel) -> NSAttributedString? {
+    private static func pullRequestLine(_ pill: PillModel) -> NSAttributedString? {
         guard let pullRequest = pill.pullRequest else { return nil }
         return NSAttributedString(string: "\(pullRequest.reference) \(pullRequest.title)", attributes: [.font: P.font, .foregroundColor: Theme.inkMuted, .paragraphStyle: untightened])
     }

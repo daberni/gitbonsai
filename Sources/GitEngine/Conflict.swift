@@ -92,7 +92,7 @@ public struct MergeDocument: Sendable, Hashable {
         case utf8
         case latin1
 
-        var foundation: String.Encoding { self == .utf8 ? .utf8 : .isoLatin1 }
+        private var foundation: String.Encoding { self == .utf8 ? .utf8 : .isoLatin1 }
 
         public func decode(_ data: Data) -> String {
             String(data: data, encoding: foundation) ?? String(decoding: data, as: UTF8.self)

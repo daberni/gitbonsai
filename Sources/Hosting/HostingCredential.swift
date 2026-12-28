@@ -15,7 +15,7 @@ public struct HostingCredential: Codable, Equatable, Sendable {
     }
 
     /// Whether to renew the access token before using it: it expires within a minute and a refresh token can renew it.
-    public func needsRefresh(at now: Date = Date()) -> Bool {
+    func needsRefresh(at now: Date = Date()) -> Bool {
         guard refreshToken != nil, let expiresAt else { return false }
         return expiresAt.timeIntervalSince(now) < 60
     }

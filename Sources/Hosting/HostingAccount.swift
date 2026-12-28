@@ -15,7 +15,7 @@ public struct HostingAccount: Hashable, Sendable, Codable, Identifiable, CustomS
 
     /// The account a repository's requests use among the signed-in ones, kept in sign-in order: the one named like the repository's owner, otherwise the first signed in on that host.
     /// An organisation's repository has no account of its name, so it goes to the first; signing in with the right account first is how a user chooses.
-    public static func account(for repository: HostedRepository, among accounts: [HostingAccount]) -> HostingAccount? {
+    static func account(for repository: HostedRepository, among accounts: [HostingAccount]) -> HostingAccount? {
         let onHost = accounts.filter { $0.service == repository.host }
         return onHost.first { $0.login.caseInsensitiveCompare(repository.owner) == .orderedSame } ?? onHost.first
     }

@@ -7,7 +7,7 @@ import GitEngine
 final class WriteQueue {
     /// One write, named by its git command.
     final class Entry {
-        let operation: String
+        fileprivate let operation: String
         fileprivate var turn: CheckedContinuation<Void, Never>?
 
         fileprivate init(operation: String) {

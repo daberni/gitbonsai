@@ -26,22 +26,22 @@ final class ConflictViewController: NSObject, CommandProvider {
     private let scroll = NSScrollView()
     private let content = FlippedStack()
     let unified = UnifiedConflictView()
-    let fileView = ConflictFileView()
+    private let fileView = ConflictFileView()
     private(set) var conflict: Conflict?
     private(set) var session: ConflictSession?
-    private(set) var choiceView: ConflictChoiceView?
+    private var choiceView: ConflictChoiceView?
     private var observation: UUID?
     /// The tool `git mergetool --gui` opens in this repository; nil when git names none.
-    private(set) var mergeTool: String?
+    private var mergeTool: String?
     private let observers = NotificationObservers()
     /// The conflict being loaded and what runs once it is in place.
     private var pending: (path: String, ready: (() -> Void)?)?
     /// Sessions with decisions not yet marked resolved, per path and stages; a merge window shares the one of its file.
     private var sessions: [String: ConflictSession] = [:]
-    private(set) var windows: [String: MergeWindowController] = [:]
+    private var windows: [String: MergeWindowController] = [:]
     private let diffPreferences: DiffPreferences
 
-    var path: String? { conflict?.path }
+    private var path: String? { conflict?.path }
 
     init(context: TabContext, resolver: ConflictResolutionUseCase, tools: ConflictToolsUseCase) {
         self.resolver = resolver
@@ -77,14 +77,14 @@ final class ConflictViewController: NSObject, CommandProvider {
     }
 
     /// The merge tool "Resolve…" opens: only when the settings choose one over the merge window and git names one here.
-    var resolvingTool: String? {
+    private var resolvingTool: String? {
         guard settings.conflictResolver == .mergeTool else { return nil }
         if case .binary? = conflict?.content { return nil }
         return mergeTool
     }
 
     private func wrapFile() {
-        fileView.viewer.wrapping = settings.wrapsLines ? .view : .none
+        fileView.wrapLines(settings.wrapsLines)
     }
 
     private func updateResolveButton() {
@@ -285,7 +285,7 @@ final class ConflictViewController: NSObject, CommandProvider {
     }
 
     /// `take/<change>/ours|theirs|both`, `merge/<change>` or `reopen/<change>` from an action row.
-    func follow(_ link: String) {
+    private func follow(_ link: String) {
         guard let session else { return }
         let parts = link.split(separator: "/").map(String.init)
         guard parts.count >= 2, let change = Int(parts[1]) else { return }
@@ -303,11 +303,11 @@ final class ConflictViewController: NSObject, CommandProvider {
     // MARK: Merge window and merge tool
 
     /// "Resolve…": the merge tool when the settings choose one, otherwise the merge window.
-    func resolve() {
+    private func resolve() {
         if resolvingTool != nil, let path { openMergeTool(for: path) } else { openWindow() }
     }
 
-    func openWindow() {
+    private func openWindow() {
         guard let session else { return }
         if let existing = windows[session.path] {
             existing.showWindow(nil)
@@ -327,7 +327,7 @@ final class ConflictViewController: NSObject, CommandProvider {
     // MARK: Resolving
 
     /// Writes the result and stages it. A file resolved on disk in the meantime keeps its text and is shown instead.
-    func markResolved(_ session: ConflictSession) {
+    private func markResolved(_ session: ConflictSession) {
         guard let result = session.resolution.text else { return }
         let encoding = session.resolution.document.encoding
         let path = session.path
@@ -338,7 +338,7 @@ final class ConflictViewController: NSObject, CommandProvider {
         run(.result(path: path, text: result, encoding: encoding), for: path)
     }
 
-    func perform(_ action: ConflictFileAction) {
+    private func perform(_ action: ConflictFileAction) {
         guard let path else { return }
         switch action {
         case .take(let side): run(.take(side, [path]), for: path)

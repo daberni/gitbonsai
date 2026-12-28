@@ -6,9 +6,9 @@ import GitEngine
 /// It closes once the file is resolved, here or anywhere else.
 @MainActor
 final class MergeWindowController: NSWindowController, NSWindowDelegate {
-    let session: ConflictSession
-    let header = ConflictHeaderView(mode: .window)
-    let columns = MergeColumnsView()
+    private let session: ConflictSession
+    private let header = ConflictHeaderView(mode: .window)
+    private let columns = MergeColumnsView()
     /// Mark resolved: the tab writes the result and stages it.
     var onMarkResolved: (() -> Void)?
     var onClosed: (() -> Void)?

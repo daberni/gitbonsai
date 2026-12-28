@@ -14,7 +14,7 @@ public final class RepositoryWatcher: @unchecked Sendable {
         public let workingTreeFiles: [String]?
     }
 
-    public let scope: WatchScope
+    private let scope: WatchScope
     private let quiet: TimeInterval
     private let longest: TimeInterval
     private let onChange: @Sendable (Burst) -> Void

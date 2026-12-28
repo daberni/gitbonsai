@@ -140,7 +140,7 @@ package final class HistoryModel {
 
     /// Uncommitted changes always show as the first row, also on a branch that has no commit yet.
     @discardableResult
-    static func insertWipRow(into rows: inout HistoryRows, status: RepositoryStatus?) -> Bool {
+    private static func insertWipRow(into rows: inout HistoryRows, status: RepositoryStatus?) -> Bool {
         guard let status, !status.entries.isEmpty else { return false }
         return rows.insertWorkingDirectoryRow(head: status.head?.commit)
     }
@@ -241,7 +241,7 @@ package final class HistoryModel {
     }
 
     /// Besides the rows the layout changed, the rows in `redrawn` whose content changed; inserted rows draw anyway.
-    static func rowDiff(_ layoutDiff: HistoryRowDiff?, to next: HistoryRows, redrawing redrawn: [ObjectName]) -> HistoryRowDiff? {
+    private static func rowDiff(_ layoutDiff: HistoryRowDiff?, to next: HistoryRows, redrawing redrawn: [ObjectName]) -> HistoryRowDiff? {
         guard var diff = layoutDiff else { return nil }
         for id in redrawn {
             guard let row = next.rowIndex(of: id), !diff.inserted.contains(row) else { continue }

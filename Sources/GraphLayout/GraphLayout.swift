@@ -98,7 +98,7 @@ public struct GraphLayout: Sendable {
     }
 
     /// The color of side strands, outside the numbering of branch strands.
-    public static let sideStrandColor = -1
+    private static let sideStrandColor = -1
 
     /// `isSideStrand` marks a commit such as a stash whose own strand takes `sideStrandColor` instead of the next color, so that adding or dropping it leaves every other strand's color as it was.
     @discardableResult

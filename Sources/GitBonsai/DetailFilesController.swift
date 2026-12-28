@@ -41,7 +41,7 @@ final class DetailFilesController {
     }
 
     /// The line above the list shown now, with its counts and the layout switch.
-    private(set) var summary: FileListSummary?
+    private var summary: FileListSummary?
 
     func makeSummary() -> FileListSummary {
         let summary = FileListSummary()

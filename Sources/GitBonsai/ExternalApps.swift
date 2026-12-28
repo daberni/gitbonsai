@@ -20,11 +20,11 @@ struct ExternalApp: Equatable {
 /// The editors and terminals the app knows, and how each takes a file or folder.
 @MainActor
 enum ExternalApps {
-    static let terminalBundleID = "com.apple.Terminal"
+    private static let terminalBundleID = "com.apple.Terminal"
 
     /// Terminals in the order the settings list them. Terminal, iTerm2 and Ghostty open a dropped folder in a new window there; Warp takes its `warp://action/new_window?path=` URL;
     /// kitty, WezTerm and Alacritty ignore a folder handed to the app, so their own binary starts a window in it.
-    static let terminals: [ExternalApp] = [
+    private static let terminals: [ExternalApp] = [
         ExternalApp(name: "Terminal", bundleID: terminalBundleID),
         ExternalApp(name: "iTerm2", bundleID: "com.googlecode.iterm2"),
         ExternalApp(name: "Ghostty", bundleID: "com.mitchellh.ghostty"),
@@ -35,7 +35,7 @@ enum ExternalApps {
     ]
 
     /// Editors in the order the settings list them. All of them open a folder handed to the app as a project or workspace, except that VS Code and its forks drop a folder handed to them while they launch and only restore their last windows; their bundled command-line tool opens it in both cases.
-    static let editors: [ExternalApp] = [
+    private static let editors: [ExternalApp] = [
         ExternalApp(name: "Visual Studio Code", bundleID: "com.microsoft.VSCode", opening: vscodeCLI("code")),
         ExternalApp(name: "Visual Studio Code Insiders", bundleID: "com.microsoft.VSCodeInsiders", opening: vscodeCLI("code-insiders")),
         ExternalApp(name: "Cursor", bundleID: "com.todesktop.230313mzl4w4u92", opening: vscodeCLI("cursor")),
@@ -56,7 +56,7 @@ enum ExternalApps {
     ]
 
     /// Further terminals and editors that are found by bundle id when installed; they take a folder as a document.
-    static let moreTerminals: [ExternalApp] = [
+    private static let moreTerminals: [ExternalApp] = [
         ExternalApp(name: "Warp Preview", bundleID: "dev.warp.Warp-Preview", opening: .urlScheme("warp://action/new_window")),
         ExternalApp(name: "Hyper", bundleID: "co.zeit.hyper"),
         ExternalApp(name: "Tabby", bundleID: "org.tabby"),
@@ -64,7 +64,7 @@ enum ExternalApps {
         ExternalApp(name: "Wave", bundleID: "dev.commandline.waveterm"),
     ]
 
-    static let moreEditors: [ExternalApp] = [
+    private static let moreEditors: [ExternalApp] = [
         ExternalApp(name: "VSCodium", bundleID: "com.vscodium", opening: vscodeCLI("codium")),
         ExternalApp(name: "Code - OSS", bundleID: "com.visualstudio.code.oss", opening: vscodeCLI("code-oss")),
         ExternalApp(name: "Zed Preview", bundleID: "dev.zed.Zed-Preview"),
@@ -88,7 +88,7 @@ enum ExternalApps {
     enum Kind: CaseIterable {
         case editor, terminal
 
-        @MainActor var catalog: [ExternalApp] {
+        @MainActor fileprivate var catalog: [ExternalApp] {
             switch self {
             case .editor: ExternalApps.editors + ExternalApps.moreEditors
             case .terminal: ExternalApps.terminals + ExternalApps.moreTerminals

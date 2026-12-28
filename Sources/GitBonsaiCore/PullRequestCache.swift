@@ -18,9 +18,9 @@ package final class PullRequestCache {
     private(set) var running: Task<Void, Never>?
 
     /// A load without a reason to expect news is skipped this long after the last one.
-    static let freshness: Duration = .seconds(300)
+    private static let freshness: Duration = .seconds(300)
     /// Even a forced load waits this long after the last, so switching apps back and forth asks once.
-    static let minimumInterval: Duration = .seconds(20)
+    private static let minimumInterval: Duration = .seconds(20)
 
     init(source: (any PullRequestSource)?) {
         self.source = source
@@ -87,16 +87,16 @@ package final class PullRequestCache {
     // MARK: Matching
 
     /// The GitHub repositories among the remotes, each once, in the remotes' order.
-    nonisolated static func repositories(in remotes: [Remote]) -> [HostedRepository] {
+    private nonisolated static func repositories(in remotes: [Remote]) -> [HostedRepository] {
         var seen: Set<HostedRepository> = []
         return remotes.compactMap { $0.url.flatMap(HostedRepository.init(remoteURL:)) }.filter { seen.insert($0).inserted }
     }
 
-    nonisolated static func heads(in snapshot: RepositorySnapshot) -> Set<PullRequest.Head> {
+    private nonisolated static func heads(in snapshot: RepositorySnapshot) -> Set<PullRequest.Head> {
         Set(snapshot.refs.branches.map(\.ref).compactMap { head(of: $0, in: snapshot) } + snapshot.refs.remoteTrackingBranches.map(\.ref).compactMap { head(of: $0, in: snapshot) })
     }
 
-    nonisolated static func head(of ref: Ref, in snapshot: RepositorySnapshot) -> PullRequest.Head? {
+    private nonisolated static func head(of ref: Ref, in snapshot: RepositorySnapshot) -> PullRequest.Head? {
         let remote: Remote
         let branch: String
         if let tracking = snapshot.refs.remoteTrackingBranch(ref) {

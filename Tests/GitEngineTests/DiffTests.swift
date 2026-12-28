@@ -73,12 +73,11 @@ final class DiffTests: XCTestCase {
         XCTAssertEqual(pure.oldPath, "src/äpfel/alt.txt")
         XCTAssertEqual(pure.similarity, 100)
         XCTAssertTrue(pure.hunks.isEmpty)
-        XCTAssertTrue(pure.hasNoContentChange)
 
         let edited = try XCTUnwrapAsync(await fixture.worktree.diff(of: "kept.txt", originalPath: "keep.txt", in: .staged))
         XCTAssertEqual(edited.change, .renamed)
         XCTAssertTrue((80..<100).contains(edited.similarity ?? 0), "similarity \(String(describing: edited.similarity))")
-        XCTAssertFalse(edited.hasNoContentChange)
+        XCTAssertFalse(edited.hunks.isEmpty)
     }
 
     func testModeOnlyChangeHasBothModesAndNoHunks() async throws {
@@ -92,7 +91,7 @@ final class DiffTests: XCTestCase {
         XCTAssertEqual(diff.oldMode, "100644")
         XCTAssertEqual(diff.newMode, "100755")
         XCTAssertTrue(diff.modeChanged)
-        XCTAssertTrue(diff.hasNoContentChange)
+        XCTAssertTrue(diff.hunks.isEmpty)
         XCTAssertNil(diff.similarity)
     }
 

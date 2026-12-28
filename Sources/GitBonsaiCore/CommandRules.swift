@@ -52,7 +52,7 @@ package enum CommandRules {
             )
         }
 
-        var hasChanges: Bool { stagedCount + unstagedCount + conflictCount > 0 }
+        fileprivate var hasChanges: Bool { stagedCount + unstagedCount + conflictCount > 0 }
     }
 
     /// Why a command cannot run right now. A blocked command stays on offer, disabled with this reason, instead of hidden.

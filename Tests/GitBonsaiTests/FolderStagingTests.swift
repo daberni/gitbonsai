@@ -57,7 +57,7 @@ final class FolderStagingTests: XCTestCase {
     /// A folder and files are never selected together: the folder row alone shows its files' selection, and a click on a file inside selects only that file.
     func testFolderAndFilesAreNeverSelectedTogether() async throws {
         let table = try XCTUnwrap(fileTable)
-        let folder = try XCTUnwrap(list?.tableRow(ofFolder: "src/", inSection: "unstaged"))
+        let folder = try XCTUnwrap(list?.row(ofFolder: "src", inSection: 0))
         list?.click(atTableRow: folder, flags: [])
         XCTAssertEqual(table.selectedRowIndexes, [folder])
         XCTAssertEqual(list?.selection.count, 3)
@@ -72,7 +72,7 @@ final class FolderStagingTests: XCTestCase {
 
     /// The staged side joins single folders into "src/app"; unstaging it takes the rename out of the index as a whole, its original path in another folder included, and keeps the unstaged half of the partially staged file.
     func testUnstageButtonOnAFolderUnstagesRenamesAsAWhole() async throws {
-        let row = try XCTUnwrap(list?.tableRow(ofFolder: "src/app/", inSection: "staged"))
+        let row = try XCTUnwrap(list?.row(ofFolder: "src/app", inSection: 1))
         list?.perform(.unstage, atTableRow: row)
         try await waitUntil { (try? self.repo.git("diff", "--cached", "--name-only")) == "" }
         let status = try porcelain()
@@ -84,7 +84,7 @@ final class FolderStagingTests: XCTestCase {
     /// Discarding a folder asks first, then restores its tracked files to the index and moves its untracked files to the Trash; staged changes stay.
     func testDiscardOnAFolderKeepsStagedChanges() async throws {
         tab.prompter.replies = [.confirm]
-        let row = try XCTUnwrap(list?.tableRow(ofFolder: "src/", inSection: "unstaged"))
+        let row = try XCTUnwrap(list?.row(ofFolder: "src", inSection: 0))
         list?.perform(.discard, atTableRow: row)
         let untracked = repo.url.appendingPathComponent("src/lib/ünïcode 名前.txt").path
         try await waitUntil { (try? self.repo.git("diff", "--name-only")) == "README.md" && !FileManager.default.fileExists(atPath: untracked) }
@@ -98,12 +98,12 @@ final class FolderStagingTests: XCTestCase {
         window.makeFirstResponder(fileTable)
         list?.moveSelection(by: 1)
         let selected = list?.selection
-        XCTAssertNotNil(list?.tableRow(ofFolder: "src/app/", inSection: "unstaged"))
+        XCTAssertNotNil(list?.row(ofFolder: "app", inSection: 0))
         XCTAssertTrue(list?.expandOrCollapse(false) == true)
-        XCTAssertNil(list?.tableRow(ofFolder: "src/app/", inSection: "unstaged"), "hidden in the collapsed folder")
+        XCTAssertNil(list?.row(ofFolder: "app", inSection: 0), "hidden in the collapsed folder")
         XCTAssertEqual(list?.selection, selected)
         XCTAssertTrue(list?.expandOrCollapse(true) == true)
-        XCTAssertNotNil(list?.tableRow(ofFolder: "src/app/", inSection: "unstaged"))
+        XCTAssertNotNil(list?.row(ofFolder: "app", inSection: 0))
         XCTAssertTrue(list?.expandOrCollapse(true) == true, "→ on an open folder steps into it")
         XCTAssertEqual(list?.selection.map(\.path).sorted(), ["src/app/both.swift", "src/app/main.swift"])
         XCTAssertTrue(list?.expandOrCollapse(false) == true)
@@ -113,7 +113,7 @@ final class FolderStagingTests: XCTestCase {
 
     /// The switch above the list changes the one setting, and every list follows it.
     func testSwitchAboveTheListChangesTheLayout() async throws {
-        let summary = try XCTUnwrap(tab.controller.detail.files.summary)
+        let summary = try SheetUI.first(FileListSummary.self, in: tab.controller.detail)
         let button = try XCTUnwrap(summary.subviews.first { $0 is NSButton } as? NSButton)
         button.performClick(nil)
         XCTAssertEqual(tab.context.settings.fileListLayout, .flat)

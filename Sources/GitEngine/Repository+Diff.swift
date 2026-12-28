@@ -37,7 +37,7 @@ extension Repository {
 
     /// The commits ordered newest to oldest when each one's first parent is the next one, so that nothing else lies between them; nil otherwise.
     /// The order they come in does not matter: the history may list a run interleaved with other branches.
-    public static func firstParentRun(_ commits: [Commit]) -> [Commit]? {
+    private static func firstParentRun(_ commits: [Commit]) -> [Commit]? {
         guard !commits.isEmpty else { return nil }
         let byID = Dictionary(commits.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let firstParents = Set(commits.compactMap(\.parents.first))

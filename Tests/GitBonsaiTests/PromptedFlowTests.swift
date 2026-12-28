@@ -89,9 +89,9 @@ final class PromptedFlowTests: XCTestCase {
             window.close()
         }
 
-        tab.controller.history.compareWithWorkingDirectory(commit)
+        try XCTUnwrap(tab.controller.rowMenu(for: commit.id).entry("Compare with Working Directory")).run()
         let comparison = try XCTUnwrap(tab.controller.comparison)
-        func linesAdded() -> Int? { comparison.list?.models.first { $0.selection.path == "c.txt" }?.stat?.added }
+        func linesAdded() -> Int? { comparedFiles?.models.first { $0.selection.path == "c.txt" }?.stat?.added }
         try await waitUntil { linesAdded() == 1 }
 
         try repo.write("c.txt", "c\none\ntwo\n")
@@ -103,21 +103,23 @@ final class PromptedFlowTests: XCTestCase {
         XCTAssertTrue(tab.controller.comparison === comparison)
     }
 
+    private var comparedFiles: FileListView? { try? SheetUI.first(FileListView.self, in: tab.controller.detail) }
+    private var filesHeader: String? { try? SheetUI.first(FileListSummary.self, in: tab.controller.detail).stringValue }
+
     /// Selects `commits` in the history once the files of `broken` can no longer be read, and waits for the comparison.
-    private func compare(_ commits: [String], breaking broken: String) async throws -> ComparisonDetail {
+    private func compare(_ commits: [String], breaking broken: String) async throws {
         let tree = try repo.objectName("\(broken)^{tree}").rawValue
         try FileManager.default.removeItem(at: repo.url.appendingPathComponent(".git/objects/\(tree.prefix(2))/\(tree.dropFirst(2))"))
         let rows = IndexSet(try commits.map { try tab.row(of: try repo.objectName($0)) })
         tab.controller.history.select(rows: rows, scrollTo: rows.first!)
         let comparison = try XCTUnwrap(tab.controller.comparison)
         try await waitUntil { !comparison.isBusy }
-        return comparison
     }
 
     func testComparisonThatCannotBeReadShowsGitsReason() async throws {
-        let comparison = try await compare(["HEAD", "HEAD~2"], breaking: "HEAD~2")
-        XCTAssertEqual(comparison.list?.models.count, 0)
-        let summary = try XCTUnwrap(comparison.filesHeader?.stringValue)
+        try await compare(["HEAD", "HEAD~2"], breaking: "HEAD~2")
+        XCTAssertEqual(comparedFiles?.models.count, 0)
+        let summary = try XCTUnwrap(filesHeader)
         XCTAssertTrue(summary.hasPrefix("The files could not be read: fatal: "), summary)
     }
 
@@ -125,10 +127,10 @@ final class PromptedFlowTests: XCTestCase {
         _ = try repo.commit("d", file: "d.txt")
         await tab.model.loader.refresh()
         let broken = try repo.objectName("HEAD~2")
-        let comparison = try await compare(["HEAD", "HEAD~2", "HEAD~3"], breaking: "HEAD~2")
-        XCTAssertEqual(comparison.list?.models.map(\.selection.path), ["d.txt", "a.txt"])
-        XCTAssertEqual(comparison.filesHeader?.stringValue, "2 files · +2")
-        let titles = try XCTUnwrap(comparison.list?.sections.map(\.title))
+        try await compare(["HEAD", "HEAD~2", "HEAD~3"], breaking: "HEAD~2")
+        XCTAssertEqual(comparedFiles?.models.map(\.selection.path), ["d.txt", "a.txt"])
+        XCTAssertEqual(filesHeader, "2 files · +2")
+        let titles = try XCTUnwrap(comparedFiles?.sections.map(\.title))
         XCTAssertEqual(titles.count, 3)
         XCTAssertTrue(titles[1].hasPrefix("\(broken.short) unreadable: "), titles[1])
     }

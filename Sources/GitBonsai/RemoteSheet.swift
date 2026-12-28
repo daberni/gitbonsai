@@ -8,19 +8,19 @@ import GitEngine
 final class RemoteSheet: NSViewController {
     private typealias R = Theme.RemoteForm
 
-    let nameInput = TextInput(placeholder: "upstream")
-    let urlInput = TextInput(placeholder: "https://github.com/owner/repository.git")
-    let fetchBox = Checkbox(String(localized: "sidebar.remote.form.fetchAfterAdding", defaultValue: "Fetch after adding", bundle: .module))
-    let confirmButton: PushButton
-    let cancelButton = PushButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
-    let nameMessage = NSTextField(wrappingLabelWithString: "")
+    private let nameInput = TextInput(placeholder: "upstream")
+    private let urlInput = TextInput(placeholder: "https://github.com/owner/repository.git")
+    private let fetchBox = Checkbox(String(localized: "sidebar.remote.form.fetchAfterAdding", defaultValue: "Fetch after adding", bundle: .module))
+    private let confirmButton: PushButton
+    private let cancelButton = PushButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
+    private let nameMessage = NSTextField(wrappingLabelWithString: "")
 
     private let mode: EditRemoteUseCase.Question.Mode
     private let repository: Repository
     private let existing: Set<Remote>
     /// Each edit of the name starts a new check; only the latest one may update the form.
     private var check = 0
-    private(set) var isNameValid = false
+    private var isNameValid = false
     private var request: EditRemoteUseCase.Request?
 
     init(_ question: EditRemoteUseCase.Question) {
@@ -186,12 +186,12 @@ final class RemoteSheet: NSViewController {
         }
     }
 
-    func confirm() {
+    private func confirm() {
         guard confirmButton.isEnabled else { return }
         finish(EditRemoteUseCase.Request(name: name, url: url, fetch: mode == .add && fetchBox.isOn))
     }
 
-    func cancel() { finish(nil) }
+    private func cancel() { finish(nil) }
 
     override func cancelOperation(_ sender: Any?) { cancel() }
 }

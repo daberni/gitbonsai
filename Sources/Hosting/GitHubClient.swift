@@ -1,7 +1,7 @@
 import Foundation
 
 /// GitHub's API with one account's token: the signed-in account's name, its repositories, and the pull requests of a repository.
-struct GitHubClient: Sendable {
+private struct GitHubClient: Sendable {
     let transport: any HTTPTransport
     let token: String
 

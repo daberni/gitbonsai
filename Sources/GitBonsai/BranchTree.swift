@@ -10,7 +10,7 @@ enum BranchTree {
         case branch(String, Item)
 
         /// The name the entry sorts by: a folder without its trailing slash, so `bugfix/` sits where `bugfix` would.
-        var sortName: String {
+        fileprivate var sortName: String {
             switch self {
             case .folder(let name, _): String(name.dropLast())
             case .branch(let name, _): name
@@ -36,7 +36,7 @@ enum BranchTree {
     }
 
     /// Finder's order: case-insensitive, numbers by value.
-    static func precedes(_ lhs: String, _ rhs: String) -> Bool {
+    private static func precedes(_ lhs: String, _ rhs: String) -> Bool {
         lhs.localizedStandardCompare(rhs) == .orderedAscending
     }
 }

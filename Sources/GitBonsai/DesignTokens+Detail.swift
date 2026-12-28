@@ -75,8 +75,8 @@ extension Theme {
         static let bodyMinimumHeight = CommitForm.bodyHeight
         static let bodyMaximumHeight: CGFloat = 160
         /// The pencil at the right of the panel's title, and the SF Symbol point size that matches its weight beside it.
-        static let pencil = Icon.small
-        static let pencilSymbol: CGFloat = 11
+        fileprivate static let pencil = Icon.small
+        fileprivate static let pencilSymbol: CGFloat = 11
     }
 
     /// The diff of one file in the history pane.
@@ -102,11 +102,6 @@ extension Theme {
         static let hunkLabelWidth: CGFloat = 480
         /// The changed part of a changed line, over the line's tint.
         static let emphasisTint: CGFloat = 0.28
-        /// Capsules naming invisible characters (BOM, NBSP, ZWSP) inside a line.
-        static let invisibleBadgeHeight: CGFloat = 14
-        static let invisibleBadgePadding: CGFloat = 3
-        static let invisibleBadgeGap: CGFloat = 1
-        @MainActor static let invisibleBadgeFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .medium)
         /// A notice above the lines, such as a line ending conversion.
         static let noticeHeight: CGFloat = 26
         /// A row over unchanged lines left out before, between or after hunks: lower than a hunk header, on the text's ground.

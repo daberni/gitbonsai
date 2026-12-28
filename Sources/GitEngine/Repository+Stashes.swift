@@ -9,7 +9,7 @@ extension Repository {
         let result = try await runner.run(["log", "-g", "--first-parent", "-m", FieldRecords.formatArgument(["%gd", "%H", "%gs", "%ct"]), "refs/stash", "--"])
         return Self.parseStashes(result.stdout)
     }
-    static func parseStashes(_ data: Data) -> [StashEntry] {
+    private static func parseStashes(_ data: Data) -> [StashEntry] {
         FieldRecords.parse(data, fieldCount: 4).map { fields in
             let selector = fields[0].trimmingCharacters(in: .whitespacesAndNewlines)
             let seconds = TimeInterval(fields[3].trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0

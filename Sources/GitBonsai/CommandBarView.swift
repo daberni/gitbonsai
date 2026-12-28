@@ -32,8 +32,19 @@ final class CommandBarOverlay: NSView {
 final class CommandBarPanel: NSView {
     private typealias C = Theme.CommandBar
 
-    let search = TextInput()
-    let table = NSTableView()
+    var onQuery: ((String) -> Void)?
+    /// A key command of the search field; returns whether it was handled.
+    var onCommand: ((Selector) -> Bool)?
+    /// Provides the rows of the list.
+    weak var rows: (any NSTableViewDataSource & NSTableViewDelegate)? {
+        didSet {
+            table.dataSource = rows
+            table.delegate = rows
+        }
+    }
+
+    private let search = TextInput()
+    private let table = NSTableView()
     private let scroll = NSScrollView()
     private let glass = NSGlassEffectView()
     private let emptyLabel = NSTextField(labelWithString: String(localized: "commandBar.list.noMatches", defaultValue: "No matching commands", bundle: .module))
@@ -72,6 +83,8 @@ final class CommandBarPanel: NSView {
         glass.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glass)
 
+        search.onChange = { [weak self] text in self?.onQuery?(text) }
+        search.onCommand = { [weak self] command in self?.onCommand?(command) ?? false }
         table.addTableColumn(NSTableColumn(identifier: .init("command")))
         table.headerView = nil
         table.backgroundColor = .clear
@@ -124,15 +137,33 @@ final class CommandBarPanel: NSView {
         }
     }
 
-    /// Sizes the list to its rows, up to the visible maximum; an empty list keeps one row for "No matching commands".
+    func showQuery(_ query: String, placeholder: String) {
+        search.placeholder = placeholder
+        search.stringValue = query
+    }
+
+    func focusSearch() {
+        window?.makeFirstResponder(search.field)
+    }
+
+    /// Reads the rows again and sizes the list to them, up to the visible maximum; an empty list keeps one row for "No matching commands".
     func showRows(_ count: Int) {
+        table.reloadData()
         listHeight.constant = CGFloat(max(min(count, C.maxVisibleRows), 1)) * C.rowHeight
         emptyLabel.isHidden = count > 0
+    }
+
+    var selectedRow: Int { table.selectedRow }
+
+    func select(_ row: Int?) {
+        guard let row else { return table.deselectAll(nil) }
+        table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        table.scrollRowToVisible(row)
     }
 }
 
 /// The mode of the command bar inside its field: the icon and name of the command whose list is open, on an ink wash.
-final class CommandModePill: NSView {
+private final class CommandModePill: NSView {
     private typealias C = Theme.CommandBar
 
     private(set) var title: String

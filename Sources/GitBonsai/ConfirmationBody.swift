@@ -26,13 +26,13 @@ final class RefPillView: NSView {
     override var isFlipped: Bool { true }
 
     /// A path inside the home folder starts with `~`, which leaves more room for the part that tells it apart.
-    static func abbreviatingHome(_ name: String, home: String = NSHomeDirectory()) -> String {
+    private static func abbreviatingHome(_ name: String, home: String = NSHomeDirectory()) -> String {
         guard home.count > 1, name == home || name.hasPrefix(home + "/") else { return name }
         return "~" + name.dropFirst(home.count)
     }
 
     /// The baseline of the pill's text, from its top.
-    var baseline: CGFloat { metrics.textTop + metrics.textFont.ascender }
+    fileprivate var baseline: CGFloat { metrics.textTop + metrics.textFont.ascender }
 
     private var attributedName: NSAttributedString {
         let paragraph = NSMutableParagraphStyle()

@@ -27,7 +27,7 @@ public struct TransferProgress: Sendable, Equatable {
         output.split(whereSeparator: { $0 == "\r" || $0 == "\n" }).compactMap { parseLine(String($0)) }
     }
 
-    static func parseLine(_ line: String) -> TransferProgress? {
+    fileprivate static func parseLine(_ line: String) -> TransferProgress? {
         var text = Substring(line)
         if text.hasPrefix("remote: ") { text = text.dropFirst("remote: ".count) }
         guard let colon = text.firstIndex(of: ":"), let phase = Phase(rawValue: String(text[..<colon])) else { return nil }

@@ -3,7 +3,7 @@ import Foundation
 /// Parses `git for-each-ref` output in the format produced by `formatArgument` into a `RefListing`.
 enum RefsParser {
     /// `--format=` argument: refname, objecttype, objectname, peeled objectname (`*objectname`), upstream, upstream track (`[ahead 1, behind 2]`), peeled objecttype, creator date and subject, the date and subject of the commit an annotated tag points to, and the upstream's remote and its ref there.
-    static let fields = ["%(refname)", "%(objecttype)", "%(objectname)", "%(*objectname)", "%(upstream)", "%(upstream:track)", "%(*objecttype)", "%(creatordate:unix)", "%(contents:subject)", "%(*committerdate:unix)", "%(*subject)", "%(upstream:remotename)", "%(upstream:remoteref)"]
+    private static let fields = ["%(refname)", "%(objecttype)", "%(objectname)", "%(*objectname)", "%(upstream)", "%(upstream:track)", "%(*objecttype)", "%(creatordate:unix)", "%(contents:subject)", "%(*committerdate:unix)", "%(*subject)", "%(upstream:remotename)", "%(upstream:remoteref)"]
     static var formatArgument: String { FieldRecords.formatArgument(fields, terminator: "%00") }
 
     /// `remotes` are the configured remotes; a remote-tracking branch belongs to the longest one its name starts with, since a remote name may contain `/`.
@@ -54,7 +54,7 @@ enum RefsParser {
     }
 
     /// The configured remote a remote-tracking branch belongs to; one of a remote that is no longer configured takes its first path segment.
-    static func remote(of ref: Ref, among remotes: [Remote]) -> Remote {
+    private static func remote(of ref: Ref, among remotes: [Remote]) -> Remote {
         let name = ref.shortName
         if let known = remotes.filter({ name.hasPrefix($0.name + "/") }).max(by: { $0.name.count < $1.name.count }) { return known }
         return Remote(String(name.prefix { $0 != "/" }))

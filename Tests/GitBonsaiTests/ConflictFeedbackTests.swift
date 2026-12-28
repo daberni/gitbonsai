@@ -64,7 +64,7 @@ final class ConflictFeedbackTests: XCTestCase {
         XCTAssertThrowsError(try repo.git("merge", "side"))
         await tab.model.loader.refresh()
         tab.controller.showConflict("a.txt")
-        try await waitUntil { self.tab.controller.conflicts.path == "a.txt" }
+        try await waitUntil { self.tab.controller.conflicts.conflict?.path == "a.txt" }
 
         let command = try XCTUnwrap(tab.controller.allCommands().first { $0.id == "conflict.mergeTool" })
         guard case .run(let open) = command.action else { return XCTFail("Expected a merge tool action") }
@@ -96,10 +96,10 @@ final class ConflictFeedbackTests: XCTestCase {
     func testBannerMarksAllResolvedDuringAMerge() async throws {
         await runner.perform(failed: tab.told("Merge failed"), note: "git merge") { try await $0.merge("side") }
         let banner = tab.controller.operationBanner.view
-        let menu = banner.resolveButton.menu
-        XCTAssertEqual(menu.items.filter { !$0.isHidden }, [banner.markAllResolvedItem])
-        XCTAssertTrue(banner.markAllResolvedItem.isEnabled)
-        let item = banner.markAllResolvedItem
+        let items = try SheetUI.first(NSComboButton.self, in: banner).menu.items.filter { !$0.isHidden }
+        XCTAssertEqual(items.count, 1)
+        let item = try XCTUnwrap(items.first)
+        XCTAssertTrue(item.isEnabled)
         _ = (item.target as AnyObject).perform(item.action, with: item)
         try await waitUntil { self.tab.model.state.status?.conflicted.isEmpty == true }
         XCTAssertTrue(try repo.git("show", ":a.txt").contains("<<<<<<<"))

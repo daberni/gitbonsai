@@ -10,7 +10,7 @@ public struct CommitTrailer: Sendable, Hashable {
         self.value = value
     }
 
-    public static let coAuthorKey = "Co-authored-by"
+    private static let coAuthorKey = "Co-authored-by"
     public static let signOffKey = "Signed-off-by"
 
     /// Keys compare case-insensitively, as git and GitHub treat them.

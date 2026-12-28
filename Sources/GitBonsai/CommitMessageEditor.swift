@@ -94,7 +94,7 @@ final class CommitMessageEditor: NSView, MessageEditor {
     var isSaveEnabled: Bool { saveButton.isEnabled }
     var isShown: Bool { window != nil }
 
-    var isChanged: Bool { message != original.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var isChanged: Bool { message != original.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// What saving rewrites, in one line.
     func showNote(_ note: RewordUseCase.Note) {

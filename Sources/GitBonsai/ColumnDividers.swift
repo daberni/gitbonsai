@@ -64,7 +64,7 @@ final class DividerCursor {
 /// `positions` gives the boundaries for the view's width in its own coordinates; the owner calls `refresh()` when they change.
 final class ColumnGuideView: NSView {
     var positions: (CGFloat) -> [CGFloat] = { _ in [] }
-    private(set) var hovered: Int? { didSet { if hovered != oldValue { needsDisplay = true } } }
+    private var hovered: Int? { didSet { if hovered != oldValue { needsDisplay = true } } }
 
     override var isFlipped: Bool { true }
 

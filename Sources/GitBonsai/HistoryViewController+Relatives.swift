@@ -12,7 +12,7 @@ extension HistoryViewController {
     }
 
     /// Selects the working directory together with `commit`, which shows their comparison.
-    func compareWithWorkingDirectory(_ commit: Commit) {
+    private func compareWithWorkingDirectory(_ commit: Commit) {
         guard let wipRow = viewModel.state.history.kinds.firstIndex(of: .wip), let row = viewModel.state.history.rowIndex(of: commit.id) else { return NSSound.beep() }
         select(rows: [wipRow, row], scrollTo: row)
     }

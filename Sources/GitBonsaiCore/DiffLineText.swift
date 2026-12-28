@@ -44,7 +44,7 @@ package enum IntralineDiff {
         return result
     }
 
-    static func changedRanges(_ old: [Unicode.Scalar], _ new: [Unicode.Scalar]) -> (Range<Int>?, Range<Int>?) {
+    private static func changedRanges(_ old: [Unicode.Scalar], _ new: [Unicode.Scalar]) -> (Range<Int>?, Range<Int>?) {
         guard old != new else { return (nil, nil) }
         let shorter = min(old.count, new.count)
         var prefix = 0

@@ -46,7 +46,7 @@ extension Worktree {
     }
 
     /// A message's last paragraph is its trailer block when it is not the subject and every line reads `Token: value`.
-    static func splitTrailers(_ message: String) -> (body: String, trailers: [String]) {
+    private static func splitTrailers(_ message: String) -> (body: String, trailers: [String]) {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let gap = trimmed.range(of: "\n\n", options: .backwards) else { return (trimmed, []) }
         let lines = trimmed[gap.upperBound...].split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }

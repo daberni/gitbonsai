@@ -51,7 +51,7 @@ final class AvatarStore {
     }
 
     /// Whether nodes show pictures and, for authors without one, the generated stand-in; otherwise plain initials.
-    var showsPictures: Bool { applied.showsPictures }
+    private var showsPictures: Bool { applied.showsPictures }
 
     /// The stand-in for an author without picture.
     var fallbackStyle: AvatarFallbackStyle {

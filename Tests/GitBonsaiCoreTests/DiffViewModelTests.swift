@@ -9,6 +9,7 @@ import XCTest
 @MainActor
 final class DiffViewModelTests: XCTestCase {
     private var fixture: FixtureRepo!
+    private var worktree: Worktree!
     private var model: DiffViewModel!
     private var preferences: DiffPreferences!
     private var updates: [DiffViewModel.Update] = []
@@ -23,7 +24,7 @@ final class DiffViewModelTests: XCTestCase {
         try fixture.write("spaces.txt", "a  b\n")
         let defaults = UserDefaults(suiteName: "app.gitbonsai.tests.\(UUID().uuidString)")!
         preferences = DiffPreferences(defaults: defaults)
-        let worktree = Worktree(path: FilePath(fixture.path), head: nil, isMain: true, repository: Repository(commonDirectory: FilePath(fixture.url.appendingPathComponent(".git").path)))
+        worktree = Worktree(path: FilePath(fixture.path), head: nil, isMain: true, repository: Repository(commonDirectory: FilePath(fixture.url.appendingPathComponent(".git").path)))
         model = DiffViewModel(worktree: worktree, trace: TraceSink(subsystem: "app.gitbonsai.tests"), preferences: preferences)
         model.onEvent = { [weak self] event in
             if case .read(let update) = event { self?.updates.append(update) }
@@ -123,7 +124,7 @@ final class DiffViewModelTests: XCTestCase {
 
     /// Another tab has its own model and shares the preferences: a choice there holds here for files that enter the selection, and files already shown stay as they are.
     func testAChoiceInAnotherTabHoldsOnlyForFilesChosenNext() async throws {
-        let other = DiffViewModel(worktree: model.worktree, trace: TraceSink(subsystem: "app.gitbonsai.tests"), preferences: preferences)
+        let other = DiffViewModel(worktree: worktree, trace: TraceSink(subsystem: "app.gitbonsai.tests"), preferences: preferences)
         model.show([file("one.txt")])
         _ = try await nextUpdate()
         other.show([file("one.txt")])

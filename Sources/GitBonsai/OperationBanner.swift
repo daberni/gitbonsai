@@ -56,7 +56,7 @@ final class OperationBannerController: CommandProvider {
     }
 
     /// What the banner says: the operation, which may shorten, and its state, which always shows whole.
-    struct Description {
+    fileprivate struct Description {
         /// "Rebase of feature onto main"
         let head: RefString
         /// "Step 3 of 7, 2 conflicts", or at an edit stop "Stopped to edit 1a2b3c4 “Subject” · Step 3 of 7"
@@ -64,7 +64,7 @@ final class OperationBannerController: CommandProvider {
     }
 
     /// How far the banner's text gives way to a narrow window.
-    struct Fit: Equatable {
+    fileprivate struct Fit: Equatable {
         /// Shortens branch names and the subject in their middle; 0 leaves only the operation's name, nil the full names.
         var nameLimit: Int?
         /// Leaves out "no open conflicts", which the primary button already says.
@@ -77,7 +77,7 @@ final class OperationBannerController: CommandProvider {
     }
 
     /// The operation's name is git's own word and stays the same in every language.
-    static func describe(_ progress: OperationProgress, conflicts: Int, ontoName: RefString?, fit: Fit = Fit()) -> Description {
+    private static func describe(_ progress: OperationProgress, conflicts: Int, ontoName: RefString?, fit: Fit = Fit()) -> Description {
         let nameLimit = fit.nameLimit
         let label = progress.kind.label
         let from = progress.branch.map { Pill(text: shortened($0.shortName, to: nameLimit), kind: .branch).marked }
@@ -112,14 +112,14 @@ final class OperationBannerController: CommandProvider {
     }
 
     /// `text` with its middle replaced by "…" when it is longer than `limit` characters.
-    static func shortened(_ text: String, to limit: Int?) -> String {
+    private static func shortened(_ text: String, to limit: Int?) -> String {
         guard let limit, text.count > limit else { return text }
         let head = (limit + 1) / 2
         return String(text.prefix(head)) + "…" + String(text.suffix(max(limit - head, 1)))
     }
 
     /// The branch, remote branch or tag at a commit, or its short SHA; `limit` shortens the name as `describe` does.
-    func name(of sha: ObjectName, limit: Int? = nil) -> RefString {
+    private func name(of sha: ObjectName, limit: Int? = nil) -> RefString {
         guard let ref = viewModel.state.snapshot.preferredRef(at: sha) else { return RefString(sha) }
         let kind: RefKind = ref.kind == .branch ? .branch : ref.kind == .tag ? .tag : .remoteBranch
         return RefString(Pill(text: Self.shortened(ref.shortName, to: limit), kind: kind))
@@ -150,7 +150,7 @@ final class OperationBannerController: CommandProvider {
     }
 
     /// The banner's one way forward, named after the state: open the conflicts, stage the files once all are resolved, continue, or skip a step the resolution left empty.
-    func performPrimary() {
+    private func performPrimary() {
         guard let progress = viewModel.state.operationProgress else { return }
         switch CommandRules.operationStep(viewModel.state.commandState, stop: progress.stop) {
         case .resolve: delegate?.operationBannerDidRequestResolve()
@@ -160,7 +160,7 @@ final class OperationBannerController: CommandProvider {
         }
     }
 
-    func perform(_ action: Action) {
+    private func perform(_ action: Action) {
         guard let progress = viewModel.state.operationProgress, blocker(for: action, in: viewModel.state.commandState) == nil else { return }
         // A rebase that waits for its plan continues through the sheet, which runs the list the user leaves.
         if progress.stop == .planning, action != .abort {
@@ -238,10 +238,10 @@ final class OperationBannerController: CommandProvider {
 
 /// The running operation's strip: text on the left, Abort and the way forward on the right.
 final class OperationBannerView: NSView {
-    var onPrimary: (() -> Void)?
-    var onSkip: (() -> Void)?
-    var onMarkAllResolved: (() -> Void)?
-    var onAbort: (() -> Void)?
+    fileprivate var onPrimary: (() -> Void)?
+    fileprivate var onSkip: (() -> Void)?
+    fileprivate var onMarkAllResolved: (() -> Void)?
+    fileprivate var onAbort: (() -> Void)?
 
     private let label = NSTextField(labelWithString: "")
     /// Step and conflict count; it gives way in its wording, never cut off.
@@ -252,13 +252,13 @@ final class OperationBannerView: NSView {
     /// The operation's text gets exactly the width it was fitted to; the label's own measure of name pills runs short.
     private lazy var labelWidth = label.widthAnchor.constraint(equalToConstant: 0)
     /// Continue or Skip; Resolve Conflicts takes its place while conflicts are open.
-    private(set) lazy var primaryButton: NSButton = {
+    private lazy var primaryButton: NSButton = {
         let button = NSButton(title: "", target: self, action: #selector(primary))
         button.bezelStyle = .rounded
         return button
     }()
     /// Resolve Conflicts with Skip Commit and Mark all resolved in its menu: the system's split button.
-    private(set) lazy var resolveButton: NSComboButton = {
+    private lazy var resolveButton: NSComboButton = {
         let menu = NSMenu()
         menu.addItem(skipCommitItem)
         menu.addItem(markAllResolvedItem)
@@ -270,8 +270,8 @@ final class OperationBannerView: NSView {
         return button
     }()
     private lazy var skipCommitItem = NSMenuItem(title: String(localized: "operation.banner.skipCommit", defaultValue: "Skip Commit", bundle: .module, comment: "Menu item of the Resolve button: leaves out the commit a rebase, cherry-pick or revert stopped at."), action: #selector(skip), keyEquivalent: "")
-    private(set) lazy var markAllResolvedItem = NSMenuItem(title: String(localized: "operation.banner.markAllResolvedIgnoringConflicts", defaultValue: "Mark all resolved, ignoring Conflicts", bundle: .module, comment: "Menu item of the banner's Resolve Conflicts button: stages every conflicted file as it is on disk, conflict markers included, like git add"), action: #selector(markAllResolved), keyEquivalent: "")
-    private(set) lazy var abortButton: NSButton = {
+    private lazy var markAllResolvedItem = NSMenuItem(title: String(localized: "operation.banner.markAllResolvedIgnoringConflicts", defaultValue: "Mark all resolved, ignoring Conflicts", bundle: .module, comment: "Menu item of the banner's Resolve Conflicts button: stages every conflicted file as it is on disk, conflict markers included, like git add"), action: #selector(markAllResolved), keyEquivalent: "")
+    private lazy var abortButton: NSButton = {
         let button = PushButton(String(localized: "operation.banner.abort", defaultValue: "Abort", bundle: .module, comment: "Aborts a rebase, cherry-pick, revert or merge."), role: .quietDestructive, size: .regular)
         button.target = self
         button.action = #selector(abortOperation)
@@ -279,7 +279,7 @@ final class OperationBannerView: NSView {
     }()
     /// The banner floats over the history as a Liquid Glass capsule, tinted while conflicts are open.
     private let glass = NSGlassEffectView()
-    private(set) var step: CommandRules.OperationStep = .continue
+    private var step: CommandRules.OperationStep = .continue
 
     var text: String { RefText.plain(label.stringValue) + " · " + RefText.plain(stateLabel.stringValue) }
 
@@ -364,7 +364,7 @@ final class OperationBannerView: NSView {
     /// The banner's text for how far it gives way.
     private var describe: ((OperationBannerController.Fit) -> OperationBannerController.Description)?
 
-    func show(text: @escaping (OperationBannerController.Fit) -> OperationBannerController.Description, step: CommandRules.OperationStep, canSkip: Bool, isEnabled: Bool) {
+    fileprivate func show(text: @escaping (OperationBannerController.Fit) -> OperationBannerController.Description, step: CommandRules.OperationStep, canSkip: Bool, isEnabled: Bool) {
         describe = text
         self.step = step
         label.toolTip = text(OperationBannerController.Fit()).head.plain

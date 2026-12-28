@@ -62,7 +62,7 @@ final class TabReconciler {
     }
 
     /// The tab closed: the stream stops before the tab goes away.
-    func stopWatching() {
+    private func stopWatching() {
         watchGeneration += 1
         guard let watcher else { return }
         watcher.stop()

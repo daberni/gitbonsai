@@ -81,7 +81,7 @@ final class CloneSheetTests: XCTestCase {
             picker.input.stringValue = "bons"
             picker.input.onChange?("bons")
             XCTAssertEqual(picker.table.numberOfRows, 2)
-            picker.pick(row: 0)
+            _ = picker.input.onCommand?(#selector(NSResponder.insertNewline(_:)))
 
             XCTAssertEqual(picker.input.stringValue, "acme/bonsai-app")
             XCTAssertEqual(urlField.stringValue, "https://github.com/acme/bonsai-app.git")

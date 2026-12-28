@@ -12,9 +12,9 @@ final class RebaseStepRowView: NSTableCellView, NSTextFieldDelegate {
 
     private let grip = PassThroughImageView()
     private let fold = PassThroughImageView()
-    private(set) var actionPopup = NSPopUpButton()
+    private var actionPopup = NSPopUpButton()
     private let sha = PassThroughLabel()
-    private(set) var subject = SubjectField()
+    private var subject = SubjectField()
     private let branches = PassThroughLabel()
     /// Leading edge and width of each cell, following the columns.
     private var placements: [RebaseColumns.Column: (leading: NSLayoutConstraint, width: NSLayoutConstraint)] = [:]
@@ -124,7 +124,7 @@ final class RebaseStepRowView: NSTableCellView, NSTextFieldDelegate {
     }
 
     /// The action as the pop-up names it. The todo verb written to git is always `rawValue`.
-    static func label(_ action: RebaseAction) -> String {
+    private static func label(_ action: RebaseAction) -> String {
         switch action {
         case .pick: String(localized: "rebase.action.pick", defaultValue: "pick", bundle: .module, comment: "Rebase action in the step pop-up; git's todo verb.")
         case .reword: String(localized: "rebase.action.reword", defaultValue: "reword", bundle: .module, comment: "Rebase action in the step pop-up; git's todo verb.")
@@ -136,7 +136,7 @@ final class RebaseStepRowView: NSTableCellView, NSTextFieldDelegate {
         }
     }
 
-    static func explanation(_ action: RebaseAction) -> String {
+    private static func explanation(_ action: RebaseAction) -> String {
         switch action {
         case .pick: String(localized: "rebase.action.pickHelp", defaultValue: "Use the commit", bundle: .module)
         case .reword: String(localized: "rebase.action.rewordHelp", defaultValue: "Use the commit, change its message", bundle: .module)
@@ -159,7 +159,7 @@ final class RebaseStepRowView: NSTableCellView, NSTextFieldDelegate {
 }
 
 /// Labels and glyphs inside a row leave presses to the table, which selects and drags the row.
-final class PassThroughLabel: NSTextField {
+private final class PassThroughLabel: NSTextField {
     convenience init() {
         self.init(labelWithString: "")
         lineBreakMode = .byTruncatingTail
@@ -169,10 +169,10 @@ final class PassThroughLabel: NSTextField {
 }
 
 /// Editable only for a reword; otherwise presses go to the table like those on a label.
-final class SubjectField: NSTextField {
+private final class SubjectField: NSTextField {
     override func hitTest(_ point: NSPoint) -> NSView? { isEditable ? super.hitTest(point) : nil }
 }
 
-final class PassThroughImageView: NSImageView {
+private final class PassThroughImageView: NSImageView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

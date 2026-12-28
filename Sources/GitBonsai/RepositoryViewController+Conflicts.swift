@@ -24,7 +24,7 @@ extension RepositoryViewController {
     }
 
     /// The next unmerged file opens, open conflicts first; with none left the graph comes back, where the banner offers Continue.
-    func conflictResolved(_ path: String) {
+    private func conflictResolved(_ path: String) {
         let remaining = (conflictStatus.openConflicts + conflictStatus.resolvedConflicts).filter { $0 != path }
         guard let next = remaining.first else {
             diff.close()

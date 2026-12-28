@@ -30,13 +30,4 @@ public enum AvatarService: Sendable, Hashable {
         if let upstreamRemote, let match = remotes.first(where: { $0.name == upstreamRemote }) { return match.url }
         return (remotes.first(where: { $0.name == "origin" }) ?? remotes.first)?.url
     }
-
-    /// The host the remote-host lookups talk to; nil without one.
-    public var host: String? {
-        switch self {
-        case .gitHub: "github.com"
-        case .gitLab(let base): base.host
-        case .none: nil
-        }
-    }
 }

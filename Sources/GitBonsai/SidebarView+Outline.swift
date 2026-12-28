@@ -23,8 +23,7 @@ extension SidebarView: NSOutlineViewDelegate {
         guard let node = item as? SidebarNode else { return nil }
         let cell = outlineView.makeView(withIdentifier: SidebarCellView.identifier, owner: nil) as? SidebarCellView ?? {
             let cell = SidebarCellView()
-            cell.plusButton.target = self
-            cell.plusButton.action = #selector(plusClicked)
+            cell.onPlus = { [weak self] cell in self?.plusClicked(in: cell) }
             return cell
         }()
         cell.show(node, expanded: outlineView.isItemExpanded(node))

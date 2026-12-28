@@ -54,7 +54,7 @@ public struct AvatarDiskCache: Sendable {
     }
 
     /// Removes expired entries, then the oldest until the folder holds at most `maxBytes`. Files the cache did not write are left alone.
-    public func sweep(now: Date) {
+    func sweep(now: Date) {
         let manager = FileManager.default
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
         guard let urls = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys) else { return }
@@ -82,7 +82,7 @@ public struct AvatarDiskCache: Sendable {
     }
 
     /// Removes every remembered miss and keeps the pictures.
-    public func removeMisses() {
+    func removeMisses() {
         let manager = FileManager.default
         guard let urls = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
         for url in urls where url.pathExtension == "none" { try? manager.removeItem(at: url) }

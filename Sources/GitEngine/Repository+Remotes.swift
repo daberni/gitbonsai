@@ -75,7 +75,7 @@ extension Repository {
     }
 
     /// `remote.<name>.<key>\n<value>\0` per entry; a name may contain dots, the key never does. A remote with several URLs keeps its first.
-    static func parseRemotes(_ data: Data) -> [Remote] {
+    private static func parseRemotes(_ data: Data) -> [Remote] {
         var names: [String] = []
         var urls: [String: String] = [:]
         for record in data.split(separator: 0) {

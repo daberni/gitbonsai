@@ -122,7 +122,7 @@ final class EmptyStateView: NSView {
 }
 
 /// The bonsai in its bowl as line art, the same paths as `docs/design/icons/empty-state-bonsai.svg`, stroked at constant widths in a whisper of ink.
-final class BonsaiArtView: NSView {
+private final class BonsaiArtView: NSView {
     private enum Weight { case fine, branch, trunk }
 
     /// SVG path data in the drawing's own coordinates; only absolute M, L, H, V, Q, C and Z.

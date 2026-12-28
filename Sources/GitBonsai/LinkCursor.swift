@@ -7,7 +7,7 @@ import AppKit
 @MainActor
 enum LinkCursor {
     /// Asks `owner` for its cursor whenever the pointer enters it; add it in `updateTrackingAreas`.
-    static func trackingArea(for owner: NSView) -> NSTrackingArea {
+    fileprivate static func trackingArea(for owner: NSView) -> NSTrackingArea {
         NSTrackingArea(rect: .zero, options: [.cursorUpdate, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: owner)
     }
 

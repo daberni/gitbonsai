@@ -183,7 +183,6 @@ extension Theme {
         /// Squash and fixup rows show a mark in the handle column for the commit they melt into.
         static let foldIndent = Space.l
         static let messageHeight: CGFloat = 132
-        static let baseFieldWidth: CGFloat = 300
         static let previewNode: CGFloat = 6
         static let previewStrandX: CGFloat = 18
         static let previewTextX: CGFloat = 36

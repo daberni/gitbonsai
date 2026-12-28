@@ -12,16 +12,16 @@ final class MergeColumnsView: NSView {
     /// The result as the user typed it, line by line.
     var onEdit: (([String]) -> Void)?
 
-    let oursViewer = TextViewer()
-    let resultViewer = TextViewer()
-    let theirsViewer = TextViewer()
-    let oursConnector = MergeConnectorView(side: .ours)
-    let theirsConnector = MergeConnectorView(side: .theirs)
+    private let oursViewer = TextViewer()
+    private let resultViewer = TextViewer()
+    private let theirsViewer = TextViewer()
+    private let oursConnector = MergeConnectorView(side: .ours)
+    private let theirsConnector = MergeConnectorView(side: .theirs)
     private let oursCaption = NSTextField(labelWithString: "")
     private let resultCaption = NSTextField(labelWithString: "")
     private let theirsCaption = NSTextField(labelWithString: "")
     private var isSyncing = false
-    private(set) var model: MergeColumnsModel?
+    private var model: MergeColumnsModel?
     private var language: SyntaxLanguage?
     /// Whether the result ends its lines with CR LF; typed lines get the same ending.
     private var resultUsesCarriageReturns = false
@@ -304,7 +304,7 @@ private extension MergeColumnsModel.LineKind {
 
 /// A side's line numbers in its own file and the sign of each line against the base, as the diff view shows them; a removed base line has no number.
 @MainActor
-final class MergeSideColumn: TextViewerSideColumn {
+private final class MergeSideColumn: TextViewerSideColumn {
     private let lines: [MergeColumnsModel.SideLine]
 
     init(lines: [MergeColumnsModel.SideLine]) {

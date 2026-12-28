@@ -2,7 +2,7 @@ import Foundation
 
 /// Parses `git status --porcelain=v2 -z --branch --untracked-files=all`.
 enum StatusParser {
-    struct ParseError: Error, CustomStringConvertible {
+    private struct ParseError: Error, CustomStringConvertible {
         let line: String
         var description: String { "unrecognized status line: \(line)" }
     }

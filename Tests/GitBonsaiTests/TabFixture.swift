@@ -249,3 +249,26 @@ struct OneAccount: TokenStore {
 struct NoNetwork: HTTPTransport {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) { throw URLError(.notConnectedToInternet) }
 }
+
+extension RepositoryViewController {
+    /// Opens files as if they were chosen in the detail panel.
+    func openFiles(_ files: [FileSelection]) {
+        detail.files.selectedFiles = files
+        showDiff(files)
+    }
+
+    func openFile(_ file: FileSelection) { openFiles([file]) }
+}
+
+extension MenuEntry {
+    var plainTitle: String { title.plain }
+}
+
+extension NSMenuItem {
+    var plainTitle: String { RefText.plain(title) }
+}
+
+extension SidebarView {
+    var outlineView: SidebarOutlineView { SheetUI.descendants(of: self).lazy.compactMap { $0 as? SidebarOutlineView }.first! }
+    func row(of id: String) -> Int? { (0..<outlineView.numberOfRows).first { node(atRow: $0)?.id == id } }
+}

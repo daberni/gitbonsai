@@ -9,7 +9,7 @@ final class PanelSplitViewTests: XCTestCase {
         let (split, window, panels) = makeSplit()
         var insets: (leading: CGFloat, trailing: CGFloat) = (0, 0)
         split.onHistoryInsets = { leading, trailing in insets = (leading, trailing) }
-        let divider = split.dividerFrame(at: 1)
+        let divider = divider(leftOf: panels.detail)
         let start = NSPoint(x: divider.midX, y: divider.midY)
 
         XCTAssertTrue(split.hitTest(split.convert(start, to: split.superview)) === split, "the detail divider must be grabbable")
@@ -22,7 +22,7 @@ final class PanelSplitViewTests: XCTestCase {
 
     func testDraggingTheSidebarDividerResizesTheSidebar() throws {
         let (split, window, panels) = makeSplit()
-        let divider = split.dividerFrame(at: 0)
+        let divider = divider(rightOf: panels.sidebar)
 
         try drag(split, in: window, from: NSPoint(x: divider.midX, y: divider.midY), by: Theme.Space.xl)
 
@@ -31,8 +31,8 @@ final class PanelSplitViewTests: XCTestCase {
 
     /// Past half its minimum width a panel collapses and keeps the width it had before the drag; only its toggle brings it back.
     func testDraggingADividerPastHalfTheMinimumCollapsesThePanelAndKeepsItsWidth() throws {
-        let (split, window, _) = makeSplit()
-        let divider = split.dividerFrame(at: 1)
+        let (split, window, panels) = makeSplit()
+        let divider = divider(leftOf: panels.detail)
 
         try drag(split, in: window, from: NSPoint(x: divider.midX, y: divider.midY), by: Theme.Detail.defaultWidth - Theme.Detail.widths.lowerBound / 2 + 1)
 
@@ -43,10 +43,10 @@ final class PanelSplitViewTests: XCTestCase {
 
     /// The width is saved once, when the drag ends, not on every move.
     func testADividerDragSavesTheWidthOnlyOnRelease() throws {
-        let (split, window, _) = makeSplit()
+        let (split, window, panels) = makeSplit()
         var saves = 0
         split.widths.onChange = { saves += 1 }
-        let divider = split.dividerFrame(at: 0)
+        let divider = divider(rightOf: panels.sidebar)
         let start = NSPoint(x: divider.midX, y: divider.midY)
         func event(_ type: NSEvent.EventType, _ x: CGFloat) throws -> NSEvent {
             try XCTUnwrap(NSEvent.mouseEvent(with: type, location: split.convert(NSPoint(x: x, y: start.y), to: nil), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
@@ -61,6 +61,9 @@ final class PanelSplitViewTests: XCTestCase {
         XCTAssertEqual(saves, 1)
         XCTAssertEqual(split.widths.sidebar, Theme.Sidebar.defaultWidth + 20)
     }
+
+    private func divider(rightOf sidebar: NSView) -> NSRect { NSRect(x: sidebar.frame.maxX, y: 0, width: Theme.Panels.divider, height: sidebar.frame.height) }
+    private func divider(leftOf detail: NSView) -> NSRect { NSRect(x: detail.frame.minX - Theme.Panels.divider, y: 0, width: Theme.Panels.divider, height: detail.frame.height) }
 
     private func makeSplit() -> (PanelSplitView, NSWindow, (sidebar: NSView, history: NSView, detail: NSView)) {
         let panels = (sidebar: NSView(), history: NSView(), detail: NSView())

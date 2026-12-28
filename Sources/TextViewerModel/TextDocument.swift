@@ -11,8 +11,6 @@ public struct TextDocument: Sendable {
         case utf16BigEndian
         /// The bytes are not valid UTF-8 and were read as Windows Latin 1 so every byte shows; the viewer marks the file.
         case fallbackWindowsLatin1
-
-        public var isFallback: Bool { self == .fallbackWindowsLatin1 }
     }
 
     public enum LineEndings: Sendable, Equatable {

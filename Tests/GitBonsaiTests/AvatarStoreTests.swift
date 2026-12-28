@@ -51,7 +51,6 @@ final class AvatarStoreTests: XCTestCase {
         let repository = try gitHubRepository()
         let fetcher = RecordingFetcher()
         let store = AvatarStore(cacheDirectory: temporaryFolder(), fetcher: fetcher) { .initialsOnly }
-        XCTAssertFalse(store.showsPictures)
         await ask(store, in: repository) { false }
         XCTAssertEqual(fetcher.count, 0)
     }

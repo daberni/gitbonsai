@@ -13,7 +13,7 @@ final class RefOverlayController {
     var pillMenuItems: ((Int, PillRef) -> [NSMenuItem])?
 
     private let table: HistoryTableView
-    let overlay = RefOverlayView()
+    private let overlay = RefOverlayView()
     private var pending: (row: Int, timer: Timer)?
     private var scrollObserver: NSObjectProtocol?
     /// A click on the rows holds the hover expansion back for a double-click interval, so its second click lands on the pills the first one saw.
@@ -35,7 +35,7 @@ final class RefOverlayController {
     // MARK: Pointer
 
     /// The pointer moved to `point` in the table, or left it (nil).
-    func hover(at point: NSPoint?) {
+    private func hover(at point: NSPoint?) {
         guard let point else { return collapse() }
         if let card = overlay.content?.card, card.contains(point) { return cancelPending() }
         guard let target = target(at: point), target.expands else { return collapse() }
@@ -57,7 +57,7 @@ final class RefOverlayController {
     }
 
     /// A press on a row's "+n" counter expands its labels at once. Returns whether it was taken.
-    func pressCounter(at point: NSPoint) -> Bool {
+    private func pressCounter(at point: NSPoint) -> Bool {
         cancelPending()
         pressedAt = Date()
         guard let target = target(at: point), RefPills.hit(target.compact, at: point) == .counter else { return false }
@@ -162,7 +162,7 @@ final class RefOverlayController {
         return true
     }
 
-    func collapse() {
+    private func collapse() {
         cancelPending()
         guard overlay.content != nil else { return }
         overlay.content = nil

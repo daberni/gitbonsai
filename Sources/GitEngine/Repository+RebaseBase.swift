@@ -33,9 +33,9 @@ public enum RebaseBaseDetection: Sendable, Equatable {
 
 extension Repository {
     /// Own commits beyond this many are not searched for a squash merge; each one costs a `git diff`.
-    static let squashSearchLimit = 50
+    private static let squashSearchLimit = 50
     /// Target commits beyond this many are not searched for a squash merge.
-    static let squashTargetLimit = 500
+    private static let squashTargetLimit = 500
 
     /// Finds where the own work of `branch` starts relative to `target`, trying in order: the nearest commit that is or was the tip of another local branch,
     /// the longest run of the branch's oldest commits that a target commit squash-merged, and the fork point of `targetRef` (a branch name with a reflog).

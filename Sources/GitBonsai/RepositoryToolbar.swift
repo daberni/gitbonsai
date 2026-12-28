@@ -38,7 +38,7 @@ final class RepositoryToolbar: NSView {
     /// Commits to pull and to push as badges on their buttons; the push badge also warns of a missing upstream.
     private let behindBadge = CornerBadge()
     private let aheadBadge = CornerBadge()
-    let searchField = CommitSearchField()
+    private let searchField = CommitSearchField()
     private var opening = NSStackView()
     private var actions = NSStackView()
     /// The standard pair at both ends: the sidebar toggle by the window's leading edge, the detail panel's at the trailing one.
@@ -99,6 +99,14 @@ final class RepositoryToolbar: NSView {
     required init?(coder: NSCoder) { nil }
 
     override var isFlipped: Bool { true }
+
+    func connectSearch(to history: HistoryViewController) {
+        history.connect(searchField: searchField)
+    }
+
+    func focusSearch() {
+        window?.makeFirstResponder(searchField)
+    }
 
     /// Full width unless the centred actions need the room. Below the priority of a window resize, so a narrower window shrinks the field instead of stopping at its full width.
     private lazy var preferredSearchWidth: NSLayoutConstraint = {
@@ -177,7 +185,7 @@ final class RepositoryToolbar: NSView {
         onToggleDetail?()
     }
 
-    @objc func runBranch(_ sender: Any?) {
+    @objc private func runBranch(_ sender: Any?) {
         Log.command.info("newBranch from toolbar")
         onBranch?()
     }

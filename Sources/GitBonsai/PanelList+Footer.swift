@@ -6,7 +6,7 @@ extension PanelListView {
     // MARK: Scopes
 
     /// Narrows the list to one scope, or shows everything again with nil.
-    func selectScope(_ index: Int?) {
+    private func selectScope(_ index: Int?) {
         activeScope = index.flatMap { scopes.indices.contains($0) ? $0 : nil }
         scopeControl.selectedSegment = (activeScope ?? -1) + 1
         applyFilter()

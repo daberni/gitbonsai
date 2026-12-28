@@ -52,9 +52,7 @@ final class RefCatalogTests: XCTestCase {
         let groups = catalog().groups(matching: "bbbb", resolved: resolved)
         XCTAssertEqual(groups.map(\.section), [.local, .remote("origin"), .commit])
         XCTAssertEqual(groups.last?.matches.first?.item.revision, "bbbb2222ffff")
-        XCTAssertTrue(RefCatalog.looksLikeSHA("bbbb"))
-        XCTAssertFalse(RefCatalog.looksLikeSHA("bbb"))
-        XCTAssertFalse(RefCatalog.looksLikeSHA("feature"))
+        XCTAssertTrue(catalog().groups(matching: "bbb").isEmpty, "three characters are too few to name a commit")
         XCTAssertTrue(catalog().groups(matching: "nothing").isEmpty)
     }
 }

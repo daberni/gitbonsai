@@ -101,6 +101,6 @@ final class MergeBaseSwitchTests: XCTestCase {
         try FileManager.default.removeItem(at: repo.url.appendingPathComponent(".git/objects"))
         try await choose(1)
         XCTAssertEqual(paths, [])
-        XCTAssertTrue(detail.files.summary?.stringValue.hasPrefix("The files could not be read: ") == true)
+        XCTAssertTrue(try SheetUI.first(FileListSummary.self, in: detail).stringValue.hasPrefix("The files could not be read: "))
     }
 }

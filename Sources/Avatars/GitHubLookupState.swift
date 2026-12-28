@@ -19,7 +19,7 @@ public struct GitHubLookupState: Codable, Equatable, Sendable {
     public init() {}
 
     /// Drops what outlived its lifetime, and dates in the future beyond clock skew.
-    mutating func expire(now: Date, accountLifetime: TimeInterval, missingLifetime: TimeInterval) {
+    fileprivate mutating func expire(now: Date, accountLifetime: TimeInterval, missingLifetime: TimeInterval) {
         func fresh(_ date: Date, _ lifetime: TimeInterval) -> Bool {
             now.timeIntervalSince(date) < lifetime && now >= date.addingTimeInterval(-60)
         }
@@ -35,18 +35,18 @@ public struct GitHubLookupState: Codable, Equatable, Sendable {
 
 extension AvatarDiskCache {
     /// The GitHub state's file inside the cache folder; `sweep` leaves it alone and `removeAll` deletes it with the folder.
-    var gitHubStateFile: URL {
+    private var gitHubStateFile: URL {
         directory.appendingPathComponent("github-state.json")
     }
 
     /// The stored state without expired parts; empty when there is none or it cannot be read.
-    public func readGitHubState(now: Date) -> GitHubLookupState {
+    func readGitHubState(now: Date) -> GitHubLookupState {
         guard let data = try? Data(contentsOf: gitHubStateFile), var state = try? JSONDecoder().decode(GitHubLookupState.self, from: data) else { return GitHubLookupState() }
         state.expire(now: now, accountLifetime: imageLifetime, missingLifetime: missingLifetime)
         return state
     }
 
-    public func writeGitHubState(_ state: GitHubLookupState) {
+    func writeGitHubState(_ state: GitHubLookupState) {
         guard let data = try? JSONEncoder().encode(state) else { return }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? data.write(to: gitHubStateFile, options: .atomic)

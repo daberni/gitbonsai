@@ -7,19 +7,19 @@ import GitEngine
 /// A commit selected together with the working directory compares with the working tree, the commit always the base: staged and unstaged changes together, untracked files as added, nothing to stage or discard.
 @MainActor
 final class ComparisonDetail: NSObject {
-    let commits: [Commit]
+    private let commits: [Commit]
     /// Set when the commit is compared with the working tree.
     let workingTreeBase: Commit?
-    let headline: NSTextField
-    let command: NSTextField
-    let note: NSTextField
-    let baseSwitch = Checkbox(String(localized: "detail.comparison.sinceBase", defaultValue: "since common base", bundle: .module, comment: "Checkbox: compare two commits from their merge base"))
-    var filesHeader: FileListSummary?
-    var list: FileListView?
+    fileprivate let headline: NSTextField
+    fileprivate let command: NSTextField
+    fileprivate let note: NSTextField
+    fileprivate let baseSwitch = Checkbox(String(localized: "detail.comparison.sinceBase", defaultValue: "since common base", bundle: .module, comment: "Checkbox: compare two commits from their merge base"))
+    fileprivate var filesHeader: FileListSummary?
+    fileprivate var list: FileListView?
     /// The file list was replaced after the base switch changed; an open diff follows its file.
     var onFilesReplaced: (([FileRowView.Model]) -> Void)?
-    private(set) var comparison: CommitComparison?
-    private(set) var sinceMergeBase = false
+    private var comparison: CommitComparison?
+    private var sinceMergeBase = false
     private let model: ComparisonModel
     private var loadTask: Task<Void, Never>?
     private var loadGeneration = 0
@@ -47,7 +47,7 @@ final class ComparisonDetail: NSObject {
         baseSwitch.toolTip = String(localized: "detail.comparison.sinceBaseToolTip", defaultValue: "Only the changes of the newer commit since the common ancestor (git diff <a>...<b>)", bundle: .module)
     }
 
-    func load() {
+    fileprivate func load() {
         if let base = workingTreeBase {
             describeWorkingTree(against: base)
             startLoad { await $0.loadFiles(replacing: false) { try await $0.files(against: base.id) } }

@@ -14,7 +14,7 @@ extension ShapeStyle where Self == Color {
 
 extension Font {
     @MainActor static var themeCaption: Font { Font(Theme.caption as CTFont) }
-    @MainActor static var themePill: Font { Font(Theme.pill as CTFont) }
+    @MainActor fileprivate static var themePill: Font { Font(Theme.pill as CTFont) }
     @MainActor static var themeMonoSmall: Font { Font(Theme.monoSmall as CTFont) }
     @MainActor static var themeTitle: Font { Font(Theme.title as CTFont) }
     @MainActor static var themeBody: Font { Font(Theme.body as CTFont) }

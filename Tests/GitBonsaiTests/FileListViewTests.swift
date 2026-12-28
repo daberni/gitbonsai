@@ -68,7 +68,7 @@ final class FileListViewTests: XCTestCase {
         let table = try XCTUnwrap(list.subviews.first { $0 is FileTable } as? FileTable)
         let headers = 2 * Theme.FileList.sectionHeight + Theme.FileList.sectionGap
         XCTAssertEqual(list.fittingSize.height, headers + 4 * Theme.FileList.rowHeight)
-        let folder = try XCTUnwrap(list.tableRow(ofFolder: "Sources/", inSection: "Unstaged"))
+        let folder = try XCTUnwrap(list.row(ofFolder: "Sources", inSection: 0))
         table.collapseItem(table.item(atRow: folder))
         XCTAssertEqual(list.fittingSize.height, headers + 2 * Theme.FileList.rowHeight)
         list.show([])
@@ -77,21 +77,21 @@ final class FileListViewTests: XCTestCase {
 
     /// Space or ⌘⌫ moves the selected files out of their section; the file then in the first one's place follows, or the one above at the end, never one of another section.
     func testFileFollowingSelectionStaysInItsSection() {
-        let list = FileListView()
         let a = file("a", .unstaged), b = file("b", .unstaged), c = file("c", .unstaged), d = file("d", .unstaged), s = file("s", .staged)
-        list.show(sections(unstaged: [a, b, c, d], staged: [s]))
-        list.selection = [b]
-        XCTAssertEqual(list.fileFollowingSelection(), c)
-        list.selection = [b, c]
-        XCTAssertEqual(list.fileFollowingSelection(), d)
-        list.selection = [a, c]
-        XCTAssertEqual(list.fileFollowingSelection(), b, "the gap between selected files is next")
-        list.selection = [c, d]
-        XCTAssertEqual(list.fileFollowingSelection(), b, "at the end, the file above")
-        list.selection = [a, b, c, d]
-        XCTAssertNil(list.fileFollowingSelection(), "an emptied section selects nothing")
-        list.selection = [s]
-        XCTAssertNil(list.fileFollowingSelection())
+        /// The selection once the `selected` files left the list.
+        func selection(afterLeaving selected: [FileSelection]) -> [FileSelection] {
+            let list = FileListView()
+            list.show(sections(unstaged: [a, b, c, d], staged: [s]))
+            list.selection = selected
+            list.show(sections(unstaged: [a, b, c, d].filter { !selected.contains($0) }, staged: [s].filter { !selected.contains($0) }), keepingPlace: true)
+            return list.selection
+        }
+        XCTAssertEqual(selection(afterLeaving: [b]), [c])
+        XCTAssertEqual(selection(afterLeaving: [b, c]), [d])
+        XCTAssertEqual(selection(afterLeaving: [a, c]), [b], "the gap between selected files is next")
+        XCTAssertEqual(selection(afterLeaving: [c, d]), [b], "at the end, the file above")
+        XCTAssertEqual(selection(afterLeaving: [a, b, c, d]), [], "an emptied section selects nothing")
+        XCTAssertEqual(selection(afterLeaving: [s]), [])
     }
 
     /// A file that left its section hands the selection to its neighbour in the rows shown before, in one step; files still there stay selected.
@@ -132,7 +132,7 @@ final class FileListViewTests: XCTestCase {
         ])
         list.show(sections(unstaged: (100..<300).map { file("Sources/File\($0).swift", .unstaged) }, staged: []))
         scroll.layoutSubtreeIfNeeded()
-        let folder = try XCTUnwrap(list.tableRow(ofFolder: "Sources/", inSection: "Unstaged"))
+        let folder = try XCTUnwrap(list.row(ofFolder: "Sources", inSection: 0))
         list.click(atTableRow: folder, flags: [])
         XCTAssertEqual(list.selection.count, 200)
 

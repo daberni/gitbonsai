@@ -18,7 +18,7 @@ final class ToolTipRegions {
 
     private var tags: [NSView.ToolTipTag] = []
     private var owners: [Owner] = []
-    private(set) var regions: [Region] = []
+    private var regions: [Region] = []
 
     /// Replaces the regions this object installed on the view; unchanged regions cost nothing.
     func set(_ regions: [Region], on view: NSView) {

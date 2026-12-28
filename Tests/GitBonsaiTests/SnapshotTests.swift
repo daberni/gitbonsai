@@ -145,7 +145,7 @@ final class SnapshotTests: XCTestCase {
             let (_, controller, window) = try await tab(in: repo, appearance: look)
             let columns = controller.history.columnsController
             let graph = try XCTUnwrap(columns.columns.layout(in: window.frame.width).graph)
-            _ = columns.scrollGraph(by: -2 * Theme.Graph.lane, at: NSPoint(x: graph.lowerBound + 1, y: 0))
+            _ = controller.history.tableView.onGraphScroll?(-2 * Theme.Graph.lane, NSPoint(x: graph.lowerBound + 1, y: 0))
             try await settle()
             try Snapshot.assert(controller.view, named: "history-pinned-avatars-\(name)")
             window.close()
@@ -298,7 +298,7 @@ final class SnapshotTests: XCTestCase {
             XCTAssertFalse(header.resolve.isHidden)
             XCTAssertTrue(header.markResolved.isHidden)
             try Snapshot.assert(controller.view, named: "conflictBar-open-\(name)")
-            XCTAssertEqual(header.resolveMenu.items.map(\.title), ["Open in three Columns", "Mark resolved", "Mark resolved, ignoring Conflicts"])
+            XCTAssertEqual(header.resolve.menu.items.map(\.title), ["Open in three Columns", "Mark resolved", "Mark resolved, ignoring Conflicts"])
             let size = try XCTUnwrap(window.contentView?.frame.size)
             window.setContentSize(NSSize(width: 900, height: size.height))
             try await settle()
@@ -314,11 +314,11 @@ final class SnapshotTests: XCTestCase {
             XCTAssertEqual(header.resolve.title, "Mark resolved")
             try Snapshot.assert(controller.view, named: "conflictBar-decided-\(name)")
             controller.showConflict("config.txt")
-            try await waitUntil { controller.conflicts.path == "config.txt" }
+            try await waitUntil { controller.conflicts.conflict?.path == "config.txt" }
             try await settle()
             XCTAssertFalse(header.resolve.isHidden)
             XCTAssertTrue(header.markResolved.isHidden)
-            XCTAssertEqual(header.resolveMenu.items.map(\.title), ["Keep File", "Delete File"])
+            XCTAssertEqual(header.resolve.menu.items.map(\.title), ["Keep File", "Delete File"])
             XCTAssertEqual(controller.conflicts.header.subviews.flatMap(\.subviews).compactMap { $0 as? BadgeView }.first?.toolTip, "main changed the file, feature/leaves deleted it.")
             try Snapshot.assert(controller.view, named: "conflictBar-deleted-\(name)")
             window.close()
@@ -417,7 +417,7 @@ final class SnapshotTests: XCTestCase {
             try Snapshot.assert(sheet: shown, named: "fileHistory-blame-narrow-\(name)")
             shown.setContentSize(NSSize(width: 1200, height: 420))
             history.diff.switchMode(to: .file)
-            history.list.moveSelection(by: 1)
+            try SheetUI.first(FileHistoryListView.self, in: XCTUnwrap(shown.contentView)).moveSelection(by: 1)
             try await waitUntil { !history.diff.model.isBusy }
             try await settle()
             try Snapshot.assert(sheet: shown, named: "fileHistory-rename-\(name)")
@@ -452,8 +452,8 @@ final class SnapshotTests: XCTestCase {
                 resolution.take(.ours, at: 0)
                 resolution.take(.theirs, at: 0)
             }
-            controller.conflicts.openWindow()
-            let merge = try XCTUnwrap(controller.conflicts.windows["Leaves.swift"]?.window)
+            controller.conflicts.header.onOpenWindow?()
+            let merge = try XCTUnwrap(shownMergeWindow?.window)
             merge.appearance = NSAppearance(named: look)
             merge.setContentSize(NSSize(width: 1200, height: 420))
             try await settle()
@@ -492,8 +492,8 @@ final class SnapshotTests: XCTestCase {
             let (_, controller, window) = try await tab(in: repo, appearance: look)
             controller.showConflict("Leaves.swift")
             try await waitUntil { controller.conflicts.session != nil }
-            controller.conflicts.openWindow()
-            let merge = try XCTUnwrap(controller.conflicts.windows["Leaves.swift"]?.window)
+            controller.conflicts.header.onOpenWindow?()
+            let merge = try XCTUnwrap(shownMergeWindow?.window)
             merge.appearance = NSAppearance(named: look)
             merge.setContentSize(NSSize(width: 1200, height: 480))
             try await settle()
@@ -939,7 +939,7 @@ final class SnapshotTests: XCTestCase {
             try await waitUntil { fixture.model.state.snapshot.worktrees.count == 2 && fixture.model.state.snapshot.worktrees.allSatisfy { $0.status != nil } }
             try await settle()
             let sidebar = controller.sidebar
-            if let folder = sidebar.row(of: "folder:remote:origin/feature/"), let node = sidebar.node(atRow: folder) { sidebar.toggle(node) }
+            sidebar.outlineView.onActivate?(try XCTUnwrap(sidebar.row(of: "folder:remote:origin/feature/")), true)
             try Snapshot.assert(sidebar, named: "sidebar-\(name)", background: true)
             window.close()
         }
@@ -1074,7 +1074,9 @@ final class SnapshotTests: XCTestCase {
             let list = panel.list
             let window = Snapshot.window(for: list, size: list.fittingSize, appearance: look)
             try Snapshot.assert(list, named: "panel-tags-remote-\(name)")
-            list.selectScope(2)
+            let scopes = try SheetUI.first(NSSegmentedControl.self, in: list)
+            scopes.selectedSegment = 3
+            scopes.sendAction(scopes.action, to: scopes.target)
             try Snapshot.assert(list, named: "panel-tags-remote-diverging-\(name)")
             window.close()
         }
@@ -1160,7 +1162,7 @@ final class SnapshotTests: XCTestCase {
             let (_, controller, window) = try await tab(in: repo, appearance: look) { $0.set("tree", forKey: "fileListLayout") }
             let list = try XCTUnwrap(controller.detail.files.list)
             let table = try XCTUnwrap(list.subviews.first { $0 is FileTable } as? FileTable)
-            let fixtures = try XCTUnwrap(list.tableRow(ofFolder: "Tests/Fixtures/", inSection: "unstaged"))
+            let fixtures = try XCTUnwrap(list.row(ofFolder: "Tests/Fixtures", inSection: 0))
             table.collapseItem(table.item(atRow: fixtures))
             try await settle()
             try Snapshot.assert(controller.view, named: "workdir-tree-\(name)")
@@ -1177,9 +1179,9 @@ final class SnapshotTests: XCTestCase {
         for (name, look) in Self.looks {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
             let commit = try XCTUnwrap(fixture.model.state.history.commits.first { $0.id.rawValue == first })
-            controller.history.compareWithWorkingDirectory(commit)
+            try XCTUnwrap(controller.rowMenu(for: commit.id).entry("Compare with Working Directory")).run()
             try await settle()
-            XCTAssertEqual(controller.comparison?.headline.stringValue, "\(commit.shortID) → Working Directory")
+            XCTAssertTrue(SheetUI.descendants(of: controller.detail).contains { ($0 as? NSTextField)?.stringValue == "\(commit.shortID) → Working Directory" })
             try Snapshot.assert(controller.view, named: "compare-workdir-\(name)")
             window.close()
         }

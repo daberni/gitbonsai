@@ -2,7 +2,7 @@ import GitBonsaiTestSupport
 import System
 import XCTest
 @testable import GitBonsaiCore
-import GitEngine
+@testable import GitEngine
 
 final class StashRetryTests: XCTestCase {
     private func read(_ fixture: FixtureRepo, _ file: String) throws -> String {

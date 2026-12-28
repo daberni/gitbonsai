@@ -9,7 +9,7 @@ import GitEngine
 final class TabLifecycle {
     /// The tab's content; its window is the tab's while the tab is the one its window shows.
     weak var view: NSView?
-    private(set) var isClosed = false
+    private var isClosed = false
     private let viewModel: RepositoryViewModel
     private var autoFetch: AutoFetchScheduler?
     private var reconciler: TabReconciler?

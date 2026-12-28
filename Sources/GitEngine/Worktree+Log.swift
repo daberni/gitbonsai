@@ -92,7 +92,7 @@ public struct LogOptions: Sendable, Hashable {
         return Set(heads).sorted()
     }
 
-    static let historyRefs = ["--branches", "--remotes", "--tags"]
+    private static let historyRefs = ["--branches", "--remotes", "--tags"]
 
     /// An unborn HEAD (no commit yet) would make git fail, so it is only named when it exists.
     func arguments(includingHead: Bool) -> [String] {
@@ -100,7 +100,7 @@ public struct LogOptions: Sendable, Hashable {
     }
 
     /// The same commits in the same order, as bare IDs from `git rev-list`.
-    func revListArguments(includingHead: Bool) -> [String] {
+    fileprivate func revListArguments(includingHead: Bool) -> [String] {
         ["rev-list"] + selection(includingHead: includingHead)
     }
 

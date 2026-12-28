@@ -46,7 +46,7 @@ final class SidebarTests: XCTestCase {
     }
 
     func testOnlyTheFirstSmallRemoteStartsOpenAndALaterChoiceIsKept() {
-        let many = (0...SidebarOutline.expandedRemoteLimit).map { ref("refs/remotes/big/b\($0)") }
+        let many = (0...40).map { ref("refs/remotes/big/b\($0)") }
         var outline = SidebarOutline()
         _ = outline.nodes(from: SidebarContent(refs: listing([ref("refs/remotes/origin/main")] + many), remotes: ["origin", "big"]))
         XCTAssertFalse(outline.isCollapsed("remote:origin"))
@@ -97,11 +97,16 @@ final class SidebarTests: XCTestCase {
         let row = try XCTUnwrap((0..<sidebar.outlineView.numberOfRows).first { if case .header("local", _, _, _, _, _) = sidebar.node(atRow: $0)?.item { true } else { false } })
         let cell = try XCTUnwrap(sidebar.outlineView.view(atColumn: 0, row: row, makeIfNecessary: true) as? SidebarCellView)
         cell.layoutSubtreeIfNeeded()
-        let button = cell.plusButton
+        let button = try SheetUI.first(LinkButton.self, in: cell)
         let center = button.convert(NSPoint(x: button.bounds.midX, y: button.bounds.midY), to: nil)
         let click = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: center, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         XCTAssertFalse(button.isHidden)
         XCTAssertNotEqual(button.cell?.hitTest(for: click, in: button.bounds, of: button), [])
+    }
+
+    private func toggle(in sidebar: SidebarView, _ node: SidebarNode) {
+        let outline = sidebar.outlineView
+        if outline.isItemExpanded(node) { outline.collapseItem(node) } else { outline.expandItem(node) }
     }
 
     func testCollapsingAFolderIsStoredAndRestoredByANewSidebar() async throws {
@@ -110,7 +115,7 @@ final class SidebarTests: XCTestCase {
         let folder = try XCTUnwrap(sidebar.row(of: "folder:local/feature/"))
         XCTAssertNotNil(sidebar.row(of: "ref:refs/heads/feature/one"), "folders start open")
 
-        sidebar.toggle(try XCTUnwrap(sidebar.node(atRow: folder)))
+        toggle(in: sidebar, try XCTUnwrap(sidebar.node(atRow: folder)))
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/one"))
         XCTAssertEqual(fixture.context.app.sessions.sidebarState(for: fixture.model.state.worktree.path)?.collapsed.contains("local/feature/"), true)
 
@@ -126,20 +131,20 @@ final class SidebarTests: XCTestCase {
     func testCollapsedSectionKeepsItsFoldersStateWhenOpenedAgain() async throws {
         let (_, sidebar, window) = try await sidebar()
         defer { window.close() }
-        sidebar.toggle(try XCTUnwrap(sidebar.node(atRow: XCTUnwrap(sidebar.row(of: "folder:local/feature/")))))
+        toggle(in: sidebar, try XCTUnwrap(sidebar.node(atRow: XCTUnwrap(sidebar.row(of: "folder:local/feature/")))))
         let local = try XCTUnwrap(sidebar.node(atRow: XCTUnwrap(sidebar.row(of: "section:local"))))
-        sidebar.toggle(local)
+        toggle(in: sidebar, local)
         XCTAssertNil(sidebar.row(of: "folder:local/feature/"))
-        sidebar.toggle(local)
-        sidebar.toggle(try XCTUnwrap(sidebar.node(atRow: XCTUnwrap(sidebar.row(of: "folder:local/feature/")))))
+        toggle(in: sidebar, local)
+        toggle(in: sidebar, try XCTUnwrap(sidebar.node(atRow: XCTUnwrap(sidebar.row(of: "folder:local/feature/")))))
         XCTAssertNotNil(sidebar.row(of: "ref:refs/heads/feature/one"))
-        sidebar.toggle(local)
-        sidebar.toggle(local)
+        toggle(in: sidebar, local)
+        toggle(in: sidebar, local)
         XCTAssertNotNil(sidebar.row(of: "ref:refs/heads/feature/one"), "collapsing the section does not collapse the open folder in it")
-        sidebar.toggle(try XCTUnwrap(sidebar.node(atRow: XCTUnwrap(sidebar.row(of: "folder:local/feature/")))))
-        sidebar.toggle(local)
+        toggle(in: sidebar, try XCTUnwrap(sidebar.node(atRow: XCTUnwrap(sidebar.row(of: "folder:local/feature/")))))
+        toggle(in: sidebar, local)
         XCTAssertNil(sidebar.row(of: "folder:local/feature/"))
-        sidebar.toggle(local)
+        toggle(in: sidebar, local)
         XCTAssertNotNil(sidebar.row(of: "folder:local/feature/"))
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/one"), "the folder stays as it was")
     }
@@ -147,9 +152,9 @@ final class SidebarTests: XCTestCase {
     func testRevealOpensTheFolderAndSelectsTheBranch() async throws {
         let (fixture, sidebar, window) = try await sidebar()
         defer { window.close() }
-        sidebar.toggle(try XCTUnwrap(sidebar.node(atRow: XCTUnwrap(sidebar.row(of: "section:local")))))
+        toggle(in: sidebar, try XCTUnwrap(sidebar.node(atRow: XCTUnwrap(sidebar.row(of: "section:local")))))
         XCTAssertNil(sidebar.row(of: "ref:refs/heads/feature/two"))
-        XCTAssertEqual(sidebar.outline.state.collapsed, ["local"])
+        XCTAssertEqual(fixture.context.app.sessions.sidebarState(for: fixture.model.state.worktree.path)?.collapsed, ["local"])
 
         sidebar.reveal(RefJump.Target(kind: .localBranch(isHead: false), ref: .localBranch("feature/two"), name: "feature/two", commit: nil))
 
@@ -206,7 +211,7 @@ final class SidebarTests: XCTestCase {
         XCTAssertEqual(try label("section:local"), "Local, 3")
         XCTAssertEqual(try label("folder:local/feature/"), "feature/", "an open folder does not read its count")
         let folder = try XCTUnwrap(sidebar.node(atRow: XCTUnwrap(sidebar.row(of: "folder:local/feature/"))))
-        sidebar.toggle(folder)
+        toggle(in: sidebar, folder)
         XCTAssertEqual(try label("folder:local/feature/"), "feature/, 2")
         XCTAssertEqual(sidebar.outlineView.accessibilityLabel(), "Sidebar")
     }

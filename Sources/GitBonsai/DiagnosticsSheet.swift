@@ -12,7 +12,7 @@ final class DiagnosticsSheet {
     @Observable
     @MainActor
     final class State {
-        var replaceNames = true
+        fileprivate var replaceNames = true
     }
 
     init() {

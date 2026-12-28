@@ -145,7 +145,7 @@ extension Worktree {
     }
 
     /// True at a conflict stop whose conflicts are resolved to exactly what HEAD has. An `edit` stop or a failed `exec` is never empty: there, continuing is what the user asked for.
-    func stoppedStepIsEmpty(_ kind: OperationProgress.Kind) async -> Bool {
+    private func stoppedStepIsEmpty(_ kind: OperationProgress.Kind) async -> Bool {
         guard let progress = await operationInProgress(), progress.kind == kind else { return false }
         if kind == .rebase {
             guard case .conflict? = progress.stop else { return false }
@@ -170,7 +170,7 @@ extension Worktree {
         return Self.readProgress(at: location)
     }
 
-    static func readProgress(at location: [String: String]) -> OperationProgress? {
+    private static func readProgress(at location: [String: String]) -> OperationProgress? {
         func read(_ directory: String?, _ file: String) -> String? {
             guard let directory, let text = try? String(contentsOfFile: directory + "/" + file, encoding: .utf8) else { return nil }
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

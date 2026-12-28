@@ -155,7 +155,7 @@ package struct RefCatalog: Sendable {
     }
 
     /// Whether `query` could name a commit by its SHA-1 or SHA-256, so it is worth asking git.
-    static func looksLikeSHA(_ query: String) -> Bool {
+    private static func looksLikeSHA(_ query: String) -> Bool {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return (CommitSearch.minimumSHAPrefix...64).contains(text.utf8.count) && text.utf8.allSatisfy { ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x66) }
     }

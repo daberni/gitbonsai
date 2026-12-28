@@ -8,7 +8,8 @@ final class FileHistoryListView: NSView, NSTableViewDataSource, NSTableViewDeleg
     var menuItems: ((FileHistoryModel.Entry) -> [NSMenuItem])?
 
     private var entries: [FileHistoryModel.Entry] = []
-    let tableView: NSTableView = FileHistoryTable()
+    private let tableView: NSTableView = FileHistoryTable()
+    var preferredFirstResponder: NSView { tableView }
     private let scroll = NSScrollView()
     /// Takes the place of the commits while there are none, and after a failed read, whose list would be incomplete.
     private let emptyState = EmptyStateView()

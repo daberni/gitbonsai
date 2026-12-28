@@ -10,21 +10,21 @@ import Synchronization
 /// machine-readable output formats the parsers rely on.
 public actor GitRunner {
     public nonisolated let gitPath: FilePath
-    public nonisolated let repositoryPath: FilePath
+    private nonisolated let repositoryPath: FilePath
 
     /// Commands that are not allowed to prompt and must not take optional locks.
-    public static let readEnvironment: [String: String] = [
+    private static let readEnvironment: [String: String] = [
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_OPTIONAL_LOCKS": "0",
         "LC_ALL": "C",
     ]
-    public static let writeEnvironment: [String: String] = [
+    private static let writeEnvironment: [String: String] = [
         "GIT_TERMINAL_PROMPT": "0",
         "LC_ALL": "C",
     ]
     /// Prepended to every argument list. They neutralize user settings that change output the parsers read and have no command-line option of their own;
     /// diff reads spell out the rest through `MachineDiff`. Settings that shape what git does (hooks, credentials, merge and rebase behaviour) stay the user's.
-    public static let baseArguments: [String] = [
+    private static let baseArguments: [String] = [
         "-c", "core.quotepath=off",
         // `color.<command>=always` overrides `color.ui`.
         "-c", "color.ui=never",
@@ -47,7 +47,7 @@ public actor GitRunner {
         "-c", "diff.suppressBlankEmpty=false",
     ]
 
-    public static let commandLogCapacity = 500
+    private static let commandLogCapacity = 500
 
     private var log: [GitCommandLogEntry] = []
     /// Shared with every other runner of the same working tree, so that a second tab or a view model that just moved to another worktree cannot write next to this one.
@@ -111,7 +111,7 @@ public actor GitRunner {
     /// Runs a read-only command that compares the working tree with the index, such as `git diff` without `--cached` or `git status`.
     /// git rewrites the index under `index.lock` when it finds stale stat information, so these reads wait for writes and writes wait for them.
     /// They take the optional lock: `status` then keeps the refreshed stat information and the untracked cache, without which every status on a large working tree hashes files and scans every folder again.
-    public func runRefreshingIndex(_ arguments: [String], accepting exitCodes: Set<Int32> = [0]) async throws -> GitCommandResult {
+    func runRefreshingIndex(_ arguments: [String], accepting exitCodes: Set<Int32> = [0]) async throws -> GitCommandResult {
         let environment = Self.writeEnvironment
         let startedAt = Date()
         let path = repositoryPath
@@ -129,7 +129,7 @@ public actor GitRunner {
     }
 
     /// Runs a mutating command. Write commands on one working tree never overlap each other, whichever runner starts them.
-    public func runWrite(_ arguments: [String], environment: [String: String] = [:], stdin: Data? = nil) async throws -> GitCommandResult {
+    func runWrite(_ arguments: [String], environment: [String: String] = [:], stdin: Data? = nil) async throws -> GitCommandResult {
         let mergedEnvironment = Self.writeEnvironment.merging(environment) { $1 }
         let startedAt = Date()
         let path = repositoryPath
@@ -149,7 +149,7 @@ public actor GitRunner {
 
     /// Runs a mutating command that changes refs or the remote but never the index or the working tree, such as `git fetch`, `git push` or `git tag`.
     /// It does not wait in the working tree's write queue, so a slow remote cannot hold up staging; the file watcher still takes its ref changes for the app's own.
-    public func runWithoutIndex(_ arguments: [String], environment: [String: String] = [:], onStderr: (@Sendable (Data) -> Void)? = nil) async throws -> GitCommandResult {
+    func runWithoutIndex(_ arguments: [String], environment: [String: String] = [:], onStderr: (@Sendable (Data) -> Void)? = nil) async throws -> GitCommandResult {
         let startedAt = Date()
         let path = repositoryPath
         WriteActivity.began(path)
@@ -161,7 +161,7 @@ public actor GitRunner {
     }
 
     /// Runs a command that creates its own repository, such as `git clone`, outside of any write queue; `onStderr` sees git's progress as it arrives.
-    public func runCreating(_ arguments: [String], onStderr: @escaping @Sendable (Data) -> Void) async throws -> GitCommandResult {
+    func runCreating(_ arguments: [String], onStderr: @escaping @Sendable (Data) -> Void) async throws -> GitCommandResult {
         let startedAt = Date()
         let result = try await execute(arguments, environment: Self.writeEnvironment, stdin: nil, onStderr: onStderr)
         record(result, startedAt: startedAt)
@@ -200,12 +200,12 @@ public actor GitRunner {
     }
 
     /// Most recent invocations, newest last. Capped to a few hundred entries, each keeping at most `commandLogOutputLimit` bytes of stdout and of stderr.
-    public var commandLog: [GitCommandLogEntry] { log }
+    var commandLog: [GitCommandLogEntry] { log }
 
     /// A `cat-file blob` or a full-file diff can be many megabytes; the log keeps only their start.
-    public static let commandLogOutputLimit = 16 * 1024
+    private static let commandLogOutputLimit = 16 * 1024
 
-    func record(_ result: GitCommandResult, startedAt: Date) {
+    private func record(_ result: GitCommandResult, startedAt: Date) {
         GitCommandTrace.write(result, in: repositoryPath)
         log.append(GitCommandLogEntry(startedAt: startedAt, result: result.truncated(to: Self.commandLogOutputLimit)))
         if log.count > Self.commandLogCapacity {
@@ -229,7 +229,7 @@ public actor GitRunner {
 
 /// Runs the commands that take one working tree's index lock one after another.
 /// There is one queue per working tree path for the whole process; linked worktrees have their own index and their own queue.
-actor IndexLockQueue {
+private actor IndexLockQueue {
     private static let queues = Mutex<[FilePath: IndexLockQueue]>([:])
 
     static func shared(for path: FilePath) -> IndexLockQueue {

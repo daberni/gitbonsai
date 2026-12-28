@@ -6,7 +6,7 @@ import GitEngine
 /// While a remote is asked again its last answer stays, so the marks change only once the new answer is in.
 @MainActor
 package final class RemoteTagCache {
-    enum Lookup {
+    private enum Lookup {
         case loaded([Ref: RemoteTag])
         case failed(GitError?)
     }
@@ -76,7 +76,7 @@ package final class RemoteTagCache {
     }
 
     /// How one tag stands on every one of `remotes`; nil where the remote has not answered or neither side has the tag.
-    package func states(of name: Ref, local: Tag?, otherLocal: ObjectName?, on remotes: [Remote]) -> TagRules.States {
+    func states(of name: Ref, local: Tag?, otherLocal: ObjectName?, on remotes: [Remote]) -> TagRules.States {
         remotes.map { remote in
             (remote, answer(of: remote).flatMap { Repository.compareTag(local: local, otherLocal: otherLocal, remote: $0[name]) })
         }
@@ -109,7 +109,7 @@ package final class RemoteTagCache {
     }
 
     /// `git fetch`, `pull` and `push` in any form, behind leading `-c` options; `git stash push` is not one of them.
-    nonisolated static func mayChangeRemoteTags(_ arguments: [String]) -> Bool {
+    private nonisolated static func mayChangeRemoteTags(_ arguments: [String]) -> Bool {
         var rest = arguments[...]
         while rest.first == "-c" { rest = rest.dropFirst(2) }
         return ["fetch", "pull", "push"].contains(rest.first ?? "")

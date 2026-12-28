@@ -56,7 +56,7 @@ final class HistoryColumnsController: NSObject {
     }
 
     /// A column boundary was dragged to `x`, in the history's coordinates.
-    func resize(_ column: HistoryColumns.Column, to x: CGFloat) {
+    private func resize(_ column: HistoryColumns.Column, to x: CGFloat) {
         var updated = columns
         updated.drag(column, to: x, in: header.bounds.width)
         if column == .graph {
@@ -68,7 +68,7 @@ final class HistoryColumnsController: NSObject {
     }
 
     /// Returns false when the point is outside the graph column, so the scroll goes to the table instead.
-    func scrollGraph(by deltaX: CGFloat, at point: NSPoint) -> Bool {
+    private func scrollGraph(by deltaX: CGFloat, at point: NSPoint) -> Bool {
         guard let graph = columns.layout(in: table.bounds.width).graph, graph.contains(point.x) else { return false }
         var updated = columns
         updated.graphScrollX = min(max(columns.graphScrollX - deltaX, 0), max(graphContentWidth - columns.graph, 0))

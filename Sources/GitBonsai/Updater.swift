@@ -15,10 +15,6 @@ final class Updater {
         controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
     }
 
-    var canCheckForUpdates: Bool {
-        controller.updater.canCheckForUpdates
-    }
-
     /// Sparkle keeps this in the app's defaults (`SUEnableAutomaticChecks`) and asks once, on the second launch, until it is set.
     var automaticallyChecksForUpdates: Bool {
         get { controller.updater.automaticallyChecksForUpdates }

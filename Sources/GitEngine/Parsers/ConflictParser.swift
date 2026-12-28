@@ -128,7 +128,7 @@ enum ConflictParser {
         return text.split(separator: newlineToken, omittingEmptySubsequences: false).map(String.init)
     }
 
-    static let newlineToken: Character = "\u{E002}"
+    private static let newlineToken: Character = "\u{E002}"
 
     /// `path NUL attribute NUL value NUL` of `git check-attr -z`, as values by attribute for each path.
     static func parseAttributes(_ output: String) -> [String: [String: String]] {

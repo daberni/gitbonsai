@@ -7,7 +7,7 @@ import GitEngine
 final class RebasePreviewView: NSView {
     private typealias M = Theme.InteractiveRebase
 
-    struct Row: Equatable {
+    private struct Row: Equatable {
         let subject: String
         let sha: String
         let marks: [(String, NSColor)]
@@ -19,8 +19,8 @@ final class RebasePreviewView: NSView {
         }
     }
 
-    private(set) var rows: [Row] = []
-    private(set) var dropped: [String] = []
+    private var rows: [Row] = []
+    private var dropped: [String] = []
 
     override var isFlipped: Bool { true }
 

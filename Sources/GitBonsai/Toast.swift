@@ -22,7 +22,7 @@ struct ToastAction {
 /// It may carry one action; it then stays a little longer, and the action is gone with the toast.
 @MainActor
 final class Toast {
-    let view = ToastView()
+    private let view = ToastView()
     /// Each message starts a new countdown; only the latest one may hide the toast.
     private var generation = 0
 
@@ -66,7 +66,7 @@ final class Toast {
     }
 
     /// Fades the toast out now; a newer message cancels this.
-    func hide() {
+    private func hide() {
         generation += 1
         let current = generation
         fade(to: 0) { [weak self] in
@@ -85,7 +85,7 @@ final class Toast {
 }
 
 /// A rounded, outlined pill with a glyph, one line of text and an optional action link; apart from the link it lets clicks through to the history below.
-final class ToastView: NSView {
+private final class ToastView: NSView {
     private typealias M = Theme.Toast
     private let glyph = NSImageView()
     private let label = NSTextField(labelWithString: "")

@@ -18,7 +18,7 @@ package enum Log {
     package static let failure = Logger(subsystem: subsystem, category: "failure")
 
     /// The git subcommand of a command line such as `git push origin main`, which names no ref or path and may be public.
-    package static func subcommand(of commandLine: String) -> String {
+    static func subcommand(of commandLine: String) -> String {
         var words = commandLine.split(separator: " ")[...]
         guard words.popFirst() == "git" else { return "" }
         while let word = words.popFirst() {

@@ -47,8 +47,8 @@ final class FileListView: NSView {
             case file(Int)
         }
 
-        let kind: Kind
-        var children: [Node] = []
+        fileprivate let kind: Kind
+        fileprivate var children: [Node] = []
 
         init(_ kind: Kind) {
             self.kind = kind
@@ -382,9 +382,6 @@ final class FileListView: NSView {
 
     func isItem(atTableRow row: Int) -> Bool { item(atTableRow: row) != nil }
 
-    /// The row of a folder by its path with a trailing slash, nil while it is hidden in a collapsed one.
-    func tableRow(ofFolder path: String, inSection key: String) -> Int? { tableRow(of: .folder(key, path)) }
-
     // MARK: Keyboard
 
     /// ↑ and ↓ walk through the rows of all sections as one list; a click on a row gives the list the focus.
@@ -451,13 +448,13 @@ final class FileListView: NSView {
         }
     }
 
-    func choose(_ file: FileSelection) {
+    private func choose(_ file: FileSelection) {
         guard rowOfFile[file] != nil else { return }
         choose(.file(file))
     }
 
     /// The file that takes the selection's place once the selected files leave their section, as in Finder: the first other file after the first selected one in its section, else the last one before it, else none.
-    func fileFollowingSelection() -> FileSelection? {
+    private func fileFollowingSelection() -> FileSelection? {
         guard let first = models.firstIndex(where: { selectedSet.contains($0.selection) }) else { return nil }
         var start = 0
         for section in sections {

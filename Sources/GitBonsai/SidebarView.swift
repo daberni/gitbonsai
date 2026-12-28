@@ -24,14 +24,14 @@ final class SidebarView: NSView {
     var menuItems: ((SidebarMenuSubject) -> [NSMenuItem])?
 
     let outlineView = SidebarOutlineView()
-    let scrollView = NSScrollView()
+    private let scrollView = NSScrollView()
     private(set) var roots: [SidebarNode] = []
-    private(set) var outline = SidebarOutline()
+    private var outline = SidebarOutline()
     /// The repository whose collapsed sections `outline` holds; another one restores its own.
     private var outlinePath: FilePath?
     /// Remembers which groups are open, per repository.
     private let sessions: SessionStore
-    private(set) var model: SidebarModel?
+    private var model: SidebarModel?
     /// Set while `reload` and `reveal` restore the selection, which the history must not follow.
     private(set) var isRestoring = false
     private lazy var pointer: ListHover = {
@@ -96,7 +96,7 @@ final class SidebarView: NSView {
         row >= 0 ? outlineView.item(atRow: row) as? SidebarNode : nil
     }
 
-    func row(of id: String) -> Int? {
+    private func row(of id: String) -> Int? {
         (0..<outlineView.numberOfRows).first { node(atRow: $0)?.id == id }
     }
 
@@ -137,7 +137,7 @@ final class SidebarView: NSView {
     }
 
     /// Collapses or expands a section or folder; the outline's notifications remember it for the next launch.
-    func toggle(_ node: SidebarNode) {
+    private func toggle(_ node: SidebarNode) {
         guard node.isExpandable else { return }
         if outlineView.isItemExpanded(node) { outlineView.collapseItem(node) } else { outlineView.expandItem(node) }
     }
@@ -231,8 +231,13 @@ final class SidebarView: NSView {
         return NSRect(x: M.rowInset, y: rect.minY, width: outlineView.contentWidth - 2 * M.rowInset, height: rect.height)
     }
 
-    @objc func plusClicked(_ sender: NSButton) {
-        let row = outlineView.row(for: sender)
+    /// Shows `panel` beside the row at `anchor`, as `onOpenPanel` gives it.
+    func show(_ panel: PanelController, beside anchor: NSRect) {
+        panel.show(relativeTo: anchor, of: outlineView)
+    }
+
+    func plusClicked(in cell: SidebarCellView) {
+        let row = outlineView.row(for: cell)
         guard case .header(let key, _, _, _, _, _) = node(atRow: row)?.item else { return }
         if key == "local" { onNewBranch?() } else if key == "worktrees" { onNewWorktree?() }
     }

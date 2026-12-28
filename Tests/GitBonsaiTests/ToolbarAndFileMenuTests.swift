@@ -339,12 +339,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         let mixed = tab.fileMenus.fileMenu(for: deleted + [file("three.txt", .commit(commit))])
         try XCTUnwrap(mixed.entry("Restore selected Versions")).run()
         let expected = ["git restore --source=\(fixture.head.short)", "git restore --source=\(revision.short)"]
-        try await waitUntil {
-            self.tab.model.statusLine.notes.compactMap { note -> String? in
-                if case .command(let command) = note { return command }
-                return nil
-            } == expected
-        }
+        try await waitUntil { expected.allSatisfy(self.tab.controller.statusLabel.stringValue.contains) }
         XCTAssertEqual(tab.prompter.lastNames, "one.txt\ntwo.txt\n← \(fixture.head.short)\nthree.txt\n← \(revision.short)")
         XCTAssertEqual(try String(contentsOf: repo.url.appendingPathComponent("one.txt"), encoding: .utf8), "c1\n")
         XCTAssertEqual(try String(contentsOf: repo.url.appendingPathComponent("three.txt"), encoding: .utf8), "edited\n")

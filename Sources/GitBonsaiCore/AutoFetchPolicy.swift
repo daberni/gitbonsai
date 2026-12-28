@@ -38,11 +38,11 @@ package struct AutoFetchPolicy: Sendable {
     }
 
     /// Short enough that coming back to the app always looks at the remote, long enough to absorb quick app and tab switching.
-    static let activationDebounce: TimeInterval = 12
-    static let defaultIntervalMinutes = 10
+    private static let activationDebounce: TimeInterval = 12
+    private static let defaultIntervalMinutes = 10
     /// Minutes the periodic fetch can be set to; 0 is off.
     package static let intervalChoices = [0, 5, 10, 30]
-    static let maxBackoffFactor = 8.0
+    private static let maxBackoffFactor = 8.0
 
     /// Someone who never chose an interval gets the default; an explicit choice, "off" included, stays.
     package static func intervalMinutes(stored: Int?) -> Int {

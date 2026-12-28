@@ -249,7 +249,7 @@ public actor AvatarResolver {
     // MARK: Responses
 
     /// Author and committer address of each listed commit with the id of the GitHub account behind it, or nil when there is none.
-    static func gitHubAccounts(in data: Data) -> [(email: String, id: Int?)] {
+    private static func gitHubAccounts(in data: Data) -> [(email: String, id: Int?)] {
         guard let commits = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
         var accounts: [(email: String, id: Int?)] = []
         for entry in commits {
@@ -263,14 +263,14 @@ public actor AvatarResolver {
     }
 
     /// The uploaded picture GitLab names. Gravatar addresses and the default picture count as none: whether Gravatar may be asked is the user's choice, and is a step of its own.
-    static func gitLabAvatarURL(_ data: Data, host: String?) -> URL? {
+    private static func gitLabAvatarURL(_ data: Data, host: String?) -> URL? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let text = object["avatar_url"] as? String, let url = URL(string: text) else { return nil }
         guard !AvatarPlan.isGravatar(url), !url.path.contains("no_avatar") else { return nil }
         guard let host, url.host?.lowercased() == host.lowercased() else { return nil }
         return url
     }
 
-    static func rateLimitReset(_ response: HTTPURLResponse, now: Date) -> Date? {
+    private static func rateLimitReset(_ response: HTTPURLResponse, now: Date) -> Date? {
         if let retry = response.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init) { return now.addingTimeInterval(retry) }
         return response.value(forHTTPHeaderField: "X-RateLimit-Reset").flatMap(TimeInterval.init).map(Date.init(timeIntervalSince1970:))
     }

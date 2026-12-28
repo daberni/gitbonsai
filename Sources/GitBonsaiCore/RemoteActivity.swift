@@ -55,7 +55,7 @@ package final class RemoteActivity {
     }
 
     /// Takes a progress line of the running fetch.
-    package func reportFetch(_ progress: TransferProgress) {
+    func reportFetch(_ progress: TransferProgress) {
         guard isActive(.fetch) else { return }
         setFetchProgress(Self.share(of: progress) ?? fetchProgress)
     }

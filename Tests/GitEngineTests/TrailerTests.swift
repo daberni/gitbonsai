@@ -47,7 +47,7 @@ final class TrailerTests: XCTestCase {
         defer { fixture.remove() }
         try fixture.write("a.txt", "a\n")
         try fixture.git("add", "a.txt")
-        let ada = CommitTrailer(key: CommitTrailer.coAuthorKey, value: "Ada <ada@example.com>")
+        let ada = CommitTrailer(key: "Co-authored-by", value: "Ada <ada@example.com>")
         try await fixture.worktree.commit(message: "Pair work\n\nBody.", trailers: [ada], signOff: true)
         XCTAssertEqual(try fixture.git("log", "-1", "--format=%B"), "Pair work\n\nBody.\n\nCo-authored-by: Ada <ada@example.com>\nSigned-off-by: Fixture <fixture@example.com>")
 

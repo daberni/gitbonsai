@@ -24,7 +24,7 @@ package final class RemoteLinkUseCase {
         Self.branchLink(for: ref, in: context.state.snapshot)
     }
 
-    nonisolated package static func branchLink(for ref: Ref, in snapshot: RepositorySnapshot) -> Link? {
+    private nonisolated static func branchLink(for ref: Ref, in snapshot: RepositorySnapshot) -> Link? {
         let remote: Remote
         let branch: Ref
         if let tracking = snapshot.refs.remoteTrackingBranch(ref) {
@@ -69,12 +69,12 @@ package final class RemoteLinkUseCase {
     }
 
     /// The remotes on a supported service: the current branch's upstream remote first, then `origin`, then the others by name.
-    nonisolated package static func commitCandidates(in snapshot: RepositorySnapshot, upstream: Remote?) -> [Candidate] {
+    private nonisolated static func commitCandidates(in snapshot: RepositorySnapshot, upstream: Remote?) -> [Candidate] {
         let ordered = snapshot.remotes.sorted { rank($0, upstream: upstream) < rank($1, upstream: upstream) }
         return ordered.compactMap { remote in hostedRepository(of: remote, in: snapshot).map { Candidate(remote: remote, repository: $0) } }
     }
 
-    nonisolated package static func commitLinks(for commit: ObjectName, candidates: [Candidate], containing: Set<Remote>) -> [CommitLink] {
+    private nonisolated static func commitLinks(for commit: ObjectName, candidates: [Candidate], containing: Set<Remote>) -> [CommitLink] {
         candidates.filter { containing.contains($0.remote) }.map { CommitLink(remote: $0.remote, link: Link(service: $0.repository.host, url: $0.repository.commitURL(commit.rawValue))) }
     }
 

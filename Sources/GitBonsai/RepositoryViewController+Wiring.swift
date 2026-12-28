@@ -52,7 +52,7 @@ extension RepositoryViewController {
             sidebar.reload(from: sidebarModel)
         }
         toolbar.onCancelRemote = { [weak self] kind in self?.viewModel.state.remoteActivity.cancel(kind) }
-        history.connect(searchField: toolbar.searchField)
+        toolbar.connectSearch(to: history)
 
         sidebar.onSelectCommit = { [weak self] sha in self?.history.navigate(to: sha) }
         sidebar.onCheckout = { [weak self] target in self?.checkout.perform(target) }
@@ -60,8 +60,8 @@ extension RepositoryViewController {
         sidebar.onOpenPanel = { [weak self] panel, anchor in
             guard let self else { return }
             switch panel {
-            case .tags: tagPanel.show(relativeTo: anchor, of: sidebar.outlineView)
-            case .stashes: stashPanel.show(relativeTo: anchor, of: sidebar.outlineView)
+            case .tags: sidebar.show(tagPanel, beside: anchor)
+            case .stashes: sidebar.show(stashPanel, beside: anchor)
             }
         }
         sidebar.menuItems = { [weak self] subject in MenuAdapter.items(self?.sidebarMenu(for: subject) ?? []) }
@@ -187,7 +187,7 @@ extension RepositoryViewController {
 
 extension RepositoryViewController {
     /// The pull requests of the branches at `commit`, local and remote, each once.
-    func pullRequests(at commit: ObjectName) -> [PullRequest] {
+    private func pullRequests(at commit: ObjectName) -> [PullRequest] {
         var seen: Set<URL> = []
         return (viewModel.state.snapshot.refsByCommit[commit] ?? []).compactMap(viewModel.state.pullRequest(for:)).filter { seen.insert($0.url).inserted }
     }

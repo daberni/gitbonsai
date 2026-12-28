@@ -397,13 +397,19 @@ final class ConflictTests: XCTestCase {
         XCTAssertTrue(exists(fixture, "f.txt.orig"))
     }
 
+    private func temporaryFolder() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("gitbonsai-tests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
     func testTemporaryFilesOfTheRunningMergeToolAreHidden() async throws {
         let fixture = try conflictWithScriptedMergeTool()
         defer { fixture.remove() }
-        let signals = try TemporaryFolder()
-        defer { signals.remove() }
-        let started = signals.url.appendingPathComponent("started").path
-        let proceed = signals.url.appendingPathComponent("proceed").path
+        let signals = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: signals) }
+        let started = signals.appendingPathComponent("started").path
+        let proceed = signals.appendingPathComponent("proceed").path
         try fixture.git("config", "mergetool.scripted.cmd", "touch '\(started)'; while [ ! -e '\(proceed)' ]; do sleep 0.05; done; printf 'a\\nB both\\nc\\n' > \"$MERGED\"")
         // A leftover of another run, with a pid outside the app's run, stays visible.
         try fixture.write("f_BASE_1.txt", "leftover\n")
@@ -437,9 +443,9 @@ final class ConflictTests: XCTestCase {
     }
 
     func testChoosingTheGlobalGuiToolWritesOnlyTheGivenGlobalConfig() async throws {
-        let folder = try TemporaryFolder()
-        defer { folder.remove() }
-        let global = folder.url.appendingPathComponent("gitconfig").path
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let global = folder.appendingPathComponent("gitconfig").path
         FileManager.default.createFile(atPath: global, contents: Data("[user]\n\tname = Someone\n".utf8))
         let environment = ["GIT_CONFIG_GLOBAL": global]
         let before = try await MergeTools.globalGuiTool(environment: environment)

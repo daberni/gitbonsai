@@ -44,7 +44,7 @@ public struct DiscoveredRepository: Sendable, Codable, Hashable {
 public enum RepositoryDiscovery {
     public static let defaultDepth = 6
     /// Folders that hold dependencies or build output and never a repository worth listing.
-    public static let skippedNames: Set<String> = ["node_modules", ".build", "build", "DerivedData", "Pods", "vendor"]
+    private static let skippedNames: Set<String> = ["node_modules", ".build", "build", "DerivedData", "Pods", "vendor"]
 
     /// Repositories below `root`, sorted by path. `depth` counts folder levels below `root`; `root` itself may be a repository.
     /// Paths come with links resolved, the way git records worktrees, so they compare equal to the paths git reports.

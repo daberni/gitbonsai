@@ -66,7 +66,7 @@ package final class ConflictSession {
     }
 
     /// Asks git for the word merge of every conflict it has not answered for yet; a failed call leaves its conflict unknown for the next lookup.
-    package func findWordMerges(in worktree: Worktree) async {
+    func findWordMerges(in worktree: Worktree) async {
         guard !unknownWordMerges.isEmpty, !isFindingWordMerges else { return }
         isFindingWordMerges = true
         defer { isFindingWordMerges = false }

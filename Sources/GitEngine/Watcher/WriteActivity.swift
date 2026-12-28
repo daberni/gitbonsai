@@ -4,9 +4,9 @@ import Synchronization
 
 /// When the app itself last wrote to a working tree, so the file watcher can tell the app's own writes from outside changes.
 /// The action that wrote refreshes on its own; the file events it causes must not refresh a second time.
-public enum WriteActivity {
+enum WriteActivity {
     /// What the app is writing: anything a write command may touch, or only the index, which reads that compare the working tree with it may rewrite.
-    public enum Kind: Sendable {
+    enum Kind: Sendable {
         case write
         case indexRefresh
     }
@@ -50,7 +50,7 @@ public enum WriteActivity {
 
     /// True when every moment from `first` to `last` falls into a write of the app on `path`, or into the settle time after it in which its file events still arrive.
     /// A burst that touched only the index (`indexOnly`) is also covered by the app's index-refreshing reads; any other file changed meanwhile is someone else's.
-    public static func covers(_ path: FilePath, from first: Date, to last: Date, indexOnly: Bool = false) -> Bool {
+    static func covers(_ path: FilePath, from first: Date, to last: Date, indexOnly: Bool = false) -> Bool {
         let key = RealPath.of(path)
         guard let kinds = entries.withLock({ $0[key] }) else { return false }
         if kinds[.write]?.covers(from: first, to: last) == true { return true }

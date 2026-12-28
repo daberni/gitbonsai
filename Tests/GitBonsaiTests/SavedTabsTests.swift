@@ -109,7 +109,7 @@ final class SavedTabsTests: XCTestCase {
         try move("b", to: "away")
         try await launch()
 
-        window?.titlebar.tabBar.onMove?(1, 2)
+        try SheetUI.first(TabBarView.self, in: XCTUnwrap(window?.window?.contentView?.superview)).onMove?(1, 2)
         XCTAssertEqual(saved, ["a", "c", "b"])
         window?.closeTab()
         XCTAssertEqual(saved, ["a", "c"])

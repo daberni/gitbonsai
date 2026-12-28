@@ -73,13 +73,13 @@ package final class RebaseOntoUseCase {
     }
 
     /// HEAD is an ancestor of `commit`, as far as the history is loaded: a rebase onto it would only fast-forward.
-    func isDescendantOfHead(_ commit: Commit) -> Bool {
+    private func isDescendantOfHead(_ commit: Commit) -> Bool {
         guard let head = state.headSHA, head != commit.id else { return false }
         return state.history.reachable(from: commit.id).contains(head)
     }
 
     /// What the one-click rebase from `base` leaves behind. A former tip of the target branch itself means the target was rewritten, like a fork point.
-    static func leftOut(by base: RebaseBase, target: Ref?) -> RebaseBase.Reason {
+    private static func leftOut(by base: RebaseBase, target: Ref?) -> RebaseBase.Reason {
         if case .branch(let name) = base.reason, name == target { return .forkPoint(name) }
         return base.reason
     }

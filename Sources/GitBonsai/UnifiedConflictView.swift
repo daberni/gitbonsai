@@ -6,12 +6,12 @@ import GitEngine
 final class UnifiedConflictView: NSView {
     /// A link of an action row was clicked, such as `take/2/ours`, `merge/2` or `reopen/2`.
     var onLink: ((String) -> Void)?
-    let column = MergeColumnView()
+    private let column = MergeColumnView()
     private let scroll = NSScrollView()
     /// Where the open conflicts sit in the file.
-    let overview = OverviewRuler()
+    private let overview = OverviewRuler()
     private lazy var margin = LineNumberMargin(column: column)
-    private(set) var layoutModel: MergeLayout?
+    private var layoutModel: MergeLayout?
 
     init() {
         scroll.documentView = column

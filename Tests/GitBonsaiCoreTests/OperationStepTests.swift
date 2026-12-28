@@ -66,7 +66,7 @@ final class OperationStepTests: XCTestCase {
     func testEditStopContinuesEvenWithNothingStaged() async throws {
         let base = try fixture.objectName("main~1")
         let worktree = try await Worktree.open(containing: FilePath(fixture.path))
-        var plan = RebasePlan(base: base, commits: try await worktree.rebaseCommits(after: base))
+        var plan = RebasePlan(base: base, commits: try await worktree.rebaseRange(from: base, onto: base).commits)
         plan.steps[0].action = .edit
         _ = try await worktree.startInteractiveRebase(plan)
         let repository = try await LoadedRepository(fixture)

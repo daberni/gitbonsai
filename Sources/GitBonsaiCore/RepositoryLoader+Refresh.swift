@@ -49,7 +49,7 @@ extension RepositoryLoader {
     }
 
     /// A refresh that only keeps the view where it is leaves the superseded one's request standing.
-    static func focus(_ requested: HistoryFocusBehavior, superseding running: HistoryFocusBehavior) -> HistoryFocusBehavior {
+    private static func focus(_ requested: HistoryFocusBehavior, superseding running: HistoryFocusBehavior) -> HistoryFocusBehavior {
         switch requested {
         case .keepSelection, .keepPlace: running == .keepPlace ? requested : running
         default: requested
@@ -91,7 +91,7 @@ extension RepositoryLoader {
     }
 
     /// A reload forgets the rows before HEAD is read again, so a selection can follow HEAD only by selecting the current row.
-    static func reloadFocus(_ requested: HistoryFocusBehavior) -> HistoryFocusBehavior {
+    private static func reloadFocus(_ requested: HistoryFocusBehavior) -> HistoryFocusBehavior {
         switch requested {
         case .followHead: .current
         case .followSelectedHead: .keepSelection

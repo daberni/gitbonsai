@@ -109,9 +109,6 @@ public struct FileDiff: Sendable, Hashable {
         return .modified
     }
 
-    /// The content itself did not change: a pure rename or copy, or only the file mode.
-    public var hasNoContentChange: Bool { hunks.isEmpty && !isBinary && !isNew && !isDeleted }
-
     public var modeChanged: Bool { oldMode != nil && newMode != nil && oldMode != newMode }
 
     public var stat: DiffStat {

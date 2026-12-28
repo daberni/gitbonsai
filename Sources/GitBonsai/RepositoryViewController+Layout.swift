@@ -88,7 +88,7 @@ extension RepositoryViewController {
         toast.install(in: view, above: historyPane)
     }
 
-    func showPanelToggles() {
+    private func showPanelToggles() {
         toolbar.showPanels(sidebar: split.showsSidebar, detail: split.showsDetail)
     }
 }

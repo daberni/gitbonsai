@@ -13,12 +13,13 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
     var onNewRepository: (() -> Void)?
     var onOpenSettings: (() -> Void)?
 
-    let searchField = NSSearchField()
-    let listView = WelcomeListView()
+    private let searchField = NSSearchField()
+    var preferredFirstResponder: NSView { searchField }
+    private let listView = WelcomeListView()
     private typealias M = Theme.Welcome
     private let openButton = NSButton(title: String(localized: "welcome.open", defaultValue: "Open Folder…", bundle: .module), target: nil, action: nil)
     private let newButton = NSButton(title: String(localized: "welcome.new", defaultValue: "New Repository…", bundle: .module), target: nil, action: nil)
-    let cloneButton = NSButton(title: String(localized: "welcome.clone", defaultValue: "Clone…", bundle: .module), target: nil, action: nil)
+    private let cloneButton = NSButton(title: String(localized: "welcome.clone", defaultValue: "Clone…", bundle: .module), target: nil, action: nil)
     private let scrollView = NSScrollView()
     private let discovery: RepositoryDiscoveryStore
     private let settings: AppSettings

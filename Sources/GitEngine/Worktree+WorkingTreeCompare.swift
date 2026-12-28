@@ -53,7 +53,7 @@ extension Worktree {
 
     private static let untrackedCountLimit = 4 << 20
 
-    static func nulSeparated(_ data: Data) -> [String] {
+    private static func nulSeparated(_ data: Data) -> [String] {
         data.split(separator: 0, omittingEmptySubsequences: true).map { String(decoding: $0, as: UTF8.self) }
     }
 }

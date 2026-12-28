@@ -34,7 +34,7 @@ enum RefText {
     }
 
     /// Whether `attributed` cuts one of the names, so the text needs a tooltip.
-    static func cutsNames(_ string: RefString, font: NSFont, lineWidth: CGFloat) -> Bool {
+    fileprivate static func cutsNames(_ string: RefString, font: NSFont, lineWidth: CGFloat) -> Bool {
         let parts = string.parts
         return parts.enumerated().contains { index, part in
             guard case .name(let name, let kind) = part else { return false }
@@ -98,11 +98,11 @@ enum RefText {
         /// Top of the text line inside a one-line pill.
         var textTop: CGFloat { (height - lineHeight) / 2 }
         /// The pill text's baseline above the pill's bottom edge; placing the pill this far below the line's baseline aligns both texts.
-        var baselineFromBottom: CGFloat { height - textTop - textFont.ascender }
+        fileprivate var baselineFromBottom: CGFloat { height - textTop - textFont.ascender }
     }
 
     /// A word such as "Default" in the muted pill of the settings lists, without a glyph, for a menu item's marker.
-    static func marker(_ text: String, font: NSFont) -> NSAttributedString {
+    fileprivate static func marker(_ text: String, font: NSFont) -> NSAttributedString {
         let metrics = PillMetrics(.branch, like: font)
         let attributes: [NSAttributedString.Key: Any] = [.font: metrics.textFont, .foregroundColor: Theme.ink]
         let textWidth = ceil((text as NSString).size(withAttributes: attributes).width)
@@ -121,7 +121,7 @@ enum RefText {
         return result
     }
 
-    static func textFont(_ kind: RefKind, like font: NSFont) -> NSFont {
+    private static func textFont(_ kind: RefKind, like font: NSFont) -> NSFont {
         switch kind {
         case .commit, .path: NSFont.monospacedSystemFont(ofSize: font.pointSize, weight: .medium)
         default: NSFont.systemFont(ofSize: font.pointSize, weight: .medium)
@@ -210,9 +210,6 @@ extension NSMenuItem {
         attributedTitle = text
         setAccessibilityLabel(self.title)
     }
-
-    /// The title as a person reads it, without the pills' attachment characters; what tests match entries by.
-    var plainTitle: String { RefText.plain(title) }
 }
 
 extension NSTextField {

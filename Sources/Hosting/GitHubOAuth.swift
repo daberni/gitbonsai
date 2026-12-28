@@ -5,7 +5,7 @@ public enum GitHubOAuth {
     /// The client id of the OAuth App "GitBonsai" (github.com → Settings → Developer settings → OAuth Apps, "Enable Device Flow" checked).
     public static let clientID = "Ov23liD02ePATwkclc7v"
     /// Pull requests of private repositories need `repo`; GitHub offers no read-only scope for them.
-    public static let scopes = "repo"
+    fileprivate static let scopes = "repo"
 
 }
 

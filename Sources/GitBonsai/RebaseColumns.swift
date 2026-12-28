@@ -9,7 +9,7 @@ struct RebaseColumns: Equatable {
     enum Column: String, CaseIterable {
         case action, sha, subject, branches
 
-        var title: String {
+        fileprivate var title: String {
             switch self {
             case .action: String(localized: "rebase.column.action", defaultValue: "Action", bundle: .module, comment: "Column header in the rebase sheet: pick, reword, squash …")
             case .sha: String(localized: "rebase.column.sha", defaultValue: "SHA", bundle: .module)
@@ -18,7 +18,7 @@ struct RebaseColumns: Equatable {
             }
         }
 
-        var minimumWidth: CGFloat {
+        fileprivate var minimumWidth: CGFloat {
             switch self {
             case .action: M.minimumActionColumn
             case .sha: M.minimumShaColumn
@@ -39,7 +39,7 @@ struct RebaseColumns: Equatable {
 
     var widths: [Column: CGFloat] = Dictionary(uniqueKeysWithValues: Column.allCases.map { ($0, $0.standardWidth) })
 
-    func width(of column: Column) -> CGFloat { widths[column] ?? column.standardWidth }
+    private func width(of column: Column) -> CGFloat { widths[column] ?? column.standardWidth }
 
     /// The width of the rows: the list's own width, or more when the columns need it.
     func totalWidth(in visibleWidth: CGFloat) -> CGFloat {

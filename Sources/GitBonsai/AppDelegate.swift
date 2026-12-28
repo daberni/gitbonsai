@@ -87,12 +87,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     /// The command bar and the menu's command items target the delegate, so they also work while the window is not key.
-    @objc func showCommandBar(_ sender: Any?) {
+    @objc private func showCommandBar(_ sender: Any?) {
         guard !mainWindowShowsSheet else { return NSSound.beep() }
         windowController?.showCommandBar(sender)
     }
 
-    @objc func runMenuCommand(_ sender: NSMenuItem) {
+    @objc private func runMenuCommand(_ sender: NSMenuItem) {
         cachedCommands = nil
         if sender.representedObject as? String == CommandSpec.closeTab.id, let window = auxiliaryKeyWindow {
             return window.performClose(sender)
@@ -102,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     /// Targets the delegate, so Open Recent also works while another window, such as the settings, is key.
-    @objc func openRecent(_ sender: NSMenuItem) {
+    @objc private func openRecent(_ sender: NSMenuItem) {
         guard let path = sender.representedObject as? String, let windowController else { return }
         windowController.showWindow(nil)
         windowController.open(paths: [FilePath(path)], activate: 0)

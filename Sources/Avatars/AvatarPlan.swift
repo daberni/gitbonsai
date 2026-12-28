@@ -75,7 +75,7 @@ public enum AvatarPlan {
         normalized(email).map { "person|\(sources.rawValue)|\($0)|\(pixels)" }
     }
 
-    static func gravatarHash(_ address: String) -> String {
+    private static func gravatarHash(_ address: String) -> String {
         sha256(address)
     }
 
@@ -91,7 +91,7 @@ public enum AvatarPlan {
 }
 
 /// GitHub's private commit address: `<id>+<login>@users.noreply.github.com`, or `<login>@…` for accounts older than July 2017.
-public struct GitHubNoreply: Sendable, Equatable {
+private struct GitHubNoreply: Sendable, Equatable {
     public let id: Int?
     public let login: String
 

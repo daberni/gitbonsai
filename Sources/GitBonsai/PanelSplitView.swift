@@ -86,7 +86,7 @@ final class PanelSplitView: NSView {
     }
 
     /// Where a divider sits, in this view's coordinates.
-    func dividerFrame(at index: Int) -> NSRect {
+    private func dividerFrame(at index: Int) -> NSRect {
         let x = index == 0 ? sidebar.frame.maxX : detail.frame.minX - Theme.Panels.divider
         return NSRect(x: x, y: 0, width: Theme.Panels.divider, height: bounds.height)
     }

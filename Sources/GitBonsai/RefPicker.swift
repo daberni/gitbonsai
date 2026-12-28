@@ -29,7 +29,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
     }
     var onChange: ((RefCatalog.Item) -> Void)?
     /// Section headers that read differently here than the defaults, such as "Suggestions" for the current section.
-    var sectionTitles: [RefCatalog.Section: String] = [:]
+    private var sectionTitles: [RefCatalog.Section: String] = [:]
 
     /// Without a worktree, only the catalog's refs can be selected.
     init(worktree: Worktree? = nil) {
@@ -99,7 +99,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
 
     private var scrollHeight: NSLayoutConstraint!
 
-    func open() {
+    private func open() {
         guard !popover.isShown, button.window != nil else { return }
         search.stringValue = ""
         resolved = nil

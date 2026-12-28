@@ -7,7 +7,7 @@ import GitEngine
 final class FileHistoryWindowController: NSWindowController, NSWindowDelegate, NSSplitViewDelegate {
     let model: FileHistoryModel
     let diff: DiffViewController
-    let list = FileHistoryListView()
+    private let list = FileHistoryListView()
     var onShowInGraph: ((ObjectName) -> Void)?
     var onClosed: (() -> Void)?
 
@@ -56,7 +56,7 @@ final class FileHistoryWindowController: NSWindowController, NSWindowDelegate, N
         window.setContentSize(Theme.FileHistory.windowSize)
         split.setPosition(Theme.FileHistory.listWidth, ofDividerAt: 0)
         if let parent { window.setFrameOrigin(NSPoint(x: parent.frame.midX - window.frame.width / 2, y: parent.frame.midY - window.frame.height / 2)) } else { window.center() }
-        window.initialFirstResponder = list.tableView
+        window.initialFirstResponder = list.preferredFirstResponder
     }
 
     required init?(coder: NSCoder) { nil }

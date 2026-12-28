@@ -32,7 +32,7 @@ enum SidebarItem {
     }
 
     /// Section keys of remotes start with this, followed by the remote's name.
-    static let remotePrefix = "remote:"
+    fileprivate static let remotePrefix = "remote:"
 }
 
 /// A line of the sidebar other than a header or worktree: a branch, a folder of branches, or an entry that opens something.
@@ -134,7 +134,7 @@ final class SidebarNode {
 @MainActor
 struct SidebarOutline {
     /// A remote with more branches than this starts collapsed, even the first one.
-    static let expandedRemoteLimit = 40
+    private static let expandedRemoteLimit = 40
 
     /// Stored per repository by `SessionStore`, so it survives a relaunch.
     private(set) var state: OutlineState

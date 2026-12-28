@@ -68,9 +68,6 @@ struct MenuEntry {
         disabledReason == nil
     }
 
-    /// The title as a person reads it, without the pills' marks; what tests match entries by.
-    var plainTitle: String { title.plain }
-
     /// The same entry, marked as one that moves HEAD or rewrites history.
     var movingHead: MenuEntry {
         var entry = self
@@ -102,7 +99,7 @@ enum MenuContext: Equatable {
     /// The menu of one ref pill of a history row.
     case historyPill
 
-    var isHistory: Bool { self != .sidebar }
+    fileprivate var isHistory: Bool { self != .sidebar }
 }
 
 @MainActor

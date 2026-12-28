@@ -27,7 +27,7 @@ public enum WideTextEncoding: Sendable, Hashable {
     }
 
     /// Recognises the encoding by its byte order mark, or for UTF-16 without one by ASCII text whose every other byte is NUL.
-    public static func detect(_ data: Data) -> WideTextEncoding? {
+    static func detect(_ data: Data) -> WideTextEncoding? {
         let bytes = [UInt8](data.prefix(4096))
         if bytes.starts(with: [0xFF, 0xFE, 0x00, 0x00]) { return .utf32LE }
         if bytes.starts(with: [0x00, 0x00, 0xFE, 0xFF]) { return .utf32BE }

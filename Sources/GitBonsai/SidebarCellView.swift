@@ -10,11 +10,12 @@ final class SidebarCellView: NSView {
     typealias M = Theme.Sidebar
     static let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
 
-    private(set) var node: SidebarNode?
+    private var node: SidebarNode?
     /// Whether a section or folder shows its children; drives the chevron and a folder's count.
     var isExpanded = false { didSet { if isExpanded != oldValue { needsDisplay = true; updateAccessibility() } } }
     /// The plus of the Local and Worktrees headers.
-    let plusButton = LinkButton(frame: .zero)
+    private let plusButton = LinkButton(frame: .zero)
+    var onPlus: ((SidebarCellView) -> Void)?
     /// Spins in a remote's slot while that remote is fetched.
     private let fetchSpinner = NSProgressIndicator()
     /// The full text of every name the last draw cut off.
@@ -29,6 +30,8 @@ final class SidebarCellView: NSView {
         plusButton.image = Self.plusImage
         plusButton.refusesFirstResponder = true
         plusButton.isHidden = true
+        plusButton.target = self
+        plusButton.action = #selector(plusPressed(_:))
         addSubview(plusButton)
         fetchSpinner.style = .spinning
         fetchSpinner.controlSize = .mini
@@ -39,6 +42,10 @@ final class SidebarCellView: NSView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    @objc private func plusPressed(_ sender: NSButton) {
+        onPlus?(self)
+    }
 
     override var isFlipped: Bool { true }
 
@@ -283,7 +290,7 @@ final class SidebarCellView: NSView {
     // MARK: Accessibility
 
     /// What VoiceOver reads for the row: its name first, then the state the right-hand columns show.
-    static func accessibilityLabel(of node: SidebarNode, expanded: Bool) -> String {
+    private static func accessibilityLabel(of node: SidebarNode, expanded: Bool) -> String {
         var parts: [String] = []
         switch node.item {
         case .header(_, let title, let count, _, _, let fetch):

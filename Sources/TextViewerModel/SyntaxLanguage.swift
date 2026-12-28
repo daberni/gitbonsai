@@ -102,7 +102,7 @@ public enum SyntaxLanguage: String, Sendable, CaseIterable {
     }
 
     /// Query files in the order they are joined: a grammar that extends another one (TypeScript, C++) lists the base first, as the grammars' own `inherits` notes say.
-    var queryFiles: [String] {
+    fileprivate var queryFiles: [String] {
         switch self {
         case .cpp: ["c", "cpp"]
         // The SCSS grammar extends CSS's and its query only adds what SCSS has on top.
@@ -141,6 +141,6 @@ private final class QueryCache: @unchecked Sendable {
     }
 }
 
-enum SyntaxError: Error {
+private enum SyntaxError: Error {
     case missingQuery(String)
 }

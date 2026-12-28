@@ -9,7 +9,7 @@ import Hosting
 final class MainWindowController: NSWindowController, NSWindowDelegate {
     let context: AppContext
     var store: SessionStore { context.sessions }
-    let openSettings: (SettingsWindowController.Section?) -> Void
+    private let openSettings: (SettingsWindowController.Section?) -> Void
     let commandBar: CommandBarController
     let opener: RepositoryOpener
     private let content = TabContentView()
@@ -88,7 +88,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         content.show(tab.view)
         tab.repository?.becameVisible()
-        if let responder = tab.repository?.preferredFirstResponder ?? tab.welcome?.searchField { window?.makeFirstResponder(responder) }
+        if let responder = tab.repository?.preferredFirstResponder ?? tab.welcome?.preferredFirstResponder { window?.makeFirstResponder(responder) }
         refreshTabBar()
     }
 
@@ -141,12 +141,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         activate(tabs.append(tab))
     }
 
-    func openRepository() {
+    private func openRepository() {
         chooseFolder()
     }
 
     /// Asks for a folder, new or existing, makes it a repository and opens it in the tab.
-    func newRepository() {
+    private func newRepository() {
         guard let window, window.attachedSheet == nil else { return }
         opener.chooseNewRepositoryFolder(for: window) { [weak self] folder in
             guard let self else { return }
@@ -162,7 +162,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    func cloneRepository() {
+    private func cloneRepository() {
         Task { [weak self] in
             guard let window = self?.window, window.attachedSheet == nil, let context = self?.context else { return }
             let accounts = context.accounts.source
@@ -191,16 +191,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         close(tabs.activeIndex)
     }
 
-    func selectNextTab() {
+    private func selectNextTab() {
         TabRules.adjacentTab(from: tabs.activeIndex, count: tabs.count, forward: true).map(activate)
     }
 
-    func selectPreviousTab() {
+    private func selectPreviousTab() {
         TabRules.adjacentTab(from: tabs.activeIndex, count: tabs.count, forward: false).map(activate)
     }
 
     /// ⌃⇥ and ⌃⇧⇥ from `TabSwitchingWindow`: handled only while another tab exists and the command bar is closed, so otherwise they keep their key view meaning.
-    func switchTab(forward: Bool) -> Bool {
+    private func switchTab(forward: Bool) -> Bool {
         guard !commandBar.isOpen, TabRules.switchTab(tabCount: tabs.count) == nil else { return false }
         forward ? selectNextTab() : selectPreviousTab()
         return true
@@ -221,9 +221,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Command bar
 
     /// The tab titles in order with the active index, and the active repository tab, for the commands in `MainWindowController+Commands`.
-    var commandTabs: (titles: [String], active: Int) { (tabs.barItems.map(\.title), tabs.activeIndex) }
-    var activeRepository: RepositoryViewController? { tabs.active?.repository }
-    func showTab(at index: Int) { activate(index) }
+    private var commandTabs: (titles: [String], active: Int) { (tabs.barItems.map(\.title), tabs.activeIndex) }
+    private var activeRepository: RepositoryViewController? { tabs.active?.repository }
+    private func showTab(at index: Int) { activate(index) }
 
     // MARK: Window
 

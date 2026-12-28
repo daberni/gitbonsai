@@ -24,7 +24,7 @@ public struct RemoteRepository: Hashable, Sendable {
 
 /// `GET /user/repos`: the repositories the token's account owns, collaborates on or sees through its organisations, newest push first, page by page.
 enum GitHubRepositoryListing {
-    static let perPage = 100
+    private static let perPage = 100
     /// Enough pages for a large account without letting a huge one run on.
     static let maximumPages = 10
 

@@ -39,11 +39,11 @@ final class DetailView: NSView {
     /// The outline around an editable message, shown only while the pointer is over it.
     var messageOutline: NSView?
     /// The title line: the title with the SHA (or the working directory's trash) at the left, the parent links at its right end, in the same place for every row.
-    var titleRow: (lead: NSStackView, parents: NSStackView)?
+    private(set) var titleRow: (lead: NSStackView, parents: NSStackView)?
     /// Where the title line starts; the commit pill moves it so its glyph lines up with the text below.
-    var titleInset: (top: NSLayoutConstraint, leading: NSLayoutConstraint)?
+    private(set) var titleInset: (top: NSLayoutConstraint, leading: NSLayoutConstraint)?
     /// Puts the parent links on the title's baseline; the working directory's trash, which has no text, gives it up and sits on the links instead.
-    var parentsBaseline: NSLayoutConstraint?
+    private var parentsBaseline: NSLayoutConstraint?
 
     override var isFlipped: Bool { true }
 

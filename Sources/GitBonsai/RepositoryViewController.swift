@@ -28,7 +28,7 @@ final class RepositoryViewController: NSObject {
     var onWorktreeReplaced: (() -> Void)?
     /// A fetch started, moved on or ended; the tab row shows it.
     var onFetchingChange: (() -> Void)?
-    private(set) var isFetching = false
+    var isFetching = false
     /// How far the running fetch has come; nil while git reports no share yet.
     var fetchProgress: Double? { viewModel.state.remoteActivity.fetchProgress }
     private var didReportLoaded = false
@@ -42,8 +42,8 @@ final class RepositoryViewController: NSObject {
     let toolbar = RepositoryToolbar()
     let sidebar: SidebarView
     let sidebarModel: SidebarModel
-    lazy var tagPanel = PanelController(source: TagPanelSource(controller: self))
-    lazy var stashPanel = PanelController(source: StashPanelSource(controller: self))
+    private(set) lazy var tagPanel = PanelController(source: TagPanelSource(controller: self))
+    private(set) lazy var stashPanel = PanelController(source: StashPanelSource(controller: self))
     let history: HistoryViewController
     let detail: DetailView
     let commitFormController: CommitFormController
@@ -65,7 +65,7 @@ final class RepositoryViewController: NSObject {
     /// Takes the diff's place while several files are selected.
     let stackedDiff: StackedDiffController
     /// Takes the diff's place for a file with unresolved conflicts.
-    var conflicts: ConflictViewController!
+    private(set) var conflicts: ConflictViewController!
 
     var toast: Toast { context.toast }
     var prompter: any Prompting { context.prompter }
@@ -111,7 +111,7 @@ final class RepositoryViewController: NSObject {
     let reset: ResetUseCase
     let savePatch: SavePatchUseCase
     let squash: SquashUseCase
-    var inlineReword: RewordUseCase!
+    private(set) var inlineReword: RewordUseCase!
 
     // MARK: - Remotes and synchronization
 
@@ -139,7 +139,7 @@ final class RepositoryViewController: NSObject {
     let copyCommands: CopyCommands
     let remoteLinks: RemoteLinkMenus
 
-    lazy var fileMenus = makeFileMenus()
+    private(set) lazy var fileMenus = makeFileMenus()
     let fileHistory: FileHistoryWindows
 
     // MARK: - Initialization
@@ -484,7 +484,7 @@ final class RepositoryViewController: NSObject {
     private func searchCommands() -> [Command] {
         [Command(.search, action: .run { [weak self] in
             guard let self else { return }
-            view.window?.makeFirstResponder(toolbar.searchField)
+            toolbar.focusSearch()
         })]
     }
 }

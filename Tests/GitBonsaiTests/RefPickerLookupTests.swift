@@ -26,7 +26,7 @@ final class RefPickerLookupTests: XCTestCase {
         window.orderFront(nil)
         let slow = try SlowRef(at: repo.url.appendingPathComponent(".git/refs/heads/slow"))
 
-        picker.open()
+        picker.button.onOpen?()
         let (table, search) = try controls()
         let chosen = table.selectedRow
         XCTAssertGreaterThan(chosen, 1, "the current choice is not the first item")
@@ -34,7 +34,7 @@ final class RefPickerLookupTests: XCTestCase {
         XCTAssertEqual(table.numberOfRows, 0)
         picker.close()
         try await waitUntil { !picker.button.isOpen }
-        picker.open()
+        picker.button.onOpen?()
         XCTAssertEqual(table.selectedRow, chosen)
         try slow.answer(with: head)
         // Longer than git takes for the rest of the lookup.

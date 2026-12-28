@@ -70,13 +70,13 @@ package final class DiffViewModel {
     }
 
     /// Sides up to this size load with the diff; larger ones wait until asked for.
-    nonisolated static let automaticImageLimit = 32 << 20
+    private nonisolated static let automaticImageLimit = 32 << 20
 
     package var onEvent: ((Event) -> Void)?
 
     /// The worktree the panel shows; another worktree gets a new model.
-    package let worktree: Worktree
-    package private(set) var files: [FileSelection] = []
+    let worktree: Worktree
+    private(set) var files: [FileSelection] = []
     /// How each selected file is shown, also while the selection is too large to show.
     private var settings: [FileSelection: DiffSettings] = [:]
     package var isReading: Bool { readTask != nil }

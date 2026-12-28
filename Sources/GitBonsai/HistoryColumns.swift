@@ -20,7 +20,7 @@ struct HistoryColumns: Equatable {
             }
         }
 
-        var minimumWidth: CGFloat {
+        fileprivate var minimumWidth: CGFloat {
             switch self {
             case .label: Theme.Graph.minimumLabelColumn
             case .graph: Theme.Graph.firstLane + Theme.Graph.lane / 2
@@ -68,7 +68,7 @@ struct HistoryColumns: Equatable {
 
     func shows(_ column: Column) -> Bool { column == .commit || !hidden.contains(column) }
 
-    func width(of column: Column) -> CGFloat {
+    private func width(of column: Column) -> CGFloat {
         switch column {
         case .label: label
         case .graph: graph

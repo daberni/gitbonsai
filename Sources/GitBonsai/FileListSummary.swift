@@ -3,7 +3,7 @@ import AppKit
 /// The line above a file list: how many files and lines changed, and on the right the switch between paths and folder tree.
 /// The switch shows the layout it switches to; the layout is one setting for every file list, so the switch only asks for a change.
 final class FileListSummary: NSView {
-    let label = DetailView.makeLabel("", font: Theme.caption, color: Theme.inkMuted, wraps: true)
+    private let label = DetailView.makeLabel("", font: Theme.caption, color: Theme.inkMuted, wraps: true)
     var onToggleLayout: (() -> Void)?
     var layout = AppSettings.FileListLayout.flat { didSet { updateSwitch() } }
     private lazy var toggle = LinkButton(target: self, action: #selector(toggleLayout))

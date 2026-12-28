@@ -51,7 +51,7 @@ public struct SyntaxSpan: Sendable, Hashable {
 /// The document parsed once off the main thread; highlights are queried for a range at a time, the range in view, so a large file costs only what is shown.
 public actor SyntaxHighlighter {
     /// Larger files show as plain text: parsing them costs more than colour is worth.
-    public static let maximumLength = 4 * 1024 * 1024
+    private static let maximumLength = 4 * 1024 * 1024
 
     private let tree: Tree
     private let query: Query

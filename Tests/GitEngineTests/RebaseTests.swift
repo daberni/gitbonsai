@@ -27,7 +27,7 @@ final class RebaseTests: XCTestCase {
         defer { fixture.remove() }
         let repo = fixture.worktree
 
-        let moving = try await repo.commitCount(from: parent.revision, to: "stacked")
+        let moving = try await repo.repository.commitCount(from: parent.revision, to: "stacked")
         XCTAssertEqual(moving, 2)
         try await repo.rebase(onto: main, upstream: parent, branch: .localBranch("stacked"))
 
@@ -221,7 +221,7 @@ final class RebaseTests: XCTestCase {
         try fixture.commit("one", file: "one.txt")
         try fixture.commit("two", file: "two.txt")
         let repo = fixture.worktree
-        var plan = RebasePlan(base: base, commits: try await repo.rebaseCommits(after: base))
+        var plan = RebasePlan(base: base, commits: try await repo.rebaseRange(from: base, onto: base).commits)
         plan.steps[0].action = .edit
         _ = try await repo.startInteractiveRebase(plan)
 

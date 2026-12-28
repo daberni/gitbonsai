@@ -30,18 +30,15 @@ final class AvatarServiceTests: XCTestCase {
 
 final class AvatarPlanTests: XCTestCase {
     func testNoreplyAddresses() {
-        let modern = GitHubNoreply(email: "12345+Octo-Cat@users.noreply.github.com")
-        XCTAssertEqual(modern?.id, 12345)
-        XCTAssertEqual(modern?.login, "octo-cat")
-        XCTAssertEqual(modern?.avatarURL(pixels: 56).absoluteString, "https://avatars.githubusercontent.com/u/12345?s=56&v=4")
-        let legacy = GitHubNoreply(email: "octocat@users.noreply.github.com")
-        XCTAssertNil(legacy?.id)
-        XCTAssertEqual(legacy?.avatarURL(pixels: 56).absoluteString, "https://github.com/octocat.png?size=56")
-        XCTAssertEqual(GitHubNoreply(email: "49699333+dependabot[bot]@users.noreply.github.com")?.id, 49699333)
-        XCTAssertNil(GitHubNoreply(email: "dependabot[bot]@users.noreply.github.com"))
-        XCTAssertNil(GitHubNoreply(email: "abc+octocat@users.noreply.github.com"))
-        XCTAssertNil(GitHubNoreply(email: "octocat@github.com"))
-        XCTAssertNil(GitHubNoreply(email: "a/b@users.noreply.github.com"))
+        func pictures(_ email: String) -> [AvatarStep.Kind] {
+            AvatarPlan.steps(email: email, commit: String(repeating: "a", count: 40), service: .gitHub(repository: nil), sources: .remoteHost, pixels: 56).map(\.kind)
+        }
+        XCTAssertEqual(pictures("12345+Octo-Cat@users.noreply.github.com"), [.image(URL(string: "https://avatars.githubusercontent.com/u/12345?s=56&v=4")!)])
+        XCTAssertEqual(pictures("49699333+dependabot[bot]@users.noreply.github.com"), [.image(URL(string: "https://avatars.githubusercontent.com/u/49699333?s=56&v=4")!)])
+        XCTAssertEqual(pictures("OctoCat@users.noreply.github.com"), [.image(URL(string: "https://github.com/octocat.png?size=56")!)])
+        for other in ["dependabot[bot]@users.noreply.github.com", "abc+octocat@users.noreply.github.com", "octocat@github.com", "a/b@users.noreply.github.com"] {
+            XCTAssertEqual(pictures(other), [], other)
+        }
     }
 
     func testOwnerPictureLoadsThroughTheProfileRedirect() {
@@ -63,8 +60,7 @@ final class AvatarPlanTests: XCTestCase {
 
         let withGravatar = AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitHub(repository: nil), sources: .remoteHostAndGravatar, pixels: 56)
         // SHA-256 of "me@example.com".
-        XCTAssertEqual(withGravatar.map(\.kind), [.image(URL(string: "https://gravatar.com/avatar/\(AvatarPlan.gravatarHash("me@example.com"))?s=56&d=404")!)])
-        XCTAssertEqual(AvatarPlan.gravatarHash("me@example.com").count, 64)
+        XCTAssertEqual(withGravatar.map(\.kind), [.image(URL(string: "https://gravatar.com/avatar/8c2a47d3bdb8d3096a6479f53eac3b724291db5f1c31611100f675be5537329d?s=56&d=404")!)])
 
         let gitLab = AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitLab(base: URL(string: "https://gitlab.com")!), sources: .remoteHost, pixels: 48)
         XCTAssertEqual(gitLab.map(\.kind), [.gitLabLookup(URL(string: "https://gitlab.com/api/v4/avatar?email=me@example.com&size=48")!)])
@@ -366,7 +362,14 @@ final class AvatarResolverTests: XCTestCase {
         let image = await resolver.image(for: AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitLab(base: URL(string: "https://gitlab.com")!), sources: .remoteHost, pixels: 56))
         XCTAssertNil(image)
         XCTAssertEqual(fetcher.urls.count, 1)
-        XCTAssertEqual(AvatarResolver.gitLabAvatarURL(Data(#"{"avatar_url":"https://gitlab.com/uploads/-/system/user/avatar/1/a.png"}"#.utf8), host: "gitlab.com")?.path, "/uploads/-/system/user/avatar/1/a.png")
+
+        let ownPicture = "https://gitlab.com/uploads/-/system/user/avatar/1/a.png"
+        let hosting = FakeFetcher { url in
+            if url.path.hasSuffix("/api/v4/avatar") { return (200, Data(#"{"avatar_url":"\#(ownPicture)"}"#.utf8), [:]) }
+            return (200, Data([3]), [:])
+        }
+        _ = await AvatarResolver(cache: nil, fetcher: hosting).image(for: AvatarPlan.steps(email: "me@example.com", commit: sha, service: .gitLab(base: URL(string: "https://gitlab.com")!), sources: .remoteHost, pixels: 56))
+        XCTAssertEqual(hosting.urls.last?.absoluteString, ownPicture)
     }
 }
 

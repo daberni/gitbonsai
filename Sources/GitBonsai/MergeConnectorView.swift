@@ -14,9 +14,9 @@ final class MergeConnectorView: NSView {
     var resultY: ((Int) -> CGFloat)?
     /// The stripes' offset in this view's coordinates that continues the result column's hatch.
     var hatchPhase: (() -> CGFloat)?
-    private(set) var changes: [MergeColumnsModel.Change] = []
+    private var changes: [MergeColumnsModel.Change] = []
     var current: Int? { didSet { needsDisplay = true } }
-    private(set) var buttons: [MergeActionButton] = []
+    private var buttons: [MergeActionButton] = []
 
     init(side: ConflictSide) {
         self.side = side
@@ -122,7 +122,7 @@ final class MergeConnectorView: NSView {
 }
 
 /// A big square button beside one side of a change: `>>` / `<<` takes it, ↘ / ↙ adds it below the other side, ← / → takes it back out.
-final class MergeActionButton: NSButton {
+private final class MergeActionButton: NSButton {
     typealias M = Theme.Conflict
     let side: ConflictSide
     private(set) var change = 0

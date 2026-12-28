@@ -161,7 +161,7 @@ final class RepositoryPicker: NSObject, NSTableViewDataSource, NSTableViewDelega
         table.scrollRowToVisible(row)
     }
 
-    func pick(row: Int) {
+    private func pick(row: Int) {
         guard rows.indices.contains(row), case .repository(let repository) = rows[row] else { return }
         picked = repository
         input.stringValue = repository.fullName
@@ -208,7 +208,7 @@ private final class PickerBackground: NSView {
 }
 
 /// One line of the repository list: the owner's picture, owner muted, name strong, a lock for a private repository, the description muted after it.
-final class RepositoryRowView: NSView {
+private final class RepositoryRowView: NSView {
     enum Content {
         case loading
         case message(String)

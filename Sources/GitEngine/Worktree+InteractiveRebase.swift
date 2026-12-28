@@ -46,7 +46,7 @@ public enum RebaseSingleStep: Sendable, Equatable {
 
 extension Worktree {
     /// The commits `base..HEAD`, oldest first, which an interactive rebase from `base` replays. Refuses a base outside HEAD's history and a range with merges that bring in commits the base lacks.
-    public func rebaseCommits(after base: ObjectName) async throws -> [Commit] {
+    private func rebaseCommits(after base: ObjectName) async throws -> [Commit] {
         try await inPlaceRange(after: base).commits
     }
 

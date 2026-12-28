@@ -11,9 +11,9 @@ public struct WatchScope: Sendable, Equatable {
     public let gitDirectory: FilePath
     public let commonDirectory: FilePath
     /// Files of a worktree's own git directory that change what the tab shows.
-    static let ownFiles: Set<String> = ["HEAD", "index", "ORIG_HEAD", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"]
-    static let ownFolders: Set<String> = ["rebase-merge", "rebase-apply"]
-    static let sharedFiles: Set<String> = ["packed-refs", "FETCH_HEAD", "config"]
+    private static let ownFiles: Set<String> = ["HEAD", "index", "ORIG_HEAD", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"]
+    private static let ownFolders: Set<String> = ["rebase-merge", "rebase-apply"]
+    private static let sharedFiles: Set<String> = ["packed-refs", "FETCH_HEAD", "config"]
 
     public init(root: FilePath, gitDirectory: FilePath, commonDirectory: FilePath) {
         self.root = root

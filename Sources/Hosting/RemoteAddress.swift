@@ -50,7 +50,7 @@ public struct HostedRepository: Hashable, Sendable, CustomStringConvertible {
     // MARK: Web pages
 
     /// The repository's page on the service.
-    public var webURL: URL {
+    private var webURL: URL {
         URL(string: "https://\(host.host)/\(Self.encoded(owner))/\(Self.encoded(name))")!
     }
 
@@ -93,14 +93,14 @@ public enum HostingService: String, Hashable, Sendable, Codable, CaseIterable {
     }
 
     /// The path segment before a commit's SHA in its web page.
-    var commitPath: String {
+    fileprivate var commitPath: String {
         switch self {
         case .gitHub: "commit"
         }
     }
 
     /// The path segment before a branch name in its web page.
-    var branchPath: String {
+    fileprivate var branchPath: String {
         switch self {
         case .gitHub: "tree"
         }

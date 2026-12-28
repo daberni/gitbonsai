@@ -48,7 +48,7 @@ final class HistoryRowDiffTests: XCTestCase {
         let commits = [commit("M3", parents: ["M2"]), commit("F2", parents: ["F1"]), commit("M2", parents: ["M1"]), commit("F1", parents: ["M1"]), commit("M1")]
         let without = rows(commits)
         let with = rows([commit("S", parents: ["M3"])] + commits, stashes: ["S"])
-        XCTAssertEqual(with[0].color, GraphLayout.sideStrandColor)
+        XCTAssertEqual(with[0].color, -1, "the colour of side strands")
         // Below HEAD the stash's lane is free again and every row draws as before.
         XCTAssertEqual(Array(with[2...]), Array(without[1...]))
 

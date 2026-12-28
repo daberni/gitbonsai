@@ -48,12 +48,10 @@ final class StatusTests: XCTestCase {
         let staged = try XCTUnwrap(byPath["staged.txt"])
         XCTAssertEqual(staged.indexState, .added)
         XCTAssertEqual(staged.worktreeState, .unmodified)
-        XCTAssertTrue(staged.isStaged)
 
         let unstaged = try XCTUnwrap(byPath["keep.txt"])
         XCTAssertEqual(unstaged.indexState, .unmodified)
         XCTAssertEqual(unstaged.worktreeState, .modified)
-        XCTAssertFalse(unstaged.isStaged)
 
         let both = try XCTUnwrap(byPath["both.txt"])
         XCTAssertEqual(both.indexState, .modified)
@@ -65,7 +63,6 @@ final class StatusTests: XCTestCase {
 
         let unicode = try XCTUnwrap(byPath["Ünïcode Ordner/datei mit leerzeichen.txt"])
         XCTAssertTrue(unicode.isUntracked)
-        XCTAssertTrue(unicode.hasWorktreeChanges)
 
         XCTAssertEqual(Set(status.staged.map(\.path)), ["staged.txt", "both.txt", "renamed.txt"])
         XCTAssertEqual(Set(status.unstaged.map(\.path)), ["keep.txt", "both.txt", "Ünïcode Ordner/datei mit leerzeichen.txt"])

@@ -67,7 +67,7 @@ final class GitRunnerTests: XCTestCase {
         let consumer = Task { try await runner.run(["-c", "alias.hang=!\(helper)", "hang"]) }
         try await Task.sleep(for: .milliseconds(500))
         consumer.cancel()
-        let finished = await withTimeout(seconds: ProcessExecution.killDelay * 2 + 2) { _ = await consumer.result }
+        let finished = await withTimeout(seconds: 6) { _ = await consumer.result }
         XCTAssertTrue(finished, "the run waited for a pipe held by a process outside git's group")
     }
 
@@ -193,13 +193,13 @@ final class GitEnvironmentTests: XCTestCase {
     func testCommandLogKeepsOnlyTheStartOfLargeOutput() async throws {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }
-        let large = String(repeating: "x", count: GitRunner.commandLogOutputLimit * 4) + "\n"
+        let large = String(repeating: "x", count: 64 * 1024) + "\n"
         try fixture.commit("large", file: "large.txt", contents: large)
         let runner = GitRunner(repositoryPath: FilePath(fixture.path))
 
         let result = try await runner.run(["show", "HEAD:large.txt"])
         XCTAssertEqual(result.stdout.count, large.utf8.count)
         let logged = await runner.commandLog.last?.result.stdout.count
-        XCTAssertEqual(logged, GitRunner.commandLogOutputLimit)
+        XCTAssertEqual(logged, 16 * 1024)
     }
 }
