@@ -118,6 +118,8 @@ private final class ToastView: NSView {
         actionButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         let row = NSStackView(views: [glyph, label, actionButton])
         row.spacing = Theme.Space.s
+        setAccessibilityRole(.staticText)
+
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
         NSLayoutConstraint.activate([
@@ -126,7 +128,6 @@ private final class ToastView: NSView {
             row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -M.padding),
             row.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
-        setAccessibilityRole(.staticText)
     }
 
     required init?(coder: NSCoder) { nil }

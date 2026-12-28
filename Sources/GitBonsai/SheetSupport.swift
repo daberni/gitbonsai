@@ -1,7 +1,7 @@
 import GitBonsaiCore
 import AppKit
 
-/// Parts that the clone sheet, the new-branch sheet and the action forms share.
+/// Parts that the clone sheet, the branch and remote sheets and the action forms share.
 @MainActor
 enum SheetSupport {
     /// A caption above its control, the control as wide as the row, whose width the form sets.
@@ -15,6 +15,26 @@ enum SheetSupport {
         row.spacing = Theme.ActionSheet.labelSpacing
         control.widthAnchor.constraint(equalTo: row.widthAnchor).isActive = true
         return row
+    }
+
+    /// A caption above its control and, when given, the control's message below.
+    static func field(caption: String, control: NSView, message: NSView?) -> NSView {
+        let label = NSTextField(labelWithString: caption)
+        label.font = Theme.caption
+        label.textColor = Theme.inkMuted
+        return column([label, control] + [message].compactMap { $0 }, spacing: Theme.TextField.captionGap)
+    }
+
+    /// A vertical stack whose views take its full width, except checkboxes, which keep their box next to their title.
+    static func column(_ views: [NSView], spacing: CGFloat) -> NSStackView {
+        let stack = NSStackView(views: views)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = spacing
+        for view in views where !(view is Checkbox) {
+            view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        }
+        return stack
     }
 
     /// A save panel on `window` that picks a new folder's place and name, starting at `directory` with `name` filled in.

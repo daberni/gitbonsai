@@ -230,10 +230,7 @@ final class DetailView: NSView {
     func addMessageRow(_ message: NSView, outline: HoverOutline?) -> NSView {
         let row = NSView()
         row.translatesAutoresizingMaskIntoConstraints = false
-        for view in [outline, message].compactMap({ $0 }) as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            row.addSubview(view)
-        }
+        row.addConstrainedSubviews([outline, message].compactMap { $0 })
         let outset = Theme.Detail.MessageHover.outset
         NSLayoutConstraint.activate([
             message.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: -outset),

@@ -300,14 +300,7 @@ final class OperationBannerView: NSView {
         stateLabel.setContentHuggingPriority(.required, for: .horizontal)
         // The spacer takes the free width, so the actions sit at the right end, as in the diff header.
         spacer.setContentHuggingPriority(NSLayoutConstraint.Priority(1), for: .horizontal)
-        // The primary button keeps one width whatever its title says, so the banner does not jump between states.
-        let width = Self.primaryWidth(primaryButton, resolveButton)
-        for button in [primaryButton, resolveButton] as [NSControl] {
-            button.widthAnchor.constraint(equalToConstant: width).isActive = true
-        }
         resolveButton.isHidden = true
-        // The way forward is the rightmost button and Abort stands left of it, as Cancel does in macOS dialogs.
-        buttons.setViews([abortButton, resolveButton, primaryButton], in: .leading)
         buttons.spacing = Theme.OperationBanner.spacing
         buttons.setHuggingPriority(.required, for: .horizontal)
         let row = NSStackView(views: [label, stateLabel, spacer, buttons])
@@ -316,25 +309,30 @@ final class OperationBannerView: NSView {
         row.alignment = .firstBaseline
         row.spacing = Theme.OperationBanner.spacing
         row.setHuggingPriority(.defaultLow, for: .horizontal)
+        glass.cornerRadius = Theme.OperationBanner.radius
+
+        // The way forward is the rightmost button and Abort stands left of it, as Cancel does in macOS dialogs.
+        buttons.setViews([abortButton, resolveButton, primaryButton], in: .leading)
+        // The primary button keeps one width whatever its title says, so the banner does not jump between states.
+        let width = Self.primaryWidth(primaryButton, resolveButton)
+        for button in [primaryButton, resolveButton] as [NSControl] {
+            button.widthAnchor.constraint(equalToConstant: width).isActive = true
+        }
         row.translatesAutoresizingMaskIntoConstraints = false
         // The row is the glass's content, so the tint lies under the text and buttons, not over them.
         let content = NSView()
         content.addSubview(row)
         glass.contentView = content
-        glass.cornerRadius = Theme.OperationBanner.radius
         glass.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glass)
         let inset = Theme.OperationBanner.inset
         let padding = Theme.OperationBanner.padding
+        glass.pinEdges(to: self, inset: inset)
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: Theme.OperationBanner.height + 2 * inset),
             row.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: padding),
             row.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -padding),
             row.centerYAnchor.constraint(equalTo: content.centerYAnchor),
-            glass.topAnchor.constraint(equalTo: topAnchor, constant: inset),
-            glass.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
-            glass.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
-            glass.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
         ])
     }
 

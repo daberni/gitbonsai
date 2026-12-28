@@ -41,12 +41,7 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
         let overlay = CommandBarOverlay(top: Self.top(in: host))
         overlay.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(overlay, positioned: .above, relativeTo: nil)
-        NSLayoutConstraint.activate([
-            overlay.topAnchor.constraint(equalTo: host.topAnchor),
-            overlay.leadingAnchor.constraint(equalTo: host.leadingAnchor),
-            overlay.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-            overlay.bottomAnchor.constraint(equalTo: host.bottomAnchor),
-        ])
+        overlay.pinEdges(to: host)
         overlay.onClickOutside = { [weak self] in self?.close() }
         self.overlay = overlay
         let panel = overlay.panel

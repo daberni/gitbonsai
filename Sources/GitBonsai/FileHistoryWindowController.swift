@@ -55,7 +55,7 @@ final class FileHistoryWindowController: NSWindowController, NSWindowDelegate, N
         window.contentView = split
         window.setContentSize(Theme.FileHistory.windowSize)
         split.setPosition(Theme.FileHistory.listWidth, ofDividerAt: 0)
-        if let parent { window.setFrameOrigin(NSPoint(x: parent.frame.midX - window.frame.width / 2, y: parent.frame.midY - window.frame.height / 2)) } else { window.center() }
+        window.center(on: parent)
         window.initialFirstResponder = list.preferredFirstResponder
     }
 

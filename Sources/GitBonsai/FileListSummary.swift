@@ -24,10 +24,7 @@ final class FileListSummary: NSView {
         toggle.imagePosition = .imageOnly
         toggle.contentTintColor = Theme.inkMuted
         toggle.setAccessibilityIdentifier("files.layoutToggle")
-        for view in [label, toggle] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
+        addConstrainedSubviews([label, toggle])
         NSLayoutConstraint.activate([
             label.leadingAnchor.constraint(equalTo: leadingAnchor),
             label.topAnchor.constraint(equalTo: topAnchor),

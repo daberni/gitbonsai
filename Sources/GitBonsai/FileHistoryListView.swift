@@ -19,10 +19,8 @@ final class FileHistoryListView: NSView, NSTableViewDataSource, NSTableViewDeleg
     init() {
         super.init(frame: .zero)
         tableView.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("entry")))
-        tableView.headerView = nil
-        tableView.intercellSpacing = .zero
+        tableView.usePlainRows()
         tableView.backgroundColor = Theme.surface1
-        tableView.style = .plain
         tableView.allowsEmptySelection = true
         tableView.dataSource = self
         tableView.delegate = self
@@ -37,16 +35,9 @@ final class FileHistoryListView: NSView, NSTableViewDataSource, NSTableViewDeleg
         scroll.backgroundColor = Theme.surface1
         emptyState.onAction = { [weak self] in self?.onRetry?() }
 
-        for view in [scroll, emptyState] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-            NSLayoutConstraint.activate([
-                view.topAnchor.constraint(equalTo: topAnchor),
-                view.leadingAnchor.constraint(equalTo: leadingAnchor),
-                view.trailingAnchor.constraint(equalTo: trailingAnchor),
-                view.bottomAnchor.constraint(equalTo: bottomAnchor),
-            ])
-        }
+        addConstrainedSubviews([scroll, emptyState])
+        scroll.pinEdges(to: self)
+        emptyState.pinEdges(to: self)
 
         emptyState.isHidden = true
     }

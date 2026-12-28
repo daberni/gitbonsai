@@ -51,13 +51,10 @@ final class SidebarView: NSView {
         column.resizingMask = .autoresizingMask
         outlineView.addTableColumn(column)
         outlineView.outlineTableColumn = column
-        outlineView.headerView = nil
-        outlineView.style = .plain
+        outlineView.usePlainRows()
         outlineView.rowSizeStyle = .custom
-        outlineView.intercellSpacing = .zero
         outlineView.indentationPerLevel = 0
         outlineView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
-        outlineView.backgroundColor = .clear
         outlineView.focusRingType = .none
         outlineView.allowsEmptySelection = true
         outlineView.autosaveExpandedItems = false
@@ -72,9 +69,7 @@ final class SidebarView: NSView {
         outlineView.menuForRow = { [weak self] row in self?.contextMenu(forRow: row) }
 
         scrollView.documentView = outlineView
-        scrollView.hasVerticalScroller = true
-        scrollView.drawsBackground = false
-        scrollView.automaticallyAdjustsContentInsets = false
+        scrollView.useTransparentVerticalScrolling()
         scrollView.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: Theme.Space.s, right: 0)
         scrollView.autoresizingMask = [.width, .height]
         addSubview(scrollView)

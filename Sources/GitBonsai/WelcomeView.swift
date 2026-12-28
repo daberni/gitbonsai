@@ -40,7 +40,6 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
             button.target = self
             button.action = action
         }
-        scrollView.documentView = listView
         scrollView.drawsBackground = false
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
@@ -49,12 +48,15 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
         listView.onToggleFavorite = { [weak self] path in self?.settings.toggleFavorite(path) }
         listView.onMoveFavorite = { [weak self] path, index in self?.settings.moveFavorite(path, to: index) }
         listView.onOpenSettings = { [weak self] in self?.onOpenSettings?() }
-        for view in [searchField, newButton, openButton, cloneButton, scrollView] as [NSView] { addSubview(view) }
         observers.observe(RepositoryDiscoveryStore.didChange) { [weak self] in self?.rebuild() }
         observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.rebuild() }
         // A vertical scroller that comes or goes with the list's height narrows or widens the visible width without a layout of this view; the columns are fitted to it again.
         scrollView.contentView.postsFrameChangedNotifications = true
         observers.observe(NSView.frameDidChangeNotification, object: scrollView.contentView) { [weak self] in self?.needsLayout = true }
+
+        scrollView.documentView = listView
+        for view in [searchField, newButton, openButton, cloneButton, scrollView] as [NSView] { addSubview(view) }
+
         rebuild()
     }
 

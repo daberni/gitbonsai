@@ -64,10 +64,7 @@ final class CommitMessageEditor: NSView, MessageEditor {
         cancelButton.action = #selector(cancelPressed(_:))
 
         // The message, and under it the note with the buttons at its right.
-        for view in [fields, saveButton, cancelButton, note] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
+        addConstrainedSubviews([fields, saveButton, cancelButton, note])
         note.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         NSLayoutConstraint.activate([
             fields.topAnchor.constraint(equalTo: topAnchor),

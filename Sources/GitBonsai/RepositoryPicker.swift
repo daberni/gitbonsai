@@ -40,31 +40,26 @@ final class RepositoryPicker: NSObject, NSTableViewDataSource, NSTableViewDelega
         }
         input.onCommand = { [weak self] command in self?.handle(command) ?? false }
         input.onFocusChange = { [weak self] focused in focused ? self?.show() : self?.hide() }
-
         table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("repository")))
         table.setAccessibilityIdentifier("clone.search.results")
-        table.headerView = nil
-        table.backgroundColor = .clear
-        table.intercellSpacing = .zero
-        table.style = .plain
+        table.usePlainRows()
         table.rowHeight = M.pickerRowHeight
         table.refusesFirstResponder = true
         table.dataSource = self
         table.delegate = self
-        scroll.documentView = table
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
+        scroll.useTransparentVerticalScrolling()
         scroll.autohidesScrollers = true
-        scroll.automaticallyAdjustsContentInsets = false
-
-        let background = PickerBackground()
-        background.addSubview(scroll)
         NotificationCenter.default.addObserver(self, selector: #selector(avatarsChanged), name: AvatarStore.didChange, object: nil)
-        panel.contentView = background
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.becomesKeyOnlyIfNeeded = true
+
+        let background = PickerBackground()
+        scroll.documentView = table
+        background.addSubview(scroll)
+        panel.contentView = background
+
         reload()
     }
 

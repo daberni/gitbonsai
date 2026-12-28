@@ -20,6 +20,7 @@ final class CloneSheet: NSObject {
     private let warning = NSTextField(wrappingLabelWithString: "")
     private let progressBar = ProgressBar()
     private let progressLabel = NSTextField(labelWithString: "")
+    private lazy var progressRow = NSStackView(views: [progressBar, progressLabel])
     /// The failure of the last attempt, with git's output behind "Details".
     private let failure = NSStackView()
 
@@ -40,7 +41,6 @@ final class CloneSheet: NSObject {
     private var clonedPath: FilePath?
     /// The destination last filled in automatically; once the field differs, the user's choice stays.
     private var suggestedDestination = ""
-    private var progressRow: NSView?
 
     /// `repositories` loads the signed-in account's repositories for the search; nil without an account, and the sheet shows the URL field alone.
     init(settings: AppSettings, pasteboard: Pasteboard, trace: TraceSink, repositories: (@Sendable () async throws -> [RemoteRepository])?) {
@@ -51,14 +51,52 @@ final class CloneSheet: NSObject {
         picker = repositories == nil ? nil : RepositoryPicker()
         window = SheetWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: M.width, height: M.minimumHeight)), styleMask: [.titled], backing: .buffered, defer: true)
         super.init()
-        build()
+        let title = NSTextField(labelWithString: String(localized: "clone.sheet.title", defaultValue: "Clone Repository", bundle: .module))
+        title.font = Theme.title
+        urlField.setAccessibilityIdentifier("clone.url")
+        destinationField.setAccessibilityIdentifier("clone.destination")
+        cloneButton.setAccessibilityIdentifier("clone.submit")
+        for input in [urlInput, destinationInput] {
+            input.onChange = { [weak self] _ in self?.update() }
+        }
+        warning.font = Theme.caption
+        warning.textColor = Theme.persimmon
+        warning.isHidden = true
+        progressLabel.font = Theme.captionDigits
+        progressLabel.textColor = Theme.inkMuted
+        progressRow.orientation = .vertical
+        progressRow.alignment = .leading
+        progressRow.spacing = Theme.ActionSheet.labelSpacing
+        progressRow.isHidden = true
+        failure.orientation = .vertical
+        failure.alignment = .leading
+        failure.spacing = Theme.ActionSheet.labelSpacing
+        failure.isHidden = true
+        cloneButton.keyEquivalent = "\r"
+        cancelButton.keyEquivalent = "\u{1b}"
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = Theme.ActionSheet.rowSpacing
+        stack.edgeInsets = NSEdgeInsets(top: M.padding, left: M.padding, bottom: M.padding, right: M.padding)
+        transport.controlSize = .large
+        transport.setAccessibilityIdentifier("clone.transport")
+        optionsStack.orientation = .vertical
+        optionsStack.alignment = .leading
+        optionsStack.spacing = Theme.ActionSheet.rowSpacing
+        // The gap sits inside the group: spacing after the warning above would vanish while the warning is hidden.
+        optionsStack.edgeInsets = NSEdgeInsets(top: M.optionsGap - Theme.ActionSheet.rowSpacing, left: 0, bottom: 0, right: 0)
+        let optionsTitle = NSTextField(labelWithString: String(localized: "clone.sheet.options", defaultValue: "Options", bundle: .module, comment: "Heading above the clone sheet's submodule and shallow-clone options."))
+        optionsTitle.font = Theme.bodyStrong
+        let fieldWidth = M.width - 2 * M.padding
+        warning.preferredMaxLayoutWidth = fieldWidth
+        let buttons = NSStackView(views: [NSView(), cancelButton, cloneButton])
+        buttons.spacing = Theme.Space.s
         cloneButton.target = self
         cloneButton.action = #selector(startClone)
         cancelButton.target = self
         cancelButton.action = #selector(cancel)
         transport.target = self
         transport.action = #selector(transportChanged)
-        transport.selectedSegment = settings.clonesOverSSH ? 1 : 0
         picker?.onPick = { [weak self] _ in self?.fillPickedURL() }
         picker?.onListShown = { [weak self] shown in
             self?.cloneButton.keyEquivalent = shown ? "" : "\r"
@@ -66,6 +104,36 @@ final class CloneSheet: NSObject {
         }
         window.onCancel = { [weak self] in self?.cancel() }
         window.onReturn = { [weak self] in self?.startClone() }
+
+        progressBar.heightAnchor.constraint(equalToConstant: M.barHeight).isActive = true
+        stack.addArrangedSubview(title)
+        stack.setCustomSpacing(M.sectionGap, after: title)
+        if let picker {
+            stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.repository", defaultValue: "GitHub", bundle: .module, comment: "Label of the clone sheet's search through the signed-in account's repositories."), picker.input))
+            let urlRow = NSStackView(views: [urlInput, transport])
+            urlRow.spacing = Theme.ActionSheet.labelSpacing
+            urlInput.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.url", defaultValue: "URL", bundle: .module), urlRow))
+        } else {
+            stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.url", defaultValue: "URL", bundle: .module), urlInput))
+        }
+        stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.destination", defaultValue: "Destination", bundle: .module, comment: "Label of the clone sheet's folder field."), destinationInput))
+        stack.addArrangedSubview(warning)
+        optionsStack.addArrangedSubview(optionsTitle)
+        optionsStack.addArrangedSubview(submodules)
+        optionsStack.addArrangedSubview(shallow)
+        stack.addArrangedSubview(optionsStack)
+        stack.setCustomSpacing(M.sectionGap, after: optionsStack)
+        stack.addArrangedSubview(progressRow)
+        stack.addArrangedSubview(failure)
+        stack.addArrangedSubview(buttons)
+        for view in [warning, progressRow, progressBar, failure, buttons] as [NSView] {
+            view.widthAnchor.constraint(equalToConstant: fieldWidth).isActive = true
+        }
+        window.contentView = stack
+        window.initialFirstResponder = urlField
+
+        transport.selectedSegment = settings.clonesOverSSH ? 1 : 0
         if let pasted = pasteboard.string()?.trimmingCharacters(in: .whitespacesAndNewlines), CloneSource.isCloneable(pasted) {
             urlField.stringValue = pasted
         }
@@ -99,80 +167,6 @@ final class CloneSheet: NSObject {
         window.endSheet(with: .OK)
     }
 
-    // MARK: - Layout
-
-    private func build() {
-        let title = NSTextField(labelWithString: String(localized: "clone.sheet.title", defaultValue: "Clone Repository", bundle: .module))
-        title.font = Theme.title
-        urlField.setAccessibilityIdentifier("clone.url")
-        destinationField.setAccessibilityIdentifier("clone.destination")
-        cloneButton.setAccessibilityIdentifier("clone.submit")
-        for input in [urlInput, destinationInput] {
-            input.onChange = { [weak self] _ in self?.update() }
-        }
-        warning.font = Theme.caption
-        warning.textColor = Theme.persimmon
-        warning.isHidden = true
-        progressBar.heightAnchor.constraint(equalToConstant: M.barHeight).isActive = true
-        progressLabel.font = Theme.captionDigits
-        progressLabel.textColor = Theme.inkMuted
-        let progress = NSStackView(views: [progressBar, progressLabel])
-        progress.orientation = .vertical
-        progress.alignment = .leading
-        progress.spacing = Theme.ActionSheet.labelSpacing
-        progress.isHidden = true
-        progressRow = progress
-        failure.orientation = .vertical
-        failure.alignment = .leading
-        failure.spacing = Theme.ActionSheet.labelSpacing
-        failure.isHidden = true
-        cloneButton.keyEquivalent = "\r"
-        cancelButton.keyEquivalent = "\u{1b}"
-        let buttons = NSStackView(views: [NSView(), cancelButton, cloneButton])
-        buttons.spacing = Theme.Space.s
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = Theme.ActionSheet.rowSpacing
-        stack.edgeInsets = NSEdgeInsets(top: M.padding, left: M.padding, bottom: M.padding, right: M.padding)
-        stack.addArrangedSubview(title)
-        stack.setCustomSpacing(M.sectionGap, after: title)
-        if let picker {
-            stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.repository", defaultValue: "GitHub", bundle: .module, comment: "Label of the clone sheet's search through the signed-in account's repositories."), picker.input))
-            transport.controlSize = .large
-            transport.setAccessibilityIdentifier("clone.transport")
-            let urlRow = NSStackView(views: [urlInput, transport])
-            urlRow.spacing = Theme.ActionSheet.labelSpacing
-            urlInput.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.url", defaultValue: "URL", bundle: .module), urlRow))
-        } else {
-            stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.url", defaultValue: "URL", bundle: .module), urlInput))
-        }
-        stack.addArrangedSubview(row(LocalizedStringResource("clone.sheet.destination", defaultValue: "Destination", bundle: .module, comment: "Label of the clone sheet's folder field."), destinationInput))
-        stack.addArrangedSubview(warning)
-        optionsStack.orientation = .vertical
-        optionsStack.alignment = .leading
-        optionsStack.spacing = Theme.ActionSheet.rowSpacing
-        optionsStack.addArrangedSubview(submodules)
-        optionsStack.addArrangedSubview(shallow)
-        let optionsTitle = NSTextField(labelWithString: String(localized: "clone.sheet.options", defaultValue: "Options", bundle: .module, comment: "Heading above the clone sheet's submodule and shallow-clone options."))
-        optionsTitle.font = Theme.bodyStrong
-        optionsStack.insertArrangedSubview(optionsTitle, at: 0)
-        // The gap sits inside the group: spacing after the warning above would vanish while the warning is hidden.
-        optionsStack.edgeInsets = NSEdgeInsets(top: M.optionsGap - Theme.ActionSheet.rowSpacing, left: 0, bottom: 0, right: 0)
-        stack.addArrangedSubview(optionsStack)
-        stack.setCustomSpacing(M.sectionGap, after: optionsStack)
-        stack.addArrangedSubview(progress)
-        stack.addArrangedSubview(failure)
-        stack.addArrangedSubview(buttons)
-        let fieldWidth = M.width - 2 * M.padding
-        for view in [warning, progress, progressBar, failure, buttons] as [NSView] {
-            view.widthAnchor.constraint(equalToConstant: fieldWidth).isActive = true
-        }
-        warning.preferredMaxLayoutWidth = fieldWidth
-        window.contentView = stack
-        window.initialFirstResponder = urlField
-    }
-
     /// Over SSH or HTTPS: the choice is kept for the next clone and applies to the repository already picked.
     @objc private func transportChanged() {
         settings.clonesOverSSH = transport.selectedSegment == 1
@@ -197,7 +191,7 @@ final class CloneSheet: NSObject {
     private func showRunning(_ running: Bool) {
         for control in [urlField, destinationField, submodules, shallow, cloneButton, transport] as [NSControl] { control.isEnabled = !running }
         picker?.input.field.isEnabled = !running
-        progressRow?.isHidden = !running
+        progressRow.isHidden = !running
         if running {
             failure.isHidden = true
             progressBar.fraction = 0

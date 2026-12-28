@@ -52,8 +52,9 @@ final class RepositoryViewController: NSObject {
     let statusLabel = NSTextField(labelWithString: "")
 
     /// Detail panel, and below it the commit form for the working directory.
-    var rightColumn: ColumnWithBottomBar!
-    var split: PanelSplitView!
+    let rightColumn: ColumnWithBottomBar
+    let historyColumn: HistoryColumnView
+    let split: PanelSplitView
     /// The panel widths of the window, shared with its other tabs.
     var panelWidths: PanelWidths {
         get { split.widths }
@@ -65,7 +66,7 @@ final class RepositoryViewController: NSObject {
     /// Takes the diff's place while several files are selected.
     let stackedDiff: StackedDiffController
     /// Takes the diff's place for a file with unresolved conflicts.
-    private(set) var conflicts: ConflictViewController!
+    let conflicts: ConflictViewController
 
     var toast: Toast { context.toast }
     var prompter: any Prompting { context.prompter }
@@ -111,7 +112,7 @@ final class RepositoryViewController: NSObject {
     let reset: ResetUseCase
     let savePatch: SavePatchUseCase
     let squash: SquashUseCase
-    private(set) var inlineReword: RewordUseCase!
+    let inlineReword: RewordUseCase
 
     // MARK: - Remotes and synchronization
 
@@ -197,16 +198,40 @@ final class RepositoryViewController: NSObject {
         let diffModel = DiffViewModel(worktree: model.state.worktree, trace: context.app.trace, preferences: DiffPreferences(defaults: context.app.persistence.defaults))
         diff = DiffViewController(staging: staging, model: diffModel)
         stackedDiff = StackedDiffController(staging: staging, model: diffModel)
+        conflicts = ConflictViewController(context: context, resolver: conflictResolution, tools: conflictTools)
+        inlineReword = RewordUseCase(context: context.repositoryContext, host: detail, rebase: interactiveRebase)
+        historyColumn = HistoryColumnView(banner: operationBanner.view, pane: historyPane)
+        rightColumn = ColumnWithBottomBar(content: detail, bar: commitFormController.view)
+        split = PanelSplitView(sidebar: GlassPanelView(content: sidebar, side: .leading), history: historyColumn, detail: GlassPanelView(content: rightColumn, side: .trailing))
         super.init()
         commit.delegate = self
         context.lifecycle.view = view
-        conflicts = ConflictViewController(context: context, resolver: conflictResolution, tools: conflictTools)
-        inlineReword = RewordUseCase(context: context.repositoryContext, host: detail, rebase: interactiveRebase)
+        statusLabel.font = Theme.captionDigits
+        statusLabel.textColor = Theme.inkMuted
         wire()
         layout()
-        bind()
+        viewModel.onStatusLine = { [weak self] line in
+            self?.statusLabel.stringValue = line.text
+            self?.statusLabel.toolTip = line.rawHistoryFailure
+        }
+        viewModel.loader.onChange = { [weak self] change in self?.route(change) }
+
+        applySettings()
+        historyPane.show(history.view)
+        detail.showNothing()
+        showPanelToggles()
         viewModel.loader.load()
-        startKeepingCurrent()
+
+        // File watching, reconciling and automatic fetches; the lifecycle owns them and stops them when the tab closes.
+        let lifecycle = context.lifecycle
+        let autoFetch = AutoFetchScheduler(fetch: { [weak self] in await self?.fetch.fetch(.allRemotes, background: true) }, lastFetch: { [weak self] in self?.viewModel.loader.lastFetch }, situation: { [weak self] in await self?.autoFetchSituation() ?? .init(hasRemote: false, operationInProgress: false, fetchRunning: false) }, isVisible: { [weak lifecycle] in lifecycle?.isVisible ?? false }, settings: context.settings, trace: context.app.trace)
+        let reconciler = TabReconciler(name: viewModel.repositoryName, refresh: { [weak self] in
+            self?.workingDirectoryShownDuringReconcile = false
+            return await self?.viewModel.loader.reconcile() ?? .loading
+        }, isVisible: { [weak lifecycle] in lifecycle?.isVisible ?? false }, trace: context.app.trace)
+        reconciler.onReconciled = { [weak self] in self?.reconciled() }
+        lifecycle.start(autoFetch: autoFetch, reconciler: reconciler)
+        lifecycle.watch(viewModel.state.worktree)
     }
 
     private func makeFileMenus() -> FileMenus {
@@ -222,19 +247,6 @@ final class RepositoryViewController: NSObject {
         } reportOpenError: { [weak self] in
             self?.reportOpenInEditorError($0)
         }
-    }
-
-    /// File watching, reconciling and automatic fetches; the lifecycle owns them and stops them when the tab closes.
-    private func startKeepingCurrent() {
-        let lifecycle = context.lifecycle
-        let autoFetch = AutoFetchScheduler(fetch: { [weak self] in await self?.fetch.fetch(.allRemotes, background: true) }, lastFetch: { [weak self] in self?.viewModel.loader.lastFetch }, situation: { [weak self] in await self?.autoFetchSituation() ?? .init(hasRemote: false, operationInProgress: false, fetchRunning: false) }, isVisible: { [weak lifecycle] in lifecycle?.isVisible ?? false }, settings: context.settings, trace: context.app.trace)
-        let reconciler = TabReconciler(name: viewModel.repositoryName, refresh: { [weak self] in
-            self?.workingDirectoryShownDuringReconcile = false
-            return await self?.viewModel.loader.reconcile() ?? .loading
-        }, isVisible: { [weak lifecycle] in lifecycle?.isVisible ?? false }, trace: context.app.trace)
-        reconciler.onReconciled = { [weak self] in self?.reconciled() }
-        lifecycle.start(autoFetch: autoFetch, reconciler: reconciler)
-        lifecycle.watch(viewModel.state.worktree)
     }
 
     /// The tab became the one its window shows.
@@ -296,14 +308,6 @@ final class RepositoryViewController: NSObject {
     }
 
     // MARK: Binding
-
-    private func bind() {
-        viewModel.onStatusLine = { [weak self] line in
-            self?.statusLabel.stringValue = line.text
-            self?.statusLabel.toolTip = line.rawHistoryFailure
-        }
-        viewModel.loader.onChange = { [weak self] change in self?.route(change) }
-    }
 
     private func route(_ change: RepositoryLoader.Change) {
         switch change {

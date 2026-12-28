@@ -5,21 +5,6 @@ import Hosting
 
 /// Connects the tab's parts and controllers to each other.
 extension RepositoryViewController {
-    func sidebarMenu(for subject: SidebarMenuSubject) -> [[MenuEntry]] {
-        switch subject {
-        case .branch(let ref): menuGuardingHeadMoves(branchMenuSections(ref, in: .sidebar).groups)
-        case .worktree(let info, let isCurrent): menuGuardingHeadMoves(worktreeMenuSections(info.worktree, isShown: isCurrent).groups)
-        case .remote(let remote): remoteMenu(remote)
-        }
-    }
-
-    func menuGuardingHeadMoves(_ groups: [[MenuEntry]]) -> [[MenuEntry]] {
-        let reason = CommandRules.movingHead(operation: viewModel.state.operationProgress?.kind)?.reason.text
-        return MenuEntry.blockingHeadMoves(groups, because: reason)
-    }
-
-    // MARK: Wiring
-
     func wire() {
         toolbar.fetchMenu = { [weak self] in
             guard let self else { return MenuAdapter.menu([]) }
@@ -51,8 +36,18 @@ extension RepositoryViewController {
             guard let self else { return }
             sidebar.reload(from: sidebarModel)
         }
+        toolbar.onToggleSidebar = { [weak self] in self?.split.toggleSidebar() }
+        toolbar.onToggleDetail = { [weak self] in self?.split.toggleDetail() }
         toolbar.onCancelRemote = { [weak self] kind in self?.viewModel.state.remoteActivity.cancel(kind) }
         toolbar.connectSearch(to: history)
+
+        split.onVisibilityChange = { [weak self] in self?.showPanelToggles() }
+        split.onHistoryInsets = { [weak self] leading, trailing in self?.historyColumn.sideInsets = (leading, trailing) }
+        operationBanner.onVisibilityChange = { [weak self] hidden in self?.historyColumn.showsBanner = !hidden }
+        historyPane.spanning = [
+            (history.view, { [weak self] insets in self?.history.columnsController.setInsets(leading: insets.leading, trailing: insets.trailing) }),
+            (diff.view, { [weak self] insets in self?.diff.sideInsets = insets }),
+        ]
 
         sidebar.onSelectCommit = { [weak self] sha in self?.history.navigate(to: sha) }
         sidebar.onCheckout = { [weak self] target in self?.checkout.perform(target) }
@@ -98,7 +93,6 @@ extension RepositoryViewController {
             guard let settings = self?.context.settings else { return }
             settings.fileListLayout = settings.fileListLayout == .flat ? .tree : .flat
         }
-        applySettings()
         appObservers.observe(AppSettings.didChange, object: context.settings) { [weak self] in self?.applySettings() }
         detail.files.onToggleFiles = { [weak self] in
             guard let self else { return }
@@ -127,7 +121,6 @@ extension RepositoryViewController {
         }
         inlineReword.onRewritten = { [weak self] old, new in self?.history.followRewrite(of: old, to: new) }
         inlineReword.onClosed = { [weak self] in self?.messageEditingClosed() }
-        detail.showNothing()
         staging.onChange = { [weak self] in self?.filesDidChange() }
         diff.onClose = { [weak self] in self?.showGraph() }
         diff.onWrapsLinesChange = { [weak self] in self?.context.settings.wrapsLines = $0 }
@@ -176,7 +169,7 @@ extension RepositoryViewController {
     }
 
     /// Hands the views the settings they follow.
-    private func applySettings() {
+    func applySettings() {
         detail.files.layout = context.settings.fileListLayout
         diff.wrapping = context.settings.wrapsLines ? .view : .none
         stackedDiff.wrapsLines = context.settings.wrapsLines

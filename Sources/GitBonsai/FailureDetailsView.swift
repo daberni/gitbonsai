@@ -13,9 +13,8 @@ final class FailureDetailsView: NSView {
     private let box = FieldBox()
     private let scroll = NSScrollView()
     private let details: String
-    private var boxHeight: NSLayoutConstraint!
-    private var collapsedBottom: NSLayoutConstraint!
-    private var expandedBottom: NSLayoutConstraint!
+    private lazy var collapsedBottom = disclosure.bottomAnchor.constraint(equalTo: bottomAnchor)
+    private lazy var expandedBottom = box.bottomAnchor.constraint(equalTo: bottomAnchor)
     /// The sheet fits itself again, so it grows or shrinks with the details.
     var onToggle: (() -> Void)?
 
@@ -25,7 +24,6 @@ final class FailureDetailsView: NSView {
         self.details = details
         self.pasteboard = pasteboard
         super.init(frame: .zero)
-        translatesAutoresizingMaskIntoConstraints = false
         disclosure.imagePosition = .imageLeading
         disclosure.imageHugsTitle = true
         disclosure.setAccessibilityLabel(Self.outputTitle)
@@ -47,30 +45,22 @@ final class FailureDetailsView: NSView {
         output.isHorizontallyResizable = false
         output.autoresizingMask = .width
         output.textContainer?.widthTracksTextView = true
-        scroll.documentView = output
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
+        // A sheet's title bar must not push the text below the box's top edge.
+        scroll.useTransparentVerticalScrolling()
         scroll.autohidesScrollers = true
-        scroll.borderType = .noBorder
-        // A sheet's title bar would otherwise push the text below the box's top edge.
-        scroll.automaticallyAdjustsContentInsets = false
-        scroll.contentInsets = NSEdgeInsetsZero
         // The rounded box clips the scrolled text to its corners.
         scroll.contentView.wantsLayer = true
         scroll.wantsLayer = true
         scroll.layer?.cornerRadius = Theme.Control.radius
         scroll.layer?.masksToBounds = true
 
-        for view in [disclosure, copyButton, box] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
+        translatesAutoresizingMaskIntoConstraints = false
+        scroll.documentView = output
+        addConstrainedSubviews([disclosure, copyButton, box])
         scroll.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(scroll)
         let inset = Theme.Stroke.hairline
-        boxHeight = box.heightAnchor.constraint(equalToConstant: boxHeight(width: width))
-        collapsedBottom = disclosure.bottomAnchor.constraint(equalTo: bottomAnchor)
-        expandedBottom = box.bottomAnchor.constraint(equalTo: bottomAnchor)
+        scroll.pinEdges(to: box, inset: inset)
         NSLayoutConstraint.activate([
             widthAnchor.constraint(equalToConstant: width),
             disclosure.topAnchor.constraint(equalTo: topAnchor),
@@ -80,12 +70,9 @@ final class FailureDetailsView: NSView {
             box.topAnchor.constraint(equalTo: disclosure.bottomAnchor, constant: M.outputGap),
             box.leadingAnchor.constraint(equalTo: leadingAnchor),
             box.trailingAnchor.constraint(equalTo: trailingAnchor),
-            boxHeight,
-            scroll.topAnchor.constraint(equalTo: box.topAnchor, constant: inset),
-            scroll.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -inset),
-            scroll.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: inset),
-            scroll.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -inset),
+            box.heightAnchor.constraint(equalToConstant: boxHeight(width: width)),
         ])
+
         isExpanded = false
     }
 

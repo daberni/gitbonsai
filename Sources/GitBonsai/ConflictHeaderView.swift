@@ -91,7 +91,6 @@ final class ConflictHeaderView: BarView {
         changes.font = Theme.captionDigits
         changes.textColor = Theme.inkMuted
         changes.setContentCompressionResistancePriority(.required, for: .horizontal)
-        showResolveTool(nil, mergeTool: nil, mergeToolBlocker: nil)
         indicator.font = Theme.monoStrong
         indicator.textColor = Theme.persimmon
         indicator.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -114,58 +113,6 @@ final class ConflictHeaderView: BarView {
             button.keyEquivalent = String(Character(UnicodeScalar(UInt16(key))!))
             button.keyEquivalentModifierMask = [.command, .option]
         }
-        configureWholeFile()
-        mergeWords.image = NSImage(systemSymbolName: "wand.and.stars", accessibilityDescription: nil)
-        mergeWords.imagePosition = .imageOnly
-        mergeWords.setAccessibilityLabel(String(localized: "conflict.mergeWords", defaultValue: "Merge simple conflicts", bundle: .module, comment: "Button that merges conflicts word by word where both sides changed different words of the same lines"))
-        mergeWords.bezelStyle = .rounded
-        mergeWords.toolTip = mergeWordsToolTip
-        mergeWords.target = self
-        mergeWords.action = #selector(runMergeWords(_:))
-        nonConflictingLabel.font = Theme.caption
-        nonConflictingLabel.textColor = Theme.inkMuted
-        nonConflictingChoice.target = self
-        nonConflictingChoice.action = #selector(chooseNonConflicting(_:))
-        nonConflictingChoice.setAccessibilityIdentifier("conflict.nonConflicting")
-        nonConflicting.setViews([nonConflictingLabel, nonConflictingChoice], in: .leading)
-        nonConflicting.spacing = Theme.Space.s
-        nonConflicting.toolTip = String(localized: "conflict.nonConflicting.toolTip", defaultValue: "Put the changes only one side made back into the result", bundle: .module, comment: "Tooltip of the segments that take the non-conflicting changes of one or both sides")
-        markResolved.target = self
-        markResolved.action = #selector(runMarkResolved(_:))
-        let closeSymbol = NSImage.SymbolConfiguration(pointSize: Theme.Icon.small, weight: .medium)
-        close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "diff.toolbar.close", defaultValue: "Close", bundle: .module))?.withSymbolConfiguration(closeSymbol)
-        close.bezelStyle = .rounded
-        close.toolTip = String(localized: "diff.toolbar.closeToolTip", defaultValue: "Close (Esc)", bundle: .module)
-        close.target = self
-        close.action = #selector(goBack(_:))
-        close.keyEquivalent = "\u{1b}"
-
-        leading.setViews([indicator, title, badge], in: .leading)
-        leading.spacing = Theme.Space.m
-        leading.setCustomSpacing(Theme.Space.s, after: indicator)
-        trailing.setViews([changes, counter, previous, next, mergeWords, nonConflicting, wholeFile, resolve, markResolved, close], in: .leading)
-        trailing.spacing = Theme.Space.s
-        trailing.setCustomSpacing(Theme.Space.m, after: next)
-        trailing.setCustomSpacing(Theme.Space.m, after: markResolved)
-        for stack in [leading, trailing] {
-            // Hidden elements take no room, so the bar can tell what fits.
-            stack.detachesHiddenViews = true
-            stack.orientation = .horizontal
-            stack.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(stack)
-        }
-        NSLayoutConstraint.activate([
-            leading.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
-            leading.centerYAnchor.constraint(equalTo: centerYAnchor),
-            trailing.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
-            trailing.centerYAnchor.constraint(equalTo: centerYAnchor),
-            leading.trailingAnchor.constraint(lessThanOrEqualTo: trailing.leadingAnchor, constant: -Theme.Space.m),
-        ])
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    private func configureWholeFile() {
         wholeFile.bezelStyle = .rounded
         let face = NSMenuItem(title: String(localized: "conflict.wholeFile", defaultValue: "Open conflicts", bundle: .module, comment: "Pull-down that resolves every open conflict of the file the same way"), action: nil, keyEquivalent: "")
         wholeFile.menu?.addItem(face)
@@ -181,7 +128,56 @@ final class ConflictHeaderView: BarView {
             item.representedObject = order
             wholeFile.menu?.addItem(item)
         }
+        mergeWords.image = NSImage(systemSymbolName: "wand.and.stars", accessibilityDescription: nil)
+        mergeWords.imagePosition = .imageOnly
+        mergeWords.setAccessibilityLabel(String(localized: "conflict.mergeWords", defaultValue: "Merge simple conflicts", bundle: .module, comment: "Button that merges conflicts word by word where both sides changed different words of the same lines"))
+        mergeWords.bezelStyle = .rounded
+        mergeWords.toolTip = mergeWordsToolTip
+        mergeWords.target = self
+        mergeWords.action = #selector(runMergeWords(_:))
+        nonConflictingLabel.font = Theme.caption
+        nonConflictingLabel.textColor = Theme.inkMuted
+        nonConflictingChoice.target = self
+        nonConflictingChoice.action = #selector(chooseNonConflicting(_:))
+        nonConflictingChoice.setAccessibilityIdentifier("conflict.nonConflicting")
+        nonConflicting.spacing = Theme.Space.s
+        nonConflicting.toolTip = String(localized: "conflict.nonConflicting.toolTip", defaultValue: "Put the changes only one side made back into the result", bundle: .module, comment: "Tooltip of the segments that take the non-conflicting changes of one or both sides")
+        markResolved.target = self
+        markResolved.action = #selector(runMarkResolved(_:))
+        let closeSymbol = NSImage.SymbolConfiguration(pointSize: Theme.Icon.small, weight: .medium)
+        close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "diff.toolbar.close", defaultValue: "Close", bundle: .module))?.withSymbolConfiguration(closeSymbol)
+        close.bezelStyle = .rounded
+        close.toolTip = String(localized: "diff.toolbar.closeToolTip", defaultValue: "Close (Esc)", bundle: .module)
+        close.target = self
+        close.action = #selector(goBack(_:))
+        close.keyEquivalent = "\u{1b}"
+        leading.spacing = Theme.Space.m
+        trailing.spacing = Theme.Space.s
+        for stack in [leading, trailing] {
+            // Hidden elements take no room, so the bar can tell what fits.
+            stack.detachesHiddenViews = true
+            stack.orientation = .horizontal
+        }
+
+        leading.setViews([indicator, title, badge], in: .leading)
+        leading.setCustomSpacing(Theme.Space.s, after: indicator)
+        nonConflicting.setViews([nonConflictingLabel, nonConflictingChoice], in: .leading)
+        trailing.setViews([changes, counter, previous, next, mergeWords, nonConflicting, wholeFile, resolve, markResolved, close], in: .leading)
+        trailing.setCustomSpacing(Theme.Space.m, after: next)
+        trailing.setCustomSpacing(Theme.Space.m, after: markResolved)
+        addConstrainedSubviews([leading, trailing])
+        NSLayoutConstraint.activate([
+            leading.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
+            leading.centerYAnchor.constraint(equalTo: centerYAnchor),
+            trailing.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
+            trailing.centerYAnchor.constraint(equalTo: centerYAnchor),
+            leading.trailingAnchor.constraint(lessThanOrEqualTo: trailing.leadingAnchor, constant: -Theme.Space.m),
+        ])
+
+        showResolveTool(nil, mergeTool: nil, mergeToolBlocker: nil)
     }
+
+    required init?(coder: NSCoder) { nil }
 
     /// The file, its kind and what there is to act on; for a file one side deleted, the badge's tooltip names what each side did.
     func show(path: String, kind: ConflictKind, content: Content) {

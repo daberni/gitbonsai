@@ -89,10 +89,7 @@ final class FileSectionHeaderView: NSTableCellView {
         links.orientation = .horizontal
         links.spacing = Theme.Space.m
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        for view in [title, links] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
+        addConstrainedSubviews([title, links])
         NSLayoutConstraint.activate([
             title.leadingAnchor.constraint(equalTo: leadingAnchor),
             title.centerYAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.FileList.sectionHeight / 2),

@@ -31,6 +31,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let store = context.sessions
         panelWidths = store.panelWidths
         let window = TabSwitchingWindow(contentRect: NSRect(origin: .zero, size: Theme.Window.defaultSize), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+        let root = FillView(color: Theme.Tabs.strip)
+        self.root = root
+        titlebar = TitlebarTabRow(window: window, root: root)
+        super.init(window: window)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.backgroundColor = Theme.Tabs.strip
@@ -40,10 +44,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.toolbarStyle = .unifiedCompact
         window.titlebarSeparatorStyle = .none
         window.minSize = Theme.Window.minimumSize
-        let root = FillView(color: Theme.Tabs.strip)
-        self.root = root
-        titlebar = TitlebarTabRow(window: window, root: root)
-        super.init(window: window)
         window.delegate = self
         window.onSwitchTab = { [weak self] forward in self?.switchTab(forward: forward) ?? false }
         frameKeeper = WindowFrameKeeper(window: window, store: store)
@@ -52,13 +52,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             guard let self else { return }
             store.savePanelWidths(panelWidths)
         }
-        buildContent()
-    }
+        tabBar.onSelect = { [weak self] index in self?.activate(index) }
+        tabBar.onClose = { [weak self] index in self?.close(index) }
+        tabBar.onNew = { [weak self] in self?.newTab() }
+        tabBar.onMove = { [weak self] from, to in self?.moveTab(from: from, to: to) }
+        content.onDropFolders = { [weak self] paths in self?.open(paths: paths, activate: paths.count - 1) }
 
-    required init?(coder: NSCoder) { nil }
-
-    private func buildContent() {
-        guard let window else { return }
         root.addSubview(content)
         content.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -69,12 +68,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         ])
         window.contentView = root
         titlebar.mount()
-        tabBar.onSelect = { [weak self] index in self?.activate(index) }
-        tabBar.onClose = { [weak self] index in self?.close(index) }
-        tabBar.onNew = { [weak self] in self?.newTab() }
-        tabBar.onMove = { [weak self] from, to in self?.moveTab(from: from, to: to) }
-        content.onDropFolders = { [weak self] paths in self?.open(paths: paths, activate: paths.count - 1) }
     }
+
+    required init?(coder: NSCoder) { nil }
 
     // MARK: Tabs
 

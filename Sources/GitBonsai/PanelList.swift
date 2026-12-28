@@ -51,8 +51,8 @@ final class PanelListView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
     private let emptyLabel = NSTextField(labelWithString: "")
     let footer = NSStackView()
     var footerButtons: [NSButton] = []
-    private var tableHeight: NSLayoutConstraint!
-    private var filterHeight: NSLayoutConstraint!
+    private lazy var tableHeight = scrollView.heightAnchor.constraint(equalToConstant: P.rowHeight)
+    private lazy var filterHeight = filterField.heightAnchor.constraint(equalToConstant: 0)
 
     /// `empty` is shown without entries, `noMatch` when the filter text matches none.
     init(title: LocalizedStringResource, empty: LocalizedStringResource, noMatch: LocalizedStringResource, filterPlaceholder: LocalizedStringResource) {
@@ -69,6 +69,7 @@ final class PanelListView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
         noteLabel.lineBreakMode = .byTruncatingTail
         noteLabel.allowsExpansionToolTips = true
         noteLabel.isHidden = true
+        noteLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         busyIndicator.style = .spinning
         busyIndicator.controlSize = .mini
         busyIndicator.isDisplayedWhenStopped = false
@@ -89,26 +90,17 @@ final class PanelListView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
         scopeControl.setAccessibilityIdentifier("panel.scopes")
         filterField.onChange = { [weak self] _ in self?.filterChanged() }
         filterField.onCommand = { [weak self] selector in self?.filterCommand(selector) ?? false }
-
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("row"))
         tableView.addTableColumn(column)
-        tableView.headerView = nil
+        tableView.usePlainRows()
         tableView.rowHeight = P.rowHeight
-        tableView.intercellSpacing = .zero
-        tableView.backgroundColor = .clear
-        tableView.style = .plain
         tableView.selectionHighlightStyle = .regular
         tableView.dataSource = self
         tableView.delegate = self
         let menu = NSMenu()
         menu.delegate = self
         tableView.menu = menu
-        scrollView.documentView = tableView
-        scrollView.hasVerticalScroller = true
-        scrollView.drawsBackground = false
-        scrollView.automaticallyAdjustsContentInsets = false
-        scrollView.contentInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
-
+        scrollView.useTransparentVerticalScrolling()
         footer.orientation = .horizontal
         footer.spacing = Theme.Space.s
 
@@ -121,13 +113,8 @@ final class PanelListView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
         header.addView(noteLabel, in: .trailing)
         header.addView(scopeControl, in: .trailing)
         header.addView(busyIndicator, in: .trailing)
-        noteLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        for view in [header, filterField, scrollView, emptyLabel, footer] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
-        tableHeight = scrollView.heightAnchor.constraint(equalToConstant: P.rowHeight)
-        filterHeight = filterField.heightAnchor.constraint(equalToConstant: 0)
+        scrollView.documentView = tableView
+        addConstrainedSubviews([header, filterField, scrollView, emptyLabel, footer])
         NSLayoutConstraint.activate([
             widthAnchor.constraint(equalToConstant: P.width),
             header.topAnchor.constraint(equalTo: topAnchor, constant: P.padding),

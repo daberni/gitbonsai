@@ -32,13 +32,14 @@ final class SidebarCellView: NSView {
         plusButton.isHidden = true
         plusButton.target = self
         plusButton.action = #selector(plusPressed(_:))
-        addSubview(plusButton)
         fetchSpinner.style = .spinning
         fetchSpinner.controlSize = .mini
         fetchSpinner.isDisplayedWhenStopped = false
-        addSubview(fetchSpinner)
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
+
+        addSubview(plusButton)
+        addSubview(fetchSpinner)
     }
 
     required init?(coder: NSCoder) { nil }

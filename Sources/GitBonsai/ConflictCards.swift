@@ -21,7 +21,6 @@ final class ConflictChoiceView: NSView {
         sentence.font = Theme.body
         sentence.textColor = Theme.ink
         sentence.setText(sides.explanation(of: conflict))
-        var views: [NSView] = [sentence]
         for action in Self.actions(for: conflict) {
             let button = PushButton(Self.title(of: action, conflict: conflict), role: action == .delete ? .quietDestructive : .standard)
             button.target = self
@@ -31,18 +30,15 @@ final class ConflictChoiceView: NSView {
         let row = NSStackView(views: buttons.map(\.1))
         row.orientation = .horizontal
         row.spacing = Theme.Space.s
-        views.append(row)
-        let stack = NSStackView(views: views)
+        let stack = NSStackView(views: [sentence, row])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = M.cardGap + Theme.Space.xs
+
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        stack.pinEdges(to: self, inset: M.cardPadding)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: M.cardPadding),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: M.cardPadding),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -M.cardPadding),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -M.cardPadding),
             sentence.widthAnchor.constraint(equalTo: stack.widthAnchor),
         ])
     }
@@ -90,12 +86,7 @@ final class ConflictFileView: NSView {
         super.init(frame: frameRect)
         viewer.translatesAutoresizingMaskIntoConstraints = false
         addSubview(viewer)
-        NSLayoutConstraint.activate([
-            viewer.topAnchor.constraint(equalTo: topAnchor),
-            viewer.leadingAnchor.constraint(equalTo: leadingAnchor),
-            viewer.trailingAnchor.constraint(equalTo: trailingAnchor),
-            viewer.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
+        viewer.pinEdges(to: self)
     }
 
     required init?(coder: NSCoder) { nil }

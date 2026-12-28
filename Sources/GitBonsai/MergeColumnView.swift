@@ -141,18 +141,18 @@ final class MergeColumnView: NSTextView, NSTextViewDelegate {
 /// The line numbers of a column, over the left edge of its scroll view: they stay in place while the column scrolls sideways and follow it up and down.
 final class LineNumberMargin: NSView {
     private weak var column: MergeColumnView?
-    private var width: NSLayoutConstraint!
+    private lazy var width = widthAnchor.constraint(equalToConstant: 0)
 
     init(column: MergeColumnView) {
         self.column = column
         super.init(frame: .zero)
-        translatesAutoresizingMaskIntoConstraints = false
-        width = widthAnchor.constraint(equalToConstant: 0)
-        width.isActive = true
         column.onNumbersChanged = { [weak self] in
             self?.width.constant = column.numberWidth
             self?.needsDisplay = true
         }
+
+        translatesAutoresizingMaskIntoConstraints = false
+        width.isActive = true
     }
 
     required init?(coder: NSCoder) { nil }

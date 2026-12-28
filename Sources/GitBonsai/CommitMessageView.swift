@@ -4,7 +4,7 @@ import AppKit
 /// A commit's message in the detail panel, subject and body as one selectable text: as tall as it is up to a maximum, and scrolling inside beyond it as one block, so a long message neither pushes the files down nor gets a scroller of its own beside the subject.
 final class CommitMessageView: NSScrollView {
     private let text = NSTextView()
-    private var height: NSLayoutConstraint!
+    private lazy var height = heightAnchor.constraint(equalToConstant: 0)
     /// A click asks to edit the message.
     var onClick: (() -> Void)? {
         didSet { clicks.action = onClick }
@@ -44,12 +44,12 @@ final class CommitMessageView: NSScrollView {
         text.isVerticallyResizable = true
         text.isHorizontallyResizable = false
         text.autoresizingMask = [.width]
-        documentView = text
         drawsBackground = false
         hasVerticalScroller = true
         autohidesScrollers = true
+
+        documentView = text
         translatesAutoresizingMaskIntoConstraints = false
-        height = heightAnchor.constraint(equalToConstant: 0)
         height.isActive = true
     }
 

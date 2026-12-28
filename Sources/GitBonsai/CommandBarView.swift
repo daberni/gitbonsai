@@ -48,11 +48,43 @@ final class CommandBarPanel: NSView {
     private let scroll = NSScrollView()
     private let glass = NSGlassEffectView()
     private let emptyLabel = NSTextField(labelWithString: String(localized: "commandBar.list.noMatches", defaultValue: "No matching commands", bundle: .module))
-    private var listHeight: NSLayoutConstraint!
+    private lazy var listHeight = scroll.heightAnchor.constraint(equalToConstant: C.rowHeight)
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        build()
+        glass.cornerRadius = Theme.Radius.lg
+        search.onChange = { [weak self] text in self?.onQuery?(text) }
+        search.onCommand = { [weak self] command in self?.onCommand?(command) ?? false }
+        table.addTableColumn(NSTableColumn(identifier: .init("command")))
+        table.usePlainRows()
+        table.rowHeight = C.rowHeight
+        table.selectionHighlightStyle = .regular
+        table.refusesFirstResponder = true
+        scroll.useTransparentVerticalScrolling()
+        scroll.autohidesScrollers = true
+        emptyLabel.font = Theme.body
+        emptyLabel.textColor = Theme.inkMuted
+        emptyLabel.isHidden = true
+
+        let content = NSView()
+        glass.contentView = content
+        glass.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(glass)
+        scroll.documentView = table
+        content.addConstrainedSubviews([search, scroll, emptyLabel])
+        glass.pinEdges(to: self)
+        NSLayoutConstraint.activate([
+            search.topAnchor.constraint(equalTo: content.topAnchor, constant: C.padding),
+            search.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: C.padding),
+            search.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -C.padding),
+            scroll.topAnchor.constraint(equalTo: search.bottomAnchor, constant: C.listGap),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: C.listInset),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -C.listInset),
+            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -C.listInset),
+            listHeight,
+            emptyLabel.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
+            emptyLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: C.padding + C.rowPadding),
+        ])
     }
 
     required init?(coder: NSCoder) { nil }
@@ -74,57 +106,6 @@ final class CommandBarPanel: NSView {
             tint = NSColor(cgColor: Theme.surface1.withAlphaComponent(C.glassTint).cgColor) ?? tint
         }
         glass.tintColor = tint
-    }
-
-    private func build() {
-        let content = NSView()
-        glass.cornerRadius = Theme.Radius.lg
-        glass.contentView = content
-        glass.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(glass)
-
-        search.onChange = { [weak self] text in self?.onQuery?(text) }
-        search.onCommand = { [weak self] command in self?.onCommand?(command) ?? false }
-        table.addTableColumn(NSTableColumn(identifier: .init("command")))
-        table.headerView = nil
-        table.backgroundColor = .clear
-        table.intercellSpacing = .zero
-        table.style = .plain
-        table.rowHeight = C.rowHeight
-        table.selectionHighlightStyle = .regular
-        table.refusesFirstResponder = true
-        scroll.documentView = table
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.borderType = .noBorder
-        scroll.automaticallyAdjustsContentInsets = false
-        scroll.contentInsets = NSEdgeInsetsZero
-        emptyLabel.font = Theme.body
-        emptyLabel.textColor = Theme.inkMuted
-        emptyLabel.isHidden = true
-
-        for view in [search, scroll, emptyLabel] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            content.addSubview(view)
-        }
-        listHeight = scroll.heightAnchor.constraint(equalToConstant: C.rowHeight)
-        NSLayoutConstraint.activate([
-            glass.topAnchor.constraint(equalTo: topAnchor),
-            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
-            glass.trailingAnchor.constraint(equalTo: trailingAnchor),
-            glass.bottomAnchor.constraint(equalTo: bottomAnchor),
-            search.topAnchor.constraint(equalTo: content.topAnchor, constant: C.padding),
-            search.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: C.padding),
-            search.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -C.padding),
-            scroll.topAnchor.constraint(equalTo: search.bottomAnchor, constant: C.listGap),
-            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: C.listInset),
-            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -C.listInset),
-            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -C.listInset),
-            listHeight,
-            emptyLabel.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
-            emptyLabel.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: C.padding + C.rowPadding),
-        ])
     }
 
     /// The mode pill at the start of the field while a second step is open, such as "Go to Ref"; nil for the root list.

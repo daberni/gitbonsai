@@ -46,7 +46,6 @@ final class SettingsWindowController: NSWindowController {
     let model: SettingsModel
     private let tabs = SettingsTabs()
 
-
     init(settings: AppSettings, accounts: AccountsModel, updater: Updater?) {
         model = SettingsModel(settings: settings, updater: updater)
         tabs.tabStyle = .toolbar
@@ -65,11 +64,11 @@ final class SettingsWindowController: NSWindowController {
         tabs.selectedTabViewItemIndex = Section.allCases.firstIndex(of: last) ?? 0
         tabs.onSelect = { settings.lastSettingsSection = $0 }
         let window = NSWindow(contentViewController: tabs)
+        super.init(window: window)
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
         window.title = last.title
         window.isReleasedWhenClosed = false
-        super.init(window: window)
         window.center()
     }
 

@@ -17,6 +17,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
     private let search: TextInput
     private let table = NSTableView()
     private let scroll = NSScrollView()
+    private lazy var scrollHeight = scroll.heightAnchor.constraint(equalToConstant: R.rowHeight)
     private let popover = NSPopover()
     private let worktree: Worktree?
     private var catalog = RefCatalog(refs: RefListing(), current: [])
@@ -38,47 +39,24 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
         search = TextInput(placeholder: placeholder)
         super.init()
         button.onOpen = { [weak self] in self?.open() }
-        buildPanel()
-    }
-
-    /// Replaces what the picker offers and chooses `selection`.
-    func setCatalog(_ catalog: RefCatalog, selection: RefCatalog.Item?) {
-        self.catalog = catalog
-        self.selection = selection
-    }
-
-    // MARK: Panel
-
-    private func buildPanel() {
         search.onChange = { [weak self] _ in self?.queryChanged() }
         search.onCommand = { [weak self] command in self?.handle(command) ?? false }
-
-        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("ref"))
-        table.addTableColumn(column)
+        table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("ref")))
         table.setAccessibilityIdentifier("refPicker.results")
-        table.headerView = nil
-        table.backgroundColor = .clear
-        table.intercellSpacing = .zero
-        table.style = .plain
+        table.usePlainRows()
         table.selectionHighlightStyle = .regular
         table.refusesFirstResponder = true
         table.dataSource = self
         table.delegate = self
-        scroll.documentView = table
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
+        // The popover's safe area must not push the first section header under the search field.
+        scroll.useTransparentVerticalScrolling()
         scroll.autohidesScrollers = true
-        scroll.borderType = .noBorder
-        // The popover's safe area would otherwise push the first section header under the search field.
-        scroll.automaticallyAdjustsContentInsets = false
-        scroll.contentInsets = NSEdgeInsetsZero
+        popover.behavior = .transient
+        popover.delegate = self
 
         let content = NSView()
-        for view in [search, scroll] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            content.addSubview(view)
-        }
-        scrollHeight = scroll.heightAnchor.constraint(equalToConstant: R.rowHeight)
+        scroll.documentView = table
+        content.addConstrainedSubviews([search, scroll])
         NSLayoutConstraint.activate([
             content.widthAnchor.constraint(equalToConstant: R.panelWidth),
             search.topAnchor.constraint(equalTo: content.topAnchor, constant: R.panelPadding),
@@ -93,11 +71,15 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
         let controller = NSViewController()
         controller.view = content
         popover.contentViewController = controller
-        popover.behavior = .transient
-        popover.delegate = self
     }
 
-    private var scrollHeight: NSLayoutConstraint!
+    /// Replaces what the picker offers and chooses `selection`.
+    func setCatalog(_ catalog: RefCatalog, selection: RefCatalog.Item?) {
+        self.catalog = catalog
+        self.selection = selection
+    }
+
+    // MARK: Panel
 
     private func open() {
         guard !popover.isShown, button.window != nil else { return }

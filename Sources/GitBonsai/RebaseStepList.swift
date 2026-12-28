@@ -22,7 +22,6 @@ final class RebaseStepList: NSObject, NSTableViewDataSource, NSTableViewDelegate
         columns = RebaseColumns.load(from: store)
         self.model = model
         super.init()
-        table.addTableColumn(column)
         header.frame.size.height = Theme.InteractiveRebase.headerHeight
         table.headerView = header
         table.rowHeight = Theme.InteractiveRebase.rowHeight
@@ -42,21 +41,11 @@ final class RebaseStepList: NSObject, NSTableViewDataSource, NSTableViewDelegate
         table.dividers = { [weak self] in self.map { $0.columns.dividers(in: $0.visibleWidth) } ?? [] }
         table.onDrag = { [weak self] column, x in self?.resize(column, to: x) }
         header.onDrag = { [weak self] column, x in self?.resize(column, to: x) }
-        scrollView.documentView = table
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.borderType = .noBorder
         scrollView.drawsBackground = false
-        // The guide lies over the visible rows and does not scroll; its boundaries are shifted by the sideways scroll.
-        guide.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.addSubview(guide)
-        NSLayoutConstraint.activate([
-            guide.topAnchor.constraint(equalTo: scrollView.topAnchor),
-            guide.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor),
-            guide.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor),
-            guide.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor),
-        ])
         guide.positions = { [weak self] _ in
             guard let self else { return [] }
             let offset = scrollView.contentView.bounds.minX
@@ -66,6 +55,13 @@ final class RebaseStepList: NSObject, NSTableViewDataSource, NSTableViewDelegate
         scrollView.contentView.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
         NotificationCenter.default.addObserver(self, selector: #selector(clipChanged), name: NSView.frameDidChangeNotification, object: scrollView.contentView)
+
+        table.addTableColumn(column)
+        scrollView.documentView = table
+        // The guide lies over the visible rows and does not scroll; its boundaries are shifted by the sideways scroll.
+        guide.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.addSubview(guide)
+        guide.pinEdges(to: scrollView)
     }
 
     /// The width the rows fill when the columns need no more.

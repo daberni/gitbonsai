@@ -39,8 +39,8 @@ final class RepositoryToolbar: NSView {
     private let behindBadge = CornerBadge()
     private let aheadBadge = CornerBadge()
     private let searchField = CommitSearchField()
-    private var opening = NSStackView()
-    private var actions = NSStackView()
+    private lazy var opening = NSStackView(views: [openEditor, openIn])
+    private lazy var actions = NSStackView(views: [fetchButton, pull, push, branch, stash, pop])
     /// The standard pair at both ends: the sidebar toggle by the window's leading edge, the detail panel's at the trailing one.
     var onToggleSidebar: (() -> Void)?
     var onToggleDetail: (() -> Void)?
@@ -49,28 +49,15 @@ final class RepositoryToolbar: NSView {
 
     init() {
         super.init(frame: .zero)
-        actions = NSStackView(views: [
-            fetchButton,
-            pull,
-            push,
-            branch,
-            stash,
-            pop,
-        ])
         actions.orientation = .horizontal
         actions.spacing = Theme.Space.s
-        actions.translatesAutoresizingMaskIntoConstraints = false
-
-        searchField.translatesAutoresizingMaskIntoConstraints = false
-        opening = NSStackView(views: [openEditor, openIn])
         opening.orientation = .horizontal
         opening.spacing = Theme.Space.s
-        opening.translatesAutoresizingMaskIntoConstraints = false
         for (button, kind) in [(fetchButton, RemoteActivity.Kind.fetch), (pull, .pull), (push, .push)] {
             button.runningMenu = { [weak self] in self?.cancelMenu(kind) ?? NSMenu() }
         }
 
-        for toggle in [sidebarToggle, detailToggle] { toggle.translatesAutoresizingMaskIntoConstraints = false }
+        for view in [sidebarToggle, actions, searchField, opening, detailToggle] as [NSView] { view.translatesAutoresizingMaskIntoConstraints = false }
         for view in [sidebarToggle, actions, searchField, opening, detailToggle, behindBadge, aheadBadge] { addSubview(view) }
         for (badge, button) in [(behindBadge, pull), (aheadBadge, push)] {
             NSLayoutConstraint.activate([

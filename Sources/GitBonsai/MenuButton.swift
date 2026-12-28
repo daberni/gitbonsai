@@ -42,10 +42,7 @@ final class MenuButton: NSButton, NSMenuDelegate {
         spinner.style = .spinning
         spinner.controlSize = .small
         spinner.isDisplayedWhenStopped = false
-        for view in [divider, chevron, spinner] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
+        addConstrainedSubviews([divider, chevron, spinner])
         NSLayoutConstraint.activate([
             divider.widthAnchor.constraint(equalToConstant: Theme.Stroke.hairline),
             divider.heightAnchor.constraint(equalToConstant: Theme.Toolbar.dividerHeight),

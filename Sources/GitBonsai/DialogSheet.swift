@@ -116,13 +116,10 @@ final class DialogSheet {
         stack.translatesAutoresizingMaskIntoConstraints = false
         let root = NSView()
         root.addSubview(stack)
+        stack.pinEdges(to: root, inset: M.padding)
         NSLayoutConstraint.activate([
             stack.widthAnchor.constraint(equalToConstant: width),
             footer.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            stack.topAnchor.constraint(equalTo: root.topAnchor, constant: M.padding),
-            stack.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: M.padding),
-            stack.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -M.padding),
-            stack.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -M.padding),
         ])
         return root
     }

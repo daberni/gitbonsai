@@ -40,6 +40,12 @@ extension NSWindow {
         }
     }
 
+    /// Places the window over the middle of `parent`, or of the screen without one.
+    func center(on parent: NSWindow?) {
+        guard let parent else { return center() }
+        setFrameOrigin(NSPoint(x: parent.frame.midX - frame.width / 2, y: parent.frame.midY - frame.height / 2))
+    }
+
     /// Fits the sheet to its content while keeping its top edge fixed.
     func fitSheetToContent(animate: Bool = false) {
         guard let content = contentView else { return }

@@ -59,19 +59,19 @@ class ContainerView: NSView {
 /// Content filling a column, with an optional bar pinned to its bottom edge.
 final class ColumnWithBottomBar: NSView {
     var showsBar = false { didSet { update() } }
+    private let content: NSView
     private let bar: NSView
-    private var contentToBottom: NSLayoutConstraint!
-    private var contentToBar: NSLayoutConstraint!
+    private lazy var contentToBottom = content.bottomAnchor.constraint(equalTo: bottomAnchor)
+    private lazy var contentToBar = content.bottomAnchor.constraint(equalTo: bar.topAnchor)
 
     init(content: NSView, bar: NSView) {
+        self.content = content
         self.bar = bar
         super.init(frame: .zero)
-        for view in [content, bar] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
-        contentToBottom = content.bottomAnchor.constraint(equalTo: bottomAnchor)
-        contentToBar = content.bottomAnchor.constraint(equalTo: bar.topAnchor)
+        // The bar keeps its natural height; the content takes the rest.
+        bar.setContentHuggingPriority(.defaultHigh, for: .vertical)
+
+        addConstrainedSubviews([content, bar])
         NSLayoutConstraint.activate([
             content.topAnchor.constraint(equalTo: topAnchor),
             content.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -80,8 +80,7 @@ final class ColumnWithBottomBar: NSView {
             bar.trailingAnchor.constraint(equalTo: trailingAnchor),
             bar.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
-        // The bar keeps its natural height; the content takes the rest.
-        bar.setContentHuggingPriority(.defaultHigh, for: .vertical)
+
         update()
     }
 
@@ -110,6 +109,7 @@ final class GlassPanelView: NSView {
         glass.cornerRadius = Theme.Radius.lg
         // Regular glass in light and dark, tinted in dark: the history rows underneath would otherwise show through and compete with the panel's content.
         glass.style = .regular
+
         // The content lives inside the glass, which draws it above its material.
         let holder = NSView()
         holder.addSubview(content)
@@ -174,5 +174,61 @@ final class HistoryPaneView: ContainerView {
         guard let current else { return }
         let spans = spanning.contains { $0.view === current }
         current.frame = spans ? bounds : NSRect(x: sideInsets.leading, y: 0, width: max(bounds.width - sideInsets.leading - sideInsets.trailing, 0), height: bounds.height)
+    }
+}
+
+/// The history column: the banner of a running operation above the pane with the history, a diff or the conflict view.
+final class HistoryColumnView: NSView {
+    /// How much of the column the glass panels cover. The banner has nothing to scroll under them, so it keeps between them, background included; its slot spans the column.
+    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
+        didSet {
+            pane.sideInsets = sideInsets
+            bannerLeading.constant = sideInsets.leading
+            bannerTrailing.constant = -sideInsets.trailing
+        }
+    }
+    /// A hidden banner takes no height, and no width either: its sides let go of the column, so its buttons cannot widen the window.
+    var showsBanner: Bool {
+        didSet { updateBanner() }
+    }
+
+    private let pane: HistoryPaneView
+    private let banner: NSView
+    private let bannerSlot = NSView()
+    private lazy var bannerLeading = banner.leadingAnchor.constraint(equalTo: bannerSlot.leadingAnchor)
+    private lazy var bannerTrailing = banner.trailingAnchor.constraint(equalTo: bannerSlot.trailingAnchor)
+
+    init(banner: NSView, pane: HistoryPaneView) {
+        self.banner = banner
+        self.pane = pane
+        showsBanner = !banner.isHidden
+        super.init(frame: .zero)
+
+        let stack = NSStackView(views: [bannerSlot, pane])
+        stack.orientation = .vertical
+        stack.spacing = 0
+        pane.setContentHuggingPriority(.defaultLow, for: .vertical)
+        bannerSlot.addSubview(banner)
+        addSubview(stack)
+        for view in [banner, stack] { view.translatesAutoresizingMaskIntoConstraints = false }
+        stack.pinEdges(to: self)
+        NSLayoutConstraint.activate([
+            banner.topAnchor.constraint(equalTo: bannerSlot.topAnchor),
+            banner.bottomAnchor.constraint(equalTo: bannerSlot.bottomAnchor),
+            bannerSlot.leadingAnchor.constraint(equalTo: stack.leadingAnchor),
+            bannerSlot.trailingAnchor.constraint(equalTo: stack.trailingAnchor),
+            pane.leadingAnchor.constraint(equalTo: stack.leadingAnchor),
+            pane.trailingAnchor.constraint(equalTo: stack.trailingAnchor),
+        ])
+
+        updateBanner()
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    private func updateBanner() {
+        bannerSlot.isHidden = !showsBanner
+        bannerLeading.isActive = showsBanner
+        bannerTrailing.isActive = showsBanner
     }
 }

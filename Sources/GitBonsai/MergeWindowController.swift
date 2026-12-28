@@ -19,28 +19,14 @@ final class MergeWindowController: NSWindowController, NSWindowDelegate {
         self.session = session
         self.preferences = preferences
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: Theme.Conflict.windowSize), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        super.init(window: window)
         window.minSize = Theme.Conflict.windowMinimumSize
         window.title = String(localized: "conflict.window.title", defaultValue: "Resolve \(session.path)", bundle: .module, comment: "Title of the merge window; the argument is the file's path")
         window.isReleasedWhenClosed = false
-        super.init(window: window)
         window.delegate = self
-        layout(in: window)
-        if let parent { window.setFrameOrigin(NSPoint(x: parent.frame.midX - window.frame.width / 2, y: parent.frame.midY - window.frame.height / 2)) } else { window.center() }
-        observation = session.observe { [weak self] in self?.update() }
-        update()
-        columns.scrollToTop()
-        columns.select(session.current, scroll: true)
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    private func layout(in window: NSWindow) {
-        let content = FillView(color: Theme.surface0)
-        header.show(path: session.path, kind: session.conflict.kind, content: .text(changes: session.resolution.changes.count))
         header.onPrevious = { [weak self] in self?.go(by: -1) }
         header.onNext = { [weak self] in self?.go(by: 1) }
         header.onMergeWords = { [weak self] in if self?.session.mergeAllWords() == false { NSSound.beep() } }
-        header.showSides(session.sides)
         header.onApplyNonConflicting = { [weak self] sides in self?.session.update { $0.takeNonConflicting(sides) } }
         header.onWholeFile = { [weak self] order in self?.session.update { $0.takeInOpenConflicts(order) } }
         header.onMarkResolved = { [weak self] in self?.onMarkResolved?() }
@@ -53,10 +39,10 @@ final class MergeWindowController: NSWindowController, NSWindowDelegate {
             session.current = change
         }
         columns.onEdit = { [weak self] lines in self?.session.update { $0.edit(lines) } }
-        for part in [header, columns] as [NSView] {
-            part.translatesAutoresizingMaskIntoConstraints = false
-            content.addSubview(part)
-        }
+        observation = session.observe { [weak self] in self?.update() }
+
+        let content = FillView(color: Theme.surface0)
+        content.addConstrainedSubviews([header, columns])
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: content.topAnchor),
             header.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -68,7 +54,16 @@ final class MergeWindowController: NSWindowController, NSWindowDelegate {
             columns.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
         window.contentView = content
+        window.center(on: parent)
+
+        header.show(path: session.path, kind: session.conflict.kind, content: .text(changes: session.resolution.changes.count))
+        header.showSides(session.sides)
+        update()
+        columns.scrollToTop()
+        columns.select(session.current, scroll: true)
     }
+
+    required init?(coder: NSCoder) { nil }
 
     private func update() {
         let resolution = session.resolution

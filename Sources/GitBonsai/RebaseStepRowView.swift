@@ -12,9 +12,9 @@ final class RebaseStepRowView: NSTableCellView, NSTextFieldDelegate {
 
     private let grip = PassThroughImageView()
     private let fold = PassThroughImageView()
-    private var actionPopup = NSPopUpButton()
+    private let actionPopup = NSPopUpButton()
     private let sha = PassThroughLabel()
-    private var subject = SubjectField()
+    private let subject = SubjectField()
     private let branches = PassThroughLabel()
     /// Leading edge and width of each cell, following the columns.
     private var placements: [RebaseColumns.Column: (leading: NSLayoutConstraint, width: NSLayoutConstraint)] = [:]
@@ -48,10 +48,8 @@ final class RebaseStepRowView: NSTableCellView, NSTextFieldDelegate {
         subject.maximumNumberOfLines = 1
         branches.font = Theme.pill
         branches.textColor = Theme.moss
-        for view in [grip, fold, actionPopup, sha, subject, branches] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
+
+        addConstrainedSubviews([grip, fold, actionPopup, sha, subject, branches])
         var constraints = [
             grip.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.s),
             grip.centerYAnchor.constraint(equalTo: centerYAnchor),

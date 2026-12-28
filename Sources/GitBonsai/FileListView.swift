@@ -137,13 +137,9 @@ final class FileListView: NSView {
 
     init() {
         super.init(frame: .zero)
-        translatesAutoresizingMaskIntoConstraints = false
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("file"))
         table.addTableColumn(column)
-        table.headerView = nil
-        table.style = .plain
-        table.backgroundColor = .clear
-        table.intercellSpacing = .zero
+        table.usePlainRows()
         table.selectionHighlightStyle = .none
         table.focusRingType = .none
         table.allowsMultipleSelection = true
@@ -157,16 +153,13 @@ final class FileListView: NSView {
         table.list = self
         table.dataSource = self
         table.delegate = self
+        hover.onChange = { [weak self] _ in self?.applyHover() }
+
+        translatesAutoresizingMaskIntoConstraints = false
         table.translatesAutoresizingMaskIntoConstraints = false
         addSubview(table)
         // The table's intrinsic height is that of its rows, and its column follows its width.
-        NSLayoutConstraint.activate([
-            table.topAnchor.constraint(equalTo: topAnchor),
-            table.leadingAnchor.constraint(equalTo: leadingAnchor),
-            table.trailingAnchor.constraint(equalTo: trailingAnchor),
-            table.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
-        hover.onChange = { [weak self] _ in self?.applyHover() }
+        table.pinEdges(to: self)
     }
 
     override func viewDidMoveToWindow() {

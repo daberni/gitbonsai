@@ -29,8 +29,8 @@ final class EmptyStateView: NSView {
     private let details = NSStackView()
     private let stack = NSStackView()
     private let actionButton = NSButton(title: "", target: nil, action: nil)
-    private var stackCenter: NSLayoutConstraint!
-    private var stackRoom: NSLayoutConstraint!
+    private lazy var stackCenter = stack.centerXAnchor.constraint(equalTo: centerXAnchor)
+    private lazy var stackRoom = stack.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -2 * Theme.Space.xl)
     /// Room glass panels cover at the sides; the ground runs underneath, text and drawing keep between the panels.
     var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
         didSet {
@@ -42,7 +42,6 @@ final class EmptyStateView: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
-        addSubview(art)
         title.font = Theme.title
         title.textColor = Theme.ink
         title.alignment = .center
@@ -53,19 +52,17 @@ final class EmptyStateView: NSView {
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = E.titleGap
-        stack.addArrangedSubview(title)
-        stack.addArrangedSubview(details)
         actionButton.bezelStyle = .push
         actionButton.target = self
         actionButton.action = #selector(performAction)
         actionButton.isHidden = true
-        stack.addArrangedSubview(actionButton)
+
+        addSubview(art)
+        for view in [title, details, actionButton] { stack.addArrangedSubview(view) }
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         let preferredWidth = stack.widthAnchor.constraint(equalToConstant: E.maximumTextWidth)
         preferredWidth.priority = .defaultHigh
-        stackCenter = stack.centerXAnchor.constraint(equalTo: centerXAnchor)
-        stackRoom = stack.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -2 * Theme.Space.xl)
         NSLayoutConstraint.activate([
             stackCenter,
             stack.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -E.lift),

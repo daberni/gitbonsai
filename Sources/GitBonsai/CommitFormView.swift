@@ -46,10 +46,7 @@ final class CommitFormView: NSView {
         commit.toolTip = String(localized: "commit.form.commitToolTip", defaultValue: "Commit (⌘⏎), commit all changes (⇧⌘⏎), amend the last Commit with this message (⌥⌘⏎)", bundle: .module, comment: "Tooltip of the commit button with its shortcuts.")
 
         // The message, the sign-off row, then one row: the signing note on the left, amend and the button on the right.
-        for view in [fields, signOff, signing, amend, commit] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
+        addConstrainedSubviews([fields, signOff, signing, amend, commit])
         signing.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         NSLayoutConstraint.activate([
             fields.topAnchor.constraint(equalTo: topAnchor, constant: M.padding),

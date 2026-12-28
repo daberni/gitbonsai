@@ -68,33 +68,6 @@ final class ConflictViewController: NSObject, CommandProvider {
         }
         header.onRestoreMarkers = { [weak self] in if let path = self?.path { self?.run(.restoreMarkers([path]), for: path) } }
         unified.onLink = { [weak self] link in self?.follow(link) }
-        layout()
-        wrapFile()
-        observers.observe(AppSettings.didChange, object: settings) { [weak self] in
-            self?.updateResolveButton()
-            self?.wrapFile()
-        }
-    }
-
-    /// The merge tool "Resolve…" opens: only when the settings choose one over the merge window and git names one here.
-    private var resolvingTool: String? {
-        guard settings.conflictResolver == .mergeTool else { return nil }
-        if case .binary? = conflict?.content { return nil }
-        return mergeTool
-    }
-
-    private func wrapFile() {
-        fileView.wrapLines(settings.wrapsLines)
-    }
-
-    private func updateResolveButton() {
-        let isBinary = conflict?.content == .binary
-        header.showResolveTool(resolvingTool, mergeTool: mergeTool, mergeToolBlocker: tools.mergeToolBlocker(for: path, isBinary: isBinary).map { String(localized: $0) })
-        header.resolve.isEnabled = resolvingTool == nil || path.map(tools.isMerging) != true
-    }
-
-    private func layout() {
-        scroll.documentView = content
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = true
         scroll.backgroundColor = Theme.surface0
@@ -102,11 +75,14 @@ final class ConflictViewController: NSObject, CommandProvider {
         content.alignment = .leading
         content.spacing = Theme.Conflict.cardGap
         content.edgeInsets = NSEdgeInsets(top: Theme.Conflict.padding, left: Theme.Conflict.padding, bottom: Theme.Conflict.padding, right: Theme.Conflict.padding)
-        content.translatesAutoresizingMaskIntoConstraints = false
-        for subview in [header, scroll, unified, fileView] as [NSView] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(subview)
+        observers.observe(AppSettings.didChange, object: settings) { [weak self] in
+            self?.updateResolveButton()
+            self?.wrapFile()
         }
+
+        scroll.documentView = content
+        content.translatesAutoresizingMaskIntoConstraints = false
+        view.addConstrainedSubviews([header, scroll, unified, fileView])
         let clip = scroll.contentView
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: view.topAnchor),
@@ -129,6 +105,25 @@ final class ConflictViewController: NSObject, CommandProvider {
             content.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
             content.widthAnchor.constraint(equalTo: clip.widthAnchor),
         ])
+
+        wrapFile()
+    }
+
+    /// The merge tool "Resolve…" opens: only when the settings choose one over the merge window and git names one here.
+    private var resolvingTool: String? {
+        guard settings.conflictResolver == .mergeTool else { return nil }
+        if case .binary? = conflict?.content { return nil }
+        return mergeTool
+    }
+
+    private func wrapFile() {
+        fileView.wrapLines(settings.wrapsLines)
+    }
+
+    private func updateResolveButton() {
+        let isBinary = conflict?.content == .binary
+        header.showResolveTool(resolvingTool, mergeTool: mergeTool, mergeToolBlocker: tools.mergeToolBlocker(for: path, isBinary: isBinary).map { String(localized: $0) })
+        header.resolve.isEnabled = resolvingTool == nil || path.map(tools.isMerging) != true
     }
 
     // MARK: Loading

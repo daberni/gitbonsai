@@ -17,13 +17,10 @@ final class WelcomeFavoritesTable: NSTableView, NSTableViewDataSource, NSTableVi
         self.list = list
         super.init(frame: .zero)
         addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("favorite")))
-        headerView = nil
+        usePlainRows()
         // Without a scroll view around it the table would follow its superview's width; the list sets its frame.
         columnAutoresizingStyle = .noColumnAutoresizing
         autoresizingMask = []
-        backgroundColor = .clear
-        intercellSpacing = .zero
-        style = .plain
         rowHeight = M.rowHeight
         selectionHighlightStyle = .none
         // The search field keeps the keyboard; arrow keys reach the list through it.

@@ -34,10 +34,7 @@ final class CommitMessageFields: NSView, NSTextViewDelegate {
         bodyArea.textView.placeholder = String(localized: "commit.message.body", defaultValue: "Body (optional)", bundle: .module, comment: "Placeholder of the commit message body.")
         bodyArea.textView.delegate = self
 
-        for view in [subjectInput, bodyArea] as [NSView] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
+        addConstrainedSubviews([subjectInput, bodyArea])
         NSLayoutConstraint.activate([
             subjectInput.topAnchor.constraint(equalTo: topAnchor),
             subjectInput.leadingAnchor.constraint(equalTo: leadingAnchor),

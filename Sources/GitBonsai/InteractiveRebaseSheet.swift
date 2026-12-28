@@ -13,6 +13,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     private let window: NSWindow
     private let list: RebaseStepList
     private let preview = RebasePreviewView()
+    private let previewScroll = NSScrollView()
     private let messageView: NSTextView
     private let messageScroll: TextArea
     private let messageCaption = NSTextField(labelWithString: "")
@@ -20,7 +21,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     private let problem = NSTextField(labelWithString: "")
     /// Published commits are only mentioned, quietly: the push asks before `--force-with-lease`.
     private let hint = NSTextField(labelWithString: "")
-    private var updateRefsBox: Checkbox?
+    private let updateRefsBox = Checkbox(String(localized: "rebase.sheet.updateRefs", defaultValue: "Move dependent branches along (--update-refs)", bundle: .module))
     private let startButton = PushButton(String(localized: "rebase.sheet.start", defaultValue: "Start Rebase", bundle: .module))
     private let cancelButton = PushButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
     /// The step whose message the editor shows.
@@ -37,24 +38,8 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         window.contentMinSize = M.minimumSize
         window.contentMaxSize = M.maximumSize
         window.title = String(localized: "rebase.sheet.title", defaultValue: "Interactive Rebase", bundle: .module)
-        window.contentView = FillView(color: Theme.surface1)
-
-        build()
         model.onChange = { [weak self] in self?.modelChanged() }
         list.onSelect = { [weak self] index in self?.showMessage(of: index) }
-        reload()
-    }
-
-    /// Shows the sheet on `parent` and waits for the answer.
-    func run(on parent: NSWindow) async -> RebasePlan? {
-        window.initialFirstResponder = list.table
-        let response = await window.runSheet(on: parent)
-        return response == .OK ? model.plan : nil
-    }
-
-    // MARK: Layout
-
-    private func build() {
         let title = NSTextField(labelWithString: "")
         title.font = Theme.title
         title.textColor = Theme.ink
@@ -70,21 +55,11 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         keys.lineBreakMode = .byTruncatingTail
         keys.allowsExpansionToolTips = true
         keys.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
-        let listFrame = RebaseCardView(content: list.scrollView)
         let caption = CaptionBarView()
         caption.title = String(localized: "rebase.sheet.resultCaption", defaultValue: "Result, newest on top", bundle: .module, comment: "Caption above the preview of the history after the rebase.")
-        let previewScroll = NSScrollView()
-        previewScroll.documentView = preview
         previewScroll.hasVerticalScroller = true
         previewScroll.autohidesScrollers = true
         previewScroll.drawsBackground = false
-        preview.translatesAutoresizingMaskIntoConstraints = false
-        let previewStack = NSStackView(views: [caption, previewScroll])
-        previewStack.orientation = .vertical
-        previewStack.spacing = 0
-        let previewFrame = RebaseCardView(content: previewStack)
-
         messageCaption.font = Theme.caption
         messageCaption.textColor = Theme.inkMuted
         messageCaption.lineBreakMode = .byTruncatingTail
@@ -103,37 +78,35 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
             label.allowsExpansionToolTips = true
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
-        var options: [NSView] = []
-        do {
-            // Always there, disabled without stacked branches, so another base never changes the layout.
-            let box = Checkbox(String(localized: "rebase.sheet.updateRefs", defaultValue: "Move dependent branches along (--update-refs)", bundle: .module))
-            box.target = self
-            box.action = #selector(updateRefsChanged(_:))
-            box.toolTip = String(localized: "rebase.sheet.updateRefsToolTip", defaultValue: "Branches that point to commits in the range move with their commits", bundle: .module)
-            updateRefsBox = box
-            options.append(box)
-        }
-        let notes = NSStackView(views: [summary, problem, hint] + options)
-        notes.orientation = .vertical
-        notes.alignment = .leading
-        notes.spacing = Theme.Space.xs
-        notes.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
+        // Always there, disabled without stacked branches, so another base never changes the layout.
+        updateRefsBox.target = self
+        updateRefsBox.action = #selector(updateRefsChanged(_:))
+        updateRefsBox.toolTip = String(localized: "rebase.sheet.updateRefsToolTip", defaultValue: "Branches that point to commits in the range move with their commits", bundle: .module)
         cancelButton.target = self
         cancelButton.action = #selector(cancel)
         cancelButton.keyEquivalent = "\u{1b}"
         startButton.target = self
         startButton.action = #selector(start)
         startButton.keyEquivalent = "\r"
+        let previewStack = NSStackView(views: [caption, previewScroll])
+        previewStack.orientation = .vertical
+        previewStack.spacing = 0
+        let notes = NSStackView(views: [summary, problem, hint, updateRefsBox])
+        notes.orientation = .vertical
+        notes.alignment = .leading
+        notes.spacing = Theme.Space.xs
+        notes.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let buttons = NSStackView(views: [cancelButton, startButton])
         buttons.spacing = Theme.Space.s
 
-        let root = window.contentView!
-        let parts: [NSView] = [title, keys, listFrame, previewFrame, messageCaption, messageScroll, notes, buttons]
-        for part in parts {
-            part.translatesAutoresizingMaskIntoConstraints = false
-            root.addSubview(part)
-        }
+        let listFrame = RebaseCardView(content: list.scrollView)
+        previewScroll.documentView = preview
+        preview.translatesAutoresizingMaskIntoConstraints = false
+        let previewFrame = RebaseCardView(content: previewStack)
+
+        let root = FillView(color: Theme.surface1)
+        window.contentView = root
+        root.addConstrainedSubviews([title, keys, listFrame, previewFrame, messageCaption, messageScroll, notes, buttons])
         let previewWidth = previewFrame.widthAnchor.constraint(equalToConstant: M.previewWidth)
         previewWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
@@ -176,7 +149,16 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
             buttons.trailingAnchor.constraint(equalTo: previewFrame.trailingAnchor),
             buttons.bottomAnchor.constraint(equalTo: notes.bottomAnchor),
         ])
-        updateRefsBox?.isOn = model.plan.updateRefs
+
+        updateRefsBox.isOn = model.plan.updateRefs
+        reload()
+    }
+
+    /// Shows the sheet on `parent` and waits for the answer.
+    func run(on parent: NSWindow) async -> RebasePlan? {
+        window.initialFirstResponder = list.table
+        let response = await window.runSheet(on: parent)
+        return response == .OK ? model.plan : nil
     }
 
     /// "3 commits afterwards, 1 dropped"; for an unchanged list onto another commit, how many move there.
@@ -222,8 +204,8 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         let hintText = RefString(marked: [squashed, model.published?.text.marked, flattened].compactMap { $0 }.joined(separator: " · "))
         hint.setText(hintText)
         hint.toolTip = hintText.plain
-        updateRefsBox?.isEnabled = !model.plan.branches.isEmpty
-        updateRefsBox?.isOn = model.plan.updateRefs
+        updateRefsBox.isEnabled = !model.plan.branches.isEmpty
+        updateRefsBox.isOn = model.plan.updateRefs
         modelChanged()
     }
 
@@ -308,12 +290,7 @@ final class RebaseCardView: NSView {
         layer?.masksToBounds = true
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
-        NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: topAnchor),
-            content.bottomAnchor.constraint(equalTo: bottomAnchor),
-            content.leadingAnchor.constraint(equalTo: leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor),
-        ])
+        content.pinEdges(to: self)
     }
 
     required init?(coder: NSCoder) { nil }

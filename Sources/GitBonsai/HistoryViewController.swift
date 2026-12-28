@@ -70,6 +70,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     let viewModel: RepositoryViewModel
     private let header = HistoryHeaderView()
     private let guide = ColumnGuideView()
+    private let scroll = NSScrollView()
     /// Expands a row's ref pills that the label column cuts off.
     let refOverlay: RefOverlayController
 
@@ -98,27 +99,10 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
         observers.observe(AvatarStore.didChange) { [weak self] in self?.reloadAvailableRows() }
         // Selecting through the table leaves the search field first responder, so typing goes on.
         search.onJump = { [weak self] row in self?.select(row: row, scroll: true) }
-        configureTable()
-        layout()
-        // Tooltip rects do not follow a resize; the columns right of the commit text move with the width.
-        tableView.postsFrameChangedNotifications = true
-        NotificationCenter.default.addObserver(self, selector: #selector(tableResized(_:)), name: NSView.frameDidChangeNotification, object: tableView)
-    }
-
-    @objc private func tableResized(_ notification: Notification) {
-        tableView.enumerateAvailableRowViews { rowView, _ in
-            guard let view = rowView.view(atColumn: 0) as? GraphRowView, let model = view.model else { return }
-            toolTips.install(on: view, model: model, width: tableView.bounds.width)
-        }
-    }
-
-    private func configureTable() {
         tableView.dataSource = self
         tableView.delegate = self
         tableView.rowHeight = Theme.Graph.rowHeight
-        tableView.headerView = nil
-        tableView.style = .plain
-        tableView.intercellSpacing = .zero
+        tableView.usePlainRows()
         tableView.backgroundColor = Theme.surface0
         tableView.selectionHighlightStyle = .none
         tableView.allowsMultipleSelection = true
@@ -132,18 +116,16 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
         column.resizingMask = .autoresizingMask
         tableView.addTableColumn(column)
         tableView.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-    }
-
-    private func layout() {
-        let scroll = NSScrollView()
-        scroll.documentView = tableView
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = true
         scroll.backgroundColor = Theme.surface0
-        for subview in [header, scroll, guide] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(subview)
-        }
+        // Tooltip rects do not follow a resize; the columns right of the commit text move with the width.
+        tableView.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(tableResized(_:)), name: NSView.frameDidChangeNotification, object: tableView)
+
+        scroll.documentView = tableView
+        view.addConstrainedSubviews([header, scroll, guide])
+        guide.pinEdges(to: view)
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: view.topAnchor),
             header.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -153,11 +135,14 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            guide.topAnchor.constraint(equalTo: view.topAnchor),
-            guide.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            guide.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            guide.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
+    }
+
+    @objc private func tableResized(_ notification: Notification) {
+        tableView.enumerateAvailableRowViews { rowView, _ in
+            guard let view = rowView.view(atColumn: 0) as? GraphRowView, let model = view.model else { return }
+            toolTips.install(on: view, model: model, width: tableView.bounds.width)
+        }
     }
 
     // MARK: Selection and navigation

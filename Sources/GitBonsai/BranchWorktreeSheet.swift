@@ -18,11 +18,11 @@ final class BranchWorktreeSheet: NSViewController {
     private let nameMessage = NSTextField(wrappingLabelWithString: "")
     private let pathMessage = NSTextField(wrappingLabelWithString: "")
     private let worktreeHint = NSTextField(wrappingLabelWithString: "")
-    private var pathGroup: NSView!
+    private lazy var pathGroup = SheetSupport.column([pathInput, pathMessage, worktreeHint], spacing: Theme.TextField.captionGap)
 
     private let failureMessage = NSTextField(wrappingLabelWithString: "")
     private let progress = NSProgressIndicator()
-    private var feedback: NSStackView!
+    private lazy var feedback = SheetSupport.column([failureMessage], spacing: Theme.Space.s)
     private var failureDetails: FailureDetailsView?
     private var submit: Submit?
     private var submission: Task<Void, Never>?
@@ -59,7 +59,6 @@ final class BranchWorktreeSheet: NSViewController {
         let title = NSTextField(labelWithString: sheetTitle)
         title.font = Theme.title
         title.textColor = Theme.ink
-
         nameInput.field.setAccessibilityIdentifier("branchWorktree.name")
         pathInput.field.setAccessibilityIdentifier("branchWorktree.path")
         picker.button.setAccessibilityIdentifier("branchWorktree.start")
@@ -96,70 +95,43 @@ final class BranchWorktreeSheet: NSViewController {
             self?.followDefaultPath()
             self?.updateState()
         }
-
-        let nameCaption = isWorktree ? String(localized: "worktree.new.newBranch", defaultValue: "New Branch", bundle: .module, comment: "Caption of the optional name of a branch the new worktree creates.") : String(localized: "common.name", defaultValue: "Name", bundle: .module)
-        let startCaption = isWorktree ? String(localized: "worktree.new.branch", defaultValue: "Branch", bundle: .module, comment: "Caption of the branch, tag or commit the new worktree checks out.") : String(localized: "branch.new.startPoint", defaultValue: "Start point", bundle: .module, comment: "Where a new branch starts: a branch, tag or commit.")
-        let name = field(caption: nameCaption, control: nameInput, message: nameMessage)
-        let start = field(caption: startCaption, control: picker.button, message: nil)
-        pathGroup = stack([pathInput, pathMessage, worktreeHint], spacing: Theme.TextField.captionGap)
-        pathGroup.isHidden = true
-        let follow = stack([worktreeBox, pathGroup, checkoutBox], spacing: Theme.Space.s)
-        feedback = stack([failureMessage], spacing: Theme.Space.s)
         feedback.isHidden = true
         progress.style = .spinning
         progress.controlSize = .small
         progress.isDisplayedWhenStopped = false
+        // A worktree is what the sheet creates then, so its folder shows and there is nothing to choose.
+        worktreeBox.isOn = isWorktree
+        worktreeBox.isHidden = isWorktree
+        checkoutBox.isHidden = isWorktree
+        pathGroup.isHidden = !isWorktree
+
+        let nameCaption = isWorktree ? String(localized: "worktree.new.newBranch", defaultValue: "New Branch", bundle: .module, comment: "Caption of the optional name of a branch the new worktree creates.") : String(localized: "common.name", defaultValue: "Name", bundle: .module)
+        let startCaption = isWorktree ? String(localized: "worktree.new.branch", defaultValue: "Branch", bundle: .module, comment: "Caption of the branch, tag or commit the new worktree checks out.") : String(localized: "branch.new.startPoint", defaultValue: "Start point", bundle: .module, comment: "Where a new branch starts: a branch, tag or commit.")
+        let name = SheetSupport.field(caption: nameCaption, control: nameInput, message: nameMessage)
+        let start = SheetSupport.field(caption: startCaption, control: picker.button, message: nil)
+        let follow = SheetSupport.column([worktreeBox, pathGroup, checkoutBox], spacing: Theme.Space.s)
         let buttons = NSStackView(views: [cancelButton, createButton])
         buttons.spacing = N.buttonGap
         let footer = NSStackView(views: [progress, NSView(), buttons])
         footer.distribution = .fill
-
-        if isWorktree {
-            worktreeBox.isOn = true
-            worktreeBox.isHidden = true
-            checkoutBox.isHidden = true
-            pathGroup.isHidden = false
-        }
         // A worktree is chosen by its branch first; a new branch only when the picked one cannot be used.
         let fields = isWorktree ? [start, name] : [name, start]
-        let form = stack([title] + fields + [follow, feedback, footer], spacing: N.groupSpacing)
+        let form = SheetSupport.column([title] + fields + [follow, feedback, footer], spacing: N.groupSpacing)
         let root = NSView()
         form.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(form)
+        form.pinEdges(to: root, inset: N.padding)
         NSLayoutConstraint.activate([
             root.widthAnchor.constraint(equalToConstant: N.width),
-            form.topAnchor.constraint(equalTo: root.topAnchor, constant: N.padding),
-            form.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: N.padding),
-            form.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -N.padding),
-            form.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -N.padding),
         ])
         view = root
+
         if let suggestedName = question.suggestedName {
             nameInput.stringValue = suggestedName
             isNameValid = true
         }
         followDefaultPath()
         updateState()
-    }
-
-    /// A caption above its control and, when given, the control's message below.
-    private func field(caption: String, control: NSView, message: NSView?) -> NSView {
-        let label = NSTextField(labelWithString: caption)
-        label.font = Theme.caption
-        label.textColor = Theme.inkMuted
-        return stack([label, control] + [message].compactMap { $0 }, spacing: Theme.TextField.captionGap)
-    }
-
-    /// A vertical stack whose views take its full width, except checkboxes, which keep their box next to their title.
-    private func stack(_ views: [NSView], spacing: CGFloat) -> NSStackView {
-        let stack = NSStackView(views: views)
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = spacing
-        for view in views where !(view is Checkbox) {
-            view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-        }
-        return stack
     }
 
     // MARK: Validation

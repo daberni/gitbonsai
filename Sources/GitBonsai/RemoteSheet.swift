@@ -43,12 +43,6 @@ final class RemoteSheet: NSViewController {
         let title = NSTextField(labelWithString: sheetTitle)
         title.font = Theme.title
         title.textColor = Theme.ink
-
-        if case let .edit(name, url) = mode {
-            nameInput.stringValue = name.name
-            urlInput.stringValue = url
-            isNameValid = true
-        }
         urlInput.font = Theme.mono
         nameInput.onChange = { [weak self] _ in self?.nameChanged() }
         urlInput.onChange = { [weak self] _ in self?.updateState() }
@@ -63,44 +57,29 @@ final class RemoteSheet: NSViewController {
         cancelButton.target = self
         cancelButton.action = #selector(cancelPressed(_:))
 
-        let name = field(caption: String(localized: "common.name", defaultValue: "Name", bundle: .module), control: nameInput, message: nameMessage)
-        let url = field(caption: String(localized: "sidebar.remote.form.url", defaultValue: "URL", bundle: .module, comment: "Caption of the field with the remote's address."), control: urlInput, message: nil)
+        let name = SheetSupport.field(caption: String(localized: "common.name", defaultValue: "Name", bundle: .module), control: nameInput, message: nameMessage)
+        let url = SheetSupport.field(caption: String(localized: "sidebar.remote.form.url", defaultValue: "URL", bundle: .module, comment: "Caption of the field with the remote's address."), control: urlInput, message: nil)
         let buttons = NSStackView(views: [cancelButton, confirmButton])
         buttons.spacing = R.buttonGap
         let footer = NSStackView(views: [NSView(), buttons])
         footer.distribution = .fill
 
-        let form = stack([title, name, url, fetchBox, footer], spacing: R.groupSpacing)
+        let form = SheetSupport.column([title, name, url, fetchBox, footer], spacing: R.groupSpacing)
         let root = NSView()
         form.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(form)
+        form.pinEdges(to: root, inset: R.padding)
         NSLayoutConstraint.activate([
             root.widthAnchor.constraint(equalToConstant: R.width),
-            form.topAnchor.constraint(equalTo: root.topAnchor, constant: R.padding),
-            form.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: R.padding),
-            form.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -R.padding),
-            form.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -R.padding),
         ])
         view = root
-        updateState()
-    }
 
-    private func field(caption: String, control: NSView, message: NSView?) -> NSView {
-        let label = NSTextField(labelWithString: caption)
-        label.font = Theme.caption
-        label.textColor = Theme.inkMuted
-        return stack([label, control] + [message].compactMap { $0 }, spacing: Theme.TextField.captionGap)
-    }
-
-    private func stack(_ views: [NSView], spacing: CGFloat) -> NSStackView {
-        let stack = NSStackView(views: views)
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = spacing
-        for view in views where !(view is Checkbox) {
-            view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        if case let .edit(name, url) = mode {
+            nameInput.stringValue = name.name
+            urlInput.stringValue = url
+            isNameValid = true
         }
-        return stack
+        updateState()
     }
 
     // MARK: Running

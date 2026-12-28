@@ -78,11 +78,8 @@ final class TextInput: NSView, NSTextFieldDelegate {
         // Just below required, so a container can collapse a hidden field to zero height.
         let height = heightAnchor.constraint(equalToConstant: T.height)
         height.priority = .required - 1
+        box.pinEdges(to: self)
         NSLayoutConstraint.activate([
-            box.topAnchor.constraint(equalTo: topAnchor),
-            box.bottomAnchor.constraint(equalTo: bottomAnchor),
-            box.leadingAnchor.constraint(equalTo: leadingAnchor),
-            box.trailingAnchor.constraint(equalTo: trailingAnchor),
             height,
             fieldLeading,
             field.centerYAnchor.constraint(equalTo: box.centerYAnchor),
@@ -165,16 +162,8 @@ final class TextArea: NSView {
         addSubview(box)
         box.addSubview(scroll)
         let inset = Theme.Control.focusWidth
-        NSLayoutConstraint.activate([
-            box.topAnchor.constraint(equalTo: topAnchor),
-            box.bottomAnchor.constraint(equalTo: bottomAnchor),
-            box.leadingAnchor.constraint(equalTo: leadingAnchor),
-            box.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: box.topAnchor, constant: inset),
-            scroll.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: inset),
-            scroll.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -inset),
-            scroll.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -inset),
-        ])
+        box.pinEdges(to: self)
+        scroll.pinEdges(to: box, inset: inset)
     }
 
     required init?(coder: NSCoder) { nil }

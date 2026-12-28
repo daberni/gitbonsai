@@ -39,39 +39,26 @@ final class MergeColumnsView: NSView {
         theirsViewer.textView.setAccessibilityIdentifier("conflict.column.theirs")
         for connector in [oursConnector, theirsConnector] {
             connector.onAction = { [weak self, side = connector.side] change, action in self?.onAction?(change, side, action) }
-        }
-        oursConnector.sideY = { [weak self] line in self?.y(ofLine: line, in: self?.oursViewer, for: self?.oursConnector) ?? 0 }
-        oursConnector.resultY = { [weak self] line in self?.y(ofLine: line, in: self?.resultViewer, for: self?.oursConnector) ?? 0 }
-        theirsConnector.sideY = { [weak self] line in self?.y(ofLine: line, in: self?.theirsViewer, for: self?.theirsConnector) ?? 0 }
-        theirsConnector.resultY = { [weak self] line in self?.y(ofLine: line, in: self?.resultViewer, for: self?.theirsConnector) ?? 0 }
-        for connector in [oursConnector, theirsConnector] {
             connector.hatchPhase = { [weak self, weak connector] in
                 guard let self, let connector else { return 0 }
                 return self.hatchPhase(in: connector)
             }
         }
+        oursConnector.sideY = { [weak self] line in self?.y(ofLine: line, in: self?.oursViewer, for: self?.oursConnector) ?? 0 }
+        oursConnector.resultY = { [weak self] line in self?.y(ofLine: line, in: self?.resultViewer, for: self?.oursConnector) ?? 0 }
+        theirsConnector.sideY = { [weak self] line in self?.y(ofLine: line, in: self?.theirsViewer, for: self?.theirsConnector) ?? 0 }
+        theirsConnector.resultY = { [weak self] line in self?.y(ofLine: line, in: self?.resultViewer, for: self?.theirsConnector) ?? 0 }
         for caption in [oursCaption, resultCaption, theirsCaption] {
             caption.font = Theme.label
             caption.textColor = Theme.inkMuted
             caption.lineBreakMode = .byTruncatingTail
             caption.allowsExpansionToolTips = true
         }
-        arrange()
         for viewer in viewers {
             NotificationCenter.default.addObserver(self, selector: #selector(scrolled(_:)), name: NSView.boundsDidChangeNotification, object: viewer.scroll.contentView)
         }
-    }
 
-    required init?(coder: NSCoder) { nil }
-
-    private var viewers: [TextViewer] { [oursViewer, resultViewer, theirsViewer] }
-
-    private func arrange() {
-        let parts: [NSView] = [oursCaption, resultCaption, theirsCaption, oursViewer, oursConnector, resultViewer, theirsConnector, theirsViewer]
-        for part in parts {
-            part.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(part)
-        }
+        addConstrainedSubviews([oursCaption, resultCaption, theirsCaption, oursViewer, oursConnector, resultViewer, theirsConnector, theirsViewer])
         let inset = M.captionInset
         NSLayoutConstraint.activate([
             oursViewer.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -99,6 +86,10 @@ final class MergeColumnsView: NSView {
             part.bottomAnchor.constraint(equalTo: bottomAnchor).isActive = true
         }
     }
+
+    required init?(coder: NSCoder) { nil }
+
+    private var viewers: [TextViewer] { [oursViewer, resultViewer, theirsViewer] }
 
     // MARK: Content
 
