@@ -45,7 +45,7 @@ final class FileHistoryWindowTests: XCTestCase {
     }
 
     /// The renaming commit's file starts below a notice.
-    private func firstLine(_ window: FileHistoryWindowController) -> Int { window.diff.text.text.blocks.first?.lines.lowerBound ?? 0 }
+    private func firstLine(_ window: FileHistoryWindowController) -> Int { window.diff.text.text.main.blocks.first?.lines.lowerBound ?? 0 }
 
     /// The lines count from the start of the file.
     private func blameTarget(_ window: FileHistoryWindowController, line: Int) throws -> TextViewerSideTarget {

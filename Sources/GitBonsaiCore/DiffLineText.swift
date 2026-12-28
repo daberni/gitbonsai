@@ -25,20 +25,13 @@ package enum IntralineDiff {
     /// Only common prefix and suffix are compared, which is linear in the line length and enough to point at a single changed character.
     package static func changes(in lines: [DiffLine]) -> [Int: IntralineChange] {
         var result: [Int: IntralineChange] = [:]
-        var index = 0
-        while index < lines.count {
-            guard lines[index].kind == .removed else { index += 1; continue }
-            let removedStart = index
-            while index < lines.count, lines[index].kind == .removed { index += 1 }
-            let addedStart = index
-            while index < lines.count, lines[index].kind == .added { index += 1 }
-            let pairs = min(addedStart - removedStart, index - addedStart)
-            for offset in 0..<pairs {
-                let old = lines[removedStart + offset]
-                let new = lines[addedStart + offset]
+        for range in ChangedRange.ranges(in: lines) {
+            for (removed, added) in zip(range.removed, range.added) {
+                let old = lines[removed]
+                let new = lines[added]
                 let (oldRange, newRange) = changedRanges(Array(old.text.unicodeScalars), Array(new.text.unicodeScalars))
-                result[removedStart + offset] = IntralineChange(range: oldRange)
-                result[addedStart + offset] = IntralineChange(range: newRange)
+                result[removed] = IntralineChange(range: oldRange)
+                result[added] = IntralineChange(range: newRange)
             }
         }
         return result

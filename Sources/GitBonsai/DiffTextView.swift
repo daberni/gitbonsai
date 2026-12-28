@@ -17,20 +17,32 @@ protocol DiffTextViewDelegate: AnyObject {
     func colour(_ file: DiffFile)
 }
 
-/// Every file of a diff in one text viewer. Above the text stands the header of the file at its top, until the next file's header pushes it out and takes its place. The other headers of files and hunks, the rows over hidden lines, notices, images and messages lie over lines of the text that only keep room for them.
+/// Every file of a diff in one text viewer, with two more over it for the hunks whose versions stand side by side. Above the text stands the header of the file at its top, until the next file's header pushes it out and takes its place. The other headers of files and hunks, the rows over hidden lines, notices, images and messages lie over lines of the text that only keep room for them.
 /// Only what is in view has views, and they are reused as it scrolls, so a diff of any length costs what fits on screen.
 @MainActor
 final class DiffTextView: NSView {
     weak var delegate: DiffTextViewDelegate?
-    let viewer = TextViewer()
+    /// The text across the whole width; it scrolls the diff.
+    private let main = DiffPane()
+    var viewer: TextViewer { main.viewer }
+    /// The versions side by side; made for the first file that shows them.
+    private(set) var sidesView: DiffSidesView?
     /// Where the changes sit in the whole text.
     let overview = OverviewRuler()
-    private(set) var text = DiffText([], viewHeight: 0)
+    private(set) var text = DiffText([], viewHeight: 0, fitsSides: false)
     /// The header above the text, of the file at the top.
     let fileHeader = DiffHeaderView()
+    /// Where long lines go on in a row below instead of off to the right.
+    var wrapsLines = false {
+        didSet {
+            guard wrapsLines != oldValue else { return }
+            viewer.wrapsLines = wrapsLines
+            keepingSidesPlace { sidesView?.wrapsLines = wrapsLines }
+        }
+    }
     /// The room the overview strip takes beside the headers' buttons changed.
     var onOverviewWidthChange: (() -> Void)?
-    /// The selected lines, by hunk, counted from the first line shown of each.
+    /// The selected lines, by hunk, counted from the first line shown of each. Side by side, the lines opposite the selected ones of the same change belong to them.
     private(set) var selectedLines: [Int: IndexSet] = [:]
     /// The hunk the single-key commands step to and act on; its header is marked.
     var currentHunk: Int? { didSet { if currentHunk != oldValue { markCurrentHunk() } } }
@@ -39,6 +51,7 @@ final class DiffTextView: NSView {
         didSet {
             viewer.sideInsets = sideInsets
             overview.trailingInset = sideInsets.trailing
+            needsLayout = true
             placeViews()
         }
     }
@@ -55,8 +68,13 @@ final class DiffTextView: NSView {
     private let stickyHeader = DiffHunkView()
     /// The hunk whose header is pinned.
     private(set) var stickyHunk: Int?
-    /// Lines whose colours are in the text.
-    private var coloured = IndexSet()
+    /// The heights of the sides are being handed over.
+    private var isFittingSides = false
+    /// The texts of the diff, the one the others lie over first.
+    private var panes: [DiffPane] {
+        guard let sidesView, !sidesView.isHidden else { return [main] }
+        return [main, sidesView.old, sidesView.new]
+    }
 
     override var isFlipped: Bool { true }
 
@@ -76,12 +94,10 @@ final class DiffTextView: NSView {
             self?.onOverviewWidthChange?()
         }
         viewer.onLinesMoved = { [weak self] in self?.linesMoved() }
-        viewer.onRewrap = { [weak self] in self?.showOverview() }
-        viewer.onSelectionChange = { [weak self] _ in self?.selectionChanged() }
-        viewer.selectionScope = { [weak self] in self?.selectableRange(from: $0) ?? NSRange(location: $0, length: 0) }
-        viewer.contextMenuItems = { [weak self] in self?.menuItems(clickedLine: $0) ?? [] }
-        viewer.numberOfLine = { [weak self] in self?.text.line($0).flatMap { $0.newNumber ?? $0.oldNumber } }
-        viewer.lineNumbered = { [weak self] in self?.line(numbered: $0) }
+        viewer.onRewrap = { [weak self] in self?.placeSides() }
+        viewer.onGoToLine = { [weak self] in self?.goToLine(numbered: $0) }
+        viewer.searchedViewers = { [weak self] in self?.panes.map(\.viewer) ?? [] }
+        wire(main)
 
         overlay.addSubview(stickyHeader)
         headers.addSubview(fileHeader)
@@ -106,11 +122,13 @@ final class DiffTextView: NSView {
 
     override func layout() {
         super.layout()
-        if text.fit(viewHeight: overlay.bounds.height) {
+        if fitsSides != text.fitsSides, text.files.contains(where: \.comparesSides) {
+            relayText()
+        } else if text.fit(viewHeight: overlay.bounds.height) {
             viewer.resize(spacers: spacerHeights)
-        } else {
-            linesMoved()
         }
+        layOutSides()
+        linesMoved()
     }
 
     /// A click beside the buttons of a header brings the focus to the text, for the keys of the diff.
@@ -122,17 +140,17 @@ final class DiffTextView: NSView {
 
     /// Lays the files out anew. What is at the top stays there with `keep`, except that a file of `restarted` opens anew.
     func show(_ files: [DiffFile], scroll: DiffViewModel.Scroll, restarted: [DiffFile] = []) {
-        let new = DiffText(files, viewHeight: overlay.bounds.height)
+        let new = DiffText(files, viewHeight: overlay.bounds.height, fitsSides: fitsSides)
         pinnedFile = nil
         if new.hasSameLines(as: text) {
             // The same files read again, as whenever the app becomes active, keep their selection.
             text = new
-            coloured = []
-            viewer.gutter.contentReplaced()
+            main.take(new.main)
+            if let sides = new.sides { sidesView?.take(sides) }
+            fitSides()
             placed.forEach(configure)
             configureStickyHeader()
-            placeViews()
-            viewer.refresh()
+            linesMoved()
         } else {
             replaceText(with: new, restarted: restarted)
         }
@@ -145,27 +163,30 @@ final class DiffTextView: NSView {
 
     private func replaceText(with new: DiffText, restarted: [DiffFile]) {
         let place = place(in: new, restarted: restarted)
-        let isSameText = new.document.text == text.document.text
-        let selection = isSameText ? viewer.textView.selectionManager.textSelections.map(\.range) : []
+        let selections = new.hasSameText(as: text) ? panes.map { pane in (pane, pane.viewer.textView.selectionManager.textSelections.map(\.range)) } : []
         removeViews()
+        sidesView?.clear()
         text = new
-        coloured = []
         selectedLines = [:]
         currentHunk = HunkNavigation.kept(current: currentHunk, count: new.hunks.count)
-        viewer.show(content)
-        if !selection.isEmpty { viewer.textView.selectionManager.setSelectedRanges(selection) }
+        let rooms = IndexSet(new.spacers.filter { if case .sides = $0.part { true } else { false } }.map(\.line))
+        main.show(new.main, spacers: spacerHeights, isPlain: rooms.contains)
+        showSides()
+        for (pane, ranges) in selections where !ranges.isEmpty { pane.viewer.textView.selectionManager.setSelectedRanges(ranges) }
         viewer.layoutSubtreeIfNeeded()
+        // The bar searched the main text as it was shown, before the sides had theirs.
+        if new.sides != nil, !viewer.findBar.isHidden { viewer.findBar.searchAgain() }
         viewer.scrollText(to: place())
     }
 
-    private var content: TextViewer.Content {
-        let side: TextViewerSideColumn = if text.showsBlame, let file = text.files.first, let block = text.blocks.first {
-            BlameSideColumn(file: file, firstLine: block.lines.lowerBound)
-        } else {
-            DiffSideColumn { [weak self] in self?.text.line($0) }
-        }
-        let decoration: (Int) -> TextViewerDecoration? = { [weak self] in self?.text.decoration(ofLine: $0) }
-        return TextViewer.Content(document: text.document, decoration: decoration, sideColumn: side, spacers: spacerHeights)
+    /// The width crossed the one two versions need: the files show the other way with the same hunk at the top.
+    private func relayText() {
+        let top = topHunk.map { hunk in (hunk, viewer.topOffset - viewer.linePositions.y(ofLine: text.hunks[hunk].line)) }
+        replaceText(with: DiffText(text.files, viewHeight: overlay.bounds.height, fitsSides: fitsSides), restarted: [])
+        showOverview()
+        guard let (hunk, distance) = top else { return }
+        let lines = text.lines(ofHunk: hunk)
+        viewer.scrollText(to: viewer.linePositions.y(ofLine: lines.lowerBound) + min(distance, viewer.linePositions.height(ofLines: lines)))
     }
 
     private var spacerHeights: [(line: Int, height: CGFloat)] { text.spacers.map { ($0.line, $0.height) } }
@@ -187,11 +208,100 @@ final class DiffTextView: NSView {
 
     private func scrollToStart(sideways: Bool) {
         viewer.scrollToTop(line: text.files.isEmpty ? 0 : text.openingLine(ofFile: 0), resettingSideways: sideways)
+        if sideways { sidesView?.scrollToLeadingEdge() }
     }
 
     private func showOverview() {
         overview.isHidden = text.isPlaceholder
-        overview.marks = text.overview(viewer.linePositions)
+        overview.marks = text.overview(viewer.linePositions, old: sidesView?.old.viewer.linePositions, new: sidesView?.new.viewer.linePositions)
+    }
+
+    // MARK: Sides
+
+    /// A diff opens before its view has a width; the versions then stand side by side, so the text is not laid out a second time once it has one.
+    private var fitsSides: Bool { bounds.width == 0 || bounds.width - sideInsets.leading - sideInsets.trailing >= Theme.Diff.sidesMinimumWidth }
+
+    /// Shows the versions side by side that the new text keeps room for.
+    private func showSides() {
+        guard let sides = text.sides else {
+            sidesView?.isHidden = true
+            return
+        }
+        let sidesView = sidesView ?? makeSidesView()
+        sidesView.isHidden = false
+        layOutSides()
+        sidesView.show(sides)
+        fitSides()
+    }
+
+    private func makeSidesView() -> DiffSidesView {
+        let view = DiffSidesView()
+        view.scroll = viewer.scroll
+        view.wrapsLines = wrapsLines
+        view.onScroll = { [weak self] top in
+            self?.viewer.scrollText(to: top)
+            // At either end the main text stays, and so do the sides.
+            self?.linesMoved()
+        }
+        for side in [DiffColumn.Side.old, .new] {
+            let pane = view.pane(side)
+            wire(pane)
+            pane.viewer.findHost = viewer
+            pane.viewer.onReveal = { [weak self, weak view] line in
+                guard let self, let top = view?.top(showing: line, on: side, at: overlay.bounds.height / 2) else { return }
+                viewer.scrollText(to: top)
+            }
+        }
+        view.old.viewer.onFocusChange = { [weak view] in view?.new.viewer.backdrop.needsDisplay = true }
+        view.new.viewer.onFocusChange = { [weak view] in view?.old.viewer.backdrop.needsDisplay = true }
+        addSubview(view, positioned: .below, relativeTo: overlay)
+        sidesView = view
+        return view
+    }
+
+    /// The sides take the place of the overlay, whose frame is known before the main text is laid out.
+    private func layOutSides() {
+        guard let sidesView, !sidesView.isHidden else { return }
+        let insets = (leading: sideInsets.leading, trailing: sideInsets.trailing + overview.restingWidth)
+        guard sidesView.frame != overlay.frame || sidesView.sideInsets != insets else { return }
+        keepingSidesPlace {
+            sidesView.frame = overlay.frame
+            sidesView.sideInsets = insets
+            sidesView.needsLayout = true
+            sidesView.layoutSubtreeIfNeeded()
+        }
+    }
+
+    /// Lines of the sides wrap anew in `change`; the line at the top stays there.
+    private func keepingSidesPlace(_ change: () -> Void) {
+        let anchor = sidesView?.anchor(at: viewer.topOffset)
+        change()
+        fitSides()
+        if let anchor, let sidesView { viewer.scrollText(to: sidesView.top(of: anchor)) }
+    }
+
+    /// Gives the pairs the room they need in the main text.
+    private func fitSides() {
+        guard let sidesView, sidesView.sides != nil, text.sides != nil else { return }
+        if text.fit(sides: sidesView.pairHeights) {
+            isFittingSides = true
+            viewer.resize(spacers: spacerHeights)
+            isFittingSides = false
+        }
+        placeSides()
+    }
+
+    /// The lines of the main text took other places.
+    private func placeSides() {
+        // Until the sides have their new text, nothing of it can be placed.
+        guard !isFittingSides, text.sides == nil || sidesView?.sides != nil else { return }
+        if let sides = text.sides, let sidesView {
+            let positions = viewer.linePositions
+            sidesView.place(at: sides.pairs.map { positions.y(ofLine: $0.room) }, height: positions.height)
+            // Each side kept its own line at the top, and the main text may not scroll after this.
+            sidesView.follow(top: viewer.topOffset)
+        }
+        showOverview()
     }
 
     // MARK: Hunks
@@ -220,25 +330,19 @@ final class DiffTextView: NSView {
 
     // MARK: Selection
 
-    private func selectableRange(from offset: Int) -> NSRange? {
-        guard let lines = text.selectableLines(from: text.document.line(atOffset: offset)) else { return nil }
-        let start = text.document.range(ofLine: lines.lowerBound).location
-        return NSRange(location: start, length: NSMaxRange(text.document.range(ofLine: lines.upperBound - 1)) - start)
+    private func wire(_ pane: DiffPane) {
+        pane.viewer.onSelectionChange = { [weak self, weak pane] in self?.selectionChanged(in: pane, to: $0) }
+        pane.viewer.contextMenuItems = { [weak self, weak pane] in self?.menuItems(clickedLine: $0, in: pane) ?? [] }
     }
 
-    /// Lines of the text by hunk; a whole file has no hunk to act on.
-    private func byHunk(_ lines: IndexSet) -> [Int: IndexSet] {
-        var result: [Int: IndexSet] = [:]
-        for line in lines {
-            guard let block = text.block(atLine: line), let hunk = block.hunk else { continue }
-            result[hunk, default: []].insert(line - block.lines.lowerBound)
-        }
-        return result
-    }
-
-    private func selectionChanged() {
+    /// Only one of the texts has a selection.
+    private func selectionChanged(in pane: DiffPane?, to selections: [TextSelection]) {
+        guard let pane else { return }
+        if !selections.isEmpty { for other in panes where other !== pane { other.viewer.clearSelection() } }
         let before = selectedLines
-        selectedLines = byHunk(viewer.linesWithSelectedText)
+        let own = panes.first { !$0.selectedLines.isEmpty }
+        selectedLines = own.map { withOpposite($0.selectedLines, in: $0) } ?? [:]
+        markOppositeLines(of: own)
         guard selectedLines != before else { return }
         if let first = selectedLines.keys.min(), before.isEmpty || currentHunk.map({ selectedLines[$0] == nil }) == true { currentHunk = first }
         for (index, view) in placed {
@@ -248,22 +352,40 @@ final class DiffTextView: NSView {
         configureStickyHeader()
     }
 
-    /// A right-click inside the selection acts on the selection; anywhere else on the clicked line alone, as if it were selected.
-    private func menuItems(clickedLine: Int?) -> [NSMenuItem] {
-        let selected = viewer.linesWithSelectedText
-        let lines = clickedLine.map { selected.contains($0) ? selected : [$0] } ?? selected
-        return delegate?.contextMenuItems(for: byHunk(lines)) ?? []
+    private func withOpposite(_ lines: [Int: IndexSet], in pane: DiffPane) -> [Int: IndexSet] {
+        guard let sides = text.sides, pane !== main else { return lines }
+        return lines.merging(sides.opposite(of: lines)) { $0.union($1) }
     }
 
-    /// The line with a number in the file with the caret, or else in the one at the top.
-    private func line(numbered number: Int) -> Int? {
-        let line = viewer.selections.first?.start.line ?? viewer.topLine
-        return text.file(atLine: line).flatMap { text.line(numbered: number, inFile: $0) }
+    private func markOppositeLines(of pane: DiffPane?) {
+        guard let sides = text.sides, let sidesView else { return }
+        for side in [DiffColumn.Side.old, .new] {
+            let other = sidesView.pane(side)
+            let opposite = pane.flatMap { $0 === main || $0 === other ? nil : ($0.viewer, sides.lines(at: sides.opposite(of: $0.selectedLines), on: side)) }
+            if opposite != nil || other.viewer.linesSelectedWith != nil { other.viewer.linesSelectedWith = opposite }
+        }
+    }
+
+    /// A right-click inside the selection acts on the selection; anywhere else on the clicked line alone, as if it were selected.
+    private func menuItems(clickedLine: Int?, in pane: DiffPane?) -> [NSMenuItem] {
+        guard let pane, let column = pane.column else { return [] }
+        let selected = pane.viewer.linesWithSelectedText
+        let lines = clickedLine.map { selected.contains($0) ? selected : [$0] } ?? selected
+        return delegate?.contextMenuItems(for: withOpposite(column.byHunk(lines), in: pane)) ?? []
+    }
+
+    /// Goes to the line with a number in the file with the caret, or else in the one at the top.
+    private func goToLine(numbered number: Int) {
+        let caretFile = panes.lazy.compactMap { pane in pane.viewer.selections.first.flatMap { pane.column?.block(atLine: $0.start.line)?.file } }.first
+        guard let file = caretFile ?? text.file(atLine: viewer.topLine), let (side, line) = text.line(numbered: number, inFile: file) else { return NSSound.beep() }
+        let pane = side.flatMap { sidesView?.pane($0) } ?? main
+        pane.viewer.goToLine(line)
     }
 
     // MARK: Views over the text
 
     private func linesMoved() {
+        sidesView?.follow(top: viewer.topOffset)
         placeViews()
         colourVisibleLines()
     }
@@ -271,7 +393,7 @@ final class DiffTextView: NSView {
     private func placeViews() {
         let positions = viewer.linePositions
         // While the text is being replaced, its lines are not laid out yet.
-        guard positions.lineCount == text.document.lineCount else { return }
+        guard main.isLaidOut else { return }
         let top = viewer.topOffset
         let height = overlay.bounds.height
         let first = text.firstSpacer(from: positions.line(at: top))
@@ -288,7 +410,12 @@ final class DiffTextView: NSView {
         placeStickyHeader(top: top)
         placeFileHeader(top: top)
         let views = placed.sorted { $0.key < $1.key }.map(\.value) + (stickyHeader.isHidden ? [] : [stickyHeader])
-        viewer.coveredRects = views.map { viewer.textView.convert($0.bounds, from: $0) }
+        var covered = views.map { viewer.textView.convert($0.bounds, from: $0) }
+        if let sidesView, !sidesView.isHidden {
+            sidesView.keepPointer(from: views)
+            covered += sidesView.coveredRects.map { viewer.textView.convert($0, from: sidesView) }
+        }
+        viewer.coveredRects = covered
     }
 
     /// A header of a file whose top is `y` below the top of the text.
@@ -329,7 +456,7 @@ final class DiffTextView: NSView {
         let spacer = text.spacers[index]
         let view: NSView
         switch spacer.part {
-        case .space: return nil
+        case .space, .sides: return nil
         case .header: view = reused(DiffHeaderView.self, in: headers) { DiffHeaderView() }
         case .notice: view = reused(DiffNoticeView.self) { DiffNoticeView() }
         case .hunk: view = reused(DiffHunkView.self) { DiffHunkView() }
@@ -409,7 +536,7 @@ final class DiffTextView: NSView {
     private func placeStickyHeader(top: CGFloat) {
         let positions = viewer.linePositions
         var pin: StickyHeaderLayout.Pin?
-        if let hunk = topHunk, text.hunks[hunk].block != nil {
+        if let hunk = topHunk, text.hunks[hunk].hasHeader {
             let lines = text.lines(ofHunk: hunk)
             pin = StickyHeaderLayout.pin(top: top, offsets: [positions.y(ofLine: lines.lowerBound)], end: positions.y(ofLine: lines.upperBound), headerHeight: Theme.Diff.hunkHeight)
             if pin != nil, stickyHunk != hunk {
@@ -432,7 +559,7 @@ final class DiffTextView: NSView {
     /// Syntax colours of a file arrived.
     func recolour(_ file: DiffFile) {
         guard let index = text.files.firstIndex(where: { $0 === file }) else { return }
-        coloured.remove(integersIn: text.lines(ofFile: index))
+        panes.forEach { $0.forgetColours(ofFile: index) }
         colourVisibleLines()
     }
 
@@ -441,17 +568,14 @@ final class DiffTextView: NSView {
         let positions = viewer.linePositions
         let top = viewer.topOffset
         let height = overlay.bounds.height
-        guard height > 0, positions.lineCount == text.document.lineCount else { return }
+        guard height > 0, main.isLaidOut else { return }
         let visible = positions.line(at: top)...positions.line(at: top + height)
         guard let first = text.file(atLine: visible.lowerBound), let last = text.file(atLine: visible.upperBound) else { return }
         for file in text.files[first...last] where file.needsColours {
             file.needsColours = false
             delegate?.colour(file)
         }
-        let missing = IndexSet(integersIn: visible).subtracting(coloured)
-        guard !missing.isEmpty else { return }
-        coloured.formUnion(missing)
-        viewer.colour(missing.flatMap { text.colours(ofLine: $0) })
+        panes.forEach { $0.colourVisibleLines() }
     }
 
     // MARK: Views in use

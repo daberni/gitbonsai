@@ -81,6 +81,15 @@ extension TextLayoutManager {
         }
         setNeedsLayout()
     }
+
+    /// Gives lines of text that keep room for something else their new height.
+    func takeHeights(ofSpacers spacers: [(line: Int, height: CGFloat)]) {
+        for spacer in spacers {
+            guard let position = lineStorage.getLine(atIndex: spacer.line) else { break }
+            let change = spacer.height - position.height
+            if change != 0 { lineStorage.update(atOffset: position.range.location, delta: 0, deltaHeight: change) }
+        }
+    }
 }
 
 /// Ends each row of a wrapped line where the row ends. CodeEditTextView 0.12.1 typesets every row after the first too long, by as many characters as stand before it (`Typesetter.layoutTextUntilLineBreak` passes the row's end as its length), so a row would also draw the start of the next one, and a click behind it would land there.

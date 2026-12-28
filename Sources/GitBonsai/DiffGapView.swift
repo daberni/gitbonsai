@@ -51,7 +51,7 @@ final class DiffGapView: NSView {
 
     override func layout() {
         super.layout()
-        chevron.frame = CGRect(x: leadingInset, y: 0, width: DiffSideColumn.width, height: bounds.height)
+        chevron.frame = CGRect(x: leadingInset, y: 0, width: DiffSideColumn.fullWidth, height: bounds.height)
         label.sizeToFit()
         label.frame.origin = NSPoint(x: leadingInset + DiffNoticeView.textX, y: (bounds.height - label.frame.height) / 2)
     }

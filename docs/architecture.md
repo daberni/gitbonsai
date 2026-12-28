@@ -23,6 +23,8 @@ Text in the app shows through `TextViewer`: CodeEditTextView (MIT) lays out, dra
 
 The diff is one such text, whether it shows one file or two hundred. `DiffFile` holds what one file shows (its read, modes, expanded lines, colours), `DiffText` lays all files out as one document, and `DiffTextView` shows it. The header of the file at the top stands above the text; the next file’s header slides up, pushes it out and takes its place, so jumps never have to allow for it, and one file is only a list of one. What applies to every file (invisibles, whitespace, wrapping, the steps through hunks, closing) stands in the topmost row: the header of a single file, or the bar over several. The other file headers, hunk headers, the rows over hidden lines, notices, images and messages stand over spacer lines: lines of the text without content whose height (`TextViewer.Content.spacers`) keeps the room. Only the views in sight exist, reused while scrolling, and a file's syntax colours are asked for when it comes into view, so opening, scrolling and resizing cost what is on screen. A selection stays among lines that follow each other in the file: it ends where lines are hidden and at the end of the file. The conflict view, the merge window and the history window use the same `TextViewer`.
 
+Side by side, a hunk is one spacer line of that text (`DiffText.Part.sides`), as tall as its taller side. `DiffSidesView` lies over the text and shows two more texts there, the old and the new version (`DiffPane`, a `TextViewer` with the lines it shows), and between them the bands. Headers, gaps, jumps and the overview therefore work as for an inline diff, and files of all modes mix in one selection. `DiffSides` holds the lines of both sides and which ones are opposite each other (`ChangedRange` in Core). The main text scrolls, the sides follow. Where a change is longer on one side, `DiffSlide` works out from the scroll position how far the shorter side is moved down; the spacers above and below the hunk take up the difference, so nothing else moves. Below `Theme.Diff.sidesMinimumWidth` the file is laid out inline while its mode stays chosen.
+
 ### 1.1 AppKit and SwiftUI
 
 Decided after the settings spike (`docs/spikes/settings-swiftui.md`).
@@ -178,7 +180,7 @@ Budgets are benchmarks, not tests: `swift run -c release Benchmarks` (see [devel
 | `GraphLayout` over 100k synthetic commits | `layout.100k` | in process | 2 s |
 | A commit search that matches nothing in 100k commits | `search.100k.miss` | in process | 300 ms |
 | The file list handed 10,000 rows until it draws them | `files.10k.firstRows` | app, signpost `files.load` | 100 ms |
-| The diffs of 200 files, of one 5,000-line hunk and of 1,000 hunks, from selecting the files until the first screen draws | `diff.open.200files`, `diff.open.hunk5k`, `diff.open.1000hunks` | app, signpost `diff.show` | 500 ms |
+| The diffs of 200 files, of one 5,000-line hunk and of 1,000 hunks, inline and side by side, from selecting the files until the first screen draws | `diff.open.200files`, `diff.open.hunk5k`, `diff.open.1000hunks`, each also as `diff.open.sides.…` | app, signpost `diff.show` | 500 ms |
 
 The app cases launch `GitBonsai Dev.app` isolated through `scripts/launch-dev.sh` once per iteration and read the interval from `log stream --signpost`; they include a real launch's cold caches.
 

@@ -14,11 +14,11 @@ extension DiffViewController {
 
     /// The lines of a hunk within the text, without its header and the rows over hidden lines.
     func lines(ofHunk hunk: Int) -> Range<Int> {
-        text.text.hunks[hunk].block.map { text.text.blocks[$0].lines } ?? 0..<0
+        text.text.main.blocks.first { $0.hunk == hunk }?.lines ?? 0..<0
     }
 
     func string(ofHunk hunk: Int) -> String {
-        text.text.document.text.components(separatedBy: "\n")[lines(ofHunk: hunk)].joined(separator: "\n")
+        text.text.main.document.text.components(separatedBy: "\n")[lines(ofHunk: hunk)].joined(separator: "\n")
     }
 
     /// How far down the text a line starts.

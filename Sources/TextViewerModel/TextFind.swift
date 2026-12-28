@@ -1,12 +1,13 @@
 import Foundation
 
-/// Every occurrence of a search text in a document, case and diacritics ignored, and the next one in either direction from a place.
+/// Every occurrence of a search text in a document, case and diacritics ignored.
 public struct TextFind: Sendable {
     public let query: String
     /// UTF-16 ranges in document order.
     public let matches: [NSRange]
 
-    public init(_ query: String, in document: TextDocument) {
+    /// `isSearched` leaves out matches that start in some lines.
+    public init(_ query: String, in document: TextDocument, isSearched: (_ line: Int) -> Bool = { _ in true }) {
         self.query = query
         guard !query.isEmpty else {
             matches = []
@@ -18,19 +19,10 @@ public struct TextFind: Sendable {
         while searchRange.length > 0 {
             let match = text.range(of: query, options: [.caseInsensitive, .diacriticInsensitive], range: searchRange)
             guard match.location != NSNotFound else { break }
-            found.append(match)
+            if isSearched(document.line(atOffset: match.location)) { found.append(match) }
             let next = NSMaxRange(match)
             searchRange = NSRange(location: next, length: text.length - next)
         }
         matches = found
-    }
-
-    /// The index of the match after `offset` going forward, or before it going backward; wraps around the document's end.
-    public func next(after offset: Int, forward: Bool) -> Int? {
-        guard !matches.isEmpty else { return nil }
-        if forward {
-            return matches.firstIndex { $0.location > offset } ?? 0
-        }
-        return matches.lastIndex { $0.location < offset } ?? matches.count - 1
     }
 }

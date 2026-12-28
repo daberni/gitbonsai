@@ -243,7 +243,7 @@ extension CommandRules.Blocker: LocalizedError {
         case .noTrackedFileSelected: LocalizedStringResource("command.blocker.noTrackedFileSelected", defaultValue: "Select one tracked file", bundle: .module)
         case .fileListNotFocused: LocalizedStringResource("command.blocker.fileListNotFocused", defaultValue: "Only while the file list has the focus", bundle: .module)
         case .noHunks: LocalizedStringResource("command.blocker.noHunks", defaultValue: "No hunks", bundle: .module)
-        case .wholeFileMode: LocalizedStringResource("command.blocker.wholeFileMode", defaultValue: "Only in the Diff mode", bundle: .module, comment: "Hunks are staged in the diff's Diff mode, not in its Whole file mode")
+        case .wholeFileMode: LocalizedStringResource("command.blocker.wholeFileMode", defaultValue: "Not in the Whole file mode", bundle: .module, comment: "Hunks are staged in the inline and the side-by-side diff, not in the Whole file mode")
         case .onlyContextSelected: LocalizedStringResource("diff.lines.onlyContext", defaultValue: "Select added or removed lines to stage, unstage or discard them.", bundle: .module, comment: "Tooltip of the disabled line actions while only unchanged lines are selected")
         case .notWorkingDirectory: LocalizedStringResource("command.blocker.notWorkingDirectory", defaultValue: "Not a change in the working directory", bundle: .module)
         case .notAllStageable: LocalizedStringResource("files.menu.notAllUnstaged", defaultValue: "Not every selected file has unstaged changes", bundle: .module)

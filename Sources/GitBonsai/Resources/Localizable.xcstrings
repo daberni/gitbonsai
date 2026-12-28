@@ -2454,19 +2454,19 @@
       }
     },
     "command.blocker.wholeFileMode" : {
-      "comment" : "Hunks are staged in the diff's Diff mode, not in its Whole file mode",
+      "comment" : "Hunks are staged in the inline and the side-by-side diff, not in the Whole file mode",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur im Modus Diff"
+            "value" : "Nicht im Modus Datei"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Only in the Diff mode"
+            "value" : "Not in the Whole file mode"
           }
         }
       }
@@ -9276,19 +9276,19 @@
       }
     },
     "diff.mode.diff" : {
-      "comment" : "Diff mode: only the hunks",
+      "comment" : "Diff mode: only the hunks, removed lines above added ones",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diff"
+            "value" : "Inline-Diff"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Diff"
+            "value" : "Inline diff"
           }
         }
       }
@@ -9307,6 +9307,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Whole file"
+          }
+        }
+      }
+    },
+    "diff.mode.sideBySide" : {
+      "comment" : "Diff mode: only the hunks, the old version left and the new one right",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nebeneinander"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Side by side"
           }
         }
       }
@@ -9415,6 +9433,42 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Overview of changes"
+          }
+        }
+      }
+    },
+    "diff.sides.new.accessibility.label" : {
+      "comment" : "Accessibility label of the right text of a side-by-side diff",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Version"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New version"
+          }
+        }
+      }
+    },
+    "diff.sides.old.accessibility.label" : {
+      "comment" : "Accessibility label of the left text of a side-by-side diff",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alte Version"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Old version"
           }
         }
       }

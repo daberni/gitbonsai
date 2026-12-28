@@ -10,6 +10,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Blame shows author, date and commit beside each line of the file; a click selects that commit in the file's history.
 - Ignore in the menu of untracked files adds them, all files with their extension or their folder to the repository's `.gitignore`.
 - The status bar shows the git command while it runs, with its seconds, and the size of the repository; a right-click chooses what it shows, and View › Show status bar turns it off and on.
+- Side by side shows the old and the new version of a file next to each other, with bands that connect the changes; lines are staged, unstaged and discarded from either side.
 
 ### Changed
 
@@ -25,6 +26,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Fixed
 
 - An error reading the refs stays in the status bar instead of vanishing at once.
+- Wrap lines also wraps a diff that was scrolled when it was turned on.
 
 ## [0.9.0] - 2026-12-27
 

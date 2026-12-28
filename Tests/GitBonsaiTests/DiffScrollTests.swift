@@ -82,7 +82,7 @@ final class DiffScrollTests: XCTestCase {
         try await open("a.txt")
         let diff = try XCTUnwrap(controller.diff)
         diff.switchMode(to: .file, of: diff.files[0])
-        try await waitUntil { diff.file?.mode == .file && diff.text.text.hunks.first?.block == nil }
+        try await waitUntil { diff.file?.mode == .file && diff.text.text.hunks.first?.hasHeader == false }
         diff.viewer.sidewaysOffset = 400
         XCTAssertEqual(diff.viewer.sidewaysOffset, 400)
         controller.openFile(FileSelection(path: "b.txt", originalPath: nil, source: .unstaged))

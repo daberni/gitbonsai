@@ -112,6 +112,15 @@ extension Theme {
         static let stackedEmptyHeight: CGFloat = 120
         /// Between two stacked files.
         static let stackedGap = Space.m
+        /// The least width in which a file shows its two versions side by side; below it shows them in one text.
+        static let sidesMinimumWidth: CGFloat = 700
+        /// Between the two versions, where the bands connect each change with its counterpart, and the alpha of the hairline they narrow into where a side has no lines.
+        static let bandWidth: CGFloat = 48
+        static let bandEdge = Conflict.connectorEdge
+        /// The share of the strip over which a band takes on the hairline's strength.
+        static let bandTaper: CGFloat = 0.35
+        /// Lines that stay in view above a change while its shorter side waits for the longer one.
+        static let linesAboveWaiting = 4
     }
 
     /// The strip beside a diff or conflict that marks where its changed and conflicted lines sit.

@@ -111,7 +111,7 @@ extension DiffViewController {
     private func stepHunk(forward: Bool) {
         guard let top = text.topHunk else { return NSSound.beep() }
         let hunks = text.text.hunks
-        guard hunks[text.currentHunk ?? top].block != nil else {
+        guard hunks[text.currentHunk ?? top].hasHeader else {
             text.currentHunk = nil
             return jumpToHunk(forward: forward)
         }
@@ -133,7 +133,7 @@ extension DiffViewController {
     private var actionHunk: Int? { text.selectedLines.keys.min() ?? text.currentHunk ?? text.topHunk }
 
     private var keyState: DiffKeyState {
-        let file = actionHunk.flatMap { content(ofHunk: $0)?.file } ?? text.topFile.map { files[$0] }
+        let file = actionHunk.flatMap { content(ofHunk: $0)?.file } ?? text.topFile.map { text.text.files[$0] }
         let showsWholeFile = if case .wholeFile = file?.content { true } else { false }
         let onlyContext = !text.selectedLines.isEmpty && changedLines(text.selectedLines).isEmpty
         return DiffKeyState(hasFocus: DiffRootView.focused(in: view.window) === view, stops: text.text.hunks.count, showsWholeFile: showsWholeFile, selectsOnlyContext: onlyContext, isStageable: file?.selection.isStageable == true, isUnstageable: file?.selection.isUnstageable == true)

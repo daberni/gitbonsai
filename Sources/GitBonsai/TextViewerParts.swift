@@ -11,13 +11,18 @@ final class ViewerTextView: TextView {
     override var acceptsFirstResponder: Bool { true }
 
     override func becomeFirstResponder() -> Bool {
-        viewer?.backdrop.needsDisplay = true
+        focusChanged()
         return super.becomeFirstResponder()
     }
 
     override func resignFirstResponder() -> Bool {
-        viewer?.backdrop.needsDisplay = true
+        focusChanged()
         return super.resignFirstResponder()
+    }
+
+    private func focusChanged() {
+        viewer?.backdrop.needsDisplay = true
+        viewer?.onFocusChange?()
     }
 
     /// Plain text without colours, so a paste into an editor takes the code alone.
@@ -48,8 +53,8 @@ final class ViewerTextView: TextView {
     }
 
     override func cancelOperation(_ sender: Any?) {
-        guard let viewer, !viewer.findBar.isHidden else { return super.cancelOperation(sender) }
-        viewer.hideFindBar()
+        guard let host = viewer?.findHost ?? viewer, !host.findBar.isHidden else { return super.cancelOperation(sender) }
+        host.hideFindBar()
     }
 
     /// The library claims everything in view for the text cursor, also under the views that lie over the text.
@@ -64,9 +69,10 @@ final class ViewerTextView: TextView {
 
     // MARK: Accessibility
 
-    override func accessibilityLabel() -> String? {
-        String(localized: "files.viewer.accessibility.label", defaultValue: "File text", bundle: .module, comment: "Accessibility label of the read-only text viewer")
-    }
+    /// What VoiceOver calls the text.
+    var label = String(localized: "files.viewer.accessibility.label", defaultValue: "File text", bundle: .module, comment: "Accessibility label of the read-only text viewer")
+
+    override func accessibilityLabel() -> String? { label }
 
     /// The line with the caret, which VoiceOver reads with the text.
     override func accessibilityValueDescription() -> String? {
@@ -148,9 +154,12 @@ final class TextViewerGutter: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        Theme.surface1.setFill()
-        bounds.fill()
-        guard let viewer, let content = viewer.content else { return }
+        guard let viewer else { return }
+        if viewer.drawsGround {
+            Theme.surface1.setFill()
+            bounds.fill()
+        }
+        guard let content = viewer.content else { return }
         let attributes: [NSAttributedString.Key: Any] = [.font: Theme.mono, .foregroundColor: Theme.inkFaint]
         let textTop = (Theme.TextViewer.lineHeight - ceil(Theme.mono.ascender - Theme.mono.descender + Theme.mono.leading)) / 2
         for row in viewer.visibleLines() {
@@ -199,9 +208,19 @@ final class TextViewerBackdrop: NSView {
             loading?.end()
             loading = nil
         }
-        Theme.surface0.setFill()
-        bounds.fill()
-        guard let viewer, let content = viewer.content else { return }
+        guard let viewer else { return }
+        if viewer.drawsGround {
+            Theme.surface0.setFill()
+            bounds.fill()
+        }
+        guard let content = viewer.content else { return }
+        if !viewer.drawsGround {
+            // The gutter lets through what lies behind it, so a wash here would add to its own.
+            let beside = NSBezierPath(rect: bounds)
+            beside.appendRect(convert(viewer.gutter.frame, from: viewer))
+            beside.windingRule = .evenOdd
+            beside.addClip()
+        }
         if let wash = viewer.backdropWash {
             wash.setFill()
             bounds.fill(using: .sourceOver)
@@ -209,8 +228,10 @@ final class TextViewerBackdrop: NSView {
         // Left of a gutter moved aside by a glass panel the backdrop continues the gutter, so no strip of the text's wash shows between panel and gutter.
         let gutterStart = max(convert(viewer.gutter.frame.origin, from: viewer).x, 0)
         let beforeGutter = CGRect(x: 0, y: bounds.minY, width: gutterStart, height: bounds.height)
-        Theme.surface1.setFill()
-        beforeGutter.fill()
+        if viewer.drawsGround {
+            Theme.surface1.setFill()
+            beforeGutter.fill()
+        }
         let document = content.document
         let lines = viewer.visibleLines()
         let decorated = lines.compactMap { row -> (row: TextViewerLine, rect: CGRect, decoration: TextViewerDecoration)? in
@@ -296,10 +317,16 @@ final class TextViewerBackdrop: NSView {
     /// A line selected through its end is filled to the right edge, as in native text views, as is every row the selection goes on from; the line shows `⏎` for its line break, so a selected blank line is visible too; grey while the text has no focus.
     private func drawSelection(in lines: [TextViewerLine]) {
         guard let viewer else { return }
+        if let other = viewer.linesSelectedWith {
+            Self.selectionWash(of: other.viewer).setFill()
+            for row in lines where other.lines.contains(row.line) {
+                let textLeft = convert(viewer.scroll.frame, from: viewer).minX
+                CGRect(x: textLeft, y: convert(NSPoint(x: 0, y: row.y), from: viewer).y, width: bounds.maxX - textLeft, height: row.height).fill(using: .sourceOver)
+            }
+        }
         let selections = viewer.textView.selectionManager.textSelections.map(\.range).filter { $0.length > 0 }
         guard !selections.isEmpty else { return }
-        let focused = viewer.window?.firstResponder === viewer.textView && viewer.window?.isKeyWindow == true
-        let wash = (focused ? Theme.sky : Theme.inkFaint).withAlphaComponent(Theme.TextViewer.selectionWash)
+        let wash = Self.selectionWash(of: viewer)
         let lineBreak = NSAttributedString(string: "⏎", attributes: [.font: Theme.mono, .foregroundColor: Theme.inkFaint])
         let carriageReturnWidth = NSAttributedString(string: "␍", attributes: [.font: Theme.mono]).size().width
         let textLeft = convert(viewer.scroll.frame, from: viewer).minX
@@ -327,6 +354,11 @@ final class TextViewerBackdrop: NSView {
                 }
             }
         }
+    }
+
+    private static func selectionWash(of viewer: TextViewer) -> NSColor {
+        let focused = viewer.window?.firstResponder === viewer.textView && viewer.window?.isKeyWindow == true
+        return (focused ? Theme.sky : Theme.inkFaint).withAlphaComponent(Theme.TextViewer.selectionWash)
     }
 
     private func drawMatches(in lines: [TextViewerLine]) {

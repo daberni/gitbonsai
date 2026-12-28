@@ -18,7 +18,7 @@ final class DiffViewController: NSObject, CommandProvider {
     /// Where long lines go on in a row below instead of off to the right.
     var wrapsLines = false {
         didSet {
-            text.viewer.wrapsLines = wrapsLines
+            text.wrapsLines = wrapsLines
             showOptions()
         }
     }
@@ -246,7 +246,7 @@ final class DiffViewController: NSObject, CommandProvider {
 
     /// Scrolls the blamed file to a line, with a few lines above it.
     func reveal(line number: Int) {
-        guard text.text.showsBlame, let first = text.text.blocks.first?.lines.lowerBound else { return }
+        guard text.text.showsBlame, let first = text.text.main.blocks.first?.lines.lowerBound else { return }
         text.viewer.scrollToTop(line: first + max(number - 1 - Theme.Blame.linesAbove, 0), resettingSideways: false)
     }
 

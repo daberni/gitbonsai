@@ -54,7 +54,7 @@ final class WrappedDiffTests: XCTestCase {
 
     private func showWholeFile() async throws {
         diff.switchMode(to: .file, of: diff.files[0])
-        try await waitUntil { self.diff.text.text.hunks[0].block == nil }
+        try await waitUntil { self.diff.text.text.hunks[0].hasHeader == false }
         window.layoutIfNeeded()
     }
 
@@ -85,7 +85,7 @@ final class WrappedDiffTests: XCTestCase {
         XCTAssertGreaterThan(positions.rowCount(ofLine: first + firstAdded), 1)
 
         diff.switchMode(to: .file, of: diff.files[0])
-        try await waitUntil { self.diff.text.text.hunks[0].block == nil }
+        try await waitUntil { self.diff.text.text.hunks[0].hasHeader == false }
         window.layoutIfNeeded()
         XCTAssertEqual(diff.viewer.topLine, changeStarts.first, "opens at the first change")
         diff.jumpToHunk(forward: true)
@@ -93,7 +93,7 @@ final class WrappedDiffTests: XCTestCase {
 
         settings.wrapsLines = false
         diff.switchMode(to: .diff, of: diff.files[0])
-        try await waitUntil { self.diff.text.text.hunks[0].block != nil }
+        try await waitUntil { self.diff.text.text.hunks[0].hasHeader }
         window.layoutIfNeeded()
         XCTAssertEqual(diff.viewer.contentHeight, flat)
         XCTAssertTrue(diff.viewer.scroll.hasHorizontalScroller)

@@ -4,7 +4,8 @@ import GitBonsaiCore
 extension DiffMode {
     var title: String {
         switch self {
-        case .diff: String(localized: "diff.mode.diff", defaultValue: "Diff", bundle: .module, comment: "Diff mode: only the hunks")
+        case .diff: String(localized: "diff.mode.diff", defaultValue: "Inline diff", bundle: .module, comment: "Diff mode: only the hunks, removed lines above added ones")
+        case .sideBySide: String(localized: "diff.mode.sideBySide", defaultValue: "Side by side", bundle: .module, comment: "Diff mode: only the hunks, the old version left and the new one right")
         case .file: String(localized: "diff.mode.file", defaultValue: "Whole file", bundle: .module, comment: "Diff mode: the whole file with the changes in place")
         }
     }

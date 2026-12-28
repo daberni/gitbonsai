@@ -2,6 +2,20 @@ import GitBonsaiCore
 import AppKit
 import GitEngine
 
+extension NSBezierPath {
+    /// A curved band that connects a range of lines in one column with its counterpart in the next, each given by the column's edge and the range's top and bottom.
+    static func band(from start: (x: CGFloat, top: CGFloat, bottom: CGFloat), to end: (x: CGFloat, top: CGFloat, bottom: CGFloat)) -> NSBezierPath {
+        let path = NSBezierPath()
+        let middle = (start.x + end.x) / 2
+        path.move(to: NSPoint(x: start.x, y: start.top))
+        path.curve(to: NSPoint(x: end.x, y: end.top), controlPoint1: NSPoint(x: middle, y: start.top), controlPoint2: NSPoint(x: middle, y: end.top))
+        path.line(to: NSPoint(x: end.x, y: end.bottom))
+        path.curve(to: NSPoint(x: start.x, y: start.bottom), controlPoint1: NSPoint(x: middle, y: end.bottom), controlPoint2: NSPoint(x: middle, y: start.bottom))
+        path.close()
+        return path
+    }
+}
+
 /// The strip between one side and the result: a band for each change from the lines it covers in the side to the lines it covers in the result, and beside the side the button that takes it, adds it below the other side or takes it out again.
 /// The bands follow both columns as they scroll; the buttons are real buttons, placed again whenever the columns move.
 final class MergeConnectorView: NSView {
@@ -95,13 +109,7 @@ final class MergeConnectorView: NSView {
             let top = (side: sideY(sideRange.lowerBound), result: resultY(change.result.lowerBound))
             let bottom = (side: sideY(sideRange.upperBound), result: resultY(change.result.upperBound))
             guard max(bottom.side, bottom.result) >= dirtyRect.minY, min(top.side, top.result) <= dirtyRect.maxY else { continue }
-            let path = NSBezierPath()
-            let middle = bounds.width / 2
-            path.move(to: NSPoint(x: sideX, y: top.side))
-            path.curve(to: NSPoint(x: resultX, y: top.result), controlPoint1: NSPoint(x: middle, y: top.side), controlPoint2: NSPoint(x: middle, y: top.result))
-            path.line(to: NSPoint(x: resultX, y: bottom.result))
-            path.curve(to: NSPoint(x: sideX, y: bottom.side), controlPoint1: NSPoint(x: middle, y: bottom.result), controlPoint2: NSPoint(x: middle, y: bottom.side))
-            path.close()
+            let path = NSBezierPath.band(from: (sideX, top.side, bottom.side), to: (resultX, top.result, bottom.result))
             let isTaken = side == .ours ? change.oursTaken : change.theirsTaken
             color.withAlphaComponent(isTaken ? M.takenTint : M.connectorTint).setFill()
             path.fill()

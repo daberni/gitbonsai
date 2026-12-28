@@ -40,7 +40,7 @@ extension TextViewer {
         textView.needsDisplay = true
     }
 
-    private func clearSelection() {
+    func clearSelection() {
         guard !textView.selectionManager.textSelections.isEmpty else { return }
         textView.selectionManager.setSelectedRanges([])
         textView.needsDisplay = true
@@ -76,8 +76,7 @@ extension TextViewer {
 
     /// Goes to the line with a number of the gutter.
     func goToLine(numbered number: Int) {
-        guard let lineNumbered else { return goToLine(number - 1) }
-        if let line = lineNumbered(number) { goToLine(line) } else { NSSound.beep() }
+        if let onGoToLine { onGoToLine(number) } else { goToLine(number - 1) }
     }
 
     /// Brings a line to the middle of the view and puts the caret at its start.
@@ -91,6 +90,11 @@ extension TextViewer {
 
     /// Brings a range to the middle of the view.
     func reveal(_ range: NSRange) {
+        center(range)
+        if let document = content?.document { onReveal?(document.line(atOffset: range.location)) }
+    }
+
+    private func center(_ range: NSRange) {
         guard wrapsLines, let document = content?.document else { return textView.scrollToRange(range, center: true) }
         // CodeEditTextView would also centre sideways, though wrapped text always fits. Which of its rows holds the range shows once the line is laid out.
         let line = document.line(atOffset: range.location)

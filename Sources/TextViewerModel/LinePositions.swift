@@ -91,6 +91,8 @@ public struct LinePositions: Equatable, Sendable {
         return isSpacer(line) ? y(ofLine: line + 1) - y(ofLine: line) : CGFloat(rowCount(ofLine: line)) * rowHeight
     }
 
+    public func height(ofLines lines: Range<Int>) -> CGFloat { y(ofLine: lines.upperBound) - y(ofLine: lines.lowerBound) }
+
     /// The line at `y`; the first line above the text and the last one below it.
     public func line(at y: CGFloat) -> Int {
         guard lineCount > 0, y > 0 else { return 0 }

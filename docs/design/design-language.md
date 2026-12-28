@@ -69,7 +69,7 @@ Token names below refer to [tokens.json](tokens.json), which `Sources/GitBonsai/
 
 - **Three columns**: sidebar, history (graph), detail panel. Tabs in the title bar, the toolbar below: fetch on the left, the actions in the middle, the search on the right.
 - **The detail panel follows the selection in the history** and has no switcher: a commit shows the commit, the working directory row the working directory, a comparison its files, a stash the stash.
-- **Diffs open in the history column**, never in the detail panel: selecting a file replaces the history with its diff (header with change letter, path, "Diff | File", hunk navigation and a close button). Hunks are staged or discarded there. The detail panel keeps the file list and the commit form.
+- **Diffs open in the history column**, never in the detail panel: selecting a file replaces the history with its diff (header with change letter, path, "Inline diff | Side by side | Whole file", hunk navigation and a close button). Hunks are staged or discarded there. The detail panel keeps the file list and the commit form.
 - **Author and committer**: when name, email or date differ, both lines stand with their own date; when all match, one line. Dates relative, exact in the tooltip.
 - **SHAs**: the commit SHA has a button that copies the full SHA; every parent SHA is a link to the parent in the graph.
 - **Counts** such as `+18 −9` always stay on one line; when space is short the path before them is shortened.

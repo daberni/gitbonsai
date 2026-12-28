@@ -168,7 +168,7 @@ final class DiffLineActionsTests: XCTestCase {
 
     func testReadingTheSameFileAgainKeepsTheWholeFileSelection() async throws {
         controller.diff.switchMode(to: .file, of: controller.diff.files[0])
-        try await waitUntil { self.controller.diff.hunkCount > 0 && self.controller.diff.text.text.hunks[0].block == nil }
+        try await waitUntil { self.controller.diff.hunkCount > 0 && self.controller.diff.text.text.hunks[0].hasHeader == false }
         let viewer = controller.diff.viewer
         let text = viewer.textView.string as NSString
         viewer.textView.selectionManager.setSelectedRanges([text.range(of: "two")])

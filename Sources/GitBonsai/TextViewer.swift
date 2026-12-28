@@ -46,8 +46,10 @@ final class TextViewer: NSView {
     var selectionStart: Int?
     /// The number of a line in the gutter where it is not the line's own, for VoiceOver.
     var numberOfLine: ((Int) -> Int?)?
-    /// The line that go to line leads to for a number, where the gutter shows other numbers than those of the lines.
-    var lineNumbered: ((Int) -> Int?)?
+    /// Goes to the line with a number in place of the viewer, where the gutter shows other numbers than those of the lines.
+    var onGoToLine: ((_ number: Int) -> Void)?
+    /// A line was brought to the middle of the view, for find or go to line.
+    var onReveal: ((_ line: Int) -> Void)?
     /// Other lines are in view, or the same ones in another place; for views that stand over the text.
     var onLinesMoved: (() -> Void)?
     /// Where views of the caller lie over the text, across its whole width and in its coordinates; the pointer is theirs there.
@@ -80,6 +82,21 @@ final class TextViewer: NSView {
     var highlighting: TextViewerHighlighting?
     var find: TextFind?
     var currentMatch: Int?
+    /// The viewer whose find bar searches this one too; nil for a viewer that stands alone.
+    weak var findHost: TextViewer?
+    /// All viewers the find bar searches, this one included.
+    var searchedViewers: () -> [TextViewer] = { [] }
+    /// Whether a line takes part in a search.
+    var isSearched: (_ line: Int) -> Bool = { _ in true }
+    /// The matches of all searched viewers from top to bottom, and the current one among them.
+    var found: [FoundMatch] = []
+    var currentFound: Int?
+    /// Lines that belong to the selection of another viewer; marked like selected ones.
+    var linesSelectedWith: (viewer: TextViewer, lines: IndexSet)? { didSet { backdrop.needsDisplay = true } }
+    /// The text took or lost the focus.
+    var onFocusChange: (() -> Void)?
+    /// Off for a viewer that lies over another view, which shows wherever the text has no look of its own.
+    var drawsGround = true
     /// Laid over the whole backdrop, so a viewer can stand apart from its neighbours, as the merge result does.
     var backdropWash: NSColor? { didSet { backdrop.needsDisplay = true } }
     /// Fills the line of a bare caret, for an editable viewer.
@@ -181,15 +198,16 @@ final class TextViewer: NSView {
         if extendSelection(with: event) { return true }
         guard window?.firstResponder === textView || findBar.hasFocus else { return super.performKeyEquivalent(with: event) }
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let host = findHost ?? self
         switch (event.charactersIgnoringModifiers?.lowercased(), flags) {
         case ("f", .command):
-            showFindBar(.find)
+            host.showFindBar(.find)
         case ("g", .command):
-            findNext(forward: true)
+            host.findNext(forward: true)
         case ("g", [.command, .shift]):
-            findNext(forward: false)
+            host.findNext(forward: false)
         case ("l", .command):
-            showFindBar(.goToLine)
+            host.showFindBar(.goToLine)
         default:
             return super.performKeyEquivalent(with: event)
         }
@@ -222,6 +240,9 @@ final class TextViewer: NSView {
         highlighting = nil
         find = nil
         currentMatch = nil
+        found = []
+        currentFound = nil
+        linesSelectedWith = nil
         selectionStart = nil
         gutterWidth?.constant = content.sideColumn?.width ?? Theme.TextViewer.lineNumberColumn
         // Unlike assigning `string`, which inserts line by line, this lays out the lines of a long text in one pass.
@@ -229,8 +250,10 @@ final class TextViewer: NSView {
         // A new text starts with one row for every line.
         linePositions = LinePositions(lineCount: content.document.lineCount, rowHeight: Theme.TextViewer.lineHeight)
         placeLines(of: content.document)
-        // The character of a spacer only stands for its room.
+        // The character of a spacer only stands for its room. One edit for all of them, since the text storage goes over its attributes after each.
+        textView.textStorage.beginEditing()
         for spacer in content.spacers { textView.textStorage.addAttribute(.foregroundColor, value: NSColor.clear, range: content.document.range(ofLine: spacer.line)) }
+        textView.textStorage.endEditing()
         textView.selectionManager.setSelectedRanges([])
         textView.layoutManager.setNeedsLayout()
         textView.needsLayout = true
@@ -287,10 +310,7 @@ final class TextViewer: NSView {
         let before = linePositions
         let positions = availableWrapWidth.map { LinePositions(document, wrappedAt: $0) } ?? LinePositions(lineCount: document.lineCount, rowHeight: Theme.TextViewer.lineHeight)
         linePositions = positions.with(spacers: content?.spacers ?? [])
-        rowRenderer.spacerHeight = { [linePositions] offset in
-            let line = document.line(atOffset: offset)
-            return linePositions.isSpacer(line) ? linePositions.height(ofLine: line) : nil
-        }
+        renderSpacers(of: document)
         // Before the new width, at which the text view may lay lines out at once.
         if linePositions != before { textView.layoutManager.takeHeights(from: linePositions, replacing: before) }
         let wrapWidth = linePositions.wrapWidth
@@ -299,10 +319,24 @@ final class TextViewer: NSView {
         textView.updateFrameIfNeeded()
     }
 
+    private func renderSpacers(of document: TextDocument) {
+        rowRenderer.spacerHeight = { [linePositions] offset in
+            let line = document.line(atOffset: offset)
+            return linePositions.isSpacer(line) ? linePositions.height(ofLine: line) : nil
+        }
+    }
+
     /// CodeEditTextView wraps at the width of the scroll view less the insets, so the right inset takes what the wrapped text leaves free.
     private func fitInsets(toWrapWidth width: CGFloat) {
-        let insets = HorizontalEdgeInsets(left: 0, right: scroll.contentSize.width - width)
-        if textView.edgeInsets != insets { textView.edgeInsets = insets }
+        setRightInset(scroll.contentSize.width - width)
+    }
+
+    /// A new inset can change the text's height and so the scroll position, at which the viewer sets the inset again, inside this call. The text view's own `edgeInsets` would then count it twice for the layout; with the selection's inset set first, the second call finds nothing to change.
+    private func setRightInset(_ right: CGFloat) {
+        let insets = HorizontalEdgeInsets(left: 0, right: right)
+        guard textView.selectionManager.edgeInsets != insets else { return }
+        textView.selectionManager.edgeInsets = insets
+        textView.layoutManager.edgeInsets = insets
     }
 
     /// Wraps the shown text anew once the wrapping or the width changed; what is at the top of the view stays there.
@@ -312,18 +346,33 @@ final class TextViewer: NSView {
             if let wrapWidth = linePositions.wrapWidth { fitInsets(toWrapWidth: wrapWidth) }
             return
         }
-        placeLinesKeepingTop(of: document)
+        keepingTop { placeLines(of: document) }
     }
 
-    /// Gives the spacers other heights.
+    /// Gives the same spacers other heights. This happens on every step of a scroll while a side of a diff waits for the other, so it costs what the spacers do, however long the text is.
     func resize(spacers: [(line: Int, height: CGFloat)]) {
+        guard let document = content?.document else { return }
         content?.spacers = spacers
-        if let document = content?.document { placeLinesKeepingTop(of: document) }
+        let before = linePositions
+        let after = before.with(spacers: spacers)
+        guard after != before else { return }
+        keepingTop {
+            linePositions = after
+            renderSpacers(of: document)
+            textView.layoutManager.takeHeights(ofSpacers: spacers)
+            // CodeEditTextView moves the lines in view only below a changed line that is itself near the view.
+            for row in textView.subviews where row is LineFragmentView {
+                let line = before.line(at: row.frame.midY)
+                row.frame.origin.y += after.y(ofLine: line) - before.y(ofLine: line)
+            }
+            textView.updateFrameIfNeeded()
+            textView.needsLayout = true
+        }
     }
 
-    private func placeLinesKeepingTop(of document: TextDocument) {
+    private func keepingTop(_ place: () -> Void) {
         let top = linePositions.place(at: topOffset)
-        placeLines(of: document)
+        place()
         scrollText(to: linePositions.y(of: top))
         refresh()
         onRewrap?()
@@ -402,7 +451,7 @@ final class TextViewer: NSView {
         let text = document.text as NSString
         let longest = (0..<document.lineCount).map { document.range(ofLine: $0) }.max { $0.length < $1.length }
         let width = longest.map { NSAttributedString(string: text.substring(with: $0), attributes: textView.typingAttributes).size().width.rounded(.up) } ?? 0
-        textView.edgeInsets = HorizontalEdgeInsets(left: 0, right: Theme.TextViewer.textInset + width)
+        setRightInset(Theme.TextViewer.textInset + width)
     }
 
     /// Colours stretches of lines given in UTF-16 columns, for text whose colours come from elsewhere, such as a diff hunk coloured from both whole versions of its file.

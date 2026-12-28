@@ -59,6 +59,30 @@
       "name" : "diff.open.1000hunks"
     },
     {
+      "budgetMs" : 500,
+      "iterations" : 5,
+      "maxMs" : 422.204291,
+      "medianMs" : 411.561041,
+      "minMs" : 395.462458,
+      "name" : "diff.open.sides.200files"
+    },
+    {
+      "budgetMs" : 500,
+      "iterations" : 5,
+      "maxMs" : 236.488041,
+      "medianMs" : 224.604708,
+      "minMs" : 218.7185,
+      "name" : "diff.open.sides.hunk5k"
+    },
+    {
+      "budgetMs" : 500,
+      "iterations" : 5,
+      "maxMs" : 342.061041,
+      "medianMs" : 322.949875,
+      "minMs" : 286.529541,
+      "name" : "diff.open.sides.1000hunks"
+    },
+    {
       "budgetMs" : 100,
       "iterations" : 5,
       "maxMs" : 18.017458,

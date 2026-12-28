@@ -21,9 +21,9 @@ final class DiffFile {
     private(set) var mode = DiffMode.diff
     private(set) var imageMode = ImageDiffMode.sideBySide
     private(set) var style = DiffLineStyle(options: DiffOptions())
-    /// Every line of the file: the "Whole file" mode shows them, the "Diff" mode the unchanged ones around its hunks on request.
+    /// Every line of the file: the "Whole file" mode shows them, the diff modes the unchanged ones around its hunks on request.
     private(set) var fileLines: [DiffLine] = []
-    /// The unchanged lines the "Diff" mode shows around its hunks.
+    /// The unchanged lines a diff shows around its hunks.
     private(set) var gaps = DiffGaps(hunks: [])
     /// The read of the whole file the first expanded gap waits for.
     var wholeFileRead: Task<Void, Never>?
@@ -148,6 +148,12 @@ final class DiffFile {
     var showsBlame: Bool {
         guard blame.isOn, mode == .file, images == nil || imageMode == .text, let diff else { return false }
         return !diff.isBinary && !diff.isDeleted
+    }
+
+    /// Whether its versions can stand side by side: an added or deleted file has only one.
+    var comparesSides: Bool {
+        guard case .hunks = content, mode == .sideBySide, let diff else { return false }
+        return !diff.isNew && !diff.isDeleted
     }
 
     /// The lines of the "Whole file" mode; blame leaves the removed ones out.

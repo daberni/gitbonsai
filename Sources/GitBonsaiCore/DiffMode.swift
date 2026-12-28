@@ -1,8 +1,9 @@
 import Foundation
 
-/// How a file diff is shown: the hunks with context around them, or the whole file with the changes in place.
+/// How a file diff is shown: the hunks with context around them, in one text or with the old version beside the new one, or the whole file with the changes in place.
 package enum DiffMode: String, CaseIterable {
     case diff
+    case sideBySide
     case file
 
     fileprivate static let key = "diffMode"

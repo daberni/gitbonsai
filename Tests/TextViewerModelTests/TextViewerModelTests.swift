@@ -56,13 +56,11 @@ struct TextDocumentTests {
 }
 
 struct TextFindTests {
-    @Test func findsEveryMatchIgnoringCaseAndWrapsAround() {
+    @Test func findsEveryMatchIgnoringCase() {
         let document = TextDocument(lines: ["Foo foo", "bar FOO"])
         let find = TextFind("foo", in: document)
         #expect(find.matches.map(\.location) == [0, 4, 12])
-        #expect(find.next(after: 4, forward: true) == 2)
-        #expect(find.next(after: 12, forward: true) == 0)
-        #expect(find.next(after: 0, forward: false) == 2)
+        #expect(TextFind("foo", in: document, isSearched: { $0 == 1 }).matches.map(\.location) == [12])
         #expect(TextFind("", in: document).matches.isEmpty)
     }
 }

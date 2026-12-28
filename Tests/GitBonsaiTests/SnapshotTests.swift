@@ -947,6 +947,90 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// The old version beside the new one: changes longer on either side, wrapped lines, a waiting side, a selection on one side, files side by side and in one text below each other, and a view too narrow for two columns.
+    func testDiffSideBySide() async throws {
+        let repo = try repository()
+        let lines = (0..<90).map { "let value\($0) = \($0)" }
+        try repo.write("Values.swift", lines.joined(separator: "\n") + "\n")
+        try repo.write("Inline.swift", lines.joined(separator: "\n") + "\n")
+        _ = try repo.git(["add", "."], date: nil)
+        _ = try repo.git(["commit", "-q", "-m", "Add the values"], date: "2024-01-01T08:00:00+0000")
+        var changed = lines
+        changed[60] = "let value60 = 600 // " + String(repeating: "a long remark that wraps, ", count: 5)
+        changed.replaceSubrange(30..<34, with: (0..<30).map { "let added\($0) = \"\($0)\"" })
+        changed.remove(at: 14)
+        changed[9] = "let value9 = 90"
+        changed.insert(contentsOf: ["let inserted = true", "let more = true"], at: 6)
+        try repo.write("Values.swift", changed.joined(separator: "\n") + "\n")
+        try repo.write("Inline.swift", (["let first = 1"] + lines).joined(separator: "\n") + "\n")
+        try repo.write("New.swift", "let new = true\n")
+        let values = FileSelection(path: "Values.swift", originalPath: nil, source: .unstaged)
+        let stacked = [FileSelection(path: "New.swift", originalPath: nil, source: .untracked), values, FileSelection(path: "Inline.swift", originalPath: nil, source: .unstaged)]
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look, size: CGSize(width: 1500, height: 720)) { DiffPreferences(defaults: $0).mode = .sideBySide }
+            let diff = controller.diff
+            controller.openFile(values)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-sides-\(name)")
+            // Marked words scrolled sideways end beside the line numbers.
+            let new = try XCTUnwrap(diff.text.sidesView).new.viewer
+            diff.viewer.scrollText(to: diff.viewer.lastTopOffset)
+            new.scrollText(to: new.topOffset, sideways: 240)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-sides-sideways-\(name)")
+            new.scrollText(to: new.topOffset, sideways: 0)
+            let old = try XCTUnwrap(diff.text.sidesView).old.viewer
+            let text = old.textView.string as NSString
+            old.textView.selectionManager.setSelectedRanges([text.range(of: "let value9 = 9")])
+            diff.viewer.scrollText(to: diff.y(ofLine: diff.text.text.hunks[1].line) + 12 * Theme.TextViewer.lineHeight)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-sides-waiting-\(name)")
+            diff.viewer.scrollText(to: 0)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-sides-selected-\(name)")
+            controller.context.settings.wrapsLines = true
+            diff.viewer.scrollText(to: diff.viewer.lastTopOffset)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-sides-wrapped-\(name)")
+            controller.openFiles(stacked)
+            try await settle()
+            diff.switchMode(to: .diff, of: diff.files[2])
+            try await waitUntil { diff.files[2].mode == .diff }
+            diff.viewer.scrollText(to: diff.viewer.lastTopOffset)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-sides-stacked-end-\(name)")
+            diff.viewer.scrollText(to: 0)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-sides-stacked-\(name)")
+            window.setContentSize(CGSize(width: 1100, height: 720))
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-sides-narrow-\(name)")
+            window.close()
+        }
+    }
+
+    /// Changes at the first and the last line, and files without any line on one side, have no line beside them that could carry the hairline as usual.
+    func testDiffSideBySideAtTheEnds() async throws {
+        let repo = try repository()
+        let lines = (0..<6).map { "let value\($0) = \($0)" }
+        try repo.write("Ends.swift", lines.joined(separator: "\n") + "\n")
+        try repo.write("Filled.swift", "")
+        try repo.write("Emptied.swift", lines[..<3].joined(separator: "\n") + "\n")
+        _ = try repo.git(["add", "."], date: nil)
+        _ = try repo.git(["commit", "-q", "-m", "Add the values"], date: "2024-01-01T08:00:00+0000")
+        try repo.write("Ends.swift", (["let first = 1", "let second = 2"] + lines.dropLast(2)).joined(separator: "\n") + "\n")
+        try repo.write("Filled.swift", lines[..<3].joined(separator: "\n") + "\n")
+        try repo.write("Emptied.swift", "")
+        let files = ["Ends.swift", "Filled.swift", "Emptied.swift"].map { FileSelection(path: $0, originalPath: nil, source: .unstaged) }
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look, size: CGSize(width: 1500, height: 720)) { DiffPreferences(defaults: $0).mode = .sideBySide }
+            controller.openFiles(files)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-sides-ends-\(name)")
+            window.close()
+        }
+    }
+
     /// Dates origin's last fetch three hours back, in FETCH_HEAD and in the tab, so the sidebar's relative time stays the same from run to run.
     private func pinLastFetch(in repo: FixtureRepo, state: RepositoryState?) throws {
         let date = Date().addingTimeInterval(-3 * 3600)
