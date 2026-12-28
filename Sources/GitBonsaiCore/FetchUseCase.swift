@@ -37,11 +37,10 @@ package final class FetchUseCase {
     /// An automatic (`background`) fetch shows and cancels like one the user started. A fetch asked for while one runs, automatic or not, adopts it: it starts no second git fetch and returns nil. A cancelled fetch returns `CancellationError`, which callers treat as no failure.
     package func fetch(_ variant: FetchVariant, background: Bool = false) async -> Error? {
         if remoteActivity.isActive(.fetch) { return nil }
-        return await remoteActivity.run(.fetch) { [self] in await performFetch(variant, background: background) }
+        return await remoteActivity.run(.fetch, command: variant.commandLine) { [self] in await performFetch(variant, background: background) }
     }
 
     private func performFetch(_ variant: FetchVariant, background: Bool) async -> Error? {
-        context.loader?.setNotes([.command("\(variant.commandLine) …")])
         let interval = Signposts.begin("fetch", variant.commandLine)
         defer { interval.end() }
         let start = ContinuousClock.now
@@ -54,6 +53,7 @@ package final class FetchUseCase {
             try await context.repository.fetch(variant) { progress in Task { @MainActor in activity.reportFetch(progress) } }
             Log.useCase.info("succeeded \(background ? "automatic fetch" : "fetch", privacy: .public) \(variant.commandLine, privacy: .private) in \(start.duration(to: .now), privacy: .public)")
             remoteFetch.finished(remotes, at: Date(), failure: nil)
+            context.state.size.outdate()
             // A fetch moves no local branch and no HEAD, so it never takes the view to HEAD, whether the user or the timer started it.
             await context.loader?.fetchDidFinish(.completed(variant.commandLine, elapsed: start.duration(to: .now)))
             return nil

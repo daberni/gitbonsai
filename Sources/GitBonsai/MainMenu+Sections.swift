@@ -55,6 +55,7 @@ extension MainMenu {
             .toggle(.toggleLineWrapping, title: LocalizedStringResource("command.wrapLines.title", defaultValue: "Wrap lines", bundle: .module)),
             .toggle(.toggleSidebar, title: LocalizedStringResource("command.showSidebar.title", defaultValue: "Show sidebar", bundle: .module)),
             .toggle(.toggleDetail, title: LocalizedStringResource("command.showDetail.title", defaultValue: "Show detail panel", bundle: .module)),
+            .toggle(.toggleStatusBar, title: LocalizedStringResource("command.showStatusBar.title", defaultValue: "Show status bar", bundle: .module)),
             .separator,
             .standard(LocalizedStringResource("menu.view.enterFullScreen", defaultValue: "Enter Full Screen", bundle: .module), #selector(NSWindow.toggleFullScreen(_:)), CommandShortcut("f", [.command, .control])),
         ]),

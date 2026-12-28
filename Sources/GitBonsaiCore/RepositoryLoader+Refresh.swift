@@ -71,7 +71,7 @@ extension RepositoryLoader {
         }
         let previousOperation = operationProgress
         apply(read.snapshot, status: read.status, operationProgress: progress)
-        if let refsError = read.refsError { emit(.refsFailed(refsError)) }
+        refsError = read.refsError
         let diff = history.apply(update)
         let focus: HistoryFocusBehavior = switch requested {
         case .followHead: headSHA == headBefore ? .keepSelection : .current
@@ -79,7 +79,7 @@ extension RepositoryLoader {
         }
         onChange?(.rowsRebuilt(diff, focus))
         onChange?(.repositoryRead(previousOperation: previousOperation))
-        emit(.historyLoaded(refresh: start.duration(to: .now)))
+        emit(refsError.map(Activity.refsFailed) ?? .historyLoaded(refresh: start.duration(to: .now)))
         gatherWorktreeStatuses()
     }
 

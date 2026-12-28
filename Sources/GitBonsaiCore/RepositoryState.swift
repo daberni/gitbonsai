@@ -8,6 +8,8 @@ package final class RepositoryState {
     package let history: HistoryModel
     package let remoteActivity = RemoteActivity()
     package let remoteFetch = RemoteFetchStates()
+    /// How much disk space the repository's objects take.
+    package let size: RepositorySize
     package let repository: Repository
     package private(set) var worktree: Worktree
     package private(set) var snapshot = RepositorySnapshot.empty
@@ -23,6 +25,7 @@ package final class RepositoryState {
     init(worktree: Worktree, order: HistoryOrder, pullRequests source: (any PullRequestSource)?) {
         self.worktree = worktree
         repository = worktree.repository
+        size = RepositorySize(repository: worktree.repository)
         remoteTags = RemoteTagCache(repository: worktree.repository)
         history = HistoryModel(order: order)
         pullRequests = PullRequestCache(source: source)

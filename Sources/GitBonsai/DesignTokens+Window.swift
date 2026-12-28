@@ -12,6 +12,12 @@ extension Theme {
         /// Height of a macOS unified toolbar; its controls use the large control size.
         static let toolbar: CGFloat = 52
         static let statusBar: CGFloat = 28
+        /// How far above the status bar the history starts to fade out.
+        static let statusBarFade: CGFloat = 20
+        /// How much of the history's ground covers the rows behind the status bar's texts.
+        static let statusBarCover: CGFloat = 0.92
+        /// How long a git command runs before the status bar shows it as running.
+        static let runningCommandDelay: Duration = .milliseconds(200)
         static let columnHeader: CGFloat = 30
         /// The history between the two panels never gets narrower; below it the panels give way.
         static let historyMinimum: CGFloat = 380

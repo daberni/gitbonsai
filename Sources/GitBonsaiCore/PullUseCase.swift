@@ -77,7 +77,7 @@ package final class PullUseCase {
     /// A diverged pull ends as failed once the delegate heard of it; the retry it was offered is a pull of its own.
     func pull(_ variant: PullVariant) async -> UseCaseOutcome {
         guard CommandRules.pull(context.state.commandState) == nil else { return .declined }
-        return await context.state.remoteActivity.run(.pull) { [self] in await pullAndRefresh(variant) }
+        return await context.state.remoteActivity.run(.pull, command: variant.commandLine) { [self] in await pullAndRefresh(variant) }
     }
 
     private func pullAndRefresh(_ variant: PullVariant) async -> UseCaseOutcome {
@@ -85,6 +85,7 @@ package final class PullUseCase {
         let focus = HistoryFocusBehavior.followSelectedHead(from: context.state.headSHA)
         do {
             let result = try await context.write(undo: .head, operation: variant.commandLine) { try await Signposts.measure("pull", variant.commandLine) { try await worktree.pull(variant) } }
+            context.state.size.outdate()
             var notes: [StatusLine.Note] = [.command(variant.commandLine)]
             if result.localChangesConflicted { notes.append(.autostashConflicts) }
             await context.refresh(notes: notes, focus: focus)

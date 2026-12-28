@@ -30,7 +30,10 @@ extension RepositoryViewController {
             guard let self else { return NSMenu() }
             return openRepository.openInMenu(in: repositoryPath)
         }
-        viewModel.state.remoteActivity.onChange = { [weak self] in self?.showRemoteState() }
+        viewModel.state.remoteActivity.onChange = { [weak self] in
+            self?.showRemoteState()
+            self?.showRunningCommand()
+        }
         viewModel.state.remoteActivity.onFetchProgress = { [weak self] in self?.onFetchingChange?() }
         viewModel.state.remoteFetch.onChange = { [weak self] in
             guard let self else { return }
@@ -44,6 +47,7 @@ extension RepositoryViewController {
         split.onVisibilityChange = { [weak self] in self?.showPanelToggles() }
         split.onHistoryInsets = { [weak self] leading, trailing in self?.historyColumn.sideInsets = (leading, trailing) }
         operationBanner.onVisibilityChange = { [weak self] hidden in self?.historyColumn.showsBanner = !hidden }
+        historyPane.runsUnderStatusBar = history.view
         historyPane.spanning = [
             (history.view, { [weak self] insets in self?.history.columnsController.setInsets(leading: insets.leading, trailing: insets.trailing) }),
             (diff.view, { [weak self] insets in self?.diff.sideInsets = insets }),
@@ -130,6 +134,7 @@ extension RepositoryViewController {
         fileHistory.selectedFiles = { [weak self] in self?.detail.files.selectedFiles ?? [] }
         fileHistory.onShowInGraph = { [weak self] commit in self?.onShowInGraph?(commit) }
         wireConflicts()
+        wireStatusBar()
         operationBanner.delegate = self
         fetch.delegate = self
         pull.delegate = self
@@ -171,6 +176,13 @@ extension RepositoryViewController {
         detail.files.layout = context.settings.fileListLayout
         diff.wrapsLines = context.settings.wrapsLines
         diff.changeOptions(to: context.settings.diffOptions)
+        statusBar.isShown = context.settings.showsStatusBar
+        let statusBarHeight = statusBar.isShown ? Theme.Window.statusBar : 0
+        split.bottomInset = statusBarHeight
+        historyPane.bottomInset = statusBarHeight
+        history.bottomInset = statusBarHeight
+        statusBar.sections = context.settings.statusBarSections
+        readSizeIfShown()
     }
 }
 

@@ -6,7 +6,7 @@ package struct StatusLine {
     package enum Summary {
         case loading
         case reading(commits: Int, elapsed: Duration)
-        case loaded(commits: Int, lanes: Int, stashes: Int, elapsed: Duration?, refresh: Duration?)
+        case loaded(commits: Int, lanes: Int, elapsed: Duration?, refresh: Duration?)
         case refsFailed(Error)
         case logFailed(Error)
     }

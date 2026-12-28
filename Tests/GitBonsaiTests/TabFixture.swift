@@ -180,6 +180,12 @@ final class TabFixture {
         await model.loader.reloadRemoteTags()
     }
 
+    /// What the status bar shows at the moment, by section.
+    func statusBarText(_ section: String = "command") -> String {
+        let labels = SheetUI.descendants(of: controller.statusBar).compactMap { $0 as? NSTextField }
+        return labels.first { $0.accessibilityIdentifier() == "statusBar.\(section)" && !$0.isHidden }?.stringValue ?? ""
+    }
+
     func row(of sha: ObjectName) throws -> Int {
         try XCTUnwrap(model.state.history.rowIndex(of: sha), "no row for \(sha)")
     }

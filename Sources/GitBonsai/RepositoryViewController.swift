@@ -31,7 +31,7 @@ final class RepositoryViewController: NSObject {
     var isFetching = false
     /// How far the running fetch has come; nil while git reports no share yet.
     var fetchProgress: Double? { viewModel.state.remoteActivity.fetchProgress }
-    private var didReportLoaded = false
+    private(set) var didReportLoaded = false
     var selectsHeadAfterLoad = false
     /// Set only on the command line of a benchmark: the changed files open as soon as the working directory first shows.
     lazy var opensChangedFiles = context.app.persistence.defaults.bool(forKey: "opensChangedFiles")
@@ -51,7 +51,9 @@ final class RepositoryViewController: NSObject {
     let commitFormController: CommitFormController
     let operationBanner: OperationBannerController
     let undo: UndoButton
-    let statusLabel = NSTextField(labelWithString: "")
+    let statusBar: StatusBarView
+    /// The failed read last told in a toast, so a history that stays unreadable is told once.
+    var toldFailure: String?
 
     /// Detail panel, and below it the commit form for the working directory.
     let rightColumn: ColumnWithBottomBar
@@ -169,6 +171,7 @@ final class RepositoryViewController: NSObject {
         fastForward = FastForwardUseCase(context: context.repositoryContext)
         operationBanner = OperationBannerController(context: context)
         undo = UndoButton(context: context)
+        statusBar = StatusBarView(undoButton: undo.button)
         openRepository = OpenRepositoryCommands(settings: context.settings)
         remoteLinks = RemoteLinkMenus(links: RemoteLinkUseCase(context: context.repositoryContext), copier: copyCommands)
         staging = StagingUseCase(context: context.repositoryContext)
@@ -205,14 +208,8 @@ final class RepositoryViewController: NSObject {
         super.init()
         commit.delegate = self
         context.lifecycle.view = view
-        statusLabel.font = Theme.captionDigits
-        statusLabel.textColor = Theme.inkMuted
         wire()
         layout()
-        viewModel.onStatusLine = { [weak self] line in
-            self?.statusLabel.stringValue = line.text
-            self?.statusLabel.toolTip = line.rawHistoryFailure
-        }
         viewModel.loader.onChange = { [weak self] change in self?.route(change) }
 
         applySettings()
@@ -395,6 +392,7 @@ final class RepositoryViewController: NSObject {
         viewModel.loader.refreshPullRequests(force: false)
         if stashPanel.isShown { stashPanel.contentChanged() }
         reportLoadedOnce()
+        readSizeIfShown()
     }
 
     /// Staging or discarding a hunk can leave the status as it was while the line counts change, so the list is read again regardless.
@@ -471,6 +469,7 @@ final class RepositoryViewController: NSObject {
             Command(.toggleLineWrapping, action: .run { settings.wrapsLines.toggle() }),
             Command(.toggleSidebar, action: .run { [weak self] in self?.split.toggleSidebar() }),
             Command(.toggleDetail, action: .run { [weak self] in self?.split.toggleDetail() }),
+            Command(.toggleStatusBar, action: .run { settings.showsStatusBar.toggle() }),
         ]
     }
 
@@ -480,6 +479,7 @@ final class RepositoryViewController: NSObject {
         if context.settings.wrapsLines { checked.append(.toggleLineWrapping) }
         if split.showsSidebar { checked.append(.toggleSidebar) }
         if split.showsDetail { checked.append(.toggleDetail) }
+        if context.settings.showsStatusBar { checked.append(.toggleStatusBar) }
         return Set(checked.map(\.id))
     }
 

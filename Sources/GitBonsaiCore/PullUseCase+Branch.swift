@@ -36,7 +36,7 @@ extension PullUseCase {
             return await pull(PullVariant(mode: state.snapshot.defaultPullMode))
         }
         let fastForwardOnly = PullVariant(mode: .fastForwardOnly)
-        let update: Result<BranchUpdate, Error> = await context.state.remoteActivity.run(.pull) { [context] in
+        let update: Result<BranchUpdate, Error> = await context.state.remoteActivity.run(.pull, command: fastForwardOnly.commandLine) { [context] in
             do {
                 // A branch checked out in another worktree gets no Undo: it would move the ref without its files.
                 let undo: UndoScope? = owner == nil ? .branch(branch) : nil
@@ -51,6 +51,7 @@ extension PullUseCase {
         let result: BranchUpdate
         do {
             result = try update.get()
+            context.state.size.outdate()
         } catch is CancellationError {
             await context.refreshAfterCancel(fastForwardOnly.commandLine, focus: .followHead)
             return .declined

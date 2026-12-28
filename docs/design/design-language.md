@@ -22,7 +22,7 @@ Token names below refer to [tokens.json](tokens.json), which `Sources/GitBonsai/
 
 ## Colour
 
-- Surfaces: `surface-0` for window and graph, `surface-1` for sidebar, toolbar, tabs and status line, `surface-2` for everything that floats above. Separators are always `hairline`.
+- Surfaces: `surface-0` for window and graph, `surface-1` for sidebar, toolbar, tabs, `surface-2` for everything that floats above. Separators are always `hairline`.
 - Text: `ink` on all surfaces; `ink-muted` for author, date, counts; `ink-faint` only for dimmed commits outside the current branch and only from 13 px.
 - Accent: `moss` is the app's own primary colour, for its content: links, active tab, checked-out branch. Text on `moss` in `on-moss`.
 - Controls are native and take the accent colour chosen in System Settings: push buttons, checkboxes, focus borders. One filled button per view, the main action. Red has two levels: a button in the main window that can lose work has a `persimmon` title on the neutral button, and the button that confirms it, in its dialog, is solid red with white text.
@@ -96,7 +96,7 @@ macOS 26 lays toolbar, sidebar, sheets and popovers as Liquid Glass over the con
 
 ## Never
 
-- No gradients, no glass outside the system layer, no coloured left borders on cards.
+- No gradients except the history's fade behind the status bar (its own `surface-0` to clear, as macOS fades content that scrolls under a bar), no glass outside the system layer, no coloured left borders on cards.
 - No emoji as icons.
 - No second accent colour next to `moss` for actions.
 - No bonsai image in a dialog that deletes data.

@@ -50,7 +50,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
     }
 
     func testRunningFetchDisablesEveryFetchVariant() async {
-        await tab.model.state.remoteActivity.run(.fetch) {
+        await tab.model.state.remoteActivity.run(.fetch, command: "git fetch") {
             let commands = self.tab.fetch.commands(self.tab.controller.commandState)
             let menu = self.tab.fetch.toolbarMenu(self.tab.controller.commandState)
             XCTAssertTrue(menu.joined().allSatisfy { !$0.isEnabled })
@@ -105,7 +105,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         let buttons = SheetUI.descendants(of: tab.controller.toolbar).compactMap { $0 as? MenuButton }
         let push = try XCTUnwrap(buttons.first { $0.title == "Push" })
         let main = try tab.ref("main")
-        await tab.model.state.remoteActivity.run(.fetch) {
+        await tab.model.state.remoteActivity.run(.fetch, command: "git fetch") {
             XCTAssertFalse(push.isEnabled)
             XCTAssertEqual(self.tab.controller.sidebarMenu(for: .branch(main)).entry("Push main")?.isEnabled, false)
         }
@@ -339,7 +339,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         let mixed = tab.fileMenus.fileMenu(for: deleted + [file("three.txt", .commit(commit))])
         try XCTUnwrap(mixed.entry("Restore selected Versions")).run()
         let expected = ["git restore --source=\(fixture.head.short)", "git restore --source=\(revision.short)"]
-        try await waitUntil { expected.allSatisfy(self.tab.controller.statusLabel.stringValue.contains) }
+        try await waitUntil { expected.allSatisfy(self.tab.statusBarText().contains) }
         XCTAssertEqual(tab.prompter.lastNames, "one.txt\ntwo.txt\n← \(fixture.head.short)\nthree.txt\n← \(revision.short)")
         XCTAssertEqual(try String(contentsOf: repo.url.appendingPathComponent("one.txt"), encoding: .utf8), "c1\n")
         XCTAssertEqual(try String(contentsOf: repo.url.appendingPathComponent("three.txt"), encoding: .utf8), "edited\n")

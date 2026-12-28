@@ -52,6 +52,8 @@ final class SnapshotTests: XCTestCase {
         let window = Snapshot.window(for: controller.view, size: size, appearance: appearance)
         if fixture.model.state.history.commitCount == 0 { fixture.model.loader.load() }
         try await waitUntil { !fixture.model.loader.isLoading && fixture.model.state.history.commitCount > 0 }
+        // The status bar shows the size as soon as git has told it.
+        try await waitUntil { fixture.model.state.size.bytes != nil }
         controller.history.select(row: 0, scroll: true)
         try await settle()
         return (fixture, controller, window)
@@ -148,6 +150,42 @@ final class SnapshotTests: XCTestCase {
             _ = controller.history.tableView.onGraphScroll?(-2 * Theme.Graph.lane, NSPoint(x: graph.lowerBound + 1, y: 0))
             try await settle()
             try Snapshot.assert(controller.view, named: "history-pinned-avatars-\(name)")
+            window.close()
+        }
+    }
+
+    /// Every section, Undo and a long command, wide and at the window's minimum width, where the sections give way.
+    func testStatusBar() async throws {
+        for (name, look) in Self.looks {
+            for (size, width) in [("wide", Theme.Window.defaultSize.width), ("narrow", Theme.Window.minimumSize.width), ("tight", 420)] {
+                let undo = NSButton(title: "Undo", target: nil, action: nil)
+                undo.bezelStyle = .accessoryBarAction
+                undo.controlSize = .small
+                undo.font = Theme.caption
+                let bar = StatusBarView(undoButton: undo)
+                bar.sections = Set(StatusBarSection.allCases)
+                bar.size = 2_300_000_000
+                var line = StatusLine()
+                line.summary = .loaded(commits: 454, lanes: 3, elapsed: .seconds(1), refresh: .seconds(2))
+                line.notes = [.completed("git rebase --onto main feature/base feature/a-topic-with-a-long-name", elapsed: .seconds(3))]
+                bar.line = line
+                // The bar draws only its texts; in a tab the history or the window's ground lies behind them.
+                let ground = FillView(color: Theme.surface0)
+                ground.addConstrainedSubviews([bar])
+                bar.pinEdges(to: ground)
+                let window = Snapshot.window(for: ground, size: CGSize(width: width, height: Theme.Window.statusBar), appearance: look)
+                try Snapshot.assert(ground, named: "status-bar-\(size)-\(name)")
+                window.close()
+            }
+        }
+    }
+
+    func testHistoryRunsUnderTheStatusBar() async throws {
+        let repo = try repository()
+        for number in 1...30 { _ = try repo.git(["commit", "-q", "--allow-empty", "-m", "Water the tree \(number)"], date: "2024-01-02T00:00:\(String(format: "%02d", number))+0000") }
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look, size: Theme.Window.minimumSize)
+            try Snapshot.assert(controller.view, named: "history-under-status-bar-\(name)")
             window.close()
         }
     }

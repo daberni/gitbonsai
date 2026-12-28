@@ -105,7 +105,7 @@ The git binary is `GIT_BONSAI_GIT` if set, else the one chosen in Settings › G
 
 ### 2.3 Command log
 
-Every invocation is recorded as a `GitCommandLogEntry` (arguments, exit code, duration, stderr), the last 500 per runner. The app shows the command of each action and its duration in the status line under the history; a panel that lists the whole log is planned (backlog: "Command log").
+Every invocation is recorded as a `GitCommandLogEntry` (arguments, exit code, duration, stderr), the last 500 per runner. The app shows the command of each action and its duration in the status bar; a panel that lists the whole log is planned (backlog: "Command log").
 
 ## 3. Formats
 

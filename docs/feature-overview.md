@@ -7,7 +7,7 @@ A native macOS git client with a graph-centric UX, built in AppKit on top of the
 ## 1. Goals and principles
 
 - **Graph-centric UX**: the commit graph in the middle with the working directory as its first row, a detail panel on the right that follows the selection, a sidebar on the left with worktrees, tags, local branches, stashes and remotes.
-- **Everything through the git CLI.** Nothing is reimplemented that git itself provides. The app visualizes and drives `git`; each action shows its git command in the status line. Parts that are not git: the graph layout, file watching, avatars.
+- **Everything through the git CLI.** Nothing is reimplemented that git itself provides. The app visualizes and drives `git`; each action shows its git command in the status bar. Parts that are not git: the graph layout, file watching, avatars.
 - **No AI features, no embedded terminal, no cloud.** Only "Open in Terminal/Editor/Finder".
 - **Worktrees are first class**: each worktree with its branch, tracking state and changes visible at the top of the sidebar.
 - **Fast on large repositories**: the history is streamed and laid out incrementally, the table is virtualized, nothing waits for the full log.

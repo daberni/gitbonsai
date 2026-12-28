@@ -10,10 +10,10 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 - **Native.** A Mac app in AppKit, with the Mac's keyboard handling, menus, light and dark appearance and Liquid Glass.
 - **Plain git.** Every read and write is a run of the `git` command line tool you already have. Your configuration, hooks and credentials apply as they do in a terminal.
 - **No platform of its own.** No GitBonsai account, no GitBonsai cloud and no AI features. GitBonsai connects to what you already use, your remotes and, if you sign in, GitHub, and never makes you sign up for a service of its own.
-- **You see what it runs.** The status line names the git command of the last action, how long it took or why it failed; a failure opens git's own output on request.
+- **You see what it runs.** The status bar names the git command that runs or ran last, how long it took or why it failed; a failure opens git's own output on request.
 - **Worktrees are first class.** Every worktree of a repository is in the sidebar, one click away.
 - **Fast on large histories.** The history streams in as git delivers it and is laid out in one pass; a repository with 100,000 commits shows its first rows almost at once.
-- **Local actions just run, and can be undone.** Checkout, reset, merge, rebase, cherry-pick, revert, amend, dropping commits, deleting a local branch or tag and removing a remote run without asking and offer Undo in the status line as long as nothing moved since. Actions that lose work or touch a remote ask first.
+- **Local actions just run, and can be undone.** Checkout, reset, merge, rebase, cherry-pick, revert, amend, dropping commits, deleting a local branch or tag and removing a remote run without asking and offer Undo in the status bar as long as nothing moved since. Actions that lose work or touch a remote ask first.
 
 ## Features
 
@@ -91,7 +91,8 @@ The sidebar works from the keyboard and with VoiceOver: arrows move and fold sec
 - A **conflict view** that steps through changes (⌥⌘↑/⌥⌘↓), merges simple conflicts by itself — also for several files at once from the file list's menu — resolves the remaining ones as ours, theirs or both in either order, shows the base, and marks files resolved — or a **merge window**: your branch and their branch as diffs against the base beside the editable result, with syntax colours, bands that show where each change goes, big buttons to take a change, add the other side below it or take it out again, and non-conflicting changes of one side or both at once — or your own merge tool.
 - A conflicted file you resolved in your editor, or git's rerere resolved as you did before, shows as resolved with its result, to mark resolved or to bring its conflict back. No action on several files overwrites it.
 - Conflicted files in the file list, one or several at once, and all of them from "Resolve all" in the Conflicts section: accept the version of a branch by its name, keep or delete a file one side deleted, mark as resolved or bring the conflict markers back, compare against the base or either side, and list the commits behind the conflict.
-- **Undo** in the status line for checkout, reset, merge, rebase, cherry-pick, revert, amend, branch and tag deletion, removing a remote and interactive rebases.
+- **Status bar** with the running or last git command, the number of commits and the repository's size, and load times on request; a right-click chooses what it shows, and the View menu turns it off and on.
+- **Undo** in the status bar for checkout, reset, merge, rebase, cherry-pick, revert, amend, branch and tag deletion, removing a remote and interactive rebases.
 
 ### Worktrees
 
@@ -126,7 +127,7 @@ Things that usually take several git commands, done in one step:
 - **Stash and try again** when local changes block an action.
 - **Pull a branch you are not on**, and for a diverged one offer to check it out and pull, reset it to its upstream, or switch to the worktree that has it.
 - **Delete a branch everywhere** — locally and on every remote — from one sheet.
-- **Undo** the last checkout, reset, merge or rebase from the status line.
+- **Undo** the last checkout, reset, merge or rebase from the status bar.
 
 ## Logs and diagnostics
 

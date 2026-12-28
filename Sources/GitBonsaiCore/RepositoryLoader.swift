@@ -75,6 +75,8 @@ package final class RepositoryLoader {
     var worktree: Worktree { state.worktree }
     package internal(set) var loadTask: Task<Void, Never>?
     package var isLoading: Bool { loadTask != nil }
+    /// Why the last read got no refs. The read ends with it instead of the loaded history, which would hide it at once.
+    var refsError: Error?
     /// The in-place refresh under way; a newer one cancels it, so only the latest read applies.
     var runningRefresh: RunningRefresh?
     /// The gathering of the other worktrees' change counters still running; a newer one replaces it, so older counters never land after newer ones.

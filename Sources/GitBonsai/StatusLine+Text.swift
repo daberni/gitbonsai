@@ -3,7 +3,40 @@ import GitBonsaiCore
 import GitEngine
 
 extension StatusLine {
-    var text: String { (notes.map(Self.text) + [Self.text(summary)]).joined(separator: " · ") }
+    /// What the last action ran and how it ended.
+    var action: String { notes.map(Self.text).joined(separator: " · ") }
+
+    /// Why the history could not be read.
+    var failure: String? {
+        switch summary {
+        case .refsFailed(let error): String(localized: "history.status.refsFailed", defaultValue: "Reading refs failed: \(Self.failureText(error))", bundle: .module)
+        case .logFailed(let error): String(localized: "history.status.logFailed", defaultValue: "git log failed: \(Self.failureText(error))", bundle: .module)
+        case .loading, .reading, .loaded: nil
+        }
+    }
+
+    /// How many commits the history has, so far while it is read.
+    var commits: String {
+        switch summary {
+        case .loading: String(localized: "history.status.loading", defaultValue: "Loading…", bundle: .module)
+        case .reading(let commits, _), .loaded(let commits, _, _, _): String(localized: "common.commitCount", defaultValue: "\(commits) commits", bundle: .module)
+        case .refsFailed, .logFailed: ""
+        }
+    }
+
+    /// How long the first load and the last refresh took, and how many lanes the graph has.
+    var loadTimes: String {
+        switch summary {
+        case .loading, .refsFailed, .logFailed: return ""
+        case .reading(_, let elapsed): return elapsed.formattedForStatus
+        case .loaded(_, let lanes, let elapsed, let refresh):
+            var details: [String] = []
+            if let elapsed { details.append(String(localized: "history.status.loadedIn", defaultValue: "loaded in \(elapsed.formattedForStatus)", bundle: .module)) }
+            if let refresh { details.append(String(localized: "history.status.view", defaultValue: "view \(refresh.formattedForStatus)", bundle: .module)) }
+            details.append(String(localized: "history.status.lanes", defaultValue: "\(lanes) lanes", bundle: .module))
+            return details.joined(separator: " · ")
+        }
+    }
 
     var rawHistoryFailure: String? {
         switch summary {
@@ -20,38 +53,16 @@ extension StatusLine {
         return gitError.summary.plain
     }
 
-    private static func text(_ summary: Summary) -> String {
-        switch summary {
-        case .loading:
-            return String(localized: "history.status.loading", defaultValue: "Loading…", bundle: .module)
-        case .reading(let commits, let elapsed):
-            return commitSummary(commits, details: formatted(elapsed))
-        case .loaded(let commits, let lanes, let stashes, let elapsed, let refresh):
-            let time = elapsed.map(formatted) ?? ""
-            var details = [
-                String(localized: "history.status.lanes", defaultValue: "\(lanes) lanes", bundle: .module),
-                String(localized: "history.status.stashes", defaultValue: "\(stashes) stashes", bundle: .module),
-                String(localized: "history.status.loadedIn", defaultValue: "loaded in \(time)", bundle: .module),
-            ]
-            if let refresh { details.append(String(localized: "history.status.view", defaultValue: "view \(formatted(refresh))", bundle: .module)) }
-            return commitSummary(commits, details: details.joined(separator: " · "))
-        case .refsFailed(let error):
-            return String(localized: "history.status.refsFailed", defaultValue: "Reading refs failed: \(failureText(error))", bundle: .module)
-        case .logFailed(let error):
-            return String(localized: "history.status.logFailed", defaultValue: "git log failed: \(failureText(error))", bundle: .module)
-        }
-    }
-
     private static func text(_ note: Note) -> String {
         switch note {
         case .command(let command): return command
         case .publishedRewrite(let rewrite): return rewrite.text.plain
         case .rebaseStep(let step, let commit):
             return rebaseStepText(step, commit: commit)
-        case .completed(let command, let elapsed): return "\(command) \(formatted(elapsed))"
+        case .completed(let command, let elapsed): return "\(command) \(elapsed.formattedForStatus)"
         case .failed(let command, let elapsed, let error):
             let diagnostic = failureText(error)
-            return String(localized: "history.status.failedAfter", defaultValue: "\(command) failed after \(formatted(elapsed)): \(diagnostic)", bundle: .module)
+            return String(localized: "history.status.failedAfter", defaultValue: "\(command) failed after \(elapsed.formattedForStatus): \(diagnostic)", bundle: .module)
         case .cancelled(let command):
             return String(localized: "history.status.cancelled", defaultValue: "\(command) cancelled", bundle: .module)
         case .switching:
@@ -76,15 +87,24 @@ extension StatusLine {
         }
         return "git rebase -i (\(verb) \(commit.short))"
     }
+}
 
-    private static func commitSummary(_ count: Int, details: String) -> String {
-        String(localized: "history.status.commitSummary", defaultValue: "\(count) commits · \(details)", bundle: .module)
+extension Duration {
+    /// Whole milliseconds below a second, seconds with two digits from there on.
+    fileprivate var formattedForStatus: String {
+        let milliseconds = self / .milliseconds(1)
+        let measurement = milliseconds < 1000 ? Measurement(value: milliseconds.rounded(), unit: UnitDuration.milliseconds) : Measurement(value: milliseconds / 1000, unit: UnitDuration.seconds)
+        return measurement.formattedForStatus(fractionDigits: milliseconds < 1000 ? 0 : 2)
     }
 
-    private static func formatted(_ duration: Duration) -> String {
-        let milliseconds = Double(duration.components.seconds) * 1000 + Double(duration.components.attoseconds) / 1e15
-        let measurement = milliseconds < 1000 ? Measurement(value: milliseconds.rounded(), unit: UnitDuration.milliseconds) : Measurement(value: milliseconds / 1000, unit: UnitDuration.seconds)
-        let digits = milliseconds < 1000 ? 0 : 2
-        return measurement.formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(digits)).locale(AppLanguage.locale)).locale(AppLanguage.locale))
+    /// Whole seconds, for a clock that ticks once a second.
+    var formattedAsSeconds: String {
+        Measurement(value: Double(components.seconds), unit: UnitDuration.seconds).formattedForStatus(fractionDigits: 0)
+    }
+}
+
+extension Measurement<UnitDuration> {
+    fileprivate func formattedForStatus(fractionDigits: Int) -> String {
+        formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(fractionDigits)).locale(AppLanguage.locale)).locale(AppLanguage.locale))
     }
 }

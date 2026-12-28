@@ -88,9 +88,15 @@ Replaces the history while open. Header with change letter, path and a close but
 
 Above the history while a rebase, cherry-pick, revert or merge is in progress: step n of m, the number of conflicts, at an `edit` stop "Amend Commit…", and Continue, Skip (not for a merge) and Abort. Conflicting files are listed in the working directory.
 
-### 1.7 Status line
+### 1.7 Status bar
 
-Under the history: the commit, lane and stash counts with the load time, the git command of the last action with its duration, hints such as published commits rewritten, and Undo after an interactive rebase. A panel with the whole command log is *planned*.
+At the bottom of the tab, over its whole width. The history runs on underneath it and fades out behind its texts; the last commit can be scrolled clear of the fade. Diffs, conflicts and the side panels end above it. Its context menu turns each section on and off; the whole bar is turned off there, and off and on with View › Show status bar.
+
+- **Git command** (left): the running command with its seconds, for one that takes longer than a moment; otherwise the command of the last action with its duration and hints such as published commits rewritten. Of several running commands it names the one that started first. Undo stands beside it and stays when the section is off.
+- **Commits and size** (right): the number of commits in the history and the disk space of the repository's objects.
+- **Load times** (right, off by default): how long the first load and the last refresh took, and the lanes of the graph.
+
+In a narrow window the load times go first, then commits and size, then the command is cut short; Undo always stays. A history that could not be read is told here whatever sections are on. Without the bar, such a failure and Undo after an action appear as a toast. A panel with the whole command log is *planned*; a click on the command will open it.
 
 ### 1.8 File history and blame
 

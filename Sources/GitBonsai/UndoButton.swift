@@ -1,7 +1,7 @@
 import AppKit
 import GitBonsaiCore
 
-/// "Undo" in the status line, shown while `UndoHistory` offers an operation.
+/// "Undo" in the status bar, shown while `UndoHistory` offers an operation.
 @MainActor
 final class UndoButton {
     let button = NSButton(title: String(localized: "history.undo.button", defaultValue: "Undo", bundle: .module, comment: "Status line button that undoes the last local operation."), target: nil, action: nil)
@@ -25,6 +25,7 @@ final class UndoButton {
     private func show() {
         button.isHidden = history.pending == nil
         button.toolTip = history.toolTip
+        button.superview?.needsLayout = true
     }
 
     @objc private func pressed() { history.undo() }

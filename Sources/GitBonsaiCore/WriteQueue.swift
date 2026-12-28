@@ -7,7 +7,9 @@ import GitEngine
 final class WriteQueue {
     /// One write, named by its git command.
     final class Entry {
-        fileprivate let operation: String
+        let operation: String
+        /// When its turn came; nil while it waits.
+        fileprivate(set) var start: ContinuousClock.Instant?
         fileprivate var turn: CheckedContinuation<Void, Never>?
 
         fileprivate init(operation: String) {
@@ -16,9 +18,11 @@ final class WriteQueue {
     }
 
     /// The write under way, if any.
-    private(set) var running: Entry?
+    private(set) var running: Entry? { didSet { onChange?() } }
     /// The writes waiting their turn, oldest first.
     private(set) var pending: [Entry] = []
+    /// Another write runs, or none does any more.
+    var onChange: (() -> Void)?
 
     /// Runs `body` once every write queued before it has finished.
     func run<T>(operation: String, _ body: () async throws -> T) async throws -> T {
@@ -29,7 +33,7 @@ final class WriteQueue {
             // `next()` hands the turn over with `running` already set, so nothing started meanwhile overtakes this write.
             await withCheckedContinuation { entry.turn = $0 }
         } else {
-            running = entry
+            start(entry)
         }
         defer { next() }
         return try await body()
@@ -52,7 +56,12 @@ final class WriteQueue {
             return
         }
         let entry = pending.removeFirst()
-        running = entry
+        start(entry)
         entry.turn?.resume()
+    }
+
+    private func start(_ entry: Entry) {
+        entry.start = .now
+        running = entry
     }
 }

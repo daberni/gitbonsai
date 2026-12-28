@@ -37,7 +37,7 @@ final class RepositoryViewModel {
         case .historyReading(let duration):
             statusLine.summary = .reading(commits: state.history.commits.count, elapsed: duration)
         case .historyLoaded(let refresh):
-            statusLine.summary = .loaded(commits: state.history.commitCount, lanes: state.history.maxLaneCount, stashes: state.snapshot.stashes.count, elapsed: state.history.loadDuration, refresh: refresh)
+            statusLine.summary = .loaded(commits: state.history.commitCount, lanes: state.history.maxLaneCount, elapsed: state.history.loadDuration, refresh: refresh)
         case .logFailed(let error):
             statusLine.summary = .logFailed(error)
         case .refsFailed(let error):

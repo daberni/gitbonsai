@@ -44,6 +44,10 @@ package final class UndoHistory {
     package private(set) var pending: Offer?
     /// Called whenever `pending` changes.
     package var onChange: (() -> Void)?
+    /// Called once for each operation this tab just ran that can be undone; not for an earlier one that is offered again.
+    package var onNewOffer: ((Offer) -> Void)?
+    /// The last operation `onNewOffer` heard of.
+    private var announced: Offer?
     package weak var delegate: (any UndoHistoryDelegate)?
     /// Each update starts a new check; only the latest one may change the offer.
     private var generation = 0
@@ -71,6 +75,9 @@ package final class UndoHistory {
             if found != offer, context.undoOffer == offer { context.undoOffer = nil }
             pending = found
             onChange?()
+            guard let found, rebase != nil || found == offer, found != announced else { return }
+            announced = found
+            onNewOffer?(found)
         }
     }
 

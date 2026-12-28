@@ -71,6 +71,16 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     private let header = HistoryHeaderView()
     private let guide = ColumnGuideView()
     private let scroll = NSScrollView()
+    private let fade = StatusBarFadeView()
+    /// Height of the status bar the rows scroll underneath, 0 without one; the last row can still be scrolled clear of it and its fade.
+    var bottomInset: CGFloat = 0 {
+        didSet {
+            scroll.contentInsets.bottom = coveredHeight
+            fade.isHidden = bottomInset == 0
+        }
+    }
+    /// How much of the rows' room the status bar and its fade cover.
+    var coveredHeight: CGFloat { bottomInset == 0 ? 0 : bottomInset + Theme.Window.statusBarFade }
     /// Expands a row's ref pills that the label column cuts off.
     let refOverlay: RefOverlayController
 
@@ -118,13 +128,15 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
         tableView.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = true
+        scroll.automaticallyAdjustsContentInsets = false
+        fade.isHidden = true
         scroll.backgroundColor = Theme.surface0
         // Tooltip rects do not follow a resize; the columns right of the commit text move with the width.
         tableView.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(tableResized(_:)), name: NSView.frameDidChangeNotification, object: tableView)
 
         scroll.documentView = tableView
-        view.addConstrainedSubviews([header, scroll, guide])
+        view.addConstrainedSubviews([header, scroll, fade, guide])
         guide.pinEdges(to: view)
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: view.topAnchor),
@@ -135,6 +147,10 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
             scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            fade.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            fade.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            fade.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            fade.heightAnchor.constraint(equalToConstant: Theme.Window.statusBar + Theme.Window.statusBarFade),
         ])
     }
 
@@ -196,11 +212,12 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     private func scrollWithContext(to row: Int) {
         let context = tableView.rect(ofRow: max(row - 3, 0)).union(tableView.rect(ofRow: min(row + 6, viewModel.state.history.rows.count - 1)))
         guard let clipView = tableView.enclosingScrollView?.contentView else { return }
-        let visible = clipView.documentVisibleRect
+        var visible = clipView.documentVisibleRect
+        visible.size.height -= coveredHeight
         guard !visible.contains(context) else { return }
         let y = context.minY < visible.minY ? context.minY : context.maxY - visible.height
         // Scrolling the clip view through AppKit animates during a key event, such as an arrow or space in the sidebar; setting its origin moves at once, as for a click.
-        clipView.setBoundsOrigin(clipView.constrainBoundsRect(NSRect(origin: NSPoint(x: visible.minX, y: y), size: visible.size)).origin)
+        clipView.setBoundsOrigin(clipView.constrainBoundsRect(NSRect(origin: NSPoint(x: visible.minX, y: y), size: clipView.bounds.size)).origin)
         tableView.enclosingScrollView?.reflectScrolledClipView(clipView)
     }
 

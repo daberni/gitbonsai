@@ -108,7 +108,7 @@ extension HistoryViewController {
         // One change for all rows: a passing selection of fewer rows would count as navigation.
         tableView.selectRowIndexes(others.union(IndexSet(integer: row)), byExtendingSelection: false)
         guard let clip = tableView.enclosingScrollView?.contentView else { return true }
-        let maxY = max(tableView.bounds.height - clip.bounds.height, 0)
+        let maxY = max(tableView.bounds.height + coveredHeight - clip.bounds.height, 0)
         let y = anchor.pinnedToTop ? 0 : min(max(tableView.rect(ofRow: row).minY - anchor.offset, 0), maxY)
         clip.scroll(to: NSPoint(x: clip.bounds.minX, y: y))
         tableView.enclosingScrollView?.reflectScrolledClipView(clip)
@@ -118,7 +118,7 @@ extension HistoryViewController {
     /// Scrolls to `y`, clamped to the rows there are now.
     private func scroll(toY y: CGFloat) {
         guard let clip = tableView.enclosingScrollView?.contentView else { return }
-        let maxY = max(tableView.bounds.height - clip.bounds.height, 0)
+        let maxY = max(tableView.bounds.height + coveredHeight - clip.bounds.height, 0)
         clip.scroll(to: NSPoint(x: clip.bounds.minX, y: min(max(y, 0), maxY)))
         tableView.enclosingScrollView?.reflectScrolledClipView(clip)
     }

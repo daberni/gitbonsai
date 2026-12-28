@@ -11,6 +11,7 @@ package final class RemoteActivity {
     private struct Entry {
         let id: Int
         let kind: Kind
+        let running: RunningCommand
         let cancel: () -> Void
     }
 
@@ -25,6 +26,9 @@ package final class RemoteActivity {
 
     package var isActive: Bool { !entries.isEmpty }
 
+    /// The git commands of the operations under way, oldest first.
+    var runningCommands: [RunningCommand] { entries.map(\.running) }
+
     /// Whether an operation of `kind` runs, automatic ones included; a second one would race the first on git's lock files.
     package func isActive(_ kind: Kind) -> Bool {
         entries.contains { $0.kind == kind }
@@ -35,12 +39,12 @@ package final class RemoteActivity {
         Set(entries.map(\.kind))
     }
 
-    /// Runs `body` as the tab's remote operation. It runs in a task of its own so that `cancel` stops it, and with it git, whoever awaits the result.
-    func run<T: Sendable>(_ kind: Kind, _ body: @escaping @MainActor () async -> T) async -> T {
+    /// Runs `body` as the tab's remote operation, named by its git command. It runs in a task of its own so that `cancel` stops it, and with it git, whoever awaits the result.
+    func run<T: Sendable>(_ kind: Kind, command: String, _ body: @escaping @MainActor () async -> T) async -> T {
         let task = Task { @MainActor in await body() }
         nextID += 1
         let id = nextID
-        entries.append(Entry(id: id, kind: kind, cancel: { task.cancel() }))
+        entries.append(Entry(id: id, kind: kind, running: RunningCommand(line: command, start: .now), cancel: { task.cancel() }))
         onChange?()
         let result = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         entries.removeAll { $0.id == id }

@@ -147,7 +147,7 @@ package final class PushUseCase {
     private func run(_ variant: PushVariant, _ operation: Operation, handle: (GitError) async -> UseCaseOutcome?) async -> UseCaseOutcome {
         let repository = context.state.repository
         guard CommandRules.pushToRemote(context.state.commandState) == nil else { return .declined }
-        guard let error = await context.state.remoteActivity.run(.push, { [self] in await pushAndRefresh(variant, repository: repository) }) else { return .succeeded }
+        guard let error = await context.state.remoteActivity.run(.push, command: variant.commandLine, { [self] in await pushAndRefresh(variant, repository: repository) }) else { return .succeeded }
         if let gitError = error as? GitError, let outcome = await handle(gitError) { return outcome }
         delegate?.pushDidFail(operation, error)
         return .failed
@@ -155,9 +155,10 @@ package final class PushUseCase {
 
     /// The error of a push that failed; nil when it went through or was cancelled.
     private func pushAndRefresh(_ variant: PushVariant, repository: Repository) async -> (any Error)? {
+        let start = ContinuousClock.now
         do {
             try await Signposts.measure("push", variant.commandLine) { try await repository.push(variant) }
-            await context.refresh(notes: [.command(variant.commandLine)])
+            await context.refresh(notes: [.completed(variant.commandLine, elapsed: start.duration(to: .now))])
         } catch is CancellationError {
             await context.refreshAfterCancel(variant.commandLine)
         } catch {

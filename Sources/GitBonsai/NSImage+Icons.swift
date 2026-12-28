@@ -41,6 +41,7 @@ extension NSImage {
     static let plusMinus = symbol("plusminus")
     static let sidebarLeft = symbol("sidebar.left")
     static let sidebarRight = symbol("sidebar.right")
+    static let statusBar = symbol("inset.filled.bottomthird.rectangle")
     static let square = symbol("square")
     static let squareOnSquare = symbol("square.on.square")
     static let staged = symbol("checkmark.circle")

@@ -25,6 +25,14 @@ final class Toast {
     private let view = ToastView()
     /// Each message starts a new countdown; only the latest one may hide the toast.
     private var generation = 0
+    /// An offer that has not had its time yet: it waits for the toast before it and comes back after one that took its place.
+    private var waiting: Offer?
+
+    private struct Offer {
+        let text: RefString
+        let action: ToastAction
+        let isValid: @MainActor () -> Bool
+    }
 
 
     init() {
@@ -32,13 +40,13 @@ final class Toast {
         view.alphaValue = 0
     }
 
-    /// Puts the toast on top of `host`, centred above its bottom edge.
-    func install(in container: NSView, above host: NSView) {
+    /// Puts the toast on top of `host`, centred in it and just above `bar`.
+    func install(in container: NSView, above bar: NSView, centredOn host: NSView) {
         view.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(view, positioned: .above, relativeTo: nil)
         NSLayoutConstraint.activate([
             view.centerXAnchor.constraint(equalTo: host.centerXAnchor),
-            view.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -Theme.Toast.margin),
+            view.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -Theme.Toast.margin),
             view.widthAnchor.constraint(lessThanOrEqualTo: host.widthAnchor, constant: -2 * Theme.Toast.margin),
         ])
     }
@@ -47,12 +55,33 @@ final class Toast {
         show(RefString(text), action: action)
     }
 
+    /// Shows a toast whose action must not get lost to another toast, unless `isValid` says it no longer applies.
+    func offer(_ text: RefString, action: ToastAction, while isValid: @escaping @MainActor () -> Bool) {
+        waiting = Offer(text: text, action: action, isValid: isValid)
+        if view.isHidden { showWaiting() }
+    }
+
+    private func showWaiting() {
+        guard let offer = waiting else { return }
+        guard offer.isValid() else {
+            waiting = nil
+            return
+        }
+        show(offer.text, action: offer.action) { [weak self] in self?.waiting = nil }
+    }
+
     func show(_ text: RefString, action: ToastAction? = nil) {
+        show(text, action: action, ended: nil)
+    }
+
+    /// `ended` is called when the toast had its time or its action ran, not when another one replaced it.
+    private func show(_ text: RefString, action: ToastAction?, ended: (@MainActor () -> Void)?) {
         generation += 1
         let current = generation
         view.setText(text)
         view.action = action.map { action in
             ToastAction(verbatim: action.title) { [weak self] in
+                ended?()
                 self?.hide()
                 action.run()
             }
@@ -61,6 +90,7 @@ final class Toast {
         fade(to: 1)
         DispatchQueue.main.asyncAfter(deadline: .now() + (action == nil ? Theme.Toast.duration : Theme.Toast.actionDuration)) { [weak self] in
             guard let self, current == generation else { return }
+            ended?()
             hide()
         }
     }
@@ -73,6 +103,7 @@ final class Toast {
             guard let self, current == generation else { return }
             view.isHidden = true
             view.action = nil
+            showWaiting()
         }
     }
 

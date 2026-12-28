@@ -39,6 +39,10 @@ final class PanelSplitView: NSView {
     var widths = PanelWidths() {
         didSet { settlePanels() }
     }
+    /// Room the panels leave free at the bottom for the status bar; the history runs on underneath it.
+    var bottomInset: CGFloat = 0 {
+        didSet { if bottomInset != oldValue { layoutPanels() } }
+    }
 
     private let sidebar: NSView
     private let history: NSView
@@ -88,7 +92,7 @@ final class PanelSplitView: NSView {
     /// Where a divider sits, in this view's coordinates.
     private func dividerFrame(at index: Int) -> NSRect {
         let x = index == 0 ? sidebar.frame.maxX : detail.frame.minX - Theme.Panels.divider
-        return NSRect(x: x, y: 0, width: Theme.Panels.divider, height: bounds.height)
+        return NSRect(x: x, y: bottomInset, width: Theme.Panels.divider, height: bounds.height - bottomInset)
     }
 
     /// Where a divider can be grabbed: around its gap. A hidden panel has none; its toggle brings it back.
@@ -165,12 +169,12 @@ final class PanelSplitView: NSView {
         let detailWidth = fittedDetail.rounded()
         let sidebarSlot = ((sidebarWidth + gap) * sidebarReveal).rounded()
         let detailSlot = ((detailWidth + gap) * detailReveal).rounded()
-        let height = bounds.height
+        let panelHeight = bounds.height - bottomInset
         sidebar.isHidden = sidebarReveal == 0
         detail.isHidden = detailReveal == 0
-        sidebar.frame = NSRect(x: sidebarSlot - sidebarWidth - gap, y: 0, width: sidebarWidth, height: height)
-        detail.frame = NSRect(x: bounds.width - detailSlot + gap, y: 0, width: detailWidth, height: height)
-        history.frame = NSRect(x: 0, y: 0, width: bounds.width, height: height)
+        sidebar.frame = NSRect(x: sidebarSlot - sidebarWidth - gap, y: bottomInset, width: sidebarWidth, height: panelHeight)
+        detail.frame = NSRect(x: bounds.width - detailSlot + gap, y: bottomInset, width: detailWidth, height: panelHeight)
+        history.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height)
         onHistoryInsets?(sidebarSlot, detailSlot)
         updateTrackingAreas()
     }

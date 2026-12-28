@@ -9,6 +9,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Show File History in a file's menu and the command bar opens a window with every commit that changed the file, followed through renames, and its uncommitted changes.
 - Blame shows author, date and commit beside each line of the file; a click selects that commit in the file's history.
 - Ignore in the menu of untracked files adds them, all files with their extension or their folder to the repository's `.gitignore`.
+- The status bar shows the git command while it runs, with its seconds, and the size of the repository; a right-click chooses what it shows, and View › Show status bar turns it off and on.
 
 ### Changed
 
@@ -16,8 +17,14 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Every file in a diff has the same header, alone or among others: it stays at the top while its file scrolls.
 - Invisible characters and Ignore whitespace apply to every diff in all tabs and windows, as Wrap lines does; with several files they are in the bar above them, with the steps through the hunks of all files.
 - Images among several files are as tall as the view.
+- The history runs down to the window's bottom edge and fades out behind the status bar, which has no line above it any more.
+- Undo stands beside the git command in the status bar; load times and lanes are hidden until you turn them on, and the number of stashes is only in the sidebar.
 - Find, the single keys, the overview strip and Go to Line work across several files shown together; N and P go from file to file there and on through the file list.
 - A selection in the diff can go on into the next hunk once every line between them is shown; staging and discarding then take the lines of both.
+
+### Fixed
+
+- An error reading the refs stays in the status bar instead of vanishing at once.
 
 ## [0.9.0] - 2026-12-27
 

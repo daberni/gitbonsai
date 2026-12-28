@@ -163,6 +163,9 @@ final class HistoryPaneView: ContainerView {
             needsLayout = true
         }
     }
+    /// The one view that also runs underneath the status bar; other content ends above it.
+    weak var runsUnderStatusBar: NSView?
+    var bottomInset: CGFloat = 0 { didSet { needsLayout = true } }
 
     override func show(_ content: NSView) {
         super.show(content)
@@ -173,7 +176,10 @@ final class HistoryPaneView: ContainerView {
         super.layout()
         guard let current else { return }
         let spans = spanning.contains { $0.view === current }
-        current.frame = spans ? bounds : NSRect(x: sideInsets.leading, y: 0, width: max(bounds.width - sideInsets.leading - sideInsets.trailing, 0), height: bounds.height)
+        let bottom = current === runsUnderStatusBar ? 0 : bottomInset
+        let x = spans ? 0 : sideInsets.leading
+        let width = spans ? bounds.width : max(bounds.width - sideInsets.leading - sideInsets.trailing, 0)
+        current.frame = NSRect(x: x, y: bottom, width: width, height: max(bounds.height - bottom, 0))
     }
 }
 

@@ -190,7 +190,7 @@ final class HistoryRewriteTests: XCTestCase {
         XCTAssertEqual(try subjects(), ["c, reworded", "b", "a"])
         XCTAssertEqual(try repo.objectName("HEAD^{tree}"), tree)
         XCTAssertEqual(try repo.git("status", "--porcelain=v1"), "A  staged.txt")
-        guard case .command(let command)? = loaded.notes.first else { return XCTFail("Missing Reword command") }
+        guard case .completed(let command, _)? = loaded.notes.first else { return XCTFail("Missing Reword command") }
         XCTAssertEqual(command, "git commit --amend --only")
 
         let offer = try XCTUnwrap(loaded.context.undoOffer, "the amend can be undone from the status line")
@@ -213,7 +213,7 @@ final class HistoryRewriteTests: XCTestCase {
         XCTAssertNotEqual(rewritten, commit.id)
         XCTAssertEqual(try repo.objectName("stacked"), rewritten)
         XCTAssertEqual(try subjects(), ["c, reworded", "b", "a"])
-        guard case .command(let command)? = loaded.notes.first else { return XCTFail("Missing Reword command") }
+        guard case .completed(let command, _)? = loaded.notes.first else { return XCTFail("Missing Reword command") }
         XCTAssertEqual(command, "git rebase -i (reword \(commit.shortID))")
     }
 

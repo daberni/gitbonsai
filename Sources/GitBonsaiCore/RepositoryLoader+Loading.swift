@@ -32,7 +32,7 @@ extension RepositoryLoader {
         loadTask = nil
         onChange?(.repositoryRead(previousOperation: previousOperation))
         switch outcome {
-        case .finished: emit(.historyLoaded(refresh: nil))
+        case .finished: emit(refsError.map(Activity.refsFailed) ?? .historyLoaded(refresh: nil))
         case .failed(let error): emit(.logFailed(error))
         case .cancelled: Log.load.info("history load cancelled in \(self.worktree.path.string, privacy: .private)")
         }
@@ -69,7 +69,7 @@ extension RepositoryLoader {
         let (operationProgress, remotes, defaultPullMode) = await (progress, configuredRemotes, pullMode)
         guard !Task.isCancelled else { return }
         apply(prelude.snapshot(refs: (try? refs.get()) ?? RefListing(), remotes: remotes ?? snapshot.remotes, defaultPullMode: defaultPullMode), status: status, operationProgress: operationProgress)
-        if case .failure(let error) = refs { emit(.refsFailed(error)) }
+        refsError = if case .failure(let error) = refs { error } else { nil }
         seedRemoteFetchTimes()
         gatherWorktreeStatuses()
     }

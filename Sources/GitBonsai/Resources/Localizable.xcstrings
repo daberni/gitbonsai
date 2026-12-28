@@ -4072,6 +4072,23 @@
         }
       }
     },
+    "command.showStatusBar.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statusleiste einblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show status bar"
+          }
+        }
+      }
+    },
     "command.squash.keywords" : {
       "localizations" : {
         "de" : {
@@ -4543,6 +4560,40 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Toggle sidebar"
+          }
+        }
+      }
+    },
+    "command.toggleStatusBar.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statusleiste, einblenden, ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "status bar, show, hide"
+          }
+        }
+      }
+    },
+    "command.toggleStatusBar.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statusleiste ein-/ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Toggle status bar"
           }
         }
       }
@@ -13022,47 +13073,6 @@
         }
       }
     },
-    "history.status.commitSummary" : {
-      "comment" : "Status line: the commit count followed by the loading duration or completed history statistics.",
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$lld Commit · %2$@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$lld Commits · %2$@"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$lld commit · %2$@"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$lld commits · %2$@"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "history.status.failedAfter" : {
       "comment" : "Status line: git command, duration, git's error",
       "extractionState" : "extracted_with_value",
@@ -13174,6 +13184,23 @@
         }
       }
     },
+    "history.status.menu.hide" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statusleiste ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hide status bar"
+          }
+        }
+      }
+    },
     "history.status.refsFailed" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -13191,42 +13218,56 @@
         }
       }
     },
-    "history.status.stashes" : {
+    "history.status.section.commitsAndSize" : {
+      "comment" : "Status bar section: number of commits and disk space of the repository.",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Stash"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Stashes"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commits und Größe"
           }
         },
         "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld stash"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld stashes"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Commits and size"
+          }
+        }
+      }
+    },
+    "history.status.section.gitCommand" : {
+      "comment" : "Status bar section: the running or last git command.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git-Befehl"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Git command"
+          }
+        }
+      }
+    },
+    "history.status.section.loadTimes" : {
+      "comment" : "Status bar section: how long reading the history took.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ladezeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Load times"
           }
         }
       }

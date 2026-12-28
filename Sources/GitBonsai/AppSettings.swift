@@ -178,6 +178,20 @@ final class AppSettings {
         set { store(newValue ? true : nil, forKey: "wrapsLines") }
     }
 
+    /// Whether tabs have the status bar at the bottom.
+    var showsStatusBar: Bool {
+        get { !defaults.bool(forKey: "hidesStatusBar") }
+        set { store(newValue ? nil : true, forKey: "hidesStatusBar") }
+    }
+
+    /// What the status bar shows, chosen in its context menu.
+    var statusBarSections: Set<StatusBarSection> {
+        get { defaults.stringArray(forKey: "statusBarSections").map { Set($0.compactMap(StatusBarSection.init)) } ?? Self.defaultStatusBarSections }
+        set { store(newValue == Self.defaultStatusBarSections ? nil : newValue.map(\.rawValue).sorted(), forKey: "statusBarSections") }
+    }
+
+    private static let defaultStatusBarSections: Set<StatusBarSection> = [.gitCommand, .commitsAndSize]
+
     /// Whether every diff marks invisible characters and leaves out changes in whitespace.
     var diffOptions: DiffOptions {
         get { DiffPreferences(defaults: defaults).options }
@@ -220,6 +234,8 @@ final class AppSettings {
             ("historyOrder", historyOrder.rawValue),
             ("fileListLayout", fileListLayout.rawValue),
             ("wrapsLines", String(wrapsLines)),
+            ("showsStatusBar", String(showsStatusBar)),
+            ("statusBarSections", statusBarSections.map(\.rawValue).sorted().joined(separator: ", ")),
             ("conflictResolver", conflictResolver.rawValue),
             ("avatarMode", avatarMode.rawValue),
             ("autoFetchMinutes", String(autoFetchMinutes)),

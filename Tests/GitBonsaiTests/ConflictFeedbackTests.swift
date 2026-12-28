@@ -71,7 +71,7 @@ final class ConflictFeedbackTests: XCTestCase {
         open()
         try await waitUntil { self.tab.model.state.status?.conflicted.map(\.path) == ["b.txt"] }
         XCTAssertEqual(try repo.git("show", ":a.txt"), "resolved")
-        XCTAssertTrue(tab.controller.statusLabel.stringValue.contains("git mergetool --gui"), tab.controller.statusLabel.stringValue)
+        XCTAssertTrue(tab.statusBarText().contains("git mergetool --gui"), tab.statusBarText())
     }
 
     /// The toast names each kind of operation; which kind stopped, and on which files, is tested in GitBonsaiCoreTests.
