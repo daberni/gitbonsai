@@ -12,7 +12,17 @@ final class TextViewerFindBar: BarView, NSSearchFieldDelegate, NSTextFieldDelega
     private let previous = NSButton()
     private let next = NSButton()
     private let done = NSButton()
+    private let stack = NSStackView()
+    private lazy var stackLeading = stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m)
+    private lazy var stackTrailing = stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m)
     private(set) var mode: Mode = .find
+    /// Room at the sides that glass panels cover; the bar runs on behind them.
+    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
+        didSet {
+            stackLeading.constant = Theme.Space.m + sideInsets.leading
+            stackTrailing.constant = -Theme.Space.m - sideInsets.trailing
+        }
+    }
 
     init() {
         super.init(edge: .bottom)
@@ -36,14 +46,14 @@ final class TextViewerFindBar: BarView, NSSearchFieldDelegate, NSTextFieldDelega
         done.controlSize = .small
         done.target = self
         done.action = #selector(donePressed(_:))
-        let stack = NSStackView(views: [searchField, lineField, previous, next, count, NSView(), done])
+        stack.setViews([searchField, lineField, previous, next, count, NSView(), done], in: .leading)
         stack.orientation = .horizontal
         stack.spacing = Theme.Space.s
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
+            stackLeading,
+            stackTrailing,
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
             searchField.widthAnchor.constraint(greaterThanOrEqualToConstant: Theme.TextViewer.findFieldMinimumWidth),
             lineField.widthAnchor.constraint(equalToConstant: Theme.TextViewer.lineFieldWidth),

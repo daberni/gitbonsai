@@ -229,6 +229,22 @@ final class SideBySideDiffTests: XCTestCase {
 
     // MARK: Find and go to line
 
+    /// The diff runs on behind the sidebar and the detail panel; the bar's controls must not.
+    func testTheFindBarStandsBetweenThePanels() throws {
+        let bar = diff.viewer.findBar
+        for mode in [TextViewerFindBar.Mode.find, .goToLine] {
+            diff.viewer.showFindBar(mode)
+            window.layoutIfNeeded()
+            let insets = diff.sideInsets
+            XCTAssertGreaterThan(insets.leading, 0)
+            XCTAssertGreaterThan(insets.trailing, 0)
+            let field: NSTextField = mode == .find ? bar.searchField : bar.lineField
+            XCTAssertGreaterThanOrEqual(field.convert(field.bounds, to: bar).minX, insets.leading)
+            let controls = try XCTUnwrap(field.superview).subviews.filter { !$0.isHidden }.map { $0.convert($0.bounds, to: bar).maxX }
+            XCTAssertLessThanOrEqual(try XCTUnwrap(controls.max()), bar.bounds.width - insets.trailing)
+        }
+    }
+
     func testFindSearchesBothSidesAndCountsUnchangedLinesOnce() throws {
         diff.viewer.findBar.searchField.stringValue = "line 1"
         diff.viewer.search("line 1")

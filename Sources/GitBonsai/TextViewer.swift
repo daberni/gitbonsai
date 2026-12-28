@@ -76,6 +76,7 @@ final class TextViewer: NSView {
         didSet {
             gutterLeading?.constant = sideInsets.leading
             scrollTrailing?.constant = -sideInsets.trailing
+            findBar.sideInsets = sideInsets
         }
     }
     private(set) var content: Content?

@@ -26,6 +26,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 ### Fixed
 
 - An error reading the refs stays in the status bar instead of vanishing at once.
+- The bar for Find and Go to Line in a diff stands between the sidebar and the detail panel instead of running under them.
 - Wrap lines also wraps a diff that was scrolled when it was turned on.
 
 ## [0.9.0] - 2026-12-27
