@@ -21,6 +21,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - The history runs down to the window's bottom edge and fades out behind the status bar, which has no line above it any more.
 - Undo stands beside the git command in the status bar; load times and lanes are hidden until you turn them on, and the number of stashes is only in the sidebar.
 - Find, the single keys, the overview strip and Go to Line work across several files shown together; N and P go from file to file there and on through the file list.
+- In diffs, files, Blame and the merge window, a selection of several lines and text scrolled sideways reach the line numbers instead of ending just before them.
 - A selection in the diff can go on into the next hunk once every line between them is shown; staging and discarding then take the lines of both.
 - Paths or folder tree for the file lists is chosen in the list header only; the settings no longer repeat it.
 

@@ -36,9 +36,14 @@ final class ViewerTextView: TextView {
     /// Read-only text offers Copy and what the caller adds, in place of the library's menu, whose Cut and Paste would do nothing; its `menu(for:)` cannot be overridden.
     override func rightMouseDown(with event: NSEvent) {
         guard let viewer, !viewer.isEditable else { return super.rightMouseDown(with: event) }
-        let offset = layoutManager.textOffsetAtPoint(convert(event.locationInWindow, from: nil))
+        let offset = offset(at: convert(event.locationInWindow, from: nil))
         let line = offset.flatMap { viewer.content?.document.line(atOffset: $0) }
         NSMenu.popUpContextMenu(contextMenu(of: viewer, clickedLine: line), with: event, for: self)
+    }
+
+    /// The character at a point; in the padding before the text the first one of the row.
+    func offset(at point: NSPoint) -> Int? {
+        layoutManager.textOffsetAtPoint(NSPoint(x: max(point.x, 0), y: point.y))
     }
 
     private func contextMenu(of viewer: TextViewer, clickedLine: Int?) -> NSMenu {
@@ -314,7 +319,7 @@ final class TextViewerBackdrop: NSView {
         CGRect(x: 0, y: convert(NSPoint(x: 0, y: row.y), from: viewer).y, width: bounds.width, height: row.height).fill(using: .sourceOver)
     }
 
-    /// A line selected through its end is filled to the right edge, as in native text views, as is every row the selection goes on from; the line shows `⏎` for its line break, so a selected blank line is visible too; grey while the text has no focus.
+    /// A line selected through its end is filled to the right edge, as in native text views, as is every row the selection goes on from, and to the gutter where the selection covers its start; the line shows `⏎` for its line break, so a selected blank line is visible too; grey while the text has no focus.
     private func drawSelection(in lines: [TextViewerLine]) {
         guard let viewer else { return }
         if let other = viewer.linesSelectedWith {
@@ -342,8 +347,9 @@ final class TextViewerBackdrop: NSView {
                     guard isLast ? start <= rowEnd : start < rowEnd, NSMaxRange(selection) > start || NSMaxRange(selection) > rowEnd else { continue }
                     guard let from = point(of: start, in: row) else { continue }
                     let throughEnd = NSMaxRange(selection) > rowEnd
+                    let coversStart = start == row.range.location && (throughEnd || selection.location < start)
                     let to = throughEnd ? bounds.maxX : (point(of: NSMaxRange(selection), in: row)?.x ?? from.x)
-                    let minX = max(from.x, textLeft)
+                    let minX = coversStart ? textLeft : max(from.x, textLeft)
                     guard to > minX else { continue }
                     wash.setFill()
                     CGRect(x: minX, y: from.y, width: to - minX, height: row.height).fill()

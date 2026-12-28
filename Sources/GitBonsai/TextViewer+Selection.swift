@@ -35,7 +35,7 @@ extension TextViewer {
 
     /// The caret stays invisible while the text is read-only (see `isEditable`); it only anchors the next double or triple click.
     func placeCaret(at point: NSPoint) {
-        guard let offset = textView.layoutManager.textOffsetAtPoint(point) else { return clearSelection() }
+        guard let offset = textView.offset(at: point) else { return clearSelection() }
         textView.selectionManager.setSelectedRanges([NSRange(location: offset, length: 0)])
         textView.needsDisplay = true
     }

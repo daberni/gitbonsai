@@ -111,7 +111,9 @@ final class TextViewer: NSView {
         textView.viewer = self
         textView.delegate = self
         textView.layoutManager.renderDelegate = rowRenderer
-        textView.edgeInsets = HorizontalEdgeInsets(left: 0, right: Theme.TextViewer.textInset)
+        // The text's coordinates start behind its padding, not at the view's edge: CodeEditTextView finds no character in a left inset of its own, so a drag over the gutter, which it takes for one at 0, would stop changing the selection.
+        textView.setBoundsOrigin(NSPoint(x: -Theme.TextViewer.textInset, y: 0))
+        textView.edgeInsets = HorizontalEdgeInsets(left: 0, right: 2 * Theme.TextViewer.textInset)
         textView.selectionManager.highlightSelectedLine = false
         // The backdrop draws the selection: CodeEditTextView ends a selected line's fill at a text width it never measures (see `fitWidth`).
         textView.selectionManager.selectionBackgroundColor = .clear
@@ -171,8 +173,7 @@ final class TextViewer: NSView {
             gutter.bottomAnchor.constraint(equalTo: bottomAnchor),
             gutterWidth,
             scrollTop,
-            // The text keeps its distance from the gutter here and not as its own left inset: CodeEditTextView finds no character in that inset, so a drag over the gutter would stop changing the selection.
-            scroll.leadingAnchor.constraint(equalTo: gutter.trailingAnchor, constant: Theme.TextViewer.textInset),
+            scroll.leadingAnchor.constraint(equalTo: gutter.trailingAnchor),
             scrollTrailing,
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             backdrop.topAnchor.constraint(equalTo: scroll.topAnchor),
@@ -226,7 +227,7 @@ final class TextViewer: NSView {
         guard let before, let after = textView.selectionManager.textSelections.first?.range else { return true }
         let movedEnd = after.location != before.location ? after.location : after.max
         guard let rect = textView.layoutManager.rectForOffset(movedEnd) else { return true }
-        textView.scrollToVisible(rect)
+        textView.scrollToVisible(rect.insetBy(dx: -Theme.TextViewer.textInset, dy: 0))
         return true
     }
 
@@ -300,9 +301,9 @@ final class TextViewer: NSView {
         wrapsLines ? Self.wrapWidth(inRoom: scroll.contentSize.width) : nil
     }
 
-    /// The width lines wrap at where the text has `room` between its start and the edge it keeps its inset from; nil while a view that is still being laid out has no room for the widest character, at which CodeEditTextView 0.12.1 would never stop breaking.
+    /// The width lines wrap at where text and padding have `room`; nil while a view that is still being laid out has no room for the widest character, at which CodeEditTextView 0.12.1 would never stop breaking.
     private static func wrapWidth(inRoom room: CGFloat) -> CGFloat? {
-        let width = (room - Theme.TextViewer.textInset).rounded(.down)
+        let width = (room - 2 * Theme.TextViewer.textInset).rounded(.down)
         return width > 2 * Theme.TextViewer.lineHeight ? width : nil
     }
 
@@ -452,7 +453,7 @@ final class TextViewer: NSView {
         let text = document.text as NSString
         let longest = (0..<document.lineCount).map { document.range(ofLine: $0) }.max { $0.length < $1.length }
         let width = longest.map { NSAttributedString(string: text.substring(with: $0), attributes: textView.typingAttributes).size().width.rounded(.up) } ?? 0
-        setRightInset(Theme.TextViewer.textInset + width)
+        setRightInset(2 * Theme.TextViewer.textInset + width)
     }
 
     /// Colours stretches of lines given in UTF-16 columns, for text whose colours come from elsewhere, such as a diff hunk coloured from both whole versions of its file.

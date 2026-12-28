@@ -73,6 +73,18 @@ final class TextViewerClickTests: XCTestCase {
         }
     }
 
+    /// The padding belongs to the text: a click there and a drag into it reach the start of the line.
+    func testThePaddingBeforeTheTextBelongsToTheLine() throws {
+        let padding = NSPoint(x: 2 - Theme.TextViewer.textInset, y: try point(atOffset: 14).y)
+        XCTAssertTrue(viewer.textView.visibleRect.contains(padding))
+        viewer.placeCaret(at: padding)
+        XCTAssertEqual(viewer.textView.selectionManager.textSelections.map(\.range), [NSRange(location: 14, length: 0)])
+        viewer.placeCaret(at: try point(atOffset: 20))
+        viewer.textView.mouseDragged(with: try event(.leftMouseDragged, at: viewer.textView.convert(point(atOffset: 20), to: nil)))
+        viewer.textView.mouseDragged(with: try event(.leftMouseDragged, at: viewer.textView.convert(padding, to: nil)))
+        XCTAssertEqual(viewer.selectedText, "let se")
+    }
+
     private func point(atOffset offset: Int) throws -> NSPoint {
         let rect = try XCTUnwrap(viewer.textView.layoutManager.rectForOffset(offset))
         return NSPoint(x: rect.minX + 1, y: rect.midY)
