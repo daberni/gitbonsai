@@ -53,11 +53,6 @@ final class SettingsModel {
         set { settings.language = newValue }
     }
 
-    var fileListLayout: AppSettings.FileListLayout {
-        get { read { settings.fileListLayout } }
-        set { settings.fileListLayout = newValue }
-    }
-
     var historyOrder: HistoryOrder {
         get { read { settings.historyOrder } }
         set { settings.historyOrder = newValue }

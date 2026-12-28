@@ -32,6 +32,7 @@ final class ComparisonDetail: NSObject {
         model = ComparisonModel(worktree: worktree)
         headline = label(Theme.title, Theme.ink)
         command = label(Theme.monoSmall, Theme.inkMuted)
+        command.isSelectable = true
         // The comparison's block stays fixed above its files, so neither line may grow with the number of commits.
         for field in [headline, command] {
             field.maximumNumberOfLines = Theme.Detail.headlineLines

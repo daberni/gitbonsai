@@ -166,7 +166,7 @@ final class AppSettings {
         set { store(newValue == .date ? nil : newValue.rawValue, forKey: "historyOrder") }
     }
 
-    /// Every file list of every window follows it at once; the list header's switch and the settings change it.
+    /// Every file list of every window follows it at once; the switch in the list header changes it.
     var fileListLayout: FileListLayout {
         get { defaults.string(forKey: "fileListLayout").flatMap(FileListLayout.init) ?? .flat }
         set { store(newValue == .flat ? nil : newValue.rawValue, forKey: "fileListLayout") }

@@ -54,6 +54,21 @@ final class FolderStagingTests: XCTestCase {
         XCTAssertEqual(try porcelain(), ["M  src/app/both.swift", "M  src/app/main.swift", "M  src/app/view.swift", "R  old/moved.txt -> src/app/moved.txt", "A  \"src/lib/ünïcode 名前.txt\"", " M README.md"].sorted(), "porcelain quotes a path with a space")
     }
 
+    /// A scroller that hides by itself takes no room, so it must not lie over the layout switch or the rows and their buttons.
+    func testScrollerLeavesTheListAlone() async throws {
+        let toggle = try SheetUI.control(LinkButton.self, identifiedBy: "files.layoutToggle", in: window)
+        let table = try XCTUnwrap(fileTable)
+        let scroll = try XCTUnwrap(toggle.enclosingScrollView)
+        let scroller = try XCTUnwrap(scroll.verticalScroller)
+        for style in [NSScroller.Style.overlay, .legacy] {
+            scroll.scrollerStyle = style
+            window.layoutIfNeeded()
+            let start = scroller.convert(scroller.bounds, to: nil).minX
+            // The scroller is a point wider than the panel's padding, and its knob starts further in.
+            for view in [toggle, table] { XCTAssertLessThanOrEqual(view.convert(view.bounds, to: nil).maxX, start + 1, "\(type(of: view)) with scroller style \(style.rawValue)") }
+        }
+    }
+
     /// A folder and files are never selected together: the folder row alone shows its files' selection, and a click on a file inside selects only that file.
     func testFolderAndFilesAreNeverSelectedTogether() async throws {
         let table = try XCTUnwrap(fileTable)

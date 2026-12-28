@@ -15,7 +15,7 @@ extension Theme {
         static let personLineGap: CGFloat = 1
         /// The tallest a commit's subject and body get before they scroll as one; the block above the files stays fixed, so it must not grow without bound.
         static let messageMaximumHeight: CGFloat = 200
-        /// How far a scroller's knob is drawn inside its track at the right; the panel's scrollers reach out by this much so their knobs end on the divider's edge.
+        /// How far a scroller's knob is drawn inside its track at the right; the message's scroller reaches out by this much so its knob ends on the divider's edge.
         static let scrollerKnobInset: CGFloat = 3
         /// The outline around an editable message while the pointer is over it, standing this far outside the text.
         enum MessageHover {

@@ -17967,60 +17967,6 @@
         }
       }
     },
-    "settings.general.fileListLayout.flat" : {
-      "comment" : "File list layout: one full path per row.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pfade"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Paths"
-          }
-        }
-      }
-    },
-    "settings.general.fileListLayout.label" : {
-      "comment" : "Settings label of whether file lists show flat paths or a folder tree.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dateilisten"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "File lists"
-          }
-        }
-      }
-    },
-    "settings.general.fileListLayout.tree" : {
-      "comment" : "File list layout: files grouped in collapsible folders.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ordnerbaum"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Folder tree"
-          }
-        }
-      }
-    },
     "settings.general.historyOrder.caption" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {

@@ -85,18 +85,22 @@ final class DetailView: NSView {
         addSubview(stack)
         addSubview(filesScroll)
         let clip = filesScroll.contentView
+        // The files end where the divider does; a scroller that is always shown is a little wider than the padding and moves them in.
+        let filesEnd = filesStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -M.padding)
+        filesEnd.priority = .defaultHigh
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             filesScroll.topAnchor.constraint(equalTo: stack.bottomAnchor),
             filesScroll.leadingAnchor.constraint(equalTo: leadingAnchor),
-            // The scroller ends on the divider's right edge, like the message's above it.
-            filesScroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -M.padding + M.scrollerKnobInset),
+            // The scroller stands in the panel's padding: one that hides by itself takes no room and would cover the switch and the rows' buttons.
+            filesScroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             filesScroll.bottomAnchor.constraint(equalTo: bottomAnchor),
             filesStack.topAnchor.constraint(equalTo: clip.topAnchor),
             filesStack.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
-            filesStack.widthAnchor.constraint(equalTo: clip.widthAnchor),
+            filesStack.trailingAnchor.constraint(lessThanOrEqualTo: clip.trailingAnchor),
+            filesEnd,
         ])
     }
 
@@ -189,7 +193,7 @@ final class DetailView: NSView {
         let field = wraps ? NSTextField(wrappingLabelWithString: string) : NSTextField(labelWithString: string)
         field.font = font
         field.textColor = color
-        field.isSelectable = wraps
+        field.isSelectable = false
         field.lineBreakMode = wraps ? .byWordWrapping : .byTruncatingMiddle
         field.allowsExpansionToolTips = !wraps
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -214,7 +218,7 @@ final class DetailView: NSView {
     /// Adds below the fixed block, where the panel scrolls.
     func addScrolling(_ view: NSView, fill: Bool = true) {
         filesStack.addArrangedSubview(view)
-        // Only the leading padding: the scroller at the right already keeps the rows off the divider's edge.
+        // Only the leading padding: the stack itself ends before the panel's padding at the right.
         if fill { view.widthAnchor.constraint(equalTo: filesStack.widthAnchor, constant: -M.padding).isActive = true }
     }
 

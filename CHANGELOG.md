@@ -22,11 +22,15 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Undo stands beside the git command in the status bar; load times and lanes are hidden until you turn them on, and the number of stashes is only in the sidebar.
 - Find, the single keys, the overview strip and Go to Line work across several files shown together; N and P go from file to file there and on through the file list.
 - A selection in the diff can go on into the next hunk once every line between them is shown; staging and discarding then take the lines of both.
+- Paths or folder tree for the file lists is chosen in the list header only; the settings no longer repeat it.
 
 ### Fixed
 
+- The scrollbar of the file list no longer covers the switch in the list header and the buttons of the rows.
 - An error reading the refs stays in the status bar instead of vanishing at once.
 - The bar for Find and Go to Line in a diff stands between the sidebar and the detail panel instead of running under them.
+- The count of files and lines above a file list keeps its colours when it is clicked.
+- The file list scrolls exactly to its last row after a folder in it was opened or closed.
 - Wrap lines also wraps a diff that was scrolled when it was turned on.
 
 ## [0.9.0] - 2026-12-27

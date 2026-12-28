@@ -75,6 +75,34 @@ final class FileListViewTests: XCTestCase {
         XCTAssertEqual(list.fittingSize.height, 0)
     }
 
+    /// A click on a disclosure triangle animates, and the outline then keeps its new height to itself; the list still takes it on, for a folder in a folder too.
+    func testHeightFollowsTheDisclosureTriangles() throws {
+        let list = FileListView()
+        list.fileLayout = .tree
+        list.show(sections(unstaged: ["Sources/App/a", "Sources/App/b", "Sources/Core/c", "Tests/d"].map { file($0, .unstaged) }, staged: []))
+        let container = FlippedView(frame: CGRect(x: 0, y: 0, width: 300, height: 600))
+        container.addSubview(list)
+        NSLayoutConstraint.activate([
+            list.topAnchor.constraint(equalTo: container.topAnchor),
+            list.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            list.widthAnchor.constraint(equalToConstant: 300),
+        ])
+        let window = NSWindow(contentRect: container.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = container
+        window.layoutIfNeeded()
+        let table = try XCTUnwrap(list.subviews.first { $0 is FileTable } as? FileTable)
+        let headers = 2 * Theme.FileList.sectionHeight + Theme.FileList.sectionGap
+        // Closes the inner folder, then the one around it, and opens both again.
+        for (folder, rows) in [("App", 6), ("Sources", 3), ("Sources", 6), ("App", 8)] {
+            let row = try XCTUnwrap(list.row(ofFolder: folder, inSection: 0))
+            let triangle = try XCTUnwrap(table.rowView(atRow: row, makeIfNecessary: true)?.subviews.first { $0 is NSButton } as? NSButton)
+            triangle.performClick(nil)
+            window.layoutIfNeeded()
+            XCTAssertEqual(list.frame.height, headers + CGFloat(rows) * Theme.FileList.rowHeight, "\(folder), \(rows) rows")
+        }
+    }
+
     /// Space or ⌘⌫ moves the selected files out of their section; the file then in the first one's place follows, or the one above at the end, never one of another section.
     func testFileFollowingSelectionStaysInItsSection() {
         let a = file("a", .unstaged), b = file("b", .unstaged), c = file("c", .unstaged), d = file("d", .unstaged), s = file("s", .staged)

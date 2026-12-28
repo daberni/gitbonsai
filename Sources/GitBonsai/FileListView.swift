@@ -254,10 +254,12 @@ final class FileListView: NSView {
         if applying { applySelection() }
     }
 
-    /// Folders opened or closed: the navigable rows follow.
+    /// Folders opened or closed: the navigable rows and the list's height follow.
     private func rowsChanged() {
         visibleItems = nil
         visibleItemIndex = nil
+        // After a click on a disclosure triangle, which animates, the outline does not tell the layout its new height.
+        table.invalidateIntrinsicContentSize()
     }
 
     private func headerHeight(_ section: Int) -> CGFloat {
