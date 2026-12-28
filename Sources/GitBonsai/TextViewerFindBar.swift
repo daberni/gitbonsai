@@ -109,7 +109,7 @@ final class TextViewerFindBar: BarView, NSSearchFieldDelegate, NSTextFieldDelega
             return
         }
         viewer?.hideFindBar()
-        viewer?.goToLine(line - 1)
+        viewer?.goToLine(numbered: line)
     }
 
     @objc private func previousPressed(_ sender: Any?) { viewer?.findNext(forward: false) }

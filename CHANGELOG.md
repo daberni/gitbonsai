@@ -10,6 +10,15 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Blame shows author, date and commit beside each line of the file; a click selects that commit in the file's history.
 - Ignore in the menu of untracked files adds them, all files with their extension or their folder to the repository's `.gitignore`.
 
+### Changed
+
+- Diffs of long hunks and of many files open, scroll and resize without delay, and up to 200 selected files show their diffs one below the other instead of 12.
+- Every file in a diff has the same header, alone or among others: it stays at the top while its file scrolls.
+- Invisible characters and Ignore whitespace apply to every diff in all tabs and windows, as Wrap lines does; with several files they are in the bar above them, with the steps through the hunks of all files.
+- Images among several files are as tall as the view.
+- Find, the single keys, the overview strip and Go to Line work across several files shown together; N and P go from file to file there and on through the file list.
+- A selection in the diff can go on into the next hunk once every line between them is shown; staging and discarding then take the lines of both.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added

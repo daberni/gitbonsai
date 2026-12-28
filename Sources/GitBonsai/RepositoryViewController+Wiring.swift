@@ -124,11 +124,9 @@ extension RepositoryViewController {
         staging.onChange = { [weak self] in self?.filesDidChange() }
         diff.onClose = { [weak self] in self?.showGraph() }
         diff.onWrapsLinesChange = { [weak self] in self?.context.settings.wrapsLines = $0 }
-        stackedDiff.bar.toggles.onChange = { [weak self] _, isOn in self?.context.settings.wrapsLines = isOn }
-        diff.onStepFile = { [weak self] offset in self?.detail.files.list?.moveSelection(by: offset) }
-        stackedDiff.onClose = { [weak self] in self?.showGraph() }
+        diff.onOptionsChange = { [weak self] in self?.context.settings.diffOptions = $0 }
+        diff.onStepFile = { [weak self] offset in self?.detail.files.list?.moveBeyondSelection(by: offset) }
         diff.onFilesMoved = { [weak self] moved in self?.filesMoved(moved) }
-        stackedDiff.onFilesMoved = { [weak self] moved in self?.filesMoved(moved) }
         fileHistory.selectedFiles = { [weak self] in self?.detail.files.selectedFiles ?? [] }
         fileHistory.onShowInGraph = { [weak self] commit in self?.onShowInGraph?(commit) }
         wireConflicts()
@@ -171,8 +169,8 @@ extension RepositoryViewController {
     /// Hands the views the settings they follow.
     func applySettings() {
         detail.files.layout = context.settings.fileListLayout
-        diff.wrapping = context.settings.wrapsLines ? .view : .none
-        stackedDiff.wrapsLines = context.settings.wrapsLines
+        diff.wrapsLines = context.settings.wrapsLines
+        diff.changeOptions(to: context.settings.diffOptions)
     }
 }
 

@@ -10,12 +10,6 @@ final class ViewerTextView: TextView {
     /// The text takes the focus on a click, so ⌘F, ⌘G and ⌘L reach the viewer.
     override var acceptsFirstResponder: Bool { true }
 
-    /// A hunk's text never scrolls itself: a selection dragged past its edges scrolls the diff around it, which keeps all hunks in step.
-    override func autoscroll(with event: NSEvent) -> Bool {
-        guard let viewer, viewer.placement == .hunk, let stack = viewer.superview?.superview else { return super.autoscroll(with: event) }
-        return stack.autoscroll(with: event)
-    }
-
     override func becomeFirstResponder() -> Bool {
         viewer?.backdrop.needsDisplay = true
         return super.becomeFirstResponder()
@@ -58,6 +52,16 @@ final class ViewerTextView: TextView {
         viewer.hideFindBar()
     }
 
+    /// The library claims everything in view for the text cursor, also under the views that lie over the text.
+    override func addCursorRect(_ rect: NSRect, cursor: NSCursor) {
+        var top = rect.minY
+        for covered in (viewer?.coveredRects ?? []).sorted(by: { $0.minY < $1.minY }) where covered.maxY > top && covered.minY < rect.maxY {
+            if covered.minY > top { super.addCursorRect(NSRect(x: rect.minX, y: top, width: rect.width, height: covered.minY - top), cursor: cursor) }
+            top = covered.maxY
+        }
+        if top < rect.maxY { super.addCursorRect(NSRect(x: rect.minX, y: top, width: rect.width, height: rect.maxY - top), cursor: cursor) }
+    }
+
     // MARK: Accessibility
 
     override func accessibilityLabel() -> String? {
@@ -66,8 +70,10 @@ final class ViewerTextView: TextView {
 
     /// The line with the caret, which VoiceOver reads with the text.
     override func accessibilityValueDescription() -> String? {
-        guard let viewer, let selection = viewer.selections.first else { return nil }
-        return String(localized: "files.viewer.accessibility.line", defaultValue: "Line \(selection.start.line + 1)", bundle: .module, comment: "Accessibility description of the line with the caret")
+        guard let viewer, let line = viewer.selections.first?.start.line else { return nil }
+        let number = viewer.numberOfLine.map { $0(line) } ?? line + 1
+        guard let number else { return nil }
+        return String(localized: "files.viewer.accessibility.line", defaultValue: "Line \(number)", bundle: .module, comment: "Accessibility description of the line with the caret")
     }
 }
 
@@ -150,7 +156,7 @@ final class TextViewerGutter: NSView {
         for row in viewer.visibleLines() {
             let rect = CGRect(x: 0, y: convert(NSPoint(x: 0, y: row.y), from: viewer).y, width: bounds.width, height: row.height)
             guard rect.intersects(dirtyRect) else { continue }
-            if let wash = content.decorations[row.line]?.gutterWash {
+            if let wash = content.decoration(row.line)?.gutterWash {
                 wash.setFill()
                 rect.fill()
             }
@@ -158,7 +164,7 @@ final class TextViewerGutter: NSView {
                 Theme.ink.withAlphaComponent(Theme.Wash.hover).setFill()
                 CGRect(x: rect.minX, y: rect.minY, width: hovered.width, height: rect.height).fill(using: .sourceOver)
             }
-            let decoration = content.decorations[row.line]
+            let decoration = content.decoration(row.line)
             for (colour, y) in [(decoration?.ruleAbove, rect.minY), (decoration?.ruleBelow, rect.maxY)] {
                 guard let colour else { continue }
                 colour.setFill()
@@ -176,10 +182,23 @@ final class TextViewerGutter: NSView {
 
 /// Behind the transparent text: line washes, marked parts, find matches, markers for invisible characters and the note on a missing final newline.
 final class TextViewerBackdrop: NSView {
+    /// The interval of the text shown last, ended by the next draw.
+    private var loading: Signposts.Interval?
+
+    func endOnDraw(_ interval: Signposts.Interval) {
+        loading?.end("replaced")
+        loading = interval
+        needsDisplay = true
+    }
+
     weak var viewer: TextViewer?
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
+        defer {
+            loading?.end()
+            loading = nil
+        }
         Theme.surface0.setFill()
         bounds.fill()
         guard let viewer, let content = viewer.content else { return }
@@ -196,7 +215,7 @@ final class TextViewerBackdrop: NSView {
         let lines = viewer.visibleLines()
         let decorated = lines.compactMap { row -> (row: TextViewerLine, rect: CGRect, decoration: TextViewerDecoration)? in
             let rowRect = CGRect(x: 0, y: convert(NSPoint(x: 0, y: row.y), from: viewer).y, width: bounds.width, height: row.height)
-            guard rowRect.intersects(dirtyRect), let decoration = content.decorations[row.line] else { return nil }
+            guard rowRect.intersects(dirtyRect), let decoration = content.decoration(row.line) else { return nil }
             return (row, rowRect, decoration)
         }
         for (_, rowRect, decoration) in decorated {
@@ -253,7 +272,7 @@ final class TextViewerBackdrop: NSView {
     private func drawRules(in lines: [TextViewerLine], content: TextViewer.Content) {
         guard let viewer else { return }
         for row in lines {
-            guard let decoration = content.decorations[row.line] else { continue }
+            guard let decoration = content.decoration(row.line) else { continue }
             let top = convert(NSPoint(x: 0, y: row.y), from: viewer).y
             for (colour, y) in [(decoration.ruleAbove, top), (decoration.ruleBelow, top + row.height)] {
                 guard let colour else { continue }
@@ -285,7 +304,7 @@ final class TextViewerBackdrop: NSView {
         let carriageReturnWidth = NSAttributedString(string: "␍", attributes: [.font: Theme.mono]).size().width
         let textLeft = convert(viewer.scroll.frame, from: viewer).minX
         for row in lines {
-            let decoration = viewer.content?.decorations[row.line]
+            let decoration = viewer.content?.decoration(row.line)
             let lastRow = row.rows.count - 1
             for (index, row) in row.rows.enumerated() {
                 let isLast = index == lastRow
@@ -351,30 +370,10 @@ final class TextViewerBackdrop: NSView {
         let note = NSAttributedString(string: "  " + String(localized: "diff.noNewlineAtEnd", defaultValue: "⏎ missing at end of file", bundle: .module, comment: "Marks a last line without a newline"), attributes: [.font: Theme.caption, .foregroundColor: Theme.inkFaint])
         for row in lines {
             let isLast = row.line == content.document.lineCount - 1
-            let missing = content.decorations[row.line]?.missingNewline ?? (isLast && content.document.missingFinalNewline)
+            let missing = content.decoration(row.line)?.missingNewline ?? (isLast && content.document.missingFinalNewline)
             guard missing, let last = row.rows.last, let end = point(of: NSMaxRange(last.range), in: last) else { continue }
             note.draw(at: CGPoint(x: end.x, y: end.y + (last.height - note.size().height) / 2))
         }
-    }
-}
-
-/// A hunk's text is exactly as tall as the hunk, so it stays at its top; only the sideways offset moves.
-final class HunkClipView: NSClipView {
-    override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
-        var bounds = super.constrainBoundsRect(proposedBounds)
-        bounds.origin.y = 0
-        return bounds
-    }
-
-    override func scroll(to newOrigin: NSPoint) {
-        super.scroll(to: NSPoint(x: newOrigin.x, y: 0))
-    }
-}
-
-/// The text of one hunk scrolls neither way itself: every scroll goes to the diff around it, which moves all hunks sideways together.
-final class PassingScrollView: NSScrollView {
-    override func scrollWheel(with event: NSEvent) {
-        nextResponder?.scrollWheel(with: event)
     }
 }
 

@@ -35,6 +35,30 @@
       "name" : "files.10k.firstRows"
     },
     {
+      "budgetMs" : 500,
+      "iterations" : 5,
+      "maxMs" : 319.509458,
+      "medianMs" : 304.920541,
+      "minMs" : 302.39775,
+      "name" : "diff.open.200files"
+    },
+    {
+      "budgetMs" : 500,
+      "iterations" : 5,
+      "maxMs" : 158.968041,
+      "medianMs" : 151.939708,
+      "minMs" : 124.521083,
+      "name" : "diff.open.hunk5k"
+    },
+    {
+      "budgetMs" : 500,
+      "iterations" : 5,
+      "maxMs" : 225.721,
+      "medianMs" : 211.542291,
+      "minMs" : 186.794833,
+      "name" : "diff.open.1000hunks"
+    },
+    {
       "budgetMs" : 100,
       "iterations" : 5,
       "maxMs" : 18.017458,

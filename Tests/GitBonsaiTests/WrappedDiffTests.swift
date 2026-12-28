@@ -32,7 +32,7 @@ final class WrappedDiffTests: XCTestCase {
         window = Snapshot.window(for: tab.controller.view, size: CGSize(width: 1100, height: 600), appearance: .aqua)
         tab.controller.history.select(row: 0, scroll: true)
         tab.controller.openFile(file("one.txt"))
-        try await waitUntil { self.diff.hunks.viewer(ofHunk: 0) != nil }
+        try await waitUntil { self.diff.hunkCount == 3 }
         window.layoutIfNeeded()
     }
 
@@ -42,6 +42,9 @@ final class WrappedDiffTests: XCTestCase {
         fixture.remove()
     }
 
+    /// Where the changes of the whole file start.
+    private var changeStarts: [Int] { diff.text.text.hunks.map(\.line) }
+
     private func file(_ name: String) -> FileSelection { FileSelection(path: name, originalPath: nil, source: .unstaged) }
 
     private func press(_ character: String, code: Int) throws {
@@ -50,8 +53,8 @@ final class WrappedDiffTests: XCTestCase {
     }
 
     private func showWholeFile() async throws {
-        diff.switchMode(to: .file)
-        try await waitUntil { self.diff.pane == .file }
+        diff.switchMode(to: .file, of: diff.files[0])
+        try await waitUntil { self.diff.text.text.hunks[0].block == nil }
         window.layoutIfNeeded()
     }
 
@@ -59,89 +62,81 @@ final class WrappedDiffTests: XCTestCase {
         let settings = tab.context.settings
         settings.wrapsLines = false
         window.layoutIfNeeded()
-        let flat = diff.hunks.contentHeight
-        diff.scrollToTop(hunk: 1)
+        let flat = diff.viewer.contentHeight
+        diff.text.scrollToTop(hunk: 1)
 
         settings.wrapsLines = true
         window.layoutIfNeeded()
-        XCTAssertGreaterThan(diff.hunks.contentHeight, flat)
-        XCTAssertFalse(diff.scroll.hasHorizontalScroller)
-        XCTAssertLessThanOrEqual(diff.hunks.frame.width, diff.scroll.contentView.bounds.width)
-        XCTAssertEqual(diff.scroll.contentView.bounds.minY, diff.hunks.offset(ofHunk: 1), accuracy: 1, "the second hunk stays at the top")
-        let slot = try XCTUnwrap(diff.hunks.viewer(ofHunk: 1))
-        XCTAssertEqual(slot.linePositions, diff.hunks.linePositions(ofHunk: 1))
-        XCTAssertEqual(slot.frame.height, slot.contentHeight, accuracy: 1)
-        XCTAssertEqual(slot.convert(NSPoint.zero, to: diff.hunks).y, diff.hunks.linesOffset(ofHunk: 1), accuracy: 1)
+        XCTAssertGreaterThan(diff.viewer.contentHeight, flat)
+        XCTAssertFalse(diff.viewer.scroll.hasHorizontalScroller)
+        XCTAssertLessThanOrEqual(diff.viewer.textView.frame.width, diff.viewer.scroll.contentView.bounds.width)
+        XCTAssertEqual(diff.viewer.topOffset, diff.text.offset(ofHunk: 1), accuracy: 1, "the second hunk stays at the top")
+        try checkHeaders("in the wrapped diff")
 
         // Every hunk replaces twenty lines; the marks of the added ones span all their rows.
-        let positions = diff.hunks.linePositions(ofHunk: 0)
-        let lines = diff.shownLines(ofHunk: 0)
+        let positions = diff.viewer.linePositions
+        let lines = diff.files[0].shownLines(ofHunk: 0)
         let firstAdded = try XCTUnwrap(lines.firstIndex { $0.kind == .added })
         let lastAdded = try XCTUnwrap(lines.lastIndex { $0.kind == .added })
-        let top = diff.hunks.linesOffset(ofHunk: 0)
-        let mark = try XCTUnwrap(diff.hunksOverview.marks.runs.first { $0.kind == .added })
-        XCTAssertEqual(mark.minY, top + positions.y(ofLine: firstAdded), accuracy: 0.5)
-        XCTAssertEqual(mark.maxY, top + positions.y(ofLine: lastAdded + 1), accuracy: 0.5)
-        XCTAssertGreaterThan(positions.rowCount(ofLine: firstAdded), 1)
+        let first = diff.lines(ofHunk: 0).lowerBound
+        let mark = try XCTUnwrap(diff.text.overview.marks.runs.first { $0.kind == .added })
+        XCTAssertEqual(mark.minY, positions.y(ofLine: first + firstAdded), accuracy: 0.5)
+        XCTAssertEqual(mark.maxY, positions.y(ofLine: first + lastAdded + 1), accuracy: 0.5)
+        XCTAssertGreaterThan(positions.rowCount(ofLine: first + firstAdded), 1)
 
-        diff.switchMode(to: .file)
-        try await waitUntil { self.diff.pane == .file }
+        diff.switchMode(to: .file, of: diff.files[0])
+        try await waitUntil { self.diff.text.text.hunks[0].block == nil }
         window.layoutIfNeeded()
-        XCTAssertEqual(diff.fileViewer.topLine, diff.hunkStarts.first, "opens at the first change")
-        diff.jumpToChange(forward: true)
-        XCTAssertEqual(diff.fileViewer.topLine, diff.hunkStarts[1])
+        XCTAssertEqual(diff.viewer.topLine, changeStarts.first, "opens at the first change")
+        diff.jumpToHunk(forward: true)
+        XCTAssertEqual(diff.viewer.topLine, changeStarts[1])
 
         settings.wrapsLines = false
-        diff.switchMode(to: .diff)
-        try await waitUntil { self.diff.pane == .hunks }
+        diff.switchMode(to: .diff, of: diff.files[0])
+        try await waitUntil { self.diff.text.text.hunks[0].block != nil }
         window.layoutIfNeeded()
-        XCTAssertEqual(diff.hunks.contentHeight, flat)
-        XCTAssertTrue(diff.scroll.hasHorizontalScroller)
+        XCTAssertEqual(diff.viewer.contentHeight, flat)
+        XCTAssertTrue(diff.viewer.scroll.hasHorizontalScroller)
     }
 
-    /// The toggles in the header of one file and in the bar of several show and change the same setting.
+    /// The toggle in a file's header shows and changes the setting of every file.
     func testTheDiffHeadersTogglesFollowAndChangeTheSetting() {
         let header = diff.header.toggles
         let last = header.segmentCount - 1
-        let bar = tab.controller.stackedDiff.bar.toggles
         XCTAssertTrue(header.isSelected(forSegment: last), "a new tab shows the stored setting")
-        XCTAssertTrue(bar.isSelected(forSegment: 0), "a new tab shows the stored setting")
-        for (pressed, segment) in [(header, last), (bar, 0)] {
-            for expected in [false, true] {
-                pressed.selectedSegment = segment
-                pressed.setSelected(expected, forSegment: segment)
-                pressed.sendAction(pressed.action, to: pressed.target)
-                XCTAssertEqual(tab.context.settings.wrapsLines, expected)
-                XCTAssertEqual(header.isSelected(forSegment: last), expected)
-                XCTAssertEqual(bar.isSelected(forSegment: 0), expected)
-            }
+        for expected in [false, true] {
+            header.selectedSegment = last
+            header.setSelected(expected, forSegment: last)
+            header.sendAction(header.action, to: header.target)
+            XCTAssertEqual(tab.context.settings.wrapsLines, expected)
+            XCTAssertEqual(header.isSelected(forSegment: last), expected)
         }
     }
 
     func testSelectedLinesOfAWrappedHunkAreStaged() async throws {
-        let viewer = try XCTUnwrap(diff.hunks.viewer(ofHunk: 0))
-        let added = try XCTUnwrap(diff.shownLines(ofHunk: 0).firstIndex { $0.kind == .added })
+        let viewer = diff.viewer
+        let added = try XCTUnwrap(diff.files[0].shownLines(ofHunk: 0).firstIndex { $0.kind == .added })
         let document = try XCTUnwrap(viewer.content?.document)
         // A few characters in the line's second row select the line.
-        let range = document.range(ofLine: added)
+        let range = document.range(ofLine: diff.lines(ofHunk: 0).lowerBound + added)
         viewer.textView.selectionManager.setSelectedRange(NSRange(location: NSMaxRange(range) - 5, length: 3))
-        XCTAssertEqual(diff.hunks.selectedLines(ofHunk: 0), [added])
+        XCTAssertEqual(diff.text.selectedLines, [0: [added]])
         diff.runHunkAction(0)
         try await waitUntil { (try? self.fixture.repo.git("diff", "--cached", "--numstat")).map { "\($0)".contains("1\t0\tone.txt") } == true }
     }
 
     func testJAndKStepToWrappedHunksAndChanges() async throws {
-        XCTAssertTrue(window.makeFirstResponder(try XCTUnwrap(diff.hunks.viewer(ofHunk: 0)).textView))
+        XCTAssertTrue(window.makeFirstResponder(diff.viewer.textView))
         for (key, code, hunk) in [("j", kVK_ANSI_J, 0), ("j", kVK_ANSI_J, 1), ("j", kVK_ANSI_J, 2), ("k", kVK_ANSI_K, 1)] {
             try press(key, code: code)
-            XCTAssertEqual(diff.hunks.currentHunk, hunk)
-            XCTAssertEqual(diff.scroll.contentView.bounds.minY, diff.hunks.offset(ofHunk: hunk), accuracy: 1)
+            XCTAssertEqual(diff.text.currentHunk, hunk)
+            XCTAssertEqual(diff.viewer.topOffset, diff.text.offset(ofHunk: hunk), accuracy: 1)
         }
         try await showWholeFile()
-        XCTAssertTrue(window.makeFirstResponder(diff.fileViewer.textView))
+        XCTAssertTrue(window.makeFirstResponder(diff.viewer.textView))
         for (key, code, change) in [("j", kVK_ANSI_J, 1), ("j", kVK_ANSI_J, 2), ("k", kVK_ANSI_K, 1)] {
             try press(key, code: code)
-            XCTAssertEqual(diff.fileViewer.topLine, diff.hunkStarts[change])
+            XCTAssertEqual(diff.viewer.topLine, changeStarts[change])
         }
     }
 
@@ -157,12 +152,12 @@ final class WrappedDiffTests: XCTestCase {
             let expected = min(middle - visible.height / 2, try XCTUnwrap(scroll.documentView).frame.height - visible.height)
             XCTAssertEqual(visible.minY, expected, accuracy: 2)
         }
-        try jump(diff.hunksOverview, in: diff.scroll)
+        try jump(diff.text.overview, in: diff.viewer.scroll)
         window.layoutIfNeeded()
-        try checkHunks("after the jump")
+        try checkRows(diff.viewer, "after the jump")
         try await showWholeFile()
-        try jump(diff.fileOverview, in: diff.fileViewer.scroll)
-        XCTAssertTrue(diff.fileViewer.visibleLines().contains { $0.line == diff.hunkStarts[2] + 30 })
+        try jump(diff.text.overview, in: diff.viewer.scroll)
+        XCTAssertTrue(diff.viewer.visibleLines().contains { $0.line == changeStarts[2] + 30 })
     }
 
     // MARK: A changing width
@@ -183,68 +178,49 @@ final class WrappedDiffTests: XCTestCase {
         for (drawn, wanted) in zip(drawn, wanted) { XCTAssertEqual(drawn, wanted, accuracy: 1, message) }
     }
 
-    private func checkHunks(_ message: String) throws {
-        for hunk in 0..<diff.hunks.hunkCount {
-            guard let viewer = diff.hunks.viewer(ofHunk: hunk) else { continue }
-            XCTAssertEqual(viewer.convert(NSPoint.zero, to: diff.hunks).y, diff.hunks.linesOffset(ofHunk: hunk), accuracy: 0.5, message)
-            XCTAssertEqual(viewer.linePositions, diff.hunks.linePositions(ofHunk: hunk), message)
-            try checkRows(viewer, message)
+    /// Every header in view sits in the room its line keeps.
+    private func checkHeaders(_ message: String) throws {
+        for hunk in 0..<diff.hunkCount {
+            guard let header = diff.text.header(ofHunk: hunk) else { continue }
+            XCTAssertEqual(header.frame.minY, diff.y(ofLine: diff.text.text.hunks[hunk].line) - diff.viewer.topOffset, accuracy: 0.5, message)
         }
     }
 
     /// The widths of a window edge dragged in and out again.
     private static let widths = Array(stride(from: CGFloat(1100), through: 760, by: -7)) + Array(stride(from: CGFloat(760), through: 1300, by: 11)) + [1100]
 
-    func testResizingStepByStepKeepsTheTopLineOfTheHunks() throws {
-        let line = 24
-        let top = { self.diff.hunks.linesOffset(ofHunk: 1) + self.diff.hunks.linePositions(ofHunk: 1).y(ofLine: line) }
-        diff.scroll.contentView.scroll(to: NSPoint(x: 0, y: top()))
-        window.layoutIfNeeded()
-        for width in Self.widths {
-            window.setContentSize(CGSize(width: width, height: 600))
-            window.layoutIfNeeded()
-            XCTAssertEqual(diff.scroll.contentView.bounds.minY, top(), accuracy: 1, "at \(width)")
-            try checkHunks("at \(width)")
-        }
-    }
-
-    func testResizingStepByStepKeepsTheTopLineOfTheWholeFile() async throws {
-        try await showWholeFile()
-        let viewer = diff.fileViewer
-        let line = diff.hunkStarts[1] + 25
+    /// Shows a line of a hunk at the top and drags the window's edge.
+    private func checkResizing(line: Int) throws {
+        let viewer = diff.viewer
         viewer.scrollToTop(line: line, resettingSideways: false)
         for width in Self.widths {
             window.setContentSize(CGSize(width: width, height: 600))
             window.layoutIfNeeded()
-            XCTAssertEqual(viewer.topOffset, viewer.linePositions.y(ofLine: line), accuracy: 1, "at \(width)")
+            XCTAssertEqual(viewer.topOffset, diff.y(ofLine: line), accuracy: 1, "at \(width)")
             try checkRows(viewer, "at \(width)")
+            try checkHeaders("at \(width)")
         }
     }
 
-    func testResizingStepByStepKeepsTheTopLineAndTheHeightsOfStackedFiles() async throws {
-        let stack = tab.controller.stackedDiff
+    func testResizingStepByStepKeepsTheTopLineOfTheHunks() throws {
+        try checkResizing(line: diff.lines(ofHunk: 1).lowerBound + 24)
+    }
+
+    func testResizingStepByStepKeepsTheTopLineOfTheWholeFile() async throws {
+        try await showWholeFile()
+        try checkResizing(line: changeStarts[1] + 25)
+    }
+
+    func testResizingStepByStepKeepsTheTopLineOfSeveralFiles() async throws {
         tab.controller.openFiles([file("one.txt"), file("two.txt")])
-        try await waitUntil { stack.parts.count == 2 && stack.parts.allSatisfy { $0.hunks.viewer(ofHunk: 2) != nil } }
+        try await waitUntil { self.diff.files.count == 2 }
         window.layoutIfNeeded()
-        let part = stack.parts[1]
-        let scroll = try XCTUnwrap(part.view.enclosingScrollView)
-        let top = { part.hunks.convert(NSPoint(x: 0, y: part.hunks.linesOffset(ofHunk: 1) + part.hunks.linePositions(ofHunk: 1).y(ofLine: 24)), to: scroll.documentView).y }
-        func check(_ message: String) {
-            XCTAssertEqual(scroll.contentView.bounds.minY, top(), accuracy: 1, message)
-            // Without the horizontal scroller, which takes space of its own where scroll bars always show.
-            for part in stack.parts { XCTAssertEqual(part.scroll.contentSize.height, part.hunks.contentHeight, accuracy: 1, message) }
-        }
-        scroll.contentView.scroll(to: NSPoint(x: 0, y: top()))
-        window.layoutIfNeeded()
-        for width in Self.widths {
-            window.setContentSize(CGSize(width: width, height: 600))
-            window.layoutIfNeeded()
-            check("at \(width)")
-            for hunk in 0..<3 { try checkRows(try XCTUnwrap(part.hunks.viewer(ofHunk: hunk)), "at \(width)") }
-        }
+        // The second hunk of the second file.
+        let line = diff.lines(ofHunk: 4).lowerBound + 24
+        try checkResizing(line: line)
         tab.context.settings.wrapsLines = false
         window.layoutIfNeeded()
-        check("without wrapping")
+        XCTAssertEqual(diff.viewer.topOffset, diff.y(ofLine: line), accuracy: 1, "without wrapping")
     }
 
     // MARK: Tabs
@@ -256,7 +232,7 @@ final class WrappedDiffTests: XCTestCase {
         container.show(tab.controller.view)
         window.setContentSize(CGSize(width: 1100, height: 600))
         window.layoutIfNeeded()
-        diff.scrollToTop(hunk: 1)
+        diff.text.scrollToTop(hunk: 1)
         for (wraps, width) in [(false, 1100), (true, 1100), (true, 850), (false, 1000), (true, 1200)] as [(Bool, CGFloat)] {
             container.show(NSView())
             window.layoutIfNeeded()
@@ -266,9 +242,10 @@ final class WrappedDiffTests: XCTestCase {
             container.show(tab.controller.view)
             window.layoutIfNeeded()
             let message = "\(wraps ? "wrapped" : "not wrapped") at \(width)"
-            XCTAssertEqual(diff.scroll.contentView.bounds.minY, diff.hunks.offset(ofHunk: 1), accuracy: 1, message)
-            XCTAssertEqual(diff.scroll.hasHorizontalScroller, !wraps, message)
-            try checkHunks(message)
+            XCTAssertEqual(diff.viewer.topOffset, diff.text.offset(ofHunk: 1), accuracy: 1, message)
+            XCTAssertEqual(diff.viewer.scroll.hasHorizontalScroller, !wraps, message)
+            try checkRows(diff.viewer, message)
+            try checkHeaders(message)
         }
     }
 }

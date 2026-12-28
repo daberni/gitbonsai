@@ -8,7 +8,7 @@ package enum DiffMode: String, CaseIterable {
     fileprivate static let key = "diffMode"
 }
 
-/// The options of a diff.
+/// The options every diff follows.
 package struct DiffOptions: Equatable {
     /// Marks tabs and trailing spaces in changed lines, line ends with CR, a byte order mark, and names characters without a glyph such as NBSP and ZWSP.
     package var showsInvisibles = false
@@ -24,10 +24,9 @@ package struct DiffOptions: Equatable {
     fileprivate static let whitespaceKey = "diffIgnoresWhitespace"
 }
 
-/// How one file's diff is shown: everything the controls in its header choose.
+/// How one file's diff is shown: what is chosen for it alone.
 package struct DiffSettings: Equatable {
     package var mode = DiffMode.diff
-    package var options = DiffOptions()
     package var imageMode = ImageDiffMode.sideBySide
 }
 
@@ -64,5 +63,5 @@ package struct DiffPreferences {
         nonmutating set { defaults.set(newValue.rawValue, forKey: ImageDiffMode.key) }
     }
 
-    var settings: DiffSettings { DiffSettings(mode: mode, options: options, imageMode: imageMode) }
+    var settings: DiffSettings { DiffSettings(mode: mode, imageMode: imageMode) }
 }

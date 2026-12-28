@@ -33,6 +33,8 @@ final class RepositoryViewController: NSObject {
     var fetchProgress: Double? { viewModel.state.remoteActivity.fetchProgress }
     private var didReportLoaded = false
     var selectsHeadAfterLoad = false
+    /// Set only on the command line of a benchmark: the changed files open as soon as the working directory first shows.
+    lazy var opensChangedFiles = context.app.persistence.defaults.bool(forKey: "opensChangedFiles")
 
     // MARK: - Views and controllers
 
@@ -63,8 +65,6 @@ final class RepositoryViewController: NSObject {
     var preferredFirstResponder: NSView { history.tableView }
 
     let diff: DiffViewController
-    /// Takes the diff's place while several files are selected.
-    let stackedDiff: StackedDiffController
     /// Takes the diff's place for a file with unresolved conflicts.
     let conflicts: ConflictViewController
 
@@ -197,7 +197,6 @@ final class RepositoryViewController: NSObject {
         removeWorktree = RemoveWorktreeUseCase(context: context.repositoryContext)
         let diffModel = DiffViewModel(worktree: model.state.worktree, trace: context.app.trace, preferences: DiffPreferences(defaults: context.app.persistence.defaults))
         diff = DiffViewController(staging: staging, model: diffModel)
-        stackedDiff = StackedDiffController(staging: staging, model: diffModel)
         conflicts = ConflictViewController(context: context, resolver: conflictResolution, tools: conflictTools)
         inlineReword = RewordUseCase(context: context.repositoryContext, host: detail, rebase: interactiveRebase)
         historyColumn = HistoryColumnView(banner: operationBanner.view, pane: historyPane)
@@ -262,7 +261,7 @@ final class RepositoryViewController: NSObject {
         if commitGone {
             showGraph()
         } else if isWorking {
-            if historyPane.current === conflicts.view { conflicts.reload() } else if files.count > 1 { stackedDiff.reload() } else { diff.reload() }
+            if historyPane.current === conflicts.view { conflicts.reload() } else { diff.reload() }
         }
         // Editing an already changed file keeps its status line, so the working directory's line counts are read again unless the status read already refreshed them.
         if !workingDirectoryShownDuringReconcile {
@@ -348,7 +347,6 @@ final class RepositoryViewController: NSObject {
         detail.use(DetailViewModel(worktree: worktree))
         let diffModel = DiffViewModel(worktree: worktree, trace: context.app.trace, preferences: DiffPreferences(defaults: context.app.persistence.defaults))
         diff.use(diffModel)
-        stackedDiff.use(diffModel)
         conflicts.use(ConflictModel(worktree: worktree))
         fileHistory.closeAll()
     }

@@ -150,7 +150,7 @@ final class MergeColumnsView: NSView {
         if let sideLines {
             // A side reads as its diff against the base, in the diff view's colours.
             for (line, row) in sideLines.enumerated() {
-                guard let diff = DiffViewController.decoration(of: row.kind.diffKind) else { continue }
+                guard let diff = TextViewerDecoration(row.kind.diffKind) else { continue }
                 decorate(line, wash: diff.wash, gutterWash: diff.gutterWash)
             }
         } else {
@@ -178,7 +178,7 @@ final class MergeColumnsView: NSView {
             }
         }
         let document = TextDocument(lines: lines, carriageReturns: carriageReturns)
-        return TextViewer.Content(document: document, language: language, decorations: decorations, sideColumn: sideLines.map(MergeSideColumn.init))
+        return TextViewer.Content(document: document, language: language, decoration: { [decorations] in decorations[$0] }, sideColumn: sideLines.map(MergeSideColumn.init))
     }
 
     private func viewer(of column: MergeColumnsModel.Column) -> TextViewer {
@@ -318,7 +318,7 @@ private final class MergeSideColumn: TextViewerSideColumn {
         case .removed: "−"
         case .context: ""
         }
-        let tint = DiffViewController.tint(of: line.kind.diffKind) ?? Theme.inkMuted
+        let tint = line.kind.diffKind.tint ?? Theme.inkMuted
         NSAttributedString(string: sign, attributes: [.font: font, .foregroundColor: tint]).draw(at: CGPoint(x: rect.minX + Theme.Diff.numberColumn + Theme.Diff.textInset / 2, y: top))
     }
 }

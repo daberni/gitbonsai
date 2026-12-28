@@ -19,15 +19,13 @@ enum HunkNavigation {
 
 /// The root view of a diff. The single-key commands run only while the focus is inside the diff of the history pane and not in a field that takes typing, such as the find bar.
 final class DiffRootView: NSView {
-    /// A file within the stack of files takes no single-key commands.
-    var takesKeys = true
     /// Runs a single key typed while the focus is inside the diff; false leaves the key to AppKit.
     var onKey: ((String) -> Bool)?
 
-    /// The keys come up the responder chain from the focused hunk text or the hunk stack; a field that takes typing never passes them on.
+    /// The keys come up the responder chain from the focused text; a field that takes typing never passes them on.
     override func keyDown(with event: NSEvent) {
         let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        guard modifiers.isEmpty, takesKeys, let key = event.charactersIgnoringModifiers, onKey?(key) == true else { return super.keyDown(with: event) }
+        guard modifiers.isEmpty, let key = event.charactersIgnoringModifiers, onKey?(key) == true else { return super.keyDown(with: event) }
     }
 
     /// The diff whose view or one of its descendants has the focus in `window`, nil while a text field edits or the focus is elsewhere.
@@ -36,7 +34,7 @@ final class DiffRootView: NSView {
         guard var view = window?.firstResponder as? NSView else { return nil }
         if let text = view as? NSTextView, text.isEditable { return nil }
         while true {
-            if let root = view as? DiffRootView { return root.takesKeys ? root : nil }
+            if let root = view as? DiffRootView { return root }
             guard let parent = view.superview else { return nil }
             view = parent
         }

@@ -41,7 +41,7 @@ final class DiffScrollTests: XCTestCase {
 
     private func open(_ path: String) async throws {
         controller.openFile(FileSelection(path: path, originalPath: nil, source: .unstaged))
-        try await waitUntil { self.controller.diff.selection?.path == path && self.controller.diff.hunks.viewer(ofHunk: 0) != nil }
+        try await waitUntil { self.controller.diff.selection?.path == path && self.controller.diff.hunkCount > 0 }
     }
 
     /// The hunk header above the first line is no unchanged part of the file.
@@ -49,116 +49,136 @@ final class DiffScrollTests: XCTestCase {
         try repo.write("new.txt", (0..<200).map { "line \($0)" }.joined(separator: "\n") + "\n")
         try await tab.load()
         controller.openFile(FileSelection(path: "new.txt", originalPath: nil, source: .untracked))
-        try await waitUntil { self.controller.diff.hunks.viewer(ofHunk: 0) != nil }
+        try await waitUntil { self.controller.diff.hunkCount > 0 }
         let diff = controller.diff
-        XCTAssertEqual(diff.hunksOverview.marks.runs, [OverviewMarks.Run(kind: .added, minY: 0, maxY: diff.hunks.contentHeight)])
+        XCTAssertEqual(diff.text.overview.marks.runs, [OverviewMarks.Run(kind: .added, minY: 0, maxY: diff.viewer.contentHeight)])
 
         // A change in the first line of a file that goes on unchanged stays beside its line.
         try repo.write("d.txt", (0..<300).map { $0 == 0 ? "changed" : "line \($0)" }.joined(separator: "\n") + "\n")
         try await tab.load()
         try await open("d.txt")
-        XCTAssertEqual(diff.hunksOverview.marks.runs.first?.minY, diff.hunks.linesOffset(ofHunk: 0))
+        XCTAssertEqual(diff.text.overview.marks.runs.first?.minY, diff.y(ofLine: diff.lines(ofHunk: 0).lowerBound))
     }
 
     func testAnotherFileStartsAtTheLeft() async throws {
         try await open("a.txt")
         let diff = try XCTUnwrap(controller.diff)
-        diff.scroll.contentView.scroll(to: NSPoint(x: 400, y: 0))
-        diff.scroll.reflectScrolledClipView(diff.scroll.contentView)
-        XCTAssertEqual(diff.scroll.contentView.bounds.minX, 400)
+        diff.viewer.sidewaysOffset = 400
+        XCTAssertEqual(diff.viewer.sidewaysOffset, 400)
         try await open("b.txt")
-        XCTAssertEqual(diff.scroll.contentView.bounds.minX, 0, "the scroll view")
-        XCTAssertEqual(diff.hunks.viewer(ofHunk: 0)?.sidewaysOffset, 0, "the hunk's text")
+        XCTAssertEqual(diff.viewer.sidewaysOffset, 0)
     }
 
-    /// A narrower file shrinks the document while the old offset is still in place; its hunks must not keep that offset.
+    /// A narrower file shrinks the document while the old offset is still in place; the text must not keep that offset.
     func testANarrowerFileStartsAtTheLeft() async throws {
         try await open("a.txt")
         let diff = try XCTUnwrap(controller.diff)
-        diff.scroll.contentView.scroll(to: NSPoint(x: 1500, y: 0))
-        diff.scroll.reflectScrolledClipView(diff.scroll.contentView)
+        diff.viewer.sidewaysOffset = 1500
         try await open("c.txt")
-        let viewer = try XCTUnwrap(diff.hunks.viewer(ofHunk: 0))
-        XCTAssertEqual(diff.scroll.contentView.bounds.minX, 0, "the scroll view")
-        XCTAssertEqual(viewer.superview?.frame.minX, 0, "the hunk with its line numbers")
-        XCTAssertEqual(viewer.sidewaysOffset, 0, "the hunk's text")
-    }
-
-    func testAnotherFileStartsAtTheLeftAfterScrollingInsideAHunk() async throws {
-        try await open("a.txt")
-        let diff = try XCTUnwrap(controller.diff)
-        let viewer = try XCTUnwrap(diff.hunks.viewer(ofHunk: 0))
-        viewer.scroll.contentView.scroll(to: NSPoint(x: 400, y: 0))
-        viewer.scroll.reflectScrolledClipView(viewer.scroll.contentView)
-        try await waitUntil { diff.scroll.contentView.bounds.minX == 400 }
-        try await open("b.txt")
-        XCTAssertEqual(diff.scroll.contentView.bounds.minX, 0, "the scroll view")
-        XCTAssertEqual(diff.hunks.viewer(ofHunk: 0)?.sidewaysOffset, 0, "the hunk's text")
+        XCTAssertEqual(diff.viewer.sidewaysOffset, 0)
     }
 
     func testAnotherFileStartsAtTheLeftInTheWholeFile() async throws {
         try await open("a.txt")
         let diff = try XCTUnwrap(controller.diff)
-        diff.switchMode(to: .file)
-        try await waitUntil { !diff.fileViewer.isHidden }
-        diff.fileViewer.sidewaysOffset = 400
-        XCTAssertEqual(diff.fileViewer.sidewaysOffset, 400)
+        diff.switchMode(to: .file, of: diff.files[0])
+        try await waitUntil { diff.file?.mode == .file && diff.text.text.hunks.first?.block == nil }
+        diff.viewer.sidewaysOffset = 400
+        XCTAssertEqual(diff.viewer.sidewaysOffset, 400)
         controller.openFile(FileSelection(path: "b.txt", originalPath: nil, source: .unstaged))
-        try await waitUntil { diff.selection?.path == "b.txt" && !diff.fileViewer.isHidden }
-        XCTAssertEqual(diff.fileViewer.sidewaysOffset, 0)
+        try await waitUntil { diff.selection?.path == "b.txt" }
+        XCTAssertEqual(diff.viewer.sidewaysOffset, 0)
     }
 
-    /// The diff's clip view reaches under the panels and the overview ruler beside the hunks; a selection dragged past the hunks' visible text scrolls sideways before the pointer leaves the clip view.
+    /// The text's clip view reaches under the overview ruler; a selection dragged past the visible text scrolls sideways before the pointer leaves the clip view.
     func testDraggingPastTheVisibleTextScrollsSideways() async throws {
         try await open("a.txt")
         let diff = try XCTUnwrap(controller.diff)
-        let clip = diff.scroll.contentView
-        let textEdge = clip.bounds.maxX - diff.hunks.sideInsets.trailing - diff.scroll.contentInsets.right
+        let viewer = diff.viewer
+        let clip = viewer.scroll.contentView
+        let textEdge = clip.bounds.maxX - viewer.scroll.contentInsets.right
         let point = NSPoint(x: textEdge + 6, y: clip.bounds.midY)
         XCTAssertLessThan(point.x, clip.bounds.maxX, "inside the clip view")
-        let location = diff.hunks.convert(point, to: nil)
+        let location = clip.convert(point, to: nil)
         let drag = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDragged, location: location, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-        XCTAssertTrue(diff.hunks.autoscroll(with: drag))
-        XCTAssertEqual(clip.bounds.minX, 6)
-    }
-
-    private func scroll(_ scroll: NSScrollView, toY y: CGFloat) {
-        scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: y))
-        scroll.reflectScrolledClipView(scroll.contentView)
+        let before = viewer.sidewaysOffset
+        XCTAssertTrue(viewer.textView.autoscroll(with: drag))
+        XCTAssertEqual(viewer.sidewaysOffset - before, 6)
     }
 
     func testTheHunkAtTheTopKeepsItsHeaderPinned() async throws {
         try await open("d.txt")
         let diff = try XCTUnwrap(controller.diff)
-        let hunks = diff.hunks
-        XCTAssertEqual(hunks.hunkCount, 3)
-        diff.scrollToTop(hunk: 1)
-        XCTAssertNil(hunks.stickyHunk, "a jump shows the hunk's own header")
-        scroll(diff.scroll, toY: hunks.offset(ofHunk: 1) + 200)
-        XCTAssertEqual(hunks.stickyHunk, 1)
-        XCTAssertFalse(hunks.stickyHeader.isHidden)
-        XCTAssertEqual(hunks.stickyHeader.frame.minY, diff.scroll.contentView.bounds.minY)
-        XCTAssertEqual(hunks.stickyHeader.action.title, "Stage Hunk", "the pinned header carries the hunk's buttons")
-        scroll(diff.scroll, toY: hunks.offset(ofHunk: 2) - 10)
-        XCTAssertEqual(hunks.stickyHunk, 1)
-        XCTAssertEqual(hunks.stickyHeader.frame.maxY, hunks.offset(ofHunk: 2), "the next header pushes it up")
-        scroll(diff.scroll, toY: 0)
-        XCTAssertNil(hunks.stickyHunk)
-        XCTAssertTrue(hunks.stickyHeader.isHidden)
+        let text = diff.text
+        XCTAssertEqual(diff.hunkCount, 3)
+        text.scrollToTop(hunk: 1)
+        XCTAssertNil(text.stickyHunk, "a jump shows the hunk's own header")
+        diff.viewer.scrollText(to: text.offset(ofHunk: 1) + 200)
+        XCTAssertEqual(text.stickyHunk, 1)
+        XCTAssertEqual(text.pinnedHeader?.frame.minY, 0)
+        XCTAssertEqual(text.pinnedHeader?.action.title, "Stage Hunk", "the pinned header carries the hunk's buttons")
+        diff.viewer.scrollText(to: text.offset(ofHunk: 2) - 10)
+        XCTAssertEqual(text.stickyHunk, 1)
+        XCTAssertEqual(text.pinnedHeader?.frame.maxY, 10, "the next header pushes it up")
+        diff.viewer.scrollText(to: 0)
+        XCTAssertNil(text.pinnedHeader)
     }
 
-    func testThePinnedHeaderFollowsTheStackOfFiles() async throws {
+    func testThePinnedHeaderFollowsSeveralFiles() async throws {
         controller.openFiles(["c.txt", "d.txt"].map { FileSelection(path: $0, originalPath: nil, source: .unstaged) })
-        let stacked = controller.stackedDiff
-        try await waitUntil { stacked.parts.count == 2 && stacked.parts[1].hunks.hunkCount == 3 }
-        let part = stacked.parts[1]
-        let outer = try XCTUnwrap(part.view.enclosingScrollView)
-        try await waitUntil { part.view.frame.height > 1000 }
-        let hunkTop = part.hunks.convert(CGPoint(x: 0, y: part.hunks.offset(ofHunk: 1)), to: outer.documentView).y
-        scroll(outer, toY: hunkTop + 200)
-        XCTAssertEqual(part.hunks.stickyHunk, 1)
-        XCTAssertEqual(stacked.parts[0].hunks.stickyHunk, nil, "the file above is out of view")
-        let pinnedTop = part.hunks.convert(part.hunks.stickyHeader.frame.origin, to: outer.documentView).y
-        XCTAssertEqual(pinnedTop, outer.contentView.bounds.minY, accuracy: 0.5)
+        let diff = try XCTUnwrap(controller.diff)
+        try await waitUntil { diff.files.count == 2 }
+        // The first hunk is that of c.txt, the next three those of d.txt.
+        XCTAssertEqual(diff.hunkCount, 4)
+        let text = diff.text
+        diff.viewer.scrollText(to: text.offset(ofHunk: 2) + 200)
+        XCTAssertEqual(text.stickyHunk, 2)
+        XCTAssertEqual(text.pinnedHeader?.frame.minY, 0)
+        let end = diff.y(ofLine: text.text.starts[1])
+        diff.viewer.scrollText(to: end - 10)
+        XCTAssertEqual(text.stickyHunk, 0)
+        XCTAssertEqual(text.pinnedHeader?.frame.maxY, 10, "the end of its file pushes it up")
+    }
+
+    /// The header of the file at the top stays above the text until the next file's header has slid into its place.
+    func testTheFileAtTheTopKeepsItsHeader() async throws {
+        controller.openFiles(["c.txt", "d.txt"].map { FileSelection(path: $0, originalPath: nil, source: .unstaged) })
+        let diff = try XCTUnwrap(controller.diff)
+        try await waitUntil { diff.files.count == 2 }
+        window.layoutIfNeeded()
+        let text = diff.text
+        let height = Theme.Diff.headerHeight
+        XCTAssertEqual(text.topFile, 0)
+        XCTAssertEqual(diff.header.frame.minY, 0)
+        let space = diff.y(ofLine: text.text.starts[1])
+        diff.viewer.scrollText(to: space - 1)
+        XCTAssertEqual(diff.header.frame.minY, 0)
+        diff.viewer.scrollText(to: space + 10)
+        XCTAssertEqual(text.topFile, 0)
+        XCTAssertEqual(diff.header.frame.minY, -10, "the next file pushes it out")
+        diff.viewer.scrollText(to: space + Theme.Diff.stackedGap + height)
+        XCTAssertEqual(text.topFile, 1)
+        XCTAssertEqual(diff.header.frame.minY, 0)
+        for control in [diff.header.close, diff.header.toggles, diff.header.hunkSteps] as [NSView] {
+            XCTAssertTrue(control.isHidden, "the bar has what applies to every file")
+        }
+    }
+
+    /// N and P bring the first line of a file right below its header, and the steps through hunks go on across files.
+    func testSteppingThroughFilesLandsBelowTheHeader() async throws {
+        controller.openFiles(["c.txt", "d.txt"].map { FileSelection(path: $0, originalPath: nil, source: .unstaged) })
+        let diff = try XCTUnwrap(controller.diff)
+        try await waitUntil { diff.files.count == 2 }
+        window.layoutIfNeeded()
+        XCTAssertFalse(diff.text.stepFile(forward: false))
+        XCTAssertTrue(diff.text.stepFile(forward: true))
+        XCTAssertEqual(diff.viewer.topOffset, diff.text.offset(ofHunk: 1), accuracy: 1)
+        XCTAssertFalse(diff.text.stepFile(forward: true))
+        diff.jumpToHunk(forward: true)
+        XCTAssertEqual(diff.viewer.topOffset, diff.text.offset(ofHunk: 2), accuracy: 1)
+        XCTAssertTrue(diff.text.stepFile(forward: false))
+        XCTAssertEqual(diff.viewer.topOffset, 0)
+        diff.jumpToHunk(forward: true)
+        XCTAssertEqual(diff.viewer.topOffset, diff.text.offset(ofHunk: 1), accuracy: 1)
     }
 }

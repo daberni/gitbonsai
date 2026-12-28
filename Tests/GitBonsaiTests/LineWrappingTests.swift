@@ -32,7 +32,7 @@ final class LineWrappingTests: XCTestCase {
 
     private func viewer(width: CGFloat, height: CGFloat, lines: [String]) -> (TextViewer, NSWindow) {
         let viewer = TextViewer()
-        viewer.wrapping = .view
+        viewer.wrapsLines = true
         let window = Snapshot.window(for: viewer, size: CGSize(width: width, height: height), appearance: .aqua)
         viewer.show(.init(document: TextDocument(lines: lines), language: nil))
         settle(viewer)
@@ -106,7 +106,7 @@ final class LineWrappingTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(viewer.visibleLines().first { $0.line == 200 }).y, viewer.scroll.frame.minY, accuracy: 1, "the line itself is at the top")
         XCTAssertLessThanOrEqual(viewer.textView.frame.width, viewer.scroll.contentView.bounds.width, "nothing to scroll sideways")
 
-        viewer.wrapping = .none
+        viewer.wrapsLines = false
         settle(viewer)
         XCTAssertEqual(viewer.contentHeight, 400 * Theme.TextViewer.lineHeight)
         XCTAssertEqual(viewer.topLine, 200)

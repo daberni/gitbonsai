@@ -107,11 +107,9 @@ extension Theme {
         /// A row over unchanged lines left out before, between or after hunks: lower than a hunk header, on the text's ground.
         static let gapHeight: CGFloat = 22
         /// Most files the diff pane stacks one below the other; more selected files show their count and the shared actions instead.
-        static let maximumStacked = 12
-        /// Where a stacked file has no lines to show, such as a binary file.
+        static let maximumStacked = 200
+        /// Where one of several files has no lines to show, such as a binary file.
         static let stackedEmptyHeight: CGFloat = 120
-        /// A stacked image file: both sides scaled to fit this height.
-        static let stackedImageHeight: CGFloat = 360
         /// Between two stacked files.
         static let stackedGap = Space.m
     }

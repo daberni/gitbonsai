@@ -92,17 +92,15 @@ final class ConflictFileView: NSView {
     required init?(coder: NSCoder) { nil }
 
     func wrapLines(_ wraps: Bool) {
-        viewer.wrapping = wraps ? .view : .none
+        viewer.wrapsLines = wraps
     }
 
     func show(_ conflict: Conflict, changes: FileDiff?) {
         let lines = changes?.hunks.flatMap(\.lines) ?? Self.plainLines(of: conflict)
-        var decorations: [Int: TextViewerDecoration] = [:]
-        for (index, line) in lines.enumerated() {
-            decorations[index] = DiffViewController.decoration(of: line.kind)
-        }
         let document = TextDocument(lines: lines.map(\.text), carriageReturns: lines.filter(\.carriageReturn).count)
-        viewer.show(TextViewer.Content(document: document, language: SyntaxLanguage(path: conflict.path), decorations: decorations, sideColumn: DiffSideColumn(lines: lines)))
+        // The text view counts one line in an empty file, which has none.
+        let line = { (index: Int) -> DiffLine? in lines.indices.contains(index) ? lines[index] : nil }
+        viewer.show(TextViewer.Content(document: document, language: SyntaxLanguage(path: conflict.path), decoration: { line($0).flatMap { TextViewerDecoration($0.kind) } }, sideColumn: DiffSideColumn(line: line)))
     }
 
     /// The file as unchanged lines, when there is nothing to compare it with.

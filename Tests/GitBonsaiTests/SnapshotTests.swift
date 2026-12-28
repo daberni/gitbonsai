@@ -90,7 +90,7 @@ final class SnapshotTests: XCTestCase {
     private func isReading() -> Bool {
         if let shownTab {
             let panels = shownTab.detail.model.isBusy || shownTab.comparison?.isBusy == true
-            let diffs = shownTab.diff.model.isBusy || shownTab.stackedDiff.model.isBusy
+            let diffs = shownTab.diff.model.isBusy
             if shownTab.viewModel.loader.isLoading || panels || diffs { return true }
         }
         func busy(_ view: NSView) -> Bool { (view as? TextViewer)?.highlighting?.isBusy == true || view.subviews.contains(where: busy) }
@@ -160,7 +160,7 @@ final class SnapshotTests: XCTestCase {
             controller.openFile(FileSelection(path: "Leaves.swift", originalPath: nil, source: .commit(head)))
             try await settle()
             // Syntax colours come in off the main thread; under load they can take longer than the settle.
-            try await waitUntil { controller.diff.style.syntax != nil }
+            try await waitUntil { controller.diff.file?.style.syntax != nil }
             try Snapshot.assert(controller.view, named: "diff-\(name)")
             window.close()
         }
@@ -409,14 +409,14 @@ final class SnapshotTests: XCTestCase {
             let shown = try XCTUnwrap(history.window)
             shown.appearance = NSAppearance(named: look)
             shown.setContentSize(NSSize(width: 1200, height: 420))
-            try await waitUntil { history.diff.blame.shown != nil }
+            try await waitUntil { history.diff.blame.shown != nil && !history.diff.model.isBusy }
             try await settle()
             try Snapshot.assert(sheet: shown, named: "fileHistory-blame-\(name)")
             shown.setContentSize(Theme.FileHistory.windowMinimumSize)
             try await settle()
             try Snapshot.assert(sheet: shown, named: "fileHistory-blame-narrow-\(name)")
             shown.setContentSize(NSSize(width: 1200, height: 420))
-            history.diff.switchMode(to: .file)
+            history.diff.switchMode(to: .file, of: history.diff.files[0])
             try SheetUI.first(FileHistoryListView.self, in: XCTUnwrap(shown.contentView)).moveSelection(by: 1)
             try await waitUntil { !history.diff.model.isBusy }
             try await settle()
@@ -713,23 +713,23 @@ final class SnapshotTests: XCTestCase {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
             let head = try XCTUnwrap(fixture.model.state.history.commits.first)
             controller.openFile(FileSelection(path: "leaf.svg", originalPath: nil, source: .commit(head)))
-            try await waitUntil { !controller.diff.imageView.isHidden }
+            try await waitUntil { controller.diff.text.placeholder(ofFile: 0) is ImageDiffView }
             try await settle()
             let toggle = controller.diff.header.imageModes
             let imageFrame = toggle.convert(toggle.bounds, to: nil)
             try Snapshot.assert(controller.view, named: "diff-svg-image-\(name)")
             for overlay in [ImageDiffMode.swipe, .onionSkin] {
-                controller.diff.switchImageMode(to: overlay)
+                controller.diff.switchImageMode(to: overlay, of: controller.diff.files[0])
                 try await settle()
                 try Snapshot.assert(controller.view, named: "diff-svg-\(overlay)-\(name)")
             }
-            controller.diff.switchImageMode(to: .text)
+            controller.diff.switchImageMode(to: .text, of: controller.diff.files[0])
             try await settle()
             controller.view.layoutSubtreeIfNeeded()
             XCTAssertFalse(controller.diff.header.modes.isHidden)
             XCTAssertEqual(toggle.convert(toggle.bounds, to: nil).maxX, imageFrame.maxX, "the image toggle moved when switching to the text")
             try Snapshot.assert(controller.view, named: "diff-svg-text-\(name)")
-            controller.diff.switchImageMode(to: .sideBySide)
+            controller.diff.switchImageMode(to: .sideBySide, of: controller.diff.files[0])
             window.close()
         }
     }
@@ -745,10 +745,10 @@ final class SnapshotTests: XCTestCase {
         for (name, look) in Self.looks {
             let (_, controller, window) = try await tab(in: repo, appearance: look) { DiffPreferences(defaults: $0).mode = .file }
             controller.openFile(FileSelection(path: "leaf.svg", originalPath: nil, source: .unstaged))
-            try await waitUntil { !controller.diff.imageView.isHidden }
+            try await waitUntil { controller.diff.text.placeholder(ofFile: 0) is ImageDiffView }
             try await settle()
             try Snapshot.assert(controller.view, named: "whole-file-svg-image-\(name)")
-            controller.diff.switchImageMode(to: .text)
+            controller.diff.switchImageMode(to: .text, of: controller.diff.files[0])
             try await settle()
             try Snapshot.assert(controller.view, named: "whole-file-svg-text-\(name)")
             window.close()
@@ -765,7 +765,7 @@ final class SnapshotTests: XCTestCase {
             let (fixture, controller, window) = try await tab(in: repo, appearance: look)
             let head = try XCTUnwrap(fixture.model.state.history.commits.first)
             controller.openFile(FileSelection(path: "seed.bin", originalPath: nil, source: .commit(head)))
-            try await waitUntil { !controller.diff.emptyState.isHidden }
+            try await waitUntil { controller.diff.text.placeholder(ofFile: 0) is EmptyStateView }
             try await settle()
             try Snapshot.assert(controller.view, named: "diff-binary-\(name)")
             window.close()
@@ -781,7 +781,7 @@ final class SnapshotTests: XCTestCase {
             controller.openFile(FileSelection(path: "Leaves.swift", originalPath: nil, source: .commit(head)))
             try await settle()
             // Syntax colours come in off the main thread; under load they can take longer than the settle.
-            try await waitUntil { controller.diff.style.syntax != nil }
+            try await waitUntil { controller.diff.file?.style.syntax != nil }
             try Snapshot.assert(controller.view, named: "diff-invisibles-\(name)")
             window.close()
         }
@@ -808,9 +808,8 @@ final class SnapshotTests: XCTestCase {
             let (_, controller, window) = try await tab(in: repo, appearance: look) { DiffPreferences(defaults: $0).mode = .file }
             controller.openFile(FileSelection(path: "Glossary.md", originalPath: nil, source: .unstaged))
             try await settle()
-            let viewer = controller.diff.fileViewer
-            viewer.scroll.contentView.scroll(to: NSPoint(x: 0, y: 12 * Theme.TextViewer.lineHeight + Theme.TextViewer.lineHeight / 2))
-            viewer.scroll.reflectScrolledClipView(viewer.scroll.contentView)
+            let viewer = controller.diff.viewer
+            viewer.scrollText(to: 12 * Theme.TextViewer.lineHeight + Theme.TextViewer.lineHeight / 2)
             try await settle()
             try Snapshot.assert(controller.view, named: "whole-file-scrolled-\(name)")
             window.close()
@@ -837,6 +836,10 @@ final class SnapshotTests: XCTestCase {
             controller.openFiles(selections)
             try await settle()
             try Snapshot.assert(controller.view, named: "diff-wrapped-stacked-\(name)")
+            let text = controller.diff.text
+            controller.diff.viewer.scrollText(to: controller.diff.y(ofLine: text.text.starts[1]) + Theme.Diff.headerHeight / 2)
+            try await settle()
+            try Snapshot.assert(controller.view, named: "diff-stacked-pushed-\(name)")
             window.close()
         }
     }
@@ -855,9 +858,8 @@ final class SnapshotTests: XCTestCase {
             controller.openFile(FileSelection(path: "Values.swift", originalPath: nil, source: .unstaged))
             try await settle()
             let diff = controller.diff
-            for (shot, y) in [("pinned", diff.hunks.offset(ofHunk: 0) + 10 * Theme.TextViewer.lineHeight), ("pushed", diff.hunks.offset(ofHunk: 1) - Theme.Diff.hunkHeight / 2)] {
-                diff.scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
-                diff.scroll.reflectScrolledClipView(diff.scroll.contentView)
+            for (shot, y) in [("pinned", diff.text.offset(ofHunk: 0) + 10 * Theme.TextViewer.lineHeight), ("pushed", diff.y(ofLine: diff.text.text.hunks[1].line) - Theme.Diff.hunkHeight / 2)] {
+                diff.viewer.scrollText(to: y)
                 try await settle()
                 try Snapshot.assert(controller.view, named: "diff-sticky-\(shot)-\(name)")
             }
@@ -880,10 +882,9 @@ final class SnapshotTests: XCTestCase {
             try await settle()
             try Snapshot.assert(controller.view, named: "diff-gaps-collapsed-\(name)")
             let diff = controller.diff
-            diff.expandGap(1, .up)
-            try await waitUntil { diff.gaps.hidden[1] == 35 }
-            diff.scroll.contentView.scroll(to: NSPoint(x: 0, y: diff.hunks.offset(ofHunk: 0) + 4 * Theme.TextViewer.lineHeight))
-            diff.scroll.reflectScrolledClipView(diff.scroll.contentView)
+            diff.expandGap(1, .up, of: diff.files[0])
+            try await waitUntil { diff.file?.gaps.hidden[1] == 35 }
+            diff.viewer.scrollText(to: diff.text.offset(ofHunk: 0) + 4 * Theme.TextViewer.lineHeight)
             try await settle()
             try Snapshot.assert(controller.view, named: "diff-gaps-expanded-\(name)")
             window.close()
@@ -898,9 +899,10 @@ final class SnapshotTests: XCTestCase {
             let (_, controller, window) = try await tab(in: repo, appearance: look)
             controller.openFile(FileSelection(path: "README.md", originalPath: nil, source: .unstaged))
             try await settle()
-            let viewer = try XCTUnwrap(controller.diff.hunks.viewer(ofHunk: 0))
+            let viewer = controller.diff.viewer
             let text = viewer.textView.string as NSString
-            viewer.textView.selectionManager.setSelectedRanges([NSRange(location: 0, length: text.range(of: "tree,").upperBound)])
+            let start = try XCTUnwrap(viewer.content).document.range(ofLine: controller.diff.lines(ofHunk: 0).lowerBound).location
+            viewer.textView.selectionManager.setSelectedRanges([NSRange(location: start, length: text.range(of: "tree,").upperBound - start)])
             try await settle()
             try Snapshot.assert(controller.view, named: "diff-selected-lines-\(name)")
             window.close()
@@ -1025,14 +1027,14 @@ final class SnapshotTests: XCTestCase {
             let head = try XCTUnwrap(fixture.model.state.history.commits.first)
             controller.openFile(FileSelection(path: "Branches.swift", originalPath: nil, source: .commit(head)))
             try await settle()
-            let ruler = controller.diff.fileOverview
+            let ruler = controller.diff.text.overview
             XCTAssertFalse(ruler.isHidden)
             XCTAssertEqual(ruler.marks.runs.map(\.kind), [.removed, .added, .removed, .added])
-            controller.diff.fileViewer.scrollToTop(line: 0, resettingSideways: true)
+            controller.diff.viewer.scrollToTop(line: 0, resettingSideways: true)
             try await settle()
             try Snapshot.assert(controller.view, named: "diff-overview-\(name)")
             ruler.scroll(toStripY: ruler.bounds.maxY)
-            XCTAssertEqual(controller.diff.fileViewer.topOffset, controller.diff.fileViewer.lastTopOffset, accuracy: 1, "A click at the bottom of the strip scrolls to the end")
+            XCTAssertEqual(controller.diff.viewer.topOffset, controller.diff.viewer.lastTopOffset, accuracy: 1, "A click at the bottom of the strip scrolls to the end")
             window.close()
         }
     }

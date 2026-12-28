@@ -11,7 +11,7 @@ final class DiffHeaderTests: XCTestCase {
         let changes = (0..<hunks).map { DiffHunk(oldStart: $0 * 20 + 1, oldCount: 1, newStart: $0 * 20 + 1, newCount: 1, section: "", lines: [], header: "@@", rawPatch: Data()) }
         let diff = FileDiff(path: path, oldPath: nil, isNew: false, isDeleted: false, isBinary: false, hunks: changes, rawHeader: Data())
         let header = DiffHeaderView()
-        header.show(FileSelection(path: path, originalPath: nil, source: source), diff: diff, mode: .file, options: DiffOptions(), blames: false)
+        header.show(FileSelection(path: path, originalPath: nil, source: source), diff: diff, mode: .file, options: DiffOptions(), wrapsLines: false, isAlone: true)
         header.showImageModes(image, offered: ImageDiffMode.offered(includingText: true))
         return header
     }
@@ -82,7 +82,7 @@ final class DiffHeaderTests: XCTestCase {
     func testIgnoreWhitespaceStaysWhenItLeavesNothing() {
         let header = self.header(path: "leaf.txt", hunks: 0)
         XCTAssertTrue(header.toggles.isHidden)
-        header.show(FileSelection(path: "leaf.txt", originalPath: nil, source: .unstaged), diff: FileDiff(path: "leaf.txt", oldPath: nil, isNew: false, isDeleted: false, isBinary: false, hunks: [], rawHeader: Data()), mode: .diff, options: DiffOptions(ignoresWhitespace: true), blames: false)
+        header.show(FileSelection(path: "leaf.txt", originalPath: nil, source: .unstaged), diff: FileDiff(path: "leaf.txt", oldPath: nil, isNew: false, isDeleted: false, isBinary: false, hunks: [], rawHeader: Data()), mode: .diff, options: DiffOptions(ignoresWhitespace: true), wrapsLines: false, isAlone: true)
         XCTAssertFalse(header.toggles.isHidden)
         XCTAssertTrue(header.toggles.isSelected(forSegment: 1))
     }

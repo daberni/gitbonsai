@@ -6,8 +6,8 @@ enum AppRun {
     /// The app bundle is built once per run, in release, before the first launch.
     nonisolated(unsafe) private static var built = false
 
-    /// The duration of the first interval named `name` that the launched app completes; fails after `timeout`.
-    static func interval(_ name: String, repository: URL, timeout: Duration = .seconds(60)) async throws -> Duration {
+    /// The duration of the first interval named `name` that the app, launched with these `key=value` preferences, completes; fails after `timeout`.
+    static func interval(_ name: String, repository: URL, defaults: [String] = [], timeout: Duration = .seconds(60)) async throws -> Duration {
         if !built {
             log("Building GitBonsai Dev.app …")
             try Fixtures.run(Fixtures.packageRoot.appendingPathComponent("scripts/make-app-bundle.sh"), [])
@@ -15,7 +15,7 @@ enum AppRun {
         }
         let stream = try SignpostStream()
         defer { stream.stop() }
-        let output = try Fixtures.run(Fixtures.packageRoot.appendingPathComponent("scripts/launch-dev.sh"), ["--no-build", repository.path])
+        let output = try Fixtures.run(Fixtures.packageRoot.appendingPathComponent("scripts/launch-dev.sh"), ["--no-build"] + defaults.flatMap { ["--default", $0] } + [repository.path])
         let text = String(decoding: output, as: UTF8.self)
         guard let pid = text.split(separator: "\n").first(where: { $0.hasPrefix("pid:") }).flatMap({ Int32($0.dropFirst(4).trimmingCharacters(in: .whitespaces)) }) else { throw FixtureError("launch-dev.sh printed no pid") }
         defer { kill(pid, SIGTERM) }

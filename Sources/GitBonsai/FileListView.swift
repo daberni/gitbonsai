@@ -389,6 +389,12 @@ final class FileListView: NSView {
         move(to: target, extending: extending)
     }
 
+    /// Goes on from the last selected row, or back from the first one.
+    func moveBeyondSelection(by offset: Int) {
+        guard freshness == .current, let edge = offset > 0 ? items.lastIndex(where: isSelected) : items.firstIndex(where: isSelected), items.indices.contains(edge + offset) else { return }
+        move(to: edge + offset)
+    }
+
     private func move(to target: Int, extending: Bool = false) {
         let item = items[target]
         if extending, let start = anchor.flatMap({ itemIndex[$0] }) {

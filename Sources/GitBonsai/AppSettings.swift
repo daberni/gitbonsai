@@ -178,6 +178,15 @@ final class AppSettings {
         set { store(newValue ? true : nil, forKey: "wrapsLines") }
     }
 
+    /// Whether every diff marks invisible characters and leaves out changes in whitespace.
+    var diffOptions: DiffOptions {
+        get { DiffPreferences(defaults: defaults).options }
+        set {
+            DiffPreferences(defaults: defaults).options = newValue
+            NotificationCenter.default.post(name: Self.didChange, object: self)
+        }
+    }
+
     /// Plain initials, or pictures from the remote host and optionally Gravatar; by default pictures from the remote host only.
     var avatarMode: AvatarMode {
         get {

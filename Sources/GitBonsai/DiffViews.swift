@@ -6,22 +6,23 @@ import GitEngine
 final class DiffHeaderView: BarView {
     var onClose: (() -> Void)?
     var onModeChange: ((DiffMode) -> Void)?
-    var onOptionsChange: ((DiffOptions) -> Void)?
-    var onWrapsLinesChange: ((Bool) -> Void)?
-    var onPrevious: (() -> Void)?
-    var onNext: (() -> Void)?
     var onFileAction: (() -> Void)?
     var onImageModeChange: ((ImageDiffMode) -> Void)?
     var onBlame: (() -> Void)?
-    /// One file among several stacked ones: the stack closes them all and scrolls through them, so close, hunk navigation and wrapping, which holds for every file, are left out. The history window closes itself and offers blame as a third mode.
-    var placement = DiffViewController.Placement.pane {
+    /// Off where something else closes the diff: the bar over several files or the history window.
+    var offersClose = true {
         didSet {
-            want(close, placement == .pane)
-            close.keyEquivalent = placement == .pane ? "\u{1b}" : ""
-            toggles.offer(placement == .stack ? [.invisibles, .whitespace] : [.invisibles, .whitespace, .wrapping])
+            close.keyEquivalent = offersClose ? "\u{1b}" : ""
+            want(close, offersClose)
         }
     }
-    var wrapsLines = false { didSet { toggles.set(.wrapping, on: wrapsLines) } }
+    /// Room the overview strip takes at the trailing edge.
+    var trailingInset: CGFloat = 0 {
+        didSet {
+            trailingEdge.constant = -Theme.Space.m - trailingInset
+            needsLayout = true
+        }
+    }
 
     private let indicator = NSTextField(labelWithString: "")
     let title = FilePathField()
@@ -31,20 +32,14 @@ final class DiffHeaderView: BarView {
     /// Takes the place of `modes` for a changed image.
     let imageModes = ModePicker(toolTip: String(localized: "diff.image.modeToolTip", defaultValue: "Compare the images side by side, with a swipe line or faded over each other", bundle: .module))
     private(set) var offeredImageModes: [ImageDiffMode] = []
-    let toggles = DiffToggles([.invisibles, .whitespace, .wrapping])
-    private var options = DiffOptions()
-    /// Previous and next hunk.
-    let hunkSteps: NSSegmentedControl = {
-        let steps = NSSegmentedControl()
-        steps.segmentCount = 2
-        steps.trackingMode = .momentary
-        return steps
-    }()
+    let toggles = DiffToggles()
+    let hunkSteps = HunkSteps()
     private let fileAction = NSButton()
     let close = NSButton()
     private let leading: NSStackView
     private let trailing: NSStackView
     private let minimumTitle: NSLayoutConstraint
+    private lazy var trailingEdge = trailing.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m)
     /// Controls the shown file or mode has no use for. A wanted one can still be hidden for lack of room.
     private var unwanted: Set<NSView> = []
 
@@ -57,25 +52,12 @@ final class DiffHeaderView: BarView {
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         indicator.font = Theme.monoStrong
         indicator.setContentCompressionResistancePriority(.required, for: .horizontal)
-        for (index, symbol, tip) in [(0, "chevron.up", String(localized: "diff.toolbar.previousHunk", defaultValue: "Previous Hunk", bundle: .module)), (1, "chevron.down", String(localized: "diff.toolbar.nextHunk", defaultValue: "Next Hunk", bundle: .module))] {
-            hunkSteps.setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: tip), forSegment: index)
-            hunkSteps.setToolTip(tip, forSegment: index)
-        }
-        hunkSteps.target = self
-        hunkSteps.action = #selector(stepHunk(_:))
         modes.onChange = { [weak self] in if DiffMode.allCases.indices.contains($0) { self?.onModeChange?(DiffMode.allCases[$0]) } else { self?.onBlame?() } }
         imageModes.onChange = { [weak self] index in
             guard let self else { return }
             onImageModeChange?(offeredImageModes[index])
         }
         want(imageModes, false)
-        toggles.onChange = { [weak self] toggle, isOn in
-            switch toggle {
-            case .invisibles: self?.change { $0.showsInvisibles = isOn }
-            case .whitespace: self?.change { $0.ignoresWhitespace = isOn }
-            case .wrapping: self?.onWrapsLinesChange?(isOn)
-            }
-        }
         let closeSymbol = NSImage.SymbolConfiguration(pointSize: Theme.Icon.small, weight: .medium)
         close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "diff.toolbar.close", defaultValue: "Close", bundle: .module))?.withSymbolConfiguration(closeSymbol)
         close.bezelStyle = .rounded
@@ -95,14 +77,14 @@ final class DiffHeaderView: BarView {
         trailing.setCustomSpacing(Theme.Space.m, after: fileAction)
         for stack in [leading, trailing] {
             stack.orientation = .horizontal
-            stack.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(stack)
         }
+
+        addConstrainedSubviews([leading, trailing])
         NSLayoutConstraint.activate([
             minimumTitle,
             leading.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.Space.m),
             leading.centerYAnchor.constraint(equalTo: centerYAnchor),
-            trailing.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m),
+            trailingEdge,
             trailing.centerYAnchor.constraint(equalTo: centerYAnchor),
             leading.trailingAnchor.constraint(lessThanOrEqualTo: trailing.leadingAnchor, constant: -Theme.Space.m),
         ])
@@ -120,7 +102,7 @@ final class DiffHeaderView: BarView {
     private func fitToWidth() {
         guard bounds.width > 0 else { return }
         let titleWidth = min(title.nameWidth, Theme.Diff.roomyName)
-        var missing = expandedWidth(of: leading, titleWidth: titleWidth) + expandedWidth(of: trailing, titleWidth: titleWidth) + 3 * Theme.Space.m - bounds.width
+        var missing = expandedWidth(of: leading, titleWidth: titleWidth) + expandedWidth(of: trailing, titleWidth: titleWidth) + 3 * Theme.Space.m + trailingInset - bounds.width
         for picker in [imageModes, modes] where isWanted(picker) {
             picker.isCollapsed = missing > 0
             if picker.isCollapsed { missing -= picker.expandedWidth - picker.collapsedWidth }
@@ -162,17 +144,8 @@ final class DiffHeaderView: BarView {
         return custom == NSStackView.useDefaultSpacing ? stack.spacing : custom
     }
 
-    private func showOptionStates() {
-        toggles.set(.invisibles, on: options.showsInvisibles)
-        toggles.set(.whitespace, on: options.ignoresWhitespace)
-    }
-
-    private func change(_ edit: (inout DiffOptions) -> Void) {
-        edit(&options)
-        onOptionsChange?(options)
-    }
-
-    func show(_ selection: FileSelection, diff: FileDiff?, mode: DiffMode, options: DiffOptions, blames: Bool) {
+    /// The only file shown also has the controls that stand in the bar over several; the history window offers blame as a third mode.
+    func show(_ selection: FileSelection, diff: FileDiff?, mode: DiffMode, options: DiffOptions, wrapsLines: Bool, isAlone: Bool, offersBlame: Bool = false, blames: Bool = false) {
         let change = DiffChange(selection: selection, diff: diff)
         indicator.stringValue = change.letter
         indicator.textColor = change.color
@@ -193,16 +166,14 @@ final class DiffHeaderView: BarView {
         // Binary files and files without changes have nothing to show in full.
         let hasLines = diff.map { !$0.isBinary && !$0.hunks.isEmpty } ?? false
         // A renamed file without other changes has no hunks but lines to blame.
-        let offersBlame = placement == .window && diff.map { !$0.isBinary && !$0.isDeleted } ?? false
-        want(modes, hasLines || offersBlame)
-        let blameTitle = offersBlame ? [String(localized: "command.blame.title", defaultValue: "Blame", bundle: .module)] : []
-        modes.show(DiffMode.allCases.map(\.title) + blameTitle, selected: blames && offersBlame ? DiffMode.allCases.count : DiffMode.allCases.firstIndex(of: mode) ?? 0)
+        let canBlame = offersBlame && diff.map { !$0.isBinary && !$0.isDeleted } ?? false
+        want(modes, hasLines || canBlame)
+        let blameTitle = canBlame ? [String(localized: "command.blame.title", defaultValue: "Blame", bundle: .module)] : []
+        modes.show(DiffMode.allCases.map(\.title) + blameTitle, selected: blames && canBlame ? DiffMode.allCases.count : DiffMode.allCases.firstIndex(of: mode) ?? 0)
         // A file whose changes are all left out keeps the toggles, so they can be shown again.
-        want(toggles, hasLines || blames || diff != nil && options.ignoresWhitespace)
-        self.options = options
-        showOptionStates()
-        let hasHunks = (diff?.hunks.count ?? 0) > 1 && placement != .stack
-        want(hunkSteps, hasHunks)
+        want(toggles, isAlone && (hasLines || blames || diff != nil && options.ignoresWhitespace))
+        toggles.show(options, wrapsLines: wrapsLines)
+        want(hunkSteps, isAlone && (diff?.hunks.count ?? 0) > 1)
         // Blame shows nothing of the changes. What acts on them stays in place, so the modes do not move under the pointer.
         hunkSteps.isEnabled = !blames
         toggles.setEnabled(!blames, for: .invisibles)
@@ -223,7 +194,6 @@ final class DiffHeaderView: BarView {
     }
 
     @objc private func closeDiff(_ sender: Any?) { onClose?() }
-    @objc private func stepHunk(_ sender: Any?) { if hunkSteps.selectedSegment == 0 { onPrevious?() } else { onNext?() } }
     @objc private func runFileAction(_ sender: Any?) { onFileAction?() }
 }
 
@@ -259,7 +229,7 @@ final class DiffHunkView: NSView {
     private var blockedReason: String?
     /// The hunk the diff's single-key commands act on.
     var isCurrent = false { didSet { if isCurrent != oldValue { needsDisplay = true } } }
-    private var labelLeading: NSLayoutConstraint!
+    private lazy var labelLeading = label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: DiffNoticeView.textX)
     /// Room glass panels cover at the sides; the header's ground runs underneath, its label and buttons keep beside them.
     var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
         didSet {
@@ -290,9 +260,8 @@ final class DiffHunkView: NSView {
         discard.controlSize = .small
         discard.target = self
         discard.action = #selector(runDiscard(_:))
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        labelLeading = label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: DiffNoticeView.textX)
+
+        addConstrainedSubviews([label])
         addSubview(discard)
         addSubview(action)
         NSLayoutConstraint.activate([

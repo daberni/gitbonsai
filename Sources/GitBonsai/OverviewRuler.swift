@@ -58,6 +58,9 @@ final class OverviewRuler: NSView {
     /// Keeps the strip clear of a glass panel at the trailing side.
     var trailingInset: CGFloat = 0 { didSet { trailing?.constant = -trailingInset } }
     private var metrics = ScrollerMetrics.current
+    /// The room the strip takes while the pointer is elsewhere.
+    var restingWidth: CGFloat { metrics.rest }
+    var onRestingWidthChange: (() -> Void)?
     private let knob = OverviewKnob()
     private let scroller = OverviewScroller(frame: NSRect(x: 0, y: 0, width: 17, height: 100))
 
@@ -97,7 +100,7 @@ final class OverviewRuler: NSView {
         let trailing = trailingAnchor.constraint(equalTo: container.trailingAnchor)
         self.trailing = trailing
         NSLayoutConstraint.activate([
-            topAnchor.constraint(equalTo: neighbour.topAnchor),
+            topAnchor.constraint(equalTo: scroll.topAnchor),
             bottomAnchor.constraint(equalTo: neighbour.bottomAnchor),
             trailing,
             width,
@@ -124,6 +127,7 @@ final class OverviewRuler: NSView {
         scroller.edge = metrics.edge
         width?.constant = metrics.rest
         inset()
+        onRestingWidthChange?()
         revealKnob()
         needsLayout = true
         needsDisplay = true

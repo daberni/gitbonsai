@@ -70,7 +70,7 @@ final class DiffViewModelTests: XCTestCase {
 
     /// A file whose only change is whitespace has no diff under the filter, yet it still has changes, so a reload keeps it.
     func testWhitespaceFilterKeepsFilesWithOnlyLeftOutChanges() async throws {
-        preferences.options = DiffOptions(ignoresWhitespace: true)
+        model.setOptions(DiffOptions(ignoresWhitespace: true))
         model.show([file("spaces.txt")])
         _ = try await nextUpdate()
 
@@ -122,14 +122,13 @@ final class DiffViewModelTests: XCTestCase {
         XCTAssertEqual(Set(update.results.keys), [file("one.txt"), file("two.txt")])
     }
 
-    /// Another tab has its own model and shares the preferences: a choice there holds here for files that enter the selection, and files already shown stay as they are.
+    /// Another tab has its own model and shares the preferences: a mode chosen there holds here for files that enter the selection, and files already shown stay as they are.
     func testAChoiceInAnotherTabHoldsOnlyForFilesChosenNext() async throws {
         let other = DiffViewModel(worktree: worktree, trace: TraceSink(subsystem: "app.gitbonsai.tests"), preferences: preferences)
         model.show([file("one.txt")])
         _ = try await nextUpdate()
         other.show([file("one.txt")])
         other.setMode(.file, of: file("one.txt"))
-        other.setOptions(DiffOptions(showsInvisibles: true), of: file("one.txt"))
 
         model.show([file("one.txt"), file("two.txt")])
         let update = try await nextUpdate()
@@ -137,7 +136,7 @@ final class DiffViewModelTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(update.results[file("one.txt")]).get().full)
         XCTAssertEqual(model.settings(of: file("one.txt")), DiffSettings())
         XCTAssertNotNil(try XCTUnwrap(update.results[file("two.txt")]).get().full)
-        XCTAssertEqual(model.settings(of: file("two.txt")), DiffSettings(mode: .file, options: DiffOptions(showsInvisibles: true)))
+        XCTAssertEqual(model.settings(of: file("two.txt")), DiffSettings(mode: .file))
     }
 
     /// Only the changed file is read again and scrolls; one that replaces a running read takes that read's files along.
@@ -152,16 +151,6 @@ final class DiffViewModelTests: XCTestCase {
         let second = try await nextUpdate()
         XCTAssertEqual(second.scrolls, [file("two.txt"): .start(sideways: false)])
         XCTAssertEqual(Array(second.results.keys), [file("two.txt")])
-    }
-
-    /// The last choice is the control that was used, not everything its file shows with.
-    func testTheLastChoiceLeavesOlderOnesOfTheFileOut() async throws {
-        model.show([file("one.txt"), file("two.txt")])
-        model.setOptions(DiffOptions(ignoresWhitespace: true), of: file("one.txt"))
-        model.setOptions(DiffOptions(showsInvisibles: true), of: file("two.txt"))
-        model.setOptions(DiffOptions(), of: file("two.txt"))
-
-        XCTAssertEqual(preferences.options, DiffOptions(ignoresWhitespace: true))
     }
 
     /// Staged and unstaged changes of a path are two entries, and a new file keeps its choice when it moves to its unstaged changes.

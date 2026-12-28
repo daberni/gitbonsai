@@ -44,22 +44,28 @@ final class FileHistoryWindowTests: XCTestCase {
         try await waitUntil { !window.model.isBusy && !window.diff.model.isBusy }
     }
 
+    /// The renaming commit's file starts below a notice.
+    private func firstLine(_ window: FileHistoryWindowController) -> Int { window.diff.text.text.blocks.first?.lines.lowerBound ?? 0 }
+
+    /// The lines count from the start of the file.
     private func blameTarget(_ window: FileHistoryWindowController, line: Int) throws -> TextViewerSideTarget {
-        try XCTUnwrap(window.diff.fileViewer.content?.sideColumn?.target(line: line, x: 0))
+        try XCTUnwrap(window.diff.viewer.content?.sideColumn?.target(line: line + firstLine(window), x: 0))
     }
 
     func testBlamedLinesLeadToTheirCommit() async throws {
         let window = try await open("new.txt", .unstaged)
         // The renaming commit changed no line, so its blame shows the file all the same.
-        XCTAssertEqual(window.diff.fileLines.count, 9)
+        XCTAssertEqual(window.diff.file?.fileLines.count, 9)
         let block = try blameTarget(window, line: 8)
-        XCTAssertEqual(block.lines, 8...8)
-        XCTAssertEqual(try blameTarget(window, line: 3).lines, 0...7)
+        let first = firstLine(window)
+        XCTAssertEqual(block.lines, (first + 8)...(first + 8))
+        XCTAssertEqual(try blameTarget(window, line: 3).lines, first...(first + 7))
 
         try XCTUnwrap(block.onClick)()
         try await settle(window)
         XCTAssertEqual(window.model.selected?.id, .commit(edited))
-        XCTAssertEqual(window.diff.fileViewer.content?.decorations.isEmpty, true, "blame shows the file, not its changes")
+        let shown = try XCTUnwrap(window.diff.viewer.content)
+        XCTAssertTrue((firstLine(window)..<shown.document.lineCount).allSatisfy { shown.decoration($0) == nil }, "blame shows the file, not its changes")
         XCTAssertNil(try blameTarget(window, line: 8).onClick, "the shown commit's own lines lead nowhere else")
 
         let items = try blameTarget(window, line: 8).menuItems()

@@ -56,7 +56,7 @@ final class TextViewerClickTests: XCTestCase {
 
     /// Beside a wrapped line the pointer picks the row it is next to, not the line.
     func testADragOverTheLineNumbersSelectsToTheStartOfTheRowOfAWrappedLine() throws {
-        viewer.wrapping = .view
+        viewer.wrapsLines = true
         let text = String(repeating: "wrapped words ", count: 20)
         viewer.show(.init(document: TextDocument(lines: [text]), language: nil))
         window.layoutIfNeeded()

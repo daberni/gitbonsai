@@ -11,7 +11,7 @@ enum Cases {
     static let changedFiles = 10_000
 
     static var all: [Benchmark] {
-        [historyOpen, layout, search, fileListFirstRows, textOpen, textHighlight]
+        [historyOpen, layout, search, fileListFirstRows, diffOpen("200files", files: 200, lines: 400, spacing: 100), diffOpen("hunk5k", files: 1, lines: 5000, spacing: nil), diffOpen("1000hunks", files: 1, lines: 10_000, spacing: 10), textOpen, textHighlight]
     }
 
     /// The app opening the synthetic repository with its commit-graph, until the first 300 history rows are laid out (`repository.open`).
@@ -50,6 +50,16 @@ enum Cases {
         var benchmark = Benchmark.timed("files.10k.firstRows", budget: .milliseconds(100), iterations: 5) {
             let url = try await Fixtures.wideCommit(files: changedFiles)
             return try await AppRun.interval("files.load", repository: url)
+        }
+        benchmark.launchesApp = true
+        return benchmark
+    }
+
+    /// The app showing the diffs of all changed files at once, from selecting them until the first screen draws (`diff.show`); its cost must not follow the number of files, hunks or lines beyond reading them.
+    private static func diffOpen(_ name: String, files: Int, lines: Int, spacing: Int?) -> Benchmark {
+        var benchmark = Benchmark.timed("diff.open.\(name)", budget: .milliseconds(500), iterations: 5) {
+            let url = try await Fixtures.changedFiles(name, files: files, lines: lines, spacing: spacing)
+            return try await AppRun.interval("diff.show", repository: url, defaults: ["opensChangedFiles=YES"])
         }
         benchmark.launchesApp = true
         return benchmark

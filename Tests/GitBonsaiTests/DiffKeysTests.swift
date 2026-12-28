@@ -57,7 +57,7 @@ final class DiffKeysTests: XCTestCase {
         window = Snapshot.window(for: controller.view, size: CGSize(width: 1000, height: 300), appearance: .aqua)
         controller.history.select(row: 0, scroll: true)
         controller.openFile(FileSelection(path: "a.txt", originalPath: nil, source: .unstaged))
-        try await waitUntil { self.diff.selection?.path == "a.txt" && self.diff.hunks.hunkCount == 3 && self.diff.hunks.viewer(ofHunk: 0) != nil }
+        try await waitUntil { self.diff.selection?.path == "a.txt" && self.diff.hunkCount == 3 }
     }
 
     override func tearDown() async throws {
@@ -79,7 +79,7 @@ final class DiffKeysTests: XCTestCase {
     }
 
     private func focusDiff() throws {
-        let viewer = try XCTUnwrap(diff.hunks.viewer(ofHunk: 0))
+        let viewer = diff.viewer
         XCTAssertTrue(window.makeFirstResponder(viewer.textView))
     }
 
@@ -100,7 +100,7 @@ final class DiffKeysTests: XCTestCase {
         XCTAssertFalse(ids().contains(CommandSpec.stageHunk.id), "nothing has the focus yet")
         try focusDiff()
         XCTAssertTrue(ids().contains(CommandSpec.stageHunk.id))
-        let viewer = try XCTUnwrap(diff.hunks.viewer(ofHunk: 0))
+        let viewer = diff.viewer
         let text = viewer.textView.string as NSString
         viewer.textView.selectionManager.setSelectedRanges([text.range(of: "changed 4")])
         XCTAssertTrue(ids().contains(CommandSpec.stageLines.id))
@@ -119,7 +119,7 @@ final class DiffKeysTests: XCTestCase {
     /// A click into a hunk's text leaves the focus in that text, so ⌘C and Edit › Copy reach its selection.
     func testAClickIntoHunkTextKeepsTheFocusThere() throws {
         window.makeFirstResponder(controller.history.tableView)
-        let viewer = try XCTUnwrap(diff.hunks.viewer(ofHunk: 0))
+        let viewer = diff.viewer
         let text = viewer.textView.string as NSString
         let rect = try XCTUnwrap(viewer.textView.layoutManager.rectForOffset(text.range(of: "changed 4").location))
         let point = viewer.textView.convert(CGPoint(x: rect.midX + 4, y: rect.midY), to: nil)
@@ -131,24 +131,36 @@ final class DiffKeysTests: XCTestCase {
     func testStepsMarkHunksAndStagingKeepsTheMarkAndTheFocus() async throws {
         try focusDiff()
         try press("j", code: 38)
-        XCTAssertEqual(diff.hunks.currentHunk, 0)
+        XCTAssertEqual(diff.text.currentHunk, 0)
         try press("j", code: 38)
-        XCTAssertEqual(diff.hunks.currentHunk, 1)
-        XCTAssertEqual(diff.scroll.contentView.bounds.minY, diff.hunks.offset(ofHunk: 1), accuracy: 1)
+        XCTAssertEqual(diff.text.currentHunk, 1)
+        XCTAssertEqual(diff.viewer.topOffset, diff.text.offset(ofHunk: 1), accuracy: 1)
         try press("s", code: 1)
-        try await waitUntil { (try? self.repo.git("diff", "--cached", "--unified=0")).map { $0.contains("+changed 29") } == true && self.diff.hunks.hunkCount == 2 }
+        try await waitUntil { (try? self.repo.git("diff", "--cached", "--unified=0")).map { $0.contains("+changed 29") } == true && self.diff.hunkCount == 2 }
         XCTAssertFalse(try repo.git("diff", "--cached").contains("changed 4"), "only the current hunk is staged")
-        XCTAssertEqual(diff.hunks.currentHunk, 1, "the hunk after the staged one moved into its place")
+        XCTAssertEqual(diff.text.currentHunk, 1, "the hunk after the staged one moved into its place")
         XCTAssertTrue(DiffRootView.focused(in: window) === diff.view, "the focus stays in the diff after the reload")
         try press("k", code: 40)
-        XCTAssertEqual(diff.hunks.currentHunk, 0)
+        XCTAssertEqual(diff.text.currentHunk, 0)
+    }
+
+    /// The mark stays behind in no file that was left: the keys then mean what the next file shows.
+    func testSteppingToTheNextFileLeavesTheMarkedHunkBehind() async throws {
+        controller.openFiles(["b.txt", "a.txt"].map { FileSelection(path: $0, originalPath: nil, source: .unstaged) })
+        try await waitUntil { self.diff.files.count == 2 && self.diff.hunkCount == 4 }
+        try focusDiff()
+        try press("j", code: 38)
+        try press("n", code: 45)
+        try press("s", code: 1)
+        try await waitUntil { (try? self.repo.git("diff", "--cached", "--name-only"))?.isEmpty == false }
+        XCTAssertEqual(try repo.git("diff", "--cached", "--name-only").trimmingCharacters(in: .newlines), "a.txt")
     }
 
     func testNextFileSelectsTheFollowingFileInTheList() async throws {
         try focusDiff()
         try press("n", code: 45)
         try await waitUntil { self.diff.selection?.path == "b.txt" }
-        XCTAssertEqual(diff.hunks.currentHunk, nil, "another file starts without a mark")
+        XCTAssertEqual(diff.text.currentHunk, nil, "another file starts without a mark")
     }
 
     /// In the focused file list letters type-select and the letter staging keys stay off; Space stages or unstages the selected files and ⌘⌫ offers to discard them.

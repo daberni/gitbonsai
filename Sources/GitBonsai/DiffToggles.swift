@@ -1,33 +1,23 @@
+import GitBonsaiCore
 import AppKit
 
 /// Settings of how text shows in a diff, one click away: segments that stay pressed while they are on.
 final class DiffToggles: NSSegmentedControl {
-    enum Toggle {
-        /// Of the shown file alone.
+    enum Toggle: CaseIterable {
         case invisibles
-        /// Of the shown file alone.
         case whitespace
-        /// Of every file at once.
         case wrapping
     }
 
     var onChange: ((Toggle, Bool) -> Void)?
-    private var toggles: [Toggle] = []
+    private let toggles = Toggle.allCases
 
-    init(_ toggles: [Toggle]) {
+    init() {
         super.init(frame: .zero)
         trackingMode = .selectAny
         target = self
         action = #selector(change(_:))
         setAccessibilityIdentifier("diff.toggles")
-        offer(toggles)
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    /// Shows these toggles, all off.
-    func offer(_ toggles: [Toggle]) {
-        self.toggles = toggles
         segmentCount = toggles.count
         for (index, toggle) in toggles.enumerated() {
             let (image, title, command): (NSImage?, String, String?) = switch toggle {
@@ -40,6 +30,14 @@ final class DiffToggles: NSSegmentedControl {
             setToolTip([title, command].compactMap { $0 }.joined(separator: "\n"), forSegment: index)
             setSelected(false, forSegment: index)
         }
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ options: DiffOptions, wrapsLines: Bool) {
+        set(.invisibles, on: options.showsInvisibles)
+        set(.whitespace, on: options.ignoresWhitespace)
+        set(.wrapping, on: wrapsLines)
     }
 
     func set(_ toggle: Toggle, on isOn: Bool) {
@@ -56,4 +54,25 @@ final class DiffToggles: NSSegmentedControl {
         guard toggles.indices.contains(selectedSegment) else { return }
         onChange?(toggles[selectedSegment], isSelected(forSegment: selectedSegment))
     }
+}
+
+/// Previous and next hunk, through every file shown.
+final class HunkSteps: NSSegmentedControl {
+    var onStep: ((_ forward: Bool) -> Void)?
+
+    init() {
+        super.init(frame: .zero)
+        segmentCount = 2
+        trackingMode = .momentary
+        for (index, symbol, tip) in [(0, "chevron.up", String(localized: "diff.toolbar.previousHunk", defaultValue: "Previous Hunk", bundle: .module)), (1, "chevron.down", String(localized: "diff.toolbar.nextHunk", defaultValue: "Next Hunk", bundle: .module))] {
+            setImage(NSImage(systemSymbolName: symbol, accessibilityDescription: tip), forSegment: index)
+            setToolTip(tip, forSegment: index)
+        }
+        target = self
+        action = #selector(step(_:))
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    @objc private func step(_ sender: Any?) { onStep?(selectedSegment == 1) }
 }

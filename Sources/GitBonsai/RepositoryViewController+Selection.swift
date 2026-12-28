@@ -6,35 +6,26 @@ import GitEngine
 extension RepositoryViewController {
     // MARK: Diff
 
-    /// Opens a file as if it were chosen in the detail panel.
-    private func openFile(_ selection: FileSelection) {
-        detail.files.selectedFiles = [selection]
-        showDiff([selection])
+    /// Opens files as if they were chosen in the detail panel.
+    private func openFiles(_ files: [FileSelection]) {
+        detail.files.selectedFiles = files
+        showDiff(files)
     }
 
-    /// One file shows its diff or conflict view, several their diffs stacked, none the graph again.
+    /// One file shows its diff or conflict view, several their diffs one below the other, none the graph again.
     func showDiff(_ files: [FileSelection]) {
         guard let first = files.first else { return showGraph() }
         if files.count == 1 && isConflict(first) { return showConflict(first.path) }
         conflicts.close()
-        if files.count == 1 {
-            stackedDiff.handOver()
-            diff.show(first) { [weak self] in
-                guard let self else { return }
-                historyPane.show(diff.view)
-            }
-        } else {
-            diff.clear()
-            stackedDiff.show(files) { [weak self] in
-                guard let self else { return }
-                historyPane.show(stackedDiff.view)
-            }
+        diff.show(files) { [weak self] in
+            guard let self else { return }
+            historyPane.show(diff.view)
         }
     }
 
     /// The index or the working tree changed: the open diffs read their files again.
     func reloadDiffs() {
-        if historyPane.current === conflicts.view { conflicts.reload() } else if historyPane.current === stackedDiff.view { stackedDiff.reload() } else { diff.reload() }
+        if historyPane.current === conflicts.view { conflicts.reload() } else { diff.reload() }
     }
 
     /// The file list's selection follows the files the open diff now shows.
@@ -45,7 +36,6 @@ extension RepositoryViewController {
     /// The graph comes back with the focus in the history, to go on through the commits: the file list keeps the focus only while a diff shows its selection.
     func showGraph() {
         diff.close()
-        stackedDiff.close()
         conflicts.close()
         historyPane.show(history.view)
         detail.files.selectedFiles = []
@@ -56,10 +46,9 @@ extension RepositoryViewController {
     /// elsewhere, such as in the search field, it stays, so typing goes on.
     private func closeDiff() {
         diff.close()
-        stackedDiff.close()
         conflicts.close()
         let open = historyPane.current
-        guard open === diff.view || open === stackedDiff.view || open === conflicts.view, let open else { return }
+        guard open === diff.view || open === conflicts.view, let open else { return }
         let focus = view.window?.firstResponder as? NSView
         let focusFollows = focus.map { $0.isDescendant(of: open) || $0.isDescendant(of: detail) } ?? true
         historyPane.show(history.view)
@@ -73,7 +62,7 @@ extension RepositoryViewController {
         let commit = viewModel.state.history.commits[row]
         Task {
             guard let file = try? await viewModel.state.repository.changedFiles(of: commit).first, shownSelection == [commit.id] else { return }
-            openFile(FileSelection(path: file.path, originalPath: file.originalPath, source: .commit(commit)))
+            openFiles([FileSelection(path: file.path, originalPath: file.originalPath, source: .commit(commit))])
         }
     }
 
@@ -148,6 +137,13 @@ extension RepositoryViewController {
         if matches.isEmpty { closeDiff() } else { showDiff(matches) }
     }
 
+    /// The diff benchmarks launch the app with `-opensChangedFiles YES`: no one is there to select the files.
+    private func openChangedFilesOnRequest(_ status: RepositoryStatus) {
+        guard opensChangedFiles, !status.unstaged.isEmpty else { return }
+        opensChangedFiles = false
+        openFiles(status.unstaged.map { FileSelection(path: $0.path, originalPath: nil, source: .unstaged) })
+    }
+
     /// A new selection in the history starts without a chosen file; a redraw of the same one keeps it.
     func showDetail(for row: Int?, keepingFile: Bool = false) {
         if !keepingFile { detail.files.selectedFiles = [] }
@@ -155,6 +151,7 @@ extension RepositoryViewController {
         guard let row else { detail.showNothing(); return }
         if viewModel.state.history.kinds[row] == .wip, let status = viewModel.state.status {
             detail.showWorkingDirectory(status: status)
+            openChangedFilesOnRequest(status)
         } else {
             detail.show(commit: viewModel.state.history.commits[row], strand: Theme.strand(viewModel.state.history.rows[row].color), isStash: viewModel.state.history.kinds[row] == .stash)
         }

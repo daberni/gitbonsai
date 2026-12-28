@@ -9,7 +9,16 @@ extension TextViewer {
     var selectedText: String {
         guard let document = content?.document else { return "" }
         let text = document.text as NSString
-        return textView.selectionManager.textSelections.filter { $0.range.length > 0 }.map { text.substring(with: $0.range) }.joined(separator: "\n")
+        let ranges = textView.selectionManager.textSelections.map(\.range).filter { $0.length > 0 }
+        let parts = ranges.map { range in
+            // Spacers between the lines only keep room for a view.
+            document.selection(of: range).lines.split(whereSeparator: linePositions.isSpacer).map { lines in
+                let start = document.range(ofLine: lines.first!).location
+                let run = NSRange(location: start, length: NSMaxRange(document.range(ofLine: lines.last!)) + 1 - start)
+                return text.substring(with: NSIntersectionRange(range, run))
+            }.joined()
+        }
+        return parts.joined(separator: "\n")
     }
 
     /// Lines a selection with at least one character touches; a bare caret selects nothing.
@@ -31,7 +40,7 @@ extension TextViewer {
         textView.needsDisplay = true
     }
 
-    func clearSelection() {
+    private func clearSelection() {
         guard !textView.selectionManager.textSelections.isEmpty else { return }
         textView.selectionManager.setSelectedRanges([])
         textView.needsDisplay = true
@@ -43,8 +52,32 @@ extension TextViewer {
     }
 
     @objc func selectionChanged() {
+        keepSelectionInScope()
         backdrop.needsDisplay = true
         onSelectionChange?(selections)
+    }
+
+    /// Cuts the selection off at the end of the scope it was started in. The ranges change in place, so the text view goes on extending the same selection.
+    private func keepSelectionInScope() {
+        let selections = textView.selectionManager.textSelections
+        guard let selectionScope, let first = selections.first?.range, let last = selections.last?.range else { return }
+        if selections.count == 1, first.length == 0 {
+            selectionStart = first.location
+            return
+        }
+        let start = selectionStart.flatMap { (first.location...last.max).contains($0) ? $0 : nil } ?? first.location
+        let scope = selectionScope(start)
+        for selection in selections {
+            let lower = min(max(selection.range.location, scope.location), scope.max)
+            let upper = min(max(selection.range.max, scope.location), scope.max)
+            selection.range = NSRange(location: lower, length: upper - lower)
+        }
+    }
+
+    /// Goes to the line with a number of the gutter.
+    func goToLine(numbered number: Int) {
+        guard let lineNumbered else { return goToLine(number - 1) }
+        if let line = lineNumbered(number) { goToLine(line) } else { NSSound.beep() }
     }
 
     /// Brings a line to the middle of the view and puts the caret at its start.
@@ -58,7 +91,7 @@ extension TextViewer {
 
     /// Brings a range to the middle of the view.
     func reveal(_ range: NSRange) {
-        guard wrapping != .none, let document = content?.document else { return textView.scrollToRange(range, center: true) }
+        guard wrapsLines, let document = content?.document else { return textView.scrollToRange(range, center: true) }
         // CodeEditTextView would also centre sideways, though wrapped text always fits. Which of its rows holds the range shows once the line is laid out.
         let line = document.line(atOffset: range.location)
         let middle = scroll.contentView.bounds.height / 2

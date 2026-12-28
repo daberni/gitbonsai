@@ -42,8 +42,9 @@ GitBonsai is a native macOS Git client built around the commit graph. It shows t
 
 ### Diff
 
-- Diff or whole file, both with syntax colours. Modes and options are set per file and stay while it is selected; the next files start with the last choice. The whole file shows in a read-only text viewer with old and new line numbers, syntax highlighting (Swift, C, C++, C#, Go, Rust, Java, Kotlin, JavaScript, JSX, TypeScript, TSX, Python, Ruby, PHP, Bash, JSON, CSS, SCSS, Less, HTML, XML, YAML, Java properties, Markdown, Diff/Patch), find in the file (⌘F, ⌘G, ⇧⌘G) and go to line (⌘L).
-- Long lines wrap at the view's width with **Wrap lines** in the diff's header, the View menu or the command bar, or run on to the right and scroll sideways.
+- Diff or whole file, both with syntax colours. The mode is set per file and stays while it is selected; the next files start with the last choice. Invisible characters and **Ignore whitespace** apply to every diff. The whole file shows in a read-only text viewer with old and new line numbers, syntax highlighting (Swift, C, C++, C#, Go, Rust, Java, Kotlin, JavaScript, JSX, TypeScript, TSX, Python, Ruby, PHP, Bash, JSON, CSS, SCSS, Less, HTML, XML, YAML, Java properties, Markdown, Diff/Patch), find in the file (⌘F, ⌘G, ⇧⌘G) and go to line (⌘L).
+- Long lines wrap at the view's width with **Wrap lines** at the top of the diff, the View menu or the command bar, or run on to the right and scroll sideways.
+- Select several files to see their diffs one below the other, up to 200, with find and the keys working across all of them.
 - A hunk's header with its stage and discard buttons stays pinned at the top while you scroll through the hunk.
 - The unchanged lines before, between and after hunks expand step by step from either side, as context that is never staged.
 - The vertical scroll bar of the diff, the whole file and the conflict view marks added, removed and conflicted lines; click it to jump there.

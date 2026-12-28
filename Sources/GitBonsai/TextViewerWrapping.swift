@@ -43,6 +43,8 @@ extension LinePositions {
 
     /// The rows of a line of printable ASCII, whose characters are all equally wide, by CodeEditTextView's rule: a row ends after the last space or punctuation mark among its last 100 characters, or where it is full. nil for a line with other characters, or with tabs unless it takes one row even with every tab at its widest.
     private nonisolated static func rowCount(ofPlain line: ArraySlice<UInt16>, width: CGFloat, advance: CGFloat, tabWidth: CGFloat) -> Int? {
+        // Such as the character of a spacer.
+        guard line.count > 1 else { return 1 }
         var tabs = 0
         for character in line {
             if character == 0x09 { tabs += 1 } else if !(0x20...0x7E).contains(character) { return nil }
@@ -72,7 +74,7 @@ extension TextLayoutManager {
     func takeHeights(from positions: LinePositions, replacing before: LinePositions) {
         // Another number of lines leaves no line comparable, so each one is checked.
         let sameLines = positions.lineCount == before.lineCount
-        for line in 0..<positions.lineCount where !sameLines || positions.rowCount(ofLine: line) != before.rowCount(ofLine: line) {
+        for line in 0..<positions.lineCount where !sameLines || positions.height(ofLine: line) != before.height(ofLine: line) {
             guard let position = lineStorage.getLine(atIndex: line) else { break }
             let change = positions.height(ofLine: line) - position.height
             if change != 0 { lineStorage.update(atOffset: position.range.location, delta: 0, deltaHeight: change) }
@@ -86,9 +88,15 @@ extension TextLayoutManager {
 final class WrappedRowRenderer: @preconcurrency TextLayoutManagerRenderDelegate {
     /// Wrapped rows typeset to their own length, for widths and positions: Core Text goes through all of a `CTLine` to find the first one, which in a minified file takes seconds with the too long ones.
     private let rows = NSMapTable<LineFragment, CTLine>(keyOptions: [.weakMemory, .objectPointerPersonality], valueOptions: .strongMemory)
+    /// The height of the spacer line that starts at an offset, nil for a line of text.
+    var spacerHeight: (Int) -> CGFloat? = { _ in nil }
 
     func prepareForDisplay(textLine: TextLine, displayData: TextLine.DisplayData, range: NSRange, stringRef: NSTextStorage, markedRanges: MarkedRanges?, attachments: [AnyTextAttachment]) {
         textLine.prepareForDisplay(displayData: displayData, range: range, stringRef: stringRef, markedRanges: markedRanges, attachments: attachments)
+        if let height = spacerHeight(range.location), let row = textLine.lineFragments.first {
+            row.data.scaledHeight = height
+            textLine.lineFragments.update(atOffset: 0, delta: 0, deltaHeight: height - row.height)
+        }
         guard textLine.lineFragments.count > 1 else { return }
         let typesetter = CTTypesetterCreateWithAttributedString(stringRef.attributedSubstring(from: range))
         for row in textLine.lineFragments {

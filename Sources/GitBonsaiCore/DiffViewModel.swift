@@ -3,7 +3,7 @@ import System
 import GitEngine
 
 /// What the diff pane reads for the files it shows, one file or several stacked: the diffs with one git call per source, and per file the whole file by its mode, the raw sides of an image, and the syntax colours.
-/// It holds the settings of every selected file: a file that enters the selection starts with the last choice made in any diff and keeps its own until it leaves. It also holds the rules every diff view follows: a new selection shows each file even without changes, a reload drops files whose changes are gone and keeps what a file shows when its read fails.
+/// It holds the options all files share, which the app sets for every diff at once, and the settings of every selected file: a file that enters the selection starts with the last choice and keeps its own until it leaves. It also holds the rules every diff view follows: a new selection shows each file even without changes, a reload drops files whose changes are gone and keeps what a file shows when its read fails.
 /// One read runs at a time; a newer one replaces it and keeps what the older one promised.
 @MainActor
 package final class DiffViewModel {
@@ -72,13 +72,18 @@ package final class DiffViewModel {
     /// Sides up to this size load with the diff; larger ones wait until asked for.
     private nonisolated static let automaticImageLimit = 32 << 20
 
+    /// Files read or highlighted at the same time. Every running git holds threads and file descriptors of the app, so a diff of many files must not start one for each.
+    private nonisolated static let maximumParallelFiles = 8
+
     package var onEvent: ((Event) -> Void)?
 
     /// The worktree the panel shows; another worktree gets a new model.
     let worktree: Worktree
-    private(set) var files: [FileSelection] = []
+    package private(set) var files: [FileSelection] = []
     /// How each selected file is shown, also while the selection is too large to show.
     private var settings: [FileSelection: DiffSettings] = [:]
+    /// How the lines of every file are read and drawn.
+    package private(set) var options: DiffOptions
     package var isReading: Bool { readTask != nil }
 
     private let preferences: DiffPreferences
@@ -93,14 +98,17 @@ package final class DiffViewModel {
     private var runningTraces: [DiffLoadTrace] = []
     private var readTask: Task<Void, Never>?
     private var highlightTasks: [FileSelection: Task<Void, Never>] = [:]
+    /// Files whose colours wait for a running one to finish, the one asked for last at the end.
+    private var waitingHighlights: [(file: FileSelection, diff: FileDiff, context: [DiffLine])] = []
     private var blameTask: Task<Void, Never>?
     /// A read, a file's syntax colours or its blame are still under way; tests wait for it before they look at the diff.
-    package var isBusy: Bool { readTask != nil || !highlightTasks.isEmpty || blameTask != nil }
+    package var isBusy: Bool { readTask != nil || !highlightTasks.isEmpty || !waitingHighlights.isEmpty || blameTask != nil }
 
     package init(worktree: Worktree, trace: TraceSink, preferences: DiffPreferences) {
         self.worktree = worktree
         self.trace = trace
         self.preferences = preferences
+        options = preferences.options
     }
 
     // MARK: Settings
@@ -134,16 +142,12 @@ package final class DiffViewModel {
         read([file], scroll: .start(sideways: false), dropsGone: false)
     }
 
-    /// Ignoring whitespace reads the file again; invisibles only change how its lines are drawn.
-    package func setOptions(_ newOptions: DiffOptions, of file: FileSelection) {
-        guard let old = settings[file]?.options, newOptions != old else { return }
-        settings[file]?.options = newOptions
-        // Only what changed here is the last choice; the file's other options may be older than those of another file.
-        var last = preferences.options
-        if newOptions.showsInvisibles != old.showsInvisibles { last.showsInvisibles = newOptions.showsInvisibles }
-        if newOptions.ignoresWhitespace != old.ignoresWhitespace { last.ignoresWhitespace = newOptions.ignoresWhitespace }
-        preferences.options = last
-        if newOptions.ignoresWhitespace != old.ignoresWhitespace { read([file], scroll: .keep, dropsGone: false) }
+    /// Ignoring whitespace reads the files again; invisibles only change how their lines are drawn.
+    package func setOptions(_ newOptions: DiffOptions) {
+        let old = options
+        guard newOptions != old else { return }
+        options = newOptions
+        if newOptions.ignoresWhitespace != old.ignoresWhitespace { read(files, scroll: .keep, dropsGone: false) }
     }
 
     /// Both sides of the image are already read.
@@ -192,14 +196,14 @@ package final class DiffViewModel {
         guard !promises.isEmpty else { return }
         cancelRead()
         let reading = files.filter { promises[$0] != nil }
-        let (settings, largeImages, worktree) = (settings, largeImages, worktree)
+        let (settings, options, largeImages, worktree) = (settings, options, largeImages, worktree)
         let followed = Set(reading.filter { promises[$0]?.dropsGone == true })
         let traces = reading.map { DiffLoadTrace(selection: $0, repository: worktree.path) }
         traces.forEach { $0.record(.started, to: trace) }
         runningTraces = traces
         readTask = Task { [weak self] in
             let start = ContinuousClock.now
-            let jobs = reading.map { Job(file: $0, settings: settings[$0] ?? DiffSettings(), loadsLargeImages: largeImages.contains($0)) }
+            let jobs = reading.map { Job(file: $0, settings: settings[$0] ?? DiffSettings(), options: options, loadsLargeImages: largeImages.contains($0)) }
             var results = await Self.read(jobs, from: worktree)
             let moved = await Self.followAddedFiles(jobs.filter { followed.contains($0.file) }, results: &results, from: worktree)
             guard let self, !Task.isCancelled else { return }
@@ -246,7 +250,7 @@ package final class DiffViewModel {
     }
 
     /// The whole file of `selection`, read as the "Whole file" mode reads it, once the "Diff" mode first shows unchanged lines between its hunks.
-    package func wholeFile(of selection: FileSelection, options: DiffOptions) async throws -> FileDiff? {
+    package func wholeFile(of selection: FileSelection) async throws -> FileDiff? {
         try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, ignoringWhitespace: options.ignoresWhitespace)
     }
 
@@ -255,20 +259,29 @@ package final class DiffViewModel {
     /// Parses both versions of a file's shown hunks and the unchanged `context` lines shown with them off the main thread; reports nothing for a language without a grammar or when neither side can be read.
     package func highlight(_ diff: FileDiff, context: [DiffLine], of selection: FileSelection) {
         cancelHighlight(of: selection)
-        let worktree = worktree
-        highlightTasks[selection] = Task { [weak self] in
-            let syntax = await Task.detached(priority: .userInitiated) { await DiffSyntax.load(diff, context: context, path: selection.path, source: selection.source, from: worktree) }.value
-            guard let self, !Task.isCancelled else { return }
-            highlightTasks[selection] = nil
-            guard let syntax else { return }
-            onEvent?(.syntax(selection, syntax))
+        waitingHighlights.append((selection, diff, context))
+        startWaitingHighlights()
+    }
+
+    /// The file asked for last goes first: it is the one most likely still in view.
+    private func startWaitingHighlights() {
+        while highlightTasks.count < Self.maximumParallelFiles, let (file, diff, context) = waitingHighlights.popLast() {
+            let worktree = worktree
+            highlightTasks[file] = Task { [weak self] in
+                let syntax = await Task.detached(priority: .userInitiated) { await DiffSyntax.load(diff, context: context, path: file.path, source: file.source, from: worktree) }.value
+                guard let self, !Task.isCancelled else { return }
+                highlightTasks[file] = nil
+                startWaitingHighlights()
+                if let syntax { onEvent?(.syntax(file, syntax)) }
+            }
         }
     }
 
     /// The file's hunks are no longer shown: their colours are not needed.
     package func cancelHighlight(of selection: FileSelection) {
-        highlightTasks[selection]?.cancel()
-        highlightTasks[selection] = nil
+        highlightTasks.removeValue(forKey: selection)?.cancel()
+        waitingHighlights.removeAll { $0.file == selection }
+        startWaitingHighlights()
     }
 
     // MARK: Blame
@@ -303,6 +316,7 @@ package final class DiffViewModel {
         promises = [:]
         highlightTasks.values.forEach { $0.cancel() }
         highlightTasks = [:]
+        waitingHighlights = []
         cancelBlame()
     }
 
@@ -312,6 +326,7 @@ package final class DiffViewModel {
     private struct Job: Sendable {
         var file: FileSelection
         let settings: DiffSettings
+        let options: DiffOptions
         let loadsLargeImages: Bool
     }
 
@@ -324,7 +339,7 @@ package final class DiffViewModel {
     /// Every file's read: the diffs with one git call per source and whitespace option, then for each file what its settings add. When a call fails, its files fail with that error.
     private nonisolated static func read(_ jobs: [Job], from worktree: Worktree) async -> [FileSelection: Result<Read, Error>] {
         var diffs: [FileSelection: Result<FileDiff?, Error>] = [:]
-        for (call, group) in Dictionary(grouping: jobs, by: { Call(source: $0.file.source, ignoresWhitespace: $0.settings.options.ignoresWhitespace) }) {
+        for (call, group) in Dictionary(grouping: jobs, by: { Call(source: $0.file.source, ignoresWhitespace: $0.options.ignoresWhitespace) }) {
             do {
                 let found = try await worktree.diffs(of: group.map { ($0.file.path, $0.file.originalPath) }, in: call.source, ignoringWhitespace: call.ignoresWhitespace)
                 for job in group { diffs[job.file] = .success(found[job.file.path]) }
@@ -333,12 +348,13 @@ package final class DiffViewModel {
             }
         }
         return await withTaskGroup(of: (FileSelection, Result<Read, Error>).self) { group in
-            for job in jobs {
+            var results: [FileSelection: Result<Read, Error>] = [:]
+            for (index, job) in jobs.enumerated() {
+                if index >= maximumParallelFiles, let (file, result) = await group.next() { results[file] = result }
                 guard let diff = diffs[job.file] else { continue }
                 // `Result` instead of a `do`/`catch` that returns from both branches: Swift 6.4.4 loses the group's answers with that in optimized builds.
                 group.addTask { (job.file, await Result { try await complete(job, diff: diff.get(), from: worktree) }) }
             }
-            var results: [FileSelection: Result<Read, Error>] = [:]
             for await (file, result) in group { results[file] = result }
             return results
         }
@@ -369,7 +385,7 @@ package final class DiffViewModel {
 
     /// What the mode and options add to a file's diff. When ignoring whitespace leaves a file without a diff, the plain diff tells hidden changes from no changes.
     private nonisolated static func complete(_ job: Job, diff readDiff: FileDiff?, from worktree: Worktree) async throws -> Read {
-        let (selection, mode, options) = (job.file, job.settings.mode, job.settings.options)
+        let (selection, mode, options) = (job.file, job.settings.mode, job.options)
         let full = mode == .file ? try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, ignoringWhitespace: options.ignoresWhitespace) : nil
         guard let readDiff else {
             // git prints nothing for a file whose every change is left out; the plain diff tells it from a file without changes.

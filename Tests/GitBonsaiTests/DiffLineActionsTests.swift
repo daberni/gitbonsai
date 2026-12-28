@@ -24,7 +24,7 @@ final class DiffLineActionsTests: XCTestCase {
         // The history selects its first row once it shows, which would close a diff opened before.
         controller.history.select(row: 0, scroll: true)
         controller.openFile(FileSelection(path: "f.txt", originalPath: nil, source: .unstaged))
-        try await waitUntil { self.controller.diff.hunks.viewer(ofHunk: 0) != nil && self.controller.diff.selection != nil }
+        try await waitUntil { self.controller.diff.hunkCount == 1 }
     }
 
     override func tearDown() async throws {
@@ -35,7 +35,7 @@ final class DiffLineActionsTests: XCTestCase {
 
     /// Selects from the start of the line `from` to the end of the line `to` in the first hunk.
     private func select(from: String, to: String) throws -> TextViewer {
-        let viewer = try XCTUnwrap(controller.diff.hunks.viewer(ofHunk: 0))
+        let viewer = controller.diff.viewer
         let text = viewer.textView.string as NSString
         let start = text.range(of: from).location
         let end = NSMaxRange(text.range(of: to))
@@ -50,7 +50,7 @@ final class DiffLineActionsTests: XCTestCase {
 
     func testHunkButtonStagesOnlyTheSelectedLines() async throws {
         _ = try select(from: "one", to: "ONE")
-        XCTAssertEqual(controller.diff.hunks.header(ofHunk: 0)?.action.title, "Stage Lines")
+        XCTAssertEqual(controller.diff.text.header(ofHunk: 0)?.action.title, "Stage Lines")
         controller.diff.runHunkAction(0)
         try await waitUntil { (try? self.repo.git("show", ":f.txt")) == "ONE\ntwo\nthree\nfour" }
         XCTAssertEqual(try repo.git("diff", "--cached", "--numstat"), "1\t1\tf.txt")
@@ -67,7 +67,7 @@ final class DiffLineActionsTests: XCTestCase {
 
     func testOnlyContextLinesSelectedDisablesLineActions() throws {
         let viewer = try select(from: "two", to: "two")
-        let header = try XCTUnwrap(controller.diff.hunks.header(ofHunk: 0))
+        let header = try XCTUnwrap(controller.diff.text.header(ofHunk: 0))
         XCTAssertEqual(header.action.title, "Stage Lines")
         XCTAssertFalse(header.action.isEnabled)
         XCTAssertFalse(header.discard.isEnabled)
@@ -88,13 +88,13 @@ final class DiffLineActionsTests: XCTestCase {
         try repo.write("b.txt", changed)
         let diff = controller.diff
         controller.openFile(FileSelection(path: "a.txt", originalPath: nil, source: .unstaged))
-        try await waitUntil { diff.selection?.path == "a.txt" && diff.hunks.hunkCount == 1 }
-        XCTAssertEqual(diff.gaps.hidden, [46, nil])
-        diff.expandGap(0, .up)
-        try await waitUntil { diff.gaps.hidden == [26, 7] }
+        try await waitUntil { diff.selection?.path == "a.txt" && diff.hunkCount == 1 }
+        XCTAssertEqual(diff.file?.gaps.hidden, [46, nil])
+        diff.expandGap(0, .up, of: diff.files[0])
+        try await waitUntil { diff.file?.gaps.hidden == [26, 7] }
         controller.openFile(FileSelection(path: "b.txt", originalPath: nil, source: .unstaged))
-        try await waitUntil { diff.selection?.path == "b.txt" && diff.hunks.hunkCount == 1 }
-        XCTAssertEqual(diff.gaps.hidden, [46, nil])
+        try await waitUntil { diff.selection?.path == "b.txt" && diff.hunkCount == 1 }
+        XCTAssertEqual(diff.file?.gaps.hidden, [46, nil])
     }
 
     /// Lines shown from a gap above a hunk shift its lines in the viewer; a selection maps back to the hunk's own lines, and lines of the gap are never staged.
@@ -104,18 +104,19 @@ final class DiffLineActionsTests: XCTestCase {
         try repo.write("g.txt", lines.map { $0 == "line 5" || $0 == "line 50" ? $0.uppercased() : $0 }.joined(separator: "\n") + "\n")
         let diff = controller.diff
         controller.openFile(FileSelection(path: "g.txt", originalPath: nil, source: .unstaged))
-        try await waitUntil { diff.selection?.path == "g.txt" && diff.hunks.hunkCount == 2 && diff.hunks.viewer(ofHunk: 1) != nil }
+        try await waitUntil { diff.selection?.path == "g.txt" && diff.hunkCount == 2 }
         // The hunks give every gap but the last; the first expansion reads the whole file for the lines and the last gap.
-        XCTAssertEqual(diff.gaps.hidden, [1, 38, nil])
-        diff.expandGap(1, .up)
-        try await waitUntil { diff.gaps.hidden == [1, 18, 7] }
-        diff.expandGap(1, .down)
-        XCTAssertEqual(diff.gaps.hidden, [1, 0, 7])
-        diff.expandGap(2, .down)
-        diff.expandGap(0, .up)
-        XCTAssertEqual(diff.gaps.hidden, [0, 0, 0])
-        try await waitUntil { diff.hunks.viewer(ofHunk: 1)?.textView.string.hasPrefix("line 27\n") == true }
-        let viewer = try XCTUnwrap(diff.hunks.viewer(ofHunk: 1))
+        XCTAssertEqual(diff.file?.gaps.hidden, [1, 38, nil])
+        diff.expandGap(1, .up, of: diff.files[0])
+        try await waitUntil { diff.file?.gaps.hidden == [1, 18, 7] }
+        diff.expandGap(1, .down, of: diff.files[0])
+        XCTAssertEqual(diff.file?.gaps.hidden, [1, 0, 7])
+        diff.expandGap(2, .down, of: diff.files[0])
+        diff.expandGap(0, .up, of: diff.files[0])
+        XCTAssertEqual(diff.file?.gaps.hidden, [0, 0, 0])
+        try await waitUntil { diff.string(ofHunk: 1).hasPrefix("line 27\n") }
+        diff.text.scrollToTop(hunk: 1)
+        let viewer = diff.viewer
         func select(_ from: String, _ to: String) {
             let text = viewer.textView.string as NSString
             let start = text.range(of: from + "\n").location
@@ -123,36 +124,12 @@ final class DiffLineActionsTests: XCTestCase {
         }
         // The 4th and 5th line shown come from the gap, where the hunk's own 4th and 5th line are its change.
         select("line 30", "line 31")
-        XCTAssertFalse(try XCTUnwrap(diff.hunks.header(ofHunk: 1)).action.isEnabled)
+        XCTAssertFalse(try XCTUnwrap(diff.text.header(ofHunk: 1)).action.isEnabled)
         select("line 49", "LINE 50")
-        XCTAssertTrue(try XCTUnwrap(diff.hunks.header(ofHunk: 1)).action.isEnabled)
+        XCTAssertTrue(try XCTUnwrap(diff.text.header(ofHunk: 1)).action.isEnabled)
         diff.runHunkAction(1)
         try await waitUntil { (try? self.repo.git("diff", "--cached", "--numstat")) == "1\t1\tg.txt" }
         XCTAssertEqual(try repo.git("diff", "--cached", "-U0", "--", "g.txt").components(separatedBy: "\n").filter { $0.hasPrefix("+") && !$0.hasPrefix("+++") }, ["+LINE 50"])
-    }
-
-    /// Every hunk takes the sideways offset of the diff, and a hunk scrolled by itself, as a drag past its edge does, moves the others along.
-    func testHunksScrollSidewaysTogether() async throws {
-        let long = String(repeating: "x", count: 400)
-        try repo.commit("long", file: "g.txt", contents: (1...30).map { "\($0) \(long)" }.joined(separator: "\n") + "\n")
-        try repo.write("g.txt", (1...30).map { $0 == 2 || $0 == 28 ? "changed \($0)" : "\($0) \(long)" }.joined(separator: "\n") + "\n")
-        controller.openFile(FileSelection(path: "g.txt", originalPath: nil, source: .unstaged))
-        try await waitUntil { self.controller.diff.hunks.hunkCount == 2 && self.controller.diff.hunks.viewer(ofHunk: 1) != nil }
-        let scroll = controller.diff.scroll
-        scroll.contentView.scroll(to: NSPoint(x: 120, y: 0))
-        scroll.reflectScrolledClipView(scroll.contentView)
-        XCTAssertEqual(controller.diff.hunks.viewer(ofHunk: 0)?.sidewaysOffset, 120)
-        XCTAssertEqual(controller.diff.hunks.viewer(ofHunk: 1)?.sidewaysOffset, 120)
-        controller.diff.hunks.viewer(ofHunk: 1)?.sidewaysOffset = 200
-        XCTAssertEqual(scroll.contentView.bounds.minX, 200)
-        XCTAssertEqual(controller.diff.hunks.viewer(ofHunk: 0)?.sidewaysOffset, 200)
-    }
-
-    /// A drag past the hunk's bottom used to scroll its text up inside the hunk and show empty rows below.
-    func testHunkTextStaysAtTheTopOfItsHunk() throws {
-        let viewer = try XCTUnwrap(controller.diff.hunks.viewer(ofHunk: 0))
-        viewer.scroll.contentView.scroll(to: NSPoint(x: 0, y: 3 * Theme.TextViewer.lineHeight))
-        XCTAssertEqual(viewer.scroll.contentView.bounds.minY, 0)
     }
 
     /// The diff is read again whenever the app becomes active; the same text must keep the hunks, or a click that activates the app ends the selection it starts.
@@ -160,20 +137,45 @@ final class DiffLineActionsTests: XCTestCase {
         let viewer = try select(from: "one", to: "ONE")
         controller.diff.reload()
         try await waitUntil { !self.controller.diff.model.isReading }
-        XCTAssertTrue(controller.diff.hunks.viewer(ofHunk: 0) === viewer)
         XCTAssertEqual(viewer.selectedText, "one\nONE")
     }
 
+    /// With every line between two hunks shown, a selection goes on across both and stages what it holds of each; hidden lines or another file end it.
+    func testASelectionCrossesHunksOnceNothingIsHiddenBetweenThem() async throws {
+        let lines = (1...30).map { "line \($0)" }
+        try repo.commit("long", file: "g.txt", contents: lines.joined(separator: "\n") + "\n")
+        try repo.write("g.txt", lines.map { $0 == "line 5" || $0 == "line 20" ? $0.uppercased() : $0 }.joined(separator: "\n") + "\n")
+        let diff = controller.diff
+        controller.openFile(FileSelection(path: "g.txt", originalPath: nil, source: .unstaged))
+        try await waitUntil { diff.selection?.path == "g.txt" && diff.hunkCount == 2 }
+        func selectFromFirstToSecondHunk() {
+            let text = diff.viewer.textView.string as NSString
+            let start = text.range(of: "LINE 5").location
+            diff.viewer.textView.selectionManager.setSelectedRange(NSRange(location: start, length: 0))
+            diff.viewer.textView.selectionManager.setSelectedRange(NSRange(location: start, length: NSMaxRange(text.range(of: "LINE 20")) - start))
+        }
+        selectFromFirstToSecondHunk()
+        XCTAssertEqual(Array(diff.text.selectedLines.keys), [0], "the lines between are hidden")
+
+        diff.expandGap(1, .up, of: diff.files[0])
+        try await waitUntil { diff.file?.gaps.hidden[1] == 0 }
+        selectFromFirstToSecondHunk()
+        XCTAssertEqual(diff.text.selectedLines.keys.sorted(), [0, 1])
+        XCTAssertEqual(diff.viewer.selectedText, (["LINE 5"] + lines[5..<19] + ["line 20", "LINE 20"]).joined(separator: "\n"), "the header between is no text")
+        diff.runHunkAction(1)
+        try await waitUntil { (try? self.repo.git("diff", "--cached", "--numstat")) == "2\t1\tg.txt" }
+    }
+
     func testReadingTheSameFileAgainKeepsTheWholeFileSelection() async throws {
-        controller.diff.switchMode(to: .file)
-        try await waitUntil { self.controller.diff.fileViewer.content != nil }
-        let viewer = controller.diff.fileViewer
+        controller.diff.switchMode(to: .file, of: controller.diff.files[0])
+        try await waitUntil { self.controller.diff.hunkCount > 0 && self.controller.diff.text.text.hunks[0].block == nil }
+        let viewer = controller.diff.viewer
         let text = viewer.textView.string as NSString
         viewer.textView.selectionManager.setSelectedRanges([text.range(of: "two")])
         controller.diff.reload()
         try await waitUntil { !self.controller.diff.model.isReading }
         XCTAssertEqual(viewer.selectedText, "two")
-        controller.diff.switchMode(to: .diff)
+        controller.diff.switchMode(to: .diff, of: controller.diff.files[0])
     }
 
     /// The file changed on disk after its diff was read, so its lines no longer fit the hunks: the gaps close, and the selected lines can still be staged.
@@ -183,14 +185,13 @@ final class DiffLineActionsTests: XCTestCase {
         try repo.write("g.txt", lines.map { $0 == "line 30" ? "LINE 30" : $0 }.joined(separator: "\n") + "\n")
         let diff = controller.diff
         controller.openFile(FileSelection(path: "g.txt", originalPath: nil, source: .unstaged))
-        try await waitUntil { diff.selection?.path == "g.txt" && diff.hunks.viewer(ofHunk: 0) != nil }
+        try await waitUntil { diff.selection?.path == "g.txt" && diff.hunkCount == 1 }
         try repo.git("checkout", "--", "g.txt")
-        diff.expandGap(0, .up)
-        try await waitUntil { diff.gaps.hidden.isEmpty }
-        try await waitUntil { diff.hunks.viewer(ofHunk: 0) != nil }
+        diff.expandGap(0, .up, of: diff.files[0])
+        try await waitUntil { diff.file?.gaps.hidden.isEmpty == true }
 
         _ = try select(from: "line 30", to: "LINE 30")
-        XCTAssertEqual(diff.hunks.header(ofHunk: 0)?.action.title, "Stage Lines")
-        XCTAssertEqual(diff.hunks.header(ofHunk: 0)?.action.isEnabled, true)
+        XCTAssertEqual(diff.text.header(ofHunk: 0)?.action.title, "Stage Lines")
+        XCTAssertEqual(diff.text.header(ofHunk: 0)?.action.isEnabled, true)
     }
 }

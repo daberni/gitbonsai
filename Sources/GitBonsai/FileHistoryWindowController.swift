@@ -25,7 +25,7 @@ final class FileHistoryWindowController: NSWindowController, NSWindowDelegate, N
         self.copier = copier
         model = FileHistoryModel(state: context.model.state, start: start)
         let diffModel = DiffViewModel(worktree: context.model.state.worktree, trace: context.app.trace, preferences: DiffPreferences(defaults: context.app.persistence.defaults))
-        diff = DiffViewController(staging: staging, model: diffModel, placement: .window)
+        diff = DiffViewController(staging: staging, model: diffModel, offersBlame: true)
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: Theme.FileHistory.windowSize), styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         super.init(window: window)
 
@@ -44,6 +44,7 @@ final class FileHistoryWindowController: NSWindowController, NSWindowDelegate, N
         }
         diff.onStepFile = { [weak self] offset in self?.list.moveSelection(by: offset) }
         diff.onWrapsLinesChange = { [settings] in settings.wrapsLines = $0 }
+        diff.onOptionsChange = { [settings] in settings.diffOptions = $0 }
         diff.blame.onSelect = { [weak self] origin, line in self?.show(origin, line: line) }
         diff.blame.menuItems = { [weak self] origin in self?.blameItems(origin) ?? [] }
         applySettings()
@@ -76,7 +77,8 @@ final class FileHistoryWindowController: NSWindowController, NSWindowDelegate, N
     }
 
     private func applySettings() {
-        diff.wrapping = settings.wrapsLines ? .view : .none
+        diff.wrapsLines = settings.wrapsLines
+        diff.changeOptions(to: settings.diffOptions)
     }
 
     // MARK: Following the model
@@ -110,7 +112,7 @@ final class FileHistoryWindowController: NSWindowController, NSWindowDelegate, N
         // Mode and options belong to the window, not to one commit.
         if let shown { diff.model.keepSettings(in: [shown: selection]) } else if diff.blame.isOn { diff.model.start(selection, in: .file) }
         shown = selection
-        diff.show(selection) { [weak self] in
+        diff.show([selection]) { [weak self] in
             if let line { self?.diff.reveal(line: line) }
         }
     }

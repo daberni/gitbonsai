@@ -96,6 +96,31 @@ enum Fixtures {
         return url
     }
 
+    /// A repository with `files` changed Swift files of `lines` lines: one line in every `spacing` changes, a hunk of its own each, or without it all lines but the first are new.
+    static func changedFiles(_ name: String, files: Int, lines: Int, spacing: Int?) async throws -> URL {
+        let url = directory.appendingPathComponent("changed-\(name)")
+        let ready = directory.appendingPathComponent("changed-\(name).ready")
+        if FileManager.default.fileExists(atPath: ready.path) { return url }
+        try? FileManager.default.removeItem(at: url)
+        log("Generating \(url.path) …")
+        let git = URL(fileURLWithPath: "/usr/bin/git")
+        let identity = ["-c", "user.name=Bench", "-c", "user.email=bench@example.com", "-c", "commit.gpgsign=false"]
+        func write(changed: Bool) throws {
+            for file in 0..<files {
+                let count = spacing == nil && !changed ? 1 : lines
+                let text = (0..<count).map { line in "    let value\(line) = input\(file).reduce(\(changed && spacing.map { spacing in line % spacing == spacing / 2 } == true ? 1 : 0)) { $0 + $1 } // sums up what came in" }
+                try (text.joined(separator: "\n") + "\n").write(to: url.appendingPathComponent("File\(file).swift"), atomically: false, encoding: .utf8)
+            }
+        }
+        try run(git, ["init", "-q", "-b", "main", url.path])
+        try write(changed: false)
+        try run(git, ["add", "-A"], in: url)
+        try run(git, identity + ["commit", "-q", "-m", "Start"], in: url)
+        try write(changed: true)
+        FileManager.default.createFile(atPath: ready.path, contents: Data())
+        return url
+    }
+
     /// Runs `executable` and returns its standard output; fails on a non-zero exit.
     @discardableResult
     static func run(_ executable: URL, _ arguments: [String], in directory: URL? = nil) throws -> Data {

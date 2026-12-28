@@ -1,7 +1,6 @@
 import GitBonsaiCore
 import AppKit
 import GitEngine
-import TextViewerModel
 
 /// Whether the whole file shows who last changed each line, what git answered, and what a click or the context menu on it does.
 @MainActor
@@ -24,52 +23,8 @@ final class DiffBlame {
         clear()
         switch result {
         case .success(let blame): shown = blame
-        case .failure(let error): failure = DiffViewController.message(of: error)
+        case .failure(let error): failure = DiffFile.text(of: error)
         }
-    }
-}
-
-/// The "Blame" mode of the history window: the file as the shown version left it, without its changes, and beside each line who last changed it.
-extension DiffViewController {
-    /// Blame shows a text that exists in the version shown.
-    var showsBlame: Bool {
-        guard blame.isOn, mode == .file, images == nil || imageMode == .text, let diff else { return false }
-        return !diff.isBinary && !diff.isDeleted
-    }
-
-    /// The lines come from the read of the whole file, so they show before git has found who made them.
-    func showBlame() {
-        guard let selection, !blame.isOn else { return }
-        blame.isOn = true
-        if mode == .file { model.retry() } else { model.setMode(.file, of: selection, isChoice: false) }
-    }
-
-    func blameContent() -> TextViewer.Content {
-        let lines = fileLines.filter { $0.kind != .removed }
-        let document = TextDocument(lines: lines.map(\.text), carriageReturns: lines.count(where: \.carriageReturn))
-        let commit: ObjectName? = if case .commit(let commit, _) = selection?.source { commit.id } else { nil }
-        return TextViewer.Content(document: document, language: selection.flatMap { SyntaxLanguage(path: $0.path) }, decorations: [:], sideColumn: BlameSideColumn(blame: blame, commit: commit))
-    }
-
-    func applyBlame(_ result: Result<Blame, any Error>, of selection: FileSelection) {
-        guard self.selection == selection, showsBlame else { return }
-        blame.take(result)
-        if pane == .file {
-            showFileNotice()
-            fileViewer.gutter.contentReplaced()
-        } else if let failure = blame.failure {
-            showContent(insteadOfLines: Self.failureContent(failure, title: String(localized: "diff.failed.blameTitle", defaultValue: "The blame could not be read", bundle: .module)), scrolling: .keep)
-        } else if let lines = blame.shown?.lines, !lines.isEmpty {
-            // git's diff of a file that was only renamed has no lines; the blame has them all.
-            fileLines = lines.enumerated().map { DiffLine(kind: .context, text: $1.text, oldNumber: $0 + 1, newNumber: $0 + 1, carriageReturn: $1.carriageReturn) }
-            showContent(insteadOfLines: nil, scrolling: .start(sideways: true))
-        }
-    }
-
-    /// Scrolls the blamed file to a line, with a few lines above it.
-    func reveal(line number: Int) {
-        guard pane == .file, showsBlame else { return }
-        fileViewer.scrollToTop(line: max(number - 1 - Theme.Blame.linesAbove, 0), resettingSideways: false)
     }
 }
 
@@ -85,19 +40,24 @@ final class BlameSideColumn: TextViewerSideColumn {
     }
 
     private let blame: DiffBlame
+    /// The line of the text the file starts with, below any notices.
+    private let firstLine: Int
     /// The commit the lines belong to; its own lines lead nowhere else.
     private let commit: ObjectName?
     /// The blocks of git's answer, in the order of the lines.
     private var blocks: [Block]?
 
-    init(blame: DiffBlame, commit: ObjectName?) {
-        self.blame = blame
-        self.commit = commit
+    init(file: DiffFile, firstLine: Int) {
+        blame = file.blame
+        self.firstLine = firstLine
+        commit = if case .commit(let commit, _) = file.selection.source { commit.id } else { nil }
     }
 
     var width: CGFloat { B.columnWidth + Theme.Diff.numberColumn }
 
-    func draw(line index: Int, in rect: CGRect) {
+    func draw(line textLine: Int, in rect: CGRect) {
+        let index = textLine - firstLine
+        guard index >= 0 else { return }
         let number = NSAttributedString(string: "\(index + 1)", attributes: [.font: Theme.mono, .foregroundColor: Theme.inkFaint])
         let size = number.size()
         number.draw(at: CGPoint(x: rect.minX + width - Theme.Diff.textInset - size.width, y: rect.minY + (rect.height - size.height) / 2))
@@ -119,13 +79,14 @@ final class BlameSideColumn: TextViewerSideColumn {
         draw(commit.short, font: Theme.monoSmall, color: Theme.inkFaint, in: sha)
     }
 
-    func target(line index: Int, x: CGFloat) -> TextViewerSideTarget? {
+    func target(line textLine: Int, x: CGFloat) -> TextViewerSideTarget? {
+        let index = textLine - firstLine
         guard x < B.columnWidth, let answer = blame.shown, let block = block(at: index) else { return nil }
         let origin = answer.origins[block.origin]
         guard let commit = origin.commit else { return nil }
         let toolTip = [origin.subject, "\(origin.authorName) · \(DateText.exact(origin.authorDate))", commit.rawValue].joined(separator: "\n")
         let line = answer.lines[index].originalNumber
-        return TextViewerSideTarget(lines: block.lines, width: B.columnWidth, toolTip: toolTip, onClick: commit == self.commit ? nil : { [blame] in blame.onSelect?(origin, line) }, menuItems: { [blame] in blame.menuItems?(origin) ?? [] })
+        return TextViewerSideTarget(lines: (block.lines.lowerBound + firstLine)...(block.lines.upperBound + firstLine), width: B.columnWidth, toolTip: toolTip, onClick: commit == self.commit ? nil : { [blame] in blame.onSelect?(origin, line) }, menuItems: { [blame] in blame.menuItems?(origin) ?? [] })
     }
 
     private func block(at index: Int) -> Block? {

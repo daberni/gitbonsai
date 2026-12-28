@@ -13,13 +13,4 @@ extension NSEvent {
         }
         return NSEvent(cgEvent: copy)
     }
-
-    /// A nested scroll view takes the sideways part of `event` and hands the vertical part to `outer`; a diagonal gesture moves both.
-    static func split(_ event: NSEvent, sideways: (NSEvent) -> Void, vertical: (NSEvent) -> Void) {
-        let dx = event.scrollingDeltaX
-        let dy = event.scrollingDeltaY
-        guard dx != 0, dy != 0 else { return dy != 0 ? vertical(event) : sideways(event) }
-        if let part = event.scrollingAxis(.horizontal) { sideways(part) }
-        if let part = event.scrollingAxis(.vertical) { vertical(part) }
-    }
 }
