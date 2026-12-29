@@ -35,6 +35,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - The count of files and lines above a file list keeps its colours when it is clicked.
 - The file list scrolls exactly to its last row after a folder in it was opened or closed.
 - Wrap lines also wraps a diff that was scrolled when it was turned on.
+- Typing in the result of the merge window keeps the caret, stays in view past the right edge and can be undone, and lines keep their own line endings.
 
 ## [0.9.0] - 2026-12-27
 

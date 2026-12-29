@@ -7,14 +7,14 @@ struct TextDocumentTests {
         let document = TextDocument(data: Data("one\r\ntwo\r\nthree\r\n".utf8))
         #expect(document.text == "one\ntwo\nthree")
         #expect(document.lineCount == 3)
-        #expect(document.lineEndings == .crlf)
+        #expect(document.carriageReturns == IndexSet(0..<3))
         #expect(!document.missingFinalNewline)
     }
 
     @Test func mixedEndingsAndAMissingFinalNewline() {
         let document = TextDocument(data: Data("a\r\nb\nc".utf8))
         #expect(document.text == "a\nb\nc")
-        #expect(document.lineEndings == .mixed)
+        #expect(document.carriageReturns == [0])
         #expect(document.missingFinalNewline)
     }
 
@@ -141,6 +141,34 @@ struct SyntaxHighlighterTests {
         let spans = await highlighter.spans(in: range)
         #expect(!spans.isEmpty)
         #expect(spans.allSatisfy { NSIntersectionRange($0.range, range).length > 0 })
+    }
+
+    /// Several edits at once, across lines and beside characters of two UTF-16 units; the last one opens a comment that changes everything below it.
+    @Test func anUpdatedTreeColoursLikeANewOne() async throws {
+        var document = TextDocument(lines: (0..<1500).map { "let value\($0) = \"🙂 text\" // note" })
+        let highlighter = try #require(await SyntaxHighlighter.make(for: document, language: .swift))
+        let end = document.length
+        let batches: [[(NSRange, String)]] = [
+            [(NSRange(location: 4, length: 5), "name"), (NSRange(location: 300, length: 90), "func a() {\n}\n"), (NSRange(location: end - 100, length: 0), "\n\n")],
+            [(NSRange(location: 40, length: 0), "\"")],
+            [(NSRange(location: 0, length: 0), "/* ")],
+        ]
+        for batch in batches {
+            let before = await highlighter.spans(in: NSRange(location: 0, length: document.length))
+            let edits = batch.map { document.replace($0.0, with: $0.1) }
+            let changed = await highlighter.update(to: document.text, after: edits)
+            let whole = NSRange(location: 0, length: document.length)
+            let fresh = try #require(await SyntaxHighlighter.make(for: document, language: .swift))
+            let expected = await fresh.spans(in: whole)
+            #expect(await highlighter.spans(in: whole) == expected)
+            // Beyond the edits and the reported ranges the colours are the ones from before, moved along.
+            if batch.count == 1, let edit = edits.first {
+                let touched = changed + [document.range(ofLine: edit.newEnd.line)]
+                let delta = batch[0].1.utf16.count - batch[0].0.length
+                let moved = Set(before.map { SyntaxSpan(range: NSRange(location: $0.range.location + ($0.range.location >= batch[0].0.location ? delta : 0), length: $0.range.length), token: $0.token) })
+                for span in expected where !moved.contains(span) { #expect(touched.contains { NSIntersectionRange($0, span.range).length > 0 }) }
+            }
+        }
     }
 
     @Test func unknownLanguageOrOversizedFileHasNoHighlighter() async {

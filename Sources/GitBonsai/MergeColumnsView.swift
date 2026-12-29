@@ -9,8 +9,8 @@ final class MergeColumnsView: NSView {
     typealias M = Theme.Conflict
     /// A connector button was clicked: the change, the side and what the button does.
     var onAction: ((Int, ConflictSide, MergeColumnsModel.Action) -> Void)?
-    /// The result as the user typed it, line by line.
-    var onEdit: (([String]) -> Void)?
+    /// The user typed into the result: the lines that went, and those in their place.
+    var onEdit: ((_ removed: Range<Int>, _ inserted: [String]) -> Void)?
 
     private let oursViewer = TextViewer()
     private let resultViewer = TextViewer()
@@ -23,8 +23,6 @@ final class MergeColumnsView: NSView {
     private var isSyncing = false
     private var model: MergeColumnsModel?
     private var language: SyntaxLanguage?
-    /// Whether the result ends its lines with CR LF; typed lines get the same ending.
-    private var resultUsesCarriageReturns = false
 
     init() {
         super.init(frame: .zero)
@@ -33,7 +31,7 @@ final class MergeColumnsView: NSView {
         resultViewer.caretLineWash = Theme.ink.withAlphaComponent(M.caretLineTint)
         oursViewer.alphaValue = M.sideDim
         theirsViewer.alphaValue = M.sideDim
-        resultViewer.onTextChange = { [weak self] text in self?.typed(text) }
+        resultViewer.onTextChange = { [weak self] in self?.typed($0) }
         oursViewer.textView.setAccessibilityIdentifier("conflict.column.ours")
         resultViewer.textView.setAccessibilityIdentifier("conflict.column.result")
         theirsViewer.textView.setAccessibilityIdentifier("conflict.column.theirs")
@@ -96,17 +94,15 @@ final class MergeColumnsView: NSView {
     /// Shows the decisions; the result keeps the caret and scroll position while its text is the one already shown, as after typing.
     func show(_ resolution: MergeResolution, sides: ConflictSides, path: String, showsInvisibles: Bool) {
         let model = MergeColumnsModel(resolution)
-        let isFirst = self.model == nil
         self.model = model
         language = SyntaxLanguage(path: path)
         oursCaption.setText(RefString(LocalizedStringResource("conflict.side.ours", defaultValue: "Ours \(sides.ours)", bundle: .module)))
         resultCaption.attributedStringValue = Self.resultCaption(open: resolution.openConflicts)
         theirsCaption.setText(RefString(LocalizedStringResource("conflict.side.theirs", defaultValue: "Theirs \(sides.theirs)", bundle: .module)))
-        resultUsesCarriageReturns = model.result.contains { $0.hasSuffix("\r") }
         for column in MergeColumnsModel.Column.allCases {
             let content = content(of: column, in: model, showsInvisibles: showsInvisibles)
             let viewer = viewer(of: column)
-            if !isFirst && viewer.content?.document.text == content.document.text { viewer.follow(content) } else { keepingOffset(of: viewer) { viewer.show(content) } }
+            if viewer.content?.document.text == content.document.text { viewer.redecorate(with: content) } else { keepingOffset(of: viewer) { viewer.show(content) } }
         }
         oursConnector.show(model.changes, sides: sides)
         theirsConnector.show(model.changes, sides: sides)
@@ -125,7 +121,7 @@ final class MergeColumnsView: NSView {
 
     private func content(of column: MergeColumnsModel.Column, in model: MergeColumnsModel, showsInvisibles: Bool) -> TextViewer.Content {
         let raw = model.lines(of: column)
-        let carriageReturns = raw.filter { $0.hasSuffix("\r") }.count
+        let carriageReturns = IndexSet(raw.indices.filter { raw[$0].utf8.last == 0x0D })
         let lines = raw.map { $0.hasSuffix("\r") ? String($0.dropLast()) : $0 }
         var decorations: [Int: TextViewerDecoration] = [:]
         func decorate(_ line: Int, wash: NSColor?, gutterWash: NSColor?) {
@@ -213,10 +209,15 @@ final class MergeColumnsView: NSView {
         return caption
     }
 
-    private func typed(_ text: String) {
-        var lines = text.components(separatedBy: "\n")
-        if resultUsesCarriageReturns { lines = lines.map { $0 + "\r" } }
-        onEdit?(lines)
+    private func typed(_ edit: TextEdit) {
+        guard let result = model?.result, let document = resultViewer.content?.document else { return }
+        // An empty text has no line in the result, where the text view counts one.
+        let isWhole = result.isEmpty || document.text.isEmpty
+        let removed = isWhole ? 0..<result.count : edit.oldLines
+        let lines = document.text.isEmpty ? 0..<0 : isWhole ? 0..<document.lineCount : edit.newLines
+        let text = document.text as NSString
+        let inserted = lines.map { text.substring(with: document.range(ofLine: $0)) + (document.carriageReturns.contains($0) ? "\r" : "") }
+        onEdit?(removed, inserted)
     }
 
     // MARK: Scrolling

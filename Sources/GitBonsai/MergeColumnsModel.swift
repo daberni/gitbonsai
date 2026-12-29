@@ -129,7 +129,7 @@ struct MergeColumnsModel {
         }
         let resultTint: Tint? = if isOpen {
             .conflict
-        } else if state.merged != nil || state.taken.count > 1 {
+        } else if state.replacement != nil || state.taken.count > 1 {
             .mixed
         } else if state.taken == [.ours] {
             .ours
@@ -139,13 +139,13 @@ struct MergeColumnsModel {
             nil
         }
         let pending: Pending? = {
-            guard !isConflict, state.taken.isEmpty, state.merged == nil else { return nil }
+            guard !isConflict, state.taken.isEmpty, state.replacement == nil else { return nil }
             let side: Tint = change.ours != change.base ? .ours : .theirs
             let lines = side == .ours ? change.ours : change.theirs
             let kind: Pending.Kind = lines.isEmpty ? .deletion : (change.base.isEmpty ? .addition : .modification)
             return Pending(side: side, kind: kind)
         }()
-        let resultSources: [Tint]? = state.merged == nil && state.taken.count > 1
+        let resultSources: [Tint]? = state.replacement == nil && state.taken.count > 1
             ? state.taken.flatMap { side in Array(repeating: side == .ours ? Tint.ours : .theirs, count: change.lines(of: side).count) }
             : nil
         return Change(

@@ -24,21 +24,32 @@ struct TextViewerRow {
 extension LinePositions {
     /// The lines of `document` in the viewer's font, wrapped at `width`, without laying the text out. The rows must be the ones CodeEditTextView draws, so its own typesetter counts them where a line holds more than plain ASCII; for that, which is most of any source file, the same rule is worked out in columns, since every step of a resize counts all lines anew.
     init(_ document: TextDocument, wrappedAt width: CGFloat) {
+        self.init(rowCounts: Self.rowCounts(ofLines: 0..<document.lineCount, of: document, wrappedAt: width), rowHeight: Theme.TextViewer.lineHeight, wrapWidth: width)
+    }
+
+    /// The positions after an edit that made `newLines` of `document` out of `oldLines`; only those are counted.
+    func replacing(_ oldLines: Range<Int>, with newLines: Range<Int>, of document: TextDocument) -> LinePositions {
+        replacing(oldLines, withRowCounts: wrapWidth.map { Self.rowCounts(ofLines: newLines, of: document, wrappedAt: $0) } ?? Array(repeating: 1, count: newLines.count))
+    }
+
+    private static func rowCounts(ofLines lines: Range<Int>, of document: TextDocument, wrappedAt width: CGFloat) -> [Int] {
+        guard let first = lines.first, let last = lines.last else { return [] }
         let attributes: [NSAttributedString.Key: Any] = [.font: Theme.mono]
         let advance = NSAttributedString(string: "0", attributes: attributes).size().width
         let tabWidth = NSAttributedString(string: "\t", attributes: attributes).size().width
-        let rowHeight = Theme.TextViewer.lineHeight
-        let display = TextLine.DisplayData(maxWidth: width, lineHeightMultiplier: 1, estimatedLineHeight: rowHeight, breakStrategy: .word)
+        let display = TextLine.DisplayData(maxWidth: width, lineHeightMultiplier: 1, estimatedLineHeight: Theme.TextViewer.lineHeight, breakStrategy: .word)
         let text = document.text as NSString
-        let units = Array(document.text.utf16)
+        let start = document.lineStarts[first]
+        let utf16 = document.text.utf16
+        let lower = utf16.index(utf16.startIndex, offsetBy: start)
+        let units = Array(utf16[lower..<utf16.index(lower, offsetBy: document.range(ofLine: last).upperBound - start)])
         let typesetter = Typesetter()
-        let rowCounts = (0..<document.lineCount).map { line in
+        return lines.map { line in
             let range = document.range(ofLine: line)
-            if let rows = Self.rowCount(ofPlain: units[range.location..<NSMaxRange(range)], width: width, advance: advance, tabWidth: tabWidth) { return rows }
+            if let rows = rowCount(ofPlain: units[(range.location - start)..<(range.upperBound - start)], width: width, advance: advance, tabWidth: tabWidth) { return rows }
             typesetter.typeset(NSAttributedString(string: text.substring(with: range), attributes: attributes), documentRange: NSRange(location: 0, length: range.length), displayData: display, markedRanges: nil)
             return max(typesetter.lineFragments.count, 1)
         }
-        self.init(rowCounts: rowCounts, rowHeight: rowHeight, wrapWidth: width)
     }
 
     /// The rows of a line of printable ASCII, whose characters are all equally wide, by CodeEditTextView's rule: a row ends after the last space or punctuation mark among its last 100 characters, or where it is full. nil for a line with other characters, or with tabs unless it takes one row even with every tab at its widest.
@@ -72,14 +83,26 @@ extension LinePositions {
 extension TextLayoutManager {
     /// Gives the lines whose number of rows changed their new height.
     func takeHeights(from positions: LinePositions, replacing before: LinePositions) {
-        // Another number of lines leaves no line comparable, so each one is checked.
-        let sameLines = positions.lineCount == before.lineCount
-        for line in 0..<positions.lineCount where !sameLines || positions.height(ofLine: line) != before.height(ofLine: line) {
-            guard let position = lineStorage.getLine(atIndex: line) else { break }
-            let change = positions.height(ofLine: line) - position.height
-            if change != 0 { lineStorage.update(atOffset: position.range.location, delta: 0, deltaHeight: change) }
+        for line in 0..<positions.lineCount where positions.height(ofLine: line) != before.height(ofLine: line) {
+            guard takeHeight(ofLine: line, from: positions) else { break }
         }
         setNeedsLayout()
+    }
+
+    /// Gives the lines of an edit their height.
+    func takeHeights(ofLines lines: Range<Int>, from positions: LinePositions) {
+        for line in lines {
+            guard takeHeight(ofLine: line, from: positions) else { break }
+        }
+        setNeedsLayout()
+    }
+
+    /// False past the last line.
+    private func takeHeight(ofLine line: Int, from positions: LinePositions) -> Bool {
+        guard let position = lineStorage.getLine(atIndex: line) else { return false }
+        let change = positions.height(ofLine: line) - position.height
+        if change != 0 { lineStorage.update(atOffset: position.range.location, delta: 0, deltaHeight: change) }
+        return true
     }
 
     /// Gives lines of text that keep room for something else their new height.

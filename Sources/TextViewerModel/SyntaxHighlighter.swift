@@ -48,16 +48,20 @@ public struct SyntaxSpan: Sendable, Hashable {
     }
 }
 
-/// The document parsed once off the main thread; highlights are queried for a range at a time, the range in view, so a large file costs only what is shown.
+/// The document parsed off the main thread, once and then again only around each edit; highlights are queried for a range at a time, the range in view, so a large file costs only what is shown.
 public actor SyntaxHighlighter {
     /// Larger files show as plain text: parsing them costs more than colour is worth.
     private static let maximumLength = 4 * 1024 * 1024
+    /// tree-sitter counts bytes, and it reads UTF-16.
+    fileprivate static let unitSize = 2
 
-    private let tree: Tree
+    private let language: SyntaxLanguage
+    private var tree: Tree
     private let query: Query
-    private let text: String
+    private var text: String
 
-    private init(tree: Tree, query: Query, text: String) {
+    private init(language: SyntaxLanguage, tree: Tree, query: Query, text: String) {
+        self.language = language
         self.tree = tree
         self.query = query
         self.text = text
@@ -70,7 +74,23 @@ public actor SyntaxHighlighter {
         guard let query = try? language.query() else { return nil }
         let parser = Parser()
         guard (try? parser.setLanguage(Language(language.grammar))) != nil, let parsed = parser.parse(text), let tree = parsed.copy() else { return nil }
-        return SyntaxHighlighter(tree: tree, query: query, text: text)
+        return SyntaxHighlighter(language: language, tree: tree, query: query, text: text)
+    }
+
+    /// Takes over the text as it is after `edits`, given in their order, and returns the ranges in it whose colours may differ beside the edited text itself.
+    public func update(to text: String, after edits: [TextEdit]) -> [NSRange] {
+        self.text = text
+        let parser = Parser()
+        guard let edited = tree.mutableCopy(), (try? parser.setLanguage(Language(language.grammar))) != nil else { return [] }
+        for edit in edits { edited.edit(InputEdit(edit)) }
+        let units = text.utf16
+        let parsed = parser.parse(tree: edited) { byte, _ in
+            guard let start = units.index(units.startIndex, offsetBy: byte / Self.unitSize, limitedBy: units.endIndex) else { return nil }
+            return Array(units[start...].prefix(2048)).withUnsafeBytes { Data($0) }
+        }
+        guard let parsed, let tree = parsed.copy() else { return [] }
+        self.tree = tree
+        return edited.changedRanges(from: tree).map { NSRange(location: Int($0.bytes.lowerBound) / Self.unitSize, length: $0.bytes.count / Self.unitSize) }
     }
 
     /// Spans inside `range`, less specific ones first so a more specific capture of the same text wins when they are applied in order.
@@ -83,5 +103,20 @@ public actor SyntaxHighlighter {
             guard let token = SyntaxToken(capture: highlight.nameComponents) else { return nil }
             return SyntaxSpan(range: highlight.range, token: token)
         }
+    }
+}
+
+private extension InputEdit {
+    init(_ edit: TextEdit) {
+        func point(_ position: TextPosition) -> Point { Point(row: position.line, column: position.column * SyntaxHighlighter.unitSize) }
+        let start = edit.range.location * SyntaxHighlighter.unitSize
+        self.init(
+            startByte: start,
+            oldEndByte: start + edit.range.length * SyntaxHighlighter.unitSize,
+            newEndByte: start + edit.newLength * SyntaxHighlighter.unitSize,
+            startPoint: point(edit.start),
+            oldEndPoint: point(edit.oldEnd),
+            newEndPoint: point(edit.newEnd)
+        )
     }
 }

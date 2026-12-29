@@ -97,7 +97,7 @@ final class ConflictFileView: NSView {
 
     func show(_ conflict: Conflict, changes: FileDiff?) {
         let lines = changes?.hunks.flatMap(\.lines) ?? Self.plainLines(of: conflict)
-        let document = TextDocument(lines: lines.map(\.text), carriageReturns: lines.filter(\.carriageReturn).count)
+        let document = TextDocument(lines: lines.map(\.text), carriageReturns: IndexSet(lines.indices.filter { lines[$0].carriageReturn }))
         // The text view counts one line in an empty file, which has none.
         let line = { (index: Int) -> DiffLine? in lines.indices.contains(index) ? lines[index] : nil }
         viewer.show(TextViewer.Content(document: document, language: SyntaxLanguage(path: conflict.path), decoration: { line($0).flatMap { TextViewerDecoration($0.kind) } }, sideColumn: DiffSideColumn(line: line)))

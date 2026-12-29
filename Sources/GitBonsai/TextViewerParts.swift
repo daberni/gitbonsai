@@ -3,7 +3,7 @@ import AppKit
 import CodeEditTextView
 import TextViewerModel
 
-/// The text itself: CodeEditTextView, read-only, with the viewer's keys for find and go to line while it has the focus.
+/// The text itself: CodeEditTextView with the viewer's keys for find and go to line while it has the focus.
 final class ViewerTextView: TextView {
     weak var viewer: TextViewer?
 
@@ -12,12 +12,20 @@ final class ViewerTextView: TextView {
 
     override func becomeFirstResponder() -> Bool {
         focusChanged()
-        return super.becomeFirstResponder()
+        let accepted = super.becomeFirstResponder()
+        // The library removes the caret with the focus and brings it back only once it moves.
+        selectionManager.setSelectedRanges(selectionManager.textSelections.map(\.range))
+        return accepted
     }
 
     override func resignFirstResponder() -> Bool {
         focusChanged()
         return super.resignFirstResponder()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        viewer?.colorCaret()
     }
 
     private func focusChanged() {
@@ -27,15 +35,25 @@ final class ViewerTextView: TextView {
 
     /// Plain text without colours, so a paste into an editor takes the code alone.
     override func copy(_ sender: AnyObject) {
-        guard let viewer, !viewer.isEditable else { return super.copy(sender) }
-        guard !viewer.selectedText.isEmpty else { return }
+        guard let viewer, !viewer.selectedText.isEmpty else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(viewer.selectedText, forType: .string)
     }
 
-    /// Read-only text offers Copy and what the caller adds, in place of the library's menu, whose Cut and Paste would do nothing; its `menu(for:)` cannot be overridden.
+    /// Without a selection the library would delete the character before the caret.
+    override func cut(_ sender: AnyObject) {
+        guard let viewer, viewer.isEditable, !viewer.selectedText.isEmpty else { return }
+        super.cut(sender)
+    }
+
+    override func paste(_ sender: AnyObject) {
+        guard let text = NSPasteboard.general.string(forType: .string) else { return }
+        insertText(TextDocument.withLineFeeds(text))
+    }
+
+    /// Cut and Paste where the text can be edited, Copy, and what the caller adds, in place of the library's menu, which is not localized; its `menu(for:)` cannot be overridden.
     override func rightMouseDown(with event: NSEvent) {
-        guard let viewer, !viewer.isEditable else { return super.rightMouseDown(with: event) }
+        guard let viewer else { return }
         let offset = offset(at: convert(event.locationInWindow, from: nil))
         let line = offset.flatMap { viewer.content?.document.line(atOffset: $0) }
         NSMenu.popUpContextMenu(contextMenu(of: viewer, clickedLine: line), with: event, for: self)
@@ -48,7 +66,9 @@ final class ViewerTextView: TextView {
 
     private func contextMenu(of viewer: TextViewer, clickedLine: Int?) -> NSMenu {
         let menu = NSMenu()
+        if viewer.isEditable { menu.addItem(withTitle: String(localized: "menu.edit.cut", defaultValue: "Cut", bundle: .module), action: #selector(cut(_:)), keyEquivalent: "x").target = self }
         menu.addItem(withTitle: String(localized: "menu.edit.copy", defaultValue: "Copy", bundle: .module), action: #selector(copy(_:)), keyEquivalent: "c").target = self
+        if viewer.isEditable { menu.addItem(withTitle: String(localized: "menu.edit.paste", defaultValue: "Paste", bundle: .module), action: #selector(paste(_:)), keyEquivalent: "v").target = self }
         let extra = viewer.contextMenuItems?(clickedLine) ?? []
         if !extra.isEmpty {
             menu.addItem(.separator())
@@ -75,7 +95,7 @@ final class ViewerTextView: TextView {
     // MARK: Accessibility
 
     /// What VoiceOver calls the text.
-    var label = String(localized: "files.viewer.accessibility.label", defaultValue: "File text", bundle: .module, comment: "Accessibility label of the read-only text viewer")
+    var label = String(localized: "files.viewer.accessibility.label", defaultValue: "File text", bundle: .module, comment: "Accessibility label of the text viewer")
 
     override func accessibilityLabel() -> String? { label }
 

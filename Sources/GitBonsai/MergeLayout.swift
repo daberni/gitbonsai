@@ -85,7 +85,7 @@ struct MergeLayout {
                 } else {
                     let result = resolution.result(at: index) ?? change.base
                     let state = resolution.states[index]
-                    let tint: Tint = state.merged != nil ? .resolved : state.taken == [.ours] ? .ours : state.taken == [.theirs] ? .theirs : .resolved
+                    let tint: Tint = state.replacement != nil ? .resolved : state.taken == [.ours] ? .ours : state.taken == [.theirs] ? .theirs : .resolved
                     if change.kind == .conflict {
                         text.actionRows[row] = Self.decidedActions(for: index, number: index + 1)
                         append([""], to: &text, from: &counter, numbered: false)

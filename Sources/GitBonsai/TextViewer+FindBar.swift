@@ -50,8 +50,25 @@ extension TextViewer {
         static func < (left: Place, right: Place) -> Bool { (left.y, left.viewer, left.offset) < (right.y, right.viewer, right.offset) }
     }
 
-    /// Runs a search and selects the first match after the caret.
+    /// Runs a search and goes to the first match after the caret.
     func search(_ query: String) {
+        collectMatches(of: query)
+        if found.isEmpty {
+            if !query.isEmpty { NSSound.beep() }
+            findBar.showCount(0, current: nil)
+        } else {
+            goToMatch(firstMatchAfterCaret)
+        }
+    }
+
+    /// Finds the matches again after an edit. The view stays where the user types, so no match is the current one.
+    func searchEditedText() {
+        guard let query = find?.query else { return }
+        collectMatches(of: query)
+        findBar.showCount(found.count, current: nil)
+    }
+
+    private func collectMatches(of query: String) {
         let viewers = viewersToSearch
         var places: [(place: Place, viewer: TextViewer, match: Int)] = []
         for (index, viewer) in viewers.enumerated() {
@@ -65,13 +82,15 @@ extension TextViewer {
         if viewers.count > 1 { places.sort { $0.place < $1.place } }
         found = places.map { FoundMatch(viewer: $0.viewer, match: $0.match) }
         currentFound = nil
-        if found.isEmpty {
-            if !query.isEmpty { NSSound.beep() }
-        } else {
-            let caret = caretPlace(in: viewers)
-            goToMatch(places.firstIndex { $0.place >= caret } ?? 0)
-        }
-        findBar.showCount(found.count, current: currentFound)
+    }
+
+    private var firstMatchAfterCaret: Int {
+        let viewers = viewersToSearch
+        let caret = caretPlace(in: viewers)
+        return found.firstIndex { match in
+            guard let range = match.viewer.find?.matches[match.match], let index = viewers.firstIndex(where: { $0 === match.viewer }) else { return false }
+            return Place(range.location, in: match.viewer, at: index) >= caret
+        } ?? 0
     }
 
     private func caretPlace(in viewers: [TextViewer]) -> Place {
@@ -83,9 +102,13 @@ extension TextViewer {
 
     /// The next match in either direction; wraps around the ends of the text.
     func findNext(forward: Bool) {
-        guard let currentFound, !found.isEmpty else {
+        guard !found.isEmpty else {
             if find?.query.isEmpty == false { NSSound.beep() }
             return
+        }
+        guard let currentFound else {
+            let following = firstMatchAfterCaret
+            return goToMatch(forward ? following : (following + found.count - 1) % found.count)
         }
         goToMatch((currentFound + (forward ? 1 : found.count - 1)) % found.count)
     }

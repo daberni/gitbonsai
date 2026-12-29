@@ -55,6 +55,8 @@ extension TextViewer {
         keepSelectionInScope()
         backdrop.needsDisplay = true
         onSelectionChange?(selections)
+        // Keys that only scroll change no selection and leave the view where it went.
+        if isEditable, NSApp.currentEvent?.type == .keyDown, let caret = textView.selectionManager.textSelections.first?.range.max { bringIntoView(caret) }
     }
 
     /// Cuts the selection off at the end of the scope it was started in. The ranges change in place, so the text view goes on extending the same selection.

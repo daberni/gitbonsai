@@ -38,7 +38,7 @@ final class MergeWindowController: NSWindowController, NSWindowDelegate {
             }
             session.current = change
         }
-        columns.onEdit = { [weak self] lines in self?.session.update { $0.edit(lines) } }
+        columns.onEdit = { [weak self] removed, inserted in self?.session.update { $0.edit(removed, with: inserted) } }
         observation = session.observe { [weak self] in self?.update() }
 
         let content = FillView(color: Theme.surface0)

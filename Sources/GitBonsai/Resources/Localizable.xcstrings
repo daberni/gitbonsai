@@ -12610,7 +12610,7 @@
       }
     },
     "files.viewer.accessibility.label" : {
-      "comment" : "Accessibility label of the read-only text viewer",
+      "comment" : "Accessibility label of the text viewer",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {

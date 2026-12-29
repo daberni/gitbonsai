@@ -56,8 +56,10 @@ final class TextViewer: NSView {
     var coveredRects: [CGRect] = [] {
         didSet { if coveredRects != oldValue { textView.window?.invalidateCursorRects(for: textView) } }
     }
-    /// The text after every edit, for an editable viewer; the caller answers with `follow(_:)`.
-    var onTextChange: ((String) -> Void)?
+    /// `content` holds the edited text, for an editable viewer; an undo reports all it changed as one edit.
+    var onTextChange: ((TextEdit) -> Void)?
+    /// The edit that `content` holds already while the text view has yet to finish it.
+    private var unfinishedEdit: TextEdit?
 
     let textView: ViewerTextView
     let scroll: NSScrollView = InsetScrollView()
@@ -110,6 +112,7 @@ final class TextViewer: NSView {
         super.init(frame: .zero)
         textView.viewer = self
         textView.delegate = self
+        textView.addStorageDelegate(self)
         textView.layoutManager.renderDelegate = rowRenderer
         // The text's coordinates start behind its padding, not at the view's edge: CodeEditTextView finds no character in a left inset of its own, so a drag over the gutter, which it takes for one at 0, would stop changing the selection.
         textView.setBoundsOrigin(NSPoint(x: -Theme.TextViewer.textInset, y: 0))
@@ -144,6 +147,10 @@ final class TextViewer: NSView {
         findBar.isHidden = true
         arrangeViews()
         NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: TextSelectionManager.selectionChangedNotification, object: textView.selectionManager)
+        NotificationCenter.default.addObserver(self, selector: #selector(finishEdit), name: TextView.textDidChangeNotification, object: textView)
+        for name in [NSNotification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+            NotificationCenter.default.addObserver(self, selector: #selector(finishEdit), name: name, object: textView.undoManager)
+        }
     }
 
     required init?(coder: NSCoder) { nil }
@@ -226,9 +233,14 @@ final class TextViewer: NSView {
         scroll.reflectScrolledClipView(scroll.contentView)
         guard let before, let after = textView.selectionManager.textSelections.first?.range else { return true }
         let movedEnd = after.location != before.location ? after.location : after.max
-        guard let rect = textView.layoutManager.rectForOffset(movedEnd) else { return true }
-        textView.scrollToVisible(rect.insetBy(dx: -Theme.TextViewer.textInset, dy: 0))
+        bringIntoView(movedEnd)
         return true
+    }
+
+    /// Scrolls no further than it takes to see the character at `offset`. CodeEditTextView scrolls to the caret itself, but that has no width, so nothing would move for one past the right edge.
+    func bringIntoView(_ offset: Int) {
+        guard let rect = textView.layoutManager.rectForOffset(offset) else { return }
+        textView.scrollToVisible(rect.insetBy(dx: -Theme.TextViewer.textInset, dy: 0))
     }
 
     private static let selectionKeys: Set<Int> = [kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow, kVK_Home, kVK_End, kVK_PageUp, kVK_PageDown]
@@ -272,22 +284,26 @@ final class TextViewer: NSView {
         return NSRange(location: lineRange.location + start, length: max(0, end - start))
     }
 
-    /// Lets the text be typed into; the context menu then offers the library's Cut, Copy and Paste.
+    /// Lets the text be typed into.
     var isEditable: Bool {
         get { textView.isEditable }
         set {
             textView.isEditable = newValue
-            textView.selectionManager.insertionPointColor = newValue ? Theme.ink : .clear
+            colorCaret()
         }
     }
 
-    /// Takes new decorations for a text the user just edited, keeping the caret, the selection and the scroll position; `content` must hold the text as it is now.
-    func follow(_ content: Content) {
-        guard content.document.text == textView.string else { return show(content) }
+    /// CodeEditTextView turns the colour of a new caret into a fixed one for the system's appearance, which need not be the window's.
+    func colorCaret() {
+        guard isEditable else { return textView.selectionManager.insertionPointColor = .clear }
+        textView.effectiveAppearance.performAsCurrentDrawingAppearance {
+            textView.selectionManager.insertionPointColor = NSColor(cgColor: Theme.ink.cgColor) ?? Theme.ink
+        }
+    }
+
+    /// Draws the shown text, which `content` must hold too, with other decorations; the caret, the selection and the scroll position stay.
+    func redecorate(with content: Content) {
         self.content = content
-        highlighting?.cancel()
-        highlighting = TextViewerHighlighting(viewer: self, document: content.document, language: content.language)
-        placeLines(of: content.document)
         refresh()
     }
 
@@ -315,13 +331,18 @@ final class TextViewer: NSView {
         renderSpacers(of: document)
         // Before the new width, at which the text view may lay lines out at once.
         if linePositions != before { textView.layoutManager.takeHeights(from: linePositions, replacing: before) }
-        let wrapWidth = linePositions.wrapWidth
-        if textView.wrapLines != (wrapWidth != nil) { textView.wrapLines = wrapWidth != nil }
-        if let wrapWidth { fitInsets(toWrapWidth: wrapWidth) } else { fitWidth(to: document) }
+        if textView.wrapLines != (linePositions.wrapWidth != nil) { textView.wrapLines = linePositions.wrapWidth != nil }
+        fitFrame(to: document)
+    }
+
+    private func fitFrame(to document: TextDocument) {
+        if let wrapWidth = linePositions.wrapWidth { fitInsets(toWrapWidth: wrapWidth) } else { fitWidth(to: document) }
         textView.updateFrameIfNeeded()
     }
 
     private func renderSpacers(of document: TextDocument) {
+        // Without spacers the renderer keeps no copy of the text, which every edit would have to duplicate.
+        guard content?.spacers.isEmpty == false else { return rowRenderer.spacerHeight = { _ in nil } }
         rowRenderer.spacerHeight = { [linePositions] offset in
             let line = document.line(atOffset: offset)
             return linePositions.isSpacer(line) ? linePositions.height(ofLine: line) : nil
@@ -451,7 +472,7 @@ final class TextViewer: NSView {
     /// CodeEditTextView 0.12.1 never records its widest line, so the text view would stay as wide as the view and not scroll sideways; the longest line's width goes into the right inset instead, which the text view adds to its width.
     private func fitWidth(to document: TextDocument) {
         let text = document.text as NSString
-        let longest = (0..<document.lineCount).map { document.range(ofLine: $0) }.max { $0.length < $1.length }
+        let longest = (0..<document.lineCount).max { document.range(ofLine: $0).length < document.range(ofLine: $1).length }.map(document.range(ofLine:))
         let width = longest.map { NSAttributedString(string: text.substring(with: $0), attributes: textView.typingAttributes).size().width.rounded(.up) } ?? 0
         setRightInset(2 * Theme.TextViewer.textInset + width)
     }
@@ -470,8 +491,44 @@ final class TextViewer: NSView {
     }
 }
 
+// MARK: - Editing
+
 extension TextViewer: @preconcurrency TextViewDelegate {
-    func textView(_ textView: TextView, didReplaceContentsIn range: NSRange, with string: String) {
-        onTextChange?(textView.string)
+    /// Line breaks other than LF would make lines in the text view that the document does not count; a paste comes with its own turned into LF.
+    func textView(_ textView: TextView, shouldReplaceContentsIn range: NSRange, with string: String) -> Bool {
+        !TextDocument.hasForeignLineBreaks(string)
+    }
+}
+
+extension TextViewer: @preconcurrency NSTextStorageDelegate {
+    /// Takes an edit over into the document and what follows from it. The storage reports the pieces of an undo or of several carets together, at the point where the layout manager counts the same lines, so the document and the laid out lines always belong together.
+    func textStorage(_ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions, range editedRange: NSRange, changeInLength delta: Int) {
+        guard editedMask.contains(.editedCharacters), content != nil else { return }
+        let text = textStorage.mutableString
+        // Half a character is no text of its own.
+        var (start, end) = (editedRange.location, editedRange.max)
+        if start > 0, start < text.length, UTF16.isTrailSurrogate(text.character(at: start)) { start -= 1 }
+        if end < text.length, UTF16.isTrailSurrogate(text.character(at: end)) { end += 1 }
+        let edit = content!.document.replace(NSRange(location: start, length: end - start - delta), with: text.substring(with: NSRange(location: start, length: end - start)))
+        linePositions = linePositions.replacing(edit.oldLines, with: edit.newLines, of: content!.document)
+        highlighting?.textChanged(by: edit)
+        unfinishedEdit = edit
+    }
+}
+
+private extension TextViewer {
+    /// The text view has taken over the lines of an edit: places them, reports the edit, then brings the caret into view. While an undo goes through its pieces the storage has not reported it yet.
+    @objc func finishEdit() {
+        guard let edit = unfinishedEdit, let document = content?.document else { return }
+        unfinishedEdit = nil
+        textView.layoutManager.takeHeights(ofLines: edit.newLines, from: linePositions)
+        fitFrame(to: document)
+        if !findBar.isHidden { searchEditedText() }
+        onTextChange?(edit)
+        refresh()
+        selectionChanged()
+        guard let caret = textView.selectionManager.textSelections.first?.range.max else { return }
+        layoutSubtreeIfNeeded()
+        bringIntoView(caret)
     }
 }

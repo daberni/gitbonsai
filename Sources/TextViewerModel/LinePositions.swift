@@ -57,6 +57,20 @@ public struct LinePositions: Equatable, Sendable {
         return LinePositions(lineCount: lineCount, rowHeight: rowHeight, wrapWidth: wrapWidth, firstRows: firstRows, spacers: spacers.map(\.line), spacerSums: sums)
     }
 
+    /// The positions after an edit of a text without spacers that put lines of `rowCounts` rows in the place of `lines`.
+    public func replacing(_ lines: Range<Int>, withRowCounts rowCounts: [Int]) -> LinePositions {
+        guard var firstRows else { return LinePositions(lineCount: lineCount - lines.count + rowCounts.count, rowHeight: rowHeight) }
+        var row = firstRows[lines.lowerBound]
+        let ends = rowCounts.map { count in
+            row += count
+            return row
+        }
+        let change = row - firstRows[lines.upperBound]
+        if change != 0 { for line in (lines.upperBound + 1)..<max(firstRows.count, lines.upperBound + 1) { firstRows[line] += change } }
+        firstRows.replaceSubrange((lines.lowerBound + 1)..<(lines.upperBound + 1), with: ends)
+        return LinePositions(lineCount: firstRows.count - 1, rowHeight: rowHeight, wrapWidth: wrapWidth, firstRows: firstRows, spacers: [], spacerSums: [])
+    }
+
     /// How many spacers are above `line`.
     private func spacerCount(above line: Int) -> Int {
         var low = 0

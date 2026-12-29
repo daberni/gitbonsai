@@ -79,7 +79,7 @@ final class MergeResolutionTests: XCTestCase {
 
     func testTypingIntoAChangeDecidesItAndATakeThereReplacesTheTypedLines() {
         var resolution = MergeResolution(document: document)
-        resolution.edit(["a", "b mine", "c", "d theirs"])
+        resolution.edit(1..<2, with: ["b mine"])
         XCTAssertEqual(resolution.result(at: 0), ["b mine"])
         XCTAssertEqual(resolution.openConflicts, 0)
         resolution.take(.theirs, at: 0)
@@ -88,8 +88,8 @@ final class MergeResolutionTests: XCTestCase {
 
     func testTypedLinesElsewhereSurviveTakesAndUntakes() {
         var resolution = MergeResolution(document: document)
-        resolution.edit(["a typed", "b", "c", "d theirs"])
-        resolution.edit(["a typed", "b", "c", "d theirs", "e added"])
+        resolution.edit(0..<1, with: ["a typed"])
+        resolution.edit(4..<4, with: ["e added"])
         XCTAssertEqual(resolution.sameEdits[0], ["a typed"])
         XCTAssertEqual(resolution.result(at: 1), ["d theirs", "e added"], "an insertion at the end belongs to the change before it")
         resolution.take(.ours, at: 0)
@@ -101,10 +101,131 @@ final class MergeResolutionTests: XCTestCase {
     func testAnEditAcrossSegmentsGoesToTheFirst() {
         var resolution = MergeResolution(document: document)
         resolution.take(.ours, at: 0)
-        resolution.edit(["a", "joined", "d theirs"])
+        resolution.edit(1..<3, with: ["joined"])
         XCTAssertEqual(resolution.result(at: 0), ["joined"])
         XCTAssertEqual(resolution.sameEdits[2], [])
         XCTAssertEqual(resolution.text, "a\njoined\nd theirs\n")
+    }
+
+    /// Undoing takes the lines back out in one go; the conflict must not end up decided with its base.
+    func testRemovingTypedLinesGivesTheEarlierStateBack() {
+        var resolution = MergeResolution(document: document)
+        let open = resolution
+        resolution.edit(1..<2, with: ["b mine"])
+        XCTAssertTrue(resolution.isResolved(0))
+        resolution.edit(1..<2, with: ["b"])
+        XCTAssertEqual(resolution, open)
+        resolution.edit(1..<1, with: ["added"])
+        resolution.edit(1..<2, with: [])
+        XCTAssertEqual(resolution, open, "Nothing is left to ask about")
+
+        resolution.take(.theirs, at: 0)
+        let taken = resolution
+        resolution.edit(1..<2, with: [])
+        resolution.edit(1..<1, with: ["b theirs"])
+        XCTAssertEqual(resolution, taken)
+        XCTAssertTrue(resolution.isTaken(.theirs, at: 0))
+    }
+
+    func testUndoingAnEditAcrossSegmentsKeepsWhatWasTypedInThemBefore() {
+        var resolution = MergeResolution(document: document)
+        resolution.edit(0..<1, with: ["a typed"])
+        resolution.edit(2..<3, with: ["c typed"])
+        let before = resolution
+        resolution.edit(0..<4, with: ["joined"])
+        XCTAssertEqual(resolution.openConflicts, 0)
+        resolution.edit(0..<1, with: ["joined more"])
+        resolution.edit(0..<1, with: ["joined"])
+        resolution.edit(0..<1, with: ["a typed", "b", "c typed", "d theirs"])
+        XCTAssertEqual(resolution, before)
+        XCTAssertFalse(resolution.isResolved(0))
+    }
+
+    /// The line after the conflict reads like its base, so the lines alone fit both.
+    func testDeletingAndUndoingALineBesideAConflictLeavesItOpen() {
+        let document = MergeDocument(regions: [
+            .same(["a"]),
+            .change(MergeChange(base: ["}"], ours: ["ours"], theirs: ["theirs"], kind: .conflict)),
+            .same(["}", "c"]),
+        ], encoding: .utf8, endsWithNewline: true)
+        var resolution = MergeResolution(document: document)
+        resolution.edit(3..<4, with: ["c typed"])
+        let before = resolution
+        resolution.edit(2..<3, with: [])
+        XCTAssertFalse(resolution.isResolved(0))
+        resolution.edit(2..<2, with: ["}"])
+        XCTAssertEqual(resolution, before)
+        resolution.edit(2..<2, with: ["added beside the conflict"])
+        XCTAssertFalse(resolution.isResolved(0))
+    }
+
+    /// The deleted line and the typed one read the same, but undoing the typed one must not reach into the conflict between them.
+    func testALineTypedElsewhereIsNotTheUndoOfADeletedOne() {
+        let document = MergeDocument(regions: [
+            .same(["a"]),
+            .change(MergeChange(base: [""], ours: ["ours"], theirs: ["theirs"], kind: .conflict)),
+            .same(["}"]),
+            .change(MergeChange(base: ["}", "}"], ours: ["our end"], theirs: ["their end"], kind: .conflict)),
+            .same(["c"]),
+        ], encoding: .utf8, endsWithNewline: true)
+        var resolution = MergeResolution(document: document)
+        resolution.edit(2..<3, with: [])
+        resolution.edit(4..<4, with: ["}"])
+        resolution.edit(4..<5, with: [])
+        XCTAssertFalse(resolution.isResolved(1))
+        XCTAssertEqual(resolution.sameEdits[2], [])
+    }
+
+    /// Typing one conflict's lines back by hand leaves the undo of a later edit elsewhere intact.
+    func testOpeningOneConflictByHandKeepsTheUndoOfAnother() {
+        let document = MergeDocument(regions: [
+            .same(["a"]),
+            .change(MergeChange(base: ["b"], ours: ["ours"], theirs: ["theirs"], kind: .conflict)),
+            .same(["c"]),
+            .change(MergeChange(base: ["d", "e"], ours: ["our end"], theirs: ["their end"], kind: .conflict)),
+        ], encoding: .utf8, endsWithNewline: true)
+        var resolution = MergeResolution(document: document)
+        resolution.edit(3..<5, with: ["x"])
+        resolution.edit(0..<2, with: ["joined", "lines"])
+        resolution.edit(3..<4, with: ["d", "e"])
+        XCTAssertFalse(resolution.isResolved(1))
+        resolution.edit(0..<2, with: ["a", "b"])
+        XCTAssertEqual(resolution, MergeResolution(document: document))
+    }
+
+    /// The typed line gives an earlier text back, and with it the earlier state; undoing it takes that away again.
+    func testUndoingALineThatGaveAnEarlierTextBack() {
+        let document = MergeDocument(regions: [
+            .same(["b"]),
+            .change(MergeChange(base: [], ours: ["ours"], theirs: ["theirs"], kind: .conflict)),
+            .same(["c"]),
+        ], encoding: .utf8, endsWithNewline: true)
+        var resolution = MergeResolution(document: document)
+        resolution.edit(1..<1, with: [""])
+        XCTAssertTrue(resolution.isResolved(0))
+        resolution.edit(0..<2, with: [""])
+        let before = resolution
+        resolution.edit(0..<0, with: ["b"])
+        resolution.edit(0..<1, with: [])
+        XCTAssertEqual(resolution, before)
+    }
+
+    /// Undoing the deletion of the line above an empty conflict looks like typing that line into the conflict, which was done and undone before.
+    func testUndoingADeletionBesideAConflictLeavesItOpen() {
+        let document = MergeDocument(regions: [
+            .same(["a", "b"]),
+            .change(MergeChange(base: [], ours: ["ours"], theirs: ["theirs"], kind: .conflict)),
+            .same(["c"]),
+        ], encoding: .utf8, endsWithNewline: true)
+        var resolution = MergeResolution(document: document)
+        resolution.edit(1..<2, with: [])
+        let deleted = resolution
+        resolution.edit(1..<1, with: ["x"])
+        resolution.edit(1..<2, with: ["b"])
+        resolution.edit(1..<2, with: [])
+        XCTAssertEqual(resolution, deleted)
+        resolution.edit(1..<1, with: ["b"])
+        XCTAssertFalse(resolution.isResolved(0))
     }
 
     func testStatesFromAnotherDocumentAreDropped() {
@@ -130,7 +251,7 @@ final class MergeResolutionTests: XCTestCase {
         XCTAssertEqual(theirsFirst.text, "one\nTWO feature\nTWO main\nthree\n")
         theirsFirst.untake(.theirs, at: 0)
         XCTAssertEqual(theirsFirst.text, "one\nTWO main\nthree\n")
-        theirsFirst.edit(["one", "TWO main", "three", "four"])
+        theirsFirst.edit(3..<3, with: ["four"])
         theirsFirst.take(.theirs, at: 0)
         XCTAssertEqual(theirsFirst.text, "one\nTWO main\nTWO feature\nthree\nfour\n", "typed lines outside the change stay")
     }
