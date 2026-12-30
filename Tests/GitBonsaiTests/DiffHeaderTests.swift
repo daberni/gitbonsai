@@ -60,6 +60,20 @@ final class DiffHeaderTests: XCTestCase {
         }
     }
 
+    /// The name of a hunk ends before its buttons at every width, however long it is.
+    func testTheNameOfAHunkEndsBeforeItsButtons() throws {
+        let section = "func prune(_ trees: [Tree], keeping branches: Set<Branch>, before season: Season) {"
+        let header = DiffHunkView()
+        let title = DiffHunkView.ButtonTitle(shown: "Stage Hunk", reserving: ["Stage Hunk", "Stage Lines"])
+        header.show(DiffHunk(oldStart: 1, oldCount: 1, newStart: 1, newCount: 1, section: section, lines: [], header: "@@ -1 +1 @@ \(section)", rawPatch: Data()), action: title, discard: title)
+        let label = try XCTUnwrap(header.subviews.compactMap { $0 as? NSTextField }.first)
+        for width in stride(from: CGFloat(1400), through: Theme.Window.historyMinimum, by: -20) {
+            header.frame = NSRect(x: 0, y: 0, width: width, height: Theme.Diff.headerHeight)
+            header.layoutSubtreeIfNeeded()
+            XCTAssertLessThan(label.frame.maxX, header.discard.frame.minX, "\(width)")
+        }
+    }
+
     /// The drop-down shows the current mode and chooses like the segments do.
     func testCollapsedModesShowAndChangeTheMode() throws {
         let header = self.header(path: "leaf.svg", image: .text)

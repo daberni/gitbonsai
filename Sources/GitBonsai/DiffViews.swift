@@ -219,7 +219,7 @@ final class BadgeView: NSView {
     }
 }
 
-/// The header of one hunk: its range and section, and the actions for this hunk alone, or for its selected lines while it has some.
+/// The header of one hunk: the function or type git found it in, and the actions for this hunk alone, or for its selected lines while it has some.
 final class DiffHunkView: NSView {
     var onAction: (() -> Void)?
     var onDiscard: (() -> Void)?
@@ -229,14 +229,8 @@ final class DiffHunkView: NSView {
     private var blockedReason: String?
     /// The hunk the diff's single-key commands act on.
     var isCurrent = false { didSet { if isCurrent != oldValue { needsDisplay = true } } }
-    private lazy var labelLeading = label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: DiffNoticeView.textX)
     /// Room glass panels cover at the sides; the header's ground runs underneath, its label and buttons keep beside them.
-    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
-        didSet {
-            labelLeading.constant = DiffNoticeView.textX + sideInsets.leading
-            needsLayout = true
-        }
-    }
+    var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) { didSet { needsLayout = true } }
     /// Every title each button can take, so it keeps its width when the selection switches it between hunk and lines.
     private var actionTitles: [String] = []
     private var discardTitles: [String] = []
@@ -261,17 +255,10 @@ final class DiffHunkView: NSView {
         discard.target = self
         discard.action = #selector(runDiscard(_:))
 
-        addConstrainedSubviews([label])
-        addSubview(discard)
-        addSubview(action)
-        NSLayoutConstraint.activate([
-            labelLeading,
-            label.centerYAnchor.constraint(equalTo: centerYAnchor),
-            label.widthAnchor.constraint(lessThanOrEqualToConstant: Theme.Diff.hunkLabelWidth),
-        ])
+        for view in [label, discard, action] { addSubview(view) }
     }
 
-    /// The buttons keep to the right edge of the header, which spans the visible width; discarding sits left of staging.
+    /// The buttons keep to the right edge of the header, which spans the visible width; discarding sits left of staging, and the label ends before them.
     override func layout() {
         super.layout()
         fit(action, to: actionTitles)
@@ -280,6 +267,10 @@ final class DiffHunkView: NSView {
         action.setFrameOrigin(NSPoint(x: end - Theme.Space.m - action.frame.width, y: (bounds.height - action.frame.height) / 2))
         let discardEnd = action.isHidden ? end - Theme.Space.m : action.frame.minX - Theme.Space.s
         discard.setFrameOrigin(NSPoint(x: discardEnd - discard.frame.width, y: (bounds.height - discard.frame.height) / 2))
+        let labelStart = DiffNoticeView.textX + sideInsets.leading
+        let labelEnd = ([action, discard].filter { !$0.isHidden }.map(\.frame.minX).min() ?? end) - Theme.Space.m
+        let labelHeight = label.fittingSize.height
+        label.frame = NSRect(x: labelStart, y: (bounds.height - labelHeight) / 2, width: max(labelEnd - labelStart, 0), height: labelHeight)
         removeAllToolTips()
         if let blockedReason {
             let shown = [action, discard].filter { !$0.isHidden }.map(\.frame)
@@ -303,7 +294,7 @@ final class DiffHunkView: NSView {
 
     /// With `blockedReason` the buttons stay in place but disabled, and hovering them shows the reason. A nil title hides its button.
     func show(_ hunk: DiffHunk, action actionTitle: ButtonTitle?, discard discardTitle: ButtonTitle?, blockedReason: String? = nil) {
-        label.stringValue = hunk.header
+        label.stringValue = hunk.section
         action.title = actionTitle?.shown ?? ""
         action.isHidden = actionTitle == nil
         actionTitles = actionTitle?.reserving ?? []

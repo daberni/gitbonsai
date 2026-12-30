@@ -98,8 +98,6 @@ extension Theme {
         static let tabWidth = 4
         static let badgePadding = Space.s
         static let badgeHeight: CGFloat = 20
-        /// Long hunk sections are cut here so the hunk's button stays in view.
-        static let hunkLabelWidth: CGFloat = 480
         /// The changed part of a changed line, over the line's tint.
         static let emphasisTint: CGFloat = 0.28
         /// A notice above the lines, such as a line ending conversion.
