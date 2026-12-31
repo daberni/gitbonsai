@@ -14,6 +14,13 @@ extension HistoryViewController {
         search.commitsAppended()
     }
 
+    private func forgetSelection() {
+        selectedRow = -1
+        selectedRows = []
+        selectedID = nil
+        otherSelectedIDs = []
+    }
+
     /// A reload that a later refresh restarted keeps the anchor of the first one, since nothing was selected in between.
     func rowsReset(focus: HistoryFocusBehavior) {
         staysUnselected = false
@@ -23,10 +30,7 @@ extension HistoryViewController {
         } else if let anchor = anchor() {
             focusAfterReload = anchor
         }
-        selectedRow = -1
-        selectedRows = []
-        selectedID = nil
-        otherSelectedIDs = []
+        forgetSelection()
         tableView.reloadData()
         search.historyChanged()
         onSelect?([])
@@ -47,10 +51,7 @@ extension HistoryViewController {
         case .current, .followHead: nil
         }
         let top = tableView.enclosingScrollView?.contentView.bounds.minY
-        selectedRow = -1
-        selectedRows = []
-        selectedID = nil
-        otherSelectedIDs = []
+        forgetSelection()
         isApplyingRows = true
         if let diff {
             tableView.beginUpdates()

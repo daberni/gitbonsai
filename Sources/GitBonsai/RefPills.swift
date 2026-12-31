@@ -44,10 +44,9 @@ enum RefPills {
         placements.first { shape(of: $0.rect).contains(point) }
     }
 
-    /// The capsule a pill fills, inset by half its border.
+    /// The capsule a pill fills.
     private static func shape(of rect: CGRect) -> CGPath {
-        let edge = P.stroke / 2
-        return CGPath(roundedRect: rect.insetBy(dx: edge, dy: edge), cornerWidth: P.height / 2 - edge, cornerHeight: P.height / 2 - edge, transform: nil)
+        CGPath(roundedRect: rect, cornerWidth: P.height / 2, cornerHeight: P.height / 2, transform: nil)
     }
 
     private static func title(_ pill: PillModel) -> NSAttributedString {
@@ -82,7 +81,7 @@ enum RefPills {
 
     /// The owner pictures side by side, each overlapping the next.
     private static func avatarsWidth(_ pill: PillModel) -> CGFloat {
-        pill.remotes.isEmpty ? 0 : P.avatar + CGFloat(pill.remotes.count - 1) * P.avatarStep
+        P.avatar + CGFloat(pill.remotes.count - 1) * P.avatarStep
     }
 
     /// The capsule's part of `rect`: it ends under the centre of the last owner picture, which reaches beyond it.
@@ -149,12 +148,6 @@ enum RefPills {
         context.setFillColor(ground.cgColor)
         context.addPath(path)
         context.fillPath()
-        if P.stroke > 0 {
-            context.setStrokeColor(strand.withAlphaComponent(pill.isHead ? P.border.head : P.border.plain).cgColor)
-            context.setLineWidth(P.stroke)
-            context.addPath(path)
-            context.strokePath()
-        }
         var x = rect.minX + P.padding
         for glyph in pill.glyphs {
             glyph.draw(in: CGRect(x: x, y: midY - P.glyph / 2, width: P.glyph, height: P.glyph), tint: Theme.ink, context: context)

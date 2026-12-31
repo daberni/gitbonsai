@@ -63,15 +63,7 @@ final class RefPickerButton: NSControl {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        typealias C = Theme.Control
-        let focus = isOpen || window?.firstResponder === self
-        let inset = (focus ? C.focusWidth : Theme.Stroke.hairline) / 2
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: C.radius, yRadius: C.radius)
-        Theme.surface2.setFill()
-        path.fill()
-        (focus ? Theme.Control.focus : Theme.hairline).setStroke()
-        path.lineWidth = focus ? C.focusWidth : Theme.Stroke.hairline
-        path.stroke()
+        FieldBox.draw(in: bounds, isFocused: isOpen || window?.firstResponder === self)
 
         let left = Theme.TextField.inset.width
         let right = bounds.width - Theme.TextField.inset.width
@@ -83,9 +75,7 @@ final class RefPickerButton: NSControl {
 
         let textLeft = left + R.glyph + R.glyphGap
         let available = chevron.minX - R.detailGap - textLeft
-        let isHead = if case .head = item.kind { true } else { false }
-        let titleFont = item.kind == .commit ? Theme.mono : isHead ? Theme.bodyStrong : Theme.body
-        let title = NSAttributedString(string: item.title, attributes: [.font: titleFont, .foregroundColor: Theme.ink, .paragraphStyle: RefPickerRowView.truncating])
+        let title = NSAttributedString(string: item.title, attributes: [.font: RefItemStyle.titleFont(of: item), .foregroundColor: Theme.ink, .paragraphStyle: RefPickerRowView.truncating])
         let titleWidth = min(title.size().width, available)
         guard titleWidth > 0 else { return }
         RefPickerRowView.draw(title, x: textLeft, width: titleWidth, midY: midY)

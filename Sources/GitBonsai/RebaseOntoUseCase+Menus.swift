@@ -21,7 +21,7 @@ extension RebaseOntoUseCase: BranchMenuContributing, CommitMenuContributing {
             let (local, remotes) = row.branches(named: name)
             namedRef = local ?? (remotes.count == 1 ? remotes.first : nil)
         case .tag(let name): namedRef = .tag(name)
-        case .detachedHead, .worktree, .other: namedRef = nil
+        case .detachedHead, .worktree: namedRef = nil
         case nil: namedRef = row.snapshot.preferredRef(at: commit.id)
         }
         let place = namedRef.map { RefString($0) }

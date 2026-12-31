@@ -12,7 +12,7 @@ final class CommitSearchViewModel {
     var onChange: (() -> Void)?
     /// A new query found the row to select, see `CommitSearchJump`.
     var onJump: ((Int) -> Void)?
-    /// The selected row, read when a query takes effect.
+    /// The selected row, -1 for none.
     var selectedRow: () -> Int = { -1 }
 
     private(set) var search: CommitSearch?
@@ -62,7 +62,6 @@ final class CommitSearchViewModel {
     }
 
     private func clear() {
-        debounceTask?.cancel()
         scanTask?.cancel()
         scanTask = nil
         let wasActive = search != nil
@@ -79,7 +78,6 @@ final class CommitSearchViewModel {
 
     /// New commits at the end of the history only need the new part matched.
     func commitsAppended() {
-        guard search != nil else { return }
         continueScan()
     }
 
@@ -162,21 +160,23 @@ final class CommitSearchViewModel {
 
     // MARK: Stepping
 
-    /// The next match after `row` (or the previous one before it), wrapping around; nil without matches.
-    func step(from row: Int, forward: Bool) -> Int? {
+    /// The next match after the selected row (or the previous one before it), wrapping around; nil without matches.
+    func step(forward: Bool) -> Int? {
         guard !orderedMatches.isEmpty else { return nil }
+        let row = selectedRow()
         let index = forward ? position(ofRow: row + 1) : position(ofRow: row) - 1
         let wrapped = (index + orderedMatches.count) % orderedMatches.count
         return state.history.rowIndex(of: orderedMatches[wrapped])
     }
 
     /// Where the search stands for the counter beside the field: the selected match of all, or how many there are. Nil without a search.
-    func counter(selectedRow: Int) -> SearchCounter? {
+    var counter: SearchCounter? {
         guard search != nil else { return nil }
         if orderedMatches.isEmpty || replaceOnNextChunk { return scanTask == nil && !replaceOnNextChunk ? .noMatches : .searching }
         let total = orderedMatches.count
-        guard selectedRow >= 0, selectedRow < state.history.commits.count, matchSet.contains(state.history.commits[selectedRow].id) else { return .matches(total) }
-        return .position(position(ofRow: selectedRow) + 1, of: total)
+        let row = selectedRow()
+        guard state.history.commits.indices.contains(row), matchSet.contains(state.history.commits[row].id) else { return .matches(total) }
+        return .position(position(ofRow: row) + 1, of: total)
     }
 
     /// Matches are in history order and so are their rows, so the selected match is found by bisection.

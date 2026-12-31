@@ -8,14 +8,6 @@ struct Pill: Equatable, CustomLocalizedStringResourceConvertible, PillConvertibl
     let text: String
     let kind: RefKind
 
-    init(text: String, kind: RefKind) {
-        self.text = text
-        self.kind = kind
-    }
-
-    static func branch(_ branch: Ref) -> Pill { Pill(text: branch.shortName, kind: .branch) }
-    static func remoteBranch(_ branch: Ref) -> Pill { Pill(text: branch.shortName, kind: .remoteBranch) }
-    static func tag(_ tag: Ref) -> Pill { Pill(text: tag.shortName, kind: .tag) }
     /// A commit git named abbreviated in its own output, such as a todo line or a "could not apply" message.
     static func abbreviatedCommit(_ name: String) -> Pill { Pill(text: String(name.prefix(ObjectName.shortLength)), kind: .commit) }
     static func path(_ path: String) -> Pill { Pill(text: path, kind: .path) }
@@ -49,13 +41,12 @@ extension Ref: PillConvertible {
     /// A local branch, remote branch or tag with the pill its kind takes.
     var pill: Pill {
         switch kind {
-        case .remoteTrackingBranch: .remoteBranch(self)
-        case .tag: .tag(self)
-        case .branch, .other: .branch(self)
+        case .remoteTrackingBranch: Pill(text: shortName, kind: .remoteBranch)
+        case .tag: Pill(text: shortName, kind: .tag)
+        case .branch, .other: Pill(text: shortName, kind: .branch)
         }
     }
 }
-
 
 extension ObjectName: PillConvertible {
     /// A commit is always named by its short SHA.

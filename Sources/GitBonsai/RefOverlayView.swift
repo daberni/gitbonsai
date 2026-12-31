@@ -64,7 +64,7 @@ final class RefOverlayView: NSView, PointerOverlay {
 
     /// Lays the pills out at full length, a pill with a pull request on two lines with its number and title below the name. A line that fits stays in place: right-aligned where the row's pills end, in the row's order, growing leftwards and over the graph when the label column is too narrow.
     /// A line wider than `maxWidth` or the visible area becomes a card with one pill per line, most important label first. Both anchor their first line to the row and open downwards, or upwards near the bottom.
-    static func layout(_ pills: [PillModel], row: Int, rowRect: CGRect, anchorRight: CGFloat, anchorLeft: CGFloat? = nil, visible: CGRect, strand: NSColor) -> Content {
+    static func layout(_ pills: [PillModel], row: Int, rowRect: CGRect, anchorRight: CGFloat, anchorLeft: CGFloat?, visible: CGRect, strand: NSColor) -> Content {
         typealias O = Theme.RefOverlay
         typealias P = Theme.Pill
         let sizes = pills.map(RefPills.expandedSize)

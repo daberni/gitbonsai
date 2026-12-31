@@ -7,6 +7,11 @@ final class FieldBox: NSView {
     var isInvalid = false { didSet { needsDisplay = true } }
 
     override func draw(_ dirtyRect: NSRect) {
+        Self.draw(in: bounds, isFocused: isFocused, isInvalid: isInvalid)
+    }
+
+    /// The box alone, for a control that draws itself.
+    static func draw(in bounds: CGRect, isFocused: Bool, isInvalid: Bool = false) {
         typealias C = Theme.Control
         let inset = (isFocused ? C.focusWidth : Theme.Stroke.hairline) / 2
         let path = NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: C.radius, yRadius: C.radius)

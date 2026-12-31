@@ -58,7 +58,7 @@ extension PullRequest.State {
     }
 
     /// The glyph with its dot as an image, for views that show it beside text; `gap` is empty room after it, for buttons that set no space between image and title.
-    @MainActor func image(size: CGFloat, ground: NSColor, gap: CGFloat = 0) -> NSImage {
+    @MainActor func image(size: CGFloat, ground: NSColor, gap: CGFloat) -> NSImage {
         NSImage(size: NSSize(width: size + gap, height: size), flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             MainActor.assumeIsolated { drawGlyph(in: CGRect(x: 0, y: 0, width: size, height: size), ground: ground, context: context) }

@@ -165,7 +165,7 @@ final class SidebarCellView: NSView {
                     }
                 }
             }
-            let label = NSAttributedString(string: title.uppercased(with: AppLanguage.locale), attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
+            let label = NSAttributedString.caption(title)
             let labelRect = CGRect(x: textX, y: rect.midY - label.size().height / 2, width: limit - textX, height: label.size().height)
             label.draw(with: labelRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
             noteCut(title, text: label, in: labelRect)

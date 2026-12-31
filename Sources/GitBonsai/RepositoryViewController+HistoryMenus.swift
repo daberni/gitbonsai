@@ -24,8 +24,8 @@ extension RepositoryViewController {
         let snapshot = viewModel.state.snapshot
         let branch = viewModel.state.currentBranch
         let isHead = viewModel.state.headSHA == id
-        let pills = PillModel.pills(for: snapshot.refsByCommit[id] ?? [], in: snapshot.refs, checkedOut: branch, snapshot: snapshot, current: viewModel.state.worktree, at: id, detachedHead: branch == nil && isHead)
-        return CommitMenuContext(commit: commit, pills: pills.map(\.ref), state: viewModel.state, isHead: isHead, isReachableFromHead: viewModel.state.history.isReachableFromHead(id))
+        let pills = PillModel.pills(for: snapshot.refsByCommit[id] ?? [], in: snapshot, checkedOut: branch, current: viewModel.state.worktree, at: id, detachedHead: branch == nil && isHead)
+        return CommitMenuContext(commit: commit, pills: pills.compactMap(\.ref), state: viewModel.state, isHead: isHead, isReachableFromHead: viewModel.state.history.isReachableFromHead(id))
     }
 
     private func historyMenu(_ row: CommitMenuContext) -> [[MenuEntry]] {
@@ -67,8 +67,6 @@ extension RepositoryViewController {
             // The worktree's own actions live in the sidebar; the history only switches there.
             guard let info = row.snapshot.worktree(at: path) else { return MenuSections() }
             return sections(for: info.worktree, isShown: info.worktree == row.state.worktree)
-        case .other(let name):
-            return copyCommands.otherRef(name)
         }
     }
 
@@ -78,7 +76,6 @@ extension RepositoryViewController {
         case .tag(let name): RefString(Ref.tag(name))
         case .detachedHead: RefString(verbatim: "HEAD")
         case .worktree(let path): RefString(Pill.worktree(path.name))
-        case .other(let name): RefString(verbatim: name)
         }
     }
 

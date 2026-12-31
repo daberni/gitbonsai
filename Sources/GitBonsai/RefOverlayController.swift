@@ -61,7 +61,6 @@ final class RefOverlayController {
         cancelPending()
         pressedAt = Date()
         guard let target = target(at: point), RefPills.hit(target.compact, at: point) == .counter else { return false }
-        cancelPending()
         open(target.row)
         return true
     }
@@ -79,11 +78,11 @@ final class RefOverlayController {
         guard let target = target(at: point) else { return nil }
         switch RefPills.hit(target.compact, at: point) {
         case .counter:
-            cancelPending()
             open(target.row)
             return HistoryTableView.LabelMenu.none
         case .pill(let index):
-            return Self.menu(pillMenuItems?(target.row, target.model.pills[index].ref) ?? []).map(HistoryTableView.LabelMenu.menu)
+            let items = target.model.pills[index].ref.flatMap { pillMenuItems?(target.row, $0) } ?? []
+            return Self.menu(items).map(HistoryTableView.LabelMenu.menu)
         case nil:
             return nil
         }
@@ -93,7 +92,7 @@ final class RefOverlayController {
     private func overlayMenu(for event: NSEvent) -> NSMenu? {
         guard let row = shownRow, let content = overlay.content else { return nil }
         let point = table.convert(event.locationInWindow, from: nil)
-        if let placement = RefPills.hit(content.placements, at: point), let menu = Self.menu(pillMenuItems?(row, content.pills[placement.index].ref) ?? []) { return menu }
+        if let placement = RefPills.hit(content.placements, at: point), let ref = content.pills[placement.index].ref, let menu = Self.menu(pillMenuItems?(row, ref) ?? []) { return menu }
         return Self.menu(menuItems?(row) ?? [])
     }
 
@@ -109,7 +108,7 @@ final class RefOverlayController {
         table.window?.makeFirstResponder(table)
         guard event.clickCount == 2 else { select?(row); return }
         let point = table.convert(event.locationInWindow, from: nil)
-        let pill = overlay.content.flatMap { content in RefPills.hit(content.placements, at: point).map { content.pills[$0.index].ref } }
+        let pill = overlay.content.flatMap { content in RefPills.hit(content.placements, at: point).flatMap { content.pills[$0.index].ref } }
         activate?(row, pill)
     }
 
@@ -142,6 +141,7 @@ final class RefOverlayController {
     }
 
     func open(_ row: Int) {
+        cancelPending()
         guard let target = target(row: row), target.expands else { return collapse() }
         let anchor = target.labelEnd - Theme.Pill.trailing
         // The rows run under the glass panels; the labels expand only into the room between them, as the columns do.
@@ -149,7 +149,7 @@ final class RefOverlayController {
         visible.origin.x += table.columns.leadingInset
         visible.size.width -= table.columns.leadingInset + table.columns.trailingInset
         overlay.content = RefOverlayView.layout(target.model.pills, row: row, rowRect: table.rect(ofRow: row), anchorRight: anchor, anchorLeft: target.compact.counter == nil ? target.compact.placements.map(\.rect.minX).min() : nil, visible: visible, strand: Theme.strand(target.model.row.color))
-        if overlay.superview !== table || table.subviews.last !== overlay {
+        if table.subviews.last !== overlay {
             table.addSubview(overlay, positioned: .above, relativeTo: nil)
         }
         observeScrolling()

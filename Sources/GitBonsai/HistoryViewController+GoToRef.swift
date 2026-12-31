@@ -27,7 +27,7 @@ extension HistoryViewController {
             let activate: @MainActor () -> Void
             if case .worktree(let path, let isCurrent) = target.kind {
                 blocker = isCurrent ? .checkedOut : nil
-                activate = { if !isCurrent { switchWorktree(path) } }
+                activate = { switchWorktree(path) }
             } else if let checkoutTarget = target.checkoutTarget {
                 blocker = checkout.blocker(for: checkoutTarget)
                 activate = { [weak checkout] in checkout?.perform(checkoutTarget) }
@@ -53,12 +53,7 @@ extension HistoryViewController {
 
     private static func pill(for target: RefJump.Target) -> PillModel {
         let isHead = target.kind == .localBranch(isHead: true)
-        let ref: PillRef = switch target.kind {
-        case .localBranch: .branch(target.name)
-        case .tag: .tag(target.name)
-        default: .other(target.name)
-        }
-        return PillModel(name: target.name, glyphs: [], isHead: isHead, ref: ref)
+        return PillModel(name: target.name, glyphs: [], isHead: isHead, ref: nil)
     }
 
     /// The sidebar's glyphs: check where checked out, laptop, cloud, tag, bonsai, stash bowl.

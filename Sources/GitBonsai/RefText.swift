@@ -21,7 +21,7 @@ enum RefText {
             case .name(let name, let kind):
                 // The name goes in once more as text too small and clear to see, before its pill: the control's plain text then reads
                 // "develop auschecken" instead of "￼ auschecken", so type-select in menus, VoiceOver and copying keep the name.
-                result.append(NSAttributedString(string: name, attributes: [.font: NSFont.systemFont(ofSize: M.hiddenSize), .foregroundColor: NSColor.clear]))
+                result.append(hidden(name))
                 result.append(pill(name, kind: kind, font: font, appearance: appearance, maxNameWidth: maxNameWidth(at: index, of: parts, font: font, lineWidth: lineWidth)))
             }
         }
@@ -66,7 +66,16 @@ enum RefText {
 
     private static func pill(_ name: String, kind: RefKind, font: NSFont, appearance: NSAppearance?, maxNameWidth: CGFloat) -> NSAttributedString {
         let metrics = PillMetrics(kind, like: font)
-        let image = pillImage(name, kind: kind, metrics: metrics, appearance: appearance, maxNameWidth: maxNameWidth)
+        return attachment(pillImage(name, kind: kind, metrics: metrics, appearance: appearance, maxNameWidth: maxNameWidth), metrics: metrics)
+    }
+
+    /// Text too small and clear to see that stands for a pill in the control's plain text.
+    private static func hidden(_ text: String) -> NSAttributedString {
+        NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: M.hiddenSize), .foregroundColor: NSColor.clear])
+    }
+
+    /// `image` in a line of text, its text on the line's baseline.
+    private static func attachment(_ image: NSImage, metrics: PillMetrics) -> NSAttributedString {
         let attachment = NSTextAttachment()
         attachment.image = image
         attachment.bounds = CGRect(x: 0, y: -metrics.baselineFromBottom, width: image.size.width, height: image.size.height)
@@ -113,11 +122,8 @@ enum RefText {
             (text as NSString).draw(at: CGPoint(x: metrics.trailingPadding, y: metrics.textTop), withAttributes: attributes)
             return true
         }
-        let attachment = NSTextAttachment()
-        attachment.image = image
-        attachment.bounds = CGRect(x: 0, y: -metrics.baselineFromBottom, width: size.width, height: size.height)
-        let result = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: M.hiddenSize), .foregroundColor: NSColor.clear])
-        result.append(NSAttributedString(attachment: attachment))
+        let result = NSMutableAttributedString(attributedString: hidden(text))
+        result.append(attachment(image, metrics: metrics))
         return result
     }
 

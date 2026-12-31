@@ -29,8 +29,6 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
         didSet { button.item = selection }
     }
     var onChange: ((RefCatalog.Item) -> Void)?
-    /// Section headers that read differently here than the defaults, such as "Suggestions" for the current section.
-    private var sectionTitles: [RefCatalog.Section: String] = [:]
 
     /// Without a worktree, only the catalog's refs can be selected.
     init(worktree: Worktree? = nil) {
@@ -183,10 +181,6 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
         onChange?(match.item)
     }
 
-    private func title(of section: RefCatalog.Section) -> String {
-        sectionTitles[section] ?? RefItemStyle.sectionTitle(section)
-    }
-
     // MARK: Table
 
     func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
@@ -206,7 +200,7 @@ final class RefPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSP
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let view = RefPickerRowView()
         switch rows[row] {
-        case .header(let section): view.content = .header(title(of: section))
+        case .header(let section): view.content = .header(RefItemStyle.sectionTitle(section))
         case .item(let match): view.content = .item(match)
         }
         view.onPress = { [weak self] in self?.pick(row: row) }

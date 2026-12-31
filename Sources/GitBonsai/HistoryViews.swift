@@ -4,8 +4,6 @@ import AppKit
 /// Column captions above the history, aligned with the columns the rows draw. The boundaries can be dragged, and a right click picks the columns.
 final class HistoryHeaderView: NSView {
     var columns = HistoryColumns() { didSet { if columns != oldValue { needsDisplay = true } } }
-    /// Full width of the graph with all its lanes; wider than the column means the graph can be scrolled.
-    var graphContentWidth: CGFloat = 0 { didSet { needsDisplay = true } }
     var onDrag: ((HistoryColumns.Column, CGFloat) -> Void)?
     /// Double click on the graph boundary: back to the automatic width.
     var onResetGraph: (() -> Void)?
@@ -51,10 +49,9 @@ final class HistoryHeaderView: NSView {
         NSRect(x: columns.leadingInset, y: bounds.height - Theme.Stroke.hairline, width: lineWidth, height: Theme.Stroke.hairline).fill()
         let layout = columns.layout(in: bounds.width)
         // No drawn column dividers, as in macOS 26 tables; the boundaries stay draggable.
-        let attributes: [NSAttributedString.Key: Any] = [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern]
         func caption(_ column: HistoryColumns.Column, in range: ClosedRange<CGFloat>?, rightAligned: Bool = false) {
             guard let range else { return }
-            let string = NSAttributedString(string: column.title.uppercased(with: AppLanguage.locale), attributes: attributes)
+            let string = NSAttributedString.caption(column.title)
             let size = string.size()
             let x = rightAligned ? range.upperBound - Theme.Cell.trailing - size.width : range.lowerBound + Theme.Cell.leading
             guard x >= range.lowerBound + Theme.Cell.captionClearance, x + size.width <= range.upperBound - Theme.Cell.captionClearance else { return }
@@ -68,11 +65,11 @@ final class HistoryHeaderView: NSView {
         caption(.date, in: layout.date, rightAligned: true)
 
         // A thin bar under the caption shows which part of a wider graph is in view.
-        if let graph = layout.graph, graphContentWidth > columns.graph + Theme.Stroke.hairline / 2 {
+        if let graph = layout.graph, columns.graphContentWidth > columns.graph + Theme.Stroke.hairline / 2 {
             let header = Theme.ColumnHeader.self
             let track = NSRect(x: graph.lowerBound + header.scrollTrackInset, y: bounds.height - header.scrollTrackInset, width: columns.graph - 2 * header.scrollTrackInset, height: header.scrollTrack)
-            let knobWidth = max(track.width * columns.graph / graphContentWidth, header.minimumKnob)
-            let fraction = columns.graphScrollX / (graphContentWidth - columns.graph)
+            let knobWidth = max(track.width * columns.graph / columns.graphContentWidth, header.minimumKnob)
+            let fraction = columns.graphScrollX / columns.maxGraphScroll
             Theme.inkFaint.setFill()
             NSBezierPath(roundedRect: NSRect(x: track.minX + (track.width - knobWidth) * fraction, y: track.minY, width: knobWidth, height: header.scrollTrack), xRadius: header.scrollTrack / 2, yRadius: header.scrollTrack / 2).fill()
         }
@@ -97,8 +94,8 @@ final class HistoryTableView: NSTableView {
     var onPressLabels: ((NSPoint) -> Bool)?
     /// A right-click in the label column: a pill's own menu, `.none` when the click was taken without a menu, nil for the row's menu.
     var labelMenu: ((NSPoint) -> LabelMenu?)?
-    /// A click on a row with ⌘ or ⇧; returns true when it changed the selection.
-    var onModifiedClick: ((_ row: Int, _ flags: NSEvent.ModifierFlags) -> Bool)?
+    /// A click on a row with ⌘ or ⇧.
+    var onModifiedClick: ((_ row: Int, _ flags: NSEvent.ModifierFlags) -> Void)?
     /// Columns, width or the whole content changed, so anything placed over the rows is stale.
     var onLayoutChange: (() -> Void)?
     /// These rows were drawn again from new models.
@@ -141,7 +138,7 @@ final class HistoryTableView: NSTableView {
         let reached = PointerCover.reaches(self, at: event.locationInWindow, throughOverlays: true)
         onHover?(reached ? point : nil)
         let onDivider = ColumnDividers.hit(point.x, in: dividers) != nil
-        cursor.update(overDivider: onDivider && reached && PointerCover.reaches(self, at: event.locationInWindow))
+        cursor.update(overDivider: onDivider && PointerCover.reaches(self, at: event.locationInWindow))
     }
 
     override func mouseExited(with event: NSEvent) {
@@ -207,7 +204,7 @@ final class HistoryTableView: NSTableView {
         guard let divider = ColumnDividers.hit(point.x, in: dividers) else {
             if event.clickCount == 1, onPressLabels?(point) == true { return }
             let flags = event.modifierFlags.intersection([.command, .shift])
-            if !flags.isEmpty, row(at: point) >= 0, onModifiedClick?(row(at: point), flags) == true { return }
+            if !flags.isEmpty, row(at: point) >= 0, let onModifiedClick { return onModifiedClick(row(at: point), flags) }
             // As in Finder or Mail, a click on empty space keeps the selected commit and its details.
             guard row(at: point) >= 0 else {
                 window?.makeFirstResponder(self)

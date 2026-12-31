@@ -21,7 +21,7 @@ extension IgnoreFilesUseCase {
     private func title(of rules: [IgnoreRule]) -> RefString {
         guard rules.count == 1 else { return RefString(LocalizedStringResource("detail.files.count", defaultValue: "\(rules.count) files", bundle: .module)) }
         switch rules[0] {
-        case .file(let path): return RefString(marked: Pill.path(FilePath(path).name).marked)
+        case .file(let path): return RefString(Pill.path(FilePath(path).name))
         case .fileExtension(let fileExtension): return RefString(LocalizedStringResource("files.menu.ignoreExtension", defaultValue: "All \(Pill.path("*." + fileExtension)) files", bundle: .module))
         case .folder(let path): return RefString(LocalizedStringResource("files.menu.ignoreFolder", defaultValue: "Folder \(Pill.path(path))", bundle: .module))
         }

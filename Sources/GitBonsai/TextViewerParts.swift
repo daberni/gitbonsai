@@ -173,10 +173,7 @@ final class TextViewerGutter: NSView {
 
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let items = target(at: convert(event.locationInWindow, from: nil))?.menuItems(), !items.isEmpty else { return super.menu(for: event) }
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        items.forEach(menu.addItem)
-        return menu
+        return MenuAdapter.menu(items: items)
     }
 
     override func draw(_ dirtyRect: NSRect) {

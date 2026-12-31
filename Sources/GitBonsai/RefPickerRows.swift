@@ -5,6 +5,15 @@ import GitEngine
 /// How the ref picker draws an item: the sidebar's and labels' glyphs (check where checked out here, the worktree's bonsai where checked out elsewhere, laptop, cloud, tag), a ring for a commit.
 @MainActor
 enum RefItemStyle {
+    /// A commit names itself by its SHA; HEAD stands out.
+    static func titleFont(of item: RefCatalog.Item) -> NSFont {
+        switch item.kind {
+        case .commit: Theme.mono
+        case .head: Theme.bodyStrong
+        default: Theme.body
+        }
+    }
+
     static func drawGlyph(of item: RefCatalog.Item, in rect: CGRect, color: NSColor, context: CGContext) {
         let glyph: NSImage? = switch item.kind {
         case .head(let branch): branch == nil ? .bonsaiDetached : .check
@@ -90,8 +99,7 @@ final class RefPickerRowView: NSView {
         let right = bounds.width - R.rowPadding
         switch content {
         case .header(let title):
-            let attributes: [NSAttributedString.Key: Any] = [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern]
-            let text = NSAttributedString(string: title.uppercased(with: AppLanguage.locale), attributes: attributes)
+            let text = NSAttributedString.caption(title)
             text.draw(at: CGPoint(x: left, y: bounds.maxY - Theme.Space.xs - text.size().height))
         case .item(let match):
             let item = match.item
@@ -104,10 +112,7 @@ final class RefPickerRowView: NSView {
                 trailing -= Self.drawRight(sha, font: Theme.monoSmall, color: Theme.inkFaint, rightEdge: trailing, midY: midY)
             }
             let textLeft = left + R.glyph + R.glyphGap
-            let isHead = if case .head = item.kind { true } else { false }
-            let font = isHead ? Theme.bodyStrong : Theme.body
-            let titleFont = item.kind == .commit ? Theme.mono : font
-            let title = GraphRowView.highlighted(item.title, ranges: match.titleRanges, attributes: [.font: titleFont, .foregroundColor: Theme.ink, .paragraphStyle: Self.truncating])
+            let title = GraphRowView.highlighted(item.title, ranges: match.titleRanges, attributes: [.font: RefItemStyle.titleFont(of: item), .foregroundColor: Theme.ink, .paragraphStyle: Self.truncating])
             let titleWidth = min(title.size().width, trailing - R.detailGap - textLeft)
             guard titleWidth > 0 else { return }
             Self.draw(title, x: textLeft, width: titleWidth, midY: midY)
@@ -132,7 +137,6 @@ final class RefPickerRowView: NSView {
     }()
 
     /// Right-aligned, returns its width.
-    @discardableResult
     static func drawRight(_ text: String, font: NSFont, color: NSColor, rightEdge: CGFloat, midY: CGFloat) -> CGFloat {
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
         let size = (text as NSString).size(withAttributes: attributes)

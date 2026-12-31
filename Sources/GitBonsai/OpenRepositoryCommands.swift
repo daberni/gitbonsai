@@ -60,7 +60,7 @@ struct OpenRepositoryCommands: WorktreeMenuContributing {
 
     /// The toolbar's Open Editor menu: the editors shown in the settings, the default first and marked, each with its app icon. The first entry is the button's default.
     func editorMenu(in path: FilePath) -> NSMenu {
-        menu(apps(.editor, in: path))
+        MenuAdapter.menu(items: apps(.editor, in: path))
     }
 
     /// The toolbar's Open In menu: the terminals shown in the settings, the default first and marked, then Finder.
@@ -69,7 +69,7 @@ struct OpenRepositoryCommands: WorktreeMenuContributing {
         let finder = ActionMenuItem(CommandSpec.revealInFinder.title) { ExternalApps.reveal([folder]) }
         finder.image = sized(NSWorkspace.shared.icon(forFile: "/System/Library/CoreServices/Finder.app"))
         shortcut(CommandSpec.revealInFinder.shortcut, on: finder)
-        return menu(apps(.terminal, in: path) + [.separator(), finder])
+        return MenuAdapter.menu(items: apps(.terminal, in: path) + [.separator(), finder])
     }
 
     private func apps(_ kind: ExternalApps.Kind, in path: FilePath) -> [NSMenuItem] {
@@ -91,13 +91,6 @@ struct OpenRepositoryCommands: WorktreeMenuContributing {
             }
             return item
         }
-    }
-
-    private func menu(_ items: [NSMenuItem]) -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        items.forEach(menu.addItem)
-        return menu
     }
 
     private func shortcut(_ shortcut: CommandShortcut?, on item: NSMenuItem) {

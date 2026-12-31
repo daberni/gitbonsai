@@ -77,7 +77,7 @@ extension RepositoryViewController {
             case nil: checkout.activate(commit: id, branch: nil)
             case .branch(let name)?: checkout.activate(commit: id, branch: name)
             case .worktree(let path)?: switchToWorktree(at: path)
-            case .tag?, .detachedHead?, .other?: break
+            case .tag?, .detachedHead?: break
             }
         }
         history.menuItems = { [weak self] id in MenuAdapter.items(self?.rowMenu(for: id) ?? []) }

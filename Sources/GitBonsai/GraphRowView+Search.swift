@@ -20,9 +20,7 @@ extension GraphRowView {
 
     /// A faded node would let the strands through that its opaque disc normally covers, so the ground under it is restored first.
     func eraseStrands(_ context: CGContext, under center: CGPoint, model: GraphRowContent) {
-        let extent = Self.nodeExtent(model.kind)
-        let rect = CGRect(x: center.x - extent, y: center.y - extent, width: extent * 2, height: extent * 2)
-        let shape = model.kind == .stash ? CGPath(roundedRect: rect, cornerWidth: Theme.Graph.stashRadius, cornerHeight: Theme.Graph.stashRadius, transform: nil) : CGPath(ellipseIn: rect, transform: nil)
+        let shape = Self.nodeShape(model.kind, at: center)
         for ground in model.isSelected ? [Theme.surface0, Theme.surfaceSelected] : [Theme.surface0] {
             context.setFillColor(ground.cgColor)
             context.addPath(shape)

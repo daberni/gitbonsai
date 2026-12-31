@@ -9,10 +9,13 @@ enum MenuAdapter {
     }
 
     /// A menu that keeps the entries' own enabled state instead of asking targets.
-    static func menu(_ groups: [[MenuEntry]]) -> NSMenu {
+    static func menu(_ groups: [[MenuEntry]]) -> NSMenu { menu(items: items(groups)) }
+
+    /// The same for items that are there already.
+    static func menu(items: [NSMenuItem]) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        items(groups).forEach(menu.addItem)
+        items.forEach(menu.addItem)
         return menu
     }
 

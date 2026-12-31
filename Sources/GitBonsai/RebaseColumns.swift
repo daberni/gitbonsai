@@ -117,9 +117,8 @@ final class RebaseColumnHeaderView: NSTableHeaderView {
 
     // Captions only, on the card's ground: no bar, no rule beneath.
     override func draw(_ dirtyRect: NSRect) {
-        let attributes: [NSAttributedString.Key: Any] = [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern]
         for (column, range) in columns.layout(in: visibleWidth) {
-            let string = NSAttributedString(string: column.title.uppercased(with: AppLanguage.locale), attributes: attributes)
+            let string = NSAttributedString.caption(column.title)
             let size = string.size()
             let x = range.lowerBound + Theme.Cell.leading
             guard x + size.width <= range.upperBound - Theme.Cell.captionClearance else { continue }
@@ -135,7 +134,7 @@ final class CaptionBarView: NSView {
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
-        let string = NSAttributedString(string: title.uppercased(with: AppLanguage.locale), attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
+        let string = NSAttributedString.caption(title)
         string.draw(at: CGPoint(x: Theme.Cell.leading, y: bounds.midY - string.size().height / 2))
     }
 }

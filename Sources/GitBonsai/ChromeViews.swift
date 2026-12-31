@@ -18,6 +18,13 @@ final class FillView: NSView {
     }
 }
 
+extension NSAttributedString {
+    /// The small upper-case caption above columns, lists and sections.
+    @MainActor static func caption(_ text: String) -> NSAttributedString {
+        NSAttributedString(string: text.uppercased(with: AppLanguage.locale), attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
+    }
+}
+
 /// A flat bar in the chrome color with one hairline edge.
 class BarView: NSView {
     enum Edge { case top, bottom }

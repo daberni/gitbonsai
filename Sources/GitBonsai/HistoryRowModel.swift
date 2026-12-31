@@ -27,10 +27,9 @@ enum HistoryRowModel {
             previous: index > 0 ? viewModel.state.history.rows[index - 1] : nil,
             next: index + 1 < viewModel.state.history.rows.count ? viewModel.state.history.rows[index + 1] : nil,
             kind: kind,
-            previousKind: index > 0 ? viewModel.state.history.kinds[index - 1] : nil,
             wipLaneAbove: viewModel.state.history.wipStrand.flatMap { index >= 1 && index <= $0.headRow ? $0.lane : nil },
             wipLaneBelow: viewModel.state.history.wipStrand.flatMap { index < $0.headRow ? $0.lane : nil },
-            pills: PillModel.pills(for: refs, in: viewModel.state.snapshot.refs, checkedOut: viewModel.state.currentBranch, snapshot: viewModel.state.snapshot, current: viewModel.state.worktree, at: kind == .wip ? nil : commit.id, detachedHead: isDetachedHead, pullRequest: viewModel.state.pullRequest(for:), remoteAvatar: { avatars.ownerAvatar(of: $0, among: viewModel.state.snapshot.remotes) }),
+            pills: PillModel.pills(for: refs, in: viewModel.state.snapshot, checkedOut: viewModel.state.currentBranch, current: viewModel.state.worktree, at: kind == .wip ? nil : commit.id, detachedHead: isDetachedHead, pullRequest: viewModel.state.pullRequest(for:), remoteAvatar: { avatars.ownerAvatar(of: $0, among: viewModel.state.snapshot.remotes) }),
             isHead: isDetachedHead || refs.contains { viewModel.state.isCheckedOut($0) },
             dimmed: kind != .stash && !viewModel.state.history.isReachableFromHead(commit.id),
             isSelected: isSelected,
@@ -59,7 +58,6 @@ struct GraphRowContent {
     var previous: GraphRow?
     var next: GraphRow?
     var kind: HistoryRows.Kind
-    var previousKind: HistoryRows.Kind?
     /// Lane of the strand between the working directory row and HEAD where it enters and where it leaves this row.
     var wipLaneAbove: Lane?
     var wipLaneBelow: Lane?
@@ -70,11 +68,11 @@ struct GraphRowContent {
     var subject: String
     var wipCounts: WipCounts?
     /// A search is active and this row does not match: everything but the strands is drawn at `Theme.Focus.dimmedAlpha`.
-    var isSearchMiss = false
+    var isSearchMiss: Bool
     /// The author's picture when the avatar store has it; the node shows the generated fallback otherwise.
     var avatar: NSImage?
-    var avatarFallback: AvatarFallbackStyle = .initials
-    var highlights = Highlights()
+    var avatarFallback: AvatarFallbackStyle
+    var highlights: Highlights
     var columns: HistoryColumns
 
     /// What the working directory row counts; open conflicts lead and tint the row.

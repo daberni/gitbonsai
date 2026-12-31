@@ -507,10 +507,7 @@ final class FileListView: NSView {
 
     func menu(atTableRow row: Int) -> NSMenu? {
         guard let item = item(atTableRow: row), let items = menuItems?(targets(of: item)), !items.isEmpty else { return nil }
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        items.forEach(menu.addItem)
-        return menu
+        return MenuAdapter.menu(items: items)
     }
 
     /// A row that is part of a larger selection speaks for all selected rows; any other row only for itself, as in Finder.

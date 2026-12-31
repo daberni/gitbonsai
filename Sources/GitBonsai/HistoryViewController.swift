@@ -12,7 +12,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     private let observers = NotificationObservers()
     /// The row selected last; with several selected, the others are in `selectedRows`.
     var selectedRow = -1
-    /// Several rows when commits are compared (⌘-click, ⇧-click); never the working directory among them.
+    /// Several rows when commits are compared (⌘-click, ⇧-click); the working directory only together with one commit.
     var selectedRows = IndexSet()
     /// The selected row and its kind while exactly one is selected; nil while the rows are rebuilt and the selection points past them.
     var singleSelection: (row: Int, kind: HistoryRows.Kind)? {
@@ -50,7 +50,6 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     var focusAfterReload: Anchor?
     /// Commits a rewrite replaced, by their old ID: the selection follows them to their new rows once the history is read again.
     var rewrittenCommits: [ObjectName: ObjectName] = [:]
-    /// A reload asked to select HEAD once it finished.
     /// A reload asked to bring the current row into view once it finished, since the action moved HEAD.
     var currentAfterReload = false
     /// A refresh kept its place after the selected commit left the history; nothing is selected on its behalf until the user picks a row.
@@ -100,7 +99,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
         refOverlay.menuItems = { [weak self] row in self?.menuItems(row: row) ?? [] }
         refOverlay.pillMenuItems = { [weak self] row, ref in self?.commitID(at: row).flatMap { id in self?.pillMenuItems?(id, ref) } ?? [] }
         columnsController.onChange = { [weak self] in self?.reloadAvailableRows() }
-        tableView.onModifiedClick = { [weak self] row, flags in self?.extendSelection(to: row, flags: flags) ?? false }
+        tableView.onModifiedClick = { [weak self] row, flags in self?.extendSelection(to: row, flags: flags) }
         search.onChange = { [weak self] in
             self?.reloadAvailableRows()
             self?.updateSearchCounter()
@@ -199,13 +198,12 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     }
 
     /// Read from the click's own flags, so posted clicks select the same way as real ones.
-    private func extendSelection(to row: Int, flags: NSEvent.ModifierFlags) -> Bool {
-        guard let rows = multiSelection.rows(afterClickOn: row, flags: flags, selected: tableView.selectedRowIndexes, lastSelected: selectedRow, wipRow: viewModel.state.history.workingDirectoryRow) else { return true }
+    private func extendSelection(to row: Int, flags: NSEvent.ModifierFlags) {
+        guard let rows = multiSelection.rows(afterClickOn: row, flags: flags, selected: tableView.selectedRowIndexes, lastSelected: selectedRow, wipRow: viewModel.state.history.workingDirectoryRow) else { return }
         search.userSelected()
         isExtendingRange = true
         tableView.selectRowIndexes(rows, byExtendingSelection: false)
         isExtendingRange = false
-        return true
     }
 
     /// Leaves a few rows of context above the target.
@@ -235,18 +233,18 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     /// Selects the next or previous match; without matches the counter already says so.
     private func stepSearch(forward: Bool) {
-        guard let row = search.step(from: selectedRow, forward: forward) else { return }
+        guard let row = search.step(forward: forward) else { return }
         search.userSelected()
         select(row: row, scroll: true)
     }
 
     private func updateSearchCounter() {
-        searchField?.counterText = search.counter(selectedRow: selectedRow)?.text
+        searchField?.showCounter(search.counter?.text)
     }
 
     /// While several rows are selected a double click only adds to the comparison: ⌘-clicking quickly must not check anything out.
     @objc private func activateClickedRow(_ sender: Any?) {
-        let index = tableView.clickedRow >= 0 ? tableView.clickedRow : selectedRow
+        let index = tableView.clickedRow
         guard index >= 0, selectedRows.count <= 1 else { return }
         let point = NSApp.currentEvent.map { tableView.convert($0.locationInWindow, from: nil) }
         activate(row: index, pill: point.flatMap(refOverlay.pill(at:)))
@@ -268,7 +266,6 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        guard tableView.menuRow >= 0 else { return }
         menuItems(row: tableView.menuRow).forEach(menu.addItem)
     }
 
@@ -291,8 +288,8 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
         let previous = selectedRows
         selectedRow = tableView.selectedRow
         selectedRows = tableView.selectedRowIndexes
-        selectedID = viewModel.state.history.commits.indices.contains(selectedRow) ? viewModel.state.history.commits[selectedRow].id : nil
-        otherSelectedIDs = selectedRows.filter { $0 != selectedRow && viewModel.state.history.commits.indices.contains($0) }.map { viewModel.state.history.commits[$0].id }
+        selectedID = commitID(at: selectedRow)
+        otherSelectedIDs = selectedRows.filter { $0 != selectedRow }.compactMap(commitID(at:))
         // A choice made while a reload runs replaces what the reload would have restored.
         if selectedRow >= 0 {
             focusAfterReload = nil

@@ -15,13 +15,6 @@ final class GraphRowView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     private typealias G = Theme.Graph
-    /// Left edge of the graph column in the row being drawn.
-    private var graphOrigin: CGFloat = 0
-
-    private func laneX(_ lane: Int) -> CGFloat {
-        graphOrigin + G.firstLane + CGFloat(lane) * G.lane - (model?.columns.graphScrollX ?? 0)
-    }
-
     override func draw(_ dirtyRect: NSRect) {
         guard let model, let context = NSGraphicsContext.current?.cgContext else { return }
         let height = bounds.height
@@ -63,7 +56,7 @@ final class GraphRowView: NSView {
             }
             return
         }
-        graphOrigin = graphRange.lowerBound
+        func laneX(_ lane: Lane) -> CGFloat { graphRange.lowerBound + G.firstLane + CGFloat(lane) * G.lane - model.columns.graphScrollX }
         let graphRect = CGRect(x: graphRange.lowerBound, y: 0, width: graphRange.upperBound - graphRange.lowerBound, height: height)
         let nodeX = laneX(model.row.lane)
         // The strand bar closes the graph column on the right; the band runs from the node to it, with a gap above and below so rows stay separate.
@@ -86,20 +79,14 @@ final class GraphRowView: NSView {
         context.clip(to: lanesRect)
         context.setLineWidth(G.strandWidth)
         context.setLineCap(.round)
-        if let previous = model.previous {
-            for edge in previous.edges where edge.kind != .fromChild {
-                let target = Self.targetLane(of: edge, nextRow: model.row)
-                let isWipStrand = edge.fromLane == model.wipLaneAbove
-                let dashed = isWipStrand || edge.isSideStrand
-                stroke(context, from: laneX(edge.fromLane), to: laneX(target), startY: midY - height, color: isWipStrand ? Theme.inkMuted : Self.color(of: edge, kind: model.previousKind, row: previous), dashed: dashed)
+        func strokeEdges(of row: GraphRow, to next: GraphRow?, wipLane: Lane?, startY: CGFloat) {
+            for edge in row.edges where edge.kind != .fromChild {
+                let isWipStrand = edge.fromLane == wipLane
+                stroke(context, from: laneX(edge.fromLane), to: laneX(Self.targetLane(of: edge, nextRow: next)), startY: startY, color: isWipStrand ? Theme.inkMuted : Theme.strand(edge.color), dashed: isWipStrand || edge.isSideStrand)
             }
         }
-        for edge in model.row.edges where edge.kind != .fromChild {
-            let target = Self.targetLane(of: edge, nextRow: model.next)
-            let isWipStrand = edge.fromLane == model.wipLaneBelow
-            let dashed = isWipStrand || edge.isSideStrand
-            stroke(context, from: laneX(edge.fromLane), to: laneX(target), startY: midY, color: isWipStrand ? Theme.inkMuted : Self.color(of: edge, kind: model.kind, row: model.row), dashed: dashed)
-        }
+        if let previous = model.previous { strokeEdges(of: previous, to: model.row, wipLane: model.wipLaneAbove, startY: midY - height) }
+        strokeEdges(of: model.row, to: model.next, wipLane: model.wipLaneBelow, startY: midY)
         let nodeCenter = CGPoint(x: nodeX, y: midY)
         let strips = model.columns.avatarStrips(lanes: lanesRect.minX...lanesRect.maxX)
         let pinnedX = model.kind == .commit ? HistoryColumns.pinnedAvatarX(nodeX: nodeX, strips: strips) : nil
@@ -130,10 +117,6 @@ final class GraphRowView: NSView {
 
     // MARK: Strands
 
-    private static func color(of edge: GraphEdge, kind: HistoryRows.Kind?, row: GraphRow) -> NSColor {
-        kind == .wip && edge.fromLane == row.lane ? Theme.inkMuted : Theme.strand(edge.color)
-    }
-
     static func nodeExtent(_ kind: HistoryRows.Kind) -> CGFloat {
         switch kind {
         case .commit: G.nodeRadius
@@ -141,6 +124,17 @@ final class GraphRowView: NSView {
         case .stash: G.stashHalf
         case .wip: G.wipRadius
         }
+    }
+
+    private static func nodeRect(_ kind: HistoryRows.Kind, at center: CGPoint) -> CGRect {
+        let extent = nodeExtent(kind)
+        return CGRect(x: center.x - extent, y: center.y - extent, width: extent * 2, height: extent * 2)
+    }
+
+    /// The outline of a node: a rounded square for a stash, else a circle.
+    static func nodeShape(_ kind: HistoryRows.Kind, at center: CGPoint) -> CGPath {
+        let rect = nodeRect(kind, at: center)
+        return kind == .stash ? CGPath(roundedRect: rect, cornerWidth: G.stashRadius, cornerHeight: G.stashRadius, transform: nil) : CGPath(ellipseIn: rect, transform: nil)
     }
 
     /// A strand that the next row collapses into its node (`fromChild`) bends toward that node, so both halves of the curve agree on one end point.
@@ -175,9 +169,9 @@ final class GraphRowView: NSView {
     // MARK: Node
 
     func drawNode(_ context: CGContext, at center: CGPoint, strand: NSColor, model: GraphRowContent) {
+        let rect = Self.nodeRect(model.kind, at: center)
         switch model.kind {
         case .commit:
-            let rect = CGRect(x: center.x - G.nodeRadius, y: center.y - G.nodeRadius, width: G.nodeRadius * 2, height: G.nodeRadius * 2)
             // Opaque disc: strands end at the ring, none runs through the avatar.
             context.setFillColor(Theme.surface1.cgColor)
             context.fillEllipse(in: rect)
@@ -191,10 +185,9 @@ final class GraphRowView: NSView {
             context.strokeEllipse(in: rect.insetBy(dx: G.strandWidth / 2, dy: G.strandWidth / 2))
         case .merge:
             context.setFillColor(strand.cgColor)
-            context.fillEllipse(in: CGRect(x: center.x - G.mergeRadius, y: center.y - G.mergeRadius, width: G.mergeRadius * 2, height: G.mergeRadius * 2))
+            context.fillEllipse(in: rect)
         case .stash:
-            let rect = CGRect(x: center.x - G.stashHalf, y: center.y - G.stashHalf, width: G.stashHalf * 2, height: G.stashHalf * 2)
-            let path = CGPath(roundedRect: rect, cornerWidth: G.stashRadius, cornerHeight: G.stashRadius, transform: nil)
+            let path = Self.nodeShape(.stash, at: center)
             context.setFillColor(Theme.surface0.cgColor)
             context.addPath(path)
             context.fillPath()
@@ -205,7 +198,6 @@ final class GraphRowView: NSView {
             context.strokePath()
             context.setLineDash(phase: 0, lengths: [])
         case .wip:
-            let rect = CGRect(x: center.x - G.wipRadius, y: center.y - G.wipRadius, width: G.wipRadius * 2, height: G.wipRadius * 2)
             context.setFillColor(Theme.surface0.cgColor)
             context.fillEllipse(in: rect)
             context.setStrokeColor(Theme.inkMuted.cgColor)

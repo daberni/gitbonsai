@@ -29,29 +29,22 @@ final class HistoryColumnsController: NSObject {
         self.guide = guide
         super.init()
         header.onDrag = { [weak self] column, x in self?.resize(column, to: x) }
-        header.onResetGraph = { [weak self] in self?.resetGraphWidth() }
+        header.onResetGraph = { [weak self] in self?.chooseGraphWidth(nil) }
         header.makeMenu = { [weak self] in self?.menu() ?? NSMenu() }
         table.onDrag = { [weak self] column, x in self?.resize(column, to: x) }
-        table.onResetGraph = { [weak self] in self?.resetGraphWidth() }
+        table.onResetGraph = { [weak self] in self?.chooseGraphWidth(nil) }
         table.onGraphScroll = { [weak self] deltaX, point in self?.scrollGraph(by: deltaX, at: point) ?? false }
         guide.positions = { [weak self] width in self?.columns.layout(in: width).dividers.map(\.1) ?? [] }
         push(columns)
-    }
-
-    /// Width the graph needs to show every lane.
-    private var graphContentWidth: CGFloat {
-        Theme.Graph.firstLane + CGFloat(laneCount) * Theme.Graph.lane
     }
 
     /// Fits the graph column to the lanes unless the user chose a width, and keeps the scroll position inside the graph.
     func update(laneCount: Int) {
         self.laneCount = laneCount
         var updated = columns
-        let automatic = Theme.Graph.firstLane + CGFloat(min(laneCount, Theme.Graph.maxVisibleLanes)) * Theme.Graph.lane
-        updated.graph = chosenGraphWidth ?? automatic
-        updated.graphScrollX = min(max(updated.graphScrollX, 0), max(graphContentWidth - updated.graph, 0))
-        updated.graphContentWidth = graphContentWidth
-        header.graphContentWidth = graphContentWidth
+        updated.graph = chosenGraphWidth ?? HistoryColumns.graphWidth(lanes: min(laneCount, Theme.Graph.maxVisibleLanes))
+        updated.graphContentWidth = HistoryColumns.graphWidth(lanes: laneCount)
+        updated.graphScrollX = min(max(updated.graphScrollX, 0), updated.maxGraphScroll)
         apply(updated)
     }
 
@@ -61,7 +54,7 @@ final class HistoryColumnsController: NSObject {
         updated.drag(column, to: x, in: header.bounds.width)
         if column == .graph {
             chosenGraphWidth = updated.graph
-            updated.graphScrollX = min(updated.graphScrollX, max(graphContentWidth - updated.graph, 0))
+            updated.graphScrollX = min(updated.graphScrollX, updated.maxGraphScroll)
         }
         apply(updated)
         save()
@@ -71,7 +64,7 @@ final class HistoryColumnsController: NSObject {
     private func scrollGraph(by deltaX: CGFloat, at point: NSPoint) -> Bool {
         guard let graph = columns.layout(in: table.bounds.width).graph, graph.contains(point.x) else { return false }
         var updated = columns
-        updated.graphScrollX = min(max(columns.graphScrollX - deltaX, 0), max(graphContentWidth - columns.graph, 0))
+        updated.graphScrollX = min(max(columns.graphScrollX - deltaX, 0), columns.maxGraphScroll)
         apply(updated)
         return true
     }
@@ -83,8 +76,9 @@ final class HistoryColumnsController: NSObject {
         apply(updated)
     }
 
-    private func resetGraphWidth() {
-        chosenGraphWidth = nil
+    /// Nil lets the column follow the lanes again.
+    private func chooseGraphWidth(_ width: CGFloat?) {
+        chosenGraphWidth = width
         update(laneCount: laneCount)
         save()
     }
@@ -161,9 +155,7 @@ final class HistoryColumnsController: NSObject {
     }
 
     @objc private func toggleAutomaticGraphWidth(_ sender: Any?) {
-        chosenGraphWidth = chosenGraphWidth == nil ? columns.graph : nil
-        update(laneCount: laneCount)
-        save()
+        chooseGraphWidth(chosenGraphWidth == nil ? columns.graph : nil)
     }
 
     @objc private func resetColumns(_ sender: Any?) {

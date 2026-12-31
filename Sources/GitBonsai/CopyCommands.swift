@@ -64,10 +64,6 @@ struct CopyCommands: CommandProvider, BranchMenuContributing, CommitMenuContribu
         return MenuSections(copy: [MenuEntry(LocalizedStringResource("worktree.menu.copyPath", defaultValue: "Copy Path", bundle: .module)) { [self] in copyPaths([path]) }])
     }
 
-    func otherRef(_ name: String) -> MenuSections {
-        MenuSections(copy: [MenuEntry(LocalizedStringResource("branch.menu.copyName", defaultValue: "Copy Name \(name)", bundle: .module)) { [self] in copy(name, toast: Self.copied(Pill(text: name, kind: .branch))) }])
-    }
-
     func sections(for name: Ref, commit _: ObjectName?, state _: RepositoryState) -> MenuSections {
         MenuSections(copy: [copyTag(name)])
     }

@@ -54,11 +54,8 @@ extension Theme {
         static let trailingPadding = scaled(Space.s)
         @MainActor static let font = NSFont.systemFont(ofSize: scaled(11), weight: .medium)
         @MainActor static let fontStrong = NSFont.systemFont(ofSize: scaled(11), weight: .semibold)
-        /// Width of the pill's outline; 0 draws filled pills only, `Stroke.hairline` brings the outline back.
-        static let stroke: CGFloat = 0
-        /// Share of the strand color in the pill's ground and its border, plain and for HEAD. Without an outline the ground alone has to set the pill off from the row and from the selection.
-        static let tint: (plain: CGFloat, head: CGFloat) = stroke > 0 ? (0.16, 0.30) : (0.24, 0.44)
-        static let border: (plain: CGFloat, head: CGFloat) = (0.55, 0.75)
+        /// Share of the strand color in the pill's ground, plain and for HEAD: without an outline the ground alone sets the pill off from the row and from the selection.
+        static let tint: (plain: CGFloat, head: CGFloat) = (0.24, 0.44)
         /// The remotes' owner pictures at a pill's right end: a little taller than the pill, each one overlapping the next, the last centred on the pill's end.
         static let avatar = height + scaled(Space.xs)
         static let avatarStep = scaled(13)

@@ -148,7 +148,7 @@ final class DetailView: NSView {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         filesStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let header = label("", font: Theme.label, color: Theme.inkMuted)
-        header.attributedStringValue = NSAttributedString(string: title?.uppercased(with: AppLanguage.locale) ?? "", attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern])
+        header.attributedStringValue = NSAttributedString.caption(title ?? "")
         // The title gives way first when the SHA and parents do not fit beside it.
         header.lineBreakMode = .byTruncatingTail
         header.allowsExpansionToolTips = true

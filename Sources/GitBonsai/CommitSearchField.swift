@@ -31,17 +31,14 @@ final class CommitSearchField: NSSearchField, NSSearchFieldDelegate {
 
     required init?(coder: NSCoder) { nil }
 
-    /// The counter text, such as "3 of 42" or "No matches"; nil hides it.
-    var counterText: String? {
-        get { counter.isHidden ? nil : counter.stringValue }
-        set {
-            counter.stringValue = newValue ?? ""
-            counter.isHidden = newValue == nil
-            (cell as? CounterCell)?.reservedWidth = newValue == nil ? 0 : counter.intrinsicContentSize.width + Theme.Search.counterGap
-            needsLayout = true
-            // The field editor takes its frame from the cell only when editing restarts, so a running edit is resized directly.
-            if let editor = currentEditor(), let cell = cell as? NSSearchFieldCell { editor.frame = cell.searchTextRect(forBounds: bounds) }
-        }
+    /// Shows the counter, such as "3 of 42" or "No matches"; nil hides it.
+    func showCounter(_ text: String?) {
+        counter.stringValue = text ?? ""
+        counter.isHidden = text == nil
+        (cell as? CounterCell)?.reservedWidth = text == nil ? 0 : counter.intrinsicContentSize.width + Theme.Search.counterGap
+        needsLayout = true
+        // The field editor takes its frame from the cell only when editing restarts, so a running edit is resized directly.
+        if let editor = currentEditor(), let cell = cell as? NSSearchFieldCell { editor.frame = cell.searchTextRect(forBounds: bounds) }
     }
 
     override func layout() {

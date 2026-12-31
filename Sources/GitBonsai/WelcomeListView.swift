@@ -181,7 +181,8 @@ final class WelcomeListView: NSView {
             case .caption(let title):
                 let paragraph = NSMutableParagraphStyle()
                 paragraph.lineBreakMode = .byTruncatingMiddle
-                let text = NSAttributedString(string: title.uppercased(with: AppLanguage.locale), attributes: [.font: Theme.label, .foregroundColor: Theme.inkMuted, .kern: Theme.labelKern, .paragraphStyle: paragraph])
+                let text = NSMutableAttributedString(attributedString: .caption(title))
+                text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
                 let height = ceil(text.size().height)
                 text.draw(in: CGRect(x: frame.minX + M.textInset, y: frame.maxY - M.captionBaseline - height, width: frame.width - 2 * M.textInset, height: height))
             case .message(let text):

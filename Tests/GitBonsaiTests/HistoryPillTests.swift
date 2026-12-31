@@ -16,8 +16,8 @@ final class HistoryPillTests: XCTestCase {
     private func glyphs(_ branch: String, checkedOut: String?, current: Worktree?, elsewhere: [Ref: Worktree] = [:], detached: Bool = false) -> [NSImage] {
         let listing = RefListing(branches: [Branch(ref: .localBranch(branch), commit: ObjectName("sha-" + branch))])
         let listed = ([current].compactMap { $0 } + elsewhere.values).map { WorktreeInfo(worktree: $0, status: nil) }
-        let worktrees = RepositorySnapshot(refs: RefListing(), stashes: [], worktrees: listed)
-        let pills = PillModel.pills(for: [.localBranch(branch)], in: listing, checkedOut: checkedOut.map { .localBranch($0) }, snapshot: worktrees, current: current, at: ObjectName("sha-" + branch), detachedHead: detached)
+        let snapshot = RepositorySnapshot(refs: listing, stashes: [], worktrees: listed)
+        let pills = PillModel.pills(for: [.localBranch(branch)], in: snapshot, checkedOut: checkedOut.map { .localBranch($0) }, current: current, at: ObjectName("sha-" + branch), detachedHead: detached)
         return pills.first?.glyphs ?? []
     }
 
@@ -46,7 +46,7 @@ final class RemoteOwnerPillTests: XCTestCase {
         let commit = ObjectName("sha-main")
         let refs: [Ref] = [.localBranch("main"), .remoteBranch("main", on: origin), .remoteBranch("main", on: upstream), .remoteBranch("feature", on: upstream)]
         let listing = RefListing(branches: [Branch(ref: .localBranch("main"), commit: commit)], remoteTrackingBranches: [origin, upstream].map { RemoteTrackingBranch(ref: .remoteBranch("main", on: $0), commit: commit, remote: Remote($0.name)) } + [RemoteTrackingBranch(ref: .remoteBranch("feature", on: upstream), commit: commit, remote: Remote(upstream.name))])
-        let pills = PillModel.pills(for: refs, in: listing, checkedOut: nil, snapshot: nil, current: nil, at: commit, detachedHead: false, remoteAvatar: { OwnerAvatar(name: $0.name, fallback: .initials) })
+        let pills = PillModel.pills(for: refs, in: RepositorySnapshot(refs: listing, stashes: [], worktrees: []), checkedOut: nil, current: nil, at: commit, detachedHead: false, remoteAvatar: { OwnerAvatar(name: $0.name, fallback: .initials) })
         XCTAssertEqual(pills.map(\.name), ["main", "feature"])
         XCTAssertEqual(pills[0].glyphs, [.laptop])
         XCTAssertEqual(pills[0].remotes.map(\.name), ["origin", "upstream"])

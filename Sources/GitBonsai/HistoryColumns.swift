@@ -54,7 +54,7 @@ struct HistoryColumns: Equatable {
     }
 
     var label: CGFloat = Theme.Graph.labelColumn
-    var graph: CGFloat = Theme.Graph.firstLane + Theme.Graph.lane
+    var graph: CGFloat = graphWidth(lanes: 1)
     var author: CGFloat = Theme.Graph.authorColumn
     var sha: CGFloat = Theme.Graph.shaColumn
     var date: CGFloat = Theme.Graph.dateColumn
@@ -63,6 +63,11 @@ struct HistoryColumns: Equatable {
     var graphScrollX: CGFloat = 0
     /// Width the graph needs to show every lane; wider than `graph` when the graph scrolls.
     var graphContentWidth: CGFloat = 0
+
+    /// How far the graph can be scrolled; 0 while it fits its column.
+    var maxGraphScroll: CGFloat { max(graphContentWidth - graph, 0) }
+
+    static func graphWidth(lanes: Int) -> CGFloat { Theme.Graph.firstLane + CGFloat(lanes) * Theme.Graph.lane }
 
     static let standard = HistoryColumns(hidden: [.sha])
 
@@ -107,7 +112,7 @@ struct HistoryColumns: Equatable {
     }
 
     func avatarStrips(lanes: ClosedRange<CGFloat>) -> AvatarStrips? {
-        let maxScroll = graphContentWidth - graph
+        let maxScroll = maxGraphScroll
         guard maxScroll > 0 else { return nil }
         let width = Theme.Graph.pinStripWidth
         let fade = { (distance: CGFloat) in min(max(distance / width, 0), 1) }
@@ -122,7 +127,7 @@ struct HistoryColumns: Equatable {
         let visibleWidth = graph - G.barInset
         let inView = centre - reach >= graphScrollX && centre + reach <= graphScrollX + visibleWidth
         guard !inView else { return graphScrollX }
-        return min(max(centre - visibleWidth / 2, 0), max(graphContentWidth - graph, 0))
+        return min(max(centre - visibleWidth / 2, 0), maxGraphScroll)
     }
 
     /// Centre of an avatar drawn above the strips, or nil when it is drawn on its lane below them. An avatar slides into a strip on its lane and stops at the strip's centre, so nothing jumps.
@@ -146,15 +151,8 @@ struct HistoryColumns: Equatable {
         let layout = layout(in: width)
         let spare = max(layout.commit.upperBound - layout.commit.lowerBound - Column.commit.minimumWidth, 0)
         let current = self.width(of: column)
-        let growth: CGFloat
-        switch column {
-        case .label, .graph:
-            let edge = column == .label ? layout.label?.upperBound : layout.graph?.upperBound
-            growth = x - (edge ?? x)
-        default:
-            let ranges: [Column: ClosedRange<CGFloat>?] = [.author: layout.author, .sha: layout.sha, .date: layout.date]
-            growth = ((ranges[column] ?? nil)?.lowerBound ?? x) - x
-        }
+        let edge = layout.dividers.first { $0.0 == column }?.1 ?? x
+        let growth = column == .label || column == .graph ? x - edge : edge - x
         let updated = max(min(current + growth, current + spare), column.minimumWidth)
         switch column {
         case .label: label = updated
@@ -170,7 +168,7 @@ struct HistoryColumns: Equatable {
 /// Column widths and visibility are a preference of the user, shared by all tabs and kept across launches. They live in the app's `Persistence`.
 @MainActor
 struct ColumnStore {
-    private let defaults: UserDefaults?
+    private let defaults: UserDefaults
 
     init(persistence: Persistence) {
         defaults = persistence.defaults
@@ -178,8 +176,6 @@ struct ColumnStore {
 
     func load() -> HistoryColumns {
         var columns = HistoryColumns.standard
-        guard let defaults else { return columns }
-        func width(_ key: String) -> CGFloat? { defaults.object(forKey: key) == nil ? nil : CGFloat(defaults.double(forKey: key)) }
         columns.label = width("columnLabel") ?? columns.label
         columns.author = width("columnAuthor") ?? columns.author
         columns.sha = width("columnSHA") ?? columns.sha
@@ -189,22 +185,24 @@ struct ColumnStore {
     }
 
     func loadGraphWidth() -> CGFloat? {
-        guard let defaults, defaults.object(forKey: "columnGraph") != nil else { return nil }
-        return CGFloat(defaults.double(forKey: "columnGraph"))
+        width("columnGraph")
+    }
+
+    private func width(_ key: String) -> CGFloat? {
+        defaults.object(forKey: key) == nil ? nil : CGFloat(defaults.double(forKey: key))
     }
 
     /// Column widths of another list, such as the interactive rebase steps, by column name under their own key.
     func widths(forKey key: String) -> [String: CGFloat] {
-        guard let defaults, let stored = defaults.dictionary(forKey: key) as? [String: Double] else { return [:] }
+        guard let stored = defaults.dictionary(forKey: key) as? [String: Double] else { return [:] }
         return stored.mapValues { CGFloat($0) }
     }
 
     func save(widths: [String: CGFloat], forKey key: String) {
-        defaults?.set(widths.mapValues { Double($0) }, forKey: key)
+        defaults.set(widths.mapValues { Double($0) }, forKey: key)
     }
 
     func save(_ columns: HistoryColumns, graphWidth: CGFloat?) {
-        guard let defaults else { return }
         defaults.set(Double(columns.label), forKey: "columnLabel")
         defaults.set(Double(columns.author), forKey: "columnAuthor")
         defaults.set(Double(columns.sha), forKey: "columnSHA")

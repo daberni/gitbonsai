@@ -25,7 +25,7 @@ extension RepositoryViewController: StagingDelegate {
             info = RefString(verbatim: [trackedText, untrackedText].compactMap { $0 }.joined(separator: "\n"))
         }
 
-        let names = RefString(marked: paths.map { Pill.path($0).marked }.joined(separator: "\n"))
+        let names = RefString(marked: Pill.paths(paths, separator: "\n"))
         let confirm = LocalizedStringResource("common.discard", defaultValue: "Discard", bundle: .module)
         let question = Confirmation<Bool>.question(title, names: names, info: info, confirm: confirm, protectsReturn: true)
         return await prompter.confirm(question).isConfirmed
