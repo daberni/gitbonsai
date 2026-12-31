@@ -18,4 +18,9 @@ extension NSScrollView {
         automaticallyAdjustsContentInsets = false
         contentInsets = NSEdgeInsetsZero
     }
+
+    func scrollToTop() {
+        contentView.scroll(to: .zero)
+        reflectScrolledClipView(contentView)
+    }
 }

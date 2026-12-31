@@ -21,8 +21,8 @@ final class ConflictChoiceView: NSView {
         sentence.font = Theme.body
         sentence.textColor = Theme.ink
         sentence.setText(sides.explanation(of: conflict))
-        for action in Self.actions(for: conflict) {
-            let button = PushButton(Self.title(of: action, conflict: conflict), role: action == .delete ? .quietDestructive : .standard)
+        for action in conflict.content == .binary ? [ConflictFileAction.take(.ours), .take(.theirs)] : [.delete] {
+            let button = PushButton(Self.title(of: action), role: action == .delete ? .quietDestructive : .standard)
             button.target = self
             button.action = #selector(run(_:))
             buttons.append((action, button))
@@ -45,22 +45,11 @@ final class ConflictChoiceView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    /// Binary and too large files offer both sides; a file one side deleted can be kept as the other side has it, or deleted.
-    private static func actions(for conflict: Conflict) -> [ConflictFileAction] {
-        switch (conflict.stages.ours, conflict.stages.theirs) {
-        case (.some, .some): [.take(.ours), .take(.theirs)]
-        case (.some, nil): [.take(.ours), .delete]
-        case (nil, .some): [.take(.theirs), .delete]
-        case (nil, nil): [.delete]
-        }
-    }
-
-    private static func title(of action: ConflictFileAction, conflict: Conflict) -> String {
-        switch (action, conflict.kind) {
-        case (.delete, _): String(localized: "conflict.menu.deleteFile", defaultValue: "Delete File", bundle: .module, comment: "Resolves a conflict by deleting the file.")
-        case (.take(.ours), .bothModified), (.take(.ours), .bothAdded): String(localized: "conflict.action.useOurs", defaultValue: "Use Ours", bundle: .module, comment: "Resolve a binary conflict with our whole file")
-        case (.take(.theirs), .bothModified), (.take(.theirs), .bothAdded): String(localized: "conflict.action.useTheirs", defaultValue: "Use Theirs", bundle: .module, comment: "Resolve a binary conflict with their whole file")
-        case (.take, _): String(localized: "conflict.menu.keepFile", defaultValue: "Keep File", bundle: .module, comment: "Resolves a conflict where one side deleted the file by keeping the other side's file.")
+    private static func title(of action: ConflictFileAction) -> String {
+        switch action {
+        case .delete: String(localized: "conflict.menu.deleteFile", defaultValue: "Delete File", bundle: .module, comment: "Resolves a conflict by deleting the file.")
+        case .take(.ours): String(localized: "conflict.action.useOurs", defaultValue: "Use Ours", bundle: .module, comment: "Resolve a binary conflict with our whole file")
+        case .take(.theirs): String(localized: "conflict.action.useTheirs", defaultValue: "Use Theirs", bundle: .module, comment: "Resolve a binary conflict with their whole file")
         }
     }
 
@@ -107,7 +96,7 @@ final class ConflictFileView: NSView {
     private static func plainLines(of conflict: Conflict) -> [DiffLine] {
         let text: String
         switch conflict.content {
-        case .oneSided(let remaining?): text = remaining
+        case .oneSided(_, let remaining?): text = remaining
         case .resolved(let resolution): text = resolution
         default: return []
         }

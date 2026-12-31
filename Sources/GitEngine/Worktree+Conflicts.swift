@@ -136,7 +136,7 @@ extension Worktree {
             guard let remaining = stages.ours ?? stages.theirs else { return .none }
             let data = try await blob(remaining.oid)
             let text = data.flatMap { ConflictParser.isBinary($0) ? nil : Self.encoding(of: [$0]).decode($0) }
-            return .oneSided(remaining: text)
+            return .oneSided(side: stages.ours != nil ? .ours : .theirs, remaining: text)
         }
         var base: Data? = Data()
         if let stage = stages.base { base = try await blob(stage.oid) }

@@ -62,7 +62,7 @@ struct RepositoryOpener {
     func reportCreateFailure(_ error: Error, folder: FilePath, on window: NSWindow) {
         let alert = NSAlert()
         alert.messageText = String(localized: "repository.new.failedTitle", defaultValue: "Couldn't create the Repository", bundle: .module)
-        let detail = (error as? GitError)?.summary.plain ?? error.localizedDescription
+        let detail = error.summaryText.plain
         alert.informativeText = String(localized: "repository.new.failedInfo", defaultValue: "git init failed in \(folder.abbreviated): \(detail)", bundle: .module)
         alert.beginSheetModal(for: window)
     }

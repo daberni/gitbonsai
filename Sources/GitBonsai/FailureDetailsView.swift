@@ -26,6 +26,8 @@ final class FailureDetailsView: NSView {
         super.init(frame: .zero)
         disclosure.imagePosition = .imageLeading
         disclosure.imageHugsTitle = true
+        disclosure.contentTintColor = Theme.inkMuted
+        disclosure.attributedTitle = NSAttributedString(string: Self.outputTitle, attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted])
         disclosure.setAccessibilityLabel(Self.outputTitle)
         disclosure.setAccessibilityIdentifier("failure.output")
         copyButton.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: M.copyGlyph, weight: .regular))
@@ -86,8 +88,6 @@ final class FailureDetailsView: NSView {
             expandedBottom.isActive = newValue
             let symbol = newValue ? "chevron.down" : "chevron.right"
             disclosure.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: M.chevron, weight: .semibold))
-            disclosure.contentTintColor = Theme.inkMuted
-            disclosure.attributedTitle = NSAttributedString(string: Self.outputTitle, attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted])
             disclosure.setAccessibilityExpanded(newValue)
             layoutSubtreeIfNeeded()
             onToggle?()

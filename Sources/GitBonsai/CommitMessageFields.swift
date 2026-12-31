@@ -90,9 +90,6 @@ final class CommitMessageFields: NSView, NSTextViewDelegate {
         set { if newValue != bodyHeight { bodyHeightConstraint.constant = newValue } }
     }
 
-    /// The height at which the box shows all of the body at the current width.
-    var bodyContentHeight: CGFloat { bodyArea.contentHeight(width: bounds.width) }
-
     /// Puts the cursor into the subject with its text selected, or at its end.
     func focusSubject(atEnd: Bool = false) {
         window?.makeFirstResponder(subjectInput.field)

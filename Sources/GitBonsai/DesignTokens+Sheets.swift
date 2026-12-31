@@ -6,9 +6,7 @@ import AppKit
 extension Theme {
     /// Hand-drawn controls in the warm palette.
     enum Control {
-        static let height: CGFloat = 28
         static let radius = Radius.sm
-        static let padding = Space.m
         static let focusWidth: CGFloat = 2
         /// The accent colour chosen in System Settings, as every native control marks its focus.
         static let focus = NSColor.controlAccentColor
@@ -58,19 +56,11 @@ extension Theme {
         static let commitRing: CGFloat = 4.5
     }
 
-    /// The "New Branch" sheet.
-    enum NewBranch {
+    /// The sheets whose fields check themselves while typing: "New Branch", "New Worktree" and the one of a remote.
+    enum FormSheet {
         static let width: CGFloat = 460
         static let padding = Space.xl
         /// Between the groups of the form: name, start point, what happens afterwards, buttons.
-        static let groupSpacing = Space.l
-        static let buttonGap = Space.s
-    }
-
-    /// The sheet that adds a remote or edits its name and URL.
-    enum RemoteForm {
-        static let width: CGFloat = 460
-        static let padding = Space.xl
         static let groupSpacing = Space.l
         static let buttonGap = Space.s
     }
@@ -83,7 +73,6 @@ extension Theme {
         /// Between pills on one line, and between wrapped lines.
         static let pillGap = Space.xs
         static let rowSpacing = Space.s
-        static let shaWidth: CGFloat = 64
     }
 
     /// The note at the bottom of the history pane that fades out by itself.

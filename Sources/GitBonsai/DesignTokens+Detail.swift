@@ -31,10 +31,10 @@ extension Theme {
         /// How long a commit's file list may take before the previous one gives way to a loading note.
         static let loadingDelay: Duration = .milliseconds(150)
 
-        /// The trash at the right of the working directory's title, and the point size of its symbol; as large as the commit title's pencil.
+        /// The trash at the right of the working directory's title, and the point size of its symbol.
         enum DiscardAll {
-            static let button = MessageEditor.pencil
-            static let symbol = MessageEditor.pencilSymbol
+            static let button = Icon.small
+            static let symbol: CGFloat = 11
         }
     }
 
@@ -71,12 +71,8 @@ extension Theme {
     /// A commit's message edited in place in the detail panel, in the commit form's style.
     enum MessageEditor {
         static let spacing = Space.s
-        /// The body starts at the commit form's height and grows with its text up to the maximum, then scrolls; in the detail panel it takes the height of the message it replaces instead.
+        /// The body takes the height of the message it replaces, but never less than the commit form's.
         static let bodyMinimumHeight = CommitForm.bodyHeight
-        static let bodyMaximumHeight: CGFloat = 160
-        /// The pencil at the right of the panel's title, and the SF Symbol point size that matches its weight beside it.
-        fileprivate static let pencil = Icon.small
-        fileprivate static let pencilSymbol: CGFloat = 11
     }
 
     /// The diff of one file in the history pane.
@@ -85,7 +81,6 @@ extension Theme {
         /// Room the header keeps for the file name before its mode choices turn into drop-downs, and the least it leaves the name before badges and buttons drop out.
         static let roomyName: CGFloat = 180
         static let minimumName: CGFloat = 80
-        static let lineHeight: CGFloat = 20
         static let hunkHeight: CGFloat = 32
         /// The bar at the leading edge of the current hunk's header.
         static let currentHunkBar = Stroke.strand
@@ -95,7 +90,6 @@ extension Theme {
         /// Tint of added and removed lines, and the stronger tint of their number columns.
         static let lineTint: CGFloat = 0.12
         static let numberTint: CGFloat = 0.2
-        static let tabWidth = 4
         static let badgePadding = Space.s
         static let badgeHeight: CGFloat = 20
         /// The changed part of a changed line, over the line's tint.

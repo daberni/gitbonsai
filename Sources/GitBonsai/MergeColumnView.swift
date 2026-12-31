@@ -55,13 +55,7 @@ final class MergeColumnView: NSTextView, NSTextViewDelegate {
         paragraph.minimumLineHeight = Self.lineHeight
         paragraph.maximumLineHeight = Self.lineHeight
         let content = NSMutableAttributedString(string: text.lines.joined(separator: "\n"), attributes: [.font: Theme.mono, .foregroundColor: Theme.ink, .paragraphStyle: paragraph])
-        // Faint text: the base standing in for an open conflict.
         let starts = text.lines.reduce(into: [0]) { $0.append($0.last! + ($1 as NSString).length + 1) }
-        for band in text.bands where band.isFaint && band.lines > 0 {
-            let start = starts[band.row]
-            let end = starts[min(band.row + band.lines, text.lines.count)] - 1
-            content.addAttribute(.foregroundColor, value: Theme.inkFaint, range: NSRange(location: start, length: max(0, end - start)))
-        }
         // Action rows replace their empty line with a label and links, last row first so earlier offsets stay valid.
         for row in text.actionRows.keys.sorted(by: >) {
             guard let actionRow = text.actionRows[row], starts.indices.contains(row) else { continue }
@@ -96,21 +90,11 @@ final class MergeColumnView: NSTextView, NSTextViewDelegate {
     /// The vertical position of a row inside the column.
     static func y(ofRow row: Int) -> CGFloat { CGFloat(row) * lineHeight }
 
-    static func color(of tint: MergeLayout.Tint) -> NSColor {
-        let columnsTint: MergeColumnsModel.Tint = switch tint {
-        case .ours: .ours
-        case .theirs: .theirs
-        case .conflict: .conflict
-        case .resolved: .mixed
-        }
-        return MergeColumnsView.color(of: columnsTint)
-    }
-
     override func drawBackground(in rect: NSRect) {
         super.drawBackground(in: rect)
         let width = max(bounds.width, enclosingScrollView?.contentView.bounds.maxX ?? 0)
         for band in bands {
-            let color = Self.color(of: band.tint)
+            let color = MergeColumnsView.color(of: band.tint)
             let area = NSRect(x: 0, y: Self.y(ofRow: band.row), width: width, height: max(Self.y(ofRow: band.rows), Theme.Conflict.emptyBand))
             guard area.intersects(rect) else { continue }
             color.mixed(into: Theme.surface0, fraction: Theme.Conflict.bandTint).setFill()

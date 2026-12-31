@@ -32,16 +32,6 @@ final class FileRowView: NSTableCellView, FileListRow {
         /// What happened to the file, where the context menu needs to know; nil for an untracked file.
         var state: FileState? = nil
 
-        init(selection: FileSelection, letter: String, color: NSColor, stat: DiffStat?, note: String?, actions: [Action] = [], state: FileState? = nil) {
-            self.selection = selection
-            self.letter = letter
-            self.color = color
-            self.stat = stat
-            self.note = note
-            self.actions = actions
-            self.state = state
-        }
-
         var target: FileTarget { FileTarget(selection: selection, state: state) }
     }
 
@@ -56,37 +46,19 @@ final class FileRowView: NSTableCellView, FileListRow {
 
     /// With its folder in front, or only by name under its folder's row.
     var showsDirectory = true { didSet { if showsDirectory != oldValue { needsDisplay = true } } }
-    /// The file list tracks the pointer for all rows and tells the one under it; nil while the pointer is elsewhere.
-    private var hover: Hover? { didSet { if hover != oldValue { needsDisplay = true } } }
-    private var isHovered: Bool { hover != nil }
-    private var hoveredAction: Action? { hover?.action }
+    var hover: Hover? { didSet { if hover != oldValue { needsDisplay = true } } }
+    var actions: [Action] { model.actions }
 
     struct Hover: Equatable {
         /// The action button under the pointer, if any.
         var action: Action?
     }
 
-    func setHover(_ hover: Hover?) { self.hover = hover }
-
     /// The action buttons take the place of the counts at the right end while the row is hovered, the first one outermost.
-    private func actionRect(_ index: Int) -> CGRect {
-        Self.actionRect(index, in: bounds)
-    }
-
     static func actionRect(_ index: Int, in bounds: CGRect) -> CGRect {
         let size = M.actionButton
         let maxX = bounds.maxX - Theme.Space.xs / 2 - CGFloat(index) * (size + M.actionGap)
         return CGRect(x: maxX - size, y: bounds.midY - size / 2, width: size, height: size)
-    }
-
-    /// The right-hand slot always reserves room for the buttons, so the path keeps its place and cut whether or not the row is hovered.
-    private var actionsWidth: CGFloat {
-        guard !model.actions.isEmpty else { return 0 }
-        return bounds.maxX - Theme.Space.xs - actionRect(model.actions.count - 1).minX
-    }
-
-    func action(at point: CGPoint) -> Action? {
-        model.actions.indices.first { actionRect($0).contains(point) }.map { model.actions[$0] }
     }
 
     init(model: Model) {
@@ -110,10 +82,7 @@ final class FileRowView: NSTableCellView, FileListRow {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        if isSelected || isHovered {
-            (isSelected ? Theme.surfaceSelected : Theme.Window.panelRowHover).setFill()
-            NSBezierPath(roundedRect: bounds, xRadius: M.rowRadius, yRadius: M.rowRadius).fill()
-        }
+        drawGround()
         let midY = bounds.midY
         let inset = Theme.Space.xs
         let letter = NSAttributedString(string: model.letter, attributes: [.font: Theme.monoStrong, .foregroundColor: model.color])
@@ -121,8 +90,8 @@ final class FileRowView: NSTableCellView, FileListRow {
 
         let trailing = trailingText()
         let trailingWidth = max(trailing?.size().width ?? 0, actionsWidth)
-        if isHovered && !model.actions.isEmpty {
-            Self.drawActions(model.actions, hovered: hoveredAction, in: bounds)
+        if let hover, !actions.isEmpty {
+            Self.drawActions(actions, hovered: hover.action, in: bounds)
         } else if let trailing {
             let size = trailing.size()
             trailing.draw(at: CGPoint(x: bounds.maxX - Theme.Space.xs - size.width, y: midY - size.height / 2))

@@ -29,9 +29,8 @@ final class DetailView: NSView {
     private let filesStack = FlippedStack()
     private let filesScroll = NSScrollView()
     var parentTargets: [ObjectName] = []
-    var copySHA = (full: "", short: "")
-    var copyButton: NSButton?
-    var parentLinks: [NSButton] = []
+    /// The commit whose SHA the title line shows and copies.
+    var titleCommit: ObjectName?
     private var isShowingWorkingDirectory = false
     /// The shown commit's subject and body labels, which the message editor takes the place of.
     var message: (commitID: ObjectName, views: [NSView])?
@@ -224,8 +223,7 @@ final class DetailView: NSView {
 
     /// Back to the first file, for a newly shown commit.
     func scrollFilesToTop() {
-        filesScroll.contentView.scroll(to: .zero)
-        filesScroll.reflectScrolledClipView(filesScroll.contentView)
+        filesScroll.scrollToTop()
     }
 
     // MARK: Message editing
@@ -288,7 +286,7 @@ final class DetailView: NSView {
     func beginEditingMessage(of commitID: ObjectName, message text: String) -> (any MessageEditor)? {
         guard messageEditor == nil, let message, message.commitID == commitID, let first = message.views.first, let index = stack.arrangedSubviews.firstIndex(of: first) else { return nil }
         let shown = message.views.reduce(NSRect.null) { $0.union($1.frame) }
-        let editor = CommitMessageEditor(message: text, height: shown.isNull ? nil : shown.height)
+        let editor = CommitMessageEditor(message: text, height: shown.height)
         message.views.forEach { $0.removeFromSuperview() }
         stack.insertArrangedSubview(editor, at: index)
         editor.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -2 * M.padding).isActive = true

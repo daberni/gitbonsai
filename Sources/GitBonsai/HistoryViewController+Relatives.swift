@@ -18,7 +18,7 @@ extension HistoryViewController {
     }
 
     func comparisonSections(for commit: Commit) -> MenuSections {
-        guard viewModel.state.history.kinds.contains(.wip) else { return MenuSections() }
+        guard viewModel.state.history.workingDirectoryRow != nil else { return MenuSections() }
         let entry = MenuEntry(LocalizedStringResource("commit.menu.compareWithWorkingDirectory", defaultValue: "Compare with Working Directory", bundle: .module)) { [weak self] in self?.compareWithWorkingDirectory(commit) }
         return MenuSections(copy: [entry])
     }

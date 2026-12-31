@@ -17,7 +17,8 @@ final class FolderRowView: NSTableCellView, FileListRow {
         }
     }
     var isSelected = false { didSet { if isSelected != oldValue { needsDisplay = true } } }
-    private var hover: FileRowView.Hover? { didSet { if hover != oldValue { needsDisplay = true } } }
+    var hover: FileRowView.Hover? { didSet { if hover != oldValue { needsDisplay = true } } }
+    var actions: [FileRowView.Action] { model.actions }
 
     init(model: Model) {
         self.model = model
@@ -33,17 +34,8 @@ final class FolderRowView: NSTableCellView, FileListRow {
         hover = nil
     }
 
-    func setHover(_ hover: FileRowView.Hover?) { self.hover = hover }
-
-    func action(at point: CGPoint) -> FileRowView.Action? {
-        model.actions.indices.first { FileRowView.actionRect($0, in: bounds).contains(point) }.map { model.actions[$0] }
-    }
-
     override func draw(_ dirtyRect: NSRect) {
-        if isSelected || hover != nil {
-            (isSelected ? Theme.surfaceSelected : Theme.Window.panelRowHover).setFill()
-            NSBezierPath(roundedRect: bounds, xRadius: M.rowRadius, yRadius: M.rowRadius).fill()
-        }
+        drawGround()
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let midY = bounds.midY
         let glyph = Theme.Icon.small
@@ -52,14 +44,14 @@ final class FolderRowView: NSTableCellView, FileListRow {
         NSImage.folder.draw(in: folderRect, tint: Theme.inkMuted, context: context)
 
         let trailingWidth: CGFloat
-        if hover != nil && !model.actions.isEmpty {
-            FileRowView.drawActions(model.actions, hovered: hover?.action, in: bounds)
-            trailingWidth = bounds.maxX - Theme.Space.xs - FileRowView.actionRect(model.actions.count - 1, in: bounds).minX
+        if let hover, !actions.isEmpty {
+            FileRowView.drawActions(actions, hovered: hover.action, in: bounds)
+            trailingWidth = actionsWidth
         } else {
             let count = NSAttributedString(string: model.count.formatted(.number.locale(AppLanguage.locale)), attributes: [.font: Theme.captionDigits, .foregroundColor: Theme.inkMuted])
             let size = count.size()
             count.draw(at: CGPoint(x: bounds.maxX - Theme.Space.xs - size.width, y: midY - size.height / 2))
-            trailingWidth = max(size.width, model.actions.isEmpty ? 0 : bounds.maxX - Theme.Space.xs - FileRowView.actionRect(model.actions.count - 1, in: bounds).minX)
+            trailingWidth = max(size.width, actionsWidth)
         }
 
         let nameX = Theme.Space.xs + M.letterWidth

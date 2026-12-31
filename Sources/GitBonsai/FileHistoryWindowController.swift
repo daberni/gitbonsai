@@ -84,14 +84,9 @@ final class FileHistoryWindowController: NSWindowController, NSWindowDelegate, N
     // MARK: Following the model
 
     private func handle(_ event: FileHistoryModel.Event) {
-        switch event {
-        case .list:
-            showTitle()
-            list.show(model.entries, selected: model.selected, phase: model.phase)
-        case .selection:
-            list.show(model.entries, selected: model.selected, phase: model.phase)
-            showDiff()
-        }
+        if event == .list { showTitle() }
+        list.show(model.entries, selected: model.selected, phase: model.phase)
+        if event == .selection { showDiff() }
     }
 
     private func showTitle() {

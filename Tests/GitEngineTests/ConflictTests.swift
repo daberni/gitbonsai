@@ -202,7 +202,7 @@ final class ConflictTests: XCTestCase {
         defer { kept.remove() }
         let conflict = try await kept.worktree.conflict(at: "d.txt")
         XCTAssertEqual(conflict.kind, .deletedByThem)
-        XCTAssertEqual(conflict.content, .oneSided(remaining: "changed\n"))
+        XCTAssertEqual(conflict.content, .oneSided(side: .ours, remaining: "changed\n"))
         // What ours changed against the base, over the whole file, is what deleting the file throws away.
         let changes = try await kept.worktree.diff(ofConflict: "d.txt", side: .ours)
         XCTAssertEqual(changes?.hunks.flatMap(\.lines).map { "\($0.kind) \($0.text)" }, ["removed keep", "added changed"])
@@ -308,7 +308,7 @@ final class ConflictTests: XCTestCase {
         let oldPath = try await repo.conflict(at: "a.txt")
         XCTAssertEqual(oldPath.content, .none)
         let renamed = try await repo.conflict(at: "a-main.txt")
-        XCTAssertEqual(renamed.content, .oneSided(remaining: lines))
+        XCTAssertEqual(renamed.content, .oneSided(side: .ours, remaining: lines))
 
         try await repo.resolveConflictsByDeleting(["a.txt"])
         try await repo.resolveConflicts(["a-main.txt"], taking: .ours)

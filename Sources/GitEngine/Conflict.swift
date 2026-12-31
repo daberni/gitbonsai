@@ -146,8 +146,8 @@ public struct Conflict: Sendable, Hashable {
         case resolved(String)
         /// At least one side is binary; only a whole side can be taken.
         case binary
-        /// One side deleted or renamed the file away. The remaining side's text, when it is text, to show what keeping it means.
-        case oneSided(remaining: String?)
+        /// One side deleted or renamed the file away. The side that still has it, and its text, when it is text, to show what keeping it means.
+        case oneSided(side: ConflictSide, remaining: String?)
         /// Both sides deleted or renamed the file away.
         case none
     }
@@ -166,8 +166,8 @@ public struct Conflict: Sendable, Hashable {
 
     /// For a file one side deleted, the side that still has it.
     public var keptSide: ConflictSide? {
-        guard case .oneSided = content else { return nil }
-        return stages.ours != nil ? .ours : .theirs
+        guard case .oneSided(let side, _) = content else { return nil }
+        return side
     }
 }
 

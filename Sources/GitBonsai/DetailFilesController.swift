@@ -262,7 +262,7 @@ final class DetailFilesController {
         Set(status.unstaged.map(\.path) + status.staged.map(\.path) + status.conflicted.map(\.path)).count
     }
 
-    private static func row(_ file: ChangedFile, source: DiffSource) -> FileRowView.Model {
+    static func row(_ file: ChangedFile, source: DiffSource) -> FileRowView.Model {
         FileRowView.Model(selection: FileSelection(path: file.path, originalPath: file.originalPath, source: source), letter: String(file.state.rawValue), color: file.state.tint, stat: file.stat, note: file.stat == nil && file.state != .deleted ? String(localized: "detail.files.binary", defaultValue: "binary", bundle: .module, comment: "Note on a file row: a binary file without line counts") : nil, state: file.state)
     }
 

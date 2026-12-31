@@ -100,7 +100,7 @@ final class TabFetchGlow: NSView {
         guard isActive else { return }
         var colour = NSColor.orange
         effectiveAppearance.performAsCurrentDrawingAppearance { colour = G.colour.usingColorSpace(.sRGB) ?? colour }
-        let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let isDark = effectiveAppearance.isDark
         let clear = colour.withAlphaComponent(0).cgColor
         let glowAlpha = isDark ? G.glowAlpha.dark : G.glowAlpha.light
         CATransaction.begin()

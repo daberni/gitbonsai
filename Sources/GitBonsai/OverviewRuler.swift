@@ -244,7 +244,7 @@ final class OverviewRuler: NSView {
         switch kind {
         case .added: Theme.moss
         case .removed: Theme.persimmon
-        case .conflict: MergeColumnView.color(of: .conflict)
+        case .conflict: MergeColumnsView.color(of: .conflict)
         }
     }
 

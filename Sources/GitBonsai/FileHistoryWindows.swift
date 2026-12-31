@@ -8,6 +8,7 @@ final class FileHistoryWindows: CommandProvider {
     var selectedFiles: () -> [FileSelection] = { [] }
     var onShowInGraph: ((ObjectName) -> Void)?
     private(set) var windows: [FileHistoryWindowController] = []
+    private static let entries = [(CommandSpec.fileHistory, false), (.blame, true)]
     private let context: TabContext
     private let staging: StagingUseCase
     private let copier: CopyCommands
@@ -28,7 +29,7 @@ final class FileHistoryWindows: CommandProvider {
         let files = selectedFiles()
         let start = files.count == 1 ? files.first.flatMap(start(of:)) : nil
         let blocker: CommandRules.Blocker? = state.headSHA == nil ? .noCommits : start == nil ? .noTrackedFileSelected : nil
-        return [(CommandSpec.fileHistory, false), (.blame, true)].map { spec, blames in
+        return Self.entries.map { spec, blames in
             Command(spec, subtitle: start?.path, blocker: blocker, action: .run { [weak self] in
                 if let start { self?.open(start, blames: blames) }
             })
@@ -40,7 +41,7 @@ final class FileHistoryWindows: CommandProvider {
         let starts = files.compactMap(start(of:))
         guard let start = starts.first else { return [] }
         let reason: String? = if context.model.state.headSHA == nil { String(localized: CommandRules.Blocker.noCommits.reason) } else if files.count > 1 { String(localized: "files.menu.historyOneAtATime", defaultValue: "History and Blame open one file at a time", bundle: .module) } else { nil }
-        return [(CommandSpec.fileHistory, false), (.blame, true)].map { spec, blames in
+        return Self.entries.map { spec, blames in
             MenuEntry.action(spec.title, disabledBecause: reason) { [weak self] in self?.open(start, blames: blames) }
         }
     }

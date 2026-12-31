@@ -48,9 +48,7 @@ final class ActionPrompter: Prompting {
     func reportFailure(_ error: Error, title: LocalizedStringResource, actions: [FailureAction]) {
         // A cancelled write, or one already waiting in the queue, changed nothing and needs no word.
         if error is CancellationError { return }
-        let gitError = error as? GitError
-        let sentence = gitError?.summary ?? RefString(verbatim: error.localizedDescription)
-        showSheet(title: title, summary: .verbatim(sentence), details: gitError?.details, actions: actions)
+        showSheet(title: title, summary: .verbatim(error.summaryText), details: (error as? GitError)?.details, actions: actions)
     }
 
     func chooseFailureAction<Choice>(title: LocalizedStringResource, summary: LocalizedStringResource, details: String?, buttons: [Confirmation<Choice>.Button]) async -> Choice? {

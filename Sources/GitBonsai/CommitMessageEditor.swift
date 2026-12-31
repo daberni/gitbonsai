@@ -16,8 +16,6 @@ final class CommitMessageEditor: NSView, MessageEditor {
     private let cancelButton = PushButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
     private let note = NSTextField(labelWithString: "")
     private let original: String
-    /// The height of the shown message the editor stands in for; nil lets the body grow with its text.
-    private let matchedHeight: CGFloat?
     /// Saving waits for a plan; without one, or while git runs, the button stays off.
     var canSave = false { didSet { updateSaveButton() } }
     var isSaving = false {
@@ -28,16 +26,12 @@ final class CommitMessageEditor: NSView, MessageEditor {
         }
     }
 
-    init(message: String, height: CGFloat? = nil) {
+    init(message: String, height: CGFloat) {
         original = message
-        matchedHeight = height
         super.init(frame: .zero)
 
         // Escape cancels from either field; Return in the subject saves.
-        fields.onEdit = { [weak self] in
-            self?.fitBody()
-            self?.updateSaveButton()
-        }
+        fields.onEdit = { [weak self] in self?.updateSaveButton() }
         fields.onSubmit = { [weak self] in
             guard let self, isSaveEnabled else { return }
             onSave?()
@@ -80,6 +74,9 @@ final class CommitMessageEditor: NSView, MessageEditor {
             note.trailingAnchor.constraint(lessThanOrEqualTo: cancelButton.leadingAnchor, constant: -M.spacing),
         ])
 
+        // The body takes what the subject, the button row and the gaps leave of the message's height; a longer text scrolls.
+        fields.bodyHeight = max(M.bodyMinimumHeight, height - Theme.TextField.height - saveButton.fittingSize.height - 2 * M.spacing)
+
         fields.message = message
         updateSaveButton()
     }
@@ -104,16 +101,12 @@ final class CommitMessageEditor: NSView, MessageEditor {
     func showProblem(_ error: Error) {
         note.font = Theme.caption
         note.isSelectable = false
-        if let gitError = error as? GitError {
-            if let output = gitError.details {
-                note.font = Theme.monoSmall
-                note.isSelectable = true
-                note.stringValue = output
-            } else {
-                note.setText(gitError.summary)
-            }
+        if let output = (error as? GitError)?.details {
+            note.font = Theme.monoSmall
+            note.isSelectable = true
+            note.stringValue = output
         } else {
-            note.setText(RefString(verbatim: error.localizedDescription))
+            note.setText(error.summaryText)
         }
         // One line beside the buttons; the tooltip has all of it.
         note.toolTip = note.stringValue
@@ -125,24 +118,6 @@ final class CommitMessageEditor: NSView, MessageEditor {
         window?.contentView?.layoutSubtreeIfNeeded()
         window?.recalculateKeyViewLoop()
         fields.focusSubject(atEnd: true)
-    }
-
-    // MARK: Layout
-
-    /// The width the body wraps at follows the panel.
-    override func layout() {
-        super.layout()
-        fitBody()
-    }
-
-    /// The body takes what the subject, the button row and the gaps leave of the message's height; without one it grows with its text up to its maximum. Beyond that it scrolls.
-    private func fitBody() {
-        let height = if let matchedHeight {
-            matchedHeight - Theme.TextField.height - saveButton.fittingSize.height - 2 * M.spacing
-        } else {
-            min(fields.bodyContentHeight, M.bodyMaximumHeight)
-        }
-        fields.bodyHeight = max(M.bodyMinimumHeight, height)
     }
 
     // MARK: Events

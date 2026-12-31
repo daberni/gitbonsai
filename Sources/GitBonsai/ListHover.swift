@@ -40,9 +40,7 @@ final class ListHover: NSResponder {
     /// Recomputes the point from where the pointer is now, if it still lies over the list and the list's window is the one under it.
     func refresh() {
         guard point != nil, let view, let window = view.window else { return }
-        let screen = NSEvent.mouseLocation
-        let local = view.convert(window.convertPoint(fromScreen: screen), from: nil)
-        set(view.visibleRect.contains(local) ? local : nil)
+        update(window.convertPoint(fromScreen: NSEvent.mouseLocation), in: view)
     }
 
     override func mouseEntered(with event: NSEvent) { update(event) }
@@ -51,8 +49,11 @@ final class ListHover: NSResponder {
     override func mouseExited(with event: NSEvent) { set(nil) }
 
     private func update(_ event: NSEvent) {
-        guard let view else { return }
-        let local = view.convert(event.locationInWindow, from: nil)
+        if let view { update(event.locationInWindow, in: view) }
+    }
+
+    private func update(_ locationInWindow: NSPoint, in view: NSView) {
+        let local = view.convert(locationInWindow, from: nil)
         set(view.visibleRect.contains(local) ? local : nil)
     }
 

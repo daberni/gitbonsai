@@ -37,6 +37,27 @@ enum SheetSupport {
         return stack
     }
 
+    /// The window of a form that sizes itself; Esc and ⏎ reach the form wherever the focus is.
+    static func window(for form: NSViewController, title: String, onCancel: @escaping () -> Void, onReturn: @escaping () -> Void) -> SheetWindow {
+        let width = Theme.FormSheet.width
+        let window = SheetWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: width, height: width)), styleMask: [.titled, .docModalWindow], backing: .buffered, defer: false)
+        window.contentViewController = form
+        window.title = title
+        window.onCancel = onCancel
+        window.onReturn = onReturn
+        window.fitSheetToContent()
+        return window
+    }
+
+    /// Shows what is wrong with `input` in the label below it, or hides the label.
+    static func show(_ message: RefString?, in label: NSTextField, below input: TextInput) {
+        if let message { label.setText(message) }
+        input.isInvalid = message != nil
+        guard label.isHidden != (message == nil) else { return }
+        label.isHidden = message == nil
+        label.window?.fitSheetToContent()
+    }
+
     /// A save panel on `window` that picks a new folder's place and name, starting at `directory` with `name` filled in.
     static func chooseFolder(title: String, directory: URL, name: String, on window: NSWindow, then chosen: @escaping (URL) -> Void) {
         let panel = savePanel(title: title)

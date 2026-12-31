@@ -160,9 +160,9 @@ final class ComparisonDetail: NSObject {
             case (.files, _): String(localized: "detail.files.title", defaultValue: "Files", bundle: .module, comment: "Section header of a file list")
             case (.untracked, _): String(localized: "detail.comparison.untracked", defaultValue: "Untracked", bundle: .module, comment: "Section header of the untracked files in a comparison with the working directory")
             case (.commit(let commit), .success): commit.shortID
-            case (.commit(let commit), .failure(let error)): String(localized: "detail.comparison.commitFailed", defaultValue: "\(commit.shortID) unreadable: \((error as? GitError)?.summary.plain ?? error.localizedDescription)", bundle: .module, comment: "Section header of one of several compared commits whose files git could not read; the arguments are its short SHA and git's reason")
+            case (.commit(let commit), .failure(let error)): String(localized: "detail.comparison.commitFailed", defaultValue: "\(commit.shortID) unreadable: \(error.summaryText.plain)", bundle: .module, comment: "Section header of one of several compared commits whose files git could not read; the arguments are its short SHA and git's reason")
             }
-            var section = FileListView.Section(title: title, rows: ((try? group.changed.get()) ?? []).map { Self.row($0, source: group.source) })
+            var section = FileListView.Section(title: title, rows: ((try? group.changed.get()) ?? []).map { DetailFilesController.row($0, source: group.source) })
             if case .commit(let commit) = group.group {
                 section.isName = true
                 // A long reason is cut off in the header.
@@ -174,11 +174,6 @@ final class ComparisonDetail: NSObject {
         filesHeader?.attributedStringValue = DetailFilesController.summary(files: all.count, stat: DetailFilesController.total(all.compactMap(\.stat)))
         list?.show(sections)
     }
-
-    private static func row(_ file: ChangedFile, source: DiffSource) -> FileRowView.Model {
-        FileRowView.Model(selection: FileSelection(path: file.path, originalPath: file.originalPath, source: source), letter: String(file.state.rawValue), color: file.state.tint, stat: file.stat, note: file.stat == nil && file.state != .deleted ? String(localized: "detail.files.binary", defaultValue: "binary", bundle: .module, comment: "Note on a file row: a binary file without line counts") : nil, state: file.state)
-    }
-
 }
 
 extension DetailView {

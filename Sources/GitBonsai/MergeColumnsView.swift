@@ -145,7 +145,7 @@ final class MergeColumnsView: NSView {
         if let sideLines {
             // A side reads as its diff against the base, in the diff view's colours.
             for (line, row) in sideLines.enumerated() {
-                guard let diff = TextViewerDecoration(row.kind.diffKind) else { continue }
+                guard let diff = TextViewerDecoration(row.kind) else { continue }
                 decorate(line, wash: diff.wash, gutterWash: diff.gutterWash)
             }
         } else {
@@ -173,7 +173,11 @@ final class MergeColumnsView: NSView {
             }
         }
         let document = TextDocument(lines: lines, carriageReturns: carriageReturns)
-        return TextViewer.Content(document: document, language: language, decoration: { [decorations] in decorations[$0] }, sideColumn: sideLines.map(MergeSideColumn.init))
+        let sideColumn = sideLines.map { lines in
+            // The text view counts one line in an empty side, which has none.
+            DiffSideColumn(side: .new) { lines.indices.contains($0) ? DiffLine(kind: lines[$0].kind, text: lines[$0].text, oldNumber: nil, newNumber: lines[$0].number) : nil }
+        }
+        return TextViewer.Content(document: document, language: language, decoration: { [decorations] in decorations[$0] }, sideColumn: sideColumn)
     }
 
     private func viewer(of column: MergeColumnsModel.Column) -> TextViewer {
@@ -201,10 +205,7 @@ final class MergeColumnsView: NSView {
     private static func resultCaption(open: Int) -> NSAttributedString {
         let attributes: [NSAttributedString.Key: Any] = [.font: Theme.label, .foregroundColor: Theme.inkMuted]
         let caption = NSMutableAttributedString(string: String(localized: "conflict.result", defaultValue: "Result", bundle: .module, comment: "Caption of the middle column: the merge result") + " · ", attributes: attributes)
-        let state = open == 0
-            ? String(localized: "conflict.counterResolved", defaultValue: "All conflicts resolved", bundle: .module, comment: "Caption of the result column: no conflict is open")
-            : String(localized: "conflict.counter", defaultValue: "\(open) conflicts open", bundle: .module, comment: "Caption of the result column: how many conflicts still need a decision")
-        caption.append(NSAttributedString(string: state, attributes: [.font: Theme.label, .foregroundColor: open == 0 ? Theme.moss : Theme.magenta]))
+        caption.append(NSAttributedString(string: ConflictHeaderView.counter(open: open), attributes: [.font: Theme.label, .foregroundColor: open == 0 ? Theme.moss : Theme.magenta]))
         return caption
     }
 
@@ -283,42 +284,3 @@ final class MergeColumnsView: NSView {
     }
 }
 
-private extension MergeColumnsModel.LineKind {
-    var diffKind: DiffLine.Kind {
-        switch self {
-        case .context: .context
-        case .added: .added
-        case .removed: .removed
-        }
-    }
-}
-
-/// A side's line numbers in its own file and the sign of each line against the base, as the diff view shows them; a removed base line has no number.
-@MainActor
-private final class MergeSideColumn: TextViewerSideColumn {
-    private let lines: [MergeColumnsModel.SideLine]
-
-    init(lines: [MergeColumnsModel.SideLine]) {
-        self.lines = lines
-    }
-
-    var width: CGFloat { Theme.Diff.numberColumn + Theme.Diff.signColumn }
-
-    func draw(line index: Int, in rect: CGRect) {
-        guard lines.indices.contains(index) else { return }
-        let line = lines[index]
-        let font = Theme.mono
-        let top = rect.minY + (rect.height - ceil(font.ascender - font.descender + font.leading)) / 2
-        if let number = line.number {
-            let text = NSAttributedString(string: "\(number)", attributes: [.font: font, .foregroundColor: Theme.inkFaint])
-            text.draw(at: CGPoint(x: rect.minX + Theme.Diff.numberColumn - Theme.Diff.textInset - text.size().width, y: top))
-        }
-        let sign = switch line.kind {
-        case .added: "+"
-        case .removed: "−"
-        case .context: ""
-        }
-        let tint = line.kind.diffKind.tint ?? Theme.inkMuted
-        NSAttributedString(string: sign, attributes: [.font: font, .foregroundColor: tint]).draw(at: CGPoint(x: rect.minX + Theme.Diff.numberColumn + Theme.Diff.textInset / 2, y: top))
-    }
-}

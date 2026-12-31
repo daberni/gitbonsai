@@ -14,8 +14,8 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     private let list: RebaseStepList
     private let preview = RebasePreviewView()
     private let previewScroll = NSScrollView()
-    private let messageView: NSTextView
-    private let messageScroll: TextArea
+    private let messageScroll = TextArea()
+    private var messageView: NSTextView { messageScroll.textView }
     private let messageCaption = NSTextField(labelWithString: "")
     private let summary = NSTextField(labelWithString: "")
     private let problem = NSTextField(labelWithString: "")
@@ -30,8 +30,6 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     init(model: InteractiveRebaseUseCase.Model, columnStore: ColumnStore) {
         self.model = model
         list = RebaseStepList(model: model, store: columnStore)
-        messageScroll = TextArea()
-        messageView = messageScroll.textView
 
         window = NSWindow(contentRect: NSRect(origin: .zero, size: M.size), styleMask: [.titled, .resizable, .docModalWindow], backing: .buffered, defer: false)
         super.init()
@@ -150,8 +148,19 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
             buttons.bottomAnchor.constraint(equalTo: notes.bottomAnchor),
         ])
 
+        list.table.reloadData()
+        list.applyColumns()
+        list.selectNewest()
+        let merges = model.range.flattenedMerges
+        let flattened = merges == 0 ? nil : String(localized: "rebase.sheet.mergesFlattened", defaultValue: "\(merges) merges in the range are flattened, as git rebase does without --rebase-merges", bundle: .module)
+        // Two independent hints, each a complete sentence.
+        let squashed = model.squashedInto.map { RefString(LocalizedStringResource("rebase.sheet.squashedDropped", defaultValue: "Commits squash-merged in \($0.pill) start as drop", bundle: .module)).marked }
+        let hintText = RefString(marked: [squashed, model.published?.text.marked, flattened].compactMap { $0 }.joined(separator: " · "))
+        hint.setText(hintText)
+        hint.toolTip = hintText.plain
+        updateRefsBox.isEnabled = !model.plan.branches.isEmpty
         updateRefsBox.isOn = model.plan.updateRefs
-        reload()
+        modelChanged()
     }
 
     /// Shows the sheet on `parent` and waits until the user starts the rebase, true, or leaves it.
@@ -191,28 +200,11 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
 
     // MARK: Updates
 
-    /// Fills the rows and selects the newest one.
-    private func reload() {
-        list.table.reloadData()
-        list.applyColumns()
-        list.selectNewest()
-        let merges = model.range.flattenedMerges
-        let flattened = merges == 0 ? nil : String(localized: "rebase.sheet.mergesFlattened", defaultValue: "\(merges) merges in the range are flattened, as git rebase does without --rebase-merges", bundle: .module)
-        // Two independent hints, each a complete sentence.
-        let squashed = model.squashedInto.map { RefString(LocalizedStringResource("rebase.sheet.squashedDropped", defaultValue: "Commits squash-merged in \($0.pill) start as drop", bundle: .module)).marked }
-        let hintText = RefString(marked: [squashed, model.published?.text.marked, flattened].compactMap { $0 }.joined(separator: " · "))
-        hint.setText(hintText)
-        hint.toolTip = hintText.plain
-        updateRefsBox.isEnabled = !model.plan.branches.isEmpty
-        updateRefsBox.isOn = model.plan.updateRefs
-        modelChanged()
-    }
-
     private func modelChanged() {
         list.refresh()
         preview.show(model)
         summary.setText(summaryText)
-        updateStartButton()
+        startButton.isEnabled = model.canStart
 
         let problemText = planProblemText ?? (model.plan.dropsEverything ? RefString(LocalizedStringResource("rebase.sheet.allDropped", defaultValue: "All commits dropped: \(model.branch.pill) will be reset to \(model.targetCommit.id.pill).", bundle: .module)) : nil)
         problem.textColor = model.plan.problem == nil ? Theme.ochre : Theme.persimmon
@@ -264,10 +256,6 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
     }
 
     @objc private func updateRefsChanged(_ sender: NSButton) { model.setUpdateRefs(sender.state == .on) }
-
-    private func updateStartButton() {
-        startButton.isEnabled = model.canStart
-    }
 
     @objc private func start() {
         guard startButton.isEnabled else { return }

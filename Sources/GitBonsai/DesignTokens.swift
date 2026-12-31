@@ -1,13 +1,16 @@
 import GitBonsaiCore
 import AppKit
 
+extension NSAppearance {
+    var isDark: Bool { bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
+}
+
 /// Design tokens from docs/design/tokens.json. Colors resolve per appearance; metrics are the graph and sidebar grid.
 @MainActor
 enum Theme {
     static func dynamic(_ light: UInt32, _ dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> NSColor {
         NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            return isDark ? hex(dark, darkAlpha) : hex(light, lightAlpha)
+            appearance.isDark ? hex(dark, darkAlpha) : hex(light, lightAlpha)
         }
     }
 

@@ -6,7 +6,7 @@ import GitEngine
 /// Creates a branch or worktree and keeps the inputs available when git rejects the request.
 @MainActor
 final class BranchWorktreeSheet: NSViewController {
-    private typealias N = Theme.NewBranch
+    private typealias N = Theme.FormSheet
 
     private let nameInput = TextInput(placeholder: "feature/…")
     private let picker: RefPicker
@@ -156,7 +156,7 @@ final class BranchWorktreeSheet: NSViewController {
         let candidate = name
         isNameValid = false
         guard !candidate.isEmpty else {
-            show(nil, in: nameMessage, input: nameInput)
+            show(nil)
             return
         }
         Task {
@@ -168,7 +168,7 @@ final class BranchWorktreeSheet: NSViewController {
             case .exists: RefString(LocalizedStringResource("branch.new.exists", defaultValue: "A branch \(Ref.localBranch(candidate).pill) already exists.", bundle: .module))
             case .invalid: RefString(LocalizedStringResource("branch.new.invalidName", defaultValue: "Not a valid branch name. Spaces, ~ ^ : ? * [ \\ and “..” are not allowed.", bundle: .module))
             }
-            show(problem, in: nameMessage, input: nameInput)
+            show(problem)
         }
         updateState()
     }
@@ -183,13 +183,9 @@ final class BranchWorktreeSheet: NSViewController {
         }
     }
 
-    private func show(_ message: RefString?, in label: NSTextField, input: TextInput?) {
-        if let message { label.setText(message) }
-        let changed = label.isHidden != (message == nil)
-        label.isHidden = message == nil
-        input?.isInvalid = message != nil
+    private func show(_ message: RefString?) {
+        SheetSupport.show(message, in: nameMessage, below: nameInput)
         updateState()
-        if changed { view.window?.fitSheetToContent() }
     }
 
     private func updateState() {
@@ -316,18 +312,14 @@ final class BranchWorktreeSheet: NSViewController {
                 ? LocalizedStringResource("failure.worktree.notCreated", defaultValue: "Worktree not created", bundle: .module)
                 : LocalizedStringResource("failure.branch.notCreated", defaultValue: "Branch not created", bundle: .module)
             let summary: RefString
-            var details: String?
             if let blocker = error as? CommandRules.Blocker {
                 checkoutBlocker = blocker
                 checkoutBox.isOn = false
                 summary = RefString(blocker.reason)
-            } else if let gitError = error as? GitError {
-                summary = gitError.summary
-                details = gitError.details
             } else {
-                summary = RefString(verbatim: error.localizedDescription)
+                summary = error.summaryText
             }
-            if let details {
+            if let details = (error as? GitError)?.details {
                 let detailsView = FailureDetailsView(details: details, width: N.width - 2 * N.padding, pasteboard: pasteboard)
                 detailsView.onToggle = { [weak self] in self?.view.window?.fitSheetToContent() }
                 feedback.addArrangedSubview(detailsView)
@@ -344,25 +336,10 @@ final class BranchWorktreeSheet: NSViewController {
         view.window?.endSheet(with: .cancel)
     }
 
-    override func cancelOperation(_ sender: Any?) {
-        cancel()
-    }
-
-    private func makeSheetWindow() -> SheetWindow {
-        let width = N.width
-        let window = SheetWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: width, height: width)), styleMask: [.titled, .docModalWindow], backing: .buffered, defer: false)
-        window.contentViewController = self
-        window.title = sheetTitle
-        window.onCancel = { [weak self] in self?.cancel() }
-        window.onReturn = { [weak self] in self?.confirm() }
-        window.fitSheetToContent()
-        window.initialFirstResponder = nameInput.field
-        return window
-    }
-
     func run(on parent: NSWindow, submit: @escaping Submit) async {
         self.submit = submit
-        let window = makeSheetWindow()
+        let window = SheetSupport.window(for: self, title: sheetTitle, onCancel: { [weak self] in self?.cancel() }, onReturn: { [weak self] in self?.confirm() })
+        window.initialFirstResponder = nameInput.field
         _ = await window.runSheet(on: parent)
         await submission?.value
         self.submit = nil

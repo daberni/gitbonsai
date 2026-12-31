@@ -31,7 +31,6 @@ final class ConflictViewController: NSObject, CommandProvider {
     private let fileView = ConflictFileView()
     private(set) var conflict: Conflict?
     private(set) var session: ConflictSession?
-    private var choiceView: ConflictChoiceView?
     private var observation: UUID?
     /// The tool `git mergetool --gui` opens in this repository; nil when git names none.
     private var mergeTool: String?
@@ -206,7 +205,6 @@ final class ConflictViewController: NSObject, CommandProvider {
         detach()
         self.conflict = conflict
         content.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        choiceView = nil
         switch conflict.content {
         case .text(let document):
             let session = session(for: conflict, document: document, file: file)
@@ -224,16 +222,15 @@ final class ConflictViewController: NSObject, CommandProvider {
             fileView.show(conflict, changes: changes)
             showOnly(fileView)
             header.show(path: conflict.path, kind: conflict.kind, content: .resolved)
-        case .oneSided:
+        case .oneSided(let side, _):
             // Shown like a diff of the deletion; the bar's Resolve… menu keeps or deletes the file.
             fileView.show(conflict, changes: changes)
             showOnly(fileView)
-            let deleted = conflict.keptSide.map { ConflictHeaderView.DeletedFile(keptSide: $0, explanation: state.conflictSides.explanation(of: conflict).plain) }
-            header.show(path: conflict.path, kind: conflict.kind, content: deleted.map { .deletedFile($0) } ?? .wholeSides)
+            let deleted = ConflictHeaderView.DeletedFile(keptSide: side, explanation: state.conflictSides.explanation(of: conflict).plain)
+            header.show(path: conflict.path, kind: conflict.kind, content: .deletedFile(deleted))
         case .binary, .none:
             let card = ConflictChoiceView(conflict: conflict, sides: state.conflictSides)
             card.onAction = { [weak self] action in self?.perform(action) }
-            choiceView = card
             content.addArrangedSubview(card)
             card.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -2 * Theme.Conflict.padding).isActive = true
             showOnly(scroll)
@@ -287,8 +284,7 @@ final class ConflictViewController: NSObject, CommandProvider {
     /// A file opens at its top left, whatever the previous one was scrolled to.
     func scrollToTop() {
         view.layoutSubtreeIfNeeded()
-        scroll.contentView.scroll(to: .zero)
-        scroll.reflectScrolledClipView(scroll.contentView)
+        scroll.scrollToTop()
         unified.scrollToTop()
     }
 

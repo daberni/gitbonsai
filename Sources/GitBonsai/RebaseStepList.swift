@@ -101,7 +101,6 @@ final class RebaseStepList: NSObject, NSTableViewDataSource, NSTableViewDelegate
 
     @objc private func clipChanged() {
         applyColumns()
-        guide.refresh()
     }
 
     /// Fits the one table column to the rows' width and moves every visible row's cells onto the columns.

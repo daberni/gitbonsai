@@ -3,6 +3,8 @@ import GitEngine
 
 /// The app's words for a failed git command: one sentence of what happened, with git's own output kept as details.
 extension Error {
+    /// One sentence of what went wrong.
+    var summaryText: RefString { (self as? GitError)?.summary ?? RefString(verbatim: localizedDescription) }
     /// Git's own message where git failed, else what the system says.
     var detailsText: String { (self as? GitError)?.details ?? localizedDescription }
 }

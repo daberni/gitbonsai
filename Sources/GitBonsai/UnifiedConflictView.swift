@@ -37,9 +37,9 @@ final class UnifiedConflictView: NSView {
     required init?(coder: NSCoder) { nil }
 
     func show(_ session: ConflictSession) {
-        let model = MergeLayout(unified: session.resolution, sides: session.sides, wordMerges: Set(session.wordMerges.keys))
+        let model = MergeLayout(unified: session.resolution, wordMerges: Set(session.wordMerges.keys))
         layoutModel = model
-        column.show(model.middle)
+        column.show(model.text)
         var marks = OverviewMarks()
         for place in model.openConflicts {
             marks.add(.conflict, minY: MergeColumnView.y(ofRow: place.row), height: MergeColumnView.y(ofRow: place.rows))
@@ -60,8 +60,7 @@ final class UnifiedConflictView: NSView {
 
     func scrollToTop() {
         layoutSubtreeIfNeeded()
-        scroll.contentView.scroll(to: .zero)
-        scroll.reflectScrolledClipView(scroll.contentView)
+        scroll.scrollToTop()
     }
 
     @objc private func scrolled(_ notification: Notification) {

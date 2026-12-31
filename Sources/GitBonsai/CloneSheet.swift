@@ -221,15 +221,11 @@ final class CloneSheet: NSObject {
         summary.textColor = Theme.persimmon
         summary.preferredMaxLayoutWidth = M.width - 2 * M.padding
         failure.addArrangedSubview(summary)
-        if let gitError = error as? GitError {
-            summary.setText(gitError.summary)
-            if let output = gitError.details {
-                let view = FailureDetailsView(details: output, width: M.width - 2 * M.padding, pasteboard: pasteboard)
-                view.onToggle = { [weak self] in self?.fitWindow() }
-                failure.addArrangedSubview(view)
-            }
-        } else {
-            summary.setText(RefString(verbatim: error.localizedDescription))
+        summary.setText(error.summaryText)
+        if let output = (error as? GitError)?.details {
+            let view = FailureDetailsView(details: output, width: M.width - 2 * M.padding, pasteboard: pasteboard)
+            view.onToggle = { [weak self] in self?.fitWindow() }
+            failure.addArrangedSubview(view)
         }
         failure.isHidden = false
         fitWindow()

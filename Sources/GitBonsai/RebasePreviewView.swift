@@ -7,16 +7,12 @@ import GitEngine
 final class RebasePreviewView: NSView {
     private typealias M = Theme.InteractiveRebase
 
-    private struct Row: Equatable {
+    private struct Row {
         let subject: String
         let sha: String
         let marks: [(String, NSColor)]
         let branches: [String]
         let isBase: Bool
-
-        static func == (lhs: Row, rhs: Row) -> Bool {
-            lhs.subject == rhs.subject && lhs.sha == rhs.sha && lhs.marks.map(\.0) == rhs.marks.map(\.0) && lhs.branches == rhs.branches && lhs.isBase == rhs.isBase
-        }
     }
 
     private var rows: [Row] = []
@@ -87,8 +83,6 @@ final class RebasePreviewView: NSView {
                 context.clip()
                 RebaseCardView.fill(node)
                 context.restoreGState()
-            }
-            if !row.isBase {
                 context.setStrokeColor(Theme.moss.cgColor)
                 context.setLineWidth(Theme.Stroke.strand)
                 context.strokeEllipse(in: node.insetBy(dx: Theme.Stroke.strand / 2, dy: Theme.Stroke.strand / 2))

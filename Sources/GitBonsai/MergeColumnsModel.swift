@@ -7,13 +7,10 @@ import GitEngine
 struct MergeColumnsModel {
     enum Column: CaseIterable { case ours, result, theirs }
 
-    /// A side's line against the base.
-    enum LineKind: Equatable { case context, added, removed }
-
     /// One row of a side column: its text, its kind and its line number in the side's file, nil for a removed base line.
     struct SideLine: Equatable {
         let text: String
-        let kind: LineKind
+        let kind: DiffLine.Kind
         let number: Int?
     }
 
@@ -72,14 +69,6 @@ struct MergeColumnsModel {
         let theirsTaken: Bool
         let oursAction: Action?
         let theirsAction: Action?
-
-        func range(in column: Column) -> Range<Int> {
-            switch column {
-            case .ours: ours
-            case .result: result
-            case .theirs: theirs
-            }
-        }
     }
 
     private(set) var ours: [SideLine] = []
@@ -178,7 +167,7 @@ struct MergeColumnsModel {
         }
     }
 
-    private static func append(_ rows: [(String, LineKind)], to side: inout [SideLine]) {
+    private static func append(_ rows: [(String, DiffLine.Kind)], to side: inout [SideLine]) {
         var number = (side.last(where: { $0.number != nil })?.number ?? 0)
         for (text, kind) in rows {
             if kind != .removed { number += 1 }
@@ -187,7 +176,7 @@ struct MergeColumnsModel {
     }
 
     /// The base and a side's lines of one change as diff rows: lines both keep, and in each run of differences the removed base lines before the added ones.
-    static func diff(from base: [String], to side: [String]) -> [(String, LineKind)] {
+    static func diff(from base: [String], to side: [String]) -> [(String, DiffLine.Kind)] {
         let difference = side.difference(from: base)
         var removals = Set<Int>()
         var insertions = Set<Int>()
@@ -197,7 +186,7 @@ struct MergeColumnsModel {
             case .insert(let offset, _, _): insertions.insert(offset)
             }
         }
-        var rows: [(String, LineKind)] = []
+        var rows: [(String, DiffLine.Kind)] = []
         var removed: [String] = []
         var added: [String] = []
         func flush() {

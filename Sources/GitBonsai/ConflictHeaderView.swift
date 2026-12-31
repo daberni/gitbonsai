@@ -132,7 +132,6 @@ final class ConflictHeaderView: BarView {
         mergeWords.imagePosition = .imageOnly
         mergeWords.setAccessibilityLabel(String(localized: "conflict.mergeWords", defaultValue: "Merge simple conflicts", bundle: .module, comment: "Button that merges conflicts word by word where both sides changed different words of the same lines"))
         mergeWords.bezelStyle = .rounded
-        mergeWords.toolTip = mergeWordsToolTip
         mergeWords.target = self
         mergeWords.action = #selector(runMergeWords(_:))
         nonConflictingLabel.font = Theme.caption
@@ -207,7 +206,13 @@ final class ConflictHeaderView: BarView {
         if deletedFile != nil { return .menu }
         return isResolved || isText && openConflicts == 0 ? .markResolved : .resolve
     }
-    private var resolveTip: String?
+    private var resolveTip: String {
+        if let resolvingTool {
+            String(localized: "conflict.resolve.mergeToolToolTip", defaultValue: "Open in \(resolvingTool)", bundle: .module, comment: "Tooltip of Resolve… when it opens the merge tool chosen in the settings; the argument is git's name of the tool")
+        } else {
+            String(localized: "conflict.resolve.windowToolTip", defaultValue: "Resolve side by side in the merge window", bundle: .module, comment: "Tooltip of Resolve… when it opens the app's merge window")
+        }
+    }
     private var openConflicts = 0
     /// The tool "Resolve…" opens instead of the merge window.
     private var resolvingTool: String?
@@ -235,6 +240,7 @@ final class ConflictHeaderView: BarView {
         fittedSignature = ""
         needsLayout = true
     }
+    private static let markResolvedWaiting = String(localized: "conflict.markResolvedWaiting", defaultValue: "Decide every conflict first", bundle: .module, comment: "Tooltip of the disabled Mark resolved button")
     private let mergeWordsToolTip = String(localized: "conflict.mergeWordsToolTip", defaultValue: "Merge simple conflicts: combines changes of both sides to different words of the same lines", bundle: .module, comment: "Tooltip of the wand button that merges conflicts word by word")
 
     /// What "Resolve…" opens (`resolvingTool`, else the merge window), also when the setting changes while the file is shown, and its menu: the three columns, git's merge tool and marking it resolved with its conflict markers.
@@ -243,16 +249,7 @@ final class ConflictHeaderView: BarView {
         self.resolvingTool = resolvingTool
         self.mergeTool = mergeTool
         self.mergeToolBlocker = mergeToolBlocker
-        let tip: String
-        if let resolvingTool {
-            tip = String(localized: "conflict.resolve.mergeToolToolTip", defaultValue: "Open in \(resolvingTool)", bundle: .module, comment: "Tooltip of Resolve… when it opens the merge tool chosen in the settings; the argument is git's name of the tool")
-        } else {
-            tip = String(localized: "conflict.resolve.windowToolTip", defaultValue: "Resolve side by side in the merge window", bundle: .module, comment: "Tooltip of Resolve… when it opens the app's merge window")
-        }
-        resolveTip = tip
         showPrimary()
-        fittedSignature = ""
-        needsLayout = true
     }
 
     /// The split button's menu: keeping or deleting a deleted file, the three columns, git's merge tool, then the two ways to finish, the one that keeps conflict markers last.
@@ -283,7 +280,7 @@ final class ConflictHeaderView: BarView {
         }
         if isText {
             if primary != .markResolved {
-                mark.disabledReason = String(localized: "conflict.markResolvedWaiting", defaultValue: "Decide every conflict first", bundle: .module, comment: "Tooltip of the disabled Mark resolved button")
+                mark.disabledReason = Self.markResolvedWaiting
             }
             var stage = MenuEntry(LocalizedStringResource("conflict.resolve.menu.markResolvedIgnoringConflicts", defaultValue: "Mark resolved, ignoring Conflicts", bundle: .module, comment: "Menu item of Resolve…: stages the conflicted file as it is on disk, conflict markers included, like git add")) { [weak self] in self?.onMarkResolvedIgnoringConflicts?() }
             stage.toolTip = String(localized: "conflict.resolve.menu.markResolvedIgnoringConflicts.toolTip", defaultValue: "Stages the file as it is (git add); its conflict markers stay in the file", bundle: .module, comment: "Tooltip of the menu item that marks a conflicted file resolved without resolving its conflicts")
@@ -307,6 +304,12 @@ final class ConflictHeaderView: BarView {
         return RefString(LocalizedStringResource("conflict.nonConflicting.side", defaultValue: "Apply non-conflicting changes of \(name)", bundle: .module, comment: "Takes the changes only this side made; the argument is the branch")).plain
     }
 
+    static func counter(open: Int) -> String {
+        open == 0
+            ? String(localized: "conflict.counterResolved", defaultValue: "All conflicts resolved", bundle: .module, comment: "Caption of the result column: no conflict is open")
+            : String(localized: "conflict.counter", defaultValue: "\(open) conflicts open", bundle: .module, comment: "Caption of the result column: how many conflicts still need a decision")
+    }
+
     /// Mark resolved waits until no conflict is open; the word merge acts on the `mergeable` open conflicts (nil while git has not answered, which disables it without saying none is simple), the choice for open conflicts on all open ones.
     /// `changes` and `untaken` (per side, non-conflicting changes not in the result) are for the merge window.
     func showProgress(open: Int, mergeable: Int?, changes count: Int = 0, untaken: [ConflictSide: Int] = [:]) {
@@ -316,14 +319,12 @@ final class ConflictHeaderView: BarView {
             nonConflictingChoice.setEnabled(choice.contains { (untaken[$0] ?? 0) > 0 }, forSegment: segment)
         }
         nonConflictingLabel.textColor = all > 0 ? Theme.inkMuted : Theme.inkFaint
-        counter.stringValue = open == 0
-            ? String(localized: "conflict.counterResolved", defaultValue: "All conflicts resolved", bundle: .module, comment: "Caption of the result column: no conflict is open")
-            : String(localized: "conflict.counter", defaultValue: "\(open) conflicts open", bundle: .module, comment: "Caption of the result column: how many conflicts still need a decision")
+        counter.stringValue = Self.counter(open: open)
         counter.textColor = open == 0 ? Theme.moss : Theme.persimmon
         openConflicts = open
         showPrimary()
         markResolved.isEnabled = open == 0
-        markResolved.toolTip = open == 0 ? nil : String(localized: "conflict.markResolvedWaiting", defaultValue: "Decide every conflict first", bundle: .module, comment: "Tooltip of the disabled Mark resolved button")
+        markResolved.toolTip = open == 0 ? nil : Self.markResolvedWaiting
         mergeWords.isEnabled = (mergeable ?? 0) > 0
         mergeWords.toolTip = mergeable != 0 ? mergeWordsToolTip : String(localized: "conflict.mergeWordsNone", defaultValue: "No open conflict is simple: both sides changed the same words", bundle: .module, comment: "Tooltip of the disabled wand button: no open conflict can be merged word by word")
         wholeFile.isEnabled = open > 0
@@ -360,7 +361,6 @@ final class ConflictHeaderView: BarView {
         }
         // The badge goes first, then the counter.
         var visible = optional.filter { wanted.contains(ObjectIdentifier($0)) }
-        if needed(visible) > available { visible.removeAll { $0 === badge } }
         while !visible.isEmpty, needed(visible) > available { visible.removeFirst() }
         for view in optional {
             let hidden = !visible.contains(view)
@@ -379,8 +379,8 @@ final class ConflictHeaderView: BarView {
             // A unified combo button runs its action on a click; for a deleted file the click shows the choices instead.
             let below = resolve.isFlipped ? resolve.bounds.maxY + Theme.Space.xs : -Theme.Space.xs
             resolveMenu.popUp(positioning: nil, at: NSPoint(x: 0, y: below), in: resolve)
-        case .markResolved where mode == .pane: onMarkResolved?()
-        case .markResolved, .resolve: onResolve?()
+        case .markResolved: onMarkResolved?()
+        case .resolve: onResolve?()
         }
     }
     @objc private func chooseNonConflicting(_ sender: NSSegmentedControl) {

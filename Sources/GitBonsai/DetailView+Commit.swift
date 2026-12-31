@@ -16,7 +16,7 @@ extension DetailView {
         pullRequestBlock = nil
         reset(title: nil)
         let access = messageAccess?(commit)
-        addMeta(commit: (commit.id, commit.shortID), parents: isStash ? Array(commit.parents.prefix(1)) : commit.parents)
+        addMeta(commit: commit.id, parents: isStash ? Array(commit.parents.prefix(1)) : commit.parents)
         // Trailers read as data, not prose: co-authors join the people below, the rest form a key/value block.
         let body = CommitTrailer.body(commit.body, without: commit.trailers).trimmingCharacters(in: .whitespacesAndNewlines)
         // An editable message is a click target rather than selectable text: the pointer over it outlines it, a click opens the editor.
@@ -102,7 +102,7 @@ extension DetailView {
     }
 
     /// The SHA beside the panel's title and the parent links at the right of its title line, so the parent link sits in one place for commits, merges, stashes and the working directory, whose parent is HEAD.
-    func addMeta(commit: (id: ObjectName, shortID: String)?, parents: [ObjectName]) {
+    func addMeta(commit: ObjectName?, parents: [ObjectName]) {
         guard let row = titleRow?.lead, let parentRow = titleRow?.parents else { return }
         if let title = row.arrangedSubviews.first { row.setCustomSpacing(Theme.Space.m, after: title) }
         func keep(_ view: NSView, in row: NSStackView) {
@@ -110,28 +110,24 @@ extension DetailView {
             view.setContentHuggingPriority(.required, for: .horizontal)
             row.addArrangedSubview(view)
         }
+        titleCommit = commit
         if let commit {
-            copySHA = (full: commit.id.rawValue, short: commit.shortID)
             let copy = LinkButton(target: self, action: #selector(copyCommitSHA(_:)))
             // The commit's pill names it, as in the history and in sheet titles.
-            copy.attributedTitle = RefText.attributed(RefString(marked: commit.id.pill.marked), font: Theme.bodyMedium)
+            copy.attributedTitle = RefText.attributed(RefString(marked: commit.pill.marked), font: Theme.bodyMedium)
             // A button reports its baseline from its own font, not its attributed title's; the parents line up on it.
             copy.font = Theme.bodyMedium
             copy.imagePosition = .imageTrailing
             copy.image = Self.copyIcon()
-            copy.toolTip = String(localized: "detail.meta.copySHAToolTip", defaultValue: "Copy the full SHA, with ⌥ the short one: \(copySHA.full)", bundle: .module)
+            copy.toolTip = String(localized: "detail.meta.copySHAToolTip", defaultValue: "Copy the full SHA, with ⌥ the short one: \(commit.rawValue)", bundle: .module)
             keep(copy, in: row)
-            copyButton = copy
             // The pill's glyph, not its ground, sits on the panel's padding: flush with the text below and as far from the panel's top as from its side.
             let pill = RefText.PillMetrics(.commit, like: Theme.bodyMedium)
             let ring = pill.glyph * Theme.RefText.commitInset
             titleInset?.leading.constant = -pill.padding - ring
             titleInset?.top.constant = M.padding - Theme.Space.xs - (pill.height - pill.glyph) / 2 - ring
-        } else {
-            copyButton = nil
         }
         parentTargets = parents
-        parentLinks = []
         if !parents.isEmpty {
             // After the title, the word before the parents gives way; the SHAs stay readable.
             let caption = label(parents.count == 1 ? String(localized: "detail.meta.parent", defaultValue: "Parent", bundle: .module, comment: "Label before the one parent SHA") : String(localized: "detail.meta.parents", defaultValue: "Parents", bundle: .module, comment: "Label before the parent SHAs of a merge"), font: Theme.caption, color: Theme.inkMuted)
@@ -146,7 +142,6 @@ extension DetailView {
             link.attributedTitle = NSAttributedString(string: parent.short, attributes: [.font: Theme.monoSmall, .foregroundColor: Theme.moss, .underlineStyle: NSUnderlineStyle.single.rawValue])
             link.toolTip = String(localized: "detail.meta.parentToolTip", defaultValue: "Jump to the parent commit in the graph", bundle: .module)
             keep(link, in: parentRow)
-            parentLinks.append(link)
         }
     }
 
@@ -186,8 +181,9 @@ extension DetailView {
 
     /// A click copies the full SHA, ⌥-click the short one; a toast confirms it.
     @objc private func copyCommitSHA(_: NSButton) {
+        guard let titleCommit else { return }
         let short = NSApp.currentEvent?.modifierFlags.contains(.option) == true
-        copier.copy(short ? copySHA.short : copySHA.full, toast: CopyCommands.copied(Pill(text: copySHA.short, kind: .commit)))
+        copier.copy(short ? titleCommit.short : titleCommit.rawValue, toast: CopyCommands.copied(titleCommit.pill))
     }
 
     private static func copyIcon() -> NSImage? {

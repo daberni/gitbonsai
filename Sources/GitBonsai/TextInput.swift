@@ -180,8 +180,7 @@ final class TextArea: NSView {
     }
 
     func scrollToTop() {
-        scroll.contentView.scroll(to: .zero)
-        scroll.reflectScrolledClipView(scroll.contentView)
+        scroll.scrollToTop()
     }
 
     /// Clicks anywhere in the box edit the text.

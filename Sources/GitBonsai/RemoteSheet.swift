@@ -6,7 +6,7 @@ import GitEngine
 /// It validates and collects; `EditRemoteUseCase` runs git.
 @MainActor
 final class RemoteSheet: NSViewController {
-    private typealias R = Theme.RemoteForm
+    private typealias R = Theme.FormSheet
 
     private let nameInput = TextInput(placeholder: "upstream")
     private let urlInput = TextInput(placeholder: "https://github.com/owner/repository.git")
@@ -86,12 +86,7 @@ final class RemoteSheet: NSViewController {
 
     /// Shows the sheet on `parent` and waits for the answer; nil when it was cancelled or nothing changed.
     func run(on parent: NSWindow) async -> EditRemoteUseCase.Request? {
-        let window = SheetWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: R.width, height: R.width / 2)), styleMask: [.titled, .docModalWindow], backing: .buffered, defer: false)
-        window.contentViewController = self
-        window.title = sheetTitle
-        window.onCancel = { [weak self] in self?.cancel() }
-        window.onReturn = { [weak self] in self?.confirm() }
-        window.fitSheetToContent()
+        let window = SheetSupport.window(for: self, title: sheetTitle, onCancel: { [weak self] in self?.cancel() }, onReturn: { [weak self] in self?.confirm() })
         window.initialFirstResponder = mode == .add ? nameInput.field : urlInput.field
         return await window.runSheet(on: parent) == .OK ? request : nil
     }
@@ -133,12 +128,8 @@ final class RemoteSheet: NSViewController {
     }
 
     private func show(_ message: RefString?) {
-        if let message { nameMessage.setText(message) }
-        let changed = nameMessage.isHidden != (message == nil)
-        nameMessage.isHidden = message == nil
-        nameInput.isInvalid = message != nil
+        SheetSupport.show(message, in: nameMessage, below: nameInput)
         updateState()
-        if changed { view.window?.fitSheetToContent() }
     }
 
     private func updateState() {
@@ -171,6 +162,4 @@ final class RemoteSheet: NSViewController {
     }
 
     private func cancel() { finish(nil) }
-
-    override func cancelOperation(_ sender: Any?) { cancel() }
 }

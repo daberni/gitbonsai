@@ -219,6 +219,24 @@ final class TextEditingTests: XCTestCase {
         XCTAssertEqual(resolution, MergeResolution(document: document))
     }
 
+    /// An empty file has no lines, where the text view counts one and draws its gutter.
+    func testTheMergeColumnsDrawAnEmptySide() throws {
+        let document = MergeDocument(regions: [.change(MergeChange(base: [], ours: [], theirs: ["theirs"], kind: .conflict))], encoding: .utf8, endsWithNewline: true)
+        let columns = MergeColumnsView()
+        window = Snapshot.window(for: columns, size: CGSize(width: 900, height: 300), appearance: .aqua)
+        columns.show(MergeResolution(document: document), sides: ConflictSides(ours: .revision("HEAD"), theirs: .stash), path: "f.dat", showsInvisibles: false)
+        columns.layoutSubtreeIfNeeded()
+        XCTAssertNotNil(Snapshot.render(columns))
+    }
+
+    func testTheConflictFileViewDrawsAnEmptyFile() throws {
+        let view = ConflictFileView()
+        window = Snapshot.window(for: view, size: CGSize(width: 900, height: 300), appearance: .aqua)
+        view.show(Conflict(path: "f.dat", stages: ConflictStages(), content: .oneSided(side: .ours, remaining: "")), changes: nil)
+        view.layoutSubtreeIfNeeded()
+        XCTAssertNotNil(Snapshot.render(view))
+    }
+
     /// The base standing in for an open conflict is no result: with it back in the text, the conflict needs a decision again.
     func testUndoingWhatWasTypedIntoAnOpenConflictOpensItAgain() throws {
         let change = MergeChange(base: ["base"], ours: ["ours"], theirs: ["theirs"], kind: .conflict)

@@ -21,21 +21,12 @@ final class FileListView: NSView {
         let title: String
         let rows: [FileRowView.Model]
         /// Links on the right, for instance "Discard all…" and "Stage all".
-        let actions: [Action]
+        var actions: [Action] = []
         /// A title that names something, such as a commit's short SHA, keeps its case.
         var isName = false
         var toolTip: String?
         /// Identifies the section across redraws whose title changes, such as one with a count; nil uses the title.
         var key: String?
-
-        init(title: String, rows: [FileRowView.Model], actions: [Action] = [], isName: Bool = false, toolTip: String? = nil, key: String? = nil) {
-            self.key = key
-            self.title = title
-            self.rows = rows
-            self.actions = actions
-            self.isName = isName
-            self.toolTip = toolTip
-        }
     }
 
     /// An outline item: a section's header, a folder of the tree, or one of the files. Headers and each section's top level are siblings at the root.
@@ -113,7 +104,7 @@ final class FileListView: NSView {
     /// The rows that stand for something, in order; read again on first use after folders opened or closed, so showing a long list does not walk all its rows.
     private var items: [Item] {
         if let visible = visibleItems { return visible }
-        let visible = (0..<table.numberOfRows).compactMap { (table.item(atRow: $0) as? Node).flatMap(item(of:)) }
+        let visible = (0..<table.numberOfRows).compactMap(item(atTableRow:))
         visibleItems = visible
         return visible
     }
@@ -189,7 +180,7 @@ final class FileListView: NSView {
         guard keepingPlace, kept != selection else { return applySelection() }
         if kept.isEmpty, let following, rowOfFile[following] != nil {
             reveal(following)
-            choose(following)
+            choose(.file(following))
         } else {
             if let anchor, !files(of: anchor).allSatisfy(kept.contains) { self.anchor = nil }
             if let cursor, !files(of: cursor).allSatisfy(kept.contains) { self.cursor = nil }
@@ -329,7 +320,7 @@ final class FileListView: NSView {
         table.enumerateAvailableRowViews { rowView, row in
             guard let cell = rowView.view(atColumn: 0) as? FileListRow else { return }
             let state = hover(of: cell, at: row)
-            cell.setHover(state)
+            cell.hover = state
             if state?.action != nil { overAction = true }
         }
         // Links elsewhere in the table, such as a section's "Stage all", show the pointing hand too; without this the table's own updates would set the arrow over them.
@@ -403,9 +394,7 @@ final class FileListView: NSView {
             cursor = item
             select(range(start, target))
         } else {
-            anchor = item
-            cursor = item
-            select(files(of: item), folder: folder(item))
+            selectOnly(item)
         }
         scrollToVisible(item)
     }
@@ -433,41 +422,38 @@ final class FileListView: NSView {
 
     /// Type-select chose a row, or a file took the place of files that left the list.
     private func choose(_ item: Item) {
+        selectOnly(item)
+        scrollToVisible(item)
+    }
+
+    private func selectOnly(_ item: Item) {
         anchor = item
         cursor = item
         select(files(of: item), folder: folder(item))
-        scrollToVisible(item)
+    }
+
+    /// The section of the file at `position` in `models`.
+    private func section(of position: Int) -> Int? {
+        sectionStarts.lastIndex { $0 <= position }
     }
 
     /// Opens the collapsed folders around `file`, so the file chosen in place of the ones that left shows its row.
     private func reveal(_ file: FileSelection) {
         guard fileLayout == .tree, tableRow(of: .file(file)) == nil, let position = rowOfFile[file] else { return }
-        guard let section = sections.indices.first(where: { sectionStarts[$0] <= position && position < sectionStarts[$0] + sections[$0].rows.count }) else { return }
+        guard let section = section(of: position) else { return }
         let key = key(of: section)
         for path in (collapsed[key] ?? []).filter({ file.path.hasPrefix($0) }).sorted(by: { $0.count < $1.count }) {
             if let node = nodes[.folder(key, path)] { table.expandItem(node) }
         }
     }
 
-    private func choose(_ file: FileSelection) {
-        guard rowOfFile[file] != nil else { return }
-        choose(.file(file))
-    }
-
     /// The file that takes the selection's place once the selected files leave their section, as in Finder: the first other file after the first selected one in its section, else the last one before it, else none.
     private func fileFollowingSelection() -> FileSelection? {
-        guard let first = models.firstIndex(where: { selectedSet.contains($0.selection) }) else { return nil }
-        var start = 0
-        for section in sections {
-            let end = start + section.rows.count
-            if first < end {
-                let remaining = models[start..<end].filter { !selectedSet.contains($0.selection) }
-                let after = remaining.first { rowOfFile[$0.selection]! > first }
-                return (after ?? remaining.last)?.selection
-            }
-            start = end
-        }
-        return nil
+        guard let first = models.firstIndex(where: { selectedSet.contains($0.selection) }), let section = section(of: first) else { return nil }
+        let start = sectionStarts[section]
+        let remaining = models[start..<start + sections[section].rows.count].filter { !selectedSet.contains($0.selection) }
+        let after = remaining.first { rowOfFile[$0.selection]! > first }
+        return (after ?? remaining.last)?.selection
     }
 
     // MARK: Mouse
@@ -492,9 +478,7 @@ final class FileListView: NSView {
             cursor = nil
             select([])
         } else {
-            anchor = item
-            cursor = item
-            select(files, folder: folder(item))
+            selectOnly(item)
         }
         table.scrollRowToVisible(row)
     }
@@ -586,7 +570,7 @@ extension FileListView: NSOutlineViewDataSource, NSOutlineViewDelegate {
                 cell.identifier = Self.folderRowIdentifier
             }
             cell.isSelected = isSelected(item)
-            cell.setHover(hover(of: cell, at: row))
+            cell.hover = hover(of: cell, at: row)
             return cell
         case let .file(index):
             let model = models[index]
@@ -600,7 +584,7 @@ extension FileListView: NSOutlineViewDataSource, NSOutlineViewDelegate {
             }
             cell.showsDirectory = fileLayout == .flat
             cell.isSelected = isSelected(.file(model.selection))
-            cell.setHover(hover(of: cell, at: row))
+            cell.hover = hover(of: cell, at: row)
             return cell
         }
     }
@@ -645,6 +629,26 @@ extension FileListView: NSOutlineViewDataSource, NSOutlineViewDelegate {
 @MainActor
 protocol FileListRow: NSView {
     var isSelected: Bool { get set }
-    func setHover(_ hover: FileRowView.Hover?)
-    func action(at point: CGPoint) -> FileRowView.Action?
+    /// The file list tracks the pointer for all rows and tells the one under it; nil while the pointer is elsewhere.
+    var hover: FileRowView.Hover? { get set }
+    var actions: [FileRowView.Action] { get }
+}
+
+extension FileListRow {
+    /// The right-hand slot always reserves room for the buttons, so the name keeps its place and cut whether or not the row is hovered.
+    var actionsWidth: CGFloat {
+        guard !actions.isEmpty else { return 0 }
+        return bounds.maxX - Theme.Space.xs - FileRowView.actionRect(actions.count - 1, in: bounds).minX
+    }
+
+    func action(at point: CGPoint) -> FileRowView.Action? {
+        actions.indices.first { FileRowView.actionRect($0, in: bounds).contains(point) }.map { actions[$0] }
+    }
+
+    /// The wash of a selected or hovered row.
+    func drawGround() {
+        guard isSelected || hover != nil else { return }
+        (isSelected ? Theme.surfaceSelected : Theme.Window.panelRowHover).setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: Theme.FileList.rowRadius, yRadius: Theme.FileList.rowRadius).fill()
+    }
 }

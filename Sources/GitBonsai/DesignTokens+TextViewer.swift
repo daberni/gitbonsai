@@ -6,8 +6,7 @@ import TextViewerModel
 @MainActor
 extension Theme {
     enum TextViewer {
-        /// Every line is as tall as a diff line, so the viewer and the diff rows line up.
-        static let lineHeight = Diff.lineHeight
+        static let lineHeight: CGFloat = 20
         static let textInset = Space.s
         /// Room for line numbers up to five digits.
         static let lineNumberColumn = Diff.numberColumn
