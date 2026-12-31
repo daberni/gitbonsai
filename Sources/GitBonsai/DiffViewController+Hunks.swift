@@ -136,7 +136,7 @@ extension DiffViewController {
         let file = actionHunk.flatMap { content(ofHunk: $0)?.file } ?? text.topFile.map { text.text.files[$0] }
         let showsWholeFile = if case .wholeFile = file?.content { true } else { false }
         let onlyContext = !text.selectedLines.isEmpty && changedLines(text.selectedLines).isEmpty
-        return DiffKeyState(hasFocus: DiffRootView.focused(in: view.window) === view, stops: text.text.hunks.count, showsWholeFile: showsWholeFile, selectsOnlyContext: onlyContext, isStageable: file?.selection.isStageable == true, isUnstageable: file?.selection.isUnstageable == true)
+        return DiffKeyState(hasFocus: editor == nil && DiffRootView.focused(in: view.window) === view, stops: text.text.hunks.count, showsWholeFile: showsWholeFile, selectsOnlyContext: onlyContext, isStageable: file?.selection.isStageable == true, isUnstageable: file?.selection.isUnstageable == true, isEditable: offersEditing)
     }
 
     func stagingCommands() -> [Command] {
@@ -158,11 +158,14 @@ extension DiffViewController {
             Command(.previousHunk, blocker: CommandRules.stepHunk(keys), action: .run { [weak self] in self?.stepHunk(forward: false) }),
             Command(.nextFile, blocker: CommandRules.stepFile(keys), action: .run { [weak self] in self?.stepFile(forward: true) }),
             Command(.previousFile, blocker: CommandRules.stepFile(keys), action: .run { [weak self] in self?.stepFile(forward: false) }),
+            Command(.editFile, blocker: CommandRules.editFile(keys), action: .run { [weak self] in self?.edit() }),
+            Command(.saveFile, blocker: editor?.hasUnsavedEdits == true ? nil : .noChanges, action: .run { [weak self] in self?.editor?.save() }),
         ]
     }
 
     /// One key typed inside the diff; a key the diff does not use goes on, a used one that cannot act now beeps.
     func handleKey(_ key: String) -> Bool {
+        guard editor == nil else { return false }
         let keys = keyState
         let blocker: CommandRules.Blocker?
         let run: () -> Void
@@ -175,6 +178,7 @@ extension DiffViewController {
         case "u": (blocker, run) = (CommandRules.unstageHunk(keys), runCurrentHunkAction)
         case " ": (blocker, run) = (CommandRules.toggleHunk(keys), runCurrentHunkAction)
         case "d": (blocker, run) = (CommandRules.discardHunk(keys), discardCurrentHunk)
+        case "e": (blocker, run) = (CommandRules.editFile(keys), edit)
         default: return false
         }
         if blocker == nil { run() } else { NSSound.beep() }

@@ -66,7 +66,6 @@ extension RepositoryViewController {
     }
 
     private func openConflictFromMenu(_ path: String) {
-        detail.files.selectedFiles = [FileSelection(path: path, originalPath: nil, source: .unstaged)]
-        showConflict(path)
+        openFiles([FileSelection(path: path, originalPath: nil, source: .unstaged)])
     }
 }

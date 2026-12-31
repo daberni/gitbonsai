@@ -19,6 +19,7 @@ final class DiffViewController: NSObject, CommandProvider {
     var wrapsLines = false {
         didSet {
             text.wrapsLines = wrapsLines
+            editor?.wrapsLines = wrapsLines
             showOptions()
         }
     }
@@ -29,6 +30,10 @@ final class DiffViewController: NSObject, CommandProvider {
     let staging: StagingUseCase
     private(set) var model: DiffViewModel
     private let offersBlame: Bool
+    /// Asks to edit the file shown alone; `show` puts the editor over its diff; nil in the history window, which only looks back.
+    var onEdit: ((FileSelection) -> Void)?
+    /// The file under edit; nil while the diff shows.
+    private(set) var editor: FileEditor?
     let bar = StackedDiffBar()
     let text = DiffTextView()
     private let countState = EmptyStateView()
@@ -42,6 +47,7 @@ final class DiffViewController: NSObject, CommandProvider {
             barTrailing.constant = -sideInsets.trailing
             text.sideInsets = sideInsets
             countState.sideInsets = sideInsets
+            editor?.sideInsets = sideInsets
         }
     }
     /// What the bar's actions apply to; also set while the files are too many to show.
@@ -90,6 +96,7 @@ final class DiffViewController: NSObject, CommandProvider {
 
     /// Shows the files once their diffs are read, so the previous diff never flashes up and none shows half filled; `ready` runs once they are in place.
     func show(_ selections: [FileSelection], ready: (() -> Void)? = nil) {
+        closeEditor()
         if let ready { readyActions.append(ready) }
         guard selections.count <= Theme.Diff.maximumStacked else { return showCount(of: selections) }
         showing?.end("replaced")
@@ -98,9 +105,11 @@ final class DiffViewController: NSObject, CommandProvider {
         model.show(selections)
     }
 
-    /// After the index or the working tree changed: files without changes left leave the diff.
+    /// After the index or the working tree changed: files without changes left leave the diff, but not from under their editor.
     func reload() {
-        model.reload()
+        guard let editor else { return model.reload() }
+        model.retry()
+        editor.reload()
     }
 
     /// The history moved on: a diff still loading must not appear, and a later reload has nothing to read again.
@@ -111,6 +120,7 @@ final class DiffViewController: NSObject, CommandProvider {
 
     /// The conflict view shows instead; the model goes on with its file.
     func clear() {
+        closeEditor()
         readyActions = []
         files = []
         showing?.end("closed")
@@ -181,6 +191,7 @@ final class DiffViewController: NSObject, CommandProvider {
             }
             return file
         }
+        if let file = files.first { editor?.follow(file.selection, diff: file.diff) }
         countState.isHidden = true
         let started = files.filter { if case .start = update.scrolls[$0.selection] { true } else { false } }
         show(scroll: started.count == files.count ? update.scrolls.values.max() ?? .keep : .keep, restarted: started)
@@ -249,6 +260,48 @@ final class DiffViewController: NSObject, CommandProvider {
         text.viewer.scrollToTop(line: first + max(number - 1 - Theme.Blame.linesAbove, 0), resettingSideways: false)
     }
 
+    // MARK: Editing
+
+    /// Only text of the working directory, shown alone: what is staged or committed has no file to write.
+    var offersEditing: Bool { onEdit != nil && files.count == 1 && files[0].selection.isStageable && files[0].diff?.hasText == true }
+
+    func edit() {
+        if let file = files.first { onEdit?(file.selection) }
+    }
+
+    /// The editor opens at the line the diff shows.
+    func show(_ editor: FileEditor) {
+        let place = text.editingPlace
+        self.editor = editor
+        editor.wrapsLines = wrapsLines
+        editor.sideInsets = sideInsets
+        editor.onWrapsLinesChange = { [weak self] in self?.onWrapsLinesChange?($0) }
+        editor.onDone = { [weak self] in self?.endEditing() }
+        // The diff's header would answer Esc in place of the editor's.
+        text.isHidden = true
+        view.addConstrainedSubviews([editor.view])
+        editor.view.pinEdges(to: text)
+        view.layoutSubtreeIfNeeded()
+        editor.start(line: place.line, offset: place.offset)
+    }
+
+    /// Back to the diff without a question; what was typed since the last save is gone.
+    private func closeEditor() {
+        guard let editor else { return }
+        editor.view.removeFromSuperview()
+        self.editor = nil
+        text.isHidden = false
+        editor.onClosed?()
+    }
+
+    /// The diff shows again where it was, or gives way when the file has no changes left.
+    private func endEditing() {
+        guard editor != nil else { return }
+        closeEditor()
+        guard files.first?.diff != nil else { return onClose?() ?? () }
+        view.window?.makeFirstResponder(text.viewer.textView)
+    }
+
     // MARK: Actions on files
 
     private func stageOrUnstage(_ file: DiffFile) {
@@ -280,7 +333,7 @@ final class DiffViewController: NSObject, CommandProvider {
 
 extension DiffViewController: DiffTextViewDelegate {
     func configure(_ header: DiffHeaderView, for file: DiffFile) {
-        header.show(file.selection, diff: file.diff, mode: file.mode, options: model.options, wrapsLines: wrapsLines, isAlone: files.count == 1, offersBlame: offersBlame, blames: file.showsBlame)
+        header.show(file.selection, diff: file.diff, mode: file.mode, options: model.options, wrapsLines: wrapsLines, isAlone: files.count == 1, offersBlame: offersBlame, blames: file.showsBlame, offersEditing: offersEditing)
         header.offersClose = onClose != nil && files.count == 1
         let images = file.offeredImageModes
         header.showImageModes(images.shown, offered: images.offered)
@@ -290,6 +343,7 @@ extension DiffViewController: DiffTextViewDelegate {
         header.onModeChange = { [weak self] in self?.switchMode(to: $0, of: file) }
         header.onImageModeChange = { [weak self] in self?.switchImageMode(to: $0, of: file) }
         header.onBlame = { [weak self] in self?.showBlame(of: file) }
+        header.onEdit = { [weak self] in self?.edit() }
         header.onFileAction = { [weak self] in self?.stageOrUnstage(file) }
     }
 

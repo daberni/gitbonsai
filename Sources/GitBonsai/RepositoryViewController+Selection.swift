@@ -6,20 +6,21 @@ import GitEngine
 extension RepositoryViewController {
     // MARK: Diff
 
-    /// Opens files as if they were chosen in the detail panel.
-    private func openFiles(_ files: [FileSelection]) {
-        detail.files.selectedFiles = files
-        showDiff(files)
-    }
-
-    /// One file shows its diff or conflict view, several their diffs one below the other, none the graph again.
-    func showDiff(_ files: [FileSelection]) {
-        guard let first = files.first else { return showGraph() }
-        if files.count == 1 && isConflict(first) { return showConflict(first.path) }
-        conflicts.close()
-        diff.show(files) { [weak self] in
+    /// Opens files, chosen in the detail panel or elsewhere: one shows its diff or conflict view, several their diffs one below the other, none the graph again. `ready` runs once diffs are in place.
+    func openFiles(_ files: [FileSelection], ready: (() -> Void)? = nil) {
+        // The file under edit chosen again.
+        if let editor = diff.editor, files == [editor.selection] { return }
+        leaveEditor { [weak self] in
             guard let self else { return }
-            historyPane.show(diff.view)
+            detail.files.selectedFiles = files
+            guard let first = files.first else { return showGraph() }
+            if files.count == 1 && isConflict(first) { return showConflict(first.path) }
+            conflicts.close()
+            diff.show(files) { [weak self] in
+                guard let self else { return }
+                historyPane.show(diff.view)
+                ready?()
+            }
         }
     }
 
@@ -35,11 +36,14 @@ extension RepositoryViewController {
 
     /// The graph comes back with the focus in the history, to go on through the commits: the file list keeps the focus only while a diff shows its selection.
     func showGraph() {
-        diff.close()
-        conflicts.close()
-        historyPane.show(history.view)
-        detail.files.selectedFiles = []
-        view.window?.makeFirstResponder(history.tableView)
+        leaveEditor { [weak self] in
+            guard let self else { return }
+            diff.close()
+            conflicts.close()
+            historyPane.show(history.view)
+            detail.files.selectedFiles = []
+            view.window?.makeFirstResponder(history.tableView)
+        }
     }
 
     /// Navigation closes an open diff. The focus goes to the history when it was in the diff or in the file list that opened it, which the new selection replaces;
@@ -103,6 +107,12 @@ extension RepositoryViewController {
         guard !rows.isEmpty, let last = rows.last, last < viewModel.state.history.commits.count else { return }
         let ids = rows.map { viewModel.state.history.commits[$0].id }
         guard ids != shownSelection else { return }
+        guard diff.editor?.hasUnsavedEdits != true else {
+            return leaveEditor { [weak self] in
+                guard let self else { return }
+                selectionChanged(to: history.selectedRows)
+            }
+        }
         shownSelection = ids
         closeDiff()
         comparison?.cancel()
@@ -134,7 +144,7 @@ extension RepositoryViewController {
         let matches = detail.files.selectedFiles.compactMap { moved[$0] }
         diff.model.keepSettings(in: moved)
         detail.files.selectedFiles = matches
-        if matches.isEmpty { closeDiff() } else { showDiff(matches) }
+        if matches.isEmpty { closeDiff() } else { openFiles(matches) }
     }
 
     /// The diff benchmarks launch the app with `-opensChangedFiles YES`: no one is there to select the files.

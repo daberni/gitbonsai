@@ -258,11 +258,6 @@ struct NoNetwork: HTTPTransport {
 
 extension RepositoryViewController {
     /// Opens files as if they were chosen in the detail panel.
-    func openFiles(_ files: [FileSelection]) {
-        detail.files.selectedFiles = files
-        showDiff(files)
-    }
-
     func openFile(_ file: FileSelection) { openFiles([file]) }
 }
 

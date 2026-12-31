@@ -16,6 +16,9 @@ package final class HistoryModel {
     package var kinds: [HistoryRows.Kind] { loaded.kinds }
     package private(set) var maxLaneCount = 1
 
+    /// While a file is edited, the row stays from the next read on although a save left no changes.
+    package var keepsWorkingDirectoryRow = false
+
     /// The lane of the strand between the working directory row and HEAD, and HEAD's row.
     package var wipStrand: (lane: Lane, headRow: Int)? { loaded.workingDirectory.map { ($0.lane, $0.headRow) } }
 
@@ -120,13 +123,13 @@ package final class HistoryModel {
                 opening.end("\(LogLoader.firstScreenful) rows")
             }
             // HEAD arrived in this batch: the new first row shifts every row that is already on screen.
-            if loaded.wipRow == nil, Self.insertWipRow(into: &loaded, status: status) { onChange(.shifted) }
+            if loaded.wipRow == nil, insertWipRow(into: &loaded, status: status) { onChange(.shifted) }
         }, onProgress: {
             onProgress(start.duration(to: .now))
         })
 
         // Without any commit no batch arrived to put the working directory row on.
-        if loaded.wipRow == nil, outcome.isFinished, Self.insertWipRow(into: &loaded, status: status) { onChange(.shifted) }
+        if loaded.wipRow == nil, outcome.isFinished, insertWipRow(into: &loaded, status: status) { onChange(.shifted) }
         if outcome.isFinished { loadDuration = start.duration(to: .now) }
         return outcome
     }
@@ -138,10 +141,10 @@ package final class HistoryModel {
         Task.detached(priority: .background) { await Signposts.measure("commitGraph.write", repository.commonDirectory.string) { await repository.writeCommitGraphIfMissing() } }
     }
 
-    /// Uncommitted changes always show as the first row, also on a branch that has no commit yet.
+    /// Uncommitted changes always show as the first row, also on a branch that has no commit yet; `keepsWorkingDirectoryRow` shows it without any.
     @discardableResult
-    private static func insertWipRow(into rows: inout HistoryRows, status: RepositoryStatus?) -> Bool {
-        guard let status, !status.entries.isEmpty else { return false }
+    private func insertWipRow(into rows: inout HistoryRows, status: RepositoryStatus?) -> Bool {
+        guard let status, keepsWorkingDirectoryRow || !status.entries.isEmpty else { return false }
         return rows.insertWorkingDirectoryRow(head: status.head?.commit)
     }
 
@@ -198,7 +201,7 @@ package final class HistoryModel {
                 }
             }
         }
-        Self.insertWipRow(into: &next, status: status)
+        insertWipRow(into: &next, status: status)
 
         // Comparing every row is linear in the history; it runs off the main actor.
         let shownRows = loaded.rows

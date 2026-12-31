@@ -12,7 +12,7 @@ final class CommitMessageEditor: NSView, MessageEditor {
     var onCancel: (() -> Void)?
 
     private let fields = CommitMessageFields(subjectFont: Theme.title, counterInset: Theme.TextField.inset.width - Theme.TextField.accessoryGap)
-    private let saveButton = PushButton(String(localized: "commit.editor.save", defaultValue: "Save", bundle: .module, comment: "Saves an edited commit message"), role: .primary)
+    private let saveButton = PushButton(String(localized: "common.save", defaultValue: "Save", bundle: .module), role: .primary)
     private let cancelButton = PushButton(String(localized: "common.cancel", defaultValue: "Cancel", bundle: .module))
     private let note = NSTextField(labelWithString: "")
     private let original: String

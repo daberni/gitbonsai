@@ -7,11 +7,11 @@ import XCTest
 /// The diff header in windows and panels of every width.
 @MainActor
 final class DiffHeaderTests: XCTestCase {
-    private func header(path: String, source: DiffSource = .unstaged, hunks: Int = 2, image: ImageDiffMode? = nil) -> DiffHeaderView {
+    private func header(path: String, source: DiffSource = .unstaged, hunks: Int = 2, image: ImageDiffMode? = nil, offersEditing: Bool = false) -> DiffHeaderView {
         let changes = (0..<hunks).map { DiffHunk(oldStart: $0 * 20 + 1, oldCount: 1, newStart: $0 * 20 + 1, newCount: 1, section: "", lines: [], header: "@@", rawPatch: Data()) }
         let diff = FileDiff(path: path, oldPath: nil, isNew: false, isDeleted: false, isBinary: false, hunks: changes, rawHeader: Data())
         let header = DiffHeaderView()
-        header.show(FileSelection(path: path, originalPath: nil, source: source), diff: diff, mode: .file, options: DiffOptions(), wrapsLines: false, isAlone: true)
+        header.show(FileSelection(path: path, originalPath: nil, source: source), diff: diff, mode: .file, options: DiffOptions(), wrapsLines: false, isAlone: true, offersEditing: offersEditing)
         header.showImageModes(image, offered: ImageDiffMode.offered(includingText: true))
         return header
     }
@@ -71,6 +71,21 @@ final class DiffHeaderTests: XCTestCase {
             header.frame = NSRect(x: 0, y: 0, width: width, height: Theme.Diff.headerHeight)
             header.layoutSubtreeIfNeeded()
             XCTAssertLessThan(label.frame.maxX, header.discard.frame.minX, "\(width)")
+        }
+    }
+
+    /// E and the menu of the file start editing too, so the pencil never costs a control that has no other place in the header.
+    func testThePencilGivesWayBeforeTheOtherControls() {
+        let path = "Sources/Garden/Leaf.swift"
+        let with = header(path: path, offersEditing: true)
+        let without = header(path: path)
+        lay(with, width: 2000)
+        XCTAssertFalse(with.edit.isHidden)
+        for width in stride(from: CGFloat(1400), through: Theme.Window.historyMinimum, by: -5) {
+            lay(with, width: width)
+            lay(without, width: width)
+            XCTAssertEqual(frames(with).keys.sorted(), frames(without).keys.sorted(), "\(width)")
+            if with.toggles.isHidden { XCTAssertTrue(with.edit.isHidden, "\(width)") }
         }
     }
 

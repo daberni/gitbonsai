@@ -99,6 +99,7 @@ final class DiffViewModelTests: XCTestCase {
         XCTAssertNotNil(try update.results[file("new.txt")]?.get().diff)
         XCTAssertEqual(model.files, [file("new.txt")])
 
+        try fixture.git("rm", "--cached", "-f", "new.txt")
         model.show([new])
         _ = try await nextUpdate()
         try fixture.git("add", "new.txt")

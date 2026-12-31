@@ -28,7 +28,6 @@ final class MergeColumnsView: NSView {
         super.init(frame: .zero)
         resultViewer.isEditable = true
         resultViewer.backdropWash = Theme.ink.withAlphaComponent(M.resultTint)
-        resultViewer.caretLineWash = Theme.ink.withAlphaComponent(M.caretLineTint)
         oursViewer.alphaValue = M.sideDim
         theirsViewer.alphaValue = M.sideDim
         resultViewer.onTextChange = { [weak self] in self?.typed($0) }

@@ -104,6 +104,9 @@ public struct FileDiff: Sendable, Hashable {
         self.rawHeader = rawHeader
     }
 
+    /// There is text to edit or blame; a deleted file has none left.
+    public var hasText: Bool { !isBinary && !isDeleted }
+
     /// What happened to the file, in the terms of `--name-status`.
     public var change: FileState {
         if isNew { return .added }

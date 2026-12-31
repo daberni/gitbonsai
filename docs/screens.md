@@ -154,6 +154,7 @@ The menu bar (GitBonsai, File, Edit, View, Repository, Branch, Window, Help) is 
 | ⇧⌘F | Fetch all Remotes |
 | ⇧⌘L / ⇧⌘U | Pull / Push |
 | ⇧⌘S / ⌥⇧⌘S | Stash changes / Pop Stash |
+| ⌘S | Save File (while a file is edited) |
 | ⌘↩ | Commit… |
 | ⌘E | Edit Commit Message |
 | ⌘B | New Branch… |

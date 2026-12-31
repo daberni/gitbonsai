@@ -48,9 +48,8 @@ extension Theme {
         /// The bar at the left edge of the change the keyboard navigation stands on.
         static let currentStroke = Stroke.strand + 1
         static let currentAlpha: CGFloat = 0.7
-        /// The result column of the merge window stands apart as the one to type into: a faint neutral wash over its backdrop, since every hue carries a meaning here, its caret's line marked; the read-only sides are dimmed.
+        /// The result column of the merge window stands apart as the one to type into: a faint neutral wash over its backdrop, since every hue carries a meaning here; the read-only sides are dimmed.
         static let resultTint: CGFloat = 0.05
-        static let caretLineTint: CGFloat = 0.06
         static let sideDim: CGFloat = 0.82
         /// Space left and right of a line number.
         static let numberPadding = Space.s

@@ -177,7 +177,7 @@ package final class DiffViewModel {
         read([file], scroll: .keep, dropsGone: false)
     }
 
-    /// Reads the files again after a failed read.
+    /// Reads the files again and keeps them all: after a failed read, or while one is edited.
     package func retry() {
         read(files, scroll: .keep, dropsGone: false)
     }
@@ -197,7 +197,6 @@ package final class DiffViewModel {
         cancelRead()
         let reading = files.filter { promises[$0] != nil }
         let (settings, options, largeImages, worktree) = (settings, options, largeImages, worktree)
-        let followed = Set(reading.filter { promises[$0]?.dropsGone == true })
         let traces = reading.map { DiffLoadTrace(selection: $0, repository: worktree.path) }
         traces.forEach { $0.record(.started, to: trace) }
         runningTraces = traces
@@ -205,7 +204,7 @@ package final class DiffViewModel {
             let start = ContinuousClock.now
             let jobs = reading.map { Job(file: $0, settings: settings[$0] ?? DiffSettings(), options: options, loadsLargeImages: largeImages.contains($0)) }
             var results = await Self.read(jobs, from: worktree)
-            let moved = await Self.followAddedFiles(jobs.filter { followed.contains($0.file) }, results: &results, from: worktree)
+            let moved = await Self.followAddedFiles(jobs, results: &results, from: worktree)
             guard let self, !Task.isCancelled else { return }
             finish(reading, results: results, moved: moved, traces: traces, duration: start.duration(to: .now))
         }

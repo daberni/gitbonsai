@@ -18,9 +18,10 @@ final class FileMenus {
     private let restoration: RestoreFilesUseCase
     private let reversion: RevertFileChangesUseCase
     private let conflictMenu: @MainActor ([String]) -> [[MenuEntry]]
+    private let edit: @MainActor (FileSelection) -> Void
     private let reportOpenError: @MainActor (Error) -> Void
 
-    init(context: TabContext, copy: CopyCommands, staging: StagingUseCase, ignoring: IgnoreFilesUseCase, history: FileHistoryWindows, restoration: RestoreFilesUseCase, reversion: RevertFileChangesUseCase, conflictMenu: @escaping @MainActor ([String]) -> [[MenuEntry]], reportOpenError: @escaping @MainActor (Error) -> Void) {
+    init(context: TabContext, copy: CopyCommands, staging: StagingUseCase, ignoring: IgnoreFilesUseCase, history: FileHistoryWindows, restoration: RestoreFilesUseCase, reversion: RevertFileChangesUseCase, conflictMenu: @escaping @MainActor ([String]) -> [[MenuEntry]], edit: @escaping @MainActor (FileSelection) -> Void, reportOpenError: @escaping @MainActor (Error) -> Void) {
         self.copy = copy
         self.context = context
         self.staging = staging
@@ -29,6 +30,7 @@ final class FileMenus {
         self.restoration = restoration
         self.reversion = reversion
         self.conflictMenu = conflictMenu
+        self.edit = edit
         self.reportOpenError = reportOpenError
     }
 
@@ -49,6 +51,7 @@ final class FileMenus {
         let onDisk = urls.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }
         var items = diffToolItems(files)
         if files.count == 1, !onDisk { return items }
+        items += editItems(files)
         let missing: String? = onDisk ? nil : String(localized: "files.menu.notAllOnDisk", defaultValue: "Not every selected file is in the working directory", bundle: .module)
         let editor = ExternalApps.editor(settings: context.settings)?.app.name
         let editorTitle: LocalizedStringResource = editor.map { editor -> LocalizedStringResource in LocalizedStringResource("files.menu.openIn", defaultValue: "Open in \(editor)", bundle: .module) } ?? LocalizedStringResource("command.openEditor.title", defaultValue: "Open in editor", bundle: .module)
@@ -58,6 +61,13 @@ final class FileMenus {
         items.append(MenuEntry.action(LocalizedStringResource("files.menu.openDefaultApp", defaultValue: "Open with default app", bundle: .module), disabledBecause: missing) { urls.forEach { ExternalApps.openWithDefaultApp($0) } })
         items.append(MenuEntry.action(LocalizedStringResource("common.showInFinder", defaultValue: "Show in Finder", bundle: .module), disabledBecause: missing) { ExternalApps.reveal(urls) })
         return items
+    }
+
+    /// Files of the working directory only; a conflict is edited in the merge window.
+    private func editItems(_ files: [FileTarget]) -> [MenuEntry] {
+        guard files.contains(where: { $0.selection.isStageable && $0.state != .unmerged }) else { return [] }
+        let reason = files.count == 1 ? nil : CommandRules.Blocker.notEditable.reason.text
+        return [.action(CommandSpec.editFile.title, disabledBecause: reason) { [edit] in edit(files[0].selection) }]
     }
 
     private func diffToolItems(_ files: [FileTarget]) -> [MenuEntry] {

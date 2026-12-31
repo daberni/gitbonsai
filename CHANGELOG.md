@@ -11,6 +11,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Ignore in the menu of untracked files adds them, all files with their extension or their folder to the repository's `.gitignore`.
 - The status bar shows the git command while it runs, with its seconds, and the size of the repository; a right-click chooses what it shows, and View › Show status bar turns it off and on.
 - Side by side shows the old and the new version of a file next to each other, with bands that connect the changes; lines are staged, unstaged and discarded from either side.
+- The pencil in a diff, E or Edit File in the menu of a file edits a file of the working directory right there; ⌘S saves it, and unsaved edits are never lost without a question.
 
 ### Changed
 

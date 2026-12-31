@@ -152,14 +152,22 @@ extension MainWindowController {
         return tab
     }
 
-    /// The tab and everything loaded in it stay; only HEAD and the working directory change. A tab that already shows that worktree wins. Returns the tab that shows it now.
+    /// The tab and everything loaded in it stay; only HEAD and the working directory change. A tab that already shows that worktree wins. Returns the tab that shows it now, or nil while unsaved edits hold the switch back; it follows once the user has decided about them.
     private func showWorktree(_ worktree: Worktree, inTab index: Int) -> RepositoryViewController? {
         if let existing = existingTab(for: worktree) {
             activate(existing)
             tabs[existing].repository?.viewModel.loader.setNotes([.showingWorktree(worktree.path.name)])
             return tabs[existing].repository
         }
-        tabs[index].repository?.switchWorktree(to: worktree)
+        let tab = tabs[index]
+        if let repository = tab.repository, repository.hasUnsavedWork {
+            repository.leaveEditor { [weak self, weak tab] in
+                guard let self, let index = tab.flatMap(tabs.index(of:)) else { return }
+                _ = showWorktree(worktree, inTab: index)
+            }
+            return nil
+        }
+        tab.repository?.switchWorktree(to: worktree)
         refreshTabBar()
         return tabs[index].repository
     }

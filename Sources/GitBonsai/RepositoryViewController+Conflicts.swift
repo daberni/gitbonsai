@@ -22,8 +22,9 @@ extension RepositoryViewController {
         }
     }
 
-    /// The next unmerged file opens, open conflicts first; with none left the graph comes back, where the banner offers Continue.
+    /// The next unmerged file opens, open conflicts first; with none left the graph comes back, where the banner offers Continue. A file being edited stays: its conflict was resolved in another window.
     private func conflictResolved(_ path: String) {
+        guard diff.editor == nil else { return }
         let remaining = (conflictStatus.openConflicts + conflictStatus.resolvedConflicts).filter { $0 != path }
         guard let next = remaining.first else {
             diff.close()

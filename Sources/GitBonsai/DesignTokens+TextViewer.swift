@@ -26,6 +26,8 @@ extension Theme {
         static let hatchStroke = Stroke.hairline
         /// Lines above and below the visible ones that are highlighted ahead, so a short scroll shows colour at once.
         static let highlightMargin = 200
+        /// The line of the caret while the text can be edited.
+        static let caretLineTint: CGFloat = 0.06
     }
 
     /// Text colours of the highlighted token kinds, from the palette's hues; comments step back, punctuation stays quiet.

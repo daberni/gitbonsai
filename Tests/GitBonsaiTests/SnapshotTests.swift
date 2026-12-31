@@ -204,6 +204,35 @@ final class SnapshotTests: XCTestCase {
         }
     }
 
+    /// The file typed into in place of its diff: with the caret in the line the diff showed, then with an edit that is not saved, and in the narrowest window.
+    func testEditingAFile() async throws {
+        let repo = try repository()
+        try repo.write("Leaves.swift", "struct Leaves {\n    let color = \"red\"\n    // How many there are\n    let count = 12\n}\n")
+        for (name, look) in Self.looks {
+            let (_, controller, window) = try await tab(in: repo, appearance: look)
+            controller.openFile(FileSelection(path: "Leaves.swift", originalPath: nil, source: .unstaged))
+            try await settle()
+            controller.diff.edit()
+            try await waitUntil { controller.diff.editor != nil }
+            try await settle()
+            let text = try XCTUnwrap(controller.diff.editor).viewer.textView
+            // Selecting starts the blinking anew, so every picture has the caret.
+            func showCaret() { text.selectionManager.setSelectedRanges(text.selectionManager.textSelections.map(\.range)) }
+            showCaret()
+            try Snapshot.assert(controller.view, named: "editor-\(name)")
+            text.selectionManager.setSelectedRange((text.string as NSString).range(of: "12"))
+            text.insertText("144")
+            try await settle()
+            showCaret()
+            try Snapshot.assert(controller.view, named: "editor-unsaved-\(name)")
+            window.setContentSize(Theme.Window.minimumSize)
+            try await settle()
+            showCaret()
+            try Snapshot.assert(controller.view, named: "editor-narrow-\(name)")
+            window.close()
+        }
+    }
+
     /// A merge stopped on conflicts in two files, with a staged and an unstaged file beside them: the banner counts the conflicts and the working directory lists them first.
     func testOperationBannerWithConflicts() async throws {
         let folder = Self.folder("gitbonsai-snapshots-banner")

@@ -78,8 +78,9 @@ final class ViewerTextView: TextView {
     }
 
     override func cancelOperation(_ sender: Any?) {
-        guard let host = viewer?.findHost ?? viewer, !host.findBar.isHidden else { return super.cancelOperation(sender) }
-        host.hideFindBar()
+        guard let host = viewer?.findHost ?? viewer else { return super.cancelOperation(sender) }
+        if !host.findBar.isHidden { return host.hideFindBar() }
+        if let onCancel = host.onCancel { onCancel() } else { super.cancelOperation(sender) }
     }
 
     /// The library claims everything in view for the text cursor, also under the views that lie over the text.
@@ -330,12 +331,12 @@ final class TextViewerBackdrop: NSView {
 
     /// Over the line washes, so the caret's line shows on a band too; only while the caret selects nothing.
     private func drawCaretLine(in lines: [TextViewerLine], document: TextDocument) {
-        guard let viewer, let wash = viewer.caretLineWash else { return }
+        guard let viewer, viewer.isEditable else { return }
         let selections = viewer.textView.selectionManager.textSelections.map(\.range)
         guard selections.count == 1, let caret = selections.first, caret.length == 0 else { return }
         let line = document.line(atOffset: caret.location)
         guard let row = lines.first(where: { $0.line == line }) else { return }
-        wash.setFill()
+        Theme.ink.withAlphaComponent(Theme.TextViewer.caretLineTint).setFill()
         CGRect(x: 0, y: convert(NSPoint(x: 0, y: row.y), from: viewer).y, width: bounds.width, height: row.height).fill(using: .sourceOver)
     }
 

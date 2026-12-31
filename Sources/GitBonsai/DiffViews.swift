@@ -9,6 +9,10 @@ final class DiffHeaderView: BarView {
     var onFileAction: (() -> Void)?
     var onImageModeChange: ((ImageDiffMode) -> Void)?
     var onBlame: (() -> Void)?
+    var onEdit: (() -> Void)?
+    var onSave: (() -> Void)?
+    /// Ends editing (also Esc).
+    var onDone: (() -> Void)?
     /// Off where something else closes the diff: the bar over several files or the history window.
     var offersClose = true {
         didSet {
@@ -34,7 +38,10 @@ final class DiffHeaderView: BarView {
     private(set) var offeredImageModes: [ImageDiffMode] = []
     let toggles = DiffToggles()
     let hunkSteps = HunkSteps()
+    let edit = NSButton()
     private let fileAction = NSButton()
+    let save = NSButton()
+    let done = NSButton()
     let close = NSButton()
     private let leading: NSStackView
     private let trailing: NSStackView
@@ -46,7 +53,7 @@ final class DiffHeaderView: BarView {
     init() {
         leading = NSStackView(views: [indicator, title, badge, stat])
         // The image toggle sits right of every control its text mode shows or hides, so switching leaves it under the pointer.
-        trailing = NSStackView(views: [modes, toggles, hunkSteps, imageModes, fileAction, close])
+        trailing = NSStackView(views: [modes, toggles, hunkSteps, imageModes, edit, fileAction, save, done, close])
         minimumTitle = title.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
         super.init(edge: .bottom)
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -68,6 +75,26 @@ final class DiffHeaderView: BarView {
         fileAction.bezelStyle = .rounded
         fileAction.target = self
         fileAction.action = #selector(runFileAction(_:))
+        edit.image = NSImage.pencil.sized(Theme.Icon.regular)
+        edit.bezelStyle = .rounded
+        edit.toolTip = String(localized: "diff.toolbar.editToolTip", defaultValue: "Edit the file (E)", bundle: .module)
+        edit.setAccessibilityLabel(CommandSpec.editFile.title.text)
+        edit.setAccessibilityIdentifier("diff.edit")
+        edit.target = self
+        edit.action = #selector(startEditing(_:))
+        save.title = String(localized: "common.save", defaultValue: "Save", bundle: .module)
+        save.bezelStyle = .rounded
+        save.toolTip = String(localized: "files.editor.save.toolTip", defaultValue: "Save the file (⌘S)", bundle: .module)
+        save.setAccessibilityIdentifier("editor.save")
+        save.target = self
+        save.action = #selector(saveFile(_:))
+        done.title = String(localized: "files.editor.done.title", defaultValue: "Done", bundle: .module, comment: "Ends editing a file; the diff shows again")
+        done.bezelStyle = .rounded
+        done.toolTip = String(localized: "files.editor.done.toolTip", defaultValue: "Back to the diff (Esc)", bundle: .module)
+        done.setAccessibilityIdentifier("editor.done")
+        done.target = self
+        done.action = #selector(endEditing(_:))
+        for button in [edit, save, done] { want(button, false) }
 
         leading.spacing = Theme.Space.m
         leading.setCustomSpacing(Theme.Space.s, after: indicator)
@@ -108,7 +135,7 @@ final class DiffHeaderView: BarView {
             if picker.isCollapsed { missing -= picker.expandedWidth - picker.collapsedWidth }
         }
         missing -= titleWidth - minimumTitle.constant
-        for (group, stack) in [([stat], leading), ([badge], leading), ([toggles], trailing), ([hunkSteps], trailing), ([fileAction], trailing), ([modes], trailing)] as [([NSView], NSStackView)] {
+        for (group, stack) in [([stat], leading), ([badge], leading), ([edit], trailing), ([toggles], trailing), ([hunkSteps], trailing), ([fileAction], trailing), ([modes], trailing)] as [([NSView], NSStackView)] {
             let isHidden = missing > 0
             for view in group where isWanted(view) {
                 if isHidden { missing -= ((view as? ModePicker)?.collapsedWidth ?? view.fittingSize.width) + gap(after: view, in: stack) }
@@ -145,7 +172,7 @@ final class DiffHeaderView: BarView {
     }
 
     /// The only file shown also has the controls that stand in the bar over several; the history window offers blame as a third mode.
-    func show(_ selection: FileSelection, diff: FileDiff?, mode: DiffMode, options: DiffOptions, wrapsLines: Bool, isAlone: Bool, offersBlame: Bool = false, blames: Bool = false) {
+    func show(_ selection: FileSelection, diff: FileDiff?, mode: DiffMode, options: DiffOptions, wrapsLines: Bool, isAlone: Bool, offersBlame: Bool = false, blames: Bool = false, offersEditing: Bool = false) {
         let change = DiffChange(selection: selection, diff: diff)
         indicator.stringValue = change.letter
         indicator.textColor = change.color
@@ -166,7 +193,7 @@ final class DiffHeaderView: BarView {
         // Binary files and files without changes have nothing to show in full.
         let hasLines = diff.map { !$0.isBinary && !$0.hunks.isEmpty } ?? false
         // A renamed file without other changes has no hunks but lines to blame.
-        let canBlame = offersBlame && diff.map { !$0.isBinary && !$0.isDeleted } ?? false
+        let canBlame = offersBlame && diff?.hasText == true
         want(modes, hasLines || canBlame)
         let blameTitle = canBlame ? [String(localized: "command.blame.title", defaultValue: "Blame", bundle: .module)] : []
         modes.show(DiffMode.allCases.map(\.title) + blameTitle, selected: blames && canBlame ? DiffMode.allCases.count : DiffMode.allCases.firstIndex(of: mode) ?? 0)
@@ -178,8 +205,24 @@ final class DiffHeaderView: BarView {
         hunkSteps.isEnabled = !blames
         toggles.setEnabled(!blames, for: .invisibles)
         toggles.setEnabled(!blames, for: .whitespace)
+        want(edit, offersEditing)
         want(fileAction, (selection.isStageable || selection.isUnstageable) && diff != nil)
         fileAction.title = selection.isUnstageable ? String(localized: "diff.toolbar.unstageFile", defaultValue: "Unstage file", bundle: .module) : String(localized: "diff.toolbar.stageFile", defaultValue: "Stage file", bundle: .module)
+    }
+
+    /// The file is typed into: no modes and nothing that acts on its changes, but the ways to save and to get back to them.
+    func showEditing(_ selection: FileSelection, diff: FileDiff?, hasUnsavedEdits: Bool, wrapsLines: Bool) {
+        show(selection, diff: diff, mode: .file, options: DiffOptions(), wrapsLines: wrapsLines, isAlone: true)
+        offersClose = false
+        for control in [modes, hunkSteps, fileAction] as [NSView] { want(control, false) }
+        for button in [toggles, save, done] as [NSView] { want(button, true) }
+        toggles.setEnabled(false, for: .invisibles)
+        toggles.setEnabled(false, for: .whitespace)
+        stat.attributedStringValue = NSAttributedString()
+        if diff == nil { badge.text = nil }
+        if hasUnsavedEdits { badge.text = String(localized: "files.editor.badge.unsaved", defaultValue: "not saved", bundle: .module, comment: "Badge beside the name of a file being edited, while it has edits that are not on disk") }
+        save.isEnabled = hasUnsavedEdits
+        done.keyEquivalent = "\u{1b}"
     }
 
     /// For a changed image the image modes replace "Diff | Whole file", except in the text mode; outside it there are no hunks to step through. Nil puts the diff modes back.
@@ -194,6 +237,9 @@ final class DiffHeaderView: BarView {
     }
 
     @objc private func closeDiff(_ sender: Any?) { onClose?() }
+    @objc private func startEditing(_ sender: Any?) { onEdit?() }
+    @objc private func saveFile(_ sender: Any?) { onSave?() }
+    @objc private func endEditing(_ sender: Any?) { onDone?() }
     @objc private func runFileAction(_ sender: Any?) { onFileAction?() }
 }
 

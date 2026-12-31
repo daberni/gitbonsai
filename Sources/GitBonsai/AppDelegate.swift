@@ -67,6 +67,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         windowController.showWindow(nil)
     }
 
+    /// With unsaved edits quitting is taken back and starts again once the user has decided. `terminateLater` would wait inside the call; on SIGTERM that runs on the main queue, so the question could never appear.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let windowController, windowController.hasUnsavedWork else { return .terminateNow }
+        Task { if await windowController.settleEdits() { sender.terminate(nil) } }
+        return .terminateCancel
+    }
+
     /// Quitting, closing the last window and SIGTERM all end here: git and the helpers it started would otherwise outlive the app in their own process groups.
     func applicationWillTerminate(_ notification: Notification) {
         GitProcesses.terminateAll()
@@ -112,6 +119,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if menuItem.action == #selector(showCommandBar(_:)) || menuItem.action == #selector(openRecent(_:)) { return !mainWindowShowsSheet }
         guard menuItem.action == #selector(runMenuCommand(_:)), let id = menuItem.representedObject as? String else { return true }
         if id == CommandSpec.closeTab.id, let window = auxiliaryKeyWindow { return window.styleMask.contains(.closable) }
+        // The main window's file must not be saved from another window, such as the merge window.
+        if id == CommandSpec.saveFile.id, auxiliaryKeyWindow != nil { return false }
         if mainWindowShowsSheet, !Self.runsBesideSheets(menuItem) { return false }
         // A disabled item leaves ⌘↓ and ⌘↑ to the focused view, so text fields keep them for moving to their start and end.
         if id == CommandSpec.goToParent.id || id == CommandSpec.goToChild.id, !(NSApp.keyWindow?.firstResponder is HistoryTableView) { return false }

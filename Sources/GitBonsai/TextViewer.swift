@@ -58,6 +58,8 @@ final class TextViewer: NSView {
     }
     /// `content` holds the edited text, for an editable viewer; an undo reports all it changed as one edit.
     var onTextChange: ((TextEdit) -> Void)?
+    /// Esc in the text, once no find bar is left to close.
+    var onCancel: (() -> Void)?
     /// The edit that `content` holds already while the text view has yet to finish it.
     private var unfinishedEdit: TextEdit?
 
@@ -102,8 +104,6 @@ final class TextViewer: NSView {
     var drawsGround = true
     /// Laid over the whole backdrop, so a viewer can stand apart from its neighbours, as the merge result does.
     var backdropWash: NSColor? { didSet { backdrop.needsDisplay = true } }
-    /// Fills the line of a bare caret, for an editable viewer.
-    var caretLineWash: NSColor? { didSet { backdrop.needsDisplay = true } }
 
     init() {
         textView = ViewerTextView(string: "", font: Theme.mono, textColor: Theme.ink, lineHeightMultiplier: Self.lineHeightMultiplier, wrapLines: false, isEditable: false, isSelectable: true, letterSpacing: 1)

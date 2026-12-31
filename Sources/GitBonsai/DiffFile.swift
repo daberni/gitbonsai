@@ -154,8 +154,7 @@ final class DiffFile {
 
     /// Blame shows a text that exists in the version shown.
     var showsBlame: Bool {
-        guard blame.isOn, mode == .file, images == nil || imageMode == .text, let diff else { return false }
-        return !diff.isBinary && !diff.isDeleted
+        blame.isOn && mode == .file && (images == nil || imageMode == .text) && diff?.hasText == true
     }
 
     /// Whether its versions can stand side by side: an added or deleted file has only one.

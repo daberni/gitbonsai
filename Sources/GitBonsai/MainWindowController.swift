@@ -95,6 +95,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     private func close(_ index: Int) {
         guard tabs.indices.contains(index) else { return }
+        let tab = tabs[index]
+        guard tab.repository?.hasUnsavedWork != true else {
+            Task {
+                if await settleEdits(in: [tab]), let index = tabs.index(of: tab) { close(index) }
+            }
+            return
+        }
         Log.window.info("close tab \(index, privacy: .public): \(self.tabs[index].path?.string ?? "empty", privacy: .private)")
         if let path = tabs[index].path { closedTabs.push(path: path, index: index) }
         tabs[index].repository?.closed()
@@ -221,7 +228,32 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private var activeRepository: RepositoryViewController? { tabs.active?.repository }
     private func showTab(at index: Int) { activate(index) }
 
+    // MARK: Unsaved edits
+
+    var hasUnsavedWork: Bool { tabs.tabs.contains { $0.repository?.hasUnsavedWork == true } }
+
+    /// Asks about the unsaved edits of every tab, each shown while its question is open; false when the user goes on editing one.
+    func settleEdits() async -> Bool { await settleEdits(in: tabs.tabs) }
+
+    private func settleEdits(in asked: [WindowTab]) async -> Bool {
+        // A sheet already open has to be answered first.
+        guard let window, window.attachedSheet == nil else { return false }
+        for tab in asked {
+            guard let repository = tab.repository, repository.hasUnsavedWork, let index = tabs.index(of: tab) else { continue }
+            if index != tabs.activeIndex { activate(index) }
+            window.makeKeyAndOrderFront(nil)
+            if let editor = repository.diff.editor, await !editor.settle() { return false }
+        }
+        return true
+    }
+
     // MARK: Window
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard hasUnsavedWork else { return true }
+        Task { if await settleEdits() { sender.close() } }
+        return false
+    }
 
     override func showWindow(_ sender: Any?) {
         super.showWindow(sender)

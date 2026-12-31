@@ -112,6 +112,7 @@ package enum CommandRules {
         case noHunks
         /// Hunks are staged in the "Diff" mode only.
         case wholeFileMode
+        case notEditable
         case onlyContextSelected
         /// A commit's or stash's diff: nothing in it can be staged or discarded.
         case notWorkingDirectory
@@ -311,6 +312,11 @@ package enum CommandRules {
 
     package static func stepFile(_ state: DiffKeyState) -> Blocker? {
         state.hasFocus ? nil : .diffNotFocused
+    }
+
+    package static func editFile(_ state: DiffKeyState) -> Blocker? {
+        if !state.hasFocus { return .diffNotFocused }
+        return state.isEditable ? nil : .notEditable
     }
 
     /// What every hunk action needs before the side it acts on.

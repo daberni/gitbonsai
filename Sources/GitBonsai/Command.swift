@@ -190,6 +190,7 @@ struct CommandShortcut: Equatable {
     /// Enabled only while the history has focus (`AppDelegate.validateMenuItem`), so other views keep ⌘↑ and ⌘↓.
     static let goToParent = CommandShortcut(downArrow)
     static let goToChild = CommandShortcut(upArrow)
+    static let saveFile = CommandShortcut("s")
     /// ⌃⌘S as in Finder and Mail.
     static let toggleSidebar = CommandShortcut("s", [.command, .control])
     /// ⌥⌘I as the inspector in Finder and Pages; ⌥⌘D belongs to the Dock.
@@ -245,6 +246,7 @@ extension CommandRules.Blocker: LocalizedError {
         case .noHunks: LocalizedStringResource("command.blocker.noHunks", defaultValue: "No hunks", bundle: .module)
         case .wholeFileMode: LocalizedStringResource("command.blocker.wholeFileMode", defaultValue: "Not in the Whole file mode", bundle: .module, comment: "Hunks are staged in the inline and the side-by-side diff, not in the Whole file mode")
         case .onlyContextSelected: LocalizedStringResource("diff.lines.onlyContext", defaultValue: "Select added or removed lines to stage, unstage or discard them.", bundle: .module, comment: "Tooltip of the disabled line actions while only unchanged lines are selected")
+        case .notEditable: LocalizedStringResource("command.blocker.notEditable", defaultValue: "Only a single text file of the working directory can be edited", bundle: .module)
         case .notWorkingDirectory: LocalizedStringResource("command.blocker.notWorkingDirectory", defaultValue: "Not a change in the working directory", bundle: .module)
         case .notAllStageable: LocalizedStringResource("files.menu.notAllUnstaged", defaultValue: "Not every selected file has unstaged changes", bundle: .module)
         case .notAllUnstageable: LocalizedStringResource("files.menu.notAllStaged", defaultValue: "Not every selected file is staged", bundle: .module)

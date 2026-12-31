@@ -89,7 +89,7 @@ extension RepositoryViewController {
         history.pillMenuItems = { [weak self] id, ref in MenuAdapter.items(self?.pillMenu(for: id, ref: ref) ?? []) }
 
         detail.onNavigate = { [weak self] sha in self?.history.navigate(to: sha) }
-        detail.files.onSelectFiles = { [weak self] files in self?.showDiff(files) }
+        detail.files.onSelectFiles = { [weak self] files in self?.openFiles(files) }
         detail.files.onFilesReplaced = { [weak self] models in self?.moveOpenFiles(to: models) }
         detail.files.onStage = { [weak self] paths in self?.staging.stage(paths) }
         detail.files.onUnstage = { [weak self] files in self?.staging.unstage(files) }
@@ -127,6 +127,7 @@ extension RepositoryViewController {
         inlineReword.onClosed = { [weak self] in self?.messageEditingClosed() }
         staging.onChange = { [weak self] in self?.filesDidChange() }
         diff.onClose = { [weak self] in self?.showGraph() }
+        diff.onEdit = { [weak self] in self?.edit($0) }
         diff.onWrapsLinesChange = { [weak self] in self?.context.settings.wrapsLines = $0 }
         diff.onOptionsChange = { [weak self] in self?.context.settings.diffOptions = $0 }
         diff.onStepFile = { [weak self] offset in self?.detail.files.list?.moveBeyondSelection(by: offset) }

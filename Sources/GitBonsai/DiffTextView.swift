@@ -310,6 +310,22 @@ final class DiffTextView: NSView {
 
     // MARK: Hunks
 
+    /// The line of the file as it is now to go on with in the editor, counted from 0, and how far below the top it stands: the one with the caret while that is in view, else the first in view.
+    var editingPlace: (line: Int, offset: CGFloat) {
+        let height = viewer.scroll.contentView.bounds.height
+        let shown = panes.filter { $0.column?.side != .old }.reversed()
+        func place(from line: Int, in pane: DiffPane) -> (line: Int, offset: CGFloat)? {
+            guard let column = pane.column, let found = (line..<max(line, column.document.lineCount)).first(where: { column.line($0)?.newNumber != nil }), let number = column.line(found)?.newNumber else { return nil }
+            let offset = pane.viewer.linePositions.y(ofLine: found) - pane.viewer.topOffset
+            return (0...height).contains(offset) ? (number - 1, offset) : nil
+        }
+        for pane in shown {
+            if let caret = pane.viewer.selections.first?.start.line, let place = place(from: caret, in: pane) { return place }
+        }
+        // The line at the very top may be cut off.
+        return shown.lazy.compactMap { pane in place(from: pane.viewer.topLine, in: pane) ?? place(from: pane.viewer.topLine + 1, in: pane) }.first ?? (0, 0)
+    }
+
     /// The hunk at the top of the view.
     var topHunk: Int? { text.hunk(atLine: viewer.topLine) }
 

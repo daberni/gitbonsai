@@ -35,6 +35,9 @@ final class DetailFilesController {
     /// Kept across redraws of the same commit or working directory, cleared otherwise.
     var selectedFiles: [FileSelection] = [] { didSet { list?.selection = selectedFiles } }
 
+    /// Whether the selected file stays selected although it left the list.
+    var holdsSelection = false
+
     var focusedFiles: [FileSelection]? {
         guard let list, FileTable.isFocused(in: list.window) else { return nil }
         return list.selection
@@ -198,10 +201,10 @@ final class DetailFilesController {
         switch (event, target) {
         case (.workingNamesFirst, .workingDirectory(let status, let list)):
             summary?.attributedStringValue = Self.summary(files: Self.changedFileCount(status), stat: nil)
-            list.show(workingDirectorySections(status, unstagedStats: [:], stagedStats: [:]), keepingPlace: true)
+            list.show(workingDirectorySections(status, unstagedStats: [:], stagedStats: [:]), keepingPlace: !holdsSelection)
         case (.workingStats(let stats), .workingDirectory(let status, let list)):
             summary?.attributedStringValue = Self.summary(files: Self.changedFileCount(status), stat: Self.total(Array(stats.unstaged.values) + Array(stats.staged.values)))
-            list.show(workingDirectorySections(status, unstagedStats: stats.unstaged, stagedStats: stats.staged), keepingPlace: true)
+            list.show(workingDirectorySections(status, unstagedStats: stats.unstaged, stagedStats: stats.staged), keepingPlace: !holdsSelection)
         case (.commitFilesSlow(let id), .commit(let commit, let section)) where id == commit.id:
             section.header.stringValue = String(localized: "detail.files.loading", defaultValue: "Loading files…", bundle: .module)
             section.list.freshness = .loading
@@ -245,7 +248,7 @@ final class DetailFilesController {
     /// "3 files · +18 −9", the counts left out until they are known.
     static func summary(files: Int, stat: DiffStat?) -> NSAttributedString {
         let text = NSMutableAttributedString(string: String(localized: "detail.files.count", defaultValue: "\(files) files", bundle: .module), attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted])
-        guard let stat else { return text }
+        guard let stat, stat.added + stat.removed > 0 else { return text }
         text.append(NSAttributedString(string: " · ", attributes: [.font: Theme.caption, .foregroundColor: Theme.inkMuted]))
         text.append(FileRowView.statText(stat))
         return text

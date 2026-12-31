@@ -7,14 +7,16 @@ package struct DiffKeyState: Equatable {
     package var selectsOnlyContext: Bool
     package var isStageable: Bool
     package var isUnstageable: Bool
+    package var isEditable: Bool
 
-    package init(hasFocus: Bool = false, stops: Int = 0, showsWholeFile: Bool = false, selectsOnlyContext: Bool = false, isStageable: Bool = false, isUnstageable: Bool = false) {
+    package init(hasFocus: Bool = false, stops: Int = 0, showsWholeFile: Bool = false, selectsOnlyContext: Bool = false, isStageable: Bool = false, isUnstageable: Bool = false, isEditable: Bool = false) {
         self.hasFocus = hasFocus
         self.stops = stops
         self.showsWholeFile = showsWholeFile
         self.selectsOnlyContext = selectsOnlyContext
         self.isStageable = isStageable
         self.isUnstageable = isUnstageable
+        self.isEditable = isEditable
     }
 }
 

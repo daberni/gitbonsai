@@ -107,6 +107,7 @@ final class RepositoryViewController: NSObject {
     let removeWorktree: RemoveWorktreeUseCase
 
     let staging: StagingUseCase
+    let editFile: EditFileUseCase
     let interactiveRebase: InteractiveRebaseUseCase
     let rebaseOnto: RebaseOntoUseCase
     let cherryPick: CherryPickUseCase
@@ -200,6 +201,7 @@ final class RepositoryViewController: NSObject {
         removeWorktree = RemoveWorktreeUseCase(context: context.repositoryContext)
         let diffModel = DiffViewModel(worktree: model.state.worktree, trace: context.app.trace, preferences: DiffPreferences(defaults: context.app.persistence.defaults))
         diff = DiffViewController(staging: staging, model: diffModel)
+        editFile = EditFileUseCase(context: context.repositoryContext)
         conflicts = ConflictViewController(context: context, resolver: conflictResolution, tools: conflictTools)
         inlineReword = RewordUseCase(context: context.repositoryContext, host: detail, rebase: interactiveRebase)
         historyColumn = HistoryColumnView(banner: operationBanner.view, pane: historyPane)
@@ -240,6 +242,8 @@ final class RepositoryViewController: NSObject {
         return FileMenus(context: context, copy: copyCommands, staging: staging, ignoring: ignoring, history: fileHistory, restoration: restoration, reversion: reversion) { [weak self] paths in
             guard let self else { return [] }
             return conflictMenu(for: paths, sides: viewModel.state.conflictSides)
+        } edit: { [weak self] in
+            self?.edit($0)
         } reportOpenError: { [weak self] in
             self?.reportOpenInEditorError($0)
         }

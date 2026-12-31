@@ -2152,6 +2152,23 @@
         }
       }
     },
+    "command.blocker.notEditable" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur eine einzelne Textdatei des Arbeitsverzeichnisses lässt sich bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Only a single text file of the working directory can be edited"
+          }
+        }
+      }
+    },
     "command.blocker.noUnstagedChanges" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -2993,6 +3010,40 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Discard Lines…"
+          }
+        }
+      }
+    },
+    "command.editFile.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "bearbeiten, ändern, tippen, Text"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "edit, change, type, text"
+          }
+        }
+      }
+    },
+    "command.editFile.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Edit File"
           }
         }
       }
@@ -3987,6 +4038,40 @@
         }
       }
     },
+    "command.saveFile.keywords" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sichern, speichern, schreiben, bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "save, write, edit"
+          }
+        }
+      }
+    },
+    "command.saveFile.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei sichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save File"
+          }
+        }
+      }
+    },
     "command.search.keywords" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -4849,24 +4934,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Cancel (Esc)"
-          }
-        }
-      }
-    },
-    "commit.editor.save" : {
-      "comment" : "Saves an edited commit message",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sichern"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Save"
           }
         }
       }
@@ -6039,6 +6106,23 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Reset"
+          }
+        }
+      }
+    },
+    "common.save" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save"
           }
         }
       }
@@ -9595,6 +9679,23 @@
         }
       }
     },
+    "diff.toolbar.editToolTip" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei bearbeiten (E)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Edit the file (E)"
+          }
+        }
+      }
+    },
     "diff.toolbar.modeToolTip" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -10168,6 +10269,23 @@
         }
       }
     },
+    "failure.file.notEditable" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei kann nicht bearbeitet werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "File cannot be edited"
+          }
+        }
+      }
+    },
     "failure.file.notOpened" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -10214,6 +10332,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn’t Revert Changes"
+          }
+        }
+      }
+    },
+    "failure.file.notSaved" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei nicht gesichert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "File not saved"
           }
         }
       }
@@ -11848,6 +11983,229 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Discard all unstaged Changes?"
+          }
+        }
+      }
+    },
+    "files.editor.badge.unsaved" : {
+      "comment" : "Badge beside the name of a file being edited, while it has edits that are not on disk",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nicht gesichert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "not saved"
+          }
+        }
+      }
+    },
+    "files.editor.done.title" : {
+      "comment" : "Ends editing a file; the diff shows again",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "files.editor.done.toolTip" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zum Diff (Esc)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Back to the diff (Esc)"
+          }
+        }
+      }
+    },
+    "files.editor.error.notEditable" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie ist kein Text oder enthält Zeichen, die das Sichern verändern würde."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It is not text, or holds characters that saving would change."
+          }
+        }
+      }
+    },
+    "files.editor.error.notInEncoding" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text enthält Zeichen, die es in der Kodierung der Datei nicht gibt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The text has characters that the file’s encoding does not know."
+          }
+        }
+      }
+    },
+    "files.editor.error.notAFile" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie ist ein symbolischer Link, ein Ordner oder ein Submodul."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It is a symbolic link, a folder or a submodule."
+          }
+        }
+      }
+    },
+    "files.editor.overwrite.confirm" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überschreiben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Overwrite"
+          }
+        }
+      }
+    },
+    "files.editor.overwrite.info" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie wurde auf der Festplatte geändert oder gelöscht, nachdem sie hier geöffnet wurde. Das Sichern ersetzt die Version auf der Festplatte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It was changed or deleted on disk after it was opened here. Saving replaces the version on disk."
+          }
+        }
+      }
+    },
+    "files.editor.overwrite.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei überschreiben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Overwrite the File?"
+          }
+        }
+      }
+    },
+    "files.editor.save.toolTip" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei sichern (⌘S)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save the file (⌘S)"
+          }
+        }
+      }
+    },
+    "files.editor.unsaved.discard" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht sichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Don’t Save"
+          }
+        }
+      }
+    },
+    "files.editor.unsaved.info" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du getippt hast, geht verloren, wenn du es nicht sicherst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What you typed is lost if you don’t save it."
+          }
+        }
+      }
+    },
+    "files.editor.unsaved.title" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderungen sichern?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save your Changes?"
           }
         }
       }
@@ -18911,24 +19269,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Not a valid remote name. Spaces, ~ ^ : ? * [ \\ and “..” are not allowed."
-          }
-        }
-      }
-    },
-    "sidebar.remote.form.save" : {
-      "comment" : "Button that saves a remote's new name and URL.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sichern"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Save"
           }
         }
       }

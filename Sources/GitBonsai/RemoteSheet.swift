@@ -27,7 +27,7 @@ final class RemoteSheet: NSViewController {
         mode = question.mode
         repository = question.repository
         existing = question.existing
-        confirmButton = PushButton(question.mode == .add ? String(localized: "sidebar.remote.add.title", defaultValue: "Add Remote", bundle: .module, comment: "Title of the sheet that adds a remote.") : String(localized: "sidebar.remote.form.save", defaultValue: "Save", bundle: .module, comment: "Button that saves a remote's new name and URL."), role: .primary)
+        confirmButton = PushButton(question.mode == .add ? String(localized: "sidebar.remote.add.title", defaultValue: "Add Remote", bundle: .module, comment: "Title of the sheet that adds a remote.") : String(localized: "common.save", defaultValue: "Save", bundle: .module), role: .primary)
         super.init(nibName: nil, bundle: nil)
     }
 
