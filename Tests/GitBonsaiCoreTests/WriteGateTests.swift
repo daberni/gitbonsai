@@ -123,7 +123,7 @@ final class WriteGateTests: XCTestCase {
         try "two".write(to: fixture.repo.url.appendingPathComponent("two.txt"), atomically: true, encoding: .utf8)
         let held = try await holdQueue()
         let context = loaded.context
-        let staging = StagingUseCase(context: context)
+        let staging = StagingUseCase(context: context, trash: Trash(move: fixture.repo.moveToTrash))
         staging.stage(["one.txt"])
         try await waitUntil { context.writes.pending.count == 1 }
         staging.stage(["two.txt"])

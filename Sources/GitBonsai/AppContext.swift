@@ -10,6 +10,7 @@ final class AppContext {
     let persistence: Persistence
     let settings: AppSettings
     let pasteboard: Pasteboard
+    let trash: Trash
     let avatars: AvatarStore
     let trace: TraceSink
     let sessions: SessionStore
@@ -20,10 +21,11 @@ final class AppContext {
     let accounts: AccountsModel
     private let observers = NotificationObservers()
 
-    init(persistence: Persistence, settings: AppSettings, pasteboard: Pasteboard, avatarCacheDirectory: URL, avatarTransport: AvatarFetching, accounts: HostingAccounts, trace: TraceSink, updater: Updater?) {
+    init(persistence: Persistence, settings: AppSettings, pasteboard: Pasteboard, trash: Trash, avatarCacheDirectory: URL, avatarTransport: AvatarFetching, accounts: HostingAccounts, trace: TraceSink, updater: Updater?) {
         self.persistence = persistence
         self.settings = settings
         self.pasteboard = pasteboard
+        self.trash = trash
         self.trace = trace
         self.updater = updater
         avatars = AvatarStore(cacheDirectory: avatarCacheDirectory, fetcher: avatarTransport, authorization: accounts) { settings.avatarMode }

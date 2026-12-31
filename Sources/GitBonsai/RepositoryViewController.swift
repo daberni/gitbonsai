@@ -174,7 +174,7 @@ final class RepositoryViewController: NSObject {
         statusBar = StatusBarView(undoButton: undo.button)
         openRepository = OpenRepositoryCommands(settings: context.settings)
         remoteLinks = RemoteLinkMenus(links: RemoteLinkUseCase(context: context.repositoryContext), copier: copyCommands)
-        staging = StagingUseCase(context: context.repositoryContext)
+        staging = StagingUseCase(context: context.repositoryContext, trash: context.app.trash)
         fileHistory = FileHistoryWindows(context: context, staging: staging, copier: copyCommands)
         conflictStatus = ConflictStatus(state: viewModel.state)
         conflictResolution = ConflictResolutionUseCase(context: context.repositoryContext)

@@ -51,7 +51,7 @@ Dependencies are passed by initializer, never looked up: there is no shared inst
 
 | Created by | Service | Passed to |
 |---|---|---|
-| `main.swift` (composition root) | `AppContext`: `Persistence` (the defaults domain), `AppSettings`, `Pasteboard`, `AvatarStore` (cache folder and network transport), `AccountsModel` (around `HostingAccounts` with the Keychain store and the network transport; tabs pass it to their loader as the `PullRequestSource`), `TraceSink` (`os.Logger`), `SessionStore`, `RepositoryDiscoveryStore` | `AppDelegate` |
+| `main.swift` (composition root) | `AppContext`: `Persistence` (the defaults domain), `AppSettings`, `Pasteboard`, `Trash`, `AvatarStore` (cache folder and network transport), `AccountsModel` (around `HostingAccounts` with the Keychain store and the network transport; tabs pass it to their loader as the `PullRequestSource`), `TraceSink` (`os.Logger`), `SessionStore`, `RepositoryDiscoveryStore` | `AppDelegate` |
 | `AppDelegate` | `SettingsWindowController` (on first use) | `MainWindowController` gets a closure that opens it |
 | `MainWindowController` | `CommandBarController`, the current `CloneSheet`, `WelcomeView`; per repository tab its `RepositoryViewModel` and one `TabContext` around it | `RepositoryViewController(context:)`, which also gets the command bar |
 | `TabContext` (app) | `TabLifecycle`, `Toast`, the tab's `Prompting` (`ActionPrompter`), and `repositoryContext` | every controller of the tab, by `init(context:)` |

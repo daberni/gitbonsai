@@ -14,7 +14,7 @@ final class ConfirmationDecisionTests: XCTestCase {
         fixture = try RepositoryFixture()
         tab = TabFixture(fixture.repo)
         try await tab.load()
-        staging = StagingUseCase(context: tab.context.repositoryContext)
+        staging = StagingUseCase(context: tab.context.repositoryContext, trash: Trash(move: repo.moveToTrash))
         staging.delegate = tab.controller
     }
 
@@ -150,6 +150,7 @@ final class ConfirmationDecisionTests: XCTestCase {
         tab.prompter.replies = [.button("Discard", checkingOption: true)]
         staging.discardAll(.unstaged)
         await expect { !FileManager.default.fileExists(atPath: untracked.path) }
+        XCTAssertEqual(repo.trashed, ["new.txt"])
         XCTAssertEqual(try repo.git("status", "--porcelain", "--", "two.txt"), "")
     }
 

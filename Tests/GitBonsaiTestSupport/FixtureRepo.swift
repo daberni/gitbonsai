@@ -31,6 +31,21 @@ package final class FixtureRepo {
         try? FileManager.default.removeItem(at: url)
     }
 
+    /// Stands in for the user's Trash; it goes away with the repository, and git does not see it.
+    private var trash: URL { url.appendingPathComponent(".git/test-trash", isDirectory: true) }
+
+    package var moveToTrash: @Sendable (URL) throws -> Void {
+        { [trash] file in
+            try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: file, to: trash.appendingPathComponent(file.lastPathComponent))
+        }
+    }
+
+    /// The names of the files in the Trash.
+    package var trashed: [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: trash.path)) ?? []).sorted()
+    }
+
     /// A git for this repository that runs `script` before it passes the call on, for a command that fails or for what happens between two commands of one operation; `$git` is the real one.
     package func git(running script: String) throws -> FilePath {
         let wrapper = url.appendingPathComponent(".git/wrapped-git")

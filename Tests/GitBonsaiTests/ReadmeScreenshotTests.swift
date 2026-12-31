@@ -57,7 +57,7 @@ final class ReadmeScreenshotTests: XCTestCase {
         settings.fetchOnActivation = false
         settings.autoFetchMinutes = 0
         let accounts = HostingAccounts(tokens: SignedIn(), providers: [GitHubProvider(transport: CannedGitHub())])
-        let context = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name(suite))), avatarCacheDirectory: caches, avatarTransport: URLSessionAvatarFetcher(), accounts: accounts, trace: TraceSink(subsystem: "app.gitbonsai.tests"), updater: nil)
+        let context = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name(suite))), trash: Trash(move: repo.moveToTrash), avatarCacheDirectory: caches, avatarTransport: URLSessionAvatarFetcher(), accounts: accounts, trace: TraceSink(subsystem: "app.gitbonsai.tests"), updater: nil)
         let main = MainWindowController(context: context, openSettings: { _ in })
         let window = try XCTUnwrap(main.window)
         window.isReleasedWhenClosed = false

@@ -17,9 +17,11 @@ package final class StagingUseCase {
     package var onChange: (() -> Void)?
     package weak var delegate: (any StagingDelegate)?
     let context: RepositoryContext
+    let trash: Trash
 
-    package init(context: RepositoryContext) {
+    package init(context: RepositoryContext, trash: Trash) {
         self.context = context
+        self.trash = trash
     }
 
     package enum Operation { case changeIndex, discard }
@@ -111,10 +113,10 @@ package final class StagingUseCase {
     private func discard(tracked: [String], untracked: [String]) {
         guard !tracked.isEmpty || !untracked.isEmpty else { return finish(.declined) }
         let root = URL(fileURLWithPath: context.worktree.path.string)
-        let trash = untracked.map { root.appendingPathComponent($0) }
-        discard(.files(tracked: tracked, untracked: untracked), "git restore \(tracked) \(untracked)") { worktree in
+        let discarded = untracked.map { root.appendingPathComponent($0) }
+        discard(.files(tracked: tracked, untracked: untracked), "git restore \(tracked) \(untracked)") { [trash] worktree in
             try await worktree.discardUnstagedChanges(tracked)
-            try trash.forEach { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+            try discarded.forEach(trash.move)
         }
     }
 

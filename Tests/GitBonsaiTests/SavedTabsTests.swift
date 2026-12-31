@@ -49,7 +49,7 @@ final class SavedTabsTests: XCTestCase {
         let settings = AppSettings(persistence: persistence)
         settings.fetchOnActivation = false
         settings.autoFetchMinutes = 0
-        let context = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name(suite))), avatarCacheDirectory: base.appendingPathComponent("avatars"), avatarTransport: NoAvatars(), accounts: HostingAccounts(tokens: NoTokens(), providers: []), trace: TraceSink(subsystem: "app.gitbonsai.tests"), updater: nil)
+        let context = AppContext(persistence: persistence, settings: settings, pasteboard: Pasteboard(pasteboard: NSPasteboard(name: NSPasteboard.Name(suite))), trash: Trash { _ in XCTFail("Opening tabs discards nothing") }, avatarCacheDirectory: base.appendingPathComponent("avatars"), avatarTransport: NoAvatars(), accounts: HostingAccounts(tokens: NoTokens(), providers: []), trace: TraceSink(subsystem: "app.gitbonsai.tests"), updater: nil)
         let main = MainWindowController(context: context, openSettings: { _ in })
         main.window?.isReleasedWhenClosed = false
         window = main

@@ -104,6 +104,7 @@ final class FolderStagingTests: XCTestCase {
         let untracked = repo.url.appendingPathComponent("src/lib/ünïcode 名前.txt").path
         try await waitUntil { (try? self.repo.git("diff", "--name-only")) == "README.md" && !FileManager.default.fileExists(atPath: untracked) }
         XCTAssertEqual(tab.prompter.asked.count, 1)
+        XCTAssertEqual(repo.trashed.map(\.precomposedStringWithCanonicalMapping), ["ünïcode 名前.txt".precomposedStringWithCanonicalMapping])
         XCTAssertEqual(try String(contentsOf: repo.url.appendingPathComponent("src/app/both.swift"), encoding: .utf8), "staged\ntwo\nthree\nfour\nfive\nsix\nseven\n")
         XCTAssertEqual(try repo.git("diff", "--cached", "--name-only").split(separator: "\n").map(String.init).sorted(), ["src/app/both.swift", "src/app/moved.txt", "src/app/view.swift"])
     }

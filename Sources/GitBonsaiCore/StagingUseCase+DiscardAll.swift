@@ -24,15 +24,15 @@ extension StagingUseCase {
         let root = URL(fileURLWithPath: context.worktree.path.string)
         Task {
             guard let choice = await delegate?.stagingDiscardAllChoice(scope, files: count, untracked: untracked.count) else { return finish(.declined) }
-            let trash = choice == .includingUntracked ? untracked.map { root.appendingPathComponent($0) } : []
+            let discarded = choice == .includingUntracked ? untracked.map { root.appendingPathComponent($0) } : []
             let note = scope == .everything ? "git restore --source=HEAD --staged --worktree -- :/" : "git restore --worktree -- …"
-            context.runner.run(failed: failed(.discard), note: note, then: { self.onChange?() }, finished: { self.finish($0) }) { worktree in
+            context.runner.run(failed: failed(.discard), note: note, then: { self.onChange?() }, finished: { self.finish($0) }) { [trash] worktree in
                 if scope == .everything, count > 0 {
                     try await worktree.discardAllChanges()
                 } else {
                     try await worktree.discardUnstagedChanges(unstaged)
                 }
-                for file in trash { try FileManager.default.trashItem(at: file, resultingItemURL: nil) }
+                try discarded.forEach(trash.move)
             }
         }
     }

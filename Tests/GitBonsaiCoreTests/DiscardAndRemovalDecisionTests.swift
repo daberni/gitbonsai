@@ -29,7 +29,7 @@ final class DiscardAndRemovalDecisionTests: XCTestCase {
 
     private func staging(_ spy: StagingSpy) async -> StagingUseCase {
         await loaded.loader.refresh()
-        let staging = StagingUseCase(context: loaded.context)
+        let staging = StagingUseCase(context: loaded.context, trash: Trash(move: repo.moveToTrash))
         staging.delegate = spy
         return staging
     }
@@ -79,6 +79,7 @@ final class DiscardAndRemovalDecisionTests: XCTestCase {
         let staging = await staging(spy)
         staging.discardAll(.unstaged)
         try await waitUntil { !FileManager.default.fileExists(atPath: untracked.path) }
+        XCTAssertEqual(repo.trashed, ["new.txt"])
         XCTAssertEqual(try repo.git("status", "--porcelain", "--", "two.txt"), "")
     }
 

@@ -282,6 +282,7 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         try XCTUnwrap(menu.entry("Discard…")).run()
         let path = fixture.repo.url.appendingPathComponent("new.txt").path
         try await waitUntil { !FileManager.default.fileExists(atPath: path) }
+        XCTAssertEqual(fixture.repo.trashed, ["new.txt"])
         XCTAssertEqual(tab.prompter.asked, ["Discard Changes?"])
     }
 
@@ -293,17 +294,12 @@ final class ToolbarAndFileMenuTests: XCTestCase {
         let diff = try XCTUnwrap(read)
         let hunk = try XCTUnwrap(diff.hunks.first)
         let url = fixture.repo.url.appendingPathComponent(path)
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
 
         tab.prompter.replies = [.confirm]
         tab.controller.staging.discard(hunk, of: diff, untracked: true)
         try await waitUntil { !FileManager.default.fileExists(atPath: url.path) }
 
-        // A move to the Trash keeps a directory entry for the open file. Unlinking it leaves none.
-        var metadata = stat()
-        XCTAssertEqual(fstat(handle.fileDescriptor, &metadata), 0)
-        XCTAssertGreaterThan(metadata.st_nlink, 0)
+        XCTAssertEqual(fixture.repo.trashed, [path])
         XCTAssertEqual(tab.prompter.asked, ["Discard Changes?"])
     }
 
