@@ -10,6 +10,11 @@ final class WelcomeFavoritesTable: NSTableView, NSTableViewDataSource, NSTableVi
     /// Room before each row for the drag handle, so favourites line up with the rows of other sections.
     static let handleMargin = Theme.Space.xs + M.handleDot + M.handleSpacing + Theme.Space.xs
 
+    /// Where the row's entry is drawn, after the handle's margin.
+    fileprivate static func rowFrame(in bounds: CGRect) -> CGRect {
+        bounds.divided(atDistance: handleMargin, from: .minXEdge).remainder
+    }
+
     private unowned let list: WelcomeListView
     var count = 0 { didSet { reloadData() } }
 
@@ -55,9 +60,7 @@ final class WelcomeFavoritesTable: NSTableView, NSTableViewDataSource, NSTableVi
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { PlainRowView() }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let cell = FavoriteCell(list: list)
-        cell.index = row
-        return cell
+        FavoriteCell(list: list, index: row)
     }
 
     // MARK: Dragging
@@ -76,7 +79,7 @@ final class WelcomeFavoritesTable: NSTableView, NSTableViewDataSource, NSTableVi
             guard let string = (item.item as? NSPasteboardItem)?.string(forType: Self.rowType), let row = Int(string) else { return }
             let bounds = rect(ofRow: row)
             let image = NSImage(size: bounds.size, flipped: true) { [unowned self] rect in
-                let rowFrame = rect.insetBy(dx: 0, dy: 0).divided(atDistance: Self.handleMargin, from: .minXEdge).remainder
+                let rowFrame = Self.rowFrame(in: rect)
                 Theme.surface1.setFill()
                 NSBezierPath(roundedRect: rowFrame, xRadius: M.rowRadius, yRadius: M.rowRadius).fill()
                 list.drawEntry(row, in: rowFrame, plain: true)
@@ -115,10 +118,11 @@ private final class PlainRowView: NSTableRowView {
 /// One favourite, drawn by the list as every other row, with its handle in the margin before it.
 private final class FavoriteCell: NSView {
     private unowned let list: WelcomeListView
-    var index = 0 { didSet { needsDisplay = true } }
+    private let index: Int
 
-    init(list: WelcomeListView) {
+    init(list: WelcomeListView, index: Int) {
         self.list = list
+        self.index = index
         super.init(frame: .zero)
     }
 
@@ -126,10 +130,8 @@ private final class FavoriteCell: NSView {
 
     override var isFlipped: Bool { true }
 
-    private var rowFrame: CGRect { bounds.divided(atDistance: WelcomeFavoritesTable.handleMargin, from: .minXEdge).remainder }
-
     override func draw(_ dirtyRect: NSRect) {
-        list.drawEntry(index, in: rowFrame, plain: false)
+        list.drawEntry(index, in: WelcomeFavoritesTable.rowFrame(in: bounds), plain: false)
     }
 
     override func resetCursorRects() {

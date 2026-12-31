@@ -56,7 +56,7 @@ final class TextViewerHighlighting {
         let wanted = max(0, visible.lowerBound - margin)...min(document.lineCount - 1, visible.upperBound + margin)
         let missing = IndexSet(integersIn: wanted).subtracting(coloured)
         guard let first = missing.first, let last = missing.last else { return }
-        let range = NSRange(location: document.lineStarts[first], length: NSMaxRange(document.range(ofLine: last)) - document.lineStarts[first])
+        let range = document.range(ofLines: first...last)
         run { [weak self] in
             let spans = await highlighter.spans(in: range)
             // After an edit in the meantime the range means other text.

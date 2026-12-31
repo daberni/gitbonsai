@@ -81,10 +81,9 @@ final class SettingsWindowController: NSWindowController {
         window?.title = section.title
     }
 
-    func show(_ section: Section? = nil) {
+    func show(_ section: Section?) {
         if let section { select(section) }
         showWindow(nil)
-        window?.makeKeyAndOrderFront(nil)
     }
 }
 

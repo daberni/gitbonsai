@@ -137,8 +137,6 @@ extension Theme {
         static let ringGap = Stroke.hairline
         /// Strength of the hashed tint behind the initials.
         static let tintAlpha: CGFloat = 0.24
-        /// Share of the picture circle the 5×5 pattern's square spans; its corners stay inside the circle.
-        static let patternSpan: CGFloat = 0.66
     }
 
     enum Graph {

@@ -68,18 +68,18 @@ final class TextViewer: NSView {
     let gutter = TextViewerGutter()
     let backdrop = TextViewerBackdrop()
     let findBar = TextViewerFindBar()
-    private(set) var findBarHeight: NSLayoutConstraint?
-    private var gutterWidth: NSLayoutConstraint?
-    private var gutterLeading: NSLayoutConstraint?
-    private var scrollTrailing: NSLayoutConstraint?
+    private(set) lazy var findBarHeight = findBar.heightAnchor.constraint(equalToConstant: 0)
+    private lazy var gutterWidth = gutter.widthAnchor.constraint(equalToConstant: Theme.TextViewer.lineNumberColumn)
+    private lazy var gutterLeading = gutter.leadingAnchor.constraint(equalTo: leadingAnchor)
+    private lazy var scrollTrailing = scroll.trailingAnchor.constraint(equalTo: trailingAnchor)
     private lazy var scrollTop = scroll.topAnchor.constraint(equalTo: findBar.bottomAnchor)
     /// Room between the find bar and the text for a header the caller lays there.
     var headerRoom: CGFloat = 0 { didSet { scrollTop.constant = headerRoom } }
     /// Room glass panels cover at the sides; the line washes run underneath, the numbers and the text keep beside them.
     var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
         didSet {
-            gutterLeading?.constant = sideInsets.leading
-            scrollTrailing?.constant = -sideInsets.trailing
+            gutterLeading.constant = sideInsets.leading
+            scrollTrailing.constant = -sideInsets.trailing
             findBar.sideInsets = sideInsets
         }
     }
@@ -89,7 +89,7 @@ final class TextViewer: NSView {
     var currentMatch: Int?
     /// The viewer whose find bar searches this one too; nil for a viewer that stands alone.
     weak var findHost: TextViewer?
-    /// All viewers the find bar searches, this one included.
+    /// The viewers the find bar searches together with this one.
     var searchedViewers: () -> [TextViewer] = { [] }
     /// Whether a line takes part in a search.
     var isSearched: (_ line: Int) -> Bool = { _ in true }
@@ -145,31 +145,11 @@ final class TextViewer: NSView {
         backdrop.clipsToBounds = true
         findBar.viewer = self
         findBar.isHidden = true
-        arrangeViews()
-        NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: TextSelectionManager.selectionChangedNotification, object: textView.selectionManager)
-        NotificationCenter.default.addObserver(self, selector: #selector(finishEdit), name: TextView.textDidChangeNotification, object: textView)
-        for name in [NSNotification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
-            NotificationCenter.default.addObserver(self, selector: #selector(finishEdit), name: name, object: textView.undoManager)
-        }
-    }
 
-    required init?(coder: NSCoder) { nil }
-
-    override var isFlipped: Bool { true }
-
-    private func arrangeViews() {
         for view in [backdrop, gutter, scroll, findBar] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
-        let findBarHeight = findBar.heightAnchor.constraint(equalToConstant: 0)
-        let gutterWidth = gutter.widthAnchor.constraint(equalToConstant: Theme.TextViewer.lineNumberColumn)
-        self.findBarHeight = findBarHeight
-        self.gutterWidth = gutterWidth
-        let gutterLeading = gutter.leadingAnchor.constraint(equalTo: leadingAnchor)
-        let scrollTrailing = scroll.trailingAnchor.constraint(equalTo: trailingAnchor)
-        self.gutterLeading = gutterLeading
-        self.scrollTrailing = scrollTrailing
         NSLayoutConstraint.activate([
             findBar.topAnchor.constraint(equalTo: topAnchor),
             findBar.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -188,7 +168,17 @@ final class TextViewer: NSView {
             backdrop.trailingAnchor.constraint(equalTo: trailingAnchor),
             backdrop.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
+
+        NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: TextSelectionManager.selectionChangedNotification, object: textView.selectionManager)
+        NotificationCenter.default.addObserver(self, selector: #selector(finishEdit), name: TextView.textDidChangeNotification, object: textView)
+        for name in [NSNotification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+            NotificationCenter.default.addObserver(self, selector: #selector(finishEdit), name: name, object: textView.undoManager)
+        }
     }
+
+    required init?(coder: NSCoder) { nil }
+
+    override var isFlipped: Bool { true }
 
     /// CodeEditTextView sets a line's height from the font times this factor.
     private static var lineHeightMultiplier: CGFloat {
@@ -258,7 +248,7 @@ final class TextViewer: NSView {
         currentFound = nil
         linesSelectedWith = nil
         selectionStart = nil
-        gutterWidth?.constant = content.sideColumn?.width ?? Theme.TextViewer.lineNumberColumn
+        gutterWidth.constant = content.sideColumn?.width ?? Theme.TextViewer.lineNumberColumn
         // Unlike assigning `string`, which inserts line by line, this lays out the lines of a long text in one pass.
         textView.setText(content.document.text)
         // A new text starts with one row for every line.
@@ -314,12 +304,9 @@ final class TextViewer: NSView {
 
     /// The width there is for the lines now, which `linePositions` follow; nil without wrapping and while the view has no room yet.
     private var availableWrapWidth: CGFloat? {
-        wrapsLines ? Self.wrapWidth(inRoom: scroll.contentSize.width) : nil
-    }
-
-    /// The width lines wrap at where text and padding have `room`; nil while a view that is still being laid out has no room for the widest character, at which CodeEditTextView 0.12.1 would never stop breaking.
-    private static func wrapWidth(inRoom room: CGFloat) -> CGFloat? {
-        let width = (room - 2 * Theme.TextViewer.textInset).rounded(.down)
+        guard wrapsLines else { return nil }
+        let width = (scroll.contentSize.width - 2 * Theme.TextViewer.textInset).rounded(.down)
+        // Without room for the widest character, as in a view still being laid out, CodeEditTextView 0.12.1 would never stop breaking.
         return width > 2 * Theme.TextViewer.lineHeight ? width : nil
     }
 

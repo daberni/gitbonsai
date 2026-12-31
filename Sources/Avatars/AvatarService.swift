@@ -25,9 +25,8 @@ public enum AvatarService: Sendable, Hashable {
         }
     }
 
-    /// The remote whose host serves the avatars: the current branch's upstream remote, else `origin`, else the first one in configuration order.
-    public static func remoteURL(in remotes: [(name: String, url: String)], upstreamRemote: String?) -> String? {
-        if let upstreamRemote, let match = remotes.first(where: { $0.name == upstreamRemote }) { return match.url }
-        return (remotes.first(where: { $0.name == "origin" }) ?? remotes.first)?.url
+    /// The remote whose host serves the avatars: `origin`, else the first one in configuration order.
+    public static func remoteURL(in remotes: [(name: String, url: String)]) -> String? {
+        (remotes.first(where: { $0.name == "origin" }) ?? remotes.first)?.url
     }
 }

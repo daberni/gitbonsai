@@ -15,7 +15,7 @@ final class AutoFetchScheduler {
     private let trace: TraceSink
     private var policy: AutoFetchPolicy
     private var timer: Timer?
-    private var observers: [NSObjectProtocol] = []
+    private var observers = NotificationObservers()
     private var isLoaded = false
     private var isChecking = false
 
@@ -29,20 +29,13 @@ final class AutoFetchScheduler {
         self.isVisible = isVisible
         policy = AutoFetchPolicy(fetchOnActivation: false, interval: nil)
         applySettings()
-        let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: AppSettings.didChange, object: settings, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.applySettings() }
-        })
-        observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.consider(.activation) }
-        })
+        observers.observe(AppSettings.didChange, object: settings) { [weak self] in self?.applySettings() }
+        observers.observe(NSApplication.didBecomeActiveNotification) { [weak self] in self?.consider(.activation) }
     }
 
     isolated deinit {
         timer?.invalidate()
-        observers.forEach(NotificationCenter.default.removeObserver)
     }
-
 
     /// The first load finished; a fetch before it would race the load for the refs.
     func loaded() {
@@ -55,8 +48,7 @@ final class AutoFetchScheduler {
         isLoaded = false
         timer?.invalidate()
         timer = nil
-        observers.forEach(NotificationCenter.default.removeObserver)
-        observers = []
+        observers = NotificationObservers()
     }
 
     /// The tab became the visible one in its window.
@@ -91,7 +83,7 @@ final class AutoFetchScheduler {
     }
 
     private func consider(_ trigger: AutoFetchPolicy.Trigger) {
-        guard isLoaded, !isChecking, isVisible(), appIsActive else { return }
+        guard isLoaded, !isChecking, isVisible(), NSApp.isActive else { return }
         if let skip = policy.skip(trigger, now: Date(), lastFetch: lastFetch(), power: Self.power) {
             // Periodic ticks that are not due are the normal case and stay out of the trace.
             if trigger == .activation || skip != .recent { trace(trigger, skip: skip) }
@@ -112,8 +104,6 @@ final class AutoFetchScheduler {
             policy.finished(failure: error.map { ($0 as? GitError)?.stderr ?? "\($0)" })
         }
     }
-
-    private var appIsActive: Bool { NSApp.isActive }
 
     private static var power: AutoFetchPolicy.Power {
         if ProcessInfo.processInfo.isLowPowerModeEnabled { return .lowPower }

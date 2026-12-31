@@ -2,7 +2,7 @@ import GitBonsaiCore
 import AppKit
 import SwiftUI
 
-/// The editors or terminals of Settings → General as one section: the apps found on the system and the added ones, each checked when the command bar offers it,
+/// The editors or terminals of Settings → Apps as one section: the apps found on the system and the added ones, each checked when the command bar offers it,
 /// the default marked with a pill and chosen right in its row, and "Add other app…" below.
 struct SettingsAppList: View {
     let kind: ExternalApps.Kind

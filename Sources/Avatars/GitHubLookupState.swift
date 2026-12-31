@@ -18,13 +18,10 @@ public struct GitHubLookupState: Codable, Equatable, Sendable {
 
     public init() {}
 
-    /// Drops what outlived its lifetime, and dates in the future beyond clock skew.
+    /// Drops what outlived its lifetime.
     fileprivate mutating func expire(now: Date, accountLifetime: TimeInterval, missingLifetime: TimeInterval) {
-        func fresh(_ date: Date, _ lifetime: TimeInterval) -> Bool {
-            now.timeIntervalSince(date) < lifetime && now >= date.addingTimeInterval(-60)
-        }
-        accounts = accounts.filter { fresh($0.value.seen, $0.value.id == nil ? missingLifetime : accountLifetime) }
-        unreachableRepositories = unreachableRepositories.filter { fresh($0.value, missingLifetime) }
+        accounts = accounts.filter { AvatarDiskCache.isFresh($0.value.seen, lifetime: $0.value.id == nil ? missingLifetime : accountLifetime, now: now) }
+        unreachableRepositories = unreachableRepositories.filter { AvatarDiskCache.isFresh($0.value, lifetime: missingLifetime, now: now) }
         if let blocked = blockedUntil, blocked <= now { blockedUntil = nil }
     }
 

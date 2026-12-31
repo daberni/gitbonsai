@@ -42,10 +42,6 @@ final class AppContext {
 struct Pasteboard {
     let pasteboard: NSPasteboard
 
-    init(pasteboard: NSPasteboard) {
-        self.pasteboard = pasteboard
-    }
-
     func string() -> String? {
         pasteboard.string(forType: .string)
     }

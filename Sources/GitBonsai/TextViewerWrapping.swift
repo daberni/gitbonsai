@@ -39,10 +39,11 @@ extension LinePositions {
         let tabWidth = NSAttributedString(string: "\t", attributes: attributes).size().width
         let display = TextLine.DisplayData(maxWidth: width, lineHeightMultiplier: 1, estimatedLineHeight: Theme.TextViewer.lineHeight, breakStrategy: .word)
         let text = document.text as NSString
-        let start = document.lineStarts[first]
+        let whole = document.range(ofLines: first...last)
+        let start = whole.location
         let utf16 = document.text.utf16
         let lower = utf16.index(utf16.startIndex, offsetBy: start)
-        let units = Array(utf16[lower..<utf16.index(lower, offsetBy: document.range(ofLine: last).upperBound - start)])
+        let units = Array(utf16[lower..<utf16.index(lower, offsetBy: whole.length)])
         let typesetter = Typesetter()
         return lines.map { line in
             let range = document.range(ofLine: line)
@@ -84,7 +85,7 @@ extension TextLayoutManager {
     /// Gives the lines whose number of rows changed their new height.
     func takeHeights(from positions: LinePositions, replacing before: LinePositions) {
         for line in 0..<positions.lineCount where positions.height(ofLine: line) != before.height(ofLine: line) {
-            guard takeHeight(ofLine: line, from: positions) else { break }
+            guard take(positions.height(ofLine: line), ofLine: line) else { break }
         }
         setNeedsLayout()
     }
@@ -92,15 +93,15 @@ extension TextLayoutManager {
     /// Gives the lines of an edit their height.
     func takeHeights(ofLines lines: Range<Int>, from positions: LinePositions) {
         for line in lines {
-            guard takeHeight(ofLine: line, from: positions) else { break }
+            guard take(positions.height(ofLine: line), ofLine: line) else { break }
         }
         setNeedsLayout()
     }
 
     /// False past the last line.
-    private func takeHeight(ofLine line: Int, from positions: LinePositions) -> Bool {
+    private func take(_ height: CGFloat, ofLine line: Int) -> Bool {
         guard let position = lineStorage.getLine(atIndex: line) else { return false }
-        let change = positions.height(ofLine: line) - position.height
+        let change = height - position.height
         if change != 0 { lineStorage.update(atOffset: position.range.location, delta: 0, deltaHeight: change) }
         return true
     }
@@ -108,9 +109,7 @@ extension TextLayoutManager {
     /// Gives lines of text that keep room for something else their new height.
     func takeHeights(ofSpacers spacers: [(line: Int, height: CGFloat)]) {
         for spacer in spacers {
-            guard let position = lineStorage.getLine(atIndex: spacer.line) else { break }
-            let change = spacer.height - position.height
-            if change != 0 { lineStorage.update(atOffset: position.range.location, delta: 0, deltaHeight: change) }
+            guard take(spacer.height, ofLine: spacer.line) else { break }
         }
     }
 }

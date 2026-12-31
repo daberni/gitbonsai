@@ -73,7 +73,7 @@ final class AppSettings {
     /// A git binary chosen by the user; nil finds one on its own. Repositories opened afterwards use it through `gitExecutable`.
     var gitPath: FilePath? {
         get { defaults.string(forKey: "gitPath").flatMap { $0.isEmpty ? nil : FilePath($0) } }
-        set { store(newValue?.isEmpty == true ? nil : newValue?.string, forKey: "gitPath") }
+        set { store(newValue?.string, forKey: "gitPath") }
     }
 
     /// The git binary that repositories, clones and settings checks run now: `GIT_BONSAI_GIT`, the user's choice or one found automatically.
@@ -146,12 +146,12 @@ final class AppSettings {
         }
     }
 
-    /// The interface language from the next launch on. A choice other than the system's is stored as the app's own `AppleLanguages`, the way the system settings store a language per app;
-    /// it goes into the same domain as every preference, so a domain other than the app's own never changes its language.
     enum Language: String, CaseIterable {
         case system, de, en
     }
 
+    /// The interface language from the next launch on. A choice other than the system's is stored as the app's own `AppleLanguages`, the way the system settings store a language per app;
+    /// it goes into the same domain as every preference, so a domain other than the app's own never changes its language.
     var language: Language {
         get { defaults.string(forKey: "language").flatMap(Language.init) ?? .system }
         set {

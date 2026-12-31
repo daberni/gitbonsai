@@ -179,15 +179,14 @@ public struct TextDocument: Sendable {
         return NSRange(location: start, length: end - start)
     }
 
+    /// The UTF-16 range from the start of the first of these lines to the end of the last, without its LF.
+    public func range(ofLines lines: ClosedRange<Int>) -> NSRange {
+        range(ofLine: lines.lowerBound).union(range(ofLine: lines.upperBound))
+    }
+
     public func position(atOffset offset: Int) -> TextPosition {
         let line = line(atOffset: offset)
         return TextPosition(line: line, column: offset - lineStarts[line])
-    }
-
-    public func offset(of position: TextPosition) -> Int {
-        let line = min(max(position.line, 0), lineStarts.count - 1)
-        let range = range(ofLine: line)
-        return range.location + min(max(position.column, 0), range.length)
     }
 
     public func selection(of range: NSRange) -> TextSelection {

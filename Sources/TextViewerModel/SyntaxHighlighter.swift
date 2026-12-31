@@ -68,8 +68,8 @@ public actor SyntaxHighlighter {
     }
 
     /// Parses the document; nil when the language has no grammar here, the file is over the limit or the grammar fails to load.
-    public static func make(for document: TextDocument, language: SyntaxLanguage?) async -> SyntaxHighlighter? {
-        guard let language, document.length <= maximumLength else { return nil }
+    public static func make(for document: TextDocument, language: SyntaxLanguage) async -> SyntaxHighlighter? {
+        guard document.length <= maximumLength else { return nil }
         let text = document.text
         guard let query = try? language.query() else { return nil }
         let parser = Parser()

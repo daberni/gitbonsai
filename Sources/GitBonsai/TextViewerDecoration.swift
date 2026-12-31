@@ -11,9 +11,9 @@ struct TextViewerDecoration {
 
     var wash: NSColor?
     var gutterWash: NSColor?
-    /// A hairline centred on the line's top or bottom edge, across text and gutter, so it meets a stroke drawn along that edge; for lines removed between two lines.
     /// Diagonal stripes over the wash, a cue that does not rely on hue, such as for an open conflict.
     var hatch: NSColor?
+    /// A hairline centred on the line's top or bottom edge, across text and gutter, so it meets a stroke drawn along that edge; for lines removed between two lines.
     var ruleAbove: NSColor?
     var ruleBelow: NSColor?
     var marks: [Mark] = []

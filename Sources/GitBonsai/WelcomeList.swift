@@ -32,12 +32,8 @@ struct WelcomeList {
     /// Every entry in display order, column by column, which is the order the arrow keys walk.
     var entries: [Entry] { sections.flatMap(\.entries) }
 
-    /// Whether every entry shows, so favourites can be reordered by dragging.
-    let isUnfiltered: Bool
-
     init(favorites: [FilePath], recents: [FilePath], folders: [RepositoryDiscoveryStore.Folder], openPaths: Set<FilePath>, filter: String, recentLimit: Int) {
         let query = filter.trimmingCharacters(in: .whitespaces)
-        isUnfiltered = query.isEmpty
         func matches(_ entry: Entry) -> Bool {
             query.isEmpty || entry.name.localizedStandardContains(query) || entry.detail.localizedStandardContains(query) || (entry.branch?.localizedStandardContains(query) ?? false)
         }

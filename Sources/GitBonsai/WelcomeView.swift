@@ -71,11 +71,10 @@ final class WelcomeView: NSView, NSSearchFieldDelegate {
     }
 
     private func rebuild() {
-        let configured = Set(settings.repositoryFolders)
         // Every configured folder gets its column at once; repositories fill in when a scan delivers them.
         let folders = settings.repositoryFolders.map { path in discovery.folders.first { $0.path == path } ?? RepositoryDiscoveryStore.Folder(path: path, repositories: []) }
         listView.isScanning = !discovery.hasScanned
-        listView.showsFolderHint = configured.isEmpty
+        listView.showsFolderHint = folders.isEmpty
         let columnCount = listView.list.columns.count
         listView.list = WelcomeList(favorites: settings.favoriteRepositories, recents: recents, folders: folders, openPaths: openPaths, filter: searchField.stringValue, recentLimit: M.maximumRows)
         if listView.list.columns.count != columnCount { needsLayout = true }

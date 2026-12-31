@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// Avatars and the knowledge that someone has none, one file per lookup, valid for a limited time.
@@ -29,7 +28,7 @@ public struct AvatarDiskCache: Sendable {
         let manager = FileManager.default
         for (url, lifetime, isImage) in [(files.image, imageLifetime, true), (files.missing, missingLifetime, false)] {
             guard let date = (try? manager.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date else { continue }
-            guard now.timeIntervalSince(date) < lifetime, now >= date.addingTimeInterval(-60) else {
+            guard Self.isFresh(date, lifetime: lifetime, now: now) else {
                 try? manager.removeItem(at: url)
                 continue
             }
@@ -68,10 +67,10 @@ public struct AvatarDiskCache: Sendable {
             }
             let values = try? url.resourceValues(forKeys: Set(keys))
             let date = values?.contentModificationDate ?? .distantPast
-            if now.timeIntervalSince(date) >= lifetime || now < date.addingTimeInterval(-60) {
-                try? manager.removeItem(at: url)
-            } else {
+            if Self.isFresh(date, lifetime: lifetime, now: now) {
                 kept.append((url, date, values?.fileSize ?? 0))
+            } else {
+                try? manager.removeItem(at: url)
             }
         }
         var total = kept.reduce(0) { $0 + $1.size }
@@ -79,6 +78,11 @@ public struct AvatarDiskCache: Sendable {
             try? manager.removeItem(at: entry.url)
             total -= entry.size
         }
+    }
+
+    /// Whether something stored on `date` is still valid; a date in the future beyond clock skew is not.
+    static func isFresh(_ date: Date, lifetime: TimeInterval, now: Date) -> Bool {
+        now.timeIntervalSince(date) < lifetime && now >= date.addingTimeInterval(-60)
     }
 
     /// Removes every remembered miss and keeps the pictures.
@@ -94,7 +98,7 @@ public struct AvatarDiskCache: Sendable {
 
     /// File names are hashes, so no address appears on disk.
     private func files(for key: String) -> (image: URL, missing: URL) {
-        let name = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        let name = AvatarPlan.sha256(key)
         return (directory.appendingPathComponent(name + ".img"), directory.appendingPathComponent(name + ".none"))
     }
 }

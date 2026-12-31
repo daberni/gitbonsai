@@ -1,6 +1,13 @@
 import AppKit
 import Hosting
 
+/// What a line of the list shows.
+private enum Row {
+    case loading
+    case message(String)
+    case repository(RemoteRepository)
+}
+
 /// The clone sheet's GitHub field: a text field with a list of the account's repositories floating under it while it has the focus.
 /// Before typing it lists them all, most recently pushed first, typing narrows the list, ↑ ↓ move, ⏎ or a click picks and Esc closes. The pick shows in the field.
 /// The list floats in a window of its own, so opening and narrowing it never moves the sheet.
@@ -8,15 +15,9 @@ import Hosting
 final class RepositoryPicker: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private typealias M = Theme.Clone
 
-    private enum Row {
-        case loading
-        case message(String)
-        case repository(RemoteRepository)
-    }
-
     let input = TextInput(placeholder: String(localized: "clone.search.placeholder", defaultValue: "Search your GitHub repositories", bundle: .module))
     let table = NSTableView()
-    var onPick: ((RemoteRepository) -> Void)?
+    var onPick: (() -> Void)?
     /// The owner's picture by login, if it is in memory; a lookup that finishes posts `AvatarStore.didChange`.
     var ownerAvatar: ((String) -> NSImage?)?
     /// The list opened (true) or closed; while it is open ⏎ and Esc belong to it, not to the sheet's buttons.
@@ -84,7 +85,7 @@ final class RepositoryPicker: NSObject, NSTableViewDataSource, NSTableViewDelega
         } else if let repositories {
             // A picked repository's name in the field shows the suggestions again, not just itself.
             let text = query == picked?.fullName ? "" : query
-            let matches = RemoteRepository.search(repositories, for: text, limit: repositories.count)
+            let matches = RemoteRepository.search(repositories, for: text)
             rows = matches.isEmpty ? [.message(repositories.isEmpty ? String(localized: "clone.search.none", defaultValue: "The account sees no repositories. An organisation may first have to allow GitBonsai.", bundle: .module) : String(localized: "welcome.list.noMatches", defaultValue: "No matches.", bundle: .module))] : matches.map(Row.repository)
         } else {
             rows = [.loading]
@@ -161,7 +162,7 @@ final class RepositoryPicker: NSObject, NSTableViewDataSource, NSTableViewDelega
         picked = repository
         input.stringValue = repository.fullName
         hide()
-        onPick?(repository)
+        onPick?()
     }
 
     // MARK: Table
@@ -176,16 +177,7 @@ final class RepositoryPicker: NSObject, NSTableViewDataSource, NSTableViewDelega
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { PanelSelectionRowView() }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let view = RepositoryRowView()
-        switch rows[row] {
-        case .loading: view.content = .loading
-        case .message(let text): view.content = .message(text)
-        case .repository(let repository):
-            view.content = .repository(repository)
-            view.avatar = { [weak self] in self?.ownerAvatar?(repository.owner) }
-        }
-        view.onPress = { [weak self] in self?.pick(row: row) }
-        return view
+        RepositoryRowView(row: rows[row], avatar: { [weak self] owner in self?.ownerAvatar?(owner) }, onPress: { [weak self] in self?.pick(row: row) })
     }
 }
 
@@ -204,24 +196,18 @@ private final class PickerBackground: NSView {
 
 /// One line of the repository list: the owner's picture, owner muted, name strong, a lock for a private repository, the description muted after it.
 private final class RepositoryRowView: NSView {
-    enum Content {
-        case loading
-        case message(String)
-        case repository(RemoteRepository)
-    }
+    private let row: Row
+    /// The owner's picture by login.
+    private let avatar: (String) -> NSImage?
+    private let onPress: () -> Void
 
-    var content: Content? {
-        didSet {
-            needsDisplay = true
-            if case .loading = content { showSpinner() }
-        }
-    }
-    var avatar: (() -> NSImage?)?
-    var onPress: (() -> Void)?
-    private var spinner: NSProgressIndicator?
+    init(row: Row, avatar: @escaping (String) -> NSImage?, onPress: @escaping () -> Void) {
+        self.row = row
+        self.avatar = avatar
+        self.onPress = onPress
+        super.init(frame: .zero)
 
-    private func showSpinner() {
-        guard spinner == nil else { return }
+        guard case .loading = row else { return }
         let spinner = NSProgressIndicator()
         spinner.style = .spinning
         spinner.controlSize = .small
@@ -234,22 +220,23 @@ private final class RepositoryRowView: NSView {
             spinner.heightAnchor.constraint(equalToConstant: Theme.Icon.regular),
         ])
         spinner.startAnimation(nil)
-        self.spinner = spinner
     }
+
+    required init?(coder: NSCoder) { nil }
 
     override var isFlipped: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func mouseDown(with event: NSEvent) {
-        onPress?()
+        onPress()
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let content, let context = NSGraphicsContext.current?.cgContext else { return }
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
         let left = Theme.RefPicker.rowPadding
         let right = bounds.width - Theme.RefPicker.rowPadding
         let textLeft = left + Theme.Clone.pickerAvatar + Theme.RefPicker.glyphGap
-        switch content {
+        switch row {
         case .loading:
             let message = NSAttributedString(string: String(localized: "clone.search.loading", defaultValue: "Loading your repositories…", bundle: .module), attributes: [.font: Theme.body, .foregroundColor: Theme.inkMuted, .paragraphStyle: RefPickerRowView.truncating])
             RefPickerRowView.draw(message, x: textLeft, width: right - textLeft, midY: bounds.midY)
@@ -262,7 +249,7 @@ private final class RepositoryRowView: NSView {
             title.addAttribute(.paragraphStyle, value: RefPickerRowView.truncating, range: NSRange(location: 0, length: title.length))
             let size = Theme.Clone.pickerAvatar
             let circle = CGRect(x: left, y: bounds.midY - size / 2, width: size, height: size)
-            if let image = avatar?() {
+            if let image = avatar(repository.owner) {
                 AvatarDrawing.draw(image, in: circle, ring: 0, context: context)
             } else {
                 context.setFillColor(Theme.hairline.cgColor)

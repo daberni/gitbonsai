@@ -279,7 +279,7 @@ final class WelcomeListView: NSView {
 
     /// The favourites in the list: the first entries, while no search narrows them.
     private var favoriteCount: Int {
-        guard list.isUnfiltered else { return 0 }
+        guard !list.isFiltered else { return 0 }
         return list.sections.first { $0.kind == .favorites }?.entries.count ?? 0
     }
 
@@ -321,31 +321,12 @@ final class WelcomeListView: NSView {
         selection = index
         let entry = list.entries[index]
         let menu = NSMenu()
-        let open = NSMenuItem(title: String(localized: "welcome.menu.open", defaultValue: "Open", bundle: .module, comment: "Context menu item of a welcome page entry."), action: #selector(openFromMenu(_:)), keyEquivalent: "")
-        let background = NSMenuItem(title: String(localized: "welcome.menu.openInBackground", defaultValue: "Open in background Tab", bundle: .module), action: #selector(openInBackgroundFromMenu(_:)), keyEquivalent: "")
-        let favorite = NSMenuItem(title: entry.isFavorite ? String(localized: "welcome.menu.unpin", defaultValue: "Remove from Favourites", bundle: .module) : String(localized: "welcome.menu.pin", defaultValue: "Add to Favourites", bundle: .module), action: #selector(toggleFavoriteFromMenu(_:)), keyEquivalent: "")
-        for item in [open, background, favorite] {
-            item.target = self
-            item.representedObject = entry.path.string
-            menu.addItem(item)
-        }
-        menu.insertItem(.separator(), at: 2)
+        menu.addItem(ActionMenuItem(LocalizedStringResource("welcome.menu.open", defaultValue: "Open", bundle: .module, comment: "Context menu item of a welcome page entry.")) { [weak self] in self?.onOpen?(entry.path, false) })
+        menu.addItem(ActionMenuItem(LocalizedStringResource("welcome.menu.openInBackground", defaultValue: "Open in background Tab", bundle: .module)) { [weak self] in self?.onOpen?(entry.path, true) })
+        menu.addItem(.separator())
+        let favoriteTitle = entry.isFavorite ? LocalizedStringResource("welcome.menu.unpin", defaultValue: "Remove from Favourites", bundle: .module) : LocalizedStringResource("welcome.menu.pin", defaultValue: "Add to Favourites", bundle: .module)
+        menu.addItem(ActionMenuItem(favoriteTitle) { [weak self] in self?.onToggleFavorite?(entry.path) })
         return menu
-    }
-
-    @objc private func openFromMenu(_ sender: NSMenuItem) {
-        guard let path = sender.representedObject as? String else { return }
-        onOpen?(FilePath(path), false)
-    }
-
-    @objc private func openInBackgroundFromMenu(_ sender: NSMenuItem) {
-        guard let path = sender.representedObject as? String else { return }
-        onOpen?(FilePath(path), true)
-    }
-
-    @objc private func toggleFavoriteFromMenu(_ sender: NSMenuItem) {
-        guard let path = sender.representedObject as? String else { return }
-        onToggleFavorite?(FilePath(path))
     }
 
     @objc private func openSettings(_ sender: Any?) {

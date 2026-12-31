@@ -15,14 +15,14 @@ struct FoundMatch {
 extension TextViewer {
     func showFindBar(_ mode: TextViewerFindBar.Mode) {
         findBar.isHidden = false
-        findBarHeight?.constant = Theme.TextViewer.findBarHeight
+        findBarHeight.constant = Theme.TextViewer.findBarHeight
         findBar.show(mode)
     }
 
     func hideFindBar() {
         let last = currentFound.map { found[$0].viewer } ?? self
         findBar.isHidden = true
-        findBarHeight?.constant = 0
+        findBarHeight.constant = 0
         for viewer in viewersToSearch {
             viewer.find = nil
             viewer.currentMatch = nil

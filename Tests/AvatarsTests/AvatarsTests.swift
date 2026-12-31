@@ -18,13 +18,11 @@ final class AvatarServiceTests: XCTestCase {
         XCTAssertEqual(AvatarService(remoteURL: "file:///Users/me/app"), .none)
     }
 
-    func testRemotePreferenceUpstreamThenOriginThenFirst() {
+    func testRemotePreferenceOriginThenFirst() {
         let remotes = [(name: "fork", url: "a"), (name: "origin", url: "b"), (name: "upstream", url: "c")]
-        XCTAssertEqual(AvatarService.remoteURL(in: remotes, upstreamRemote: "upstream"), "c")
-        XCTAssertEqual(AvatarService.remoteURL(in: remotes, upstreamRemote: nil), "b")
-        XCTAssertEqual(AvatarService.remoteURL(in: remotes, upstreamRemote: "gone"), "b")
-        XCTAssertEqual(AvatarService.remoteURL(in: [(name: "fork", url: "a"), (name: "z", url: "z")], upstreamRemote: nil), "a")
-        XCTAssertNil(AvatarService.remoteURL(in: [], upstreamRemote: nil))
+        XCTAssertEqual(AvatarService.remoteURL(in: remotes), "b")
+        XCTAssertEqual(AvatarService.remoteURL(in: [(name: "fork", url: "a"), (name: "z", url: "z")]), "a")
+        XCTAssertNil(AvatarService.remoteURL(in: []))
     }
 }
 
@@ -470,13 +468,10 @@ final class GitHubLookupMemoryTests: XCTestCase {
         XCTAssertNil(cache.read(none, now: start))
     }
 
-    func testFallbackIsStableAndMirrored() {
+    func testFallbackTintIsStable() {
         let a = AvatarFallback(email: " Me@Example.com", palette: 12)
         XCTAssertEqual(a, AvatarFallback(email: "me@example.com", palette: 12))
         XCTAssertTrue((0..<12).contains(a.tint))
-        for row in 0..<5 {
-            XCTAssertEqual(Array(a.cells[row * 5..<row * 5 + 5]), Array(a.cells[row * 5..<row * 5 + 5].reversed()))
-        }
     }
 }
 

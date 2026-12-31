@@ -97,7 +97,7 @@ final class CloneSheet: NSObject {
         cancelButton.action = #selector(cancel)
         transport.target = self
         transport.action = #selector(transportChanged)
-        picker?.onPick = { [weak self] _ in self?.fillPickedURL() }
+        picker?.onPick = { [weak self] in self?.fillPickedURL() }
         picker?.onListShown = { [weak self] shown in
             self?.cloneButton.keyEquivalent = shown ? "" : "\r"
             self?.cancelButton.keyEquivalent = shown ? "" : "\u{1b}"
@@ -296,7 +296,7 @@ final class CloneSheet: NSObject {
         let current = URL(fileURLWithPath: (destination.isEmpty ? destinationBase : destination).string)
         let title = String(localized: "clone.destination.panelTitle", defaultValue: "Clone Destination", bundle: .module)
         SheetSupport.chooseFolder(title: title, directory: current.deletingLastPathComponent(), name: current.lastPathComponent, on: window) { [weak self] url in
-            self?.destinationField.stringValue = (url.path as NSString).abbreviatingWithTildeInPath
+            self?.destinationField.stringValue = FilePath(url.path).abbreviated
             self?.update()
         }
     }

@@ -43,7 +43,6 @@ struct TextDocumentTests {
         #expect(document.position(atOffset: 2) == TextPosition(line: 0, column: 2))
         #expect(document.position(atOffset: 4) == TextPosition(line: 1, column: 0))
         #expect(document.position(atOffset: 5) == TextPosition(line: 2, column: 0))
-        #expect(document.offset(of: TextPosition(line: 2, column: 99)) == document.length)
         #expect(document.range(ofLine: 0) == NSRange(location: 0, length: 3))
     }
 
@@ -169,9 +168,5 @@ struct SyntaxHighlighterTests {
                 for span in expected where !moved.contains(span) { #expect(touched.contains { NSIntersectionRange($0, span.range).length > 0 }) }
             }
         }
-    }
-
-    @Test func unknownLanguageOrOversizedFileHasNoHighlighter() async {
-        #expect(await SyntaxHighlighter.make(for: TextDocument(lines: ["x"]), language: nil) == nil)
     }
 }

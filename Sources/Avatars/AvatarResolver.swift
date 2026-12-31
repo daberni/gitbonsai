@@ -150,7 +150,7 @@ public actor AvatarResolver {
         while true {
             if let known = gitHub.accounts[GitHubLookupState.key(email)] {
                 guard let id = known.id else { return .missing }
-                return await download(URL(string: "https://avatars.githubusercontent.com/u/\(id)?s=\(pixels)&v=4")!)
+                return await download(AvatarPlan.gitHubPicture(id: id, pixels: pixels))
             }
             if let listing = gitHubListings[repository] {
                 _ = await listing.value

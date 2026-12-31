@@ -15,26 +15,20 @@ final class AvatarView: NSView {
     private let initials: String
     private let ring: NSColor
     private let source: Source
-    private var observer: NSObjectProtocol?
+    private let observers = NotificationObservers()
 
     init(initials: String, ring: NSColor, source: Source) {
         self.initials = initials
         self.ring = ring
         self.source = source
         super.init(frame: NSRect(x: 0, y: 0, width: Theme.Detail.avatar, height: Theme.Detail.avatar))
-        observer = NotificationCenter.default.addObserver(forName: AvatarStore.didChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.needsDisplay = true }
-        }
+        observers.observe(AvatarStore.didChange) { [weak self] in self?.needsDisplay = true }
 
         translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([widthAnchor.constraint(equalToConstant: Theme.Detail.avatar), heightAnchor.constraint(equalToConstant: Theme.Detail.avatar)])
     }
 
     required init?(coder: NSCoder) { nil }
-
-    isolated deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
-    }
 
     override func draw(_ dirtyRect: NSRect) {
         let circle = NSBezierPath(ovalIn: bounds.insetBy(dx: Theme.Stroke.strand / 2, dy: Theme.Stroke.strand / 2))

@@ -191,7 +191,8 @@ final class TextViewerGutter: NSView {
         for row in viewer.visibleLines() {
             let rect = CGRect(x: 0, y: convert(NSPoint(x: 0, y: row.y), from: viewer).y, width: bounds.width, height: row.height)
             guard rect.intersects(dirtyRect) else { continue }
-            if let wash = content.decoration(row.line)?.gutterWash {
+            let decoration = content.decoration(row.line)
+            if let wash = decoration?.gutterWash {
                 wash.setFill()
                 rect.fill()
             }
@@ -199,7 +200,6 @@ final class TextViewerGutter: NSView {
                 Theme.ink.withAlphaComponent(Theme.Wash.hover).setFill()
                 CGRect(x: rect.minX, y: rect.minY, width: hovered.width, height: rect.height).fill(using: .sourceOver)
             }
-            let decoration = content.decoration(row.line)
             for (colour, y) in [(decoration?.ruleAbove, rect.minY), (decoration?.ruleBelow, rect.maxY)] {
                 guard let colour else { continue }
                 colour.setFill()
@@ -390,7 +390,7 @@ final class TextViewerBackdrop: NSView {
 
     private func drawMatches(in lines: [TextViewerLine]) {
         guard let viewer, let find = viewer.find, let document = viewer.content?.document, let first = lines.first?.line, let last = lines.last?.line else { return }
-        let visible = NSRange(location: document.lineStarts[first], length: NSMaxRange(document.range(ofLine: last)) - document.lineStarts[first])
+        let visible = document.range(ofLines: first...last)
         let rows = lines.flatMap(\.rows)
         for (index, match) in find.matches.enumerated() where NSIntersectionRange(match, visible).length > 0 {
             Theme.ochre.withAlphaComponent(index == viewer.currentMatch ? Theme.TextViewer.currentMatchWash : Theme.TextViewer.matchWash).setFill()

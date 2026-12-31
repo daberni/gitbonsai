@@ -53,9 +53,9 @@ enum GitHubRepositoryListing {
 
 extension RemoteRepository {
     /// The repositories whose name or owner contains `query`, names that start with it first, then names that contain it, then owners; the service's order within each.
-    public static func search(_ repositories: [RemoteRepository], for query: String, limit: Int) -> [RemoteRepository] {
+    public static func search(_ repositories: [RemoteRepository], for query: String) -> [RemoteRepository] {
         let query = query.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return Array(repositories.prefix(limit)) }
+        guard !query.isEmpty else { return repositories }
         func rank(_ repository: RemoteRepository) -> Int? {
             if repository.name.range(of: query, options: [.caseInsensitive, .diacriticInsensitive, .anchored]) != nil { return 0 }
             if repository.name.localizedStandardContains(query) { return 1 }
@@ -63,6 +63,6 @@ extension RemoteRepository {
             return nil
         }
         let ranked = repositories.enumerated().compactMap { offset, repository in rank(repository).map { (rank: $0, offset: offset, repository: repository) } }
-        return ranked.sorted { ($0.rank, $0.offset) < ($1.rank, $1.offset) }.prefix(limit).map(\.repository)
+        return ranked.sorted { ($0.rank, $0.offset) < ($1.rank, $1.offset) }.map(\.repository)
     }
 }

@@ -41,20 +41,18 @@ final class RepositoryDiscoveryStore {
     private var scan: Task<Void, Never>?
     private var scanAgain = false
     private var scannedFolders: [FilePath] = []
-    private var scanWaiters: [@MainActor () -> Void] = []
 
     private let settings: AppSettings
     private let trace: TraceSink
+    private let observers = NotificationObservers()
 
     init(settings: AppSettings, trace: TraceSink) {
         self.trace = trace
         self.settings = settings
         folders = loadCache().filter { settings.repositoryFolders.contains($0.path) }
-        NotificationCenter.default.addObserver(forName: AppSettings.didChange, object: settings, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.settings.repositoryFolders != self.scannedFolders else { return }
-                self.refresh()
-            }
+        observers.observe(AppSettings.didChange, object: settings) { [weak self] in
+            guard let self, self.settings.repositoryFolders != scannedFolders else { return }
+            refresh()
         }
     }
 
@@ -96,9 +94,6 @@ final class RepositoryDiscoveryStore {
             saveCache()
             NotificationCenter.default.post(name: Self.didChange, object: self)
         }
-        let waiters = scanWaiters
-        scanWaiters = []
-        waiters.forEach { $0() }
         if scanAgain {
             scanAgain = false
             refresh()

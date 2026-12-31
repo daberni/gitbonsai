@@ -41,12 +41,12 @@ final class RemoteRepositorySearchTests: XCTestCase {
 
     func testNamesStartingWithTheQueryComeFirstThenContainingThenOwners() {
         let all = [repository("bonsai", "tools"), repository("acme", "my-bonsai"), repository("acme", "bonsai-app"), repository("acme", "web")]
-        let found = RemoteRepository.search(all, for: "bonsai", limit: 10)
+        let found = RemoteRepository.search(all, for: "bonsai")
         XCTAssertEqual(found.map(\.fullName), ["acme/bonsai-app", "acme/my-bonsai", "bonsai/tools"])
     }
 
-    func testAnEmptyQueryKeepsTheServiceOrderUpToTheLimit() {
+    func testAnEmptyQueryKeepsTheServiceOrder() {
         let all = [repository("a", "one"), repository("a", "two"), repository("a", "three")]
-        XCTAssertEqual(RemoteRepository.search(all, for: " ", limit: 2).map(\.name), ["one", "two"])
+        XCTAssertEqual(RemoteRepository.search(all, for: " ").map(\.name), ["one", "two", "three"])
     }
 }

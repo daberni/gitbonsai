@@ -50,14 +50,8 @@ final class AvatarStore {
         }
     }
 
-    /// Whether nodes show pictures and, for authors without one, the generated stand-in; otherwise plain initials.
-    private var showsPictures: Bool { applied.showsPictures }
-
     /// The stand-in for an author without picture.
-    var fallbackStyle: AvatarFallbackStyle {
-        guard showsPictures else { return .initials }
-        return .preferred
-    }
+    var fallbackStyle: AvatarFallbackStyle { applied.showsPictures ? .tintedInitials : .initials }
 
     /// The avatar of whoever uses `email`, if it is in memory; otherwise nil, and a lookup starts unless one ran recently.
     /// `commit` is a commit with that address as author or committer; GitHub's commit list starts there to name the account.
@@ -118,9 +112,9 @@ final class AvatarStore {
         return nil
     }
 
-    /// The repository's remotes may have changed outside the app (`git remote add`, `set-url`, another upstream); a service already resolved is read again and replaced only when it differs, so the avatars on screen stay until then.
+    /// The repository's remotes may have changed outside the app (`git remote add`, `set-url`); a service already resolved is read again and replaced only when it differs, so the avatars on screen stay until then.
     func remotesMayHaveChanged(in repository: Repository) {
-        guard showsPictures, let current = services[repository.commonDirectory], !servicesLoading.contains(repository.commonDirectory) else { return }
+        guard applied.showsPictures, let current = services[repository.commonDirectory], !servicesLoading.contains(repository.commonDirectory) else { return }
         servicesLoading.insert(repository.commonDirectory)
         Task {
             let resolved = await Self.resolveService(of: repository)
@@ -133,13 +127,13 @@ final class AvatarStore {
 
     private static func resolveService(of repository: Repository) async -> AvatarService {
         let remotes = ((try? await repository.remotes()) ?? []).compactMap { remote in remote.url.map { (name: remote.name, url: $0) } }
-        let url = AvatarService.remoteURL(in: remotes, upstreamRemote: nil)
+        let url = AvatarService.remoteURL(in: remotes)
         return url.map(AvatarService.init(remoteURL:)) ?? AvatarService.none
     }
 
     /// A sign-in or sign-out changes what GitHub shows: authors and repositories found without picture are looked up again.
     func accountsChanged() {
-        guard showsPictures else { return }
+        guard applied.showsPictures else { return }
         attempts.removeAll()
         diskRead.removeAll()
         let resolver = resolver

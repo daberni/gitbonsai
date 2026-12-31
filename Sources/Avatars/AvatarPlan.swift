@@ -46,7 +46,7 @@ public enum AvatarPlan {
         case .none:
             break
         }
-        if sources == .remoteHostAndGravatar, let url = URL(string: "https://gravatar.com/avatar/\(gravatarHash(address))?s=\(pixels)&d=404") {
+        if sources == .remoteHostAndGravatar, let url = URL(string: "https://gravatar.com/avatar/\(sha256(address))?s=\(pixels)&d=404") {
             steps.append(AvatarStep(kind: .image(url), cacheKey: "gravatar|\(address)|\(pixels)"))
         }
         return steps
@@ -57,7 +57,7 @@ public enum AvatarPlan {
         switch service {
         case .gitHub:
             // GitHub logins are case-insensitive, so `Apple` and `apple` share one picture. The profile's `.png` redirects to the id-based picture; the by-login address on the avatar host answers some accounts, such as organisations, with the default octocat.
-            guard !login.isEmpty, login.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }), let url = URL(string: "https://github.com/\(login).png?size=\(pixels)") else { return nil }
+            guard !login.isEmpty, login.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }), let url = gitHubPicture(login: login, pixels: pixels) else { return nil }
             return AvatarStep(kind: .image(url), cacheKey: "github-owner|\(login.lowercased())|\(pixels)")
         }
     }
@@ -75,8 +75,14 @@ public enum AvatarPlan {
         normalized(email).map { "person|\(sources.rawValue)|\($0)|\(pixels)" }
     }
 
-    private static func gravatarHash(_ address: String) -> String {
-        sha256(address)
+    /// The picture of the GitHub account with this id, which stays when the login is renamed.
+    static func gitHubPicture(id: Int, pixels: Int) -> URL {
+        URL(string: "https://avatars.githubusercontent.com/u/\(id)?s=\(pixels)&v=4")!
+    }
+
+    /// GitHub's redirect from a login to its picture; nil for something that is no login.
+    fileprivate static func gitHubPicture(login: String, pixels: Int) -> URL? {
+        URL(string: "https://github.com/\(login).png?size=\(pixels)")
     }
 
     static func sha256(_ text: String) -> String {
@@ -116,7 +122,7 @@ private struct GitHubNoreply: Sendable, Equatable {
 
     /// By id where the address has one, since a login can be renamed; otherwise the profile picture redirect of the login.
     public func avatarURL(pixels: Int) -> URL {
-        if let id { return URL(string: "https://avatars.githubusercontent.com/u/\(id)?s=\(pixels)&v=4")! }
-        return URL(string: "https://github.com/\(login).png?size=\(pixels)")!
+        if let id { return AvatarPlan.gitHubPicture(id: id, pixels: pixels) }
+        return AvatarPlan.gitHubPicture(login: login, pixels: pixels)!
     }
 }
