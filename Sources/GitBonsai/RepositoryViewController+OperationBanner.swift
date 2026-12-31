@@ -5,11 +5,11 @@ extension RepositoryViewController: OperationBannerDelegate {
     func operationBannerDidRequestResolve() {
         guard let path = conflictStatus.openConflicts.first else { return }
         showWorkingDirectory()
-        openFiles([FileSelection(path: path, originalPath: nil, source: .unstaged)])
+        openFiles([FileSelection(path: path, source: .unstaged)])
     }
 
     func operationBannerDidRequestMarkAllResolved() {
-        markResolved(conflictStatus.openConflicts + conflictStatus.resolvedConflicts)
+        markResolved(conflictStatus.files)
     }
 
     func operationBannerDidRequestPlan() {

@@ -133,8 +133,8 @@ final class DetailFilesController {
         let staged = status.staged.sorted { $0.path < $1.path }
         let unstagedRows = unstaged.map { entry in
             entry.isUntracked
-                ? FileRowView.Model(selection: FileSelection(path: entry.path, originalPath: nil, source: .untracked), letter: String(FileState.added.rawValue), color: FileState.added.tint, stat: unstagedStats[entry.path], note: nil, actions: [.stage, .discard], state: nil)
-                : FileRowView.Model(selection: FileSelection(path: entry.path, originalPath: nil, source: .unstaged), letter: String(entry.worktreeState.rawValue), color: entry.worktreeState.tint, stat: unstagedStats[entry.path], note: nil, actions: [.stage, .discard], state: entry.worktreeState)
+                ? FileRowView.Model(selection: FileSelection(path: entry.path, source: .untracked), letter: String(FileState.added.rawValue), color: FileState.added.tint, stat: unstagedStats[entry.path], note: nil, actions: [.stage, .discard], state: nil)
+                : FileRowView.Model(selection: FileSelection(path: entry.path, source: .unstaged), letter: String(entry.worktreeState.rawValue), color: entry.worktreeState.tint, stat: unstagedStats[entry.path], note: nil, actions: [.stage, .discard], state: entry.worktreeState)
         }
         let stagedRows = staged.map { entry in
             FileRowView.Model(selection: FileSelection(path: entry.path, originalPath: entry.originalPath, source: .staged), letter: String(entry.indexState.rawValue), color: entry.indexState.tint, stat: stagedStats[entry.path], note: nil, actions: [.unstage], state: entry.indexState)
@@ -143,7 +143,7 @@ final class DetailFilesController {
         if status.hasConflicts {
             let conflictRows = status.conflicted.map { entry in
                 let note = entry.isResolved ? String(localized: "files.state.resolved", defaultValue: "resolved", bundle: .module, comment: "Note on a conflicted file row: the file on disk has no conflict left and only needs to be marked resolved") : String(localized: "files.state.conflict", defaultValue: "conflict", bundle: .module, comment: "Note on a file row: the file has unresolved conflicts")
-                return FileRowView.Model(selection: FileSelection(path: entry.path, originalPath: nil, source: .unstaged), letter: "U", color: entry.isResolved ? Theme.moss : Theme.persimmon, stat: nil, note: note, state: .unmerged)
+                return FileRowView.Model(selection: FileSelection(path: entry.path, source: .unstaged), letter: "U", color: entry.isResolved ? Theme.moss : Theme.persimmon, stat: nil, note: note, state: .unmerged)
             }
             result.append(FileListView.Section(title: String(localized: "detail.files.conflicts", defaultValue: "Conflicts  \(conflictRows.count)", bundle: .module, comment: "File list section header with its count"), rows: conflictRows, actions: [.init(title: String(localized: "detail.files.resolveAll", defaultValue: "Resolve all", bundle: .module, comment: "Link in the Conflicts section header; opens a menu that resolves every open conflict at once."), menu: { [weak self] in self?.resolveAllMenu?() ?? NSMenu() })], key: "conflicts"))
         }
@@ -274,7 +274,7 @@ final class DetailFilesController {
         var unstaged = changes.unstaged.map { row($0, source: .revisions(base: index, target: stash.id)) }
         if let untrackedCommit = changes.untrackedCommit {
             unstaged += changes.untracked.map { file in
-                FileRowView.Model(selection: FileSelection(path: file.path, originalPath: nil, source: .added(commit: untrackedCommit)), letter: String(FileState.added.rawValue), color: FileState.added.tint, stat: file.stat, note: nil, state: nil)
+                FileRowView.Model(selection: FileSelection(path: file.path, source: .added(commit: untrackedCommit)), letter: String(FileState.added.rawValue), color: FileState.added.tint, stat: file.stat, note: nil, state: nil)
             }
         }
         let staged = changes.staged.map { row($0, source: .revisions(base: base, target: index)) }

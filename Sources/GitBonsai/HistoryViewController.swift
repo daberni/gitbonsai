@@ -22,7 +22,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     /// The one commit selected, when it is a commit and not the working directory or a stash.
     var selectedCommitForMessage: Commit? {
-        guard let selection = singleSelection, selection.kind == .commit || selection.kind == .merge else { return nil }
+        guard let selection = singleSelection, selection.kind.isCommit else { return nil }
         return viewModel.state.history.commits[selection.row]
     }
 
@@ -200,7 +200,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     /// Read from the click's own flags, so posted clicks select the same way as real ones.
     private func extendSelection(to row: Int, flags: NSEvent.ModifierFlags) -> Bool {
-        guard let rows = multiSelection.rows(afterClickOn: row, flags: flags, selected: tableView.selectedRowIndexes, lastSelected: selectedRow, wipRow: viewModel.state.history.kinds.firstIndex(of: .wip)) else { return true }
+        guard let rows = multiSelection.rows(afterClickOn: row, flags: flags, selected: tableView.selectedRowIndexes, lastSelected: selectedRow, wipRow: viewModel.state.history.workingDirectoryRow) else { return true }
         search.userSelected()
         isExtendingRange = true
         tableView.selectRowIndexes(rows, byExtendingSelection: false)
@@ -279,7 +279,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     /// Asked for clicks and arrow keys only, not for selections made in code. ⇧ with an arrow key follows the same rule for the working directory as a ⇧-click.
     func tableView(_ tableView: NSTableView, selectionIndexesForProposedSelection proposed: IndexSet) -> IndexSet {
         search.userSelected()
-        return HistoryMultiSelection.pairing(proposed, wipRow: viewModel.state.history.kinds.firstIndex(of: .wip))
+        return HistoryMultiSelection.pairing(proposed, wipRow: viewModel.state.history.workingDirectoryRow)
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {

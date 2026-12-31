@@ -5,7 +5,12 @@ import GraphLayout
 /// The history table's content: commits, their graph rows and row kinds side by side, with the working directory row on top while there are uncommitted changes.
 package struct HistoryRows {
     /// What a row shows, which decides how its node is drawn and what can be done with it.
-    package enum Kind: Sendable { case commit, merge, stash, wip }
+    package enum Kind: Sendable {
+        case commit, merge, stash, wip
+
+        /// A commit of the history, not a stash or the working directory.
+        package var isCommit: Bool { self == .commit || self == .merge }
+    }
 
     package static let wipID = ObjectName("WIP")
 

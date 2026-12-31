@@ -35,7 +35,7 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
 
     /// Opens the bar, or starts it over; with `step`, a command that takes an argument, it opens right at that command's second list, as a menu item ending in "…" does.
     func open(in window: NSWindow, commands: [Command], step: Command? = nil) {
-        if isOpen { close() }
+        close()
         guard let host = window.contentView else { return }
         previousResponder = window.firstResponder
         let overlay = CommandBarOverlay(top: Self.top(in: host))
@@ -119,7 +119,8 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
     /// Ranks the current step's commands for its query and selects the first enabled one.
     private func reload() {
         guard let panel, let step = steps.last else { return }
-        let byID = Dictionary(step.commands.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let commands = steps.count == 1 ? Command.searchable(step.commands, query: step.query) : step.commands
+        let byID = Dictionary(commands.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let targets = step.commands.compactMap(\.refEntry?.target)
         if !targets.isEmpty {
             rows = RefJump.group(RefJump.rank(targets, query: step.query)).compactMap { group in
@@ -128,8 +129,6 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
                 return CommandRowView.Content(command: command, titleRanges: group.best.nameRanges, sameCommit: sameCommit, checkout: byID[group.checkoutTarget.id]?.refEntry)
             }
         } else {
-            let commands = steps.count == 1 ? Command.searchable(step.commands, query: step.query) : step.commands
-            let byID = Dictionary(commands.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let candidates = commands.map { CommandRanking.Candidate(id: $0.id, title: $0.title, keywords: $0.keywords + [$0.subtitle].compactMap { $0 }, isEnabled: $0.isEnabled) }
             let recent = steps.count == 1 ? recents.ids : []
             rows = CommandRanking.rank(candidates, query: step.query, recent: recent).compactMap { result in byID[result.id].map { CommandRowView.Content(command: $0, titleRanges: result.titleRanges) } }
@@ -168,7 +167,7 @@ final class CommandBarController: NSObject, NSTableViewDataSource, NSTableViewDe
         guard rows.indices.contains(row) else { return }
         let command = rows[row].command
         guard command.isEnabled else { return NSSound.beep() }
-        recents.note(steps.count == 1 ? command.id : nil)
+        if steps.count == 1 { recents.note(command.id) }
         switch command.action {
         case .run(let perform):
             command.logRun(from: "command bar")
@@ -214,12 +213,7 @@ private final class CommandRecents {
 
     var ids: [String] { defaults.stringArray(forKey: Self.key) ?? [] }
 
-    func clear() {
-        defaults.removeObject(forKey: Self.key)
-    }
-
-    func note(_ id: String?) {
-        guard let id else { return }
+    func note(_ id: String) {
         defaults.set(Array(([id] + ids.filter { $0 != id }).prefix(Self.limit)), forKey: Self.key)
     }
 }

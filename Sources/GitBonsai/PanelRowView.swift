@@ -74,7 +74,6 @@ final class PanelRowView: NSView {
         for badge in badges.reversed() {
             let color: NSColor = switch badge.tone {
             case .muted: Theme.inkMuted
-            case .faint: Theme.inkFaint
             case .alert: Theme.clay
             }
             if let label = badge.label {

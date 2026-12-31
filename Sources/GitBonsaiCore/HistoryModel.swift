@@ -24,6 +24,9 @@ package final class HistoryModel {
 
     package func rowIndex(of commitID: ObjectName) -> Int? { loaded.rowIndex(of: commitID) }
 
+    /// The row of the uncommitted changes, while there are any.
+    package var workingDirectoryRow: Int? { loaded.wipRow }
+
     // MARK: What the rows were loaded from
 
     /// The order the loaded history is in; a different choice in the settings reads it again.

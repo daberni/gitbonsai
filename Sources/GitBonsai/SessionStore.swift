@@ -13,13 +13,15 @@ final class SessionStore {
         self.defaults = defaults
     }
 
+    private var recentPaths: [String] { defaults.stringArray(forKey: "recentRepositories") ?? [] }
+
     /// Most recently used first; folders that no longer exist are left out.
     var recentRepositories: [FilePath] {
-        (defaults.stringArray(forKey: "recentRepositories") ?? []).filter { FileManager.default.fileExists(atPath: $0) }.map { FilePath($0) }
+        recentPaths.filter { FileManager.default.fileExists(atPath: $0) }.map { FilePath($0) }
     }
 
     func noteOpened(_ path: FilePath) {
-        var recents = (defaults.stringArray(forKey: "recentRepositories") ?? []).filter { $0 != path.string }
+        var recents = recentPaths.filter { $0 != path.string }
         recents.insert(path.string, at: 0)
         defaults.set(Array(recents.prefix(Self.recentLimit)), forKey: "recentRepositories")
     }
@@ -61,10 +63,9 @@ final class SessionStore {
 
     /// Keeps the states of the repositories still among the recent ones or the open tabs only.
     func saveSidebarState(_ state: OutlineState, for path: FilePath) {
-        let known = Set(defaults.stringArray(forKey: "recentRepositories") ?? []).union(openTabs.map(\.string))
+        let known = Set(recentPaths).union(openTabs.map(\.string))
         sidebarStates.save(state, for: path.string, keepingOnly: known)
     }
 
     private var sidebarStates: OutlineStateStore { OutlineStateStore(defaults: defaults, key: "sidebarState") }
-
 }

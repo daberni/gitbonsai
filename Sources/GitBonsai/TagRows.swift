@@ -2,6 +2,10 @@ import Foundation
 import GitBonsaiCore
 import GitEngine
 
+private extension TagSyncState {
+    var differs: Bool { if case .differs = self { true } else { false } }
+}
+
 /// The rows of the Tags list with their marks, as the branch labels draw them: laptop for a tag only here, cloud for one on the remote,
 /// a clay cloud and wash for one that differs, a muted row for one only on the remote. With several remotes each mark names its remote.
 struct TagRows {
@@ -28,7 +32,7 @@ struct TagRows {
             return
         }
         let onlyLocal = Set(localNames.filter { name in byName[name]?.allSatisfy { $0.state == .localOnly } ?? false })
-        let differing = Set(byName.filter { _, states in states.contains { if case .differs = $0.state { true } else { false } } }.keys)
+        let differing = Set(byName.filter { _, states in states.contains(where: \.state.differs) }.keys)
         let onlyRemote = Set(remoteOnly)
         scopes = [
             PanelScope(title: String(localized: "tag.scope.localOnly", defaultValue: "Local only", bundle: .module, comment: "Tag filter: tags no remote has."), empty: String(localized: "tag.scope.localOnlyEmpty", defaultValue: "No local-only tags", bundle: .module)) { onlyLocal.contains(.tag($0)) },
@@ -37,15 +41,13 @@ struct TagRows {
         ]
     }
 
-
     // MARK: Rows
 
     private static func row(_ tag: Tag, states: [(remote: Remote, state: TagSyncState)], labelled: Bool) -> PanelRow {
         let notes = (tag.isAnnotated ? [String(localized: "tag.row.annotated", defaultValue: "Annotated tag", bundle: .module)] : []) + states.map { describe($0.state, on: $0.remote) }
-        let differs = states.contains { if case .differs = $0.state { true } else { false } }
         var row = PanelRow(id: tag.name, glyph: .tag, title: tag.name, marker: tag.isAnnotated ? "◆" : nil, tooltip: notes.isEmpty ? nil : notes.joined(separator: "\n"), detail: tag.subject, date: tag.date, sha: tag.commit.short, searchText: tag.subject)
         row.badges = states.map { badge(for: $0.state, remote: $0.remote, labelled: labelled) }
-        row.isHighlighted = differs
+        row.isHighlighted = states.contains(where: \.state.differs)
         return row
     }
 

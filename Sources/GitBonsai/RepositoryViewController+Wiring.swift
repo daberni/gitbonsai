@@ -83,7 +83,7 @@ extension RepositoryViewController {
         history.menuItems = { [weak self] id in MenuAdapter.items(self?.rowMenu(for: id) ?? []) }
         squash.selectedCommitIDs = { [weak self] in
             guard let self else { return [] }
-            return history.selectedRows.filter { self.viewModel.state.history.commits.indices.contains($0) && (self.viewModel.state.history.kinds[$0] == .commit || self.viewModel.state.history.kinds[$0] == .merge) }.map { self.viewModel.state.history.commits[$0].id }
+            return history.selectedRows.filter { self.viewModel.state.history.commits.indices.contains($0) && self.viewModel.state.history.kinds[$0].isCommit }.map { self.viewModel.state.history.commits[$0].id }
         }
         history.tableView.onRelative = { [weak self] parent in self?.history.goToRelative(parent ? .parent : .child, commandBar: self?.commandBar) }
         history.pillMenuItems = { [weak self] id, ref in MenuAdapter.items(self?.pillMenu(for: id, ref: ref) ?? []) }
@@ -178,10 +178,9 @@ extension RepositoryViewController {
         diff.wrapsLines = context.settings.wrapsLines
         diff.changeOptions(to: context.settings.diffOptions)
         statusBar.isShown = context.settings.showsStatusBar
-        let statusBarHeight = statusBar.isShown ? Theme.Window.statusBar : 0
-        split.bottomInset = statusBarHeight
-        historyPane.bottomInset = statusBarHeight
-        history.bottomInset = statusBarHeight
+        split.bottomInset = statusBar.coveredHeight
+        historyPane.bottomInset = statusBar.coveredHeight
+        history.bottomInset = statusBar.coveredHeight
         statusBar.sections = context.settings.statusBarSections
         readSizeIfShown()
     }

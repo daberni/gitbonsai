@@ -163,7 +163,6 @@ final class PanelListView: NSView, NSTableViewDataSource, NSTableViewDelegate, N
         let filters = rows.count > P.filterThreshold || !filterField.stringValue.isEmpty
         filterField.isHidden = !filters
         filterHeight.isActive = !filters
-        if !filters { filterField.stringValue = "" }
         applyFilter()
         if let selected, let index = shownRows.firstIndex(where: { $0.id == selected }) {
             tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)

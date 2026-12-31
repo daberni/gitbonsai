@@ -176,7 +176,7 @@ struct SidebarOutline {
                     return leaf(name, ref, indent: 0)
                 case .folder(let folder, let children):
                     let folderKey = key + "/" + folder
-                    let row = SidebarRow(text: folder, value: "\(children.count)", icon: .chevronRight)
+                    let row = SidebarRow(text: folder, value: "\(children.count)")
                     return SidebarNode(.row(row), id: "folder:" + folderKey, expansionKey: folderKey, children: children.map { leaf($0.name, $0.item, indent: Theme.Sidebar.folderIndent) })
                 }
             }

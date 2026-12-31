@@ -154,7 +154,7 @@ final class TabFixture {
     var push: PushUseCase { controller.push }
 
     var isWorkingDirectorySelected: Bool {
-        guard let row = model.state.history.kinds.firstIndex(of: .wip) else { return false }
+        guard let row = model.state.history.workingDirectoryRow else { return false }
         return controller.history.singleSelection?.row == row
     }
 

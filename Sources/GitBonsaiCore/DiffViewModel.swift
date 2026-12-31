@@ -372,7 +372,7 @@ package final class DiffViewModel {
         guard !added.isEmpty else { return [:] }
         let successors = added.map { job in
             var successor = job
-            successor.file = FileSelection(path: job.file.path, originalPath: nil, source: .unstaged)
+            successor.file = FileSelection(path: job.file.path, source: .unstaged)
             return successor
         }
         let found = await read(successors, from: worktree)

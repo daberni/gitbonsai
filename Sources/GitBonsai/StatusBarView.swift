@@ -37,9 +37,12 @@ final class StatusBarView: NSView {
     var isShown = true {
         didSet {
             isHidden = !isShown
-            height.constant = isShown ? Theme.Window.statusBar : 0
+            height.constant = coveredHeight
         }
     }
+
+    /// What the bar takes from the views above it.
+    var coveredHeight: CGFloat { isShown ? Theme.Window.statusBar : 0 }
 
     init(undoButton: NSButton) {
         self.undoButton = undoButton

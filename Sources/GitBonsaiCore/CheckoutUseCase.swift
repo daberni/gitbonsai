@@ -51,7 +51,7 @@ package final class CheckoutUseCase {
 
     /// A row without a branch does nothing: detached checkout requires an explicit command.
     package func activate(commit id: ObjectName, branch: String?) {
-        guard let row = state.history.rowIndex(of: id), state.history.kinds[row] == .commit || state.history.kinds[row] == .merge else {
+        guard let row = state.history.rowIndex(of: id), state.history.kinds[row].isCommit else {
             delegate?.useCaseDidFinish(.declined)
             return
         }

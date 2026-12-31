@@ -95,7 +95,7 @@ final class FileHistoryWindowController: NSWindowController, NSWindowDelegate, N
     }
 
     private func showTitle() {
-        let file = FileSelection(path: model.path, originalPath: nil, source: .unstaged)
+        let file = FileSelection(path: model.path, source: .unstaged)
         window?.title = String(localized: "files.history.title", defaultValue: "History of \(file.name)", bundle: .module, comment: "Title of a file's history window; the argument is the file name")
         let commits = model.entries.count { $0.id != .uncommitted }
         let count = String(localized: "common.commitCount", defaultValue: "\(commits) commits", bundle: .module)

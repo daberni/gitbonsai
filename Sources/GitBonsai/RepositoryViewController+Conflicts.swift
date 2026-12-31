@@ -14,7 +14,7 @@ extension RepositoryViewController {
     func showConflict(_ path: String) {
         diff.clear()
         // The file stays selected, so it keeps its settings for a diff of several files.
-        diff.model.select([FileSelection(path: path, originalPath: nil, source: .unstaged)])
+        diff.model.select([FileSelection(path: path, source: .unstaged)])
         conflicts.show(path: path) { [weak self] in
             guard let self else { return }
             historyPane.show(conflicts.view)
@@ -25,17 +25,9 @@ extension RepositoryViewController {
     /// The next unmerged file opens, open conflicts first; with none left the graph comes back, where the banner offers Continue. A file being edited stays: its conflict was resolved in another window.
     private func conflictResolved(_ path: String) {
         guard diff.editor == nil else { return }
-        let remaining = (conflictStatus.openConflicts + conflictStatus.resolvedConflicts).filter { $0 != path }
-        guard let next = remaining.first else {
-            diff.close()
-            conflicts.close()
-            historyPane.show(history.view)
-            detail.files.selectedFiles = []
-            view.window?.makeFirstResponder(history.tableView)
-            return
-        }
-        let selection = FileSelection(path: next, originalPath: nil, source: .unstaged)
-        detail.files.selectedFiles = [selection]
+        let remaining = conflictStatus.files.filter { $0 != path }
+        guard let next = remaining.first else { return showGraph() }
+        detail.files.selectedFiles = [FileSelection(path: next, source: .unstaged)]
         showConflict(next)
     }
 

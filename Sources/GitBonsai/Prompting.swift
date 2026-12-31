@@ -24,9 +24,9 @@ extension Prompting {
         }
     }
 
-    /// A question with a confirm button and Cancel; `destructive` marks the confirm button red. `names` are the refs it acts on, shown as full pills between the short title and `info`.
-    func confirm(_ title: LocalizedStringResource, names: RefString? = nil, info: LocalizedStringResource? = nil, button: LocalizedStringResource, destructive: Bool = true) async -> Bool {
-        await confirm(.question(title, names: names, info: info.map(RefString.init), confirm: button, destructive: destructive)).isConfirmed
+    /// A question with a red confirm button and Cancel. `names` are the refs it acts on, shown as full pills between the short title and `info`.
+    func confirm(_ title: LocalizedStringResource, names: RefString? = nil, info: LocalizedStringResource? = nil, button: LocalizedStringResource) async -> Bool {
+        await confirm(.question(title, names: names, info: info.map(RefString.init), confirm: button)).isConfirmed
     }
 
     func report(_ error: Error, title: LocalizedStringResource, actions: [FailureAction] = []) {

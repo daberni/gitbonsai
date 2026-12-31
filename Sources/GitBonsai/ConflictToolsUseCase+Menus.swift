@@ -44,9 +44,11 @@ extension ConflictToolsUseCase {
         return nil
     }
 
+    static let binaryReason = LocalizedStringResource("conflict.menu.binaryReason", defaultValue: "Binary files can only take one side or be deleted", bundle: .module)
+
     private static func inspectionBlocker(for path: String?, isBinary: Bool) -> LocalizedStringResource? {
         guard path != nil else { return LocalizedStringResource("conflict.menu.oneAtATime", defaultValue: "Opens one file at a time", bundle: .module) }
-        if isBinary { return LocalizedStringResource("conflict.menu.binaryReason", defaultValue: "Binary files can only take one side or be deleted", bundle: .module) }
+        if isBinary { return binaryReason }
         return nil
     }
 

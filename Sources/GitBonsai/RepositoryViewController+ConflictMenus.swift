@@ -15,10 +15,9 @@ extension RepositoryViewController {
 
     /// The menu of the Conflicts section's "Resolve all": every open conflict at once. Files already resolved can only be marked so.
     func resolveAllConflictsMenu() -> [[MenuEntry]] {
-        let open = conflictStatus.openConflicts
-        let paths = open + conflictStatus.resolvedConflicts
+        let paths = conflictStatus.files
         guard !paths.isEmpty else { return [] }
-        let items = resolutionItems(for: paths, replaceable: open, sides: viewModel.state.conflictSides)
+        let items = resolutionItems(for: paths, replaceable: conflictStatus.openConflicts, sides: viewModel.state.conflictSides)
         return [items, [conflictTools.logEntry(for: paths, prompter: prompter)]]
     }
 
@@ -47,7 +46,7 @@ extension RepositoryViewController {
     /// The conflict view's wand for files that need not be open: text conflicts only, as binary ones have no lines to merge.
     private func mergeWordsItem(for paths: [String]) -> MenuEntry {
         let textPaths = paths.filter { !conflictStatus.binary.contains($0) }
-        let reason: String? = textPaths.isEmpty ? String(localized: "conflict.menu.binaryReason", defaultValue: "Binary files can only take one side or be deleted", bundle: .module) : nil
+        let reason: String? = textPaths.isEmpty ? ConflictToolsUseCase.binaryReason.text : nil
         var item = MenuEntry.action(LocalizedStringResource("conflict.menu.mergeSimple", defaultValue: "Merge simple Conflicts", bundle: .module, comment: "Merges conflicts word by word where both sides changed different words of the same lines, in the chosen files"), disabledBecause: reason) { [weak self] in self?.mergeWords(in: textPaths) }
         item.toolTip = String(localized: "conflict.mergeWordsToolTip", defaultValue: "Merge simple conflicts: combines changes of both sides to different words of the same lines", bundle: .module, comment: "Tooltip of the wand button that merges conflicts word by word")
         return item
@@ -66,6 +65,6 @@ extension RepositoryViewController {
     }
 
     private func openConflictFromMenu(_ path: String) {
-        openFiles([FileSelection(path: path, originalPath: nil, source: .unstaged)])
+        openFiles([FileSelection(path: path, source: .unstaged)])
     }
 }

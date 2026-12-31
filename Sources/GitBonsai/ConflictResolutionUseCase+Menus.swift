@@ -23,7 +23,7 @@ extension ConflictResolutionUseCase {
             items.append(conflictEntry(LocalizedStringResource("conflict.menu.keepFile", defaultValue: "Keep File", bundle: .module, comment: "Resolves a conflict where one side deleted the file by keeping the other side's file."), .keep(replaceable)))
         }
         items.append(conflictEntry(LocalizedStringResource("conflict.menu.deleteFile", defaultValue: "Delete File", bundle: .module, comment: "Resolves a conflict by deleting the file."), .delete(replaceable)))
-        let textOnly: String? = hasBinary ? String(localized: "conflict.menu.binaryReason", defaultValue: "Binary files can only take one side or be deleted", bundle: .module) : nil
+        let textOnly: String? = hasBinary ? ConflictToolsUseCase.binaryReason.text : nil
         mark.disabledReason = textOnly
         var markers = conflictEntry(LocalizedStringResource("conflict.menu.restoreMarkers", defaultValue: "Restore Conflict Markers", bundle: .module), .restoreMarkers(replaceable))
         markers.disabledReason = textOnly

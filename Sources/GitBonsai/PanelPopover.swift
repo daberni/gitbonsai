@@ -6,13 +6,12 @@ import AppKit
 final class PanelPopover: NSObject, NSPopoverDelegate {
     let list: PanelListView
     private let popover = NSPopover()
-    private let controller = NSViewController()
-    private var onClose: (() -> Void)?
     private var holds = 0
 
     init(list: PanelListView) {
         self.list = list
         super.init()
+        let controller = NSViewController()
         controller.view = list
         popover.contentViewController = controller
         popover.behavior = .transient
@@ -52,9 +51,5 @@ final class PanelPopover: NSObject, NSPopoverDelegate {
         guard isShown else { return }
         list.layoutSubtreeIfNeeded()
         popover.contentSize = list.fittingSize
-    }
-
-    func popoverDidClose(_ notification: Notification) {
-        onClose?()
     }
 }

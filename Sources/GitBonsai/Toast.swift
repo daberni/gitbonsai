@@ -34,7 +34,6 @@ final class Toast {
         let isValid: @MainActor () -> Bool
     }
 
-
     init() {
         view.isHidden = true
         view.alphaValue = 0
@@ -49,10 +48,6 @@ final class Toast {
             view.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -Theme.Toast.margin),
             view.widthAnchor.constraint(lessThanOrEqualTo: host.widthAnchor, constant: -2 * Theme.Toast.margin),
         ])
-    }
-
-    func show(_ text: LocalizedStringResource, action: ToastAction? = nil) {
-        show(RefString(text), action: action)
     }
 
     /// Shows a toast whose action must not get lost to another toast, unless `isValid` says it no longer applies.
@@ -121,11 +116,9 @@ private final class ToastView: NSView {
     private let glyph = NSImageView()
     private let label = NSTextField(labelWithString: "")
     private(set) lazy var actionButton = LinkButton(target: self, action: #selector(runAction(_:)))
-    private var actionHandler: (@MainActor () -> Void)?
 
     var action: ToastAction? {
         didSet {
-            actionHandler = action?.run
             actionButton.isHidden = action == nil
             actionButton.attributedTitle = NSAttributedString(string: action?.title ?? "", attributes: [.font: Theme.bodyStrong, .foregroundColor: Theme.moss])
         }
@@ -172,7 +165,7 @@ private final class ToastView: NSView {
     /// The toast sits over the history, whose window is key anyway; a click on the link should act at once.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    @objc private func runAction(_ sender: Any?) { actionHandler?() }
+    @objc private func runAction(_ sender: Any?) { action?.run() }
 
     override func draw(_ dirtyRect: NSRect) {
         let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: Theme.Stroke.hairline / 2, dy: Theme.Stroke.hairline / 2), xRadius: M.radius, yRadius: M.radius)

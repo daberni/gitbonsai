@@ -11,6 +11,8 @@ package final class ConflictStatus {
     /// The unmerged files as the last status read them: with an open conflict, or resolved in the working tree and still to be staged.
     package var openConflicts: [String] { state.status?.openConflicts.map(\.path) ?? [] }
     package var resolvedConflicts: [String] { state.status?.resolvedConflicts.map(\.path) ?? [] }
+    /// All of them, the open ones first.
+    package var files: [String] { openConflicts + resolvedConflicts }
 
     /// For opposite modify/delete conflicts, taking a side keeps only its files. Keep File keeps all of them.
     package func wholeFileChoices(for paths: [String]) -> (take: [ConflictSide], keep: Bool) {

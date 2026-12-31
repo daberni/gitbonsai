@@ -18,8 +18,7 @@ extension RepositoryViewController {
     }
 
     private func commitMenuContext(at row: Int) -> CommitMenuContext? {
-        let kind = viewModel.state.history.kinds[row]
-        guard kind == .commit || kind == .merge else { return nil }
+        guard viewModel.state.history.kinds[row].isCommit else { return nil }
         let commit = viewModel.state.history.commits[row]
         let id = commit.id
         let snapshot = viewModel.state.snapshot

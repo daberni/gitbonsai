@@ -77,7 +77,7 @@ final class OperationBannerController: CommandProvider {
     }
 
     /// The operation's name is git's own word and stays the same in every language.
-    private static func describe(_ progress: OperationProgress, conflicts: Int, ontoName: RefString?, fit: Fit = Fit()) -> Description {
+    private static func describe(_ progress: OperationProgress, conflicts: Int, ontoName: RefString?, fit: Fit) -> Description {
         let nameLimit = fit.nameLimit
         let label = progress.kind.label
         let from = progress.branch.map { Pill(text: shortened($0.shortName, to: nameLimit), kind: .branch).marked }
@@ -279,7 +279,6 @@ final class OperationBannerView: NSView {
     }()
     /// The banner floats over the history as a Liquid Glass capsule, tinted while conflicts are open.
     private let glass = NSGlassEffectView()
-    private var step: CommandRules.OperationStep = .continue
 
     var text: String { RefText.plain(label.stringValue) + " · " + RefText.plain(stateLabel.stringValue) }
 
@@ -364,7 +363,6 @@ final class OperationBannerView: NSView {
 
     fileprivate func show(text: @escaping (OperationBannerController.Fit) -> OperationBannerController.Description, step: CommandRules.OperationStep, canSkip: Bool, isEnabled: Bool) {
         describe = text
-        self.step = step
         label.toolTip = text(OperationBannerController.Fit()).head.plain
         shownFit = nil
         fitText()
@@ -385,7 +383,6 @@ final class OperationBannerView: NSView {
         markAllResolvedItem.isEnabled = isEnabled
         primaryButton.isEnabled = isEnabled
         abortButton.isEnabled = isEnabled
-        needsDisplay = true
     }
 
     override func layout() {

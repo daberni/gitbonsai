@@ -52,7 +52,8 @@ final class MainMenu: NSObject, NSMenuDelegate {
     private let commandBarAction: Selector
     private let openRecentAction: Selector
     private var menus: [ObjectIdentifier: Section] = [:]
-    private let recentMenu = NSMenu(title: String(localized: "menu.file.openRecent", defaultValue: "Open Recent", bundle: .module))
+    private static let recentTitle = String(localized: "menu.file.openRecent", defaultValue: "Open Recent", bundle: .module)
+    private let recentMenu = NSMenu(title: recentTitle)
 
     /// `target` receives `runAction` with the command id as the item's `representedObject`, `commandBarAction`, and `openRecentAction` with the path as `representedObject`.
     init(target: AnyObject, runAction: Selector, commandBarAction: Selector, openRecentAction: Selector, commands: @escaping () -> [Command], checkedCommands: @escaping () -> Set<String>, recents: @escaping () -> [FilePath]) {
@@ -142,7 +143,7 @@ final class MainMenu: NSObject, NSMenuDelegate {
             case .separator:
                 groups.append([])
             case .recent:
-                add(MenuEntry(RefString(verbatim: String(localized: "menu.file.openRecent", defaultValue: "Open Recent", bundle: .module)), content: .system(.recent)))
+                add(MenuEntry(RefString(verbatim: Self.recentTitle), content: .system(.recent)))
             case .services:
                 add(MenuEntry(RefString(verbatim: String(localized: "menu.app.services", defaultValue: "Services", bundle: .module, comment: "The Services submenu of the app menu.")), content: .system(.services)))
             case .commandBar:

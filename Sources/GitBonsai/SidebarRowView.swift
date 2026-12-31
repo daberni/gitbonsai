@@ -13,13 +13,8 @@ final class SidebarRowView: NSTableRowView {
 
     required init?(coder: NSCoder) { nil }
 
-    enum Mark {
-        case none
-        /// The checked-out branch or the worktree this window shows.
-        case current
-    }
-
-    var mark: Mark = .none { didSet { if mark != oldValue { needsDisplay = true } } }
+    /// The checked-out branch or the worktree this window shows.
+    var isCurrent = false { didSet { if isCurrent != oldValue { needsDisplay = true } } }
     /// Only rows that do something on a click take the hover.
     var takesHover = false
     var isHovered = false { didSet { if isHovered != oldValue { needsDisplay = true } } }
@@ -44,7 +39,7 @@ final class SidebarRowView: NSTableRowView {
     }
 
     override func drawBackground(in dirtyRect: NSRect) {
-        if mark == .current {
+        if isCurrent {
             fill(Theme.surfaceSelected)
         } else if isLinkHighlighted {
             fill(Theme.claySoft)

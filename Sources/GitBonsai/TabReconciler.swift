@@ -25,7 +25,7 @@ final class TabReconciler {
     private var coalescer = RefreshCoalescer()
     private var triggers: [Trigger] = []
     private var isLoaded = false
-    private var observer: NSObjectProtocol?
+    private var observers = NotificationObservers()
     private var watcher: RepositoryWatcher?
     /// Counts the watchers started, so a scope that is read after the tab moved on is dropped.
     private var watchGeneration = 0
@@ -35,13 +35,10 @@ final class TabReconciler {
         self.name = name
         self.refresh = refresh
         self.isVisible = isVisible
-        observer = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.request(.activation) }
-        }
+        observers.observe(NSApplication.didBecomeActiveNotification) { [weak self] in self?.request(.activation) }
     }
 
     isolated deinit {
-        observer.map(NotificationCenter.default.removeObserver)
         watcher?.stop()
     }
 
@@ -61,7 +58,7 @@ final class TabReconciler {
         }
     }
 
-    /// The tab closed: the stream stops before the tab goes away.
+    /// The stream ends now, before the tab closes or watches another worktree.
     private func stopWatching() {
         watchGeneration += 1
         guard let watcher else { return }
@@ -75,8 +72,7 @@ final class TabReconciler {
         stopWatching()
         isLoaded = false
         triggers = []
-        observer.map(NotificationCenter.default.removeObserver)
-        observer = nil
+        observers = NotificationObservers()
     }
 
     /// A burst that touched only files git ignores, such as a build's output, is no change. git decides by the rules as they are now, so an edited `.gitignore` applies at once.

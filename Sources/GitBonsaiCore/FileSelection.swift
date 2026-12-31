@@ -8,7 +8,7 @@ package struct FileSelection: Hashable {
     package let originalPath: String?
     package let source: DiffSource
 
-    package init(path: String, originalPath: String?, source: DiffSource) {
+    package init(path: String, originalPath: String? = nil, source: DiffSource) {
         self.path = path
         self.originalPath = originalPath
         self.source = source

@@ -36,14 +36,14 @@ extension SidebarView: NSOutlineViewDelegate {
         rowView.topGap = 0
         switch node.item {
         case .header:
-            rowView.mark = .none
+            rowView.isCurrent = false
             rowView.takesHover = false
             rowView.topGap = Theme.Space.xs
         case .worktree(_, let isCurrent):
-            rowView.mark = isCurrent ? .current : .none
+            rowView.isCurrent = isCurrent
             rowView.takesHover = true
         case .row(let row):
-            rowView.mark = row.isCheckedOut ? .current : .none
+            rowView.isCurrent = row.isCheckedOut
             rowView.takesHover = row.target != nil || node.isExpandable
         }
         return rowView

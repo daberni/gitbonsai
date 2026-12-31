@@ -25,7 +25,7 @@ struct PanelRow: Equatable {
 
 /// A glyph with an optional caption, drawn on the first line of a row.
 struct PanelBadge: Equatable {
-    enum Tone: Equatable { case muted, faint, alert }
+    enum Tone: Equatable { case muted, alert }
 
     let glyph: NSImage
     let label: String?

@@ -16,9 +16,7 @@ final class RepositoryViewModel {
     var state: RepositoryState { loader.state }
 
     /// The row that stands for where the working tree is: its uncommitted changes if there are any, otherwise HEAD.
-    var currentRow: Int? { state.history.rowIndex(of: HistoryRows.wipID) ?? state.headSHA.flatMap { state.history.rowIndex(of: $0) } }
-
-    /// Shared by every worktree, so git still runs there after the shown worktree was removed.
+    var currentRow: Int? { state.history.workingDirectoryRow ?? state.headSHA.flatMap { state.history.rowIndex(of: $0) } }
 
     init(worktree: Worktree, settings: AppSettings, pullRequests: (any PullRequestSource)? = nil) {
         loader = RepositoryLoader(worktree: worktree, historyOrder: settings.historyOrder, pullRequests: pullRequests)

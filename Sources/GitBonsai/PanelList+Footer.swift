@@ -5,15 +5,6 @@ import AppKit
 extension PanelListView {
     // MARK: Scopes
 
-    /// Narrows the list to one scope, or shows everything again with nil.
-    private func selectScope(_ index: Int?) {
-        activeScope = index.flatMap { scopes.indices.contains($0) ? $0 : nil }
-        scopeControl.selectedSegment = (activeScope ?? -1) + 1
-        applyFilter()
-        if !shownRows.isEmpty, selectedID == nil { tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false) }
-        updateFooter()
-    }
-
     /// The switch in the title line: everything, then each scope.
     func rebuildScopeControl() {
         let titles = [String(localized: "panel.filter.all", defaultValue: "All", bundle: .module, comment: "Filter scope of a panel list that searches every field.")] + scopes.map(\.title)
@@ -27,8 +18,12 @@ extension PanelListView {
         scopeControl.selectedSegment = (activeScope ?? -1) + 1
     }
 
+    /// Narrows the list to one scope, or shows everything again.
     @objc func scopeChosen(_ sender: NSSegmentedControl) {
-        selectScope(sender.selectedSegment > 0 ? sender.selectedSegment - 1 : nil)
+        activeScope = sender.selectedSegment > 0 ? sender.selectedSegment - 1 : nil
+        applyFilter()
+        if !shownRows.isEmpty, selectedID == nil { tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false) }
+        updateFooter()
     }
 
     // MARK: Footer

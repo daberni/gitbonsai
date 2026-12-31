@@ -72,7 +72,7 @@ extension RepositoryViewController {
 
     /// Selects the working directory row, where conflicts left by a stash show.
     func showWorkingDirectory() {
-        guard let row = viewModel.state.history.kinds.firstIndex(of: .wip) else { return }
+        guard let row = viewModel.state.history.workingDirectoryRow else { return }
         history.select(row: row, scroll: true)
     }
 
@@ -128,7 +128,7 @@ extension RepositoryViewController {
     private func showComparison(of rows: IndexSet) {
         detail.files.selectedFiles = []
         rightColumn.showsBar = false
-        let wipRow = viewModel.state.history.kinds.firstIndex(of: .wip)
+        let wipRow = viewModel.state.history.workingDirectoryRow
         let commits = rows.filter { $0 != wipRow }.map { viewModel.state.history.commits[$0] }
         let workingTreeBase = wipRow.flatMap { rows.contains($0) } == true && commits.count == 1 ? commits.first : nil
         let panel = detail.showComparison(of: commits, workingTreeBase: workingTreeBase, worktree: viewModel.state.worktree)
@@ -151,7 +151,7 @@ extension RepositoryViewController {
     private func openChangedFilesOnRequest(_ status: RepositoryStatus) {
         guard opensChangedFiles, !status.unstaged.isEmpty else { return }
         opensChangedFiles = false
-        openFiles(status.unstaged.map { FileSelection(path: $0.path, originalPath: nil, source: .unstaged) })
+        openFiles(status.unstaged.map { FileSelection(path: $0.path, source: .unstaged) })
     }
 
     /// A new selection in the history starts without a chosen file; a redraw of the same one keeps it.
