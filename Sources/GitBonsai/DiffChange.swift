@@ -37,7 +37,7 @@ struct DiffChange {
         } else {
             lines.append(selection.path)
         }
-        if let diff, diff.modeChanged, let oldMode = diff.oldMode, let newMode = diff.newMode { lines.append(String(localized: "diff.fileMode", defaultValue: "File mode \("\(oldMode) → \(newMode)")", bundle: .module, comment: "e.g. File mode 100644 → 100755")) }
+        if let sentence = diff?.modeChangeSentence { lines.append(sentence) }
         description = lines.joined(separator: "\n")
     }
 
@@ -61,6 +61,15 @@ struct DiffChange {
         case .unmerged: String(localized: "files.state.conflict", defaultValue: "conflict", bundle: .module, comment: "Note on a file row: the file has unresolved conflicts")
         case .modified, .unmodified: String(localized: "files.state.modified", defaultValue: "modified", bundle: .module, comment: "What happened to a file")
         }
+    }
+}
+
+extension FileDiff {
+    /// The old and the new file mode, such as "100644 → 100755".
+    var modeChangeText: String? { modeChange.map { "\($0.old) → \($0.new)" } }
+
+    var modeChangeSentence: String? {
+        modeChangeText.map { String(localized: "diff.fileMode", defaultValue: "File mode \($0)", bundle: .module, comment: "e.g. File mode 100644 → 100755") }
     }
 }
 

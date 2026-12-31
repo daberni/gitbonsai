@@ -18,7 +18,6 @@ final class UnifiedConflictView: NSView {
         super.init(frame: .zero)
         scroll.drawsBackground = true
         scroll.backgroundColor = Theme.surface0
-        scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
         scroll.contentView.postsBoundsChangedNotifications = true

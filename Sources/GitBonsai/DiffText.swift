@@ -139,12 +139,15 @@ struct DiffText {
 
     /// Whether the text and the room in it are the same, so a view that shows `other` can stay as it is. The room for two sides follows from their lines.
     func hasSameLines(as other: DiffText) -> Bool {
-        let hasSameFiles = files.count == other.files.count && zip(files, other.files).allSatisfy { $0 === $1 }
         let hasSameSpacers = spacers.count == other.spacers.count && zip(spacers, other.spacers).allSatisfy { own, other in
             if case .sides = own.part, case .sides = other.part { return own.line == other.line }
             return own.line == other.line && own.height == other.height
         }
-        return showsBlame == other.showsBlame && hasSameFiles && hasSameSpacers && hasSameText(as: other)
+        return showsBlame == other.showsBlame && hasSameFiles(as: other) && hasSameSpacers && hasSameText(as: other)
+    }
+
+    func hasSameFiles(as other: DiffText) -> Bool {
+        files.count == other.files.count && zip(files, other.files).allSatisfy { $0 === $1 }
     }
 
     func hasSameText(as other: DiffText) -> Bool {
@@ -215,7 +218,7 @@ struct DiffText {
                 marks.add(diff.isNew ? .added : .removed, minY: top, height: positions.y(ofLine: lines.upperBound) - top)
                 continue
             }
-            for block in main.blocks(ofFile: file) { marks.add(main.lines(of: block), from: block.lines.lowerBound, of: positions, at: 0) }
+            for block in main.blocks(ofFile: file) { marks.add(main.lines(of: block), from: block.lines.lowerBound, of: positions) }
             guard let sides, let old, let new else { continue }
             for pair in sides.pairs(ofFile: file) {
                 let top = positions.y(ofLine: sides.pairs[pair].room)
@@ -315,5 +318,10 @@ struct NumberPair: Hashable {
     init(_ line: DiffLine) {
         old = line.oldNumber
         new = line.newNumber
+    }
+
+    /// The place of each of a file's lines; a pair of old and new number occurs once in it.
+    static func places(of lines: [DiffLine]) -> [NumberPair: Int] {
+        Dictionary(lines.enumerated().map { (NumberPair($1), $0) }, uniquingKeysWith: { first, _ in first })
     }
 }

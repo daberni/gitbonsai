@@ -12,7 +12,7 @@ final class StackedDiffBar: BarView {
     let hunkSteps = HunkSteps()
     private let buttons = NSStackView()
     private let trailing = NSStackView()
-    let close = NSButton()
+    let close = CloseButton()
     private var actions: [Action] = []
     private var showsDiffs = false
     private lazy var trailingEdge = trailing.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.Space.m)
@@ -23,13 +23,8 @@ final class StackedDiffBar: BarView {
         super.init(edge: .bottom)
         title.font = Theme.bodyStrong
         title.textColor = Theme.ink
-        let closeSymbol = NSImage.SymbolConfiguration(pointSize: Theme.Icon.small, weight: .medium)
-        close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "diff.toolbar.close", defaultValue: "Close", bundle: .module))?.withSymbolConfiguration(closeSymbol)
-        close.bezelStyle = .rounded
-        close.toolTip = String(localized: "diff.toolbar.closeToolTip", defaultValue: "Close (Esc)", bundle: .module)
         close.target = self
         close.action = #selector(closePressed(_:))
-        close.keyEquivalent = "\u{1b}"
         buttons.orientation = .horizontal
         buttons.spacing = Theme.Space.s
         trailing.orientation = .horizontal

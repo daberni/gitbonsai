@@ -55,8 +55,8 @@ struct DiffGaps: Equatable {
     @discardableResult
     mutating func attach(fileLines lines: [DiffLine]) -> Bool {
         guard !gaps.isEmpty, !lines.isEmpty else { return false }
-        // A line's pair of old and new number occurs once in the file, and a hunk's lines follow each other there.
-        let lineOfNumbers = Dictionary(lines.enumerated().map { (NumberPair($1), $0) }, uniquingKeysWith: { first, _ in first })
+        // A hunk's lines follow each other in the file.
+        let lineOfNumbers = NumberPair.places(of: lines)
         var bounds: [Range<Int>] = []
         for hunk in hunkLines {
             guard let first = hunk.first, let start = lineOfNumbers[NumberPair(first)], start >= (bounds.last?.upperBound ?? 0), start + hunk.count <= lines.count else { return false }
@@ -111,9 +111,9 @@ struct DiffGaps: Equatable {
     }
 
     /// The hunk's lines with the shown lines of the gaps around it.
-    func lines(ofHunk hunk: Int, _ hunkLines: [DiffLine]) -> [DiffLine] {
-        guard gaps.indices.contains(hunk + 1), let above = gaps[hunk].lines, let below = gaps[hunk + 1].lines else { return hunkLines }
-        return Array(fileLines[(above.upperBound - gaps[hunk].up)..<above.upperBound]) + hunkLines + Array(fileLines[below.lowerBound..<(below.lowerBound + gaps[hunk + 1].down)])
+    func lines(ofHunk hunk: Int) -> [DiffLine] {
+        guard gaps.indices.contains(hunk + 1), let above = gaps[hunk].lines, let below = gaps[hunk + 1].lines else { return hunkLines[hunk] }
+        return Array(fileLines[(above.upperBound - gaps[hunk].up)..<above.upperBound]) + hunkLines[hunk] + Array(fileLines[below.lowerBound..<(below.lowerBound + gaps[hunk + 1].down)])
     }
 
     /// The lines of the hunk itself among lines shown with it, as indices into the hunk; lines of the gaps are no part of the hunk and drop out.

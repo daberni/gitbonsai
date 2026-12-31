@@ -23,7 +23,7 @@ final class DiffBlame {
         clear()
         switch result {
         case .success(let blame): shown = blame
-        case .failure(let error): failure = DiffFile.text(of: error)
+        case .failure(let error): failure = error.detailsText
         }
     }
 }
@@ -94,12 +94,7 @@ final class BlameSideColumn: TextViewerSideColumn {
         let blocks = blocks ?? Self.blocks(of: blame.lines)
         self.blocks = blocks
         // The last block that starts at or before the line.
-        var (low, high) = (0, blocks.count)
-        while low < high {
-            let middle = (low + high) / 2
-            if blocks[middle].lines.lowerBound <= index { low = middle + 1 } else { high = middle }
-        }
-        return low > 0 && blocks[low - 1].lines.contains(index) ? blocks[low - 1] : nil
+        return Ascending.last(blocks.count) { blocks[$0].lines.lowerBound <= index }.map { blocks[$0] }
     }
 
     private static func blocks(of lines: [Blame.Line]) -> [Block] {

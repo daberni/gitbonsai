@@ -20,8 +20,6 @@ struct OverviewMarks: Equatable {
 
     private(set) var runs: [Run] = []
 
-    init() {}
-
     /// Appends a row; a row right below the last run of the same kind extends it.
     mutating func add(_ kind: Kind, minY: CGFloat, height: CGFloat) {
         if let last = runs.last, last.kind == kind, abs(last.maxY - minY) < 0.5 {
@@ -31,15 +29,15 @@ struct OverviewMarks: Equatable {
         }
     }
 
-    /// The added and removed lines of `lines`, which start with line `first` of a text whose top is at `y`.
-    mutating func add(_ lines: [DiffLine], from first: Int, of positions: LinePositions, at y: CGFloat) {
+    /// The added and removed lines of `lines`, which start with line `first` of a text that starts at the top.
+    mutating func add(_ lines: [DiffLine], from first: Int, of positions: LinePositions) {
         for (index, line) in lines.enumerated() {
             let kind: Kind? = switch line.kind {
             case .removed: .removed
             case .added: .added
             case .context: nil
             }
-            if let kind { add(kind, minY: y + positions.y(ofLine: first + index), height: positions.height(ofLine: first + index)) }
+            if let kind { add(kind, minY: positions.y(ofLine: first + index), height: positions.height(ofLine: first + index)) }
         }
     }
 }
@@ -53,7 +51,7 @@ final class OverviewRuler: NSView {
         didSet { if marks != oldValue { reflect() } }
     }
     private weak var scroll: NSScrollView?
-    private var width: NSLayoutConstraint?
+    private lazy var width = widthAnchor.constraint(equalToConstant: metrics.rest)
     private var trailing: NSLayoutConstraint?
     /// Keeps the strip clear of a glass panel at the trailing side.
     var trailingInset: CGFloat = 0 { didSet { trailing?.constant = -trailingInset } }
@@ -92,11 +90,9 @@ final class OverviewRuler: NSView {
         defer { inset() }
         translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(self)
-        let width = widthAnchor.constraint(equalToConstant: metrics.rest)
         // The text runs on under the strip, and the scroll view's inset lets its last column scroll out from behind it.
         let gutter = neighbour.trailingAnchor.constraint(equalTo: container.trailingAnchor)
         scroll.automaticallyAdjustsContentInsets = false
-        self.width = width
         let trailing = trailingAnchor.constraint(equalTo: container.trailingAnchor)
         self.trailing = trailing
         NSLayoutConstraint.activate([
@@ -125,7 +121,7 @@ final class OverviewRuler: NSView {
     @objc private func styleChanged(_ notification: Notification) {
         metrics = .current
         scroller.edge = metrics.edge
-        width?.constant = metrics.rest
+        width.constant = metrics.rest
         inset()
         onRestingWidthChange?()
         revealKnob()
@@ -154,7 +150,7 @@ final class OverviewRuler: NSView {
         guard metrics.style == .overlay, !hovering else { return }
         guard Self.flashesKnob else {
             knob.alphaValue = 0
-            width?.constant = metrics.rest
+            width.constant = metrics.rest
             return
         }
         fade = Timer.scheduledTimer(withTimeInterval: Theme.Overview.knobLinger, repeats: false) { [weak self] _ in
@@ -168,7 +164,7 @@ final class OverviewRuler: NSView {
             context.duration = Theme.Overview.knobFade
             context.allowsImplicitAnimation = true
             knob.animator().alphaValue = 0
-            width?.animator().constant = metrics.rest
+            width.animator().constant = metrics.rest
             superview?.layoutSubtreeIfNeeded()
         }
     }
@@ -195,7 +191,7 @@ final class OverviewRuler: NSView {
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Theme.Overview.knobFade
             context.allowsImplicitAnimation = true
-            width?.animator().constant = metrics.hovered
+            width.animator().constant = metrics.hovered
             superview?.layoutSubtreeIfNeeded()
         }
     }
@@ -264,12 +260,12 @@ final class OverviewRuler: NSView {
         capsule.fill()
         NSGraphicsContext.saveGraphicsState()
         capsule.addClip()
-        drawMarks(in: convert(scroller.markArea, from: scroller), track: track, dirtyRect: track)
+        drawMarks(in: convert(scroller.markArea, from: scroller), track: track)
         NSGraphicsContext.restoreGraphicsState()
     }
 
     /// Runs that fall on the same points merge into one rect per kind, so a diff of any length draws at most a few rects per point of height. The document spreads over `area`; a mark that touches either end of it stretches over the rounded end of `track` beyond.
-    func drawMarks(in area: NSRect, track: NSRect, dirtyRect: NSRect) {
+    func drawMarks(in area: NSRect, track: NSRect) {
         let scale = scale(forHeight: area.height)
         guard scale > 0 else { return }
         var pending: (kind: OverviewMarks.Kind, rect: NSRect)?
@@ -279,7 +275,6 @@ final class OverviewRuler: NSView {
             var rect = merged
             if rect.minY <= area.minY { rect = NSRect(x: rect.minX, y: track.minY, width: rect.width, height: rect.maxY - track.minY) }
             if rect.maxY >= area.maxY { rect.size.height = track.maxY - rect.minY }
-            guard rect.intersects(dirtyRect) else { return }
             Self.color(of: kind).withAlphaComponent(Theme.Overview.markTint).setFill()
             rect.fill()
         }
@@ -313,15 +308,10 @@ final class OverviewRuler: NSView {
     /// Centres the document point under `y` of the strip in the scroll view, kept inside the document.
     func scroll(toStripY y: CGFloat) {
         let area = convert(scroller.markArea, from: scroller)
-        scroll(toFraction: area.height > 0 ? (y - area.minY) / area.height : 0, trackHeight: area.height)
-    }
-
-    /// Centres the document point at `fraction` of a track `trackHeight` tall, kept inside the document.
-    func scroll(toFraction fraction: CGFloat, trackHeight: CGFloat) {
-        let scale = scale(forHeight: trackHeight)
+        let scale = scale(forHeight: area.height)
         guard scale > 0, let scroll else { return }
         let clip = scroll.contentView
-        let target = fraction * trackHeight / scale - clip.bounds.height / 2
+        let target = (y - area.minY) / scale - clip.bounds.height / 2
         let top = min(max(0, target), max(0, documentHeight - clip.bounds.height))
         clip.scroll(to: NSPoint(x: clip.bounds.minX, y: top))
         scroll.reflectScrolledClipView(clip)
@@ -357,8 +347,7 @@ final class OverviewScroller: NSScroller {
         let point = convert(event.locationInWindow, from: nil)
         let part = testPart(point)
         guard let ruler, part == .decrementPage || part == .incrementPage else { return super.mouseDown(with: event) }
-        let area = markArea
-        ruler.scroll(toFraction: area.height > 0 ? (point.y - area.minY) / area.height : 0, trackHeight: area.height)
+        ruler.scroll(toStripY: ruler.convert(point, from: self).y)
     }
 }
 

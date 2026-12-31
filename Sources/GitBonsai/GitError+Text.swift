@@ -2,6 +2,11 @@ import Foundation
 import GitEngine
 
 /// The app's words for a failed git command: one sentence of what happened, with git's own output kept as details.
+extension Error {
+    /// Git's own message where git failed, else what the system says.
+    var detailsText: String { (self as? GitError)?.details ?? localizedDescription }
+}
+
 extension GitError {
     /// "Commit 11f8174 “Add an ETP tab” could not be applied.", the commit as a pill; the subject is prose and keeps its quotes.
     var summary: RefString {

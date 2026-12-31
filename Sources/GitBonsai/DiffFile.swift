@@ -20,7 +20,7 @@ final class DiffFile {
     /// The settings the file was read with.
     private(set) var mode = DiffMode.diff
     private(set) var imageMode = ImageDiffMode.sideBySide
-    private(set) var style = DiffLineStyle(options: DiffOptions())
+    private(set) var style = DiffLineStyle()
     /// Every line of the file: the "Whole file" mode shows them, the diff modes the unchanged ones around its hunks on request.
     private(set) var fileLines: [DiffLine] = []
     /// The unchanged lines a diff shows around its hunks.
@@ -56,11 +56,11 @@ final class DiffFile {
             diff = read.diff
             images = read.images.flatMap { sides in read.diff.flatMap { ImageDiffLoader.content(of: sides, diff: $0) } }
             lines = read.full?.hunks.flatMap(\.lines) ?? []
-            message = read.onlyLeftOut ? Self.leftOutMessage : read.diff?.hunks.isEmpty == false && read.diff?.isBinary == false ? nil : Self.message(for: read.diff, encoding: read.encoding)
+            message = read.onlyLeftOut ? Self.leftOutMessage : read.diff?.hunks.isEmpty == false ? nil : Self.message(for: read.diff, encoding: read.encoding)
         case .failure(let error):
             diff = nil
             images = nil
-            message = Self.failure(Self.text(of: error))
+            message = Self.failure(error.detailsText)
         }
         // Lines read anew may stand elsewhere than those blamed before.
         if !isSameFile || lines != fileLines || blame.failure != nil { blame.clear() }
@@ -119,14 +119,14 @@ final class DiffFile {
         } else {
             .hunks
         }
-        needsColours = lineCount > 0
+        needsColours = hasLines
     }
 
-    private var lineCount: Int {
+    private var hasLines: Bool {
         switch content {
-        case .hunks: diff?.hunks.count ?? 0
-        case .wholeFile: fileLines.count
-        case .images, .message: 0
+        case .hunks: diff?.hunks.isEmpty == false
+        case .wholeFile: true
+        case .images, .message: false
         }
     }
 
@@ -169,8 +169,8 @@ final class DiffFile {
     /// The line of the whole file each hunk starts with.
     var hunkStarts: [(hunk: Int, line: Int)] {
         guard !showsBlame, let diff else { return [] }
-        // A hunk starts with the same line in both modes, and a line's pair of old and new number occurs once in the file.
-        let lineOfNumbers = Dictionary(fileLines.enumerated().map { (NumberPair($1), $0) }, uniquingKeysWith: { first, _ in first })
+        // A hunk starts with the same line in both modes.
+        let lineOfNumbers = NumberPair.places(of: fileLines)
         return diff.hunks.enumerated().compactMap { index, hunk in
             hunk.lines.first.flatMap { lineOfNumbers[NumberPair($0)] }.map { (index, $0) }
         }
@@ -179,7 +179,7 @@ final class DiffFile {
     /// The lines of a hunk, with the unchanged lines shown around it.
     func shownLines(ofHunk hunk: Int) -> [DiffLine] {
         guard let diff, diff.hunks.indices.contains(hunk) else { return [] }
-        return gaps.lines(ofHunk: hunk, diff.hunks[hunk].lines)
+        return gaps.lines(ofHunk: hunk)
     }
 
     /// The added and removed lines among the shown `lines` of a hunk, as indices into the hunk; context lines, and the unchanged lines shown around the hunk, take no part in a line action.
@@ -208,11 +208,6 @@ final class DiffFile {
 
     // MARK: Messages
 
-    static func text(of error: any Error) -> String {
-        guard let gitError = error as? GitError else { return error.localizedDescription }
-        return gitError.details ?? gitError.localizedDescription
-    }
-
     static func failure(_ message: String, title: String = String(localized: "diff.failed.title", defaultValue: "The diff could not be read", bundle: .module)) -> EmptyStateView.Content {
         let retry = EmptyStateView.Content.Action(title: String(localized: "diff.failed.retry", defaultValue: "Retry", bundle: .module, comment: "Button below a diff that could not be read"), identifier: "diff.retry")
         return EmptyStateView.Content(title: title, detail: [message], detailIsCode: true, toolTip: message, action: retry)
@@ -236,13 +231,12 @@ final class DiffFile {
             return EmptyStateView.Content(title: String(localized: "diff.binary.textTitle", defaultValue: "\(encoding.name) Text", bundle: .module, comment: "Title for a text file in a wide encoding git treats as binary, e.g. UTF-16 LE Text"), detail: detail, toolTip: attribute)
         }
         if diff.isBinary { return EmptyStateView.Content(title: String(localized: "diff.binary.title", defaultValue: "Binary File", bundle: .module), detail: [String(localized: "diff.binary.detail", defaultValue: "No text comparison possible", bundle: .module)]) }
-        let modes = diff.modeChanged ? diff.oldMode.flatMap { old in diff.newMode.map { "\(old) → \($0)" } } : nil
         if let oldPath = diff.oldPath {
             let title = diff.isCopy ? String(localized: "diff.empty.copied", defaultValue: "Copied, content unchanged", bundle: .module) : String(localized: "diff.empty.renamed", defaultValue: "Renamed, content unchanged", bundle: .module)
-            let detail = [oldPath, "→ \(diff.path)"] + (modes.map { [String(localized: "diff.fileMode", defaultValue: "File mode \($0)", bundle: .module, comment: "e.g. File mode 100644 → 100755")] } ?? [])
+            let detail = [oldPath, "→ \(diff.path)"] + [diff.modeChangeSentence].compactMap { $0 }
             return EmptyStateView.Content(title: title, detail: detail, detailIsCode: true, toolTip: "\(oldPath) → \(diff.path)")
         }
-        if let modes { return EmptyStateView.Content(title: String(localized: "diff.empty.modeOnly", defaultValue: "Only the file mode changed", bundle: .module), detail: [modes], detailIsCode: true) }
+        if let modes = diff.modeChangeText { return EmptyStateView.Content(title: String(localized: "diff.empty.modeOnly", defaultValue: "Only the file mode changed", bundle: .module), detail: [modes], detailIsCode: true) }
         if diff.isNew { return EmptyStateView.Content(title: String(localized: "diff.empty.added", defaultValue: "Empty file added", bundle: .module)) }
         if diff.isDeleted { return EmptyStateView.Content(title: String(localized: "diff.empty.deleted", defaultValue: "Empty file deleted", bundle: .module)) }
         return EmptyStateView.Content(title: String(localized: "diff.empty.noChanges", defaultValue: "No changes", bundle: .module))

@@ -42,7 +42,7 @@ final class DiffHeaderView: BarView {
     private let fileAction = NSButton()
     let save = NSButton()
     let done = NSButton()
-    let close = NSButton()
+    let close = CloseButton()
     private let leading: NSStackView
     private let trailing: NSStackView
     private let minimumTitle: NSLayoutConstraint
@@ -65,13 +65,8 @@ final class DiffHeaderView: BarView {
             onImageModeChange?(offeredImageModes[index])
         }
         want(imageModes, false)
-        let closeSymbol = NSImage.SymbolConfiguration(pointSize: Theme.Icon.small, weight: .medium)
-        close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "diff.toolbar.close", defaultValue: "Close", bundle: .module))?.withSymbolConfiguration(closeSymbol)
-        close.bezelStyle = .rounded
-        close.toolTip = String(localized: "diff.toolbar.closeToolTip", defaultValue: "Close (Esc)", bundle: .module)
         close.target = self
         close.action = #selector(closeDiff(_:))
-        close.keyEquivalent = "\u{1b}"
         fileAction.bezelStyle = .rounded
         fileAction.target = self
         fileAction.action = #selector(runFileAction(_:))
@@ -135,12 +130,10 @@ final class DiffHeaderView: BarView {
             if picker.isCollapsed { missing -= picker.expandedWidth - picker.collapsedWidth }
         }
         missing -= titleWidth - minimumTitle.constant
-        for (group, stack) in [([stat], leading), ([badge], leading), ([edit], trailing), ([toggles], trailing), ([hunkSteps], trailing), ([fileAction], trailing), ([modes], trailing)] as [([NSView], NSStackView)] {
+        for (view, stack) in [(stat, leading), (badge, leading), (edit, trailing), (toggles, trailing), (hunkSteps, trailing), (fileAction, trailing), (modes, trailing)] as [(NSView, NSStackView)] where isWanted(view) {
             let isHidden = missing > 0
-            for view in group where isWanted(view) {
-                if isHidden { missing -= ((view as? ModePicker)?.collapsedWidth ?? view.fittingSize.width) + gap(after: view, in: stack) }
-                if view.isHidden != isHidden { view.isHidden = isHidden }
-            }
+            if isHidden { missing -= ((view as? ModePicker)?.collapsedWidth ?? view.fittingSize.width) + gap(after: view, in: stack) }
+            if view.isHidden != isHidden { view.isHidden = isHidden }
         }
     }
 
@@ -186,12 +179,12 @@ final class DiffHeaderView: BarView {
         case .revisions(let base, let target): badge.text = "\(base.short) → \(target.short)"
         case .unstaged: badge.text = String(localized: "files.state.unstaged", defaultValue: "unstaged", bundle: .module, comment: "Badge on a diff of unstaged changes")
         case .staged: badge.text = String(localized: "files.state.staged", defaultValue: "staged", bundle: .module, comment: "Badge on a diff of staged changes")
-        case .untracked, .added: badge.text = String(localized: "files.state.untracked", defaultValue: "untracked", bundle: .module, comment: "Note on a file row: a file git does not track yet")
+        case .untracked, .added: badge.text = change.word
         case .workingTree(let base): badge.text = String(localized: "diff.badge.toWorkingDirectory", defaultValue: "\(base.short) → Working Directory", bundle: .module, comment: "Badge on a diff of a commit against the working directory; the argument is the commit's short SHA.")
         }
         stat.attributedStringValue = blames ? NSAttributedString() : diff.map { FileRowView.statText($0.stat) } ?? NSAttributedString()
         // Binary files and files without changes have nothing to show in full.
-        let hasLines = diff.map { !$0.isBinary && !$0.hunks.isEmpty } ?? false
+        let hasLines = diff?.hunks.isEmpty == false
         // A renamed file without other changes has no hunks but lines to blame.
         let canBlame = offersBlame && diff?.hasText == true
         want(modes, hasLines || canBlame)

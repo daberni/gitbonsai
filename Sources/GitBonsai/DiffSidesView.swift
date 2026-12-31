@@ -89,7 +89,6 @@ final class DiffSidesView: NSView {
 
     func show(_ sides: DiffSides) {
         self.sides = sides
-        tops = []
         adjusting {
             old.show(sides.old, spacers: spacers(of: .old))
             new.show(sides.new, spacers: spacers(of: .new))
@@ -115,13 +114,7 @@ final class DiffSidesView: NSView {
     }
 
     /// The room each pair needs.
-    var pairHeights: [CGFloat] {
-        guard let sides else { return [] }
-        return sides.pairs.indices.map { pair in
-            let heights = sides.heights(ofPair: pair, old: old.viewer.linePositions, new: new.viewer.linePositions)
-            return max(heights.old, heights.new)
-        }
-    }
+    var pairHeights: [CGFloat] { sides?.pairs.indices.map(height(ofPair:)) ?? [] }
 
     /// Puts the pairs where the main text keeps room for them.
     func place(at tops: [CGFloat], height: CGFloat) {
@@ -262,7 +255,6 @@ final class DiffSidesView: NSView {
 
     /// The pairs in view with their room in this view's coordinates.
     fileprivate var visiblePairs: [(pair: Int, rect: CGRect)] {
-        guard sides != nil, !tops.isEmpty else { return [] }
         let top = old.viewer.topOffset
         var pair = Ascending.last(tops.count) { tops[$0] <= top } ?? 0
         var result: [(Int, CGRect)] = []
@@ -324,7 +316,7 @@ private final class DiffBandsView: NSView {
         for (pair, rect) in sidesView.visiblePairs {
             Theme.surface1.setFill()
             CGRect(x: 0, y: rect.minY, width: bounds.width, height: rect.height).fill()
-            for change in sides.changedLines(ofPair: pair) {
+            for change in sides.pairs[pair].changes {
                 let old = end(at: change.old, in: sidesView.old.viewer)
                 let new = end(at: change.new, in: sidesView.new.viewer)
                 guard max(old.bottom, new.bottom) >= 0, min(old.top, new.top) <= bounds.maxY else { continue }

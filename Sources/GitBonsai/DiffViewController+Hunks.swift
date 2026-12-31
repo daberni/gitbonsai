@@ -87,11 +87,10 @@ extension DiffViewController {
         guard !changed.isEmpty, let hunk = lines.keys.first, let (file, diff, _) = content(ofHunk: hunk) else { return }
         let selection = file.selection
         if discarding {
-            guard selection.isStageable else { return }
             staging.discard(lines: changed, of: diff, in: selection.source)
         } else if selection.isUnstageable {
             staging.unstage(lines: changed, of: diff)
-        } else if selection.isStageable {
+        } else {
             staging.stage(lines: changed, of: diff, in: selection.source)
         }
     }

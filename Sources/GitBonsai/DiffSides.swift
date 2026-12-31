@@ -13,7 +13,7 @@ struct DiffSides {
         /// By the hunk's shown lines.
         fileprivate let ranges: [ChangedRange]
         /// The same ranges as lines of the old and the new column.
-        fileprivate let changes: [(old: Range<Int>, new: Range<Int>)]
+        let changes: [(old: Range<Int>, new: Range<Int>)]
     }
 
     /// A change by the heights of its lines on both sides and how far down the hunk it starts on each.
@@ -46,9 +46,6 @@ struct DiffSides {
             Change(oldStart: old.y(ofLine: change.old.lowerBound) - oldTop, newStart: new.y(ofLine: change.new.lowerBound) - newTop, old: old.height(ofLines: change.old), new: new.height(ofLines: change.new))
         }
     }
-
-    /// The lines of a change on both sides, for the band between them.
-    func changedLines(ofPair pair: Int) -> [(old: Range<Int>, new: Range<Int>)] { pairs[pair].changes }
 
     // MARK: Selection
 

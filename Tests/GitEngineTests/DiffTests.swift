@@ -88,9 +88,8 @@ final class DiffTests: XCTestCase {
 
         let diff = try XCTUnwrapAsync(await fixture.worktree.diff(of: "run.sh", in: .staged))
         XCTAssertEqual(diff.change, .modified)
-        XCTAssertEqual(diff.oldMode, "100644")
-        XCTAssertEqual(diff.newMode, "100755")
-        XCTAssertTrue(diff.modeChanged)
+        XCTAssertEqual(diff.modeChange?.old, "100644")
+        XCTAssertEqual(diff.modeChange?.new, "100755")
         XCTAssertTrue(diff.hunks.isEmpty)
         XCTAssertNil(diff.similarity)
     }

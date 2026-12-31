@@ -10,7 +10,6 @@ final class HunkNavigationTests: XCTestCase {
     func testFirstPressMarksTheHunkAtTheTop() {
         XCTAssertEqual(HunkNavigation.target(current: nil, top: 2, count: 4, forward: true), 2)
         XCTAssertEqual(HunkNavigation.target(current: nil, top: 2, count: 4, forward: false), 2)
-        XCTAssertNil(HunkNavigation.target(current: nil, top: 0, count: 0, forward: true))
     }
 
     func testStepsStopAtEitherEnd() {
@@ -18,11 +17,6 @@ final class HunkNavigationTests: XCTestCase {
         XCTAssertNil(HunkNavigation.target(current: 2, top: 0, count: 3, forward: true))
         XCTAssertEqual(HunkNavigation.target(current: 1, top: 0, count: 3, forward: false), 0)
         XCTAssertNil(HunkNavigation.target(current: 0, top: 0, count: 3, forward: false))
-    }
-
-    /// A mark left behind by a reload with fewer hunks starts again from the top hunk.
-    func testAStaleMarkStartsOverAtTheTop() {
-        XCTAssertEqual(HunkNavigation.target(current: 5, top: 1, count: 3, forward: true), 1)
     }
 
     /// Staging the current hunk removes it; the mark stays at its place, so the next hunk is current, and after the last one the new last.

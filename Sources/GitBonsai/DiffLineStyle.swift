@@ -5,7 +5,7 @@ import GitEngine
 /// How the lines of one diff are drawn: the changed part of each paired line, a notice for a line ending conversion, and the options such as invisible characters.
 @MainActor
 struct DiffLineStyle {
-    var options: DiffOptions
+    var options = DiffOptions()
     /// The changed part of each paired line, by hunk and line index, or by line index of the whole file.
     private var hunkChanges: [[Int: IntralineChange]] = []
     private var fileChanges: [Int: IntralineChange] = [:]
@@ -13,10 +13,6 @@ struct DiffLineStyle {
     private var lineEndingConversion: (from: LineEnding, to: LineEnding)?
     /// Syntax colours of the hunks' lines, once both versions of the file are parsed.
     var syntax: DiffSyntax?
-
-    init(options: DiffOptions) {
-        self.options = options
-    }
 
     /// Pairs the lines of a newly read diff; linear in the length of the paired lines.
     mutating func prepare(diff: FileDiff?, fileLines: [DiffLine]) {

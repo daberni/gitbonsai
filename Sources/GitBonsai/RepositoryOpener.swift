@@ -72,7 +72,7 @@ struct RepositoryOpener {
         let alert = NSAlert()
         alert.messageText = String(localized: "repository.open.failedTitle", defaultValue: "\(failures.count) folders couldn't be opened", bundle: .module)
         alert.informativeText = failures.map { path, error in
-            Self.knownReason(error, folder: path) ?? String(localized: "repository.open.failedInfo", defaultValue: "\(path.abbreviated): \(Self.details(error))", bundle: .module, comment: "A folder that could not be opened; the arguments are its path and git's error output")
+            Self.knownReason(error, folder: path) ?? String(localized: "repository.open.failedInfo", defaultValue: "\(path.abbreviated): \(error.detailsText)", bundle: .module, comment: "A folder that could not be opened; the arguments are its path and git's error output")
         }.joined(separator: "\n\n")
         alert.beginSheetModal(for: window)
     }
@@ -80,7 +80,7 @@ struct RepositoryOpener {
     /// What the tab of a folder that could not be opened shows; a click on its button tries again.
     static func placeholder(for error: any Error, folder: FilePath) -> EmptyStateView.Content {
         let known = knownReason(error, folder: folder)
-        let reason = known ?? details(error)
+        let reason = known ?? error.detailsText
         let retry = EmptyStateView.Content.Action(title: String(localized: "diff.failed.retry", defaultValue: "Retry", bundle: .module), identifier: "tab.retry")
         return EmptyStateView.Content(title: String(localized: "window.tabs.unopenedTitle", defaultValue: "The repository couldn't be opened", bundle: .module, comment: "In a tab whose folder could not be opened, above the reason"), detail: reason.split(whereSeparator: \.isNewline).map(String.init), detailIsCode: known == nil, toolTip: reason, action: retry)
     }
@@ -90,9 +90,5 @@ struct RepositoryOpener {
         if error is MissingWorkingDirectory { return String(localized: "repository.open.missingInfo", defaultValue: "\(folder.abbreviated) no longer exists.", bundle: .module) }
         if (error as? GitError)?.kind == .notARepository { return String(localized: "repository.open.notRepositoryInfo", defaultValue: "\(folder.abbreviated) isn't inside a repository.", bundle: .module) }
         return nil
-    }
-
-    private static func details(_ error: any Error) -> String {
-        (error as? GitError)?.details ?? error.localizedDescription
     }
 }

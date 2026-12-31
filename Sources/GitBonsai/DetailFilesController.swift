@@ -241,8 +241,7 @@ final class DetailFilesController {
 
     /// In place of the file count when git could not read the files.
     static func failureText(_ error: any Error) -> String {
-        let reason = (error as? GitError)?.details ?? error.localizedDescription
-        return String(localized: "detail.files.failed", defaultValue: "The files could not be read: \(reason)", bundle: .module, comment: "In place of a commit's file count; the argument is git's error output")
+        String(localized: "detail.files.failed", defaultValue: "The files could not be read: \(error.detailsText)", bundle: .module, comment: "In place of a commit's file count; the argument is git's error output")
     }
 
     /// "3 files · +18 −9", the counts left out until they are known.

@@ -72,7 +72,7 @@ final class ConflictHeaderView: BarView {
     private static let nonConflictingSides: [Set<ConflictSide>] = [[.ours], [.ours, .theirs], [.theirs]]
     private let wholeFile = NSPopUpButton(frame: .zero, pullsDown: true)
     let markResolved = PushButton(String(localized: "conflict.markResolved", defaultValue: "Mark resolved", bundle: .module, comment: "Button that writes the result of a conflicted file and stages it"), role: .primary)
-    private let close = NSButton()
+    private let close = CloseButton()
     private let leading = NSStackView()
     private let trailing = NSStackView()
     /// The elements `show` made visible that give way when the bar is too narrow; nothing is squeezed.
@@ -144,13 +144,8 @@ final class ConflictHeaderView: BarView {
         nonConflicting.toolTip = String(localized: "conflict.nonConflicting.toolTip", defaultValue: "Put the changes only one side made back into the result", bundle: .module, comment: "Tooltip of the segments that take the non-conflicting changes of one or both sides")
         markResolved.target = self
         markResolved.action = #selector(runMarkResolved(_:))
-        let closeSymbol = NSImage.SymbolConfiguration(pointSize: Theme.Icon.small, weight: .medium)
-        close.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "diff.toolbar.close", defaultValue: "Close", bundle: .module))?.withSymbolConfiguration(closeSymbol)
-        close.bezelStyle = .rounded
-        close.toolTip = String(localized: "diff.toolbar.closeToolTip", defaultValue: "Close (Esc)", bundle: .module)
         close.target = self
         close.action = #selector(goBack(_:))
-        close.keyEquivalent = "\u{1b}"
         leading.spacing = Theme.Space.m
         trailing.spacing = Theme.Space.s
         for stack in [leading, trailing] {

@@ -64,7 +64,7 @@ final class FileHistoryListView: NSView, NSTableViewDataSource, NSTableViewDeleg
     private static func emptyContent(_ phase: FileHistoryModel.Phase, hasEntries: Bool) -> EmptyStateView.Content? {
         switch phase {
         case .failed(let error):
-            let message = DiffFile.text(of: error)
+            let message = error.detailsText
             let retry = EmptyStateView.Content.Action(title: String(localized: "diff.failed.retry", defaultValue: "Retry", bundle: .module), identifier: "fileHistory.retry")
             return EmptyStateView.Content(title: String(localized: "files.history.failed", defaultValue: "The history could not be read", bundle: .module), detail: [message], detailIsCode: true, toolTip: message, action: retry)
         case .loading: return hasEntries ? nil : EmptyStateView.Content(title: String(localized: "history.status.loading", defaultValue: "Loading…", bundle: .module))

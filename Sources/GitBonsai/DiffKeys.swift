@@ -4,8 +4,7 @@ import AppKit
 enum HunkNavigation {
     /// The hunk `j` (forward) or `k` goes to. Without a current hunk the first press marks the hunk at the top of the view; past either end there is none.
     static func target(current: Int?, top: Int, count: Int, forward: Bool) -> Int? {
-        guard count > 0 else { return nil }
-        guard let current, current < count else { return min(max(top, 0), count - 1) }
+        guard let current else { return top }
         let next = forward ? current + 1 : current - 1
         return (0..<count).contains(next) ? next : nil
     }

@@ -83,7 +83,7 @@ final class DiffGapView: NSView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let area { removeTrackingArea(area) }
-        let tracking = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .cursorUpdate, .activeInKeyWindow, .inVisibleRect], owner: self)
+        let tracking = LinkCursor.trackingArea(for: self)
         addTrackingArea(tracking)
         area = tracking
     }

@@ -9,8 +9,8 @@ final class ImageDiffView: NSView {
     let opacity = NSSlider(value: T.initialOpacity, minValue: 0, maxValue: 1, target: nil, action: nil)
     let loadButton = NSButton()
     private let controls = NSStackView()
-    private var canvasLeading: NSLayoutConstraint!
-    private var canvasTrailing: NSLayoutConstraint!
+    private lazy var canvasLeading = canvas.leadingAnchor.constraint(equalTo: leadingAnchor)
+    private lazy var canvasTrailing = canvas.trailingAnchor.constraint(equalTo: trailingAnchor)
     /// Room glass panels cover at the sides; the ground runs underneath, the images and their controls keep between the panels.
     var sideInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0) {
         didSet {
@@ -33,12 +33,7 @@ final class ImageDiffView: NSView {
         controls.spacing = Theme.Space.m
         controls.addArrangedSubview(opacity)
         controls.addArrangedSubview(loadButton)
-        for subview in [canvas, controls] as [NSView] {
-            subview.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(subview)
-        }
-        canvasLeading = canvas.leadingAnchor.constraint(equalTo: leadingAnchor)
-        canvasTrailing = canvas.trailingAnchor.constraint(equalTo: trailingAnchor)
+        addConstrainedSubviews([canvas, controls])
         NSLayoutConstraint.activate([
             canvas.topAnchor.constraint(equalTo: topAnchor),
             canvasLeading,
@@ -53,10 +48,8 @@ final class ImageDiffView: NSView {
 
     func show(old: ImageSideState, new: ImageSideState, mode: ImageDiffMode) {
         canvas.show(old: old, new: new, mode: mode)
-        opacity.isHidden = canvas.drawnMode != .onionSkin
-        opacity.doubleValue = canvas.opacity
+        opacity.isHidden = mode != .onionSkin
         loadButton.isHidden = !canvas.hasLargeSide
-        controls.isHidden = opacity.isHidden && loadButton.isHidden
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -76,15 +69,9 @@ final class ImageCanvasView: NSView {
     private var mode = ImageDiffMode.sideBySide
     var opacity = T.initialOpacity { didSet { needsDisplay = true } }
     /// The swipe line as a share of the image frame's width; left of it the old image, right of it the new one.
-    var swipe = T.initialSwipe { didSet { needsDisplay = true } }
+    private var swipe = T.initialSwipe { didSet { needsDisplay = true } }
 
     override var isFlipped: Bool { true }
-
-    /// Swipe and onion skin need an image on both sides; otherwise both are shown side by side.
-    var drawnMode: ImageDiffMode {
-        guard case .image = old, case .image = new else { return .sideBySide }
-        return mode == .text ? .sideBySide : mode
-    }
 
     var hasLargeSide: Bool {
         [old, new].contains { if case .tooLarge = $0 { true } else { false } }
@@ -103,7 +90,7 @@ final class ImageCanvasView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let area = bounds.insetBy(dx: T.padding, dy: T.padding)
         guard area.width > 0, area.height > 0 else { return }
-        switch drawnMode {
+        switch mode {
         case .swipe, .onionSkin: drawOverlay(in: area)
         case .sideBySide, .text: drawSideBySide(in: area)
         }
@@ -160,7 +147,7 @@ final class ImageCanvasView: NSView {
         Self.drawChecker(in: frame)
         let oldRect = Self.fit(before.size, in: frame)
         let newRect = Self.fit(after.size, in: frame)
-        if drawnMode == .onionSkin {
+        if mode == .onionSkin {
             before.image.draw(in: oldRect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             after.image.draw(in: newRect, from: .zero, operation: .sourceOver, fraction: opacity, respectFlipped: true, hints: nil)
         } else {
@@ -264,7 +251,7 @@ final class ImageCanvasView: NSView {
 
     /// Follows the mouse in a tracking loop until the button is released, so the line moves with the drag wherever the pointer goes.
     override func mouseDown(with event: NSEvent) {
-        guard drawnMode == .swipe else { return }
+        guard mode == .swipe else { return }
         moveSwipe(to: event)
         while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             moveSwipe(to: next)
@@ -273,12 +260,12 @@ final class ImageCanvasView: NSView {
     }
 
     private func moveSwipe(to event: NSEvent) {
-        guard drawnMode == .swipe, swipeFrame.width > 0 else { return }
+        guard mode == .swipe, swipeFrame.width > 0 else { return }
         let x = convert(event.locationInWindow, from: nil).x
         swipe = min(1, max(0, (x - swipeFrame.minX) / swipeFrame.width))
     }
 
     override func resetCursorRects() {
-        if drawnMode == .swipe { addCursorRect(swipeFrame, cursor: .resizeLeftRight) }
+        if mode == .swipe { addCursorRect(swipeFrame, cursor: .resizeLeftRight) }
     }
 }

@@ -3,14 +3,14 @@ import AppKit
 
 /// Settings of how text shows in a diff, one click away: segments that stay pressed while they are on.
 final class DiffToggles: NSSegmentedControl {
-    enum Toggle: CaseIterable {
+    /// In the order of the segments.
+    enum Toggle: Int, CaseIterable {
         case invisibles
         case whitespace
         case wrapping
     }
 
     var onChange: ((Toggle, Bool) -> Void)?
-    private let toggles = Toggle.allCases
 
     init() {
         super.init(frame: .zero)
@@ -18,17 +18,16 @@ final class DiffToggles: NSSegmentedControl {
         target = self
         action = #selector(change(_:))
         setAccessibilityIdentifier("diff.toggles")
-        segmentCount = toggles.count
-        for (index, toggle) in toggles.enumerated() {
+        segmentCount = Toggle.allCases.count
+        for toggle in Toggle.allCases {
             let (image, title, command): (NSImage?, String, String?) = switch toggle {
             case .invisibles: (NSImage(systemSymbolName: "paragraphsign", accessibilityDescription: nil), String(localized: "diff.options.invisibles", defaultValue: "Show invisible characters", bundle: .module, comment: "Diff option: mark tabs, trailing spaces, line endings and characters without a glyph"), nil)
             case .whitespace: (NSImage.ignoreWhitespace.sized(Theme.Icon.regular), String(localized: "diff.options.ignoreWhitespace", defaultValue: "Ignore whitespace", bundle: .module, comment: "Diff option: leave out every whitespace difference, git diff -w"), "git diff -w --ignore-cr-at-eol")
             case .wrapping: (NSImage.wrapLines.sized(Theme.Icon.regular), String(localized: "command.wrapLines.title", defaultValue: "Wrap lines", bundle: .module), nil)
             }
             image?.accessibilityDescription = title
-            setImage(image, forSegment: index)
-            setToolTip([title, command].compactMap { $0 }.joined(separator: "\n"), forSegment: index)
-            setSelected(false, forSegment: index)
+            setImage(image, forSegment: toggle.rawValue)
+            setToolTip([title, command].compactMap { $0 }.joined(separator: "\n"), forSegment: toggle.rawValue)
         }
     }
 
@@ -41,18 +40,16 @@ final class DiffToggles: NSSegmentedControl {
     }
 
     func set(_ toggle: Toggle, on isOn: Bool) {
-        guard let index = toggles.firstIndex(of: toggle) else { return }
-        setSelected(isOn, forSegment: index)
+        setSelected(isOn, forSegment: toggle.rawValue)
     }
 
     func setEnabled(_ isEnabled: Bool, for toggle: Toggle) {
-        guard let index = toggles.firstIndex(of: toggle) else { return }
-        setEnabled(isEnabled, forSegment: index)
+        setEnabled(isEnabled, forSegment: toggle.rawValue)
     }
 
     @objc private func change(_ sender: Any?) {
-        guard toggles.indices.contains(selectedSegment) else { return }
-        onChange?(toggles[selectedSegment], isSelected(forSegment: selectedSegment))
+        guard let toggle = Toggle(rawValue: selectedSegment) else { return }
+        onChange?(toggle, isSelected(forSegment: selectedSegment))
     }
 }
 

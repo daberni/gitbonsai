@@ -164,9 +164,8 @@ final class DiffTextView: NSView {
 
     private func replaceText(with new: DiffText, restarted: [DiffFile]) {
         let place = place(in: new, restarted: restarted)
-        let hasSameFiles = new.files.count == text.files.count && zip(new.files, text.files).allSatisfy { $0 === $1 }
         // The same files keep a selection the change of their text comes after, as when the row after the last hunk leaves.
-        let selections = hasSameFiles || new.hasSameText(as: text) ? panes.map(KeptSelection.init) : []
+        let selections = new.hasSameFiles(as: text) || new.hasSameText(as: text) ? panes.map(KeptSelection.init) : []
         removeViews()
         sidesView?.clear()
         text = new
@@ -555,18 +554,21 @@ final class DiffTextView: NSView {
 
     private func placeStickyHeader(top: CGFloat) {
         let positions = viewer.linePositions
-        var pin: StickyHeaderLayout.Pin?
+        // Where the pinned header's top is, in the text; nil while the hunk's own header is in view.
+        var pinned: CGFloat?
         if let hunk = topHunk, text.hunks[hunk].hasHeader {
             let lines = text.lines(ofHunk: hunk)
-            pin = StickyHeaderLayout.pin(top: top, offsets: [positions.y(ofLine: lines.lowerBound)], end: positions.y(ofLine: lines.upperBound), headerHeight: Theme.Diff.hunkHeight)
-            if pin != nil, stickyHunk != hunk {
+            let end = positions.y(ofLine: lines.upperBound)
+            // The next header pushes it up.
+            if top > positions.y(ofLine: lines.lowerBound), top < end { pinned = min(top, end - Theme.Diff.hunkHeight) }
+            if pinned != nil, stickyHunk != hunk {
                 stickyHunk = hunk
                 configureStickyHeader()
             }
         }
-        stickyHeader.isHidden = pin == nil
-        guard let pin else { return stickyHunk = nil }
-        stickyHeader.frame = CGRect(x: 0, y: pin.y - top, width: overlay.bounds.width, height: Theme.Diff.hunkHeight)
+        stickyHeader.isHidden = pinned == nil
+        guard let pinned else { return stickyHunk = nil }
+        stickyHeader.frame = CGRect(x: 0, y: pinned - top, width: overlay.bounds.width, height: Theme.Diff.hunkHeight)
         inset(stickyHeader)
     }
 

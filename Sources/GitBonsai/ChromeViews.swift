@@ -25,6 +25,20 @@ extension NSAttributedString {
     }
 }
 
+/// The ✕ at the end of a diff's or conflict's bar, which Esc presses too.
+final class CloseButton: NSButton {
+    init() {
+        super.init(frame: .zero)
+        let symbol = NSImage.SymbolConfiguration(pointSize: Theme.Icon.small, weight: .medium)
+        image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "diff.toolbar.close", defaultValue: "Close", bundle: .module))?.withSymbolConfiguration(symbol)
+        bezelStyle = .rounded
+        toolTip = String(localized: "diff.toolbar.closeToolTip", defaultValue: "Close (Esc)", bundle: .module)
+        keyEquivalent = "\u{1b}"
+    }
+
+    required init?(coder: NSCoder) { nil }
+}
+
 /// A flat bar in the chrome color with one hairline edge.
 class BarView: NSView {
     enum Edge { case top, bottom }

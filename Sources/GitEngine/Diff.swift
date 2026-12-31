@@ -115,7 +115,11 @@ public struct FileDiff: Sendable, Hashable {
         return .modified
     }
 
-    public var modeChanged: Bool { oldMode != nil && newMode != nil && oldMode != newMode }
+    /// The file modes when they differ.
+    public var modeChange: (old: String, new: String)? {
+        guard let oldMode, let newMode, oldMode != newMode else { return nil }
+        return (oldMode, newMode)
+    }
 
     public var stat: DiffStat {
         let lines = hunks.flatMap(\.lines)
