@@ -10,10 +10,6 @@ extension Repository: GitScope {}
 extension Repository {
     /// The object name of the commit `revision` names, peeled through tags; throws git's error when it names none. A revision a user typed that starts with a dash is never read as an option.
     public func commit(of revision: Revision) async throws -> ObjectName { try await peeledCommit(revision) }
-    /// The best common ancestor of two commits, or nil when they share none.
-    func mergeBase(_ first: Revision, _ second: Revision) async -> ObjectName? { await mergeBaseOf(first, second) }
-    /// The number of commits in `base..tip`, which a rebase from `base` moves.
-    func commitCount(from base: Revision, to tip: Revision) async throws -> Int { try await countCommits(from: base, to: tip) }
 
     /// The commit `revision` names with its message and authorship, as `git log -1` reads it; nil when it names none.
     public func readCommit(_ revision: Revision) async -> Commit? {
@@ -76,6 +72,14 @@ extension GitScope {
     /// The tree of a root commit's missing parent, in the repository's hash format.
     func emptyTree() async throws -> ObjectName {
         ObjectName(try await runner.run(["hash-object", "-t", "tree", "/dev/null"]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+}
+
+extension GitScope {
+    /// Runs `commands`, each a line of `git update-ref --stdin`, in one transaction: if one of them fails no ref moves.
+    func updateRefs(_ commands: [String]) async throws {
+        guard !commands.isEmpty else { return }
+        _ = try await runner.runWrite(["update-ref", "--stdin"], stdin: Data(("start\n" + commands.joined() + "commit\n").utf8))
     }
 }
 

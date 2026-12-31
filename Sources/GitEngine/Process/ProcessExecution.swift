@@ -19,6 +19,7 @@ final class ProcessExecution: @unchecked Sendable {
     private let lock = NSLock()
     private var pid: pid_t?
     private var reaped = false
+    private var exitCode: Int32 = 0
     /// stdout and stderr not yet at end of file; a helper of git that outlives it keeps them open.
     private var openPipes = 2
     private var terminated = false
@@ -28,7 +29,6 @@ final class ProcessExecution: @unchecked Sendable {
     /// Empty once `outcome()` need not wait any longer: git finished, or its pipes were abandoned. Waiting for it holds no thread: the global queue has only so many, and draining and reaping every git needs them.
     private let settled = DispatchGroup()
     private var isSettled = false
-    private let exitStatus = ExitStatus()
     private let stderrCollector = DataCollector()
 
     /// How long a stopped git gets to clean up its lock files before the group is killed.
@@ -189,9 +189,9 @@ final class ProcessExecution: @unchecked Sendable {
             while waitpid(spawned, &status, 0) == -1, errno == EINTR {}
             let wasTerminated = lock.withLock {
                 reaped = true
+                exitCode = Self.exitCode(status)
                 return terminated
             }
-            exitStatus.value = Self.exitCode(status)
             group.leave()
             if wasTerminated { abandonPipesLater() }
         }
@@ -200,17 +200,16 @@ final class ProcessExecution: @unchecked Sendable {
         return spawned
     }
 
-    /// Waits until git has exited and its output is drained. Cancelling the waiting task terminates git.
+    /// Waits until git has exited and its output is drained.
     private func outcome() async throws -> ProcessOutcome {
-        await withTaskCancellationHandler {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                settled.notify(queue: .global()) { continuation.resume() }
-            }
-        } onCancel: {
-            terminate()
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            settled.notify(queue: .global()) { continuation.resume() }
         }
-        if lock.withLock({ terminated }) { throw CancellationError() }
-        return ProcessOutcome(exitCode: exitStatus.value, stderr: String(decoding: stderrCollector.data, as: UTF8.self), duration: Date().timeIntervalSince(startedAt))
+        let exitCode = try lock.withLock {
+            if terminated { throw CancellationError() }
+            return self.exitCode
+        }
+        return ProcessOutcome(exitCode: exitCode, stderr: String(decoding: stderrCollector.data, as: UTF8.self), duration: Date().timeIntervalSince(startedAt))
     }
 
     /// Starts git unless `terminate` already ran, which happens when the consumer cancels before the process starts.
@@ -301,14 +300,10 @@ public enum GitProcesses {
     /// How long git gets after SIGTERM to remove its lock files before the app kills what is left and exits.
     public static let quitGrace: TimeInterval = 0.5
 
-    /// Cancels every running git and what it started, like Ctrl+C in a terminal, and returns within about `grace`: for the app's exit, where nothing waits for the outcomes.
-    public static func terminateAll(grace: TimeInterval = quitGrace) {
-        ProcessExecution.terminateAll(grace: grace)
+    /// Cancels every running git and what it started, like Ctrl+C in a terminal, and returns within about `quitGrace`: for the app's exit, where nothing waits for the outcomes.
+    public static func terminateAll() {
+        ProcessExecution.terminateAll(grace: quitGrace)
     }
-}
-
-private final class ExitStatus: @unchecked Sendable {
-    var value: Int32 = 0
 }
 
 private enum PipePair {

@@ -8,6 +8,23 @@ extension Repository {
         options.nulTerminated = true
         return options
     }
+
+    /// The names that go with the counts.
+    static var nameOptions: MachineDiff {
+        var options = countOptions
+        options.output = .nameStatus
+        return options
+    }
+
+    /// The files of `--name-status -z` output with the line counts of `--numstat -z` output of the same diff; missing counts leave `stat` nil.
+    static func changedFiles(names: Data, stats: Data) -> [ChangedFile] {
+        let counted = DiffParser.parseNumstat(stats)
+        return parseNameStatus(names).map { file in
+            var file = file
+            file.stat = counted[file.path]
+            return file
+        }
+    }
 }
 
 /// What a selection of several commits compares, decided from the commits alone except for the merge base of a pair.
@@ -25,7 +42,7 @@ extension Repository {
     public func comparison(of commits: [Commit]) async -> CommitComparison {
         precondition(commits.count >= 2, "A comparison needs at least two commits")
         if commits.count == 2 {
-            let base = await mergeBase(commits[0].id.revision, commits[1].id.revision)
+            let base = await mergeBaseOf(commits[0].id.revision, commits[1].id.revision)
             // An ancestor is the older side, so the diff never runs backwards; commits on different branches go by committer date, then by the history's order.
             let firstIsOlder = base == commits[0].id || (base != commits[1].id && commits[0].committerDate < commits[1].committerDate)
             let (older, newer) = firstIsOlder ? (commits[0], commits[1]) : (commits[1], commits[0])
@@ -101,18 +118,10 @@ extension Repository {
         try await changedFiles(command: ["diff"], revisions: [base, target])
     }
 
-    /// Names from `--name-status` with the line counts of `--numstat`, both from the same diff command; missing counts leave `stat` nil.
     private func changedFiles(command: [String], revisions: [ObjectName]) async throws -> [ChangedFile] {
-        var nameOptions = Self.countOptions
-        nameOptions.output = .nameStatus
-        async let names = runner.run(command + nameOptions.arguments + revisions.map(\.rawValue))
+        async let names = runner.run(command + Self.nameOptions.arguments + revisions.map(\.rawValue))
         async let stats = runner.run(command + Self.countOptions.arguments + revisions.map(\.rawValue))
-        let counted = DiffParser.parseNumstat(try await stats.stdout)
-        return Self.parseNameStatus(try await names.stdout).map { file in
-            var file = file
-            file.stat = counted[file.path]
-            return file
-        }
+        return Self.changedFiles(names: try await names.stdout, stats: try await stats.stdout)
     }
 
     /// `--name-status -z`: `status NUL path NUL`, and for renames and copies `status NUL old NUL new NUL`.

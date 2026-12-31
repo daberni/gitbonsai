@@ -47,16 +47,14 @@ extension Worktree {
             guard let after = move.after, (try? await commit(of: move.ref.revision)) == after else { continue }
             moves.append("update \(move.ref) \(move.before) \(after)\n")
         }
-        if !moves.isEmpty {
-            _ = try await runner.runWrite(["update-ref", "--stdin"], stdin: Data(("start\n" + moves.joined() + "commit\n").utf8))
-        }
+        try await updateRefs(moves)
         _ = try await runner.runWrite(["reset", "--keep", undo.before.rawValue])
         if let session = try? await rebaseSession(), !session.exists { session.remove() }
     }
 
     /// The session folder of this worktree and git's own rebase folder next to it.
     func rebaseSession() async throws -> RebaseSession {
-        let result = try await runner.run(["rev-parse", "--path-format=absolute", "--git-path", "gitbonsai-rebase", "--git-path", "rebase-merge"])
+        let result = try await runner.run(["rev-parse", "--path-format=absolute", "--git-path", RebaseSession.folderName, "--git-path", "rebase-merge"])
         let paths = result.stdoutString.split(separator: "\n").map(String.init)
         guard paths.count == 2 else { throw GitError(arguments: result.arguments, exitCode: 0, stderr: "unexpected output: \(result.stdoutString)") }
         return RebaseSession(directory: URL(fileURLWithPath: paths[0], isDirectory: true), rebaseDirectory: URL(fileURLWithPath: paths[1], isDirectory: true))
@@ -77,14 +75,16 @@ extension Worktree {
     /// The message script looks at the last line of git's `done` file, which names the todo line git has just run, and writes the message prepared for that commit; for any other commit it leaves git's text untouched, as `GIT_EDITOR=true` would. Neither script ever opens an editor.
     /// The folder lives in the worktree's own git directory (`git rev-parse --git-path gitbonsai-rebase`), so each worktree has its own.
     struct RebaseSession {
+        static let folderName = "gitbonsai-rebase"
+
         let directory: URL
         /// git's `rebase-merge` folder of the same worktree, whose `done` file the message script reads.
         let rebaseDirectory: URL
 
         private var todoFile: URL { directory.appendingPathComponent("todo") }
-        var messagesDirectory: URL { directory.appendingPathComponent("messages", isDirectory: true) }
-        var sequenceEditor: URL { directory.appendingPathComponent("sequence-editor.sh") }
-        var messageEditor: URL { directory.appendingPathComponent("message-editor.sh") }
+        private var messagesDirectory: URL { directory.appendingPathComponent("messages", isDirectory: true) }
+        private var sequenceEditor: URL { directory.appendingPathComponent("sequence-editor.sh") }
+        private var messageEditor: URL { directory.appendingPathComponent("message-editor.sh") }
         private var stateFile: URL { directory.appendingPathComponent("state.json") }
         /// What a finished rebase left to undo; it outlives the rest of the session until the next rebase or the undo.
         private var undoFile: URL { directory.appendingPathComponent("undo.json") }
@@ -101,21 +101,31 @@ extension Worktree {
 
         /// Writes a fresh session for `plan`, replacing one left over from an earlier rebase.
         func create(for plan: RebasePlan, state: RebaseUndo) throws {
-            let files = FileManager.default
-            try? files.removeItem(at: directory)
-            try files.createDirectory(at: messagesDirectory, withIntermediateDirectories: true)
+            try emptyFolder()
             try Data(plan.todoText.utf8).write(to: todoFile)
             for (sha, message) in plan.editorMessages {
                 try Data(message.utf8).write(to: messagesDirectory.appendingPathComponent(sha))
             }
-            try writeScript(Self.sequenceEditorScript(todo: todoFile.path), to: sequenceEditor)
-            try writeScript(Self.messageEditorScript(done: rebaseDirectory.appendingPathComponent("done").path, messages: messagesDirectory.path), to: messageEditor)
+            try writeScripts(sequenceEditor: Self.sequenceEditorScript(todo: todoFile.path))
             try JSONEncoder().encode(state).write(to: stateFile)
         }
 
-        fileprivate func readState() -> RebaseUndo? {
-            guard let data = try? Data(contentsOf: stateFile) else { return nil }
-            return try? JSONDecoder().decode(RebaseUndo.self, from: data)
+        func emptyFolder() throws {
+            remove()
+            try FileManager.default.createDirectory(at: messagesDirectory, withIntermediateDirectories: true)
+        }
+
+        /// The session exists once the message editor does, so the scripts come after what they read.
+        func writeScripts(sequenceEditor script: String) throws {
+            try writeScript(script, to: sequenceEditor)
+            try writeScript(Self.messageEditorScript(done: rebaseDirectory.appendingPathComponent("done").path, messages: messagesDirectory.path), to: messageEditor)
+        }
+
+        fileprivate func readState() -> RebaseUndo? { read(from: stateFile) }
+
+        func read<Value: Decodable>(from file: URL) -> Value? {
+            guard let data = try? Data(contentsOf: file) else { return nil }
+            return try? JSONDecoder().decode(Value.self, from: data)
         }
 
         func remove() {
@@ -123,22 +133,17 @@ extension Worktree {
         }
 
         /// Ends the session of a finished rebase and keeps only its undo record. The record is written before anything else goes, so a failed write leaves the session to finish again rather than losing the undo.
-        func finish(with undo: RebaseUndo?) throws {
-            guard let undo else { return remove() }
+        func finish(with undo: RebaseUndo) throws {
             let files = FileManager.default
-            try files.createDirectory(at: directory, withIntermediateDirectories: true)
             try JSONEncoder().encode(undo).write(to: undoFile, options: .atomic)
             for item in try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) where item.lastPathComponent != undoFile.lastPathComponent {
                 try? files.removeItem(at: item)
             }
         }
 
-        fileprivate func readUndo() -> RebaseUndo? {
-            guard let data = try? Data(contentsOf: undoFile) else { return nil }
-            return try? JSONDecoder().decode(RebaseUndo.self, from: data)
-        }
+        fileprivate func readUndo() -> RebaseUndo? { read(from: undoFile) }
 
-        func writeScript(_ script: String, to url: URL) throws {
+        private func writeScript(_ script: String, to url: URL) throws {
             try Data(script.utf8).write(to: url)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         }
@@ -152,7 +157,7 @@ extension Worktree {
             """
         }
 
-        static func messageEditorScript(done: String, messages: String) -> String {
+        private static func messageEditorScript(done: String, messages: String) -> String {
             """
             #!/bin/sh
             # GitBonsai: supplies the message prepared for the step git has just run; never opens an editor.
@@ -216,6 +221,12 @@ public struct RebaseUndo: Sendable, Equatable, Codable {
         self.before = before
         self.after = after
         self.stacked = stacked
+    }
+
+    /// The record of `plan` before it runs from `before`.
+    init(of plan: RebasePlan, branch: Ref?, before: ObjectName) {
+        let stacked = plan.updateRefs ? plan.branches.flatMap { sha, refs in refs.map { Move(ref: $0, before: sha, after: nil) } } : []
+        self.init(branch: branch, before: before, after: nil, stacked: stacked.sorted { $0.ref < $1.ref })
     }
 
     public var shortBranch: String? { branch?.shortName }

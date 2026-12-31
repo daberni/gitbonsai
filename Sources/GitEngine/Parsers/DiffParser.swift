@@ -99,15 +99,17 @@ enum DiffParser {
         return String(line[range.upperBound...])
     }
 
+    /// `-start[,count]` or `+start[,count]` of a hunk header; a missing count is 1.
+    static func range(_ token: Substring) -> (start: Int, count: Int) {
+        let numbers = token.dropFirst().split(separator: ",").compactMap { Int($0) }
+        return (numbers.first ?? 0, numbers.count > 1 ? numbers[1] : 1)
+    }
+
     private static func parseHunk(_ body: [String], raw: Data) -> DiffHunk? {
         // @@ -oldStart[,oldCount] +newStart[,newCount] @@ section
         let header = body[0]
         let parts = header.split(separator: " ", maxSplits: 4, omittingEmptySubsequences: false)
         guard parts.count >= 4, parts[1].hasPrefix("-"), parts[2].hasPrefix("+") else { return nil }
-        func range(_ token: Substring) -> (Int, Int) {
-            let numbers = token.dropFirst().split(separator: ",").compactMap { Int($0) }
-            return (numbers.first ?? 0, numbers.count > 1 ? numbers[1] : 1)
-        }
         let (oldStart, oldCount) = range(parts[1])
         let (newStart, newCount) = range(parts[2])
         let section = parts.count > 4 ? String(parts[4]) : ""
@@ -150,10 +152,6 @@ enum DiffParser {
         let parents = marker.count - 1
         let parts = header.split(separator: " ", omittingEmptySubsequences: false)
         guard parents >= 2, parts.count >= parents + 2, parts[1].hasPrefix("-"), parts[parents + 1].hasPrefix("+") else { return nil }
-        func range(_ token: Substring) -> (Int, Int) {
-            let numbers = token.dropFirst().split(separator: ",").compactMap { Int($0) }
-            return (numbers.first ?? 0, numbers.count > 1 ? numbers[1] : 1)
-        }
         let (oldStart, oldCount) = range(parts[1])
         let (newStart, newCount) = range(parts[parents + 1])
         var lines: [DiffLine] = []

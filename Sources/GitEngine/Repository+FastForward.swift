@@ -22,7 +22,7 @@ extension Repository {
 
     /// Runs one ref-only fast-forward and tells moved, up to date and diverged apart; `target` is known before a local one and read after a fetch.
     private func fastForward(_ branch: Ref, to target: ObjectName?, with arguments: [String]) async throws -> BranchUpdate {
-        let commandLine = "git " + arguments.joined(separator: " ")
+        let commandLine = arguments.gitCommandLine
         let before = try await commit(of: branch.revision)
         do {
             _ = try await runner.runWithoutIndex(arguments)

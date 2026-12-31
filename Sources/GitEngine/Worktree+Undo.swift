@@ -133,8 +133,7 @@ extension Worktree {
             case (nil, nil): ""
             }
         }
-        guard !moves.isEmpty else { return }
-        _ = try await runner.runWrite(["update-ref", "--stdin"], stdin: Data(("start\n" + moves.joined() + "commit\n").utf8))
+        try await updateRefs(moves)
     }
 
     /// HEAD and those of `refs` that exist, each with the object it points at, unpeeled: an annotated tag comes back as the tag object itself.

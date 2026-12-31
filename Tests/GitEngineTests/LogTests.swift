@@ -107,19 +107,6 @@ final class LogTests: XCTestCase {
         XCTAssertEqual(commits, [])
     }
 
-    func testOptionsLimit() async throws {
-        let fixture = try FixtureRepo()
-        defer { fixture.remove() }
-        try fixture.commit("one", file: "a.txt")
-        try fixture.commit("two", file: "b.txt")
-        try fixture.commit("three", file: "a.txt")
-
-        var limited = LogOptions()
-        limited.limit = 2
-        let twoNewest = try await fixture.worktree.collectLog(limited)
-        XCTAssertEqual(twoNewest.map(\.subject), ["three", "two"])
-    }
-
     func testChunkedFeedingProducesIdenticalCommits() throws {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }

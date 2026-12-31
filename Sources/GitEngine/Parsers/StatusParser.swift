@@ -37,9 +37,7 @@ enum StatusParser {
             case "u":
                 entries.append(try unmerged(line))
             case "?":
-                entries.append(simple(String(line.dropFirst(2)), untracked: true))
-            case "!":
-                entries.append(simple(String(line.dropFirst(2)), ignored: true))
+                entries.append(untracked(String(line.dropFirst(2))))
             default:
                 throw ParseError(line: line)
             }
@@ -53,14 +51,14 @@ enum StatusParser {
     private static func ordinary(_ line: String) throws -> StatusEntry {
         let fields = line.split(separator: " ", maxSplits: 8, omittingEmptySubsequences: false)
         guard fields.count == 9 else { throw ParseError(line: line) }
-        return try entry(xy: fields[1], submodule: fields[2], path: String(fields[8]), originalPath: nil, line: line)
+        return try entry(xy: fields[1], path: String(fields[8]), originalPath: nil, line: line)
     }
 
     /// `2 XY sub mH mI mW hH hI Xscore path` followed by the original path as its own NUL item.
     private static func renamed(_ line: String, originalPath: String) throws -> StatusEntry {
         let fields = line.split(separator: " ", maxSplits: 9, omittingEmptySubsequences: false)
         guard fields.count == 10 else { throw ParseError(line: line) }
-        return try entry(xy: fields[1], submodule: fields[2], path: String(fields[9]), originalPath: originalPath, line: line)
+        return try entry(xy: fields[1], path: String(fields[9]), originalPath: originalPath, line: line)
     }
 
     /// `u XY sub m1 m2 m3 mW h1 h2 h3 path`
@@ -85,13 +83,11 @@ enum StatusParser {
             indexState: .unmerged,
             worktreeState: .unmerged,
             isUntracked: false,
-            isIgnored: false,
-            conflict: conflict,
-            isSubmodule: fields[2].first != "N"
+            conflict: conflict
         )
     }
 
-    private static func entry(xy: Substring, submodule: Substring, path: String, originalPath: String?, line: String) throws -> StatusEntry {
+    private static func entry(xy: Substring, path: String, originalPath: String?, line: String) throws -> StatusEntry {
         guard xy.count == 2, let x = xy.first, let y = xy.last,
               let indexState = FileState(rawValue: x), let worktreeState = FileState(rawValue: y) else {
             throw ParseError(line: line)
@@ -102,22 +98,18 @@ enum StatusParser {
             indexState: indexState,
             worktreeState: worktreeState,
             isUntracked: false,
-            isIgnored: false,
-            conflict: nil,
-            isSubmodule: submodule.first != "N"
+            conflict: nil
         )
     }
 
-    private static func simple(_ path: String, untracked: Bool = false, ignored: Bool = false) -> StatusEntry {
+    private static func untracked(_ path: String) -> StatusEntry {
         StatusEntry(
             path: path,
             originalPath: nil,
             indexState: .unmodified,
             worktreeState: .unmodified,
-            isUntracked: untracked,
-            isIgnored: ignored,
-            conflict: nil,
-            isSubmodule: false
+            isUntracked: true,
+            conflict: nil
         )
     }
 }

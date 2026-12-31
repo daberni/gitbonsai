@@ -17,6 +17,6 @@ extension Worktree {
 
 
     private static func mainlineArguments(for commit: Commit) -> [String] {
-        commit.parents.count > 1 ? ["-m", "1"] : []
+        commit.isMerge ? ["-m", "1"] : []
     }
 }

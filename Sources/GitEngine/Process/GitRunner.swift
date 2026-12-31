@@ -1,6 +1,5 @@
 import Foundation
 import System
-import os
 import Synchronization
 
 /// Runs the native `git` binary for one repository.
@@ -49,7 +48,8 @@ public actor GitRunner {
 
     private static let commandLogCapacity = 500
 
-    private var log: [GitCommandLogEntry] = []
+    /// Most recent invocations, newest last. Capped to a few hundred entries, each keeping at most `commandLogOutputLimit` bytes of stdout and of stderr.
+    private(set) var commandLog: [GitCommandLogEntry] = []
     /// Shared with every other runner of the same working tree, so that a second tab or a view model that just moved to another worktree cannot write next to this one.
     private nonisolated let indexQueue: IndexLockQueue
 
@@ -101,11 +101,7 @@ public actor GitRunner {
     public func run(_ arguments: [String], environment: [String: String] = [:], accepting exitCodes: Set<Int32> = [0], stdin: Data? = nil, onStart: (@Sendable (pid_t) -> Void)? = nil) async throws -> GitCommandResult {
         let startedAt = Date()
         let result = try await execute(arguments, environment: Self.readEnvironment.merging(environment) { $1 }, stdin: stdin, onStart: onStart)
-        record(result, startedAt: startedAt)
-        guard exitCodes.contains(result.exitCode) else {
-            throw GitError(arguments: arguments, exitCode: result.exitCode, stderr: result.stderr)
-        }
-        return result
+        return try finish(result, startedAt: startedAt, accepting: exitCodes)
     }
 
     /// Runs a read-only command that compares the working tree with the index, such as `git diff` without `--cached` or `git status`.
@@ -121,11 +117,7 @@ public actor GitRunner {
             defer { WriteActivity.ended(path, .indexRefresh) }
             return try await self.execute(arguments, environment: environment, stdin: nil)
         }
-        record(result, startedAt: startedAt)
-        guard exitCodes.contains(result.exitCode) else {
-            throw GitError(arguments: arguments, exitCode: result.exitCode, stderr: result.stderr)
-        }
-        return result
+        return try finish(result, startedAt: startedAt, accepting: exitCodes)
     }
 
     /// Runs a mutating command. Write commands on one working tree never overlap each other, whichever runner starts them.
@@ -155,27 +147,23 @@ public actor GitRunner {
         WriteActivity.began(path)
         defer { WriteActivity.ended(path) }
         let result = try await execute(arguments, environment: Self.writeEnvironment.merging(environment) { $1 }, stdin: nil, onStderr: onStderr)
-        record(result, startedAt: startedAt)
-        guard result.exitCode == 0 else { throw GitError(arguments: arguments, exitCode: result.exitCode, stderr: result.stderr) }
-        return result
+        return try finish(result, startedAt: startedAt)
     }
 
     /// Runs a command that creates its own repository, such as `git clone`, outside of any write queue; `onStderr` sees git's progress as it arrives.
     func runCreating(_ arguments: [String], onStderr: @escaping @Sendable (Data) -> Void) async throws -> GitCommandResult {
         let startedAt = Date()
         let result = try await execute(arguments, environment: Self.writeEnvironment, stdin: nil, onStderr: onStderr)
-        record(result, startedAt: startedAt)
-        guard result.exitCode == 0 else { throw GitError(arguments: arguments, exitCode: result.exitCode, stderr: result.stderr) }
-        return result
+        return try finish(result, startedAt: startedAt)
     }
 
     /// Streams stdout chunks of a read-only command as they arrive. The stream finishes with
     /// `GitError` when git exits non-zero, and cancelling the consuming task terminates git.
-    public nonisolated func stream(_ arguments: [String], environment: [String: String] = [:]) -> AsyncThrowingStream<Data, Error> {
+    public nonisolated func stream(_ arguments: [String]) -> AsyncThrowingStream<Data, Error> {
         let execution = ProcessExecution(
             gitPath: gitPath,
             arguments: Self.baseArguments + arguments,
-            environment: Self.readEnvironment.merging(environment) { $1 },
+            environment: Self.readEnvironment,
             directory: repositoryPath,
             stdin: nil
         )
@@ -199,17 +187,21 @@ public actor GitRunner {
         }
     }
 
-    /// Most recent invocations, newest last. Capped to a few hundred entries, each keeping at most `commandLogOutputLimit` bytes of stdout and of stderr.
-    var commandLog: [GitCommandLogEntry] { log }
-
     /// A `cat-file blob` or a full-file diff can be many megabytes; the log keeps only their start.
     private static let commandLogOutputLimit = 16 * 1024
 
+    /// Every invocation ends here: it goes to the log, and an exit code outside `exitCodes` is thrown as git's error.
+    private func finish(_ result: GitCommandResult, startedAt: Date, accepting exitCodes: Set<Int32> = [0]) throws -> GitCommandResult {
+        record(result, startedAt: startedAt)
+        guard exitCodes.contains(result.exitCode) else { throw GitError(arguments: result.arguments, exitCode: result.exitCode, stderr: result.stderr) }
+        return result
+    }
+
     private func record(_ result: GitCommandResult, startedAt: Date) {
         GitCommandTrace.write(result, in: repositoryPath)
-        log.append(GitCommandLogEntry(startedAt: startedAt, result: result.truncated(to: Self.commandLogOutputLimit)))
-        if log.count > Self.commandLogCapacity {
-            log.removeFirst(log.count - Self.commandLogCapacity)
+        commandLog.append(GitCommandLogEntry(startedAt: startedAt, result: result.truncated(to: Self.commandLogOutputLimit)))
+        if commandLog.count > Self.commandLogCapacity {
+            commandLog.removeFirst(commandLog.count - Self.commandLogCapacity)
         }
     }
 

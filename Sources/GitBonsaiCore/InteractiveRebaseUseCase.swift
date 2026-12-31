@@ -59,7 +59,7 @@ package final class InteractiveRebaseUseCase {
         guard context.state.currentBranch != nil, context.state.headSHA != nil, let line = firstParentLine(to: commit.id) else { return nil }
         if let kind = context.state.operationProgress?.kind { return .disabled(.operationInProgress(kind)) }
         if commit.parents.isEmpty { return .disabled(.root) }
-        return line.contains { $0.parents.count > 1 } ? .disabled(.merge) : .allowed
+        return line.contains(where: \.isMerge) ? .disabled(.merge) : .allowed
     }
 
     /// Why an in-place rebase from `commit`, an ancestor of HEAD, is not offered; nil when it is.
@@ -81,10 +81,10 @@ package final class InteractiveRebaseUseCase {
     package func steps(for commit: Commit) -> Steps? {
         guard let branch = context.state.currentBranch, context.state.headSHA != nil else { return nil }
         let line = firstParentLine(to: commit.id)
-        let ownRangeHasMerge = line.map { $0.contains { $0.parents.count > 1 } } ?? false
+        let ownRangeHasMerge = line.map { $0.contains(where: \.isMerge) } ?? false
         let ownStep: Blocker? = line == nil ? .offLine(branch) : commit.parents.isEmpty ? .root : ownRangeHasMerge ? .merge : nil
         let parent = commit.parents.first.flatMap { context.state.history.rowIndex(of: $0) }.map { context.state.history.commits[$0] }
-        let below: Blocker? = if let parent { parent.parents.isEmpty ? .onlyRootBelow : parent.parents.count > 1 ? .merge : nil } else { .belowNotLoaded }
+        let below: Blocker? = if let parent { parent.parents.isEmpty ? .onlyRootBelow : parent.isMerge ? .merge : nil } else { .belowNotLoaded }
         return Steps(branch: branch, moveUp: ownStep ?? (commit.id == context.state.headSHA ? .topmost : nil), moveDown: ownStep ?? below, drop: ownStep)
     }
 

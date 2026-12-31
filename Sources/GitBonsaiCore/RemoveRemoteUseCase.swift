@@ -19,7 +19,7 @@ package final class RemoveRemoteUseCase {
         let context = context
         let note = "git remote remove \(remote)"
         context.runner.run(failed: { failure in self.delegate?.remoteRemovalDidFail(failure) }, note: note, finished: { self.delegate?.useCaseDidFinish($0) }) { worktree in
-            let removed = try await worktree.repository.removeRemoteKeepingConfig(remote)
+            let removed = try await worktree.repository.removeRemote(remote)
             await MainActor.run { context.undoOffer = UndoHistory.Offer(step: .remote(removed), operation: note) }
         }
     }

@@ -27,7 +27,7 @@ final class RebaseTests: XCTestCase {
         defer { fixture.remove() }
         let repo = fixture.worktree
 
-        let moving = try await repo.repository.commitCount(from: parent.revision, to: "stacked")
+        let moving = try await repo.repository.countCommits(from: parent.revision, to: "stacked")
         XCTAssertEqual(moving, 2)
         try await repo.rebase(onto: main, upstream: parent, branch: .localBranch("stacked"))
 

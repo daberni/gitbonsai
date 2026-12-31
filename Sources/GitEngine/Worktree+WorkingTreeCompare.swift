@@ -6,28 +6,16 @@ public struct WorkingTreeComparison: Sendable, Equatable {
     public let tracked: [ChangedFile]
     /// Untracked files that are not ignored, each listed as added.
     public let untracked: [ChangedFile]
-
-    public init(tracked: [ChangedFile], untracked: [ChangedFile]) {
-        self.tracked = tracked
-        self.untracked = untracked
-    }
 }
 
 extension Worktree {
     /// Everything that differs between `commit` and the working tree, uncommitted changes included: `git diff <commit>` compares the working tree with the commit, and untracked files are read with `git ls-files --others`.
     /// The diff of one of these files is `DiffSource.workingTree(base:)`.
     public func workingTreeComparison(with commit: ObjectName) async throws -> WorkingTreeComparison {
-        var nameOptions = Repository.countOptions
-        nameOptions.output = .nameStatus
-        async let names = runner.runRefreshingIndex(["diff"] + nameOptions.arguments + [commit.rawValue])
+        async let names = runner.runRefreshingIndex(["diff"] + Repository.nameOptions.arguments + [commit.rawValue])
         async let stats = runner.runRefreshingIndex(["diff"] + Repository.countOptions.arguments + [commit.rawValue])
         async let others = runner.run(["ls-files", "--others", "--exclude-standard", "-z"])
-        let counted = DiffParser.parseNumstat(try await stats.stdout)
-        let tracked = Repository.parseNameStatus(try await names.stdout).map { file in
-            var file = file
-            file.stat = counted[file.path]
-            return file
-        }
+        let tracked = Repository.changedFiles(names: try await names.stdout, stats: try await stats.stdout)
         let untracked = Self.nulSeparated(try await others.stdout).map { ChangedFile(path: $0, originalPath: nil, state: .added, stat: addedLineCount(of: $0)) }
         return WorkingTreeComparison(tracked: tracked, untracked: untracked)
     }

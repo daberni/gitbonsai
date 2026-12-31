@@ -11,11 +11,6 @@ public enum BlobLocation: Sendable, Hashable {
 public struct BlobSides: Sendable, Hashable {
     public let old: BlobLocation?
     public let new: BlobLocation?
-
-    public init(old: BlobLocation?, new: BlobLocation?) {
-        self.old = old
-        self.new = new
-    }
 }
 
 /// A Git LFS pointer file: the content lives on the LFS server, the repository holds only these few lines.

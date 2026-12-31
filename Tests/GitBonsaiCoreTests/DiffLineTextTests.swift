@@ -20,10 +20,7 @@ final class DiffLineTextTests: XCTestCase {
 
     private func headDiff(_ fixture: FixtureRepo, _ path: String) async throws -> FileDiff {
         let worktree = try await Worktree.open(containing: FilePath(fixture.path))
-        var options = LogOptions()
-        options.limit = 1
-        var head: Commit?
-        for try await commit in worktree.log(options) { head = commit }
+        let head = await worktree.repository.readCommit("main")
         let diff = try await worktree.diff(of: path, in: .commit(try XCTUnwrap(head)))
         return try XCTUnwrap(diff)
     }

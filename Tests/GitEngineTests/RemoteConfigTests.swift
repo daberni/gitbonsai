@@ -85,7 +85,7 @@ final class RemoteConfigTests: XCTestCase {
         try local.git("branch", "other")
         let config = try local.git("config", "--local", "--get-regexp", "^(remote|branch)\\.")
 
-        let removed = try await repo.repository.removeRemoteKeepingConfig("team/ü")
+        let removed = try await repo.repository.removeRemote("team/ü")
         XCTAssertEqual(try remoteRefs(local), [])
         XCTAssertThrowsError(try local.git("config", "branch.main.remote"))
 
@@ -113,7 +113,7 @@ final class RemoteConfigTests: XCTestCase {
         func config() throws -> [String] { try local.git("config", "--local", "--get-regexp", "^(remote|branch)\\.").split(separator: "\n").map(String.init).sorted() }
         let before = try config()
 
-        let removed = try await repository.removeRemoteKeepingConfig("mine")
+        let removed = try await repository.removeRemote("mine")
         XCTAssertFalse(try config().contains { $0.hasSuffix(" mine") })
         try await local.worktree.undo(.remote(removed))
 
@@ -128,7 +128,7 @@ final class RemoteConfigTests: XCTestCase {
             let git = try local.git(running: "case \" $* \" in *\" \(read) \"*) echo 'fatal: read failed' >&2; exit 128 ;; esac")
             let repository = Repository(commonDirectory: local.repository.commonDirectory, gitPath: git)
             do {
-                _ = try await repository.removeRemoteKeepingConfig("origin")
+                try await repository.removeRemote("origin")
                 XCTFail("the failed read is reported: \(read)")
             } catch let error as GitError {
                 XCTAssertEqual(error.kind, .message("read failed"))

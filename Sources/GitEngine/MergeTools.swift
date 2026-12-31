@@ -8,8 +8,8 @@ public enum MergeTools {
     private static let guiToolKey = "merge.guitool"
 
     /// Built-in and user-defined tools, from `git mergetool --tool-help`.
-    public static func all(gitPath: FilePath = GitRunner.defaultGitPath(), environment: [String: String] = [:]) async throws -> [MergeTool] {
-        let result = try await runner(gitPath).run(["mergetool", "--tool-help"], environment: environment)
+    public static func all(gitPath: FilePath = GitRunner.defaultGitPath()) async throws -> [MergeTool] {
+        let result = try await runner(gitPath).run(["mergetool", "--tool-help"])
         return MergeToolParser.parseToolHelp(result.stdoutString)
     }
 
@@ -28,9 +28,7 @@ public enum MergeTools {
     /// The tool `git mergetool --gui` opens in `worktree`: `merge.guitool`, else `merge.tool`; nil when neither is set, as git would then guess from its built-in list. Read in the worktree, so a worktree's own config counts too.
     public static func name(in worktree: Worktree) async -> String? {
         for key in [guiToolKey, "merge.tool"] {
-            guard let result = try? await worktree.runner.run(["config", "--get", key], accepting: [0, 1]) else { continue }
-            let name = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !name.isEmpty { return name }
+            if let name = await worktree.configValue(key) { return name }
         }
         return nil
     }

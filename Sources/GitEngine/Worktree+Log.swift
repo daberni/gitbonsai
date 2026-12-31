@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 extension Worktree {
     /// Streams commits in the order git emits them for `options.order`, always children before parents.
@@ -72,9 +71,6 @@ public enum HistoryOrder: String, Sendable, Hashable, CaseIterable {
 }
 
 public struct LogOptions: Sendable, Hashable {
-    /// The history is branches, remote branches, tags, this worktree's HEAD and the detached HEADs of the other worktrees.
-    /// Other namespaces stay out: tools keep snapshots and backups under their own refs (`refs/codex/…`).
-    public var limit: Int? = nil
     public var order: HistoryOrder = .date
     /// Stash commits shown as rows of their own; the stash ref alone would only reach the newest.
     public var stashCommits: [ObjectName] = []
@@ -92,6 +88,8 @@ public struct LogOptions: Sendable, Hashable {
         return Set(heads).sorted()
     }
 
+    /// The history is branches, remote branches, tags, this worktree's HEAD and the detached HEADs of the other worktrees.
+    /// Other namespaces stay out: tools keep snapshots and backups under their own refs (`refs/codex/…`).
     private static let historyRefs = ["--branches", "--remotes", "--tags"]
 
     /// An unborn HEAD (no commit yet) would make git fail, so it is only named when it exists.
@@ -107,7 +105,6 @@ public struct LogOptions: Sendable, Hashable {
     /// `--ignore-missing` skips a stash commit dropped since the refs were read; `--` keeps a file named like a revision, such as `HEAD`, from being taken for a path.
     private func selection(includingHead: Bool) -> [String] {
         var args = [order.argument, "--ignore-missing"] + Self.historyRefs + (includingHead ? ["HEAD"] : [])
-        if let limit { args.append("-n\(limit)") }
         args.append(contentsOf: stashCommits.map(\.rawValue))
         args.append(contentsOf: worktreeHeads.map(\.rawValue))
         args.append("--")

@@ -41,9 +41,7 @@ enum ConflictParser {
             let parts = line.split(separator: " ")
             guard parts.count >= 3, parts[1].hasPrefix("-"), parts[2].hasPrefix("+") else { return nil }
             func range(_ token: Substring) -> (Int, Int) {
-                let numbers = token.dropFirst().split(separator: ",").compactMap { Int($0) }
-                let count = numbers.count > 1 ? numbers[1] : 1
-                let start = numbers.first ?? 0
+                let (start, count) = DiffParser.range(token)
                 return (count == 0 ? start : start - 1, count)
             }
             let (start, count) = range(parts[1])

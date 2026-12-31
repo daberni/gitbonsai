@@ -36,8 +36,7 @@ extension Worktree {
             // Once the file is in the index it is no longer untracked, even though it still differs from nothing.
             let tracked = try await runner.run(["ls-files", "--cached", "-z", "--", path])
             guard tracked.stdout.isEmpty else { return nil }
-            // Exits with 1 because the files differ.
-            result = try await runner.run(["diff", "--no-index"] + arguments + ["--", "/dev/null", path], accepting: [0, 1])
+            result = try await untrackedDiff(path, arguments: arguments)
         default:
             result = try await pathLimitedDiff(paths, in: source, arguments: arguments)
         }
@@ -64,8 +63,8 @@ extension Worktree {
     }
 
     /// What one side of a conflict changed against the merge base, over the whole file: `git diff :1:<path> :2:<path>` (or `:3:` for theirs). Nil when the stages are equal.
-    public func diff(ofConflict path: String, side: ConflictStage) async throws -> FileDiff? {
-        let number = side == .theirs ? 3 : side == .ours ? 2 : 1
+    public func diff(ofConflict path: String, side: ConflictSide) async throws -> FileDiff? {
+        let number = side == .ours ? 2 : 3
         let arguments = Self.diffArguments(fullFile: true, ignoringWhitespace: false)
         let result = try await runner.run(["diff"] + arguments + [":1:\(path)", ":\(number):\(path)"])
         return DiffParser.parse(result.stdout).first
@@ -87,8 +86,13 @@ extension Worktree {
         return machineDiff.arguments
     }
 
+    /// A file against nothing, which shows it as entirely added. git exits with 1 because the two differ.
+    func untrackedDiff(_ path: String, arguments: [String]) async throws -> GitCommandResult {
+        try await runner.run(["diff", "--no-index"] + arguments + ["--", "/dev/null", path], accepting: [0, 1])
+    }
+
     /// The diff of the sources that one git call reads for any number of paths.
-    private func pathLimitedDiff(_ paths: [String], in source: DiffSource, arguments: [String]) async throws -> GitCommandResult {
+    func pathLimitedDiff(_ paths: [String], in source: DiffSource, arguments: [String]) async throws -> GitCommandResult {
         switch source {
         case .commit(let commit, let base):
             let (command, revisions) = commit.diffCommand(against: base)

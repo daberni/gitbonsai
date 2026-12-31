@@ -31,7 +31,7 @@ package final class SquashUseCase {
     /// Plans the squash, asks for the message and runs it. Uncommitted changes are stashed for it and brought back.
     package func squash(_ selected: [ObjectName]) {
         let worktree = state.worktree
-        let hasLocalChanges = state.status?.entries.contains { !$0.isUntracked && !$0.isIgnored } ?? false
+        let hasLocalChanges = state.status?.tracked.isEmpty == false
         Task {
             var plan: RebasePlan
             do {

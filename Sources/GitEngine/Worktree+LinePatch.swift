@@ -19,13 +19,10 @@ extension Worktree {
         let paths = [file.oldPath, file.path].compactMap { $0 }
         let result: GitCommandResult
         switch source {
-        case .unstaged:
-            result = try await runner.runRefreshingIndex(["diff"] + options + ["--"] + paths)
-        case .staged:
-            result = try await runner.run(["diff", "--cached"] + options + ["--"] + paths)
+        case .unstaged, .staged:
+            result = try await pathLimitedDiff(paths, in: source, arguments: options)
         case .untracked:
-            // Exits with 1 because the files differ.
-            result = try await runner.run(["diff", "--no-index"] + options + ["--", "/dev/null", file.path], accepting: [0, 1])
+            result = try await untrackedDiff(file.path, arguments: options)
         default:
             return nil
         }

@@ -30,21 +30,17 @@ public struct StatusEntry: Sendable, Hashable, Identifiable {
     public let indexState: FileState
     public let worktreeState: FileState
     public let isUntracked: Bool
-    public let isIgnored: Bool
     public let conflict: ConflictKind?
-    public let isSubmodule: Bool
     /// The path is still unmerged, but its conflict is resolved in the working tree, by an editor, a merge tool or rerere; git only needs the file staged.
     public internal(set) var isResolved = false
 
-    public init(path: String, originalPath: String?, indexState: FileState, worktreeState: FileState, isUntracked: Bool, isIgnored: Bool, conflict: ConflictKind?, isSubmodule: Bool) {
+    public init(path: String, originalPath: String?, indexState: FileState, worktreeState: FileState, isUntracked: Bool, conflict: ConflictKind?) {
         self.path = path
         self.originalPath = originalPath
         self.indexState = indexState
         self.worktreeState = worktreeState
         self.isUntracked = isUntracked
-        self.isIgnored = isIgnored
         self.conflict = conflict
-        self.isSubmodule = isSubmodule
     }
 
     fileprivate var isStaged: Bool { indexState != .unmodified && conflict == nil && !isUntracked }
@@ -61,6 +57,8 @@ public struct RepositoryStatus: Sendable, Hashable {
         self.entries = entries
     }
 
+    /// The changes git tracks, staged or not; untracked files are left out.
+    public var tracked: [StatusEntry] { entries.filter { !$0.isUntracked } }
     public var staged: [StatusEntry] { entries.filter(\.isStaged) }
     public var unstaged: [StatusEntry] { entries.filter { $0.hasWorktreeChanges && $0.conflict == nil } }
     /// Every unmerged path, which git needs staged before it continues or commits: the open conflicts and the resolved ones.

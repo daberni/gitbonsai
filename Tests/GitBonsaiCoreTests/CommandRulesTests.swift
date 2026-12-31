@@ -81,8 +81,8 @@ final class CommandRulesTests: XCTestCase {
     }
 
     func testDiscardAllIncludesUntrackedChanges() throws {
-        let untracked = StatusEntry(path: "new.txt", originalPath: nil, indexState: .unmodified, worktreeState: .unmodified, isUntracked: true, isIgnored: false, conflict: nil, isSubmodule: false)
-        let edited = StatusEntry(path: "a.txt", originalPath: nil, indexState: .unmodified, worktreeState: .modified, isUntracked: false, isIgnored: false, conflict: nil, isSubmodule: false)
+        let untracked = StatusEntry(path: "new.txt", originalPath: nil, indexState: .unmodified, worktreeState: .unmodified, isUntracked: true, conflict: nil)
+        let edited = StatusEntry(path: "a.txt", originalPath: nil, indexState: .unmodified, worktreeState: .modified, isUntracked: false, conflict: nil)
         let head = Worktree.Head.branch(.localBranch("main"), at: "abc")
         let onlyUntracked = CommandRules.State(status: RepositoryStatus(head: head, entries: [untracked]), upstream: nil, remotes: [], stashCount: 0, operation: nil)
         XCTAssertNil(CommandRules.discardAll(onlyUntracked))

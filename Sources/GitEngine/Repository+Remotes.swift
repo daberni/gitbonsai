@@ -21,7 +21,7 @@ public enum FetchVariant: Sendable, Hashable {
     }
 
     /// The command as the user would type it, for the status line and tooltips.
-    public var commandLine: String { "git " + arguments.joined(separator: " ") }
+    public var commandLine: String { arguments.gitCommandLine }
 }
 
 /// Where a branch pulls from and pushes to: a branch on a remote, which the repository follows as a remote-tracking branch.
@@ -63,7 +63,7 @@ public enum PushVariant: Sendable, Hashable {
         }
     }
 
-    public var commandLine: String { "git " + arguments.joined(separator: " ") }
+    public var commandLine: String { arguments.gitCommandLine }
 }
 
 extension Repository {
@@ -150,14 +150,11 @@ extension Repository {
     }
 
     /// Removes remote `name` with its remote-tracking branches and its configuration; local branches that tracked it lose their upstream.
-    public func removeRemote(_ name: Remote) async throws {
-        _ = try await runner.runWrite(["remote", "remove", "--", name.name])
-    }
-
-    /// Removes remote `name` like `removeRemote` and returns what it removed, so that `UndoStep.remote` can bring it back; without a complete record nothing is removed.
-    public func removeRemoteKeepingConfig(_ name: Remote) async throws -> RemovedRemote {
+    /// Returns what it removed, so that `UndoStep.remote` can bring it back; without a complete record nothing is removed.
+    @discardableResult
+    public func removeRemote(_ name: Remote) async throws -> RemovedRemote {
         let removed = RemovedRemote(name: name, entries: try await configEntries(removedWith: name), refs: try await trackingRefs(of: name))
-        try await removeRemote(name)
+        _ = try await runner.runWrite(["remote", "remove", "--", name.name])
         return removed
     }
 
@@ -174,9 +171,7 @@ extension Repository {
             _ = try await runner.runWrite(["config", "--add", entry.key, entry.value])
         }
         let direct = removed.refs.filter { $0.symref == nil }.map { "create \($0.ref) \($0.commit)\n" }
-        if !direct.isEmpty {
-            _ = try await runner.runWrite(["update-ref", "--stdin"], stdin: Data(("start\n" + direct.joined() + "commit\n").utf8))
-        }
+        try await updateRefs(direct)
         for ref in removed.refs {
             if let target = ref.symref { _ = try await runner.runWrite(["symbolic-ref", ref.ref.rawValue, target.rawValue]) }
         }

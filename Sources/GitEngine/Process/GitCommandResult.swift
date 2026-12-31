@@ -1,6 +1,5 @@
 import Foundation
 import System
-import Synchronization
 import os
 
 public struct GitCommandResult: Sendable {
@@ -29,16 +28,9 @@ public struct GitCommandResult: Sendable {
 }
 
 /// One record of the command log: every git invocation the app makes is visible to the user.
-public struct GitCommandLogEntry: Sendable, Identifiable {
-    public let id: UUID
+public struct GitCommandLogEntry: Sendable {
     public let startedAt: Date
     public let result: GitCommandResult
-
-    public init(id: UUID = UUID(), startedAt: Date, result: GitCommandResult) {
-        self.id = id
-        self.startedAt = startedAt
-        self.result = result
-    }
 }
 
 /// One line per git invocation in the unified log (subsystem `app.gitbonsai`, category `git`): the subcommand, duration and exit code in the clear, the arguments, the folder and on failure the start of stderr as private, credentials in URLs removed.
@@ -84,6 +76,11 @@ enum GitCommandTrace {
             return argument.replacingCharacters(in: scheme.upperBound..<at, with: "***")
         }
     }
+}
+
+extension [String] {
+    /// The git command with these arguments as the user would type it.
+    var gitCommandLine: String { "git " + joined(separator: " ") }
 }
 
 /// git's output as a terminal shows it.

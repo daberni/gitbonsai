@@ -1,6 +1,4 @@
 import Foundation
-import Synchronization
-import os
 
 public struct GitError: Error, Sendable, CustomStringConvertible {
     /// What git wrote to stderr as a terminal shows it: carriage-return progress collapsed, surrounding blank lines removed.

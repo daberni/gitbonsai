@@ -120,7 +120,7 @@ package final class RewordUseCase {
         let worktree = context.worktree
         do {
             var plan = try await worktree.singleStepPlan(.reword(""), commit: commit.id)
-            let hasLocalChanges = context.state.status?.entries.contains { !$0.isUntracked && !$0.isIgnored } ?? false
+            let hasLocalChanges = context.state.status?.tracked.isEmpty == false
             let hasStaged = !(context.state.status?.staged.isEmpty ?? true)
             plan.autostash = !plan.rewordsHeadAlone && hasLocalChanges
             let published = await context.state.publishedRewrite(by: plan.base)

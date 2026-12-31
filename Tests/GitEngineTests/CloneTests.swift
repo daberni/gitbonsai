@@ -1,6 +1,7 @@
 import GitBonsaiTestSupport
 import System
 import Foundation
+import Synchronization
 import XCTest
 @testable import GitEngine
 
@@ -142,7 +143,9 @@ final class CloneTests: XCTestCase {
     func testParsesProgressLinesWithCarriageReturns() {
         let output = "Cloning into 'x'...\nremote: Enumerating objects: 12, done.\nremote: Counting objects:  50% (6/12)\rremote: Counting objects: 100% (12/12), done.\nReceiving objects:  33% (4/12)\rReceiving objects: 100% (12/12), 1.20 KiB | 1.20 MiB/s, done.\nResolving deltas: 100% (2/2), done.\nUpdating files:  50% (1/2)\r"
 
-        XCTAssertEqual(TransferProgress.parse(output), [
+        let reported = Mutex<[TransferProgress]>([])
+        ProgressReader { progress in reported.withLock { $0.append(progress) } }.append(Data(output.utf8))
+        XCTAssertEqual(reported.withLock { $0 }, [
             TransferProgress(phase: .counting, completed: 6, total: 12),
             TransferProgress(phase: .counting, completed: 12, total: 12),
             TransferProgress(phase: .receiving, completed: 4, total: 12),

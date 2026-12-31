@@ -45,17 +45,12 @@ public enum RebaseSingleStep: Sendable, Equatable {
 }
 
 extension Worktree {
-    /// The commits `base..HEAD`, oldest first, which an interactive rebase from `base` replays. Refuses a base outside HEAD's history and a range with merges that bring in commits the base lacks.
-    private func rebaseCommits(after base: ObjectName) async throws -> [Commit] {
-        try await inPlaceRange(after: base).commits
-    }
-
-    /// The first-parent line `base..HEAD` without its merges, and how many merges it drops. A merge whose other parents only bring in what `base` already has (the target pulled in earlier) is flattened like `git rebase -i` does; any other merge is refused with the commits it brings in.
+    /// The first-parent line `base..HEAD` without its merges, oldest first, which an interactive rebase from `base` replays, and how many merges it drops. Refuses a base outside HEAD's history. A merge whose other parents only bring in what `base` already has (the target pulled in earlier) is flattened like `git rebase -i` does; any other merge is refused with the commits it brings in.
     private func inPlaceRange(after base: ObjectName, head: Revision = .head) async throws -> (commits: [Commit], merges: Int) {
         guard try await isAncestor(base.revision, of: head) else { throw RebasePlanError.baseNotInHistory }
         let format = LogFormat.formatArgument
         let line = LogParser.parse(try await runner.run(["log", "--reverse", "--first-parent", format, "\(base)..\(head)"]).stdout)
-        let merges = line.filter { $0.parents.count > 1 }
+        let merges = line.filter(\.isMerge)
         if !merges.isEmpty {
             // Commits of the range off the first-parent line came in through a merge and are not in the base.
             let all = LogParser.parse(try await runner.run(["log", "--reverse", "--topo-order", "--no-merges", format, "\(base)..\(head)"]).stdout)
@@ -63,12 +58,12 @@ extension Worktree {
             let broughtIn = all.filter { !onLine.contains($0.id) }
             if !broughtIn.isEmpty { throw RebasePlanError.mergeInRange(bringsIn: broughtIn) }
         }
-        let commits = line.filter { $0.parents.count <= 1 }
+        let commits = line.filter { !$0.isMerge }
         if commits.isEmpty { throw RebasePlanError.nothingToRebase }
         return (commits, merges.count)
     }
 
-    /// The commits an interactive rebase of the current branch onto `target` replays, from `base` on. With `base == target` it is the in-place rebase of `rebaseCommits(after:)`;
+    /// The commits an interactive rebase of the current branch onto `target` replays, from `base` on. With `base == target` it is the in-place rebase of `inPlaceRange(after:)`;
     /// otherwise `base` need not be an ancestor of HEAD (a branch whose commits stay behind, say), merges are flattened, and commits whose changes the target already has are marked by `git cherry`.
     /// `head` is the tip being rebased: HEAD, or while a planned rebase waits the commit it started from.
     public func rebaseRange(from base: ObjectName, onto target: ObjectName, head: Revision = .head) async throws -> RebaseRange {
@@ -117,7 +112,7 @@ extension Worktree {
         }
         let commits: [Commit]
         do {
-            commits = try await rebaseCommits(after: base)
+            commits = try await inPlaceRange(after: base).commits
         } catch RebasePlanError.baseNotInHistory {
             throw RebasePlanError.notOnCurrentBranch
         }
@@ -144,9 +139,8 @@ extension Worktree {
         if let problem = plan.problem { throw problem }
         let head = try await commit(of: .head)
         let branch = await currentHead()?.branch
-        let stacked = plan.updateRefs ? plan.branches.flatMap { sha, refs in refs.map { RebaseUndo.Move(ref: $0, before: sha, after: nil) } }.sorted { $0.ref < $1.ref } : []
         let session = try await rebaseSession()
-        try session.create(for: plan, state: RebaseUndo(branch: branch, before: head, after: nil, stacked: stacked))
+        try session.create(for: plan, state: RebaseUndo(of: plan, branch: branch, before: head))
         let arguments = Self.messageConfig + [
             "rebase", "--interactive", "--no-autosquash", "--empty=drop",
             plan.updateRefs ? "--update-refs" : "--no-update-refs",
@@ -154,6 +148,11 @@ extension Worktree {
         ] + (plan.onto.map { ["--onto", $0.rawValue] } ?? []) + [
             "--end-of-options", plan.base.rawValue,
         ]
+        return try await run(arguments, of: plan, in: session)
+    }
+
+    /// Runs the git command that carries out `plan` with the scripts of `session`, whose folder goes when git fails without leaving a rebase in progress.
+    func run(_ arguments: [String], of plan: RebasePlan, in session: RebaseSession) async throws -> InteractiveRebaseOutcome {
         do {
             let result = try await runner.runWrite(arguments, environment: session.environment)
             if let progress = await operationInProgress() { return .stopped(progress, output: result.stderr + result.stdoutString) }
@@ -166,7 +165,7 @@ extension Worktree {
     }
 
     /// Where the plan's first commit landed. The new commits sit on HEAD's first-parent line in the plan's order, unless git left out some it found already applied; then the place is unknown.
-    func landing(of plan: RebasePlan) async -> ObjectName? {
+    private func landing(of plan: RebasePlan) async -> ObjectName? {
         let result = plan.result
         guard let first = result.first, first.head.id == plan.steps.first?.commit?.id else { return nil }
         guard (try? await countCommits(from: (plan.onto ?? plan.base).revision, to: .head)) == result.count else { return nil }

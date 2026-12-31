@@ -16,7 +16,7 @@ extension StagingUseCase {
     /// Conflicted files are left out of the unstaged scope; the whole scope puts them back to HEAD too, while the operation stays in progress.
     package func discardAll(_ scope: DiscardScope) {
         guard let status = context.state.status else { return finish(.declined) }
-        let tracked = status.entries.filter { !$0.isUntracked && !$0.isIgnored }
+        let tracked = status.tracked
         let unstaged = tracked.filter { $0.conflict == nil && $0.worktreeState != .unmodified }.map(\.path)
         let count = scope == .everything ? tracked.count : unstaged.count
         let untracked = status.entries.filter(\.isUntracked).map(\.path)

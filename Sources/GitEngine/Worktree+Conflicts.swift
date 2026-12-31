@@ -1,6 +1,5 @@
 import Foundation
 import System
-import Synchronization
 
 /// The path is not unmerged (any more): resolved, here or elsewhere. Other failures to read a conflict are `GitError`s.
 public struct NoConflict: Error, Sendable, Equatable {

@@ -146,7 +146,6 @@ final class StatusTests: XCTestCase {
         let status = try await fixture.worktree.status()
         XCTAssertEqual(status.entries.map(\.path), ["modules/library"])
         let entry = try XCTUnwrap(status.entries.first)
-        XCTAssertTrue(entry.isSubmodule)
         XCTAssertEqual(entry.worktreeState, .modified)
         XCTAssertEqual(entry.indexState, .unmodified)
     }

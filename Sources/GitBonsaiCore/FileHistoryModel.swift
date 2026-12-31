@@ -265,7 +265,7 @@ package final class FileHistoryModel {
 
     private var uncommitted: Entry? {
         guard followsHead || start.commit == nil, let head = state.headSHA, let path = anchor?.path else { return nil }
-        let changes = (state.status?.entries ?? []).filter { !$0.isUntracked && !$0.isIgnored && $0.headPath == path }
+        let changes = (state.status?.tracked ?? []).filter { $0.headPath == path }
         // After a staged rename another new file can have the old name; the one that was opened counts.
         guard let entry = changes.first(where: { $0.path == start.path }) ?? changes.first else { return nil }
         return .uncommitted(ChangedFile(path: entry.path, originalPath: entry.isRenamed ? entry.originalPath : nil, state: entry.stateAgainstHead), head: head)

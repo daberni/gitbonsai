@@ -29,7 +29,7 @@ public struct PullVariant: Sendable, Hashable {
         return ["pull"] + mode + ["--autostash"]
     }
 
-    public var commandLine: String { "git " + arguments.joined(separator: " ") }
+    public var commandLine: String { arguments.gitCommandLine }
 }
 
 /// What bringing a branch up to other commits did: a pull, an integration of a picked revision or a fast-forward of a branch.
@@ -72,12 +72,7 @@ extension Worktree {
     @discardableResult
     public func pull(_ variant: PullVariant) async throws -> BranchUpdate {
         let before = try? await commit(of: .head)
-        let result: GitCommandResult
-        do {
-            result = try await runner.runWrite(variant.arguments, environment: ["GIT_EDITOR": "true"])
-        } catch let error as GitError {
-            throw await mergeConflictError(from: error) ?? error
-        }
+        let result = try await runIntegration(variant.arguments, environment: ["GIT_EDITOR": "true"])
         let conflicted = Worktree.autostashConflicted(result.stdoutString + "\n" + result.stderr)
         return BranchUpdate(outcome: await outcome(from: before), commandLine: variant.commandLine, localChangesConflicted: conflicted)
     }
@@ -108,13 +103,8 @@ extension Worktree {
             case .rebase: arguments = ["rebase", "--fork-point", "--autostash", revision.rawValue]
             }
         }
-        let commandLine = "git " + arguments.joined(separator: " ")
-        let result: GitCommandResult
-        do {
-            result = try await runner.runWrite(arguments, environment: ["GIT_EDITOR": "true"])
-        } catch let error as GitError {
-            throw await mergeConflictError(from: error) ?? error
-        }
+        let commandLine = arguments.gitCommandLine
+        let result = try await runIntegration(arguments, environment: ["GIT_EDITOR": "true"])
         let outcome: BranchUpdateOutcome = canFastForward ? .fastForwarded(commits: try await countCommits(from: head.revision, to: target.revision)) : .integrated(mode)
         return BranchUpdate(outcome: outcome, commandLine: commandLine, localChangesConflicted: Worktree.autostashConflicted(result.stdoutString + "\n" + result.stderr))
     }

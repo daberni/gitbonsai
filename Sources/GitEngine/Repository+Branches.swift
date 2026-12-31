@@ -25,8 +25,7 @@ extension Repository {
     /// Commits reachable from `ref` and from no other local branch: what deleting a branch or a tag leaves only the reflog to reach, and why deleting it asks first.
     public func commitsOnlyIn(_ ref: Ref) async throws -> Int {
         let others = (ref.kind == .branch ? ["--exclude=\(ref.shortName)"] : []) + ["--branches"]
-        let count = try await runner.run(["rev-list", "--count", ref.rawValue, "--not"] + others).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        return Int(count) ?? 0
+        return try Self.count(in: try await runner.run(["rev-list", "--count", ref.rawValue, "--not"] + others))
     }
 
     /// Renames local branch `branch` to `newBranch`; its reflog, upstream and any worktree that has it checked out follow. Fails when `newBranch` exists.
@@ -104,8 +103,8 @@ extension Repository {
         exclusion.append("--branches")
         var targets: [BranchDeletion.Target] = []
         for (place, sha) in places {
-            let count = try await runner.run(["rev-list", "--count", sha.rawValue, "--not"] + exclusion).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-            targets.append(BranchDeletion.Target(place: place, commit: sha, isUnmerged: (Int(count) ?? 0) > 0))
+            let count = try Self.count(in: try await runner.run(["rev-list", "--count", sha.rawValue, "--not"] + exclusion))
+            targets.append(BranchDeletion.Target(place: place, commit: sha, isUnmerged: count > 0))
         }
         return BranchDeletion(branch: branch, targets: targets)
     }

@@ -54,25 +54,16 @@ extension Worktree {
     public func continuePlannedRebase(_ plan: RebasePlan) async throws -> InteractiveRebaseOutcome {
         if let problem = plan.problem { throw problem }
         guard let planned = await plannedRebase() else { throw GitError(arguments: ["rebase", "--continue"], exitCode: 1, stderr: "No planned rebase is waiting.") }
-        let stacked = plan.updateRefs ? plan.branches.flatMap { sha, refs in refs.map { RebaseUndo.Move(ref: $0, before: sha, after: nil) } }.sorted { $0.ref < $1.ref } : []
         let session = try await rebaseSession()
         do {
-            try session.create(for: plan, state: RebaseUndo(branch: planned.branch, before: planned.originalHead, after: nil, stacked: stacked))
+            try session.create(for: plan, state: RebaseUndo(of: plan, branch: planned.branch, before: planned.originalHead))
             _ = try await runner.runWrite(["rebase", "--edit-todo"], environment: session.environment)
         } catch {
             // git's list is still the one waiting: the planning record comes back, so the banner and the sheet still find the rebase that waits for its plan.
             try? session.createPlanning(PlanningRecord(base: planned.base, target: planned.target, targetRef: planned.targetRef))
             throw error
         }
-        do {
-            let result = try await runner.runWrite(Self.messageConfig + ["rebase", "--continue"], environment: session.environment)
-            if let progress = await operationInProgress() { return .stopped(progress, output: result.stderr + result.stdoutString) }
-            return .finished(firstCommit: await landing(of: plan))
-        } catch let error as GitError {
-            if let progress = await operationInProgress() { return .stopped(progress, output: error.stderr) }
-            session.remove()
-            throw error
-        }
+        return try await run(Self.messageConfig + ["rebase", "--continue"], of: plan, in: session)
     }
 
     /// Ends the waiting rebase without running anything (`git rebase --abort`): HEAD, the branch and the stashed local changes come back.
@@ -91,27 +82,22 @@ private struct PlanningRecord: Codable, Equatable {
 }
 
 extension Worktree.RebaseSession {
-    private var planningFile: URL { directory.appendingPathComponent("planning.json") }
+    private static let planningFileName = "planning.json"
+    private var planningFile: URL { directory.appendingPathComponent(Self.planningFileName) }
 
     /// Writes a session whose sequence editor keeps git's own list and puts a `break` in front of it, so git stops before the first step.
     fileprivate func createPlanning(_ record: PlanningRecord) throws {
-        let files = FileManager.default
-        try? files.removeItem(at: directory)
-        try files.createDirectory(at: messagesDirectory, withIntermediateDirectories: true)
-        try writeScript(Self.planningSequenceEditorScript, to: sequenceEditor)
-        try writeScript(Self.messageEditorScript(done: rebaseDirectory.appendingPathComponent("done").path, messages: messagesDirectory.path), to: messageEditor)
+        try emptyFolder()
+        try writeScripts(sequenceEditor: Self.planningSequenceEditorScript)
         try JSONEncoder().encode(record).write(to: planningFile)
     }
 
-    fileprivate func readPlanning() -> PlanningRecord? {
-        guard let data = try? Data(contentsOf: planningFile) else { return nil }
-        return try? JSONDecoder().decode(PlanningRecord.self, from: data)
-    }
+    fileprivate func readPlanning() -> PlanningRecord? { read(from: planningFile) }
 
     /// Whether the app's planning record lies next to git's `rebase-merge` folder at `rebaseDirectory`.
     static func isPlanning(rebaseDirectory: String) -> Bool {
         let gitDirectory = FilePath(rebaseDirectory).removingLastComponent().string
-        return FileManager.default.fileExists(atPath: gitDirectory + "/gitbonsai-rebase/planning.json")
+        return FileManager.default.fileExists(atPath: "\(gitDirectory)/\(folderName)/\(planningFileName)")
     }
 
     private static let planningSequenceEditorScript = """

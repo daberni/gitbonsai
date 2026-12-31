@@ -37,7 +37,7 @@ package final class ConflictModel {
             do { conflict = .success(isResolved ? try await worktree.resolvedConflict(at: path) : try await worktree.conflict(at: path)) } catch { conflict = .failure(error) }
             var changes: FileDiff?
             if case .success(let conflict) = conflict, let side = conflict.keptSide, conflict.stages.base != nil {
-                changes = try? await worktree.diff(ofConflict: path, side: side == .ours ? .ours : .theirs)
+                changes = try? await worktree.diff(ofConflict: path, side: side)
             } else if case .success(let conflict) = conflict, case .resolved = conflict.content {
                 changes = try? await worktree.diffAgainstOurs(ofConflict: path)
             }

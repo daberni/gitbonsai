@@ -22,11 +22,6 @@ public struct TransferProgress: Sendable, Equatable {
 
     public var fraction: Double { total > 0 ? Double(completed) / Double(total) : 0 }
 
-    /// The progress lines in `output`, which git separates with carriage returns while a phase runs and a newline when it ends. Other lines are ignored.
-    public static func parse(_ output: String) -> [TransferProgress] {
-        output.split(whereSeparator: { $0 == "\r" || $0 == "\n" }).compactMap { parseLine(String($0)) }
-    }
-
     fileprivate static func parseLine(_ line: String) -> TransferProgress? {
         var text = Substring(line)
         if text.hasPrefix("remote: ") { text = text.dropFirst("remote: ".count) }
@@ -38,7 +33,7 @@ public struct TransferProgress: Sendable, Equatable {
     }
 }
 
-/// Splits stderr chunks into progress lines; a line may arrive in two chunks.
+/// Splits stderr chunks into progress lines, which git separates with carriage returns while a phase runs and a newline when it ends; a line may arrive in two chunks. Other lines are ignored.
 final class ProgressReader: @unchecked Sendable {
     private let lock = NSLock()
     private var pending = ""

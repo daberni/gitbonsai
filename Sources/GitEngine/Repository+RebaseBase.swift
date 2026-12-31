@@ -61,7 +61,7 @@ extension Repository {
         var bases: [RebaseBase] = []
         for (commit, branches) in names {
             guard let cherry = try? await runner.run(["cherry", "--", target.rawValue, commit]), !cherry.stdoutString.split(separator: "\n").contains(where: { $0.hasPrefix("+") }) else { continue }
-            guard let moving = try? await commitCount(from: Revision(commit), to: Revision(branch)) else { continue }
+            guard let moving = try? await countCommits(from: Revision(commit), to: Revision(branch)) else { continue }
             bases.append(RebaseBase(commit: ObjectName(commit), reason: .branch(.localBranch(branches[0])), moving: moving))
         }
         guard let nearest = bases.map(\.moving).min() else { return nil }
@@ -91,7 +91,7 @@ extension Repository {
 
     /// Rule 2. The parent branch started at the merge base, so a run always starts with the oldest own commit; the longest run whose combined diff has the patch-id of a target commit wins.
     private func squashedBase(of branch: String, onto target: ObjectName) async -> RebaseBase? {
-        guard let mergeBase = try? await runner.run(["merge-base", target.rawValue, branch]).stdoutString.trimmingCharacters(in: .whitespacesAndNewlines), !mergeBase.isEmpty else { return nil }
+        guard let mergeBase = await mergeBaseOf(target.revision, Revision(branch)) else { return nil }
         let line = Array(((try? await revList(["--first-parent", "--reverse", "^\(target)", branch])) ?? []).prefix(Self.squashSearchLimit))
         // The whole branch would leave nothing to move.
         let runs = line.dropLast()
@@ -100,14 +100,14 @@ extension Repository {
         guard !targetIDs.isEmpty else { return nil }
         var combined = Data()
         for commit in runs {
-            guard let diff = try? await runner.run(["diff"] + MachineDiff(.patch).arguments + [mergeBase, commit]) else { continue }
+            guard let diff = try? await runner.run(["diff"] + MachineDiff(.patch).arguments + [mergeBase.rawValue, commit]) else { continue }
             combined.append(Data("commit \(commit)\n".utf8))
             combined.append(diff.stdout)
         }
         let runIDs = await patchIDs(combined)
         let squashCommits = Dictionary(targetIDs.map { ($0.patchID, $0.commit) }) { first, _ in first }
         for commit in runs.reversed() {
-            guard let id = runIDs.first(where: { $0.commit == commit })?.patchID, let squash = squashCommits[id], let moving = try? await commitCount(from: Revision(commit), to: Revision(branch)) else { continue }
+            guard let id = runIDs.first(where: { $0.commit == commit })?.patchID, let squash = squashCommits[id], let moving = try? await countCommits(from: Revision(commit), to: Revision(branch)) else { continue }
             return RebaseBase(commit: ObjectName(commit), reason: .squashed(into: ObjectName(squash)), moving: moving)
         }
         return nil
@@ -126,7 +126,7 @@ extension Repository {
     private func forkPointBase(of branch: String, onto target: ObjectName, targetRef: Ref, ownCommits: Set<String>) async -> RebaseBase? {
         guard let result = try? await runner.run(["merge-base", "--fork-point", targetRef.rawValue, branch], accepting: [0, 1]) else { return nil }
         let forkPoint = result.stdoutString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard ownCommits.contains(forkPoint), let moving = try? await commitCount(from: Revision(forkPoint), to: Revision(branch)), moving > 0 else { return nil }
+        guard ownCommits.contains(forkPoint), let moving = try? await countCommits(from: Revision(forkPoint), to: Revision(branch)), moving > 0 else { return nil }
         return RebaseBase(commit: ObjectName(forkPoint), reason: .forkPoint(targetRef), moving: moving)
     }
 
