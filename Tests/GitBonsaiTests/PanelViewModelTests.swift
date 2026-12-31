@@ -180,7 +180,7 @@ final class PanelViewModelTests: XCTestCase {
         let model = conflictModel(recorder)
         model.show(path: "a.txt", isResolved: false)
         await settle(recorder)
-        guard recorder.events.count == 1, case .loaded(let conflict, _, _) = recorder.events[0] else { return XCTFail("\(recorder.events)") }
+        guard recorder.events.count == 1, case .loaded(let conflict, _, _, _) = recorder.events[0] else { return XCTFail("\(recorder.events)") }
         XCTAssertEqual(conflict.path, "a.txt")
     }
 

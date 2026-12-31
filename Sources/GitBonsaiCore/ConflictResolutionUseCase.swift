@@ -11,8 +11,8 @@ package struct ConflictResolutionUseCase {
         case delete([String])
         case markResolved([String])
         case restoreMarkers([String])
-        /// The merged text of one file, written and staged.
-        case result(path: String, text: String, encoding: MergeDocument.Encoding)
+        /// The merged text of one file, written and staged. `replacing` is what the file held when its conflict was read, so a change made since then is not lost; nil writes in any case.
+        case result(path: String, text: String, encoding: MergeDocument.Encoding, replacing: Data?)
 
         /// The git command the status line names.
         package var command: String {
@@ -28,7 +28,7 @@ package struct ConflictResolutionUseCase {
         fileprivate var paths: [String] {
             switch self {
             case .take(_, let paths), .keep(let paths), .delete(let paths), .markResolved(let paths), .restoreMarkers(let paths): paths
-            case .result(let path, _, _): [path]
+            case .result(let path, _, _, _): [path]
             }
         }
 
@@ -39,7 +39,7 @@ package struct ConflictResolutionUseCase {
             case .delete(let paths): try await worktree.resolveConflictsByDeleting(paths)
             case .markResolved(let paths): try await worktree.markConflictsResolved(paths)
             case .restoreMarkers(let paths): try await worktree.restoreConflictMarkers(paths)
-            case .result(let path, let text, let encoding): try await worktree.resolveConflict(path, with: text, encoding: encoding)
+            case .result(let path, let text, let encoding, let expected): try await worktree.resolveConflict(path, with: text, encoding: encoding, replacing: expected)
             }
         }
     }
@@ -65,17 +65,18 @@ package struct ConflictResolutionUseCase {
 
     /// Takes git's word merge of every open conflict in each text file of `paths`, as the conflict view's wand does. A file left without conflicts is written and staged like "Mark as resolved"; any other keeps its progress in the session `session` hands out. Binary and one-sided conflicts are left alone. Returns the resolved paths.
     @MainActor
-    package func mergeWords(in paths: [String], session: (Conflict, MergeDocument) -> ConflictSession) async throws -> [String] {
+    package func mergeWords(in paths: [String], session: (Conflict, MergeDocument, _ file: Data?) -> ConflictSession) async throws -> [String] {
         let worktree = context.worktree
         var resolved: [String] = []
         for path in paths {
+            let file = await worktree.fileOfConflict(at: path)
             let conflict = try await worktree.conflict(at: path)
             guard case .text(let document) = conflict.content else { continue }
-            let current = session(conflict, document)
+            let current = session(conflict, document, file)
             await current.findWordMerges(in: worktree)
             current.mergeAllWords()
             if let text = current.resolution.text {
-                try await resolve(.result(path: path, text: text, encoding: document.encoding))
+                try await resolve(.result(path: path, text: text, encoding: document.encoding, replacing: current.file))
                 resolved.append(path)
             }
         }

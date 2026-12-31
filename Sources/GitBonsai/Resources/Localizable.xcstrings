@@ -7307,6 +7307,23 @@
         }
       }
     },
+    "conflict.overwrite.info" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie wurde auf der Festplatte geändert oder gelöscht, nachdem ihr Konflikt hier geöffnet wurde. Als gelöst markieren ersetzt die Version auf der Festplatte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It was changed or deleted on disk after its conflict was opened here. Marking it resolved replaces the version on disk."
+          }
+        }
+      }
+    },
     "conflict.previousConflict" : {
       "comment" : "Tooltip of the button that moves to the previous conflict of the merge",
       "localizations" : {
@@ -7509,6 +7526,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conflict %lld"
+          }
+        }
+      }
+    },
+    "conflict.unsaved.info" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du gewählt und getippt hast, steht noch nicht in den Dateien und geht verloren, wenn du fortfährst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What you chose and typed is not in the files yet and is lost if you go on."
+          }
+        }
+      }
+    },
+    "conflict.unsaved.title" : {
+      "comment" : "Asked before closing a tab or window, quitting or switching the worktree while files have decisions that are not marked resolved",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfliktentscheidungen verwerfen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Discard your Conflict decisions?"
           }
         }
       }

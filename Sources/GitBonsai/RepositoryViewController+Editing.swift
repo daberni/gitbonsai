@@ -2,10 +2,16 @@ import GitBonsaiCore
 import AppKit
 import GitEngine
 
-/// Unsaved edits of a file hold back everything that would close its editor.
+/// Unsaved edits of a file hold back everything that would close its editor; what would close the tab or change its worktree also waits for undecided conflict decisions.
 extension RepositoryViewController {
-    /// Edits of a file that closing the tab or another worktree would lose.
-    var hasUnsavedWork: Bool { diff.editor?.hasUnsavedEdits == true }
+    /// Edits of a file, or conflict decisions not yet marked resolved, that closing the tab or another worktree would lose.
+    var hasUnsavedWork: Bool { diff.editor?.hasUnsavedEdits == true || conflicts.hasUnsavedDecisions }
+
+    /// Asks what becomes of all of it; true once nothing is left to lose.
+    func settle() async -> Bool {
+        if let editor = diff.editor, await !editor.settle() { return false }
+        return await conflicts.settle()
+    }
 
     /// Edits a file of the working directory over its diff, which opens first when it does not show yet.
     func edit(_ file: FileSelection) {
@@ -28,6 +34,13 @@ extension RepositoryViewController {
             } catch {
                 context.prompter.report(error, title: LocalizedStringResource("failure.file.notEditable", defaultValue: "File cannot be edited", bundle: .module))
             }
+        }
+    }
+
+    /// Runs `go` once no unsaved work is in the way.
+    func leaveWorktree(then go: @escaping () -> Void) {
+        leaveEditor { [weak self] in
+            Task { if await self?.conflicts.settle() == true { go() } }
         }
     }
 

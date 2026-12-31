@@ -140,7 +140,7 @@ final class ConflictTests: XCTestCase {
         defer { fixture.remove() }
         let repo = fixture.worktree
 
-        try await repo.resolveConflict("f.txt", with: "a\nB both\nc\n", encoding: .utf8)
+        try await repo.resolveConflict("f.txt", with: "a\nB both\nc\n", encoding: .utf8, replacing: nil)
         XCTAssertEqual(try unmerged(fixture), "")
         XCTAssertEqual(try fixture.git("show", ":f.txt"), "a\nB both\nc")
         let stages = try await repo.conflictStages()
@@ -172,7 +172,7 @@ final class ConflictTests: XCTestCase {
         XCTAssertEqual(text.encoding, .latin1)
         XCTAssertEqual(text.changes.first?.ours, ["caf\u{E9} main"])
         let result = try XCTUnwrap(text.text(with: [text.changes[0].theirs]))
-        try await repo.resolveConflict("l.txt", with: result, encoding: text.encoding)
+        try await repo.resolveConflict("l.txt", with: result, encoding: text.encoding, replacing: nil)
         XCTAssertEqual(try readData(fixture, "l.txt"), Data("caf\u{E9} feature\nx\n".utf8).latin1, "the é goes back as the one byte E9")
     }
 

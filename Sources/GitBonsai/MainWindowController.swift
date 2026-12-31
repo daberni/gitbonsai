@@ -98,7 +98,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let tab = tabs[index]
         guard tab.repository?.hasUnsavedWork != true else {
             Task {
-                if await settleEdits(in: [tab]), let index = tabs.index(of: tab) { close(index) }
+                if await settleWork(in: [tab]), let index = tabs.index(of: tab) { close(index) }
             }
             return
         }
@@ -228,21 +228,21 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private var activeRepository: RepositoryViewController? { tabs.active?.repository }
     private func showTab(at index: Int) { activate(index) }
 
-    // MARK: Unsaved edits
+    // MARK: Unsaved work
 
     var hasUnsavedWork: Bool { tabs.tabs.contains { $0.repository?.hasUnsavedWork == true } }
 
-    /// Asks about the unsaved edits of every tab, each shown while its question is open; false when the user goes on editing one.
-    func settleEdits() async -> Bool { await settleEdits(in: tabs.tabs) }
+    /// Asks about the unsaved work of every tab, each shown while its question is open; false when the user goes on editing one.
+    func settleWork() async -> Bool { await settleWork(in: tabs.tabs) }
 
-    private func settleEdits(in asked: [WindowTab]) async -> Bool {
+    private func settleWork(in asked: [WindowTab]) async -> Bool {
         // A sheet already open has to be answered first.
         guard let window, window.attachedSheet == nil else { return false }
         for tab in asked {
             guard let repository = tab.repository, repository.hasUnsavedWork, let index = tabs.index(of: tab) else { continue }
             if index != tabs.activeIndex { activate(index) }
             window.makeKeyAndOrderFront(nil)
-            if let editor = repository.diff.editor, await !editor.settle() { return false }
+            guard await repository.settle() else { return false }
         }
         return true
     }
@@ -251,7 +251,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard hasUnsavedWork else { return true }
-        Task { if await settleEdits() { sender.close() } }
+        Task { if await settleWork() { sender.close() } }
         return false
     }
 

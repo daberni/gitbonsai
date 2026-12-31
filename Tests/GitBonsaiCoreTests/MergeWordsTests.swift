@@ -27,8 +27,8 @@ final class MergeWordsTests: XCTestCase {
         let loaded = try await LoadedRepository(fixture)
         let useCase = ConflictResolutionUseCase(context: loaded.context)
         var sessions: [String: ConflictSession] = [:]
-        let resolved = try await useCase.mergeWords(in: ["real.txt", "simple.txt"]) { conflict, document in
-            let session = ConflictSession(conflict: conflict, document: document, sides: loaded.state.conflictSides, states: [])
+        let resolved = try await useCase.mergeWords(in: ["real.txt", "simple.txt"]) { conflict, document, _ in
+            let session = ConflictSession(conflict: conflict, document: document, sides: loaded.state.conflictSides, states: [], file: nil)
             sessions[conflict.path] = session
             return session
         }
@@ -59,7 +59,7 @@ final class MergeWordsTests: XCTestCase {
         let worktree = loaded.context.worktree
         let conflict = try await worktree.conflict(at: "simple.txt")
         guard case .text(let document) = conflict.content else { return XCTFail("a text conflict") }
-        let session = ConflictSession(conflict: conflict, document: document, sides: loaded.state.conflictSides, states: [])
+        let session = ConflictSession(conflict: conflict, document: document, sides: loaded.state.conflictSides, states: [], file: nil)
         XCTAssertNil(session.openWordMerges, "unknown before any lookup")
 
         let missing = fixture.url.appendingPathComponent("missing").path

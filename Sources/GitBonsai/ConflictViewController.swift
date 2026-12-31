@@ -16,6 +16,8 @@ final class ConflictViewController: NSObject, CommandProvider {
     var onResolved: ((String) -> Void)?
 
     var onFilesDidChange: (() -> Void)?
+    /// A question about a file is about to be asked in the tab, which a merge window may cover.
+    var onQuestion: (() -> Void)?
 
     private let resolver: ConflictResolutionUseCase
     private let tools: ConflictToolsUseCase
@@ -64,7 +66,7 @@ final class ConflictViewController: NSObject, CommandProvider {
         header.onMergeWords = { [weak self] in if self?.session?.mergeAllWords() == false { NSSound.beep() } }
         header.onMarkResolved = { [weak self] in
             guard let self else { return }
-            if let session { markResolved(session) } else if let path { run(.markResolved([path]), for: path) }
+            if let session { Task { await self.markResolved(session) } } else if let path { run(.markResolved([path]), for: path) }
         }
         header.onRestoreMarkers = { [weak self] in if let path = self?.path { self?.run(.restoreMarkers([path]), for: path) } }
         unified.onLink = { [weak self] link in self?.follow(link) }
@@ -140,12 +142,12 @@ final class ConflictViewController: NSObject, CommandProvider {
 
     private func handle(_ event: ConflictModel.Event) {
         switch event {
-        case .loaded(let conflict, let mergeTool, let changes):
+        case .loaded(let conflict, let mergeTool, let changes, let file):
             self.mergeTool = mergeTool
             let ready = pending?.ready
             pending = nil
             // A resolved file is read again after every change in the working tree; unchanged, it keeps its place.
-            if conflict != self.conflict { build(conflict, changes: changes) }
+            if conflict != self.conflict { build(conflict, changes: changes, file: file) }
             updateResolveButton()
             ready?()
         case .noConflict(let path):
@@ -167,10 +169,22 @@ final class ConflictViewController: NSObject, CommandProvider {
         close()
         model.onEvent = nil
         sessions = [:]
-        windows.values.forEach { $0.close() }
-        windows = [:]
+        closeWindows()
         model = newModel
         newModel.onEvent = { [weak self] event in self?.handle(event) }
+    }
+
+    func closeWindows() {
+        windows.values.forEach { $0.close() }
+        windows = [:]
+    }
+
+    /// The status was read again: decisions on files that are not unmerged any more go, with their merge windows.
+    func statusChanged() {
+        guard let status = state.status else { return }
+        let conflicted = Set(status.conflicted.map(\.path))
+        sessions = sessions.filter { conflicted.contains($0.value.path) }
+        windows.filter { !conflicted.contains($0.key) }.values.forEach { $0.close() }
     }
 
     func close() {
@@ -188,14 +202,14 @@ final class ConflictViewController: NSObject, CommandProvider {
         if showsResolution || isResolved(conflict.path) { show(path: conflict.path) } else { model.checkResolved(conflict.path) }
     }
 
-    private func build(_ conflict: Conflict, changes: FileDiff?) {
+    private func build(_ conflict: Conflict, changes: FileDiff?, file: Data?) {
         detach()
         self.conflict = conflict
         content.arrangedSubviews.forEach { $0.removeFromSuperview() }
         choiceView = nil
         switch conflict.content {
         case .text(let document):
-            let session = session(for: conflict, document: document)
+            let session = session(for: conflict, document: document, file: file)
             model.findWordMerges(for: session)
             self.session = session
             observation = session.observe { [weak self] in self?.showSession() }
@@ -205,6 +219,8 @@ final class ConflictViewController: NSObject, CommandProvider {
         case .resolved:
             // Its result would replace the resolution.
             windows[conflict.path]?.close()
+            // The file on disk is in view now; should its conflict come back, the decisions replace that version knowingly.
+            sessions.values.filter { $0.path == conflict.path }.forEach { $0.file = nil }
             fileView.show(conflict, changes: changes)
             showOnly(fileView)
             header.show(path: conflict.path, kind: conflict.kind, content: .resolved)
@@ -243,17 +259,23 @@ final class ConflictViewController: NSObject, CommandProvider {
     }
 
     /// The session of a conflicted text file, the one the view shows it with; a word merge from a menu keeps its progress here.
-    func session(for conflict: Conflict, document: MergeDocument) -> ConflictSession {
+    func session(for conflict: Conflict, document: MergeDocument, file: Data?) -> ConflictSession {
         let key = Self.key(for: conflict)
-        if let session = sessions[key] { return session }
-        let session = ConflictSession(conflict: conflict, document: document, sides: state.conflictSides, states: [])
+        if let session = sessions[key] {
+            if session.file == nil { session.file = file }
+            return session
+        }
+        // Another stop of a rebase can leave the same path with other sides; the decisions on the earlier ones have no use any more.
+        sessions = sessions.filter { $0.value.path != conflict.path }
+        windows[conflict.path]?.close()
+        let session = ConflictSession(conflict: conflict, document: document, sides: state.conflictSides, states: [], file: file)
         sessions[key] = session
         return session
     }
 
     /// Word-merges `paths` through the sessions the view shows; resolved files leave the view like after "Mark as resolved".
     func mergeWords(in paths: [String]) async throws -> [String] {
-        let merged = try await resolver.mergeWords(in: paths) { session(for: $0, document: $1) }
+        let merged = try await resolver.mergeWords(in: paths) { session(for: $0, document: $1, file: $2) }
         merged.forEach(resolved)
         return merged
     }
@@ -311,7 +333,7 @@ final class ConflictViewController: NSObject, CommandProvider {
         let controller = MergeWindowController(session: session, preferences: diffPreferences, parent: view.window)
         controller.onMarkResolved = { [weak self, weak session] in
             guard let self, let session else { return }
-            markResolved(session)
+            Task { await self.markResolved(session) }
         }
         let path = session.path
         controller.onClosed = { [weak self] in self?.windows[path] = nil }
@@ -322,15 +344,47 @@ final class ConflictViewController: NSObject, CommandProvider {
     // MARK: Resolving
 
     /// Writes the result and stages it. A file resolved on disk in the meantime keeps its text and is shown instead.
-    private func markResolved(_ session: ConflictSession) {
-        guard let result = session.resolution.text else { return }
+    @discardableResult
+    private func markResolved(_ session: ConflictSession) async -> Bool {
+        guard let result = session.resolution.text else { return false }
         let encoding = session.resolution.document.encoding
         let path = session.path
         guard !isResolved(path) else {
-            windows[path]?.close()
-            return show(path: path)
+            showResolution(of: path)
+            return false
         }
-        run(.result(path: path, text: result, encoding: encoding), for: path)
+        let currentModel = model
+        do {
+            try await resolver.resolve(.result(path: path, text: result, encoding: encoding, replacing: session.file))
+        } catch WorkingTreeFileError.changedOnDisk {
+            guard model === currentModel else { return false }
+            // The failed write read the status again.
+            guard !isResolved(path) else {
+                showResolution(of: path)
+                return false
+            }
+            guard await confirmsOverwriting(path), model === currentModel else { return false }
+            return await write(.result(path: path, text: result, encoding: encoding, replacing: nil), for: path)
+        } catch {
+            reportNotResolved(error)
+            written(path)
+            return false
+        }
+        written(path)
+        return true
+    }
+
+    private func showResolution(of path: String) {
+        windows[path]?.close()
+        show(path: path)
+    }
+
+    private func confirmsOverwriting(_ path: String) async -> Bool {
+        onQuestion?()
+        let title = LocalizedStringResource("files.editor.overwrite.title", defaultValue: "Overwrite the File?", bundle: .module)
+        let info = RefString(LocalizedStringResource("conflict.overwrite.info", defaultValue: "It was changed or deleted on disk after its conflict was opened here. Marking it resolved replaces the version on disk.", bundle: .module))
+        let confirm = LocalizedStringResource("files.editor.overwrite.confirm", defaultValue: "Overwrite", bundle: .module)
+        return await prompter.confirm(.question(title, names: RefString(Pill.path(path)), info: info, confirm: confirm, protectsReturn: true)).isConfirmed
     }
 
     private func perform(_ action: ConflictFileAction) {
@@ -342,14 +396,65 @@ final class ConflictViewController: NSObject, CommandProvider {
     }
 
     private func run(_ resolution: ConflictResolutionUseCase.Resolution, for path: String) {
-        Task { [weak self, resolver] in
-            do {
-                try await resolver.resolve(resolution)
-            } catch {
-                self?.prompter.report(error, title: LocalizedStringResource("failure.conflict.notResolved", defaultValue: "Conflict not resolved", bundle: .module))
+        Task { await write(resolution, for: path) }
+    }
+
+    /// False when it failed, which is reported.
+    @discardableResult
+    private func write(_ resolution: ConflictResolutionUseCase.Resolution, for path: String) async -> Bool {
+        defer { written(path) }
+        do {
+            try await resolver.resolve(resolution)
+            return true
+        } catch {
+            reportNotResolved(error)
+            return false
+        }
+    }
+
+    private func reportNotResolved(_ error: Error) {
+        prompter.report(error, title: LocalizedStringResource("failure.conflict.notResolved", defaultValue: "Conflict not resolved", bundle: .module))
+    }
+
+    private func written(_ path: String) {
+        if self.path == path { reload() } else { model.checkResolved(path) }
+    }
+
+    // MARK: Leaving
+
+    /// The sessions of open conflicts whose decisions are in no file yet. A file resolved on disk keeps that text instead.
+    private var unsavedSessions: [ConflictSession] {
+        let open = Set(state.status?.openConflicts.map(\.path) ?? [])
+        return sessions.values.filter { open.contains($0.path) && $0.resolution.hasDecisions }.sorted { $0.path < $1.path }
+    }
+
+    var hasUnsavedDecisions: Bool { !unsavedSessions.isEmpty }
+
+    private enum Decision {
+        case markResolved, discard
+    }
+
+    /// Asks what becomes of decisions that would be lost; true once none are left. Marking resolved is offered only when no conflict of these files is open.
+    func settle() async -> Bool {
+        let files = unsavedSessions
+        guard !files.isEmpty else { return true }
+        let title = LocalizedStringResource("conflict.unsaved.title", defaultValue: "Discard your Conflict decisions?", bundle: .module, comment: "Asked before closing a tab or window, quitting or switching the worktree while files have decisions that are not marked resolved")
+        let info = LocalizedStringResource("conflict.unsaved.info", defaultValue: "What you chose and typed is not in the files yet and is lost if you go on.", bundle: .module)
+        let markResolved = Confirmation<Decision>.Button(title: String(localized: "conflict.markResolved", defaultValue: "Mark resolved", bundle: .module), choice: .markResolved)
+        let discard = Confirmation<Decision>.Button(title: String(localized: "common.discard", defaultValue: "Discard", bundle: .module), choice: .discard, isDestructive: true)
+        let isComplete = files.allSatisfy { $0.resolution.text != nil }
+        let names = RefString(names: files.map { Pill.path($0.path) })
+        let question = Confirmation(title: title, names: names, info: info, buttons: (isComplete ? [markResolved] : []) + [discard, .cancel], returnKey: isComplete ? .first : .cancel)
+        switch await prompter.confirm(question).choice {
+        case .markResolved:
+            for file in files {
+                guard await self.markResolved(file) else { return false }
             }
-            guard let self else { return }
-            if self.path == path { reload() } else { model.checkResolved(path) }
+            return true
+        case .discard:
+            files.forEach { $0.startOver() }
+            return true
+        case nil: return false
         }
     }
 

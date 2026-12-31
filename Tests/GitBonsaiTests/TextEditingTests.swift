@@ -226,7 +226,7 @@ final class TextEditingTests: XCTestCase {
         let document = MergeDocument(regions: [.same(["first\r", "second"]), .change(change), .same(["last"]), .change(taken)], encoding: .utf8, endsWithNewline: true)
         let undecided = MergeResolution(document: document)
         let conflict = Conflict(path: "a.txt", stages: ConflictStages(), content: .text(document))
-        let session = ConflictSession(conflict: conflict, document: document, sides: ConflictSides(ours: .revision("HEAD"), theirs: .stash), states: [])
+        let session = ConflictSession(conflict: conflict, document: document, sides: ConflictSides(ours: .revision("HEAD"), theirs: .stash), states: [], file: nil)
         let columns = MergeColumnsView()
         let window = Snapshot.window(for: columns, size: CGSize(width: 1000, height: 300), appearance: .aqua)
         self.window = window

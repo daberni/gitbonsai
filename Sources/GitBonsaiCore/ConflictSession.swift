@@ -7,6 +7,8 @@ package final class ConflictSession {
     package let conflict: Conflict
     package let sides: ConflictSides
     package private(set) var resolution: MergeResolution
+    /// What the working tree file held when its conflict was read: the result replaces only that without a question. nil while it is not known.
+    package var file: Data?
     /// The word merges git found for open conflicts, by change; a conflict without one cannot be merged word by word.
     package private(set) var wordMerges: [Int: [String]] = [:]
     /// The conflicts git has not yet answered for, because no lookup ran or its call failed; the next lookup asks again.
@@ -16,8 +18,9 @@ package final class ConflictSession {
     package var current = 0 { didSet { notify() } }
     private var observers: [UUID: () -> Void] = [:]
 
-    package init(conflict: Conflict, document: MergeDocument, sides: ConflictSides, states: [MergeResolution.State]) {
+    package init(conflict: Conflict, document: MergeDocument, sides: ConflictSides, states: [MergeResolution.State], file: Data?) {
         self.conflict = conflict
+        self.file = file
         self.sides = sides
         let resolution = MergeResolution(document: document, states: states)
         self.resolution = resolution
@@ -31,6 +34,9 @@ package final class ConflictSession {
         change(&resolution)
         notify()
     }
+
+    /// Forgets every decision and typed line; the file is as undecided as when it was opened first.
+    package func startOver() { update { $0 = MergeResolution(document: $0.document) } }
 
     package func take(_ side: ConflictSide, at index: Int) { update { $0.take(side, at: index) } }
 

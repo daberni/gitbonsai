@@ -148,6 +148,9 @@ package struct MergeResolution: Sendable, Equatable {
         return taken.isEmpty ? change.base : taken.flatMap { change.lines(of: $0) }
     }
 
+    /// Something was chosen, merged by words or typed.
+    package var hasDecisions: Bool { self != MergeResolution(document: document) }
+
     package var openConflicts: Int { states.indices.filter { !isResolved($0) }.count }
 
     /// The result as it is shown, with each open conflict's base standing in for it.

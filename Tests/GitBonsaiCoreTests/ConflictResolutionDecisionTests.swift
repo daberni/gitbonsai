@@ -79,7 +79,7 @@ final class ConflictResolutionDecisionTests: XCTestCase {
     }
 
     func testMergedTextIsWrittenAndStaged() async throws {
-        try await use.resolve(.result(path: "a.txt", text: "both\n", encoding: .utf8))
+        try await use.resolve(.result(path: "a.txt", text: "both\n", encoding: .utf8, replacing: nil))
         XCTAssertEqual(try contents("a.txt"), "both\n")
         XCTAssertEqual(try repo.git("show", ":a.txt"), "both")
         XCTAssertEqual(conflicted, ["b.txt"])

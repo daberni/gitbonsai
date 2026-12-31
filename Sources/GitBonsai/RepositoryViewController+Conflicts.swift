@@ -41,6 +41,7 @@ extension RepositoryViewController {
 
     func wireConflicts() {
         conflicts.onFilesDidChange = { [weak self] in self?.filesDidChange() }
+        conflicts.onQuestion = { [weak self] in self?.onQuestion?() }
         conflicts.onClose = { [weak self] in self?.showGraph() }
         conflicts.onResolved = { [weak self] path in self?.conflictResolved(path) }
         detail.files.resolveAllMenu = { [weak self] in MenuAdapter.menu(self?.resolveAllConflictsMenu() ?? []) }

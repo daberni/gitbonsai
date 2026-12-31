@@ -147,12 +147,17 @@ extension MainWindowController {
             window?.makeKeyAndOrderFront(nil)
             controller?.history.navigate(to: commit)
         }
+        controller.onQuestion = { [weak self, weak tab] in
+            guard let self, let tab, let index = tabs.index(of: tab) else { return }
+            activate(index)
+            window?.makeKeyAndOrderFront(nil)
+        }
         controller.onWorktreeReplaced = { [weak self] in self?.refreshTabBar() }
         controller.onFetchingChange = { [weak self] in self?.refreshTabItems() }
         return tab
     }
 
-    /// The tab and everything loaded in it stay; only HEAD and the working directory change. A tab that already shows that worktree wins. Returns the tab that shows it now, or nil while unsaved edits hold the switch back; it follows once the user has decided about them.
+    /// The tab and everything loaded in it stay; only HEAD and the working directory change. A tab that already shows that worktree wins. Returns the tab that shows it now, or nil while unsaved work holds the switch back; it follows once the user has decided about it.
     private func showWorktree(_ worktree: Worktree, inTab index: Int) -> RepositoryViewController? {
         if let existing = existingTab(for: worktree) {
             activate(existing)
@@ -161,7 +166,7 @@ extension MainWindowController {
         }
         let tab = tabs[index]
         if let repository = tab.repository, repository.hasUnsavedWork {
-            repository.leaveEditor { [weak self, weak tab] in
+            repository.leaveWorktree { [weak self, weak tab] in
                 guard let self, let index = tab.flatMap(tabs.index(of:)) else { return }
                 _ = showWorktree(worktree, inTab: index)
             }

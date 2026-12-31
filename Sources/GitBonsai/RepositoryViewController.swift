@@ -24,6 +24,8 @@ final class RepositoryViewController: NSObject {
     }
     /// A history window leads to a commit: the window shows this tab and the commit in its graph.
     var onShowInGraph: ((ObjectName) -> Void)?
+    /// A question about to be asked needs this tab in front.
+    var onQuestion: (() -> Void)?
     /// The shown worktree was removed outside the app and the tab moved to the main worktree.
     var onWorktreeReplaced: (() -> Void)?
     /// A fetch started, moved on or ended; the tab row shows it.
@@ -298,6 +300,7 @@ final class RepositoryViewController: NSObject {
 
     /// The tab closed or its window did: nothing of it runs any more.
     func closed() {
+        conflicts.closeWindows()
         fileHistory.closeAll()
         context.lifecycle.close()
     }
@@ -365,6 +368,7 @@ final class RepositoryViewController: NSObject {
         history.metadataChanged()
         let previous = status
         status = viewModel.state.status
+        conflicts.statusChanged()
         fileHistory.refresh()
         commitFormController.updateButton()
         if viewModel.state.status != previous {

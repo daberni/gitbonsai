@@ -12,6 +12,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - The status bar shows the git command while it runs, with its seconds, and the size of the repository; a right-click chooses what it shows, and View › Show status bar turns it off and on.
 - Side by side shows the old and the new version of a file next to each other, with bands that connect the changes; lines are staged, unstaged and discarded from either side.
 - The pencil in a diff, E or Edit File in the menu of a file edits a file of the working directory right there; ⌘S saves it, and unsaved edits are never lost without a question.
+- Closing a tab or window, quitting or switching the worktree asks before conflict decisions and typed results that are not marked resolved are lost.
 
 ### Changed
 
@@ -37,6 +38,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - The file list scrolls exactly to its last row after a folder in it was opened or closed.
 - Wrap lines also wraps a diff that was scrolled when it was turned on.
 - Typing in the result of the merge window keeps the caret, stays in view past the right edge and can be undone, and lines keep their own line endings.
+- Mark resolved asks before it replaces a conflicted file that another program changed meanwhile.
 
 ## [0.9.0] - 2026-12-27
 

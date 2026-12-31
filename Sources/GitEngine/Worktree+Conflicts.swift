@@ -198,16 +198,14 @@ extension Worktree {
 
     // MARK: Resolving
 
-    /// Writes `text` into the working tree file and stages it, which marks the conflict resolved.
-    public func resolveConflict(_ path: String, with text: String, encoding: MergeDocument.Encoding) async throws {
+    /// Writes `text` into the working tree file and stages it, which marks the conflict resolved. `expected` is what the file held when its conflict was read: with anything else there now nothing is written or staged, and it throws `WorkingTreeFileError.changedOnDisk`. nil writes in any case.
+    public func resolveConflict(_ path: String, with text: String, encoding: MergeDocument.Encoding, replacing expected: Data?) async throws {
         guard let data = encoding.encode(text) else {
             throw GitError(arguments: ["add", "--", path], exitCode: 1, stderr: "The result cannot be written in the file's encoding.")
         }
-        let file = url(of: path)
         WriteActivity.began(self.path)
         defer { WriteActivity.ended(self.path) }
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: file)
+        try write(data, toFile: path, replacing: expected)
         _ = try await runner.runWrite(["add", "--", path])
     }
 

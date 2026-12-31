@@ -67,10 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         windowController.showWindow(nil)
     }
 
-    /// With unsaved edits quitting is taken back and starts again once the user has decided. `terminateLater` would wait inside the call; on SIGTERM that runs on the main queue, so the question could never appear.
+    /// With unsaved work quitting is taken back and starts again once the user has decided. `terminateLater` would wait inside the call; on SIGTERM that runs on the main queue, so the question could never appear.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let windowController, windowController.hasUnsavedWork else { return .terminateNow }
-        Task { if await windowController.settleEdits() { sender.terminate(nil) } }
+        Task { if await windowController.settleWork() { sender.terminate(nil) } }
         return .terminateCancel
     }
 
