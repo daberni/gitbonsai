@@ -102,19 +102,17 @@ package enum RefJump {
 
     /// A name typed out in full, or its last path segment ("login" for `feature/login`), beats any fuzzy hit.
     private static let exactBonus = 100
-    /// See `CommandRanking.keywordDiscount`: a detail word always starts its text, so it must not beat a word inside a name.
-    private static let detailDiscount = FuzzyMatch.prefixBonus + 2
 
     /// Every word of the query has to match the name or the detail. Better matches first; equal ones keep the kinds' order and then the order of `targets`.
     package static func rank(_ targets: [Target], query: String) -> [Match] {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
-        let whole = fold(query.trimmingCharacters(in: .whitespaces))
+        let whole = FuzzyMatch.fold(query.trimmingCharacters(in: .whitespaces))
         var scored: [(index: Int, match: Match, score: Int)] = []
         for (index, target) in targets.enumerated() {
-            guard let (score, ranges) = match(words, target) else { continue }
-            let name = fold(target.name)
+            guard let match = FuzzyMatch.match(words, in: target.name, or: target.detail.map { [$0] } ?? []) else { continue }
+            let name = FuzzyMatch.fold(target.name)
             let exact = !whole.isEmpty && (name == whole || name.split(separator: "/").last.map(String.init) == whole)
-            scored.append((index, Match(target: target, nameRanges: ranges), score + (exact ? exactBonus : 0)))
+            scored.append((index, Match(target: target, nameRanges: match.ranges), match.score + (exact ? exactBonus : 0)))
         }
         scored.sort { a, b in
             if a.score != b.score { return a.score > b.score }
@@ -158,28 +156,6 @@ package enum RefJump {
             }.map(\.element)
             return Group(matches: [group[0]] + rest)
         }
-    }
-
-    private static func match(_ words: [String], _ target: Target) -> (Int, [NSRange])? {
-        var total = 0
-        var ranges: [NSRange] = []
-        for word in words {
-            let inName = FuzzyMatch.match(word, in: target.name)
-            let inDetail = target.detail.flatMap { FuzzyMatch.match(word, in: $0) }.map { $0.score - detailDiscount }
-            switch (inName, inDetail) {
-            case (nil, nil): return nil
-            case (let name?, let detail?) where detail > name.score: total += detail
-            case (let name?, _):
-                total += name.score
-                ranges += name.ranges
-            case (nil, let detail?): total += detail
-            }
-        }
-        return (total, ranges.sorted { $0.location < $1.location })
-    }
-
-    private static func fold(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 }
 

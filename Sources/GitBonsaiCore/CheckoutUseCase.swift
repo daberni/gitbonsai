@@ -4,7 +4,6 @@ import GitEngine
 /// How a checkout ended when it did not go through cleanly. It asks nothing itself; the update of a checked-out branch to its remote branch asks through `UpstreamUpdateDelegate`.
 @MainActor
 package protocol CheckoutDelegate: UseCaseDelegate, ChangesLeftInStashReporting {
-    /// The switch went through, but the changes carried over stay in a stash.
     /// `branch` could not be moved up to `upstream` ahead of its checkout, which did not run then.
     func checkoutDidFail(_ error: Error, fastForwarding branch: Ref, to upstream: Ref)
     func checkoutDidFail(_ error: Error)

@@ -7,7 +7,6 @@ package protocol FastForwardDelegate: ChangesLeftInStashReporting, UseCaseDelega
     func fastForwardDidSucceed(_ branch: Ref, by commits: Int, to target: FastForwardUseCase.Target)
     /// Nothing moved, and git had nothing to do: `reason` says why.
     func fastForwardDidNotMove(_ branch: Ref, to target: FastForwardUseCase.Target, because reason: FastForwardUseCase.Refusal)
-    /// The move went through; the local changes set aside for it stay in a stash.
     /// Git refused the move, possibly with an option to stash local changes and retry.
     func fastForwardDidFail(_ branch: Ref, _ failure: ActionRunner.Failure)
 }

@@ -32,7 +32,7 @@ package final class DeleteBranchUseCase {
         Task { [self] in
             if let worktree {
                 guard await delegate?.deleteBranchShouldDelete(name, with: worktree) == true else { return finish(.declined) }
-                let removal = await RemoveWorktreeUseCase.remove(worktree, with: runner, failed: failed(.worktree), shouldForce: { await delegate?.confirmRemovingWithChanges(worktree) == true })
+                let removal = await remove(worktree)
                 guard removal == .succeeded else { return finish(removal) }
             }
             finish(await Self.delete(name, with: runner, failed: failed(.localBranch), shouldForce: { await delegate?.confirmDeletingUnmerged(name, unmergedCommits: (try? await repository.commitsOnlyIn(name)) ?? 0) == true }))
@@ -42,6 +42,11 @@ package final class DeleteBranchUseCase {
     /// Deletes a local branch, undoable from the status line; when git refuses it as unmerged, asks `shouldForce` before deleting it anyway. Removing a worktree with its branch deletes the branch the same way.
     static func delete(_ name: Ref, with runner: ActionRunner, failed: @escaping ActionRunner.FailureHandler, shouldForce: () async -> Bool) async -> UseCaseOutcome {
         await runner.performOrForce(failed: failed, note: "git branch -d", forcedNote: "git branch -D", undo: .branch(name), refusedBecause: .unmergedBranch, shouldForce: shouldForce) { try await $0.repository.deleteBranch(name, force: $1) }
+    }
+
+    /// Removes the worktree that has the branch checked out, so the branch can go.
+    private func remove(_ worktree: Worktree) async -> UseCaseOutcome {
+        await RemoveWorktreeUseCase.remove(worktree, with: runner, failed: failed(.worktree), shouldForce: { await delegate?.confirmRemovingWithChanges(worktree) == true })
     }
 
     private func finish(_ outcome: UseCaseOutcome) {
@@ -57,7 +62,7 @@ package final class DeleteBranchUseCase {
     }
 
     /// The local branch and its counterparts on every remote, after the delegate was shown each with its commit and whether it holds commits found nowhere else. `worktree` has the branch checked out and is removed first when the local branch is chosen.
-    package func deleteEverywhere(_ name: Ref, worktree: Worktree? = nil) {
+    package func deleteEverywhere(_ name: Ref, worktree: Worktree?) {
         Task { [self] in
             let deletion: BranchDeletion
             do {
@@ -68,7 +73,7 @@ package final class DeleteBranchUseCase {
             }
             guard let targets = await delegate?.deleteBranchTargets(deletion, with: worktree), !targets.isEmpty else { return finish(.declined) }
             if let worktree, targets.contains(where: { !$0.isRemote }) {
-                let removal = await RemoveWorktreeUseCase.remove(worktree, with: runner, failed: failed(.worktree), shouldForce: { await delegate?.confirmRemovingWithChanges(worktree) == true })
+                let removal = await remove(worktree)
                 guard removal == .succeeded else { return finish(removal) }
             }
             let note = targets.map(\.commandLine).joined(separator: " && ")

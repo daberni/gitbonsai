@@ -92,11 +92,6 @@ public struct GraphLayout: Sendable {
         reservedFor = pinned
     }
 
-    /// Row of an already appended commit, for selection and scrolling.
-    public func row(for commitID: ObjectName) -> GraphRow? {
-        rowIndexByCommitID[commitID].map { rows[$0] }
-    }
-
     /// The color of side strands, outside the numbering of branch strands.
     private static let sideStrandColor = -1
 

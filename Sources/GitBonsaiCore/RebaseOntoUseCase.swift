@@ -4,9 +4,7 @@ import GitEngine
 /// What the one-click rebase tells whoever runs it.
 @MainActor
 package protocol RebaseOntoDelegate: HistoryOperationDelegate, ChangesLeftInStashReporting {
-    /// The rebase went through; the local changes conflicted on their way back and stay in git's autostash.
     func rebaseOntoDidFail(_ failure: ActionRunner.Failure)
-    /// The plain rebase finished without stopping.
     /// The rebase moved only the `count` commits of `branch` itself and left behind what `reason` names.
     func rebaseOntoDidRebaseOwnCommits(of branch: Ref, count: Int, without reason: RebaseBase.Reason)
 }

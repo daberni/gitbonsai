@@ -12,7 +12,7 @@ public struct CommitSearch: Sendable, Equatable {
     private let shaPrefix: String?
 
     /// A SHA prefix needs this many characters; shorter hex words such as "add" or "fe" would match commits whose text does not contain them.
-    public static let minimumSHAPrefix = 4
+    private static let minimumSHAPrefix = 4
 
     /// Nil for a query that is empty or only whitespace.
     public init?(_ query: String) {
@@ -21,8 +21,14 @@ public struct CommitSearch: Sendable, Equatable {
         self.text = text
         let lowered = text.lowercased()
         asciiFolded = lowered.utf8.allSatisfy { $0 < 0x80 } ? Array(lowered.utf8) : nil
+        shaPrefix = Self.shaPrefix(of: text)
+    }
+
+    /// `text` as the start of an object name; nil when it cannot be one or is too short to mean one.
+    public static func shaPrefix(of text: String) -> String? {
+        let lowered = text.lowercased()
         let isHex = lowered.utf8.allSatisfy { ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x66) }
-        shaPrefix = isHex && lowered.utf8.count >= Self.minimumSHAPrefix ? lowered : nil
+        return isHex && lowered.utf8.count >= minimumSHAPrefix ? lowered : nil
     }
 
     public func matches(_ commit: Commit, refNames: [String] = []) -> Bool {

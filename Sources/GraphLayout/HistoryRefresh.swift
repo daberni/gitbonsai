@@ -33,11 +33,16 @@ public enum HistoryRefresh: Equatable, Sendable {
         parentsByID.reserveCapacity(commits.count)
         for commit in commits { parentsByID[commit.id] = commit.parents }
         guard tips.allSatisfy({ parentsByID[$0] != nil }) else { return .reload }
+        return .keep(dropping: Set(parentsByID.keys).subtracting(reachable(from: tips, parents: parentsByID)))
+    }
+
+    /// `tips` and everything they reach over the listed parents.
+    public static func reachable(from tips: Set<ObjectName>, parents: [ObjectName: [ObjectName]]) -> Set<ObjectName> {
         var reached = tips
         var stack = Array(tips)
         while let id = stack.popLast() {
-            for parent in parentsByID[id] ?? [] where reached.insert(parent).inserted { stack.append(parent) }
+            for parent in parents[id] ?? [] where reached.insert(parent).inserted { stack.append(parent) }
         }
-        return .keep(dropping: Set(parentsByID.keys).subtracting(reached))
+        return reached
     }
 }

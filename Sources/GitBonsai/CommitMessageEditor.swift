@@ -164,8 +164,8 @@ private extension RewordUseCase.Note {
     /// "Rewrites 3 commits · 3 already on origin/develop", with what happens to uncommitted changes and branches that move along.
     var text: RefString {
         var parts: [LocalizedStringResource] = [LocalizedStringResource("commit.reword.rewrites", defaultValue: "Rewrites \(commits) commits", bundle: .module)]
-        if published > 0 {
-            parts.append(upstream.map { LocalizedStringResource("commit.reword.alreadyOnRemote", defaultValue: "\(published) already on \(Pill(text: $0, kind: .remoteBranch))", bundle: .module) } ?? LocalizedStringResource("commit.reword.alreadyOnUpstream", defaultValue: "\(published) already on the upstream", bundle: .module))
+        if let published {
+            parts.append(published.upstream.map { LocalizedStringResource("commit.reword.alreadyOnRemote", defaultValue: "\(published.count) already on \(Pill(text: $0, kind: .remoteBranch))", bundle: .module) } ?? LocalizedStringResource("commit.reword.alreadyOnUpstream", defaultValue: "\(published.count) already on the upstream", bundle: .module))
         }
         if !moving.isEmpty { parts.append(LocalizedStringResource("commit.reword.alsoMoves", defaultValue: "also moves \(moving.map(\.pill.marked).joined(separator: ", "))", bundle: .module)) }
         if stagedStayOut { parts.append(LocalizedStringResource("commit.reword.stagedStayOut", defaultValue: "staged changes stay out (--only)", bundle: .module)) }

@@ -4,8 +4,8 @@ import GitEngine
 
 /// Presents the interactive rebase sheet and reports its outcome in this tab.
 extension RepositoryViewController: InteractiveRebaseDelegate {
-    func interactiveRebasePlan(for model: InteractiveRebaseUseCase.Model) async -> RebasePlan? {
-        guard let window = await context.lifecycle.windowWhenShown() else { return nil }
+    func interactiveRebaseShouldStart(_ model: InteractiveRebaseUseCase.Model) async -> Bool {
+        guard let window = await context.lifecycle.windowWhenShown() else { return false }
         let sheet = InteractiveRebaseSheet(model: model, columnStore: ColumnStore(persistence: context.app.persistence))
         return await sheet.run(on: window)
     }

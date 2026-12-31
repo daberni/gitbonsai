@@ -48,6 +48,7 @@ package final class HistoryModel {
         loaded = HistoryRows()
         checkedTips = nil
         shownContent = RowContent()
+        reachableCache = nil
         descendantsCache = nil
         reachableFromHead = []
         maxLaneCount = 1
@@ -218,7 +219,6 @@ package final class HistoryModel {
         }
         if let duration = update.loadDuration { loadDuration = duration }
         loaded = update.next
-        descendantsCache = nil
         maxLaneCount = update.laneCount
         if update.historyMoved { computeReachability(head: update.head) }
         let redrawn = update.content.rows(differingFrom: shownContent)

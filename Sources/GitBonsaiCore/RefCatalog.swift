@@ -154,19 +154,13 @@ package struct RefCatalog: Sendable {
         return (current + locals + remotes.flatMap(\.items) + tags).first { $0.title == text }
     }
 
-    /// Whether `query` could name a commit by its SHA-1 or SHA-256, so it is worth asking git.
-    private static func looksLikeSHA(_ query: String) -> Bool {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return (CommitSearch.minimumSHAPrefix...64).contains(text.utf8.count) && text.utf8.allSatisfy { ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x66) }
-    }
-
     /// A title match highlights every occurrence; HEAD also matches "head", and every item matches a prefix of its SHA, both without highlight.
     private static func match(_ item: Item, _ text: String, _ noteText: (Item.Note) -> String) -> Match? {
         guard !text.isEmpty else { return Match(item: item, titleRanges: []) }
         let ranges = item.title.caseInsensitiveOccurrences(of: text)
         if !ranges.isEmpty { return Match(item: item, titleRanges: ranges) }
         if case .head = item.kind, "HEAD".range(of: text, options: .caseInsensitive) != nil { return Match(item: item, titleRanges: []) }
-        if looksLikeSHA(text), item.commit.id.rawValue.hasPrefix(text.lowercased()) { return Match(item: item, titleRanges: []) }
+        if let prefix = CommitSearch.shaPrefix(of: text), item.commit.id.rawValue.hasPrefix(prefix) { return Match(item: item, titleRanges: []) }
         if case .commit = item.kind, ([item.commit.subject] + [item.note.map(noteText)].compactMap { $0 }).contains(where: { $0.range(of: text, options: .caseInsensitive) != nil }) { return Match(item: item, titleRanges: []) }
         return nil
     }

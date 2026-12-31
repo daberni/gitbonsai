@@ -21,23 +21,7 @@ package final class RemoteLinkUseCase {
 
     /// The page of a remote-tracking branch, or of a local branch's upstream, on its remote's service; nil without one on a supported service.
     package func branchLink(for ref: Ref) -> Link? {
-        Self.branchLink(for: ref, in: context.state.snapshot)
-    }
-
-    private nonisolated static func branchLink(for ref: Ref, in snapshot: RepositorySnapshot) -> Link? {
-        let remote: Remote
-        let branch: Ref
-        if let tracking = snapshot.refs.remoteTrackingBranch(ref) {
-            guard tracking.symref == nil else { return nil }
-            remote = tracking.remote
-            branch = tracking.branchOnRemote
-        } else if let upstream = snapshot.refs.branch(ref)?.upstream {
-            remote = upstream.remote
-            branch = upstream.branch
-        } else {
-            return nil
-        }
-        return hostedRepository(of: remote, in: snapshot).map { Link(service: $0.host, url: $0.branchURL(branch.shortName)) }
+        context.state.snapshot.hostedBranch(for: ref).map { Link(service: $0.repository.host, url: $0.repository.branchURL($0.branch.shortName)) }
     }
 
     // MARK: Commits
@@ -71,7 +55,7 @@ package final class RemoteLinkUseCase {
     /// The remotes on a supported service: the current branch's upstream remote first, then `origin`, then the others by name.
     private nonisolated static func commitCandidates(in snapshot: RepositorySnapshot, upstream: Remote?) -> [Candidate] {
         let ordered = snapshot.remotes.sorted { rank($0, upstream: upstream) < rank($1, upstream: upstream) }
-        return ordered.compactMap { remote in hostedRepository(of: remote, in: snapshot).map { Candidate(remote: remote, repository: $0) } }
+        return ordered.compactMap { remote in snapshot.hostedRepository(of: remote).map { Candidate(remote: remote, repository: $0) } }
     }
 
     private nonisolated static func commitLinks(for commit: ObjectName, candidates: [Candidate], containing: Set<Remote>) -> [CommitLink] {
@@ -83,8 +67,28 @@ package final class RemoteLinkUseCase {
         if remote.name == "origin" { return (1, remote.name) }
         return (2, remote.name)
     }
+}
 
-    nonisolated private static func hostedRepository(of remote: Remote, in snapshot: RepositorySnapshot) -> HostedRepository? {
-        (snapshot.remotes.first { $0 == remote }?.url ?? remote.url).flatMap(HostedRepository.init(remoteURL:))
+extension RepositorySnapshot {
+    /// The repository `remote` points at; nil when its service is not supported.
+    func hostedRepository(of remote: Remote) -> HostedRepository? {
+        (remotes.first { $0 == remote }?.url ?? remote.url).flatMap(HostedRepository.init(remoteURL:))
+    }
+
+    /// Where a remote-tracking branch, or a local branch's upstream, lives on its remote's service; nil without one on a supported service.
+    func hostedBranch(for ref: Ref) -> (repository: HostedRepository, branch: Ref)? {
+        let remote: Remote
+        let branch: Ref
+        if let tracking = refs.remoteTrackingBranch(ref) {
+            guard tracking.symref == nil else { return nil }
+            remote = tracking.remote
+            branch = tracking.branchOnRemote
+        } else if let upstream = refs.branch(ref)?.upstream {
+            remote = upstream.remote
+            branch = upstream.branch
+        } else {
+            return nil
+        }
+        return hostedRepository(of: remote).map { ($0, branch) }
     }
 }

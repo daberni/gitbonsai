@@ -93,9 +93,9 @@ final class FakePrompter: Prompting, InteractiveRebaseDelegate {
     var rebaseTodoAnswer: (InteractiveRebaseUseCase.Model) -> Bool = { _ in false }
     weak var rebaseDelegate: (any InteractiveRebaseDelegate)?
 
-    func interactiveRebasePlan(for model: InteractiveRebaseUseCase.Model) async -> RebasePlan? {
+    func interactiveRebaseShouldStart(_ model: InteractiveRebaseUseCase.Model) async -> Bool {
         asked.append("Interactive Rebase")
-        return rebaseTodoAnswer(model) ? model.plan : nil
+        return rebaseTodoAnswer(model)
     }
 
     func interactiveRebaseDidStop(onFailedCommand command: String, output: String) {

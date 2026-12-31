@@ -182,9 +182,9 @@ final class InteractiveRebaseSpy: InteractiveRebaseDelegate {
     private(set) var asked = 0
     private(set) var failures: [ActionRunner.Failure] = []
 
-    func interactiveRebasePlan(for model: InteractiveRebaseUseCase.Model) async -> RebasePlan? {
+    func interactiveRebaseShouldStart(_ model: InteractiveRebaseUseCase.Model) async -> Bool {
         asked += 1
-        return answer(model) ? model.plan : nil
+        return answer(model)
     }
 
     func interactiveRebaseDidFail(_ operation: InteractiveRebaseUseCase.Operation, _ failure: ActionRunner.Failure) { failures.append(failure) }

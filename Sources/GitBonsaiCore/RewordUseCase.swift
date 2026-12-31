@@ -47,9 +47,8 @@ package final class RewordUseCase {
     /// What saving an edited message rewrites besides the commit itself; the editor words it in one line.
     package struct Note: Equatable {
         package let commits: Int
-        /// How many of them the upstream already has.
-        package let published: Int
-        package let upstream: String?
+        /// Those of them that the upstream already has.
+        package let published: PublishedRewrite?
         /// Other branches on the rewritten commits, which move along.
         package let moving: [Ref]
         package let stagedStayOut: Bool
@@ -127,7 +126,7 @@ package final class RewordUseCase {
             guard editor === self.editor else { return }
             self.plan = plan
             hint = published
-            editor.showNote(Note(commits: plan.steps.count, published: published?.count ?? 0, upstream: context.state.currentUpstream?.shortName, moving: plan.branches.values.flatMap { $0 }.sorted(), stagedStayOut: plan.rewordsHeadAlone && hasStaged, autostash: plan.autostash))
+            editor.showNote(Note(commits: plan.steps.count, published: published, moving: plan.branches.values.flatMap { $0 }.sorted(), stagedStayOut: plan.rewordsHeadAlone && hasStaged, autostash: plan.autostash))
             editor.canSave = true
         } catch {
             guard editor === self.editor else { return }

@@ -10,7 +10,7 @@ struct FuzzyMatch: Sendable, Equatable {
 
     private static let wordStartBonus = 8
     private static let consecutiveBonus = 5
-    static let prefixBonus = 12
+    private static let prefixBonus = 12
     private static let gapPenalty = 1
 
     /// Nil when the text does not contain the query's characters in order. An empty query matches with score 0.
@@ -45,6 +45,28 @@ struct FuzzyMatch: Sendable, Equatable {
         return FuzzyMatch(score: score, ranges: utf16Ranges(of: positions, in: characters))
     }
 
+    /// A keyword is one word, so its hit always starts the text; without this discount any keyword would beat a word inside a title, as "editor" in the keywords of "Einstellungen …" would beat "Im Editor öffnen".
+    private static let secondaryDiscount = prefixBonus + 2
+
+    /// Every word has to match the title or one of the `others`, such as keywords, which count less. The ranges are what to highlight in the title.
+    static func match(_ words: [String], in title: String, or others: [String]) -> FuzzyMatch? {
+        var total = 0
+        var ranges: [NSRange] = []
+        for word in words {
+            let inTitle = match(word, in: title)
+            let inOthers = others.compactMap { match(word, in: $0) }.map(\.score).max().map { $0 - secondaryDiscount }
+            switch (inTitle, inOthers) {
+            case (nil, nil): return nil
+            case (let title?, let other?) where other > title.score: total += other
+            case (let title?, _):
+                total += title.score
+                ranges += title.ranges
+            case (nil, let other?): total += other
+            }
+        }
+        return FuzzyMatch(score: total, ranges: ranges.sorted { $0.location < $1.location })
+    }
+
     private static func fits(_ rest: ArraySlice<Character>, in text: [Character], from start: Int) -> Bool {
         var cursor = start
         for wanted in rest {
@@ -54,7 +76,7 @@ struct FuzzyMatch: Sendable, Equatable {
         return true
     }
 
-    private static func fold(_ text: String) -> String {
+    static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
@@ -110,17 +132,14 @@ package enum CommandRanking {
         package let titleRanges: [NSRange]
     }
 
-    /// A keyword is one word, so its hit always starts the text; without this discount any keyword would beat a word inside a title, as "editor" in the keywords of "Einstellungen …" would beat "Im Editor öffnen".
-    private static let keywordDiscount = FuzzyMatch.prefixBonus + 2
-
     /// Every word of the query has to match the title or a keyword. Enabled entries come before disabled ones, then recently used ones in the order of `recent` (most recent first), then the best match; ties keep the registry's order.
     package static func rank(_ candidates: [Candidate], query: String, recent: [String]) -> [Result] {
         let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
         let recency = Dictionary(recent.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
         var scored: [(index: Int, candidate: Candidate, score: Int, ranges: [NSRange])] = []
         for (index, candidate) in candidates.enumerated() {
-            guard let (score, ranges) = match(words, candidate) else { continue }
-            scored.append((index, candidate, score, ranges))
+            guard let match = FuzzyMatch.match(words, in: candidate.title, or: candidate.keywords) else { continue }
+            scored.append((index, candidate, match.score, match.ranges))
         }
         scored.sort { a, b in
             if a.candidate.isEnabled != b.candidate.isEnabled { return a.candidate.isEnabled }
@@ -131,23 +150,5 @@ package enum CommandRanking {
             return a.index < b.index
         }
         return scored.map { Result(id: $0.candidate.id, titleRanges: $0.ranges) }
-    }
-
-    private static func match(_ words: [String], _ candidate: Candidate) -> (Int, [NSRange])? {
-        var total = 0
-        var ranges: [NSRange] = []
-        for word in words {
-            let inTitle = FuzzyMatch.match(word, in: candidate.title)
-            let inKeywords = candidate.keywords.compactMap { FuzzyMatch.match(word, in: $0) }.map(\.score).max().map { $0 - keywordDiscount }
-            switch (inTitle, inKeywords) {
-            case (nil, nil): return nil
-            case (let title?, let keyword?) where keyword > title.score: total += keyword
-            case (let title?, _):
-                total += title.score
-                ranges += title.ranges
-            case (nil, let keyword?): total += keyword
-            }
-        }
-        return (total, ranges.sorted { $0.location < $1.location })
     }
 }

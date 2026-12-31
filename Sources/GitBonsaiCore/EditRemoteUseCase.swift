@@ -53,59 +53,41 @@ package final class EditRemoteUseCase {
     }
 
     package func add() {
-        guard !isAsking else {
-            delegate?.useCaseDidFinish(.declined)
-            return
-        }
-        isAsking = true
-        Task {
-            let existing = Set((try? await repository.remotes()) ?? [])
-            let request = await delegate?.remoteDetails(Question(mode: .add, repository: repository, existing: existing))
-            isAsking = false
-            guard let request else {
-                delegate?.useCaseDidFinish(.declined)
-                return
-            }
-            guard await runner.perform(failed: failed(.add), note: "git remote add", { try await $0.repository.addRemote(request.name, url: request.url) }) == nil else {
-                delegate?.useCaseDidFinish(.failed)
-                return
-            }
-            guard request.fetch else {
-                delegate?.useCaseDidFinish(.succeeded)
-                return
-            }
-            let fetch = FetchVariant.remote(request.name, prune: false)
-            let error = await runner.perform(failed: failed(.fetch), note: fetch.commandLine) { try await $0.repository.fetch(fetch) }
-            delegate?.useCaseDidFinish(error == nil ? .succeeded : .failed)
-        }
+        Task { delegate?.useCaseDidFinish(await addRemote()) }
     }
 
     package func edit(_ remote: Remote) {
-        guard !isAsking else {
-            delegate?.useCaseDidFinish(.declined)
-            return
-        }
+        Task { delegate?.useCaseDidFinish(await change(remote)) }
+    }
+
+    /// Asks for a new remote, or for another name or URL of `edited`, whose current URL comes along; nil when the user leaves it or is being asked already.
+    private func ask(editing edited: Remote? = nil) async -> (request: Request, currentURL: String)? {
+        guard !isAsking else { return nil }
         isAsking = true
-        Task {
-            let remotes = (try? await repository.remotes()) ?? []
-            let url = remotes.first { $0 == remote }?.url ?? ""
-            let request = await delegate?.remoteDetails(Question(mode: .edit(name: remote, url: url), repository: repository, existing: Set(remotes)))
-            isAsking = false
-            guard let request, request.name != remote || request.url != url else {
-                delegate?.useCaseDidFinish(.declined)
-                return
-            }
-            if request.name != remote {
-                guard await runner.perform(failed: failed(.edit), note: "git remote rename", { try await $0.repository.renameRemote(remote, to: request.name) }) == nil else {
-                    delegate?.useCaseDidFinish(.failed)
-                    return
-                }
-            }
-            var error: Error?
-            if request.url != url {
-                error = await runner.perform(failed: failed(.edit), note: "git remote set-url") { try await $0.repository.setRemoteURL(request.name, url: request.url) }
-            }
-            delegate?.useCaseDidFinish(error == nil ? .succeeded : .failed)
+        defer { isAsking = false }
+        let remotes = (try? await repository.remotes()) ?? []
+        let url = remotes.first { $0 == edited }?.url ?? ""
+        let mode: Question.Mode = edited.map { .edit(name: $0, url: url) } ?? .add
+        guard let request = await delegate?.remoteDetails(Question(mode: mode, repository: repository, existing: Set(remotes))) else { return nil }
+        return (request, url)
+    }
+
+    private func addRemote() async -> UseCaseOutcome {
+        guard let (request, _) = await ask() else { return .declined }
+        guard await runner.perform(failed: failed(.add), note: "git remote add", { try await $0.repository.addRemote(request.name, url: request.url) }) == nil else { return .failed }
+        guard request.fetch else { return .succeeded }
+        let fetch = FetchVariant.remote(request.name, prune: false)
+        let error = await runner.perform(failed: failed(.fetch), note: fetch.commandLine) { try await $0.repository.fetch(fetch) }
+        return error == nil ? .succeeded : .failed
+    }
+
+    private func change(_ remote: Remote) async -> UseCaseOutcome {
+        guard let (request, url) = await ask(editing: remote), request.name != remote || request.url != url else { return .declined }
+        if request.name != remote {
+            guard await runner.perform(failed: failed(.edit), note: "git remote rename", { try await $0.repository.renameRemote(remote, to: request.name) }) == nil else { return .failed }
         }
+        guard request.url != url else { return .succeeded }
+        let error = await runner.perform(failed: failed(.edit), note: "git remote set-url") { try await $0.repository.setRemoteURL(request.name, url: request.url) }
+        return error == nil ? .succeeded : .failed
     }
 }

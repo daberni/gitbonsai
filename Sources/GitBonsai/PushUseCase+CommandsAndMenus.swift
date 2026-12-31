@@ -5,8 +5,7 @@ import GitEngine
 extension PushUseCase: CommandProvider, BranchMenuContributing {
     /// Push to the upstream, or the first push that sets one; then the tags for each remote.
     func commands(_ state: CommandRules.State) -> [Command] {
-        let known: String? = if case .toUpstream(_, let upstream) = offeredForCurrent { upstream.trackingBranch.shortName } else { nil }
-        let pushContext = known ?? state.upstream ?? (state.branch == nil ? nil : String(localized: "pull.command.setUpstream", defaultValue: "Set upstream", bundle: .module, comment: "Command bar context of Push for a branch without upstream."))
+        let pushContext = state.upstream ?? (state.branch == nil ? nil : String(localized: "pull.command.setUpstream", defaultValue: "Set upstream", bundle: .module, comment: "Command bar context of Push for a branch without upstream."))
         var commands = [Command(.push, subtitle: pushContext, blocker: CommandRules.push(state), action: .run { [weak self] in self?.pushCurrent() })]
         let tagRemotes = state.remotes.isEmpty ? [nil] : state.remotes.map(Optional.some)
         for remote in tagRemotes {
@@ -25,13 +24,12 @@ extension PushUseCase: CommandProvider, BranchMenuContributing {
     /// Pushing the branch to its upstream, or the first push that sets one; then the tags for each remote.
     func toolbarMenu(_ state: CommandRules.State) -> [[MenuEntry]] {
         var branchEntry: MenuEntry
-        switch offeredForCurrent {
-        case .toUpstream(let branch, let upstream):
+        if let (branch, upstream) = currentUpstream {
             branchEntry = MenuEntry(LocalizedStringResource("branch.menu.push", defaultValue: "Push \(branch.pill)", bundle: .module)) { [weak self] in self?.push(branch, to: upstream) }
             branchEntry.toolTip = PushUseCase.variant(branch, to: upstream).commandLine
-        case .first(let branch):
+        } else {
             // A detached HEAD shows as the history's HEAD label does.
-            let name = branch?.pill ?? Pill(text: "HEAD", kind: .branch)
+            let name = currentBranch?.pill ?? Pill(text: "HEAD", kind: .branch)
             branchEntry = MenuEntry(LocalizedStringResource("branch.menu.pushSetUpstream", defaultValue: "Push \(name)…", bundle: .module)) { [weak self] in self?.firstPush() }
         }
         branchEntry.disabledReason = CommandRules.push(state)?.reason.text

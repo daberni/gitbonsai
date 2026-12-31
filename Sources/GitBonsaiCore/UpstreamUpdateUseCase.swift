@@ -14,7 +14,6 @@ package protocol UpstreamUpdateDelegate: ChangesLeftInStashReporting, UseCaseDel
 
     // MARK: Outcomes
 
-    /// The update went through; the local changes conflicted on their way back and stay in git's autostash.
     /// The merge or rebase stopped on conflicts in `files`, empty when they could not be read; it goes on in the conflict view.
     func upstreamUpdateDidStopOnConflicts(_ operation: OperationProgress.Kind, files: [String])
     func upstreamUpdateDidFail(_ error: Error, updating branch: Ref, to upstream: Ref)

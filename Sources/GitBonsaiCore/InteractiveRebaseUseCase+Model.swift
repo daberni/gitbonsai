@@ -69,8 +69,7 @@ extension InteractiveRebaseUseCase {
 
         /// The message of the commit the step at `index` ends up in; a message equal to git's own proposal is not stored.
         package func setMessage(_ message: String, forGroupOf index: Int) {
-            guard let head = groupHead(of: index)?.commit else { return }
-            let group = plan.groups.first { $0.first?.commit?.id == head.id } ?? []
+            guard let group = group(of: index), let head = group.first?.commit else { return }
             let proposal = RebasePlan.defaultMessage(of: group)
             let stored = message == proposal ? nil : message
             guard plan.messages[head.id] != stored else { return }
@@ -106,6 +105,12 @@ extension InteractiveRebaseUseCase {
             return nil
         }
 
+        /// The commits that end up as one with the step at `index`, head first; nil where there is no `groupHead(of:)`.
+        package func group(of index: Int) -> [RebaseStep]? {
+            guard let head = groupHead(of: index)?.commit else { return nil }
+            return plan.groups.first { $0.first?.commit?.id == head.id }
+        }
+
         /// Whether the step at `index` melts into the commit before it, shown below it in the list.
         package func isFolded(_ index: Int) -> Bool {
             plan.steps.indices.contains(index) && plan.steps[index].action.foldsIntoPrevious
@@ -113,14 +118,12 @@ extension InteractiveRebaseUseCase {
 
         /// The message of the group the step at `index` belongs to, or nil for a dropped step.
         package func message(forGroupOf index: Int) -> String? {
-            guard let head = groupHead(of: index)?.commit, let group = plan.groups.first(where: { $0.first?.commit?.id == head.id }) else { return nil }
-            return plan.message(of: group)
+            group(of: index).map { plan.message(of: $0) }
         }
 
         /// Whether the message of that group can be edited: a reword, or a squash that has to join messages.
         package func isMessageEditable(forGroupOf index: Int) -> Bool {
-            guard let head = groupHead(of: index)?.commit, let group = plan.groups.first(where: { $0.first?.commit?.id == head.id }) else { return false }
-            return RebasePlan.hasEditableMessage(group)
+            group(of: index).map(RebasePlan.hasEditableMessage) ?? false
         }
 
         /// The subject a row shows: for a reword the one it will get.

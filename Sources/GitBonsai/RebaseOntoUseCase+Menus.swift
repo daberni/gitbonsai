@@ -32,11 +32,10 @@ extension RebaseOntoUseCase: BranchMenuContributing, CommitMenuContributing {
             if let blocker { return MenuSections(integrate: [.action(interactiveTitle, disabledBecause: blocker.reason) {}]) }
             return MenuSections(integrate: [MenuEntry(interactiveTitle) { [weak self] in self?.interactive.planRebase(branch: branch, onto: commit, namedRef: namedRef, detection: .plain(moving: 0)) }.movingHead])
         case .onto:
-            let targetRef = namedRef?.kind == .tag ? nil : namedRef
-            let detection = detectBase(of: branch, onto: commit, targetRef: targetRef)
+            let detection = detectBase(of: branch, onto: commit, targetRef: namedRef)
             let title: LocalizedStringResource = if let place { LocalizedStringResource("rebase.onto.title", defaultValue: "Rebase \(name) onto \(place.marked)", bundle: .module) } else { LocalizedStringResource("rebase.onto.titleHere", defaultValue: "Rebase \(name) onto this Commit", bundle: .module) }
             let oneClick = MenuEntry(title) { [weak self] in
-                Task { await self?.rebase(branch, onto: commit.id, targetRef: targetRef, detection: detection.value) }
+                Task { await self?.rebase(branch, onto: commit.id, targetRef: namedRef, detection: detection.value) }
             }
             let sheet = MenuEntry(interactiveTitle) { [weak self] in
                 Task {

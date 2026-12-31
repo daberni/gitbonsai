@@ -56,16 +56,12 @@ package final class PushUseCase {
         return remotes.isEmpty ? nil : .first
     }
 
-    /// How the checked-out branch is pushed.
-    package enum CurrentPush {
-        case toUpstream(Ref, Upstream)
-        /// It has no upstream yet, or HEAD is detached (`branch` is nil).
-        case first(branch: Ref?)
-    }
+    package var currentBranch: Ref? { context.state.currentBranch }
 
-    package var offeredForCurrent: CurrentPush {
-        if let branch = context.state.currentBranchState, let upstream = branch.upstream { return .toUpstream(branch.ref, upstream) }
-        return .first(branch: context.state.currentBranch)
+    /// The checked-out branch with the upstream it is pushed to; nil in detached HEAD and for a branch whose first push sets one.
+    package var currentUpstream: (branch: Ref, upstream: Upstream)? {
+        guard let branch = context.state.currentBranchState, let upstream = branch.upstream else { return nil }
+        return (branch.ref, upstream)
     }
 
     package var remotes: [Remote] { context.state.snapshot.remotes }
@@ -82,8 +78,8 @@ package final class PushUseCase {
     /// The checked-out branch to its upstream, or its first push when it has none.
     package func pushCurrent() {
         guard CommandRules.push(context.state.commandState) == nil else { return finish(.declined) }
-        guard case .toUpstream(let branch, let upstream) = offeredForCurrent else { return firstPush() }
-        push(branch, to: upstream)
+        guard let current = currentUpstream else { return firstPush() }
+        push(current.branch, to: current.upstream)
     }
 
     package func push(_ branch: Ref, to upstream: Upstream) {

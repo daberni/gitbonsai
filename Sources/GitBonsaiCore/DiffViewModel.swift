@@ -250,6 +250,10 @@ package final class DiffViewModel {
 
     /// The whole file of `selection`, read as the "Whole file" mode reads it, once the "Diff" mode first shows unchanged lines between its hunks.
     package func wholeFile(of selection: FileSelection) async throws -> FileDiff? {
+        try await Self.wholeFile(of: selection, options: options, from: worktree)
+    }
+
+    private nonisolated static func wholeFile(of selection: FileSelection, options: DiffOptions, from worktree: Worktree) async throws -> FileDiff? {
         try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, ignoringWhitespace: options.ignoresWhitespace)
     }
 
@@ -385,7 +389,7 @@ package final class DiffViewModel {
     /// What the mode and options add to a file's diff. When ignoring whitespace leaves a file without a diff, the plain diff tells hidden changes from no changes.
     private nonisolated static func complete(_ job: Job, diff readDiff: FileDiff?, from worktree: Worktree) async throws -> Read {
         let (selection, mode, options) = (job.file, job.settings.mode, job.options)
-        let full = mode == .file ? try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source, fullFile: true, ignoringWhitespace: options.ignoresWhitespace) : nil
+        let full = mode == .file ? try await wholeFile(of: selection, options: options, from: worktree) : nil
         guard let readDiff else {
             // git prints nothing for a file whose every change is left out; the plain diff tells it from a file without changes.
             guard options.ignoresWhitespace, let plain = try await worktree.diff(of: selection.path, originalPath: selection.originalPath, in: selection.source) else { return Read() }

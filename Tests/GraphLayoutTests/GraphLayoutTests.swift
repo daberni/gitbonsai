@@ -160,7 +160,6 @@ final class GraphLayoutTests: XCTestCase {
         layout.append(commit("A"))
         XCTAssertEqual(first, repeated)
         XCTAssertEqual(layout.rows.count, 2)
-        XCTAssertEqual(layout.row(for: "A")?.lane, 0)
     }
 
     func testDeterministicRows() {

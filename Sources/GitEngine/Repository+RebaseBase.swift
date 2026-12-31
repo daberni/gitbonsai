@@ -38,7 +38,7 @@ extension Repository {
     private static let squashTargetLimit = 500
 
     /// Finds where the own work of `branch` starts relative to `target`, trying in order: the nearest commit that is or was the tip of another local branch,
-    /// the longest run of the branch's oldest commits that a target commit squash-merged, and the fork point of `targetRef` (a branch name with a reflog).
+    /// the longest run of the branch's oldest commits that a target commit squash-merged, and the fork point of `targetRef`, which only a branch has: a tag has no reflog.
     public func detectRebaseBase(of branchRef: Ref, onto target: ObjectName, targetRef: Ref?) async -> RebaseBaseDetection {
         let branch = branchRef.shortName
         let own = (try? await revList(["^\(target)", branch])) ?? []
@@ -47,7 +47,7 @@ extension Repository {
         let ownSet = Set(own)
         if let stacked = await stackedBases(of: branch, onto: target, ownCommits: ownSet) { return stacked }
         if let squashed = await squashedBase(of: branch, onto: target) { return .detected(squashed) }
-        if let targetRef, let forkPoint = await forkPointBase(of: branch, onto: target, targetRef: targetRef, ownCommits: ownSet) { return .detected(forkPoint) }
+        if let targetRef, targetRef.kind != .tag, let forkPoint = await forkPointBase(of: branch, onto: target, targetRef: targetRef, ownCommits: ownSet) { return .detected(forkPoint) }
         return plain
     }
 

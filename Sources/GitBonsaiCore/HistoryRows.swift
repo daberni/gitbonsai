@@ -25,14 +25,13 @@ package struct HistoryRows {
     func rowIndex(of commitID: ObjectName) -> Int? {
         if commitID == Self.wipID { return wipRow }
         guard let index = commitIndexByID[commitID] else { return nil }
-        if let wipRow, index >= wipRow { return index + 1 }
-        return index
+        return wipRow == nil ? index : index + 1
     }
 
     /// Appends a batch below the loaded rows and returns the row range it took.
     mutating func append(_ newCommits: [Commit], rows newRows: [GraphRow], kinds newKinds: [HistoryRows.Kind]) -> Range<Int> {
         let range = commits.count..<(commits.count + newCommits.count)
-        let firstCommitIndex = commits.count - (wipRow == nil ? 0 : 1)
+        let firstCommitIndex = commitCount
         for (offset, commit) in newCommits.enumerated() { commitIndexByID[commit.id] = firstCommitIndex + offset }
         commits.append(contentsOf: newCommits)
         rows.append(contentsOf: newRows)
@@ -92,11 +91,6 @@ package struct HistoryRows {
         var parentsByID: [ObjectName: [ObjectName]] = [:]
         parentsByID.reserveCapacity(commits.count)
         for commit in commits { parentsByID[commit.id] = commit.parents }
-        var seen: Set<ObjectName> = [head, Self.wipID]
-        var stack = [head]
-        while let id = stack.popLast() {
-            for parent in parentsByID[id] ?? [] where seen.insert(parent).inserted { stack.append(parent) }
-        }
-        return seen
+        return HistoryRefresh.reachable(from: [head], parents: parentsByID).union([Self.wipID])
     }
 }

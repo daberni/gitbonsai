@@ -27,7 +27,6 @@ package struct DivergedBranch {
 package protocol PullDelegate: ChangesLeftInStashReporting, UseCaseDelegate {
     // MARK: The checked-out branch
 
-    /// The pull went through; the local changes conflicted on their way back and stay in git's autostash.
     /// A fast-forward-only pull found commits on both sides; `retry` pulls again with the mode that joins them. `diverged` is nil when the counts could not be read.
     func pullDidStopDiverged(_ diverged: DivergedBranch?, error: GitError, retry: @escaping (PullMode) -> Void)
     /// The pull stopped on conflicts in `files`, empty when they could not be read; the operation goes on in the conflict view.

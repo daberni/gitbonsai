@@ -154,11 +154,10 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         reload()
     }
 
-    /// Shows the sheet on `parent` and waits for the answer.
-    func run(on parent: NSWindow) async -> RebasePlan? {
+    /// Shows the sheet on `parent` and waits until the user starts the rebase, true, or leaves it.
+    func run(on parent: NSWindow) async -> Bool {
         window.initialFirstResponder = list.table
-        let response = await window.runSheet(on: parent)
-        return response == .OK ? model.plan : nil
+        return await window.runSheet(on: parent) == .OK
     }
 
     /// "3 commits afterwards, 1 dropped"; for an unchanged list onto another commit, how many move there.
@@ -233,7 +232,7 @@ final class InteractiveRebaseSheet: NSObject, NSTextViewDelegate {
         }
         let head = model.groupHead(of: index)?.commit
         let editable = model.isMessageEditable(forGroupOf: index)
-        let folded = model.plan.groups.first { $0.first?.commit?.id == head?.id }.map { $0.count - 1 } ?? 0
+        let folded = model.group(of: index).map { $0.count - 1 } ?? 0
         switch (model.steps[index].action, head) {
         case (.drop, _), (_, nil):
             messageCaption.setText(LocalizedStringResource("rebase.sheet.messageDropped", defaultValue: "\(commit.id.pill) is dropped", bundle: .module))

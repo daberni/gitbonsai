@@ -97,20 +97,7 @@ package final class PullRequestCache {
     }
 
     private nonisolated static func head(of ref: Ref, in snapshot: RepositorySnapshot) -> PullRequest.Head? {
-        let remote: Remote
-        let branch: String
-        if let tracking = snapshot.refs.remoteTrackingBranch(ref) {
-            guard tracking.symref == nil else { return nil }
-            remote = tracking.remote
-            branch = tracking.branchOnRemote.shortName
-        } else if let upstream = snapshot.refs.branch(ref)?.upstream {
-            remote = upstream.remote
-            branch = upstream.branch.shortName
-        } else {
-            return nil
-        }
-        guard let url = snapshot.remotes.first(where: { $0 == remote })?.url ?? remote.url, let repository = HostedRepository(remoteURL: url) else { return nil }
-        return PullRequest.Head(owner: repository.owner, branch: branch)
+        snapshot.hostedBranch(for: ref).map { PullRequest.Head(owner: $0.repository.owner, branch: $0.branch.shortName) }
     }
 
     /// One pull request per head: an open one before merged and closed ones, the latest updated among equals.

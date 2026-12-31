@@ -4,12 +4,10 @@ import GitEngine
 /// What the interactive rebase leaves to whoever runs it: the plan it waits for, and how it ended.
 @MainActor
 package protocol InteractiveRebaseDelegate: ChangesLeftInStashReporting, UseCaseDelegate {
-    /// The plan as the user left `question.model`; nil leaves it.
-    func interactiveRebasePlan(for model: InteractiveRebaseUseCase.Model) async -> RebasePlan?
+    /// Lets the user change the plan of `model`; false leaves the rebase.
+    func interactiveRebaseShouldStart(_ model: InteractiveRebaseUseCase.Model) async -> Bool
     /// The rebase stopped because `command` of its todo list failed; `output` is what git printed.
     func interactiveRebaseDidStop(onFailedCommand command: String, output: String)
-    /// The rebase finished without stopping.
-    /// The rebase went through; the local changes conflicted on their way back and stay in git's autostash.
     func interactiveRebaseDidFail(_ operation: InteractiveRebaseUseCase.Operation, _ failure: ActionRunner.Failure)
 }
 
@@ -58,8 +56,13 @@ package final class InteractiveRebaseUseCase {
     package func rewordAccess(for commit: Commit) -> RewordAccess? {
         guard context.state.currentBranch != nil, context.state.headSHA != nil, let line = firstParentLine(to: commit.id) else { return nil }
         if let kind = context.state.operationProgress?.kind { return .disabled(.operationInProgress(kind)) }
-        if commit.parents.isEmpty { return .disabled(.root) }
-        return line.contains(where: \.isMerge) ? .disabled(.merge) : .allowed
+        return Self.rewriteBlocker(of: commit, line: line).map(RewordAccess.disabled) ?? .allowed
+    }
+
+    /// Why git cannot rewrite `commit` at the end of `line`, HEAD's first parents down to it.
+    private static func rewriteBlocker(of commit: Commit, line: [Commit]) -> Blocker? {
+        if commit.parents.isEmpty { return .root }
+        return line.contains(where: \.isMerge) ? .merge : nil
     }
 
     /// Why an in-place rebase from `commit`, an ancestor of HEAD, is not offered; nil when it is.
@@ -80,9 +83,7 @@ package final class InteractiveRebaseUseCase {
     /// Nil in detached HEAD and before the first commit, where no step is offered.
     package func steps(for commit: Commit) -> Steps? {
         guard let branch = context.state.currentBranch, context.state.headSHA != nil else { return nil }
-        let line = firstParentLine(to: commit.id)
-        let ownRangeHasMerge = line.map { $0.contains(where: \.isMerge) } ?? false
-        let ownStep: Blocker? = line == nil ? .offLine(branch) : commit.parents.isEmpty ? .root : ownRangeHasMerge ? .merge : nil
+        let ownStep: Blocker? = if let line = firstParentLine(to: commit.id) { Self.rewriteBlocker(of: commit, line: line) } else { .offLine(branch) }
         let parent = commit.parents.first.flatMap { context.state.history.rowIndex(of: $0) }.map { context.state.history.commits[$0] }
         let below: Blocker? = if let parent { parent.parents.isEmpty ? .onlyRootBelow : parent.isMerge ? .merge : nil } else { .belowNotLoaded }
         return Steps(branch: branch, moveUp: ownStep ?? (commit.id == context.state.headSHA ? .topmost : nil), moveDown: ownStep ?? below, drop: ownStep)
@@ -121,9 +122,8 @@ package final class InteractiveRebaseUseCase {
         guard let branch = context.state.currentBranch, let commit = candidate.commit else { return finish(.declined) }
         guard !candidate.isInPlace else { return planRebase(branch: branch, onto: commit, namedRef: candidate.ref, detection: .plain(moving: 0)) }
         let worktree = context.worktree
-        let targetRef = candidate.ref.kind == .tag ? nil : candidate.ref
         Task {
-            let detection = await worktree.repository.detectRebaseBase(of: branch, onto: commit.id, targetRef: targetRef)
+            let detection = await worktree.repository.detectRebaseBase(of: branch, onto: commit.id, targetRef: candidate.ref)
             planRebase(branch: branch, onto: commit, namedRef: candidate.ref, detection: detection)
         }
     }
@@ -179,7 +179,7 @@ package final class InteractiveRebaseUseCase {
                 guard let planned = await worktree.plannedRebase(), let branch = planned.branch else { throw RebasePlanError.notOnCurrentBranch }
                 let range = try await worktree.rebaseRange(from: planned.base, onto: planned.target, head: planned.originalHead.revision)
                 // The branch still points where the rebase started, so the squash merge is found again as before.
-                let detection = range.isInPlace ? RebaseBaseDetection.plain(moving: 0) : await worktree.repository.detectRebaseBase(of: branch, onto: planned.target, targetRef: planned.targetRef?.kind == .tag ? nil : planned.targetRef)
+                let detection = range.isInPlace ? RebaseBaseDetection.plain(moving: 0) : await worktree.repository.detectRebaseBase(of: branch, onto: planned.target, targetRef: planned.targetRef)
                 await ask(planned: planned, branch: branch, range: range, squashed: Self.squashed(in: range, detection: detection))
             } catch {
                 report(error, .plan)
@@ -210,12 +210,12 @@ package final class InteractiveRebaseUseCase {
             let branches = await Self.stackedBranches(in: range, of: planned, worktree: worktree)
             let published = await worktree.publishedCommitCount(rewrittenBy: range.base, planned: planned)
             let model = Model(branch: branch, range: range, target: targetCommit, namedRef: planned.targetRef, branches: branches, published: published, upstream: context.state.currentUpstream?.shortName, planned: planned, squashed: squashed)
-            guard let plan = await delegate?.interactiveRebasePlan(for: model) else {
+            guard await delegate?.interactiveRebaseShouldStart(model) == true else {
                 try await context.write(operation: "git rebase --abort") { try await worktree.cancelPlannedRebase() }
                 await context.refresh(focus: .followHead)
                 return finish(.declined)
             }
-            start(plan, command: Self.command(plan), published: model.published, planned: true, ended: finish)
+            start(model.plan, command: Self.command(model.plan), published: model.published, planned: true, ended: finish)
         } catch {
             await context.refresh(focus: .followHead)
             report(error, .plan)
@@ -223,13 +223,13 @@ package final class InteractiveRebaseUseCase {
         }
     }
 
+    /// "git rebase -i 1a2b3c4" in place, "git rebase -i --onto 4d5e6f7 1a2b3c4" otherwise.
     private static func command(base: ObjectName, target: ObjectName) -> String {
         base == target ? "git rebase -i \(base.short)" : "git rebase -i --onto \(target.short) \(base.short)"
     }
 
-    /// "git rebase -i 1a2b3c4" in place, "git rebase -i --onto 4d5e6f7 1a2b3c4" otherwise.
     package static func command(_ plan: RebasePlan) -> String {
-        plan.onto.map { "git rebase -i --onto \($0.short) \(plan.base.short)" } ?? "git rebase -i \(plan.base.short)"
+        command(base: plan.base, target: plan.onto ?? plan.base)
     }
 
     // MARK: Single steps
