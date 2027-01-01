@@ -142,7 +142,8 @@ package final class HistoryModel {
     func writeCommitGraphOnce(of repository: Repository) {
         guard !hasCheckedCommitGraph else { return }
         hasCheckedCommitGraph = true
-        Task.detached(priority: .background) { await Signposts.measure("commitGraph.write", repository.commonDirectory.string) { await repository.writeCommitGraphIfMissing() } }
+        // Not at background priority: on a busy Mac such a thread can stand still for minutes inside a kernel call, such as the start of git, and hold up the other gits of the app meanwhile.
+        Task.detached(priority: .utility) { await Signposts.measure("commitGraph.write", repository.commonDirectory.string) { await repository.writeCommitGraphIfMissing() } }
     }
 
     /// Uncommitted changes always show as the first row, also on a branch that has no commit yet; `keepsWorkingDirectoryRow` shows it without any.
