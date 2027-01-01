@@ -4,48 +4,40 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+## [0.10.0] - 2027-01-01
+
 ### Added
 
-- Show File History in a file's menu and the command bar opens a window with every commit that changed the file, followed through renames, and its uncommitted changes.
-- Blame shows author, date and commit beside each line of the file; a click selects that commit in the file's history.
-- Ignore in the menu of untracked files adds them, all files with their extension or their folder to the repository's `.gitignore`.
-- The status bar shows the git command while it runs, with its seconds, and the size of the repository; a right-click chooses what it shows, and View › Show status bar turns it off and on.
-- Side by side shows the old and the new version of a file next to each other, with bands that connect the changes; lines are staged, unstaged and discarded from either side.
-- The pencil in a diff, E or Edit File in the menu of a file edits a file of the working directory right there; ⌘S saves it, and unsaved edits are never lost without a question.
-- Closing a tab or window, quitting or switching the worktree asks before conflict decisions and typed results that are not marked resolved are lost.
+- Side by side shows the old and new version of a file next to each other, with bands that connect the changes; lines are staged, unstaged and discarded from either side.
+- Edit a file of the working directory right in its diff, with the pencil, E or Edit File in its menu; ⌘S saves.
+- Show File History lists every commit that changed a file, followed through renames, in a window of its own.
+- Blame shows who last changed each line and when; a click selects that commit in the file's history.
+- Ignore adds untracked files, their extension or their folder to the repository's `.gitignore`.
+- The status bar shows the running git command and the size of the repository; a right-click chooses what it shows.
 
 ### Changed
 
-- Diffs of long hunks and of many files open, scroll and resize without delay, and up to 200 selected files show their diffs one below the other instead of 12.
-- Every file in a diff has the same header, alone or among others: it stays at the top while its file scrolls.
-- Invisible characters and Ignore whitespace apply to every diff in all tabs and windows, as Wrap lines does; with several files they are in the bar above them, with the steps through the hunks of all files.
-- Images among several files are as tall as the view.
-- The history runs down to the window's bottom edge and fades out behind the status bar, which has no line above it any more.
-- Undo stands beside the git command in the status bar; load times and lanes are hidden until you turn them on, and the number of stashes is only in the sidebar.
-- Find, the single keys, the overview strip and Go to Line work across several files shown together; N and P go from file to file there and on through the file list.
-- In diffs, files, Blame and the merge window, a selection of several lines and text scrolled sideways reach the line numbers instead of ending just before them.
-- A selection in the diff can go on into the next hunk once every line between them is shown; staging and discarding then take the lines of both.
-- Paths or folder tree for the file lists is chosen in the list header only; the settings no longer repeat it.
-- The row after the last hunk of a diff tells how many unmodified lines follow, and is left out when none do.
-- The header of a hunk shows only the function or type the hunk is in, without the `@@` line numbers, and ends before its buttons instead of running under them.
+- Long hunks and many files open, scroll and resize without delay; up to 200 selected files show their diffs one below the other, with find and the keys working across all of them.
+- The header of a file stays at the top while its diff scrolls, and the header of a hunk shows only the function or type it is in.
+- The row after the last hunk tells how many unmodified lines follow.
+- A selection in the diff can go on into the next hunk and reaches the line numbers.
+- Invisible characters and Ignore whitespace apply to every diff, as Wrap lines does.
+- The history runs down to the window's bottom edge, with Undo beside the git command; load times and lanes are hidden until you turn them on.
+- Paths or folder tree is chosen in the header of a file list only, no longer in the settings.
+- Closing, quitting or switching the worktree asks before unsaved edits and conflict decisions are lost.
 
 ### Fixed
 
 - Files with very long lines open, scroll and can be edited without stalling the app, in the diff as in the merge window.
-- The scrollbar of the file list no longer covers the switch in the list header and the buttons of the rows.
-- An error reading the refs stays in the status bar instead of vanishing at once.
-- The bar for Find and Go to Line in a diff stands between the sidebar and the detail panel instead of running under them.
-- The count of files and lines above a file list keeps its colours when it is clicked.
-- The file list scrolls exactly to its last row after a folder in it was opened or closed.
-- Wrap lines also wraps a diff that was scrolled when it was turned on.
-- Typing in the result of the merge window keeps the caret, stays in view past the right edge and can be undone, and lines keep their own line endings.
-- Mark resolved asks before it replaces a conflicted file that another program changed meanwhile.
-- Loading and refreshing no longer stall for many seconds now and then while the Mac is busy.
-- A commit message with Windows line ends shows its title and description apart instead of all as the title.
-- Rows of the history keep their tooltips after the list was reloaded.
-- VoiceOver names the picker of a branch by its caption instead of always "Start point".
+- Commit messages with Windows line ends show their title and description apart.
+- Loading and refreshing no longer stall now and then while the Mac is busy.
+- Typing in the result of the merge window keeps the caret in view, can be undone and leaves line endings alone.
+- Mark resolved asks before it replaces a file that another program changed meanwhile.
+- The file list scrolls exactly to its last row, and its scrollbar no longer covers any buttons.
+- The bar for Find and Go to Line no longer runs under the side panels.
+- Rows of the history keep their tooltips, and the search no longer says "No matches" while it still reads.
 - Pictures of authors show when any remote is on GitHub or GitLab, not only `origin`.
-- The commit search no longer says "No matches" while it still reads a long history.
+- VoiceOver names the picker of a branch by its caption.
 
 ## [0.9.0] - 2026-12-27
 
@@ -359,7 +351,8 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 First release: a native macOS Git client around the commit graph, with history, diff, staging and committing, branches, remotes, tags, stashes and worktrees, all running the `git` command line tool.
 
-[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.9.0...HEAD
+[Unreleased]: https://github.com/daberni/gitbonsai/compare/0.10.0...HEAD
+[0.10.0]: https://github.com/daberni/gitbonsai/compare/0.9.0...0.10.0
 [0.9.0]: https://github.com/daberni/gitbonsai/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/daberni/gitbonsai/compare/0.7.2...0.8.0
 [0.7.2]: https://github.com/daberni/gitbonsai/compare/0.7.1...0.7.2
