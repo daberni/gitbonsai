@@ -31,6 +31,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ### Fixed
 
+- Files with very long lines open, scroll and can be edited without stalling the app, in the diff as in the merge window.
 - The scrollbar of the file list no longer covers the switch in the list header and the buttons of the rows.
 - An error reading the refs stays in the status bar instead of vanishing at once.
 - The bar for Find and Go to Line in a diff stands between the sidebar and the detail panel instead of running under them.

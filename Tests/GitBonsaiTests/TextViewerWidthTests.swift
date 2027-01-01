@@ -6,7 +6,7 @@ import XCTest
 
 @MainActor
 final class TextViewerWidthTests: XCTestCase {
-    /// CodeEditTextView 0.12.1 never records its widest line; without the viewer's own measure the text stays as wide as the view and cannot scroll sideways.
+    /// The text is as wide as its widest line, or it could not scroll sideways.
     func testLongLinesMakeTheTextScrollSideways() throws {
         let viewer = TextViewer()
         let window = Snapshot.window(for: viewer, size: CGSize(width: 500, height: 300), appearance: .aqua)

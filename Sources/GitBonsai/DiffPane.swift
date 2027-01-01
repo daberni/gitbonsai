@@ -8,8 +8,6 @@ import TextViewerModel
 final class DiffPane {
     let viewer = TextViewer()
     private(set) var column: DiffColumn?
-    /// Lines whose colours are in the text.
-    private var coloured = IndexSet()
 
     init() {
         viewer.selectionScope = { [weak self] in self?.selectableRange(from: $0) ?? NSRange(location: $0, length: 0) }
@@ -25,15 +23,14 @@ final class DiffPane {
             DiffSideColumn(side: column.side) { [weak self] in self?.column?.line($0) }
         }
         let decoration: (Int) -> TextViewerDecoration? = { [weak self] in isPlain($0) ? nil : self?.column?.decoration(ofLine: $0) }
-        viewer.show(TextViewer.Content(document: column.document, decoration: decoration, sideColumn: sideColumn, spacers: spacers))
-        // While the text was replaced, lines may have counted as coloured whose colours the new text does not have.
-        coloured = []
+        let colours = { [weak self] range in self?.column?.colours(in: range) ?? [] }
+        viewer.show(TextViewer.Content(document: column.document, decoration: decoration, colours: colours, sideColumn: sideColumn, spacers: spacers))
     }
 
     /// The same text was read again.
     func take(_ column: DiffColumn) {
         self.column = column
-        coloured = []
+        viewer.redrawText()
         viewer.gutter.contentReplaced()
         viewer.refresh()
     }
@@ -50,23 +47,5 @@ final class DiffPane {
         guard let column, let lines = column.selectableLines(from: column.document.line(atOffset: offset)), !lines.isEmpty else { return nil }
         let start = column.document.range(ofLine: lines.lowerBound).location
         return NSRange(location: start, length: NSMaxRange(column.document.range(ofLine: lines.upperBound - 1)) - start)
-    }
-
-    // MARK: Colours
-
-    func forgetColours(ofFile file: Int) {
-        for block in column?.blocks(ofFile: file) ?? [] { coloured.remove(integersIn: block.lines) }
-    }
-
-    /// Colours the lines in view that have none yet.
-    func colourVisibleLines() {
-        let height = viewer.scroll.contentView.bounds.height
-        guard let column, height > 0, isLaidOut else { return }
-        let positions = viewer.linePositions
-        let visible = positions.line(at: viewer.topOffset)...positions.line(at: viewer.topOffset + height)
-        let missing = IndexSet(integersIn: visible).subtracting(coloured)
-        guard !missing.isEmpty else { return }
-        coloured.formUnion(missing)
-        viewer.colour(missing.flatMap { column.colours(ofLine: $0) })
     }
 }

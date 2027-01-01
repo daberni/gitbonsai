@@ -1,4 +1,5 @@
 import AppKit
+import CodeEditTextView
 import TextViewerModel
 import XCTest
 @testable import GitBonsai
@@ -27,6 +28,8 @@ final class LineWrappingTests: XCTestCase {
         "\tcall(argument)\t// tab in the middle",
         String(repeating: "minified(a,b);x=y+z|w;", count: 60),
         "0123456789 " + String(repeating: "q", count: 130) + "-" + String(repeating: "r", count: 90) + " s",
+        String(repeating: "minified(a,b);x=y+z|w;", count: 90) + "\u{00A0}é" + String(repeating: "if(a)b();", count: 200) + "👩‍💻e\u{0301}" + String(repeating: "q.w,", count: 300),
+        String(repeating: "很长,", count: 400) + String(repeating: "ü", count: 700) + "\t" + String(repeating: "call(x);", count: 100),
         "end",
     ]
 
@@ -113,6 +116,26 @@ final class LineWrappingTests: XCTestCase {
         XCTAssertTrue(viewer.scroll.hasHorizontalScroller)
         XCTAssertGreaterThan(viewer.textView.frame.width, viewer.scroll.contentView.bounds.width)
         XCTAssertEqual(viewer.textView.layoutManager.lineStorage.height, viewer.contentHeight, accuracy: 1)
+    }
+
+    /// As in a minified file: the last rows are as reachable as those of any line.
+    func testTheLastOfThousandsOfRowsIsReachable() throws {
+        let (viewer, window) = viewer(width: 500, height: 400, lines: ["short", String(repeating: "minified(a,b);", count: 20_000) + "needle", "end"])
+        defer { window.close() }
+        XCTAssertGreaterThan(viewer.linePositions.rowCount(ofLine: 1), 4_000)
+        XCTAssertEqual(laidOutRows(viewer)[1], viewer.linePositions.rowCount(ofLine: 1))
+
+        viewer.search("needle")
+        settle(viewer)
+        let match = try XCTUnwrap(viewer.find?.matches.first)
+        let line = try XCTUnwrap(viewer.visibleLines().first)
+        XCTAssertEqual(line.line, 1)
+        XCTAssertFalse(try XCTUnwrap(line.rows.first).endsLine)
+        let last = try XCTUnwrap(line.rows.last)
+        XCTAssertTrue(last.endsLine)
+        XCTAssertEqual(NSMaxRange(last.range), NSMaxRange(match))
+        XCTAssertEqual(viewer.rects(of: match, in: line.rows).reduce(0) { $0 + $1.width }, 6 * NSAttributedString(string: "0", attributes: [.font: Theme.mono]).size().width, accuracy: 0.5)
+        XCTAssertEqual(last.y + last.height, viewer.scroll.frame.minY - viewer.topOffset + viewer.linePositions.y(ofLine: 2), accuracy: 1)
     }
 
     func testGoToLineAndFindReachWhatWasNeverLaidOut() throws {

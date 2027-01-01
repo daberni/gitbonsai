@@ -156,7 +156,7 @@ final class DiffLineActionsTests: XCTestCase {
             XCTAssertEqual(selected.selectedText, "value57", "\(mode)")
             for viewer in viewers {
                 let start = (viewer.textView.string as NSString).range(of: "let value57").location
-                XCTAssertEqual(viewer.textView.textStorage.attribute(.foregroundColor, at: start, effectiveRange: nil) as? NSColor, Theme.Syntax.color(.keyword), "\(mode)")
+                XCTAssertEqual(viewer.content?.colours(NSRange(location: start, length: 1)).last?.color, Theme.Syntax.color(.keyword), "\(mode)")
             }
         }
     }

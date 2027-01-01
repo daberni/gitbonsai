@@ -40,7 +40,7 @@ final class TextViewerClickTests: XCTestCase {
 
     /// Left of the text a drag selects to the start of the line beside the pointer.
     func testADragOverTheLineNumbersSelectsToTheStartOfTheLine() throws {
-        viewer.placeCaret(at: try point(atOffset: 20))
+        try press(at: point(atOffset: 20))
         viewer.textView.mouseDragged(with: try event(.leftMouseDragged, at: viewer.textView.convert(point(atOffset: 20), to: nil)))
         let secondLine = try point(atOffset: 14).y
         let gutter = viewer.gutter
@@ -64,7 +64,7 @@ final class TextViewerClickTests: XCTestCase {
         let rows = try XCTUnwrap(viewer.visibleLines().first).rows
         XCTAssertGreaterThan(rows.count, 2)
         let start = rows[2].range.location + 5
-        viewer.placeCaret(at: try point(atOffset: start))
+        try press(at: point(atOffset: start))
         viewer.textView.mouseDragged(with: try event(.leftMouseDragged, at: viewer.textView.convert(point(atOffset: start), to: nil)))
         for row in rows[...2].reversed() {
             let y = viewer.textView.convert(try point(atOffset: row.range.location), to: nil).y
@@ -75,11 +75,11 @@ final class TextViewerClickTests: XCTestCase {
 
     /// The padding belongs to the text: a click there and a drag into it reach the start of the line.
     func testThePaddingBeforeTheTextBelongsToTheLine() throws {
-        let padding = NSPoint(x: 2 - Theme.TextViewer.textInset, y: try point(atOffset: 14).y)
+        let padding = NSPoint(x: 2, y: try point(atOffset: 14).y)
         XCTAssertTrue(viewer.textView.visibleRect.contains(padding))
-        viewer.placeCaret(at: padding)
+        try press(at: padding)
         XCTAssertEqual(viewer.textView.selectionManager.textSelections.map(\.range), [NSRange(location: 14, length: 0)])
-        viewer.placeCaret(at: try point(atOffset: 20))
+        try press(at: point(atOffset: 20))
         viewer.textView.mouseDragged(with: try event(.leftMouseDragged, at: viewer.textView.convert(point(atOffset: 20), to: nil)))
         viewer.textView.mouseDragged(with: try event(.leftMouseDragged, at: viewer.textView.convert(padding, to: nil)))
         XCTAssertEqual(viewer.selectedText, "let se")
@@ -94,14 +94,14 @@ final class TextViewerClickTests: XCTestCase {
         try XCTUnwrap(NSEvent.mouseEvent(with: type, location: location, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clickCount, pressure: 1))
     }
 
-    /// Plays the clicks as AppKit delivers them: each earlier click ends with the viewer's own single-click handling, the last one reaches the text view.
+    private func press(at point: NSPoint, clickCount: Int = 1) throws {
+        viewer.layoutSubtreeIfNeeded()
+        viewer.textView.mouseDown(with: try event(.leftMouseDown, at: viewer.textView.convert(point, to: nil), clickCount: clickCount))
+    }
+
+    /// Plays the clicks as AppKit delivers them, each with its count.
     private func click(atOffset offset: Int, count: Int) throws {
         let rect = try XCTUnwrap(viewer.textView.layoutManager.rectForOffset(offset))
-        let point = NSPoint(x: rect.midX + 1, y: rect.midY)
-        for clickCount in 1...count {
-            if clickCount == 1 { viewer.placeCaret(at: point) }
-            let location = viewer.textView.convert(point, to: nil)
-            viewer.textView.mouseDown(with: try event(.leftMouseDown, at: location, clickCount: clickCount))
-        }
+        for clickCount in 1...count { try press(at: NSPoint(x: rect.midX + 1, y: rect.midY), clickCount: clickCount) }
     }
 }

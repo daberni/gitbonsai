@@ -212,8 +212,8 @@ public struct TextPosition: Sendable, Hashable, Comparable {
 /// One replacement in a text: where it was, and where it ended before and after.
 public struct TextEdit: Sendable {
     /// The replaced characters in the text before, in UTF-16 units like all lengths here.
-    let range: NSRange
-    let newLength: Int
+    public let range: NSRange
+    public let newLength: Int
     public let start: TextPosition
     public let oldEnd: TextPosition
     public let newEnd: TextPosition

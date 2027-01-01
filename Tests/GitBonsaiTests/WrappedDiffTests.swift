@@ -172,7 +172,7 @@ final class WrappedDiffTests: XCTestCase {
             for row in 0..<positions.rowCount(ofLine: line) { expected.append(positions.y(ofLine: line) + CGFloat(row) * Theme.TextViewer.lineHeight) }
         }
         let inView = { (y: CGFloat) in y < visible.maxY - 1 && y + Theme.TextViewer.lineHeight > visible.minY + 1 }
-        let drawn = viewer.textView.subviews.filter { $0 is LineFragmentView && !$0.isHidden }.map(\.frame.minY).filter(inView).sorted()
+        let drawn = viewer.textView.layoutManager.visibleFragments.map(\.yPos).filter(inView).sorted()
         let wanted = expected.filter(inView)
         XCTAssertEqual(drawn.count, wanted.count, message)
         for (drawn, wanted) in zip(drawn, wanted) { XCTAssertEqual(drawn, wanted, accuracy: 1, message) }

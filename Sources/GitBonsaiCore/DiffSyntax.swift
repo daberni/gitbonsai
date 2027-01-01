@@ -66,7 +66,8 @@ package struct DiffSyntax: Sendable {
                 let styles = spans.compactMap { span -> DiffLineText.StyledRange? in
                     let clipped = NSIntersectionRange(span.range, lineRange)
                     guard clipped.length > 0, let style = SyntaxToken.allCases.firstIndex(of: span.token) else { return nil }
-                    return DiffLineText.StyledRange(range: scalars(of: NSRange(location: clipped.location - lineRange.location, length: clipped.length), in: lineText), style: style)
+                    let start = clipped.location - lineRange.location
+                    return DiffLineText.StyledRange(range: start..<(start + clipped.length), style: style)
                 }
                 if !styles.isEmpty { result[line + 1] = styles }
             }
@@ -81,14 +82,5 @@ package struct DiffSyntax: Sendable {
             if let last = result.last, last.upperBound + 1 == number { result[result.count - 1] = last.lowerBound...number } else { result.append(number...number) }
         }
         return result
-    }
-
-    /// The highlighter counts UTF-16 units; the diff's line text counts Unicode scalars.
-    private static func scalars(of range: NSRange, in text: String) -> Range<Int> {
-        let utf16 = text.utf16
-        let lower = utf16.index(utf16.startIndex, offsetBy: range.location).samePosition(in: text.unicodeScalars) ?? text.unicodeScalars.startIndex
-        let upper = utf16.index(utf16.startIndex, offsetBy: NSMaxRange(range)).samePosition(in: text.unicodeScalars) ?? text.unicodeScalars.endIndex
-        let start = text.unicodeScalars.distance(from: text.unicodeScalars.startIndex, to: lower)
-        return start..<(start + text.unicodeScalars.distance(from: lower, to: upper))
     }
 }

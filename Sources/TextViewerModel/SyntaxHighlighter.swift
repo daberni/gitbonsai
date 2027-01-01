@@ -104,6 +104,16 @@ public actor SyntaxHighlighter {
             return SyntaxSpan(range: highlight.range, token: token)
         }
     }
+
+    /// What each character of `range` is, nil for plain text.
+    public func tokens(in range: NSRange) -> [SyntaxToken?] {
+        var tokens = [SyntaxToken?](repeating: nil, count: range.length)
+        for span in spans(in: range) {
+            let part = NSIntersectionRange(span.range, range)
+            for index in (part.location - range.location)..<(part.upperBound - range.location) where part.length > 0 { tokens[index] = span.token }
+        }
+        return tokens
+    }
 }
 
 private extension InputEdit {

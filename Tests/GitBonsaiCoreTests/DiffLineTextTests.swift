@@ -78,4 +78,38 @@ final class DiffLineTextTests: XCTestCase {
         XCTAssertEqual(lines[added].text, "\u{FEFF}<?xml?>")
         XCTAssertEqual(changes[added]?.range, 0..<1)
     }
+
+    /// Two emoji share the first half of their surrogate pairs, and two others the second.
+    func testAChangeTakesWholeCharactersInUTF16Columns() {
+        for (old, new) in [("😀 a😀b", "😀 a😁b"), ("😀 a😀b", "😀 a🐀b")] {
+            let lines = [DiffLine(kind: .removed, text: old, oldNumber: 1, newNumber: nil), DiffLine(kind: .added, text: new, oldNumber: nil, newNumber: 1)]
+            let changes = IntralineDiff.changes(in: lines)
+            XCTAssertEqual(changes[0]?.range, 4..<6, old)
+            XCTAssertEqual(changes[1]?.range, 4..<6, new)
+        }
+    }
+
+    /// The columns are those of the text view.
+    func testSyntaxColoursAreInUTF16Columns() async throws {
+        let fixture = try fixture()
+        defer { fixture.remove() }
+        let start = "/* 😀😀 */ \"text\"; "
+        let long = start + String(repeating: "call(1);", count: 2500)
+        try commitBytes(fixture, "min.js", Data("before();\n\(start)\nafter();\n".utf8), message: "base")
+        try commitBytes(fixture, "min.js", Data("before();\n\(long)\nafter(\"end\");\n".utf8), message: "minify")
+
+        let worktree = try await Worktree.open(containing: FilePath(fixture.path))
+        let head = await worktree.repository.readCommit("main")
+        let source = DiffSource.commit(try XCTUnwrap(head))
+        let diff = try await headDiff(fixture, "min.js")
+        let loaded = await DiffSyntax.load(diff, context: [], path: "min.js", source: source, from: worktree)
+        let syntax = try XCTUnwrap(loaded)
+        for number in [syntax.old[2], syntax.new[2]] {
+            let styles = try XCTUnwrap(number).map { ($0.range, DiffSyntax.token(ofStyle: $0.style)) }
+            XCTAssertEqual(styles.first { $0.1 == .comment }?.0, 0..<10)
+            XCTAssertEqual(styles.first { $0.1 == .string }?.0, 11..<17)
+        }
+        XCTAssertGreaterThan(try XCTUnwrap(syntax.new[2]?.map(\.range.upperBound).max()), 19_000)
+        XCTAssertEqual(syntax.new[3]?.first { DiffSyntax.token(ofStyle: $0.style) == .string }?.range, 6..<11, "the line after the long one has its colours")
+    }
 }

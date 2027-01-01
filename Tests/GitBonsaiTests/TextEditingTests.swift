@@ -113,10 +113,13 @@ final class TextEditingTests: XCTestCase {
     func testColoursFollowTheEdits() async throws {
         let lines = (0..<400).map { "let value\($0) = \"text\" // note" }
         func colours(of viewer: TextViewer) throws -> [NSColor?] {
-            let storage = try XCTUnwrap(viewer.textView.textStorage)
             let visible = try XCTUnwrap(viewer.visibleLineRange)
             let document = try XCTUnwrap(viewer.content?.document)
-            return (0..<document.range(ofLine: visible.upperBound).upperBound).map { storage.attribute(.foregroundColor, at: $0, effectiveRange: nil) as? NSColor }
+            var colours = [NSColor?](repeating: nil, count: document.range(ofLine: visible.upperBound).upperBound)
+            for (range, colour) in try XCTUnwrap(viewer.highlighting).colours(in: NSRange(location: 0, length: colours.count)) {
+                for index in range.location..<range.upperBound { colours[index] = colour }
+            }
+            return colours
         }
         func opened(_ lines: [String]) -> TextViewer {
             let viewer = editor(lines)
@@ -217,6 +220,21 @@ final class TextEditingTests: XCTestCase {
         XCTAssertEqual(resolution.segments.flatMap(\.lines), ["x", ""])
         while result.textView.undoManager?.canUndo == true { result.textView.undoManager?.undo() }
         XCTAssertEqual(resolution, MergeResolution(document: document))
+    }
+
+    func testALongLineIsTakenWholeInTheMergeColumnsAndTypedInto() throws {
+        let start = String(repeating: "call(a,b);", count: 2000)
+        let document = MergeDocument(regions: [.same(["first"]), .change(MergeChange(base: [start + "0"], ours: [start + "ours"], theirs: [start + "theirs"], kind: .conflict))], encoding: .utf8, endsWithNewline: true)
+        var resolution = MergeResolution(document: document)
+        let columns = MergeColumnsView()
+        window = Snapshot.window(for: columns, size: CGSize(width: 900, height: 300), appearance: .aqua)
+        resolution.take(.theirs, at: 0)
+        columns.show(resolution, sides: ConflictSides(ours: .revision("HEAD"), theirs: .stash), path: "min.js", showsInvisibles: false)
+        let viewers = columns.subviews.compactMap { $0 as? TextViewer }
+        // The sides show their change against the base.
+        let (ours, result, theirs) = ([start + "0", start + "ours"], [start + "theirs"], [start + "0", start + "theirs"])
+        XCTAssertEqual(viewers.map { $0.content?.document.text }, [ours, result, theirs].map { (["first"] + $0).joined(separator: "\n") })
+        XCTAssertEqual(viewers.map(\.isEditable), [false, true, false])
     }
 
     /// An empty file has no lines, where the text view counts one and draws its gutter.

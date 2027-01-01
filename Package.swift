@@ -21,9 +21,10 @@ let package = Package(
         .library(name: "TextViewerModel", targets: ["TextViewerModel"]),
         .executable(name: "GitBonsai", targets: ["GitBonsai"]),
     ],
-    // Text viewer: CodeEditTextView draws the text; tree-sitter and the grammars below highlight it. Licenses are listed in docs/third-party-licenses.md.
+    // Text viewer: CodeEditTextView draws the text; tree-sitter and the grammars below highlight it. Licenses are listed in THIRD_PARTY_NOTICES.md.
     dependencies: [
-        .package(url: "https://github.com/CodeEditApp/CodeEditTextView", exact: "0.12.1"),
+        // Our fork, based on upstream's unreleased rewrite (see docs/architecture.md, Text viewer).
+        .package(url: "https://github.com/daberni/CodeEditTextView", exact: "0.13.0"),
         .package(url: "https://github.com/tree-sitter/swift-tree-sitter", exact: "0.10.0"),
         .package(url: "https://github.com/alex-pinkus/tree-sitter-swift", exact: "0.7.4-with-generated-files"),
         .package(url: "https://github.com/tree-sitter/tree-sitter-c", exact: "0.24.2"),

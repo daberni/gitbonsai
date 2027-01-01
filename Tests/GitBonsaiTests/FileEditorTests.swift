@@ -260,6 +260,7 @@ final class FileEditorTests: XCTestCase {
     private var caret: NSView? { textView.subviews.first { $0 is CursorView } }
 
     private func brightness(of caret: NSView?) throws -> CGFloat {
+        caret?.displayIfNeeded()
         let color = try XCTUnwrap(caret?.layer?.backgroundColor.flatMap(NSColor.init(cgColor:))?.usingColorSpace(.sRGB))
         return color.brightnessComponent
     }
@@ -316,6 +317,15 @@ final class FileEditorTests: XCTestCase {
         XCTAssertNil(menu([staged]).entry("Edit File"))
         XCTAssertNil(menu([FileTarget(selection: selection("a.txt"), state: .unmerged)]).entry("Edit File"))
         XCTAssertEqual(menu([unstaged, staged]).entry("Edit File")?.disabledReason, "Only a single text file of the working directory can be edited")
+    }
+
+    func testAFileWithAVeryLongLineIsEdited() async throws {
+        let long = String(repeating: "call(a,b);", count: 2000)
+        try repo.write("b.txt", "first\n\(long)\n")
+        let menu = controller.fileMenus.fileMenu(for: [FileTarget(selection: selection("b.txt"), state: .modified)])
+        try XCTUnwrap(menu.entry("Edit File")).run()
+        try await waitUntil { self.diff.editor != nil }
+        XCTAssertEqual(tab.prompter.reports, [])
     }
 
     func testOnlyASingleWorkingDirectoryFileIsEdited() async throws {

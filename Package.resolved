@@ -1,13 +1,13 @@
 {
-  "originHash" : "aeb889dbdfe313f0c3a2df2caf1c04eb0931d28ddae8e46bba7b842b59745d0a",
+  "originHash" : "4863ced8120ea2274be197788b7f2dd2da594409cd54dbb0acc0146ef174153c",
   "pins" : [
     {
       "identity" : "codeedittextview",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/CodeEditApp/CodeEditTextView",
+      "location" : "https://github.com/daberni/CodeEditTextView",
       "state" : {
-        "revision" : "d7ac3f11f22ec2e820187acce8f3a3fb7aa8ddec",
-        "version" : "0.12.1"
+        "revision" : "d278887370f5752eead1939c83a189fad02343bd",
+        "version" : "0.13.0"
       }
     },
     {

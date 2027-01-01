@@ -12,20 +12,12 @@ final class ViewerTextView: TextView {
 
     override func becomeFirstResponder() -> Bool {
         focusChanged()
-        let accepted = super.becomeFirstResponder()
-        // The library removes the caret with the focus and brings it back only once it moves.
-        selectionManager.setSelectedRanges(selectionManager.textSelections.map(\.range))
-        return accepted
+        return super.becomeFirstResponder()
     }
 
     override func resignFirstResponder() -> Bool {
         focusChanged()
         return super.resignFirstResponder()
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        viewer?.colorCaret()
     }
 
     private func focusChanged() {
@@ -40,12 +32,6 @@ final class ViewerTextView: TextView {
         NSPasteboard.general.setString(viewer.selectedText, forType: .string)
     }
 
-    /// Without a selection the library would delete the character before the caret.
-    override func cut(_ sender: AnyObject) {
-        guard let viewer, viewer.isEditable, !viewer.selectedText.isEmpty else { return }
-        super.cut(sender)
-    }
-
     override func paste(_ sender: AnyObject) {
         guard let text = NSPasteboard.general.string(forType: .string) else { return }
         insertText(TextDocument.withLineFeeds(text))
@@ -54,14 +40,9 @@ final class ViewerTextView: TextView {
     /// Cut and Paste where the text can be edited, Copy, and what the caller adds, in place of the library's menu, which is not localized; its `menu(for:)` cannot be overridden.
     override func rightMouseDown(with event: NSEvent) {
         guard let viewer else { return }
-        let offset = offset(at: convert(event.locationInWindow, from: nil))
+        let offset = layoutManager.textOffsetAtPoint(convert(event.locationInWindow, from: nil))
         let line = offset.flatMap { viewer.content?.document.line(atOffset: $0) }
         NSMenu.popUpContextMenu(contextMenu(of: viewer, clickedLine: line), with: event, for: self)
-    }
-
-    /// The character at a point; in the padding before the text the first one of the row.
-    func offset(at point: NSPoint) -> Int? {
-        layoutManager.textOffsetAtPoint(NSPoint(x: max(point.x, 0), y: point.y))
     }
 
     private func contextMenu(of viewer: TextViewer, clickedLine: Int?) -> NSMenu {
@@ -355,14 +336,12 @@ final class TextViewerBackdrop: NSView {
         let textLeft = convert(viewer.scroll.frame, from: viewer).minX
         for row in lines {
             let decoration = viewer.content?.decoration(row.line)
-            let lastRow = row.rows.count - 1
-            for (index, row) in row.rows.enumerated() {
-                let isLast = index == lastRow
+            for row in row.rows {
                 for selection in selections {
                     let start = max(selection.location, row.range.location)
                     let rowEnd = NSMaxRange(row.range)
                     // A selection from the end of a wrapped row on starts in the next one.
-                    guard isLast ? start <= rowEnd : start < rowEnd, NSMaxRange(selection) > start || NSMaxRange(selection) > rowEnd else { continue }
+                    guard row.endsLine ? start <= rowEnd : start < rowEnd, NSMaxRange(selection) > start || NSMaxRange(selection) > rowEnd else { continue }
                     guard let from = point(of: start, in: row) else { continue }
                     let throughEnd = NSMaxRange(selection) > rowEnd
                     let coversStart = start == row.range.location && (throughEnd || selection.location < start)
@@ -371,7 +350,7 @@ final class TextViewerBackdrop: NSView {
                     guard to > minX else { continue }
                     wash.setFill()
                     CGRect(x: minX, y: from.y, width: to - minX, height: row.height).fill()
-                    guard isLast, throughEnd, let end = point(of: rowEnd, in: row) else { continue }
+                    guard row.endsLine, throughEnd, let end = point(of: rowEnd, in: row) else { continue }
                     // After the `␍` that invisibles draw for a CR LF line.
                     let shift = decoration.map { $0.showsInvisibles && $0.carriageReturn } == true ? carriageReturnWidth : 0
                     lineBreak.draw(at: CGPoint(x: max(end.x, textLeft) + shift, y: from.y + (row.height - lineBreak.size().height) / 2))
@@ -386,8 +365,8 @@ final class TextViewerBackdrop: NSView {
     }
 
     private func drawMatches(in lines: [TextViewerLine]) {
-        guard let viewer, let find = viewer.find, let document = viewer.content?.document, let first = lines.first?.line, let last = lines.last?.line else { return }
-        let visible = document.range(ofLines: first...last)
+        guard let viewer, let find = viewer.find, let first = lines.first?.rows.first, let last = lines.last?.rows.last else { return }
+        let visible = NSUnionRange(first.range, last.range)
         let rows = lines.flatMap(\.rows)
         for (index, match) in find.matches.enumerated() where NSIntersectionRange(match, visible).length > 0 {
             Theme.ochre.withAlphaComponent(index == viewer.currentMatch ? Theme.TextViewer.currentMatchWash : Theme.TextViewer.matchWash).setFill()
@@ -404,7 +383,8 @@ final class TextViewerBackdrop: NSView {
         let attributes: [NSAttributedString.Key: Any] = [.font: Theme.mono, .foregroundColor: Theme.inkFaint]
         var trailingStart = text.length
         while trailingStart > 0, text.character(at: trailingStart - 1) == 0x20 { trailingStart -= 1 }
-        for column in 0..<text.length {
+        guard let first = rows.first, let last = rows.last else { return }
+        for column in (first.range.location - lineRange.location)..<(last.range.upperBound - lineRange.location) {
             let character = text.character(at: column)
             let marker: String? = switch character {
             case 0x09: "→"
@@ -416,7 +396,7 @@ final class TextViewerBackdrop: NSView {
             let glyph = NSAttributedString(string: marker, attributes: attributes)
             glyph.draw(at: CGPoint(x: rect.minX, y: rect.midY - glyph.size().height / 2))
         }
-        if decoration.carriageReturn, let last = rows.last, let end = point(of: NSMaxRange(lineRange), in: last) {
+        if decoration.carriageReturn, last.endsLine, let end = point(of: NSMaxRange(lineRange), in: last) {
             let glyph = NSAttributedString(string: "␍", attributes: attributes)
             glyph.draw(at: CGPoint(x: end.x, y: end.y + (last.height - glyph.size().height) / 2))
         }
@@ -427,16 +407,8 @@ final class TextViewerBackdrop: NSView {
         for row in lines {
             let isLast = row.line == content.document.lineCount - 1
             let missing = content.decoration(row.line)?.missingNewline ?? (isLast && content.document.missingFinalNewline)
-            guard missing, let last = row.rows.last, let end = point(of: NSMaxRange(last.range), in: last) else { continue }
+            guard missing, let last = row.rows.last, last.endsLine, let end = point(of: NSMaxRange(last.range), in: last) else { continue }
             note.draw(at: CGPoint(x: end.x, y: end.y + (last.height - note.size().height) / 2))
         }
-    }
-}
-
-/// CodeEditTextView sizes its text to the scroll view's `contentSize`, taking off the content insets only from the height; without them off the width too, the overview ruler's inset would always leave the text a strip to scroll sideways.
-final class InsetScrollView: NSScrollView {
-    override var contentSize: NSSize {
-        let size = super.contentSize
-        return NSSize(width: max(size.width - contentInsets.left - contentInsets.right, 0), height: size.height)
     }
 }

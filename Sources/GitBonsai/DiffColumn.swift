@@ -123,27 +123,24 @@ struct DiffColumn {
         decoration.ruleBelow = rulesBelow[index]
         let hasRule = decoration.ruleAbove != nil || decoration.ruleBelow != nil
         if line.kind == .context, !decoration.carriageReturn, !decoration.missingNewline, !hasRule { return nil }
-        if let tint = line.kind.tint, let scalars = change?.range {
-            decoration.marks = [TextViewerDecoration.Mark(columns: Self.utf16Columns(of: scalars, in: line.text), tint: tint.withAlphaComponent(Theme.Diff.emphasisTint))]
+        if let tint = line.kind.tint, let changed = change?.range {
+            decoration.marks = [TextViewerDecoration.Mark(columns: changed, tint: tint.withAlphaComponent(Theme.Diff.emphasisTint))]
         }
         return decoration
     }
 
-    /// Syntax colours of a line, once its file's are known.
-    func colours(ofLine index: Int) -> [(line: Int, columns: Range<Int>, color: NSColor)] {
-        guard let line = line(index), let file = block(atLine: index)?.file, let syntax = files[file].style.syntax else { return [] }
-        return syntax.styles(of: line).compactMap { styled in
-            DiffSyntax.token(ofStyle: styled.style).map { (index, Self.utf16Columns(of: styled.range, in: line.text), Theme.Syntax.color($0)) }
+    /// Syntax colours of a part of a line, once its file's are known.
+    func colours(in range: NSRange) -> [(range: NSRange, color: NSColor)] {
+        let index = document.line(atOffset: range.location)
+        guard let line = line(index), let file = block(atLine: index)?.file else { return [] }
+        let start = document.range(ofLine: index).location
+        let columns = (range.location - start)..<(range.upperBound - start)
+        var colours: [(range: NSRange, color: NSColor)] = []
+        for styled in files[file].style.syntax?.styles(of: line) ?? [] where styled.range.overlaps(columns) {
+            guard let token = DiffSyntax.token(ofStyle: styled.style) else { continue }
+            colours.append((NSRange(location: start + styled.range.lowerBound, length: styled.range.count), Theme.Syntax.color(token)))
         }
-    }
-
-    /// The intraline diff counts Unicode scalars; the viewer counts UTF-16 units.
-    private static func utf16Columns(of scalars: Range<Int>, in text: String) -> Range<Int> {
-        let view = text.unicodeScalars
-        let lower = view.index(view.startIndex, offsetBy: min(scalars.lowerBound, view.count))
-        let upper = view.index(view.startIndex, offsetBy: min(scalars.upperBound, view.count))
-        let start = text.utf16.distance(from: text.utf16.startIndex, to: lower)
-        return start..<(start + text.utf16.distance(from: lower, to: upper))
+        return colours
     }
 }
 

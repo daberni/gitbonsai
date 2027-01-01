@@ -2,7 +2,7 @@ import Foundation
 import GitEngine
 
 package enum DiffLineText {
-    /// A stretch of a line's text, in Unicode scalars, with the caller's style.
+    /// A stretch of a line's text, in UTF-16 columns, with the caller's style.
     package struct StyledRange: Sendable, Hashable {
         package let range: Range<Int>
         package let style: Int
@@ -16,7 +16,7 @@ package enum DiffLineText {
 
 /// The changed part of a removed line and the added line paired with it, for intraline highlighting.
 package struct IntralineChange: Sendable, Hashable {
-    /// The scalars between the common prefix and suffix of both texts; nil when the texts are equal or share nothing.
+    /// The UTF-16 columns between the common prefix and suffix of both texts; nil when the texts are equal or share nothing.
     package let range: Range<Int>?
 }
 
@@ -29,7 +29,7 @@ package enum IntralineDiff {
             for (removed, added) in zip(range.removed, range.added) {
                 let old = lines[removed]
                 let new = lines[added]
-                let (oldRange, newRange) = changedRanges(Array(old.text.unicodeScalars), Array(new.text.unicodeScalars))
+                let (oldRange, newRange) = changedRanges(Array(old.text.utf16), Array(new.text.utf16))
                 result[removed] = IntralineChange(range: oldRange)
                 result[added] = IntralineChange(range: newRange)
             }
@@ -37,13 +37,16 @@ package enum IntralineDiff {
         return result
     }
 
-    private static func changedRanges(_ old: [Unicode.Scalar], _ new: [Unicode.Scalar]) -> (Range<Int>?, Range<Int>?) {
+    private static func changedRanges(_ old: [UInt16], _ new: [UInt16]) -> (Range<Int>?, Range<Int>?) {
         guard old != new else { return (nil, nil) }
         let shorter = min(old.count, new.count)
         var prefix = 0
         while prefix < shorter, old[prefix] == new[prefix] { prefix += 1 }
         var suffix = 0
         while suffix < shorter - prefix, old[old.count - 1 - suffix] == new[new.count - 1 - suffix] { suffix += 1 }
+        // Two characters can share half of their surrogate pairs.
+        if prefix > 0, UTF16.isLeadSurrogate(old[prefix - 1]) { prefix -= 1 }
+        if suffix > 0, UTF16.isTrailSurrogate(old[old.count - suffix]) { suffix -= 1 }
         // Lines with nothing in common are simply replaced; marking all of them adds nothing.
         guard prefix + suffix > 0 else { return (nil, nil) }
         let oldRange = prefix..<(old.count - suffix)

@@ -179,7 +179,7 @@ final class DiffTextView: NSView {
         // The bar searched the main text as it was shown, before the sides had theirs.
         if new.sides != nil, !viewer.findBar.isHidden { viewer.findBar.searchAgain() }
         viewer.scrollText(to: place())
-        colourVisibleLines()
+        askForColours()
     }
 
     /// The width crossed the one two versions need: the files show the other way with the same hunk at the top.
@@ -406,7 +406,7 @@ final class DiffTextView: NSView {
     private func linesMoved() {
         sidesView?.follow(top: viewer.topOffset)
         placeViews()
-        colourVisibleLines()
+        askForColours()
     }
 
     private func placeViews() {
@@ -582,12 +582,11 @@ final class DiffTextView: NSView {
     func recolour(_ file: DiffFile) {
         guard let index = text.files.firstIndex(where: { $0 === file }) else { return }
         for (place, view) in placed where view is DiffGapView && text.spacers[place].file == index { configure(place, view) }
-        panes.forEach { $0.forgetColours(ofFile: index) }
-        colourVisibleLines()
+        panes.forEach { $0.viewer.redrawText() }
     }
 
-    /// Colours the lines in view that have none yet, and asks for the colours of files that come into view.
-    private func colourVisibleLines() {
+    /// Asks for the colours of files that come into view.
+    private func askForColours() {
         let positions = viewer.linePositions
         let top = viewer.topOffset
         let height = overlay.bounds.height
@@ -598,7 +597,6 @@ final class DiffTextView: NSView {
             file.needsColours = false
             delegate?.colour(file)
         }
-        panes.forEach { $0.colourVisibleLines() }
     }
 
     // MARK: Views in use

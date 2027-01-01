@@ -3,7 +3,7 @@ import AppKit
 import TextViewerModel
 
 /// Syntax colours for the text of a viewer: tree-sitter parses it off the main thread, then the lines in view and a margin around them are coloured as they come into view.
-/// The text shows plain at once; colours follow without blocking scrolling. After an edit only the text around it is parsed again, and only the lines that changed are coloured again.
+/// The text shows plain at once; colours follow without blocking scrolling. They stay beside the text and are asked for as it draws: in the text they would have Core Text lay out the lines anew, which takes long in a minified file. After an edit only the text around it is parsed again, and only the lines that changed are coloured again.
 @MainActor
 final class TextViewerHighlighting {
     private weak var viewer: TextViewer?
@@ -12,7 +12,8 @@ final class TextViewerHighlighting {
     private var pending: Task<Void, Never>?
     /// Edits the highlighter does not know yet, oldest first.
     private var edits: [TextEdit] = []
-    /// Lines whose colours are in the text storage.
+    /// What each character of the text is, nil for plain text and for lines not yet `coloured`.
+    private var tokens: [SyntaxToken?] = []
     private var coloured = IndexSet()
     /// The text is still being parsed or lines in view lack their colours; tests wait for it before they look at the text.
     var isBusy: Bool {
@@ -21,9 +22,9 @@ final class TextViewerHighlighting {
         return !edits.isEmpty || !coloured.contains(integersIn: visible)
     }
 
-    init(viewer: TextViewer, document: TextDocument, language: SyntaxLanguage?) {
+    init(viewer: TextViewer, document: TextDocument, language: SyntaxLanguage) {
         self.viewer = viewer
-        guard let language else { return }
+        tokens = Array(repeating: nil, count: document.length)
         parse = Task { [weak self] in
             let interval = Signposts.begin("textViewer.highlight", language.rawValue)
             let highlighter = await Task.detached(priority: .userInitiated) { await SyntaxHighlighter.make(for: document, language: language) }.value
@@ -45,6 +46,9 @@ final class TextViewerHighlighting {
         guard parse != nil || highlighter != nil else { return }
         edits.append(edit)
         coloured = edit.moved(coloured)
+        // Typed text takes the colour before it until it is parsed.
+        let typed = edit.range.location > 0 ? tokens[edit.range.location - 1] : nil
+        tokens.replaceSubrange(edit.range.location..<edit.range.upperBound, with: repeatElement(typed, count: edit.newLength))
     }
 
     /// Colours the lines in view plus a margin, skipping lines already coloured; one request runs at a time and the latest text and scroll position win.
@@ -58,11 +62,12 @@ final class TextViewerHighlighting {
         guard let first = missing.first, let last = missing.last else { return }
         let range = document.range(ofLines: first...last)
         run { [weak self] in
-            let spans = await highlighter.spans(in: range)
+            let found = await highlighter.tokens(in: range)
             // After an edit in the meantime the range means other text.
             guard let self, !Task.isCancelled, edits.isEmpty else { return }
-            apply(spans, in: range)
+            tokens.replaceSubrange(range.location..<range.upperBound, with: found)
             coloured.insert(integersIn: first...last)
+            viewer.redrawText()
         }
     }
 
@@ -89,17 +94,16 @@ final class TextViewerHighlighting {
         }
     }
 
-    private func apply(_ spans: [SyntaxSpan], in range: NSRange) {
-        guard let storage = viewer?.textView.textStorage, NSMaxRange(range) <= storage.length else { return }
-        storage.beginEditing()
-        // Typed text keeps the colours it had, also where they no longer apply.
-        if viewer?.isEditable == true { storage.addAttribute(.foregroundColor, value: Theme.ink, range: range) }
-        for span in spans {
-            let clipped = NSIntersectionRange(span.range, range)
-            guard clipped.length > 0 else { continue }
-            storage.addAttribute(.foregroundColor, value: Theme.Syntax.color(span.token), range: clipped)
+    func colours(in range: NSRange) -> [(range: NSRange, color: NSColor)] {
+        let characters = (range.location..<range.upperBound).clamped(to: tokens.indices)
+        var colours: [(range: NSRange, color: NSColor)] = []
+        var start = characters.lowerBound
+        while start < characters.upperBound {
+            let token = tokens[start]
+            let end = tokens[start..<characters.upperBound].firstIndex { $0 != token } ?? characters.upperBound
+            if let token { colours.append((NSRange(location: start, length: end - start), Theme.Syntax.color(token))) }
+            start = end
         }
-        storage.endEditing()
-        viewer?.textView.needsDisplay = true
+        return colours
     }
 }

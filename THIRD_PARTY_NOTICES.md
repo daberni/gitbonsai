@@ -2,9 +2,9 @@
 
 GitBonsai bundles the following open-source components into the app: CodeEditTextView draws and selects text, tree-sitter and its grammars highlight it, Sparkle updates the app. Each is distributed under its own license, reproduced below.
 
-## CodeEditTextView 0.12.1
+## CodeEditTextView 0.13.0, modified
 
-https://github.com/CodeEditApp/CodeEditTextView
+https://github.com/daberni/CodeEditTextView, a fork of https://github.com/CodeEditApp/CodeEditTextView
 
 ```
 MIT License

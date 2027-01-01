@@ -124,7 +124,7 @@ final class SideBySideDiffTests: XCTestCase {
         for line in positions.line(at: top)...positions.line(at: end) where !positions.isSpacer(line) {
             wanted += (0..<positions.rowCount(ofLine: line)).map { positions.y(ofLine: line) + CGFloat($0) * Theme.TextViewer.lineHeight }.filter(inView)
         }
-        let drawn = viewer.textView.subviews.filter { $0 is LineFragmentView && !$0.isHidden }.map(\.frame.minY).filter { y in inView(y) && !positions.isSpacer(positions.line(at: y + 1)) }.sorted()
+        let drawn = viewer.textView.layoutManager.visibleFragments.map(\.yPos).filter { y in inView(y) && !positions.isSpacer(positions.line(at: y + 1)) }.sorted()
         XCTAssertEqual(drawn.count, wanted.count, message)
         for (drawn, wanted) in zip(drawn, wanted) { XCTAssertEqual(drawn, wanted, accuracy: 1, message) }
     }
@@ -174,7 +174,6 @@ final class SideBySideDiffTests: XCTestCase {
         func event(_ type: NSEvent.EventType, _ point: NSPoint) throws -> NSEvent {
             try XCTUnwrap(NSEvent.mouseEvent(with: type, location: new.textView.convert(point, to: nil), modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         }
-        new.placeCaret(at: start)
         new.textView.mouseDown(with: try event(.leftMouseDown, start))
         new.textView.mouseDragged(with: try event(.leftMouseDragged, start))
         new.textView.mouseDragged(with: try event(.leftMouseDragged, end))

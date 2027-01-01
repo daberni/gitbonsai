@@ -117,7 +117,9 @@ final class DiffKeysTests: XCTestCase {
         let text = viewer.textView.string as NSString
         let rect = try XCTUnwrap(viewer.textView.layoutManager.rectForOffset(text.range(of: "changed 4").location))
         let point = viewer.textView.convert(CGPoint(x: rect.midX + 4, y: rect.midY), to: nil)
-        // Sent to the text itself: a window that is not key drops the click before the view sees it.
+        // As AppKit does it; a window that is not key drops the click before the view sees it.
+        XCTAssertTrue(window.contentView?.hitTest(point) === viewer.textView)
+        window.makeFirstResponder(viewer.textView)
         viewer.textView.mouseDown(with: try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
         XCTAssertTrue(window.firstResponder === viewer.textView)
     }
