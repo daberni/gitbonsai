@@ -81,10 +81,10 @@ package final class RepositoryState {
         return owner
     }
 
-    /// Deletion checks the other local branches, including branches in other worktrees. Git checks the live refs again before deleting.
+    /// Deletion checks the other local branches, including branches in other worktrees, and the remote ones. Git checks the live refs again before deleting.
     package func isKeptByAnotherBranch(_ commit: ObjectName, deleting ref: Ref) -> Bool {
         let descendants = history.descendants(of: commit)
-        return snapshot.refs.branches.contains { $0.ref != ref && descendants.contains($0.commit) }
+        return snapshot.refs.branches.contains { $0.ref != ref && descendants.contains($0.commit) } || snapshot.refs.remoteTrackingBranches.contains { descendants.contains($0.commit) }
     }
 
     /// The current branch for an integration that needs a merge or rebase.

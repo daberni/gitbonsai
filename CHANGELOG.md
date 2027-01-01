@@ -4,6 +4,10 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Fixed
+
+- Deleting a branch or tag no longer warns about losing commits that a remote branch still has.
+
 ## [0.10.0] - 2027-01-01
 
 ### Added

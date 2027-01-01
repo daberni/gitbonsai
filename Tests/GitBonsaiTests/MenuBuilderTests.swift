@@ -29,7 +29,7 @@ final class MenuBuilderTests: XCTestCase {
             ["Checkout feature"],
             ["Pull feature", "Push feature"],
             ["Merge feature into main", "Rebase main onto feature"],
-            ["Delete feature…", "Delete Branches…"],
+            ["Delete feature", "Delete Branches…"],
             ["Create Branch…", "Create Worktree…", "Create Tag…", "Create annotated Tag…"],
             ["Rename…", "Change Upstream…"],
             ["Copy Name feature", "Copy SHA \(short(fixture.feature))"],
@@ -331,6 +331,7 @@ final class MenuBuilderTests: XCTestCase {
     }
 
     func testDeletionKeptByAnotherLocalBranchRunsWithoutAQuestion() async throws {
+        try fixture.repo.git("update-ref", "-d", "refs/remotes/origin/feature")
         try fixture.repo.git("switch", "-q", "-c", "survivor", "feature")
         _ = try fixture.repo.commit("keep the feature history", file: "kept.txt")
         try fixture.repo.git("tag", "feature-tip", fixture.feature)

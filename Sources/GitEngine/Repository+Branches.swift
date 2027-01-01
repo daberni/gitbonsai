@@ -13,7 +13,7 @@ extension Repository {
         _ = try await runner.runWrite(["branch", branch.shortName, revision.rawValue])
     }
 
-    /// Deletes local branch `branch`. Without `force` it refuses, with `GitError.Kind.unmergedBranch`, a branch whose commits no other head (`refs/heads/`) reaches; git's own `-d` only looks at the upstream or the HEAD it runs in.
+    /// Deletes local branch `branch`. Without `force` it refuses, with `GitError.Kind.unmergedBranch`, a branch whose commits no other local or remote branch reaches; git's own `-d` only looks at the upstream or the HEAD it runs in.
     /// git refuses a branch checked out in any worktree either way.
     public func deleteBranch(_ branch: Ref, force: Bool) async throws {
         if !force, try await commitsOnlyIn(branch) > 0 {
@@ -22,9 +22,9 @@ extension Repository {
         _ = try await runner.runWrite(["branch", "-D", branch.shortName])
     }
 
-    /// Commits reachable from `ref` and from no other local branch: what deleting a branch or a tag leaves only the reflog to reach, and why deleting it asks first.
+    /// Commits reachable from `ref` and from no other local or remote branch: what deleting a branch or a tag leaves only the reflog to reach, and why deleting it asks first.
     public func commitsOnlyIn(_ ref: Ref) async throws -> Int {
-        let others = (ref.kind == .branch ? ["--exclude=\(ref.shortName)"] : []) + ["--branches"]
+        let others = (ref.kind == .branch ? ["--exclude=\(ref.shortName)"] : []) + ["--branches", "--remotes"]
         return try Self.count(in: try await runner.run(["rev-list", "--count", ref.rawValue, "--not"] + others))
     }
 
@@ -97,10 +97,9 @@ extension Repository {
         for remote in remoteNames where !places.contains(where: { $0.0 == .remote(remote, branch: branch) }) {
             if let sha = try? await commit(of: Ref.remoteBranch(name, on: remote).revision) { places.append((.remote(remote, branch: branch), sha)) }
         }
-        // Commits count as merged when another head reaches them.
-        var exclusion: [String] = []
-        for case (.local(let branch), _) in places { exclusion.append("--exclude=\(branch.shortName)") }
-        exclusion.append("--branches")
+        // Commits count as merged when a branch that stays reaches them. A remote's HEAD only points to one of its branches, which may be one of the deleted.
+        let remoteBranches = places.compactMap { place, _ in if case .remote(let remote, let branch) = place { Ref.remoteBranch(branch.shortName, on: remote) } else { nil } }
+        let exclusion = ["--exclude=\(name)", "--branches", "--exclude=*/HEAD"] + remoteBranches.map { "--exclude=\($0.shortName)" } + ["--remotes"]
         var targets: [BranchDeletion.Target] = []
         for (place, sha) in places {
             let count = try Self.count(in: try await runner.run(["rev-list", "--count", sha.rawValue, "--not"] + exclusion))

@@ -57,6 +57,24 @@ final class DeleteEverywhereTests: XCTestCase {
         XCTAssertEqual(deletion.targets.map(\.isUnmerged), [false, false])
     }
 
+    /// The deleted branches do not vouch for each other, also not through the remote's HEAD; a remote branch that stays does.
+    func testMergedWhenARemoteBranchThatStaysContainsTheCommits() async throws {
+        try fixture.git("switch", "-q", "-c", "feature")
+        try fixture.commit("work")
+        try fixture.git("push", "-q", "origin", "feature")
+        try fixture.git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/feature")
+        try fixture.git("switch", "-q", "main")
+        let repository = fixture.worktree.repository
+
+        let alone = try await repository.branchDeletion(of: .localBranch("feature"))
+        XCTAssertEqual(alone.targets.map(\.isUnmerged), [true, true])
+
+        try fixture.git("push", "-q", "origin", "feature:release")
+        let kept = try await repository.branchDeletion(of: .localBranch("feature"))
+        XCTAssertEqual(kept.targets.map(\.ref.shortName), ["feature", "origin/feature"])
+        XCTAssertEqual(kept.targets.map(\.isUnmerged), [false, false])
+    }
+
     func testDeletesLocalAndRemoteBranches() async throws {
         try fixture.git("switch", "-q", "-c", "feature")
         try fixture.commit("work")

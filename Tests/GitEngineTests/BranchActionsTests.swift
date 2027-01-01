@@ -75,6 +75,27 @@ final class BranchActionsTests: XCTestCase {
         }
     }
 
+    /// Commits a remote branch holds are not lost, whichever branch it is; what was added since the push is.
+    func testABranchARemoteBranchReachesIsMergedUntilItHasCommitsOfItsOwn() async throws {
+        let remote = try addOrigin()
+        defer { remote.remove() }
+        try fixture.git("switch", "-q", "-c", "pushed")
+        try fixture.commit("on the remote")
+        try fixture.git("push", "-q", "origin", "pushed:review")
+        try fixture.git("branch", "ahead")
+        try fixture.git("switch", "-q", "ahead")
+        try fixture.commit("only here")
+        try fixture.git("switch", "-q", "main")
+        let repository = fixture.worktree.repository
+
+        let lost = try await repository.commitsOnlyIn(.localBranch("ahead"))
+        XCTAssertEqual(lost, 1, "the pushed commit does not count")
+        try await repository.deleteBranch(.localBranch("ahead"), force: true)
+
+        try await repository.deleteBranch(.localBranch("pushed"), force: false)
+        XCTAssertFalse(branchExists("pushed"), "origin/review holds its commit")
+    }
+
     func testBranchCheckedOutInWorktreeIsNotDeletedEvenWithForce() async throws {
         try fixture.git("worktree", "add", "-q", "-b", "elsewhere", fixture.url.appendingPathComponent("wt").path)
 
