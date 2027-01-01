@@ -36,7 +36,7 @@ struct LogParser: Sendable {
             committerName: string(5),
             committerEmail: string(6),
             committerDate: committerDate,
-            message: string(8).trimmingCharacters(in: .whitespacesAndNewlines),
+            message: Commit.message(from: string(8)),
             trailers: TrailerParser.parse(string(9))
         )
     }

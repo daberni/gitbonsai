@@ -10,7 +10,7 @@ public struct Commit: Sendable, Hashable, Identifiable {
     public let committerName: String
     public let committerEmail: String
     public let committerDate: Date
-    /// The message as git stores it (`%B`), without surrounding blank lines.
+    /// The whole message (`%B`), see `message(from:)`.
     public let message: String
     /// The trailers of the message, such as co-authors and sign-offs; they are still part of `message`.
     public let trailers: [CommitTrailer]
@@ -37,6 +37,12 @@ public struct Commit: Sendable, Hashable, Identifiable {
         self.committerDate = committerDate
         self.message = message
         self.trailers = trailers
+    }
+
+    /// A message git printed, without surrounding blank lines and with every line ended by a line feed: tools on Windows write CR LF, which Swift takes for one character other than "\n".
+    static func message(from printed: String) -> String {
+        let trimmed = printed.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.utf8.contains(UInt8(ascii: "\r")) ? trimmed.replacingOccurrences(of: "\r\n", with: "\n") : trimmed
     }
 
     // A SHA names exactly one content, so it alone decides equality; hashing the message would cost as much as the message is long, for every file of a commit in a set or dictionary.

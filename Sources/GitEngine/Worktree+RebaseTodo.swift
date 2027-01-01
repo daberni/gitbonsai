@@ -306,7 +306,7 @@ public struct RebasePlan: Sendable, Equatable {
         var pendingRefs: [Ref] = []
         for (index, step) in steps.enumerated() {
             if let commit = step.commit {
-                lines.append(.commit(step.action, sha: commit.id.rawValue, subject: Self.oneLine(commit.subject)))
+                lines.append(.commit(step.action, sha: commit.id.rawValue, subject: commit.subject))
                 if updateRefs { pendingRefs += branches[commit.id] ?? [] }
             } else if let command = step.command {
                 lines.append(.exec(command))
@@ -336,9 +336,5 @@ public struct RebasePlan: Sendable, Equatable {
             }
         }
         return result
-    }
-
-    private static func oneLine(_ text: String) -> String {
-        text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
     }
 }

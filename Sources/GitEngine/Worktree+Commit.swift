@@ -65,7 +65,7 @@ extension Worktree {
         guard let result = try? await runner.run(["log", "-1", "--format=%H%n%B"]) else { return nil }
         let parts = result.stdoutString.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
         guard let id = parts.first, !id.isEmpty else { return nil }
-        return (ObjectName(String(id)), parts.dropFirst().joined().trimmingCharacters(in: .whitespacesAndNewlines))
+        return (ObjectName(String(id)), Commit.message(from: parts.dropFirst().joined()))
     }
 
     /// How commits are signed according to the git configuration: "GPG", "SSH", "X.509", or nil when they are not.

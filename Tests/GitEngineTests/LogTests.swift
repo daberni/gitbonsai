@@ -42,6 +42,20 @@ final class LogTests: XCTestCase {
         XCTAssertEqual(commit.body, try fixture.git("log", "-1", "--format=%b"))
     }
 
+    /// Tools on Windows end the lines of a message with CR LF.
+    func testAMessageWithWindowsLineEndsHasASubjectAndABody() async throws {
+        let fixture = try FixtureRepo()
+        defer { fixture.remove() }
+        try fixture.git("commit", "-q", "--allow-empty", "--cleanup=verbatim", "-m", "Subject\r\n\r\nfirst\r\nsecond\r\n")
+
+        let log = try await fixture.worktree.collectLog()
+        let commit = try XCTUnwrap(log.first)
+        XCTAssertEqual(commit.subject, "Subject")
+        XCTAssertEqual(commit.body, "first\nsecond")
+        let last = await fixture.worktree.lastCommit()
+        XCTAssertEqual(last?.message, commit.message)
+    }
+
     func testMergeAndOctopusParents() async throws {
         let fixture = try FixtureRepo()
         defer { fixture.remove() }

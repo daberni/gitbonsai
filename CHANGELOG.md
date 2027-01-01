@@ -40,6 +40,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Typing in the result of the merge window keeps the caret, stays in view past the right edge and can be undone, and lines keep their own line endings.
 - Mark resolved asks before it replaces a conflicted file that another program changed meanwhile.
 - Loading and refreshing no longer stall for many seconds now and then while the Mac is busy.
+- A commit message with Windows line ends shows its title and description apart instead of all as the title.
 
 ## [0.9.0] - 2026-12-27
 
