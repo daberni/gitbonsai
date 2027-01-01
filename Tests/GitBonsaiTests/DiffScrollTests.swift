@@ -93,6 +93,8 @@ final class DiffScrollTests: XCTestCase {
     /// The text's clip view reaches under the overview ruler; a selection dragged past the visible text scrolls sideways before the pointer leaves the clip view.
     func testDraggingPastTheVisibleTextScrollsSideways() async throws {
         try await open("a.txt")
+        // The diff has loaded, but the window lays it out only in its next display pass; until then the text has no height, and AppKit scrolls by the whole distance from its left edge.
+        window.layoutIfNeeded()
         let diff = try XCTUnwrap(controller.diff)
         let viewer = diff.viewer
         let clip = viewer.scroll.contentView
