@@ -8,19 +8,6 @@ protocol CommandProvider {
     func commands(_ state: CommandRules.State) -> [Command]
 }
 
-/// A group that needs more than the command state, assembled where those parts are at hand.
-struct CommandGroup: CommandProvider {
-    private let make: @MainActor (CommandRules.State) -> [Command]
-
-    init(_ make: @escaping @MainActor (CommandRules.State) -> [Command]) {
-        self.make = make
-    }
-
-    func commands(_ state: CommandRules.State) -> [Command] {
-        make(state)
-    }
-}
-
 /// An entry assembled by the app for the command bar and the main menu.
 /// A command either runs at once or continues in the bar with a second list of commands, such as the branches to check out.
 @MainActor

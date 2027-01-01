@@ -159,7 +159,7 @@ extension DiffViewController {
             Command(.previousFile, blocker: CommandRules.stepFile(keys), action: .run { [weak self] in self?.stepFile(forward: false) }),
             Command(.editFile, blocker: CommandRules.editFile(keys), action: .run { [weak self] in self?.edit() }),
             Command(.saveFile, blocker: editor?.hasUnsavedEdits == true ? nil : .noChanges, action: .run { [weak self] in self?.editor?.save() }),
-        ]
+        ] + stagingCommands()
     }
 
     /// One key typed inside the diff; a key the diff does not use goes on, a used one that cannot act now beeps.

@@ -3,10 +3,11 @@ import AppKit
 import GitEngine
 
 /// "Go to Parent" and "Go to Child": one relative selects it in the history, several open the command bar with a row for each.
-extension HistoryViewController {
+extension HistoryViewController: CommandProvider {
     enum Relation { case parent, child }
 
-    func relativeCommands(_ state: CommandRules.State) -> [Command] {
+    /// The commands the history builds alone; "Go to Ref…" also needs the sidebar and the checkout, so the tab builds it.
+    func commands(_ state: CommandRules.State) -> [Command] {
         let commit = selectedHistoryCommit
         return [relativeCommand(.parent, of: commit), relativeCommand(.child, of: commit), compareCommand(commit, state: state)]
     }

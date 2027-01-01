@@ -420,53 +420,30 @@ final class RepositoryViewController: NSObject {
 
     var commandState: CommandRules.State { viewModel.state.commandState }
 
-    /// The order the command bar uses when the search field is empty.
-    private lazy var commandProviders: [any CommandProvider] = [
-        fetch,
-        pull,
-        push,
-        checkout,
-        fastForward,
-        createBranch,
-        createStash,
-        applyStash,
-        staging,
-        interactiveRebase,
-        squash,
-        operationBanner,
-        conflicts,
-        diff,
-        CommandGroup { [weak self] _ in
-            guard let self else { return [] }
-            return history.goToRefCommands(sidebar: sidebar, checkout: checkout) { [weak self] path in self?.switchToWorktree(at: path) }
-        },
-        CommandGroup { [weak self] state in self?.history.relativeCommands(state) ?? [] },
-        CommandGroup { [weak self] state in
-            guard let self else { return [] }
-            return commitFormController.commands(state) { [weak self] operation in self?.showCommitForm(operation) }
-        },
-        CommandGroup { [weak self] _ in
-            guard let self else { return [] }
-            return [inlineReword.editMessageCommand(for: history.selectedCommitForMessage, branch: viewModel.state.currentBranch)]
-        },
-        CommandGroup { [weak self] _ in self?.worktreeSwitchCommands() ?? [] },
-        CommandGroup { [weak self] _ in self?.searchCommands() ?? [] },
-        CommandGroup { [weak self] _ in
-            guard let self else { return [] }
-            return openRepository.commands(in: repositoryPath)
-        },
-        copyCommands,
-        fileHistory,
-        CommandGroup { [weak self] _ in self?.viewCommands() ?? [] },
-        CommandGroup { [weak self] _ in
-            guard let self else { return [] }
-            return staging.fileCommands(for: detail.files.focusedFiles) + diff.stagingCommands()
-        },
-    ]
-
+    /// The tab's commands, in the order the command bar uses when the search field is empty.
     func allCommands() -> [Command] {
         let state = commandState
-        return commandProviders.flatMap { $0.commands(state) }
+        let providers: [any CommandProvider] = [
+            fetch,
+            pull,
+            push,
+            checkout,
+            fastForward,
+            createBranch,
+            createStash,
+            applyStash,
+            staging,
+            interactiveRebase,
+            squash,
+            operationBanner,
+            conflicts,
+            diff,
+            history,
+            copyCommands,
+            fileHistory,
+            self,
+        ]
+        return providers.flatMap { $0.commands(state) }
     }
 
     // MARK: View
@@ -496,5 +473,24 @@ final class RepositoryViewController: NSObject {
             guard let self else { return }
             toolbar.focusSearch()
         })]
+    }
+}
+
+// MARK: - Commands across parts
+
+extension RepositoryViewController: CommandProvider {
+    /// The commands that need more than one part of the tab, and the tab's own.
+    func commands(_ state: CommandRules.State) -> [Command] {
+        let groups: [[Command]] = [
+            history.goToRefCommands(sidebar: sidebar, checkout: checkout) { [weak self] path in self?.switchToWorktree(at: path) },
+            commitFormController.commands(state) { [weak self] operation in self?.showCommitForm(operation) },
+            [inlineReword.editMessageCommand(for: history.selectedCommitForMessage, branch: viewModel.state.currentBranch)],
+            worktreeSwitchCommands(),
+            searchCommands(),
+            openRepository.commands(in: repositoryPath),
+            viewCommands(),
+            staging.fileCommands(for: detail.files.focusedFiles),
+        ]
+        return groups.flatMap { $0 }
     }
 }
