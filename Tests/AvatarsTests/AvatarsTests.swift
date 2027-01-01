@@ -18,11 +18,11 @@ final class AvatarServiceTests: XCTestCase {
         XCTAssertEqual(AvatarService(remoteURL: "file:///Users/me/app"), .none)
     }
 
-    func testRemotePreferenceOriginThenFirst() {
-        let remotes = [(name: "fork", url: "a"), (name: "origin", url: "b"), (name: "upstream", url: "c")]
-        XCTAssertEqual(AvatarService.remoteURL(in: remotes), "b")
-        XCTAssertEqual(AvatarService.remoteURL(in: [(name: "fork", url: "a"), (name: "z", url: "z")]), "a")
-        XCTAssertNil(AvatarService.remoteURL(in: []))
+    func testTheFirstRemoteWithAServiceDecides() {
+        let gitHub = AvatarService.gitHub(repository: HostedRepository(host: .gitHub, owner: "team", name: "app"))
+        XCTAssertEqual(AvatarService(remoteURLs: ["https://git.example.com/team/app", "git@github.com:team/app.git", "git@gitlab.com:team/app.git"]), gitHub)
+        XCTAssertEqual(AvatarService(remoteURLs: ["https://git.example.com/team/app"]), .none)
+        XCTAssertEqual(AvatarService(remoteURLs: []), .none)
     }
 }
 

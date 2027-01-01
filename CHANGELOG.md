@@ -43,6 +43,7 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - A commit message with Windows line ends shows its title and description apart instead of all as the title.
 - Rows of the history keep their tooltips after the list was reloaded.
 - VoiceOver names the picker of a branch by its caption instead of always "Start point".
+- Pictures of authors show when any remote is on GitHub or GitLab, not only `origin`.
 - The commit search no longer says "No matches" while it still reads a long history.
 
 ## [0.9.0] - 2026-12-27

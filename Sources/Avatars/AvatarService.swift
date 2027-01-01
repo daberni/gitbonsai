@@ -25,8 +25,8 @@ public enum AvatarService: Sendable, Hashable {
         }
     }
 
-    /// The remote whose host serves the avatars: `origin`, else the first one in configuration order.
-    public static func remoteURL(in remotes: [(name: String, url: String)]) -> String? {
-        (remotes.first(where: { $0.name == "origin" }) ?? remotes.first)?.url
+    /// The service of the first remote whose host has one, in configuration order; a remote's name says nothing about that.
+    public init(remoteURLs: [String]) {
+        self = remoteURLs.lazy.map(AvatarService.init(remoteURL:)).first { $0 != .none } ?? .none
     }
 }

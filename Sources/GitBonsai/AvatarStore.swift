@@ -126,9 +126,8 @@ final class AvatarStore {
     }
 
     private static func resolveService(of repository: Repository) async -> AvatarService {
-        let remotes = ((try? await repository.remotes()) ?? []).compactMap { remote in remote.url.map { (name: remote.name, url: $0) } }
-        let url = AvatarService.remoteURL(in: remotes)
-        return url.map(AvatarService.init(remoteURL:)) ?? AvatarService.none
+        let remotes = (try? await repository.remotes()) ?? []
+        return AvatarService(remoteURLs: remotes.compactMap(\.url))
     }
 
     /// A sign-in or sign-out changes what GitHub shows: authors and repositories found without picture are looked up again.

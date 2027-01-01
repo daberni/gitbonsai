@@ -23,7 +23,7 @@ Keep this file in step with `Sources/GitEngine`: a change that adds or changes a
 | New repository | `git init -- <folder>` | From New Repository… on the new tab or in the File menu; git creates a missing folder, leaves files already in it untracked and names the first branch after `init.defaultBranch`; in an existing repository it only reinitializes |
 | Clone | `git clone --progress [--recurse-submodules] [--depth 1] -- <url> <folder>` | Progress read from stderr; cancelling stops git and removes the folder; no prompts, so credentials come from the credential helper or the SSH agent |
 | Repositories in the repository folders | none | Found on disk by their `.git` folder or file, without git |
-| Remote for avatars | `git config -z --get-regexp ^remote\.` | Once per tab while avatars are on, and again after every reconcile, replacing the service only when it changed; `origin`, else the first remote, decides the avatar service |
+| Remote for avatars | `git config -z --get-regexp ^remote\.` | Once per tab while avatars are on, and again after every reconcile, replacing the service only when it changed; the first remote on GitHub or GitLab decides the avatar service |
 
 ## Commits and files
 
