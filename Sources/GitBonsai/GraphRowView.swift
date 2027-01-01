@@ -8,11 +8,17 @@ import GraphLayout
 /// Strands are drawn per transition between two rows. Each cell draws its own row's edges down to the next row and the previous row's edges down to itself; both are clipped to the cell, so a lane change is one continuous S across the boundary.
 final class GraphRowView: NSView {
     var model: GraphRowContent? { didSet { needsDisplay = true } }
+    private let toolTips = ToolTipRegions()
 
     override var isFlipped: Bool { true }
 
     /// The row under the pointer is the hit view, so it too takes the first click; the table then selects as a Finder list does.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    /// Follows the model and the width the table gives its rows.
+    func updateToolTips(width: CGFloat) {
+        toolTips.set(model.map { HistoryRowToolTips.regions(for: $0, width: width) } ?? [], on: self)
+    }
 
     private typealias G = Theme.Graph
     override func draw(_ dirtyRect: NSRect) {

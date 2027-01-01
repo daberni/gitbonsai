@@ -1,4 +1,5 @@
 import AppKit
+import GitEngine
 import XCTest
 @testable import GitBonsai
 @testable import GitBonsaiCore
@@ -105,5 +106,19 @@ final class FormSheetMessageKeyTests: XCTestCase {
         SheetUI.enter("", in: form.name)
         _ = form.sheet.performKeyEquivalent(with: try key(KeyCode.return, "\r", .command, in: form.sheet))
         XCTAssertNotNil(form.parent.attachedSheet)
+    }
+}
+
+@MainActor
+final class FormSheetRefPickerTests: XCTestCase {
+    func testTheRefPickerIsNamedByItsCaption() async throws {
+        let parent = Snapshot.window(for: NSView(), size: Theme.Window.defaultSize, appearance: .aqua)
+        defer { SheetUI.close(parent) }
+        let form = FormSheet(title: .verbatim("Set Upstream"), confirm: .verbatim("Set"))
+        form.addRefPicker(key: "upstream", label: .verbatim("Remote branch"), catalog: RefCatalog(refs: RefListing(), current: []), selection: nil)
+        let answer = Task { await form.run(on: parent) }
+        defer { answer.cancel() }
+        let sheet = try await SheetUI.presented(on: parent)
+        XCTAssertEqual(try SheetUI.control(RefPickerButton.self, identifiedBy: "formSheet.upstream", in: sheet).accessibilityLabel(), "Remote branch")
     }
 }

@@ -3,7 +3,7 @@ import AppKit
 import GitEngine
 
 /// The closed ref picker: a field-like control showing the chosen ref with its glyph, the muted SHA and age or subject, and a chevron. A click or ↓ / Space opens the list.
-/// Like a pop-up button it takes the keyboard focus only with full keyboard access.
+/// Its caption, set by whoever shows it, is its accessibility label. Like a pop-up button it takes the keyboard focus only with full keyboard access.
 final class RefPickerButton: NSControl {
     private typealias R = Theme.RefPicker
 
@@ -15,7 +15,6 @@ final class RefPickerButton: NSControl {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         setAccessibilityRole(.popUpButton)
-        setAccessibilityLabel(String(localized: "branch.new.startPoint", defaultValue: "Start point", bundle: .module, comment: "Where a new branch starts: a branch, tag or commit."))
     }
 
     required init?(coder: NSCoder) { nil }

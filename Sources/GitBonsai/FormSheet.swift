@@ -54,6 +54,7 @@ final class FormSheet: NSObject, NSTextViewDelegate {
         let picker = RefPicker()
         picker.setCatalog(catalog, selection: selection)
         picker.button.setAccessibilityIdentifier("formSheet.\(key)")
+        picker.button.setAccessibilityLabel(label.text)
         refPicker = picker
         addRow(label: label, control: picker.button)
     }

@@ -41,6 +41,9 @@ User-visible changes of each GitBonsai release. The format follows [Keep a Chang
 - Mark resolved asks before it replaces a conflicted file that another program changed meanwhile.
 - Loading and refreshing no longer stall for many seconds now and then while the Mac is busy.
 - A commit message with Windows line ends shows its title and description apart instead of all as the title.
+- Rows of the history keep their tooltips after the list was reloaded.
+- VoiceOver names the picker of a branch by its caption instead of always "Start point".
+- The commit search no longer says "No matches" while it still reads a long history.
 
 ## [0.9.0] - 2026-12-27
 

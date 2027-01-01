@@ -77,6 +77,16 @@ final class FileHistoryWindowTests: XCTestCase {
         XCTAssertEqual(try blameTarget(window, line: 0).menuItems().first?.isEnabled, false, "the first version has none before it")
     }
 
+    /// An image stored with Git LFS shows its pointer, which is text.
+    func testAnLFSPointerOfAnImageIsBlamed() async throws {
+        let pointer = { (digit: String) in "version https://git-lfs.github.com/spec/v1\noid sha256:\(String(repeating: digit, count: 64))\nsize 12345\n" }
+        try repo.commit("add logo", file: "logo.png", contents: pointer("a"))
+        try repo.commit("edit logo", file: "logo.png", contents: pointer("b"))
+        let window = try await open("logo.png", .unstaged)
+        XCTAssertEqual(window.diff.file?.showsBlame, true)
+        XCTAssertNotNil(window.diff.file?.blame.shown)
+    }
+
     func testAReusedNameGetsAWindowOfItsOwn() async throws {
         let old = try await open("old.txt", .revisions(base: added, target: edited))
         XCTAssertEqual(old.model.path, "new.txt")

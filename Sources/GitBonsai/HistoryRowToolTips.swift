@@ -6,46 +6,34 @@ import GitEngine
 /// the full text of a subject or author only where the row cuts it off, and the pull request of a pill that has one. Cut-off ref pills need no other; hovering them expands them in place.
 /// The widths follow the same column layout and fonts `GraphRowView` draws with.
 @MainActor
-final class HistoryRowToolTips {
-    private struct Tip: Equatable {
-        let range: ClosedRange<CGFloat>
-        let text: String
-    }
-
-    private var regions: [ObjectIdentifier: ToolTipRegions] = [:]
-
-    /// Replaces the view's tooltips with those of the model at the given row width.
-    func install(on view: NSView, model: GraphRowContent, width: CGFloat) {
-        let tips = Self.tips(for: model, width: width)
-        let key = ObjectIdentifier(view)
-        let viewRegions = regions[key] ?? ToolTipRegions()
-        viewRegions.set(tips.map { ToolTipRegions.Region(rect: NSRect(x: $0.range.lowerBound, y: 0, width: $0.range.upperBound - $0.range.lowerBound, height: Theme.Graph.rowHeight), text: $0.text) }, on: view)
-        regions[key] = viewRegions
-    }
-
-    private static func tips(for model: GraphRowContent, width: CGFloat) -> [Tip] {
+enum HistoryRowToolTips {
+    /// The tooltips of a row of the given width.
+    static func regions(for model: GraphRowContent, width: CGFloat) -> [ToolTipRegions.Region] {
         typealias C = Theme.Cell
         let layout = model.columns.layout(in: width)
-        var tips: [Tip] = []
+        var tips: [ToolTipRegions.Region] = []
+        func tip(_ text: String, over range: ClosedRange<CGFloat>) -> ToolTipRegions.Region {
+            ToolTipRegions.Region(rect: NSRect(x: range.lowerBound, y: 0, width: range.upperBound - range.lowerBound, height: Theme.Graph.rowHeight), text: text)
+        }
         if model.wipCounts != nil {
-            return [Tip(range: layout.commit, text: String(localized: "history.row.uncommittedChanges", defaultValue: "Uncommitted changes", bundle: .module))]
+            return [tip(String(localized: "history.row.uncommittedChanges", defaultValue: "Uncommitted changes", bundle: .module), over: layout.commit)]
         }
         let textX = layout.commit.lowerBound + C.subjectLeading
         let subjectWidth = max(layout.commit.upperBound - textX - C.leading, C.minimumSubject)
         var font = model.isHead ? Theme.bodyStrong : Theme.body
         if model.kind == .stash { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
         if Self.width(of: model.subject, font: font) > subjectWidth {
-            tips.append(Tip(range: textX...(textX + subjectWidth), text: model.subject))
+            tips.append(tip(model.subject, over: textX...(textX + subjectWidth)))
         }
         func cutOff(_ text: String, in range: ClosedRange<CGFloat>?, font: NSFont) {
             guard let range else { return }
             let available = range.upperBound - range.lowerBound - C.leading - C.trailing
             guard available > C.minimumText, Self.width(of: text, font: font) > available else { return }
-            tips.append(Tip(range: range, text: text))
+            tips.append(tip(text, over: range))
         }
         cutOff(model.commit.authorName, in: layout.author, font: Theme.caption)
         if let date = layout.date {
-            tips.append(Tip(range: date, text: DateText.exact(model.commit.authorDate)))
+            tips.append(tip(DateText.exact(model.commit.authorDate), over: date))
         }
         return tips
     }

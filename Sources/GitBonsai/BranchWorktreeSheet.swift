@@ -108,6 +108,7 @@ final class BranchWorktreeSheet: NSViewController {
         let nameCaption = isWorktree ? String(localized: "worktree.new.newBranch", defaultValue: "New Branch", bundle: .module, comment: "Caption of the optional name of a branch the new worktree creates.") : String(localized: "common.name", defaultValue: "Name", bundle: .module)
         let startCaption = isWorktree ? String(localized: "worktree.new.branch", defaultValue: "Branch", bundle: .module, comment: "Caption of the branch, tag or commit the new worktree checks out.") : String(localized: "branch.new.startPoint", defaultValue: "Start point", bundle: .module, comment: "Where a new branch starts: a branch, tag or commit.")
         let name = SheetSupport.field(caption: nameCaption, control: nameInput, message: nameMessage)
+        picker.button.setAccessibilityLabel(startCaption)
         let start = SheetSupport.field(caption: startCaption, control: picker.button, message: nil)
         let follow = SheetSupport.column([worktreeBox, pathGroup, checkoutBox], spacing: Theme.Space.s)
         let buttons = NSStackView(views: [cancelButton, createButton])

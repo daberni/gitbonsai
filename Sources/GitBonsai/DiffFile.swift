@@ -110,7 +110,7 @@ final class DiffFile {
     }
 
     private func chooseContent() {
-        content = if case .images(let old, let new, _) = images, let mode = offeredImageModes.shown, mode != .text {
+        content = if case .images(let old, let new, _) = images, let mode = shownImageMode {
             .images(old: old, new: new, mode: mode)
         } else if let message {
             .message(message)
@@ -140,6 +140,9 @@ final class DiffFile {
         return (offered.contains(imageMode) ? imageMode : .sideBySide, offered)
     }
 
+    /// How the images are compared; nil where the file shows its text.
+    private var shownImageMode: ImageDiffMode? { offeredImageModes.shown.flatMap { $0 == .text ? nil : $0 } }
+
     // MARK: Lines
 
     /// Above the lines, about the file as a whole.
@@ -154,7 +157,7 @@ final class DiffFile {
 
     /// Blame shows a text that exists in the version shown.
     var showsBlame: Bool {
-        blame.isOn && mode == .file && (images == nil || imageMode == .text) && diff?.hasText == true
+        blame.isOn && mode == .file && shownImageMode == nil && diff?.hasText == true
     }
 
     /// Whether its versions can stand side by side: an added or deleted file has only one.

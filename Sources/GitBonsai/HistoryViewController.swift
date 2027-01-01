@@ -35,7 +35,6 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
     /// While the table takes in new rows, its passing selections are no choice of the user's.
     var isApplyingRows = false
     private var multiSelection = HistoryMultiSelection()
-    private let toolTips = HistoryRowToolTips()
     private var isExtendingRange = false
     /// The selected commit, the others selected with it, and how far its row sat below the top of the visible area.
     struct Anchor {
@@ -155,8 +154,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
 
     @objc private func tableResized(_ notification: Notification) {
         tableView.enumerateAvailableRowViews { rowView, _ in
-            guard let view = rowView.view(atColumn: 0) as? GraphRowView, let model = view.model else { return }
-            toolTips.install(on: view, model: model, width: tableView.bounds.width)
+            (rowView.view(atColumn: 0) as? GraphRowView)?.updateToolTips(width: tableView.bounds.width)
         }
     }
 
@@ -313,7 +311,7 @@ final class HistoryViewController: NSObject, NSTableViewDataSource, NSTableViewD
         let view = (tableView.makeView(withIdentifier: identifier, owner: nil) as? GraphRowView) ?? GraphRowView()
         view.identifier = identifier
         view.model = HistoryRowModel.make(row: index, in: viewModel, avatars: avatars, isSelected: selectedRows.contains(index), columns: columnsController.columns, search: search)
-        if let model = view.model { toolTips.install(on: view, model: model, width: tableView.bounds.width) }
+        view.updateToolTips(width: tableView.bounds.width)
         return view
     }
 }

@@ -20,10 +20,8 @@ final class CommitSearchViewModel {
     /// Matching commits in history order, and the same as a set for the per-row lookup while drawing.
     private var orderedMatches: [ObjectName] = []
     private var matchSet: Set<ObjectName> = []
-    /// Commits before this position in `state.history.commits` have been matched against the current query.
+    /// Commits before this position in `state.history.commits` have been matched against the current query. At 0 the matches are still those of the scan before: they stay on screen until the first chunk replaces them, so typing does not blank the history.
     private var scannedUpTo = 0
-    /// A rescan keeps the old matches on screen until its first chunk replaces them, so typing does not blank the history.
-    private var replaceOnNextChunk = false
     private var scanTask: Task<Void, Never>?
     private var debounceTask: Task<Void, Never>?
     private var scannedRefs = RefListing()
@@ -69,7 +67,6 @@ final class CommitSearchViewModel {
         jump = nil
         orderedMatches = []
         matchSet = []
-        replaceOnNextChunk = false
         scannedUpTo = 0
         if wasActive { onChange?() }
     }
@@ -97,7 +94,6 @@ final class CommitSearchViewModel {
         scanTask?.cancel()
         scanTask = nil
         scannedUpTo = 0
-        replaceOnNextChunk = true
         continueScan()
     }
 
@@ -107,7 +103,7 @@ final class CommitSearchViewModel {
         let commits = state.history.commits
         guard scannedUpTo < commits.count else {
             // An empty history still has to drop the old matches.
-            if replaceOnNextChunk { accept([], scannedTo: scannedUpTo) }
+            if scannedUpTo == 0 { accept([], scannedTo: 0) }
             return
         }
         let range = scannedUpTo..<min(scannedUpTo + Self.chunkSize, commits.count)
@@ -128,9 +124,9 @@ final class CommitSearchViewModel {
     }
 
     private func accept(_ ids: [ObjectName], scannedTo end: Int) {
+        let isFirstChunk = scannedUpTo == 0
         scannedUpTo = end
-        if replaceOnNextChunk {
-            replaceOnNextChunk = false
+        if isFirstChunk {
             orderedMatches = ids
             matchSet = Set(ids)
         } else {
@@ -172,7 +168,7 @@ final class CommitSearchViewModel {
     /// Where the search stands for the counter beside the field: the selected match of all, or how many there are. Nil without a search.
     var counter: SearchCounter? {
         guard search != nil else { return nil }
-        if orderedMatches.isEmpty || replaceOnNextChunk { return scanTask == nil && !replaceOnNextChunk ? .noMatches : .searching }
+        if orderedMatches.isEmpty || scannedUpTo == 0 { return scannedUpTo < state.history.commits.count ? .searching : .noMatches }
         let total = orderedMatches.count
         let row = selectedRow()
         guard state.history.commits.indices.contains(row), matchSet.contains(state.history.commits[row].id) else { return .matches(total) }
